@@ -1256,10 +1256,18 @@
       "title": "代表represent",
       "updatedAt": "2026-12-02T20:49:36.349Z",
       "week": 49
+    },
+    {
+      "content": "Who do you like?<div>你喜欢谁？</div><div>我喜欢乔丹。</div><div><div>Who does a U.S. Senator represent?</div><div><br></div></div>",
+      "date": "2026-12-02",
+      "id": "8491e1d5-8182-4330-bfed-1a66c6d297ff",
+      "title": "特殊疑问句",
+      "updatedAt": "2026-12-02T20:57:07.377Z",
+      "week": 49
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-02T20:49:36Z",
+  "updatedAt": "2026-12-02T20:57:07Z",
   "vocabulary": []
 }
