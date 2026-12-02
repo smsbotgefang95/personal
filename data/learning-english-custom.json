@@ -1240,10 +1240,18 @@
       "title": "特殊疑问句",
       "updatedAt": "2026-11-24T21:34:55.217Z",
       "week": 48
+    },
+    {
+      "content": "Representative代表，也有众议员的意思<div>House of Representative<SPAN class=\"note-color-blue\">s</SPAN>众议院</div><div><br></div><div>Senate参议院</div><div>Senat<SPAN class=\"note-color-blue\">or</SPAN>参议员</div>",
+      "date": "2026-12-02",
+      "id": "3e63e5b0-92bf-47f9-899d-bd4b98700cbb",
+      "title": "参议院和众议院",
+      "updatedAt": "2026-12-02T20:47:16.767Z",
+      "week": 49
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-11-24T21:34:55Z",
+  "updatedAt": "2026-12-02T20:47:16Z",
   "vocabulary": []
 }
