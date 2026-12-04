@@ -897,9 +897,15 @@ def merge_saved_time_history(current, incoming):
     by_id = {}
 
     def version(entry):
-        return max(iso_timestamp_ms(entry.get(field)) for field in (
-            "updatedAt", "stop", "start", "createdAt"
-        ))
+        updated_at = iso_timestamp_ms(entry.get("updatedAt"))
+        if updated_at:
+            # An explicit edit timestamp must beat the interval's stop time.
+            # Otherwise shortening an interval whose old stop is still in the
+            # future makes the stale entry appear newer than the edit.
+            return (1, updated_at)
+        return (0, max(iso_timestamp_ms(entry.get(field)) for field in (
+            "stop", "start", "createdAt"
+        )))
 
     def manual_interval(entry):
         if not entry["id"].startswith("manual-") or not entry.get("taskId"):
