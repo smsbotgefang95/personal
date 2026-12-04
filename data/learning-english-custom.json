@@ -1202,16 +1202,80 @@
       "week": 2
     },
     {
-      "content": "A little more than 30 minutes\nI have <SPAN class=\"note-color-blue\">more than </SPAN>ten thousand dollars.  \nI have <SPAN class=\"note-color-blue\">less than</SPAN> ten thousand dollars.\nLi Liu and <strike>shes</strike> <span class=\"note-color-red\">her</span> husband <strike>coming</strike> <span class=\"note-color-red\">came to</span> my home yesterday.",
+      "content": "A little <span class=\"note-color-blue\">more</span> than 30 minutes\nI have <span class=\"note-color-blue\"><span class=\"note-color-blue\">more</span> than </span>ten thousand dollars.  \nI have <span class=\"note-color-blue\"><span class=\"note-color-blue\">less</span> than</span> ten thousand dollars.\nLi Liu and <strike>shes</strike> <span class=\"note-color-red\">her</span> husband <strike>coming</strike> <span class=\"note-color-red\">came to</span> my home yesterday.<div>Today is <span class=\"note-color-blue\">colder</span> than yesterday.</div><div>This year<SPAN class=\"note-color-red\"> is </SPAN>colder than <SPAN class=\"note-color-red\">last year</SPAN>. </div>",
       "date": "2026-11-16",
       "id": "e05a0dc2-9a57-417e-a23e-ba925ee0f12a",
       "title": "练习句子",
-      "updatedAt": "2026-11-16T21:37:27.546Z",
+      "updatedAt": "2026-11-19T21:11:30.888Z",
       "week": 47
+    },
+    {
+      "content": "现在时\nWhere do you live?<div>What food do you like?</div><div>What food does he like?</div><div>What meat does he like?</div><div>Why do you learn English?\n\n</div><div>过去时\nWhere did you go?</div><div>When did you go back to China?</div><div>When did you talk to Mina?</div><div>Who did you help <span class=\"note-color-red\">last time</span>?</div><div>\n将来时\nWhen will you go to school?</div><div>When will you go to work?\n</div>",
+      "date": "2026-11-19",
+      "id": "77604933-888f-41ba-afc7-5cb795dc97d8",
+      "title": "特殊疑问句",
+      "updatedAt": "2026-11-19T20:55:05.293Z",
+      "week": 47
+    },
+    {
+      "content": "<span class=\"note-color-blue\">特殊变化\n</span>good, better, best<div><br></div><div><span class=\"note-color-blue\"><span class=\"note-color-blue\">双写最后一个辅音字母</span></span></div><div>big, big<span class=\"note-color-red\">g</span>er, bi<span class=\"note-color-red\">gg</span>est</div><div><div>hot, ho<span class=\"note-color-red\">tt</span>er, ho<span class=\"note-color-red\">tt</span>est</div></div><div><br></div><div><span class=\"note-color-blue\">规则变化</span></div><div>great, great<span class=\"note-color-red\">er</span>, great<span class=\"note-color-red\">est</span></div><div>small, smaller, smallest</div><div>cold, colder, coldest</div>",
+      "date": "2026-11-19",
+      "id": "111bbaa6-2e58-4d81-99df-0a7f7e313059",
+      "title": "比较级",
+      "updatedAt": "2026-11-19T21:07:43.109Z",
+      "week": 47
+    },
+    {
+      "content": "<div><span>My house </span><span class=\"note-color-red\"><span class=\"note-color-red\"><span class=\"note-color-red\">is</span></span></span><span> bigger than your house.</span></div><div>Your house is smaller <span class=\"note-color-red\">than</span> my house. </div><div><br></div><div>America <span class=\"note-color-red\">is</span> bigger than China.</div><div>China is smaller than America.</div><div><br></div><div>I have more than 10 thousand dollar<span class=\"note-color-red\">s</span>. </div><div>I have less than ten American friends/neighbors. </div><div><br></div><div>Today <span class=\"note-color-red\">is</span> cold<span class=\"note-color-red\">er</span> than yesterday. </div><div>Yesterday <span class=\"note-color-red\">wa<span class=\"note-color-red\">s</span></span> hotter than today. </div>",
+      "date": "2026-11-20",
+      "id": "e7659b98-1ac1-451b-b216-dd203b69b32c",
+      "title": "比较级",
+      "updatedAt": "2026-11-24T21:34:14.510Z",
+      "week": 47
+    },
+    {
+      "content": "<div><SPAN class=\"note-color-blue\">过去时</SPAN></div><div><span>When did you eat out with Steve </span><span class=\"note-color-red\">last time</span><span>?</span></div><div>When did Lao Liu go back to China?</div><div><br></div><div><SPAN class=\"note-color-blue\">现在时</SPAN></div><div><span class=\"note-color-red\">Where</span> do you live?</div><div>What meat does he like?</div><div>What <span class=\"note-color-red\">Chinese food </span>do you like?</div><div>How many people <span class=\"note-color-red\">does</span> China have?</div><div><span class=\"note-color-red\">How many cars</span><span> does he have?</span></div><div>How many children/sisters do you have?</div><div><div>How much <span class=\"note-color-red\">money</span> does he have?</div></div><div>How <span class=\"note-color-red\">much</span> time do you have?</div><div><br></div><div><SPAN class=\"note-color-blue\">将来时</SPAN></div><div>When will we eat out <span class=\"note-color-red\">with</span> Jackie tomorrow?</div><div>When will Steve go back to China?</div>",
+      "date": "2026-11-24",
+      "id": "6bdb6799-acdb-4724-8c24-dfd9ea7f8e9b",
+      "title": "特殊疑问句",
+      "updatedAt": "2026-11-24T21:34:55.217Z",
+      "week": 48
+    },
+    {
+      "content": "Representative代表，也有众议员的意思<div>House of Representative<SPAN class=\"note-color-blue\">s</SPAN>众议院</div><div><br></div><div>Senate参议院</div><div>Senat<SPAN class=\"note-color-blue\">or</SPAN>参议员</div>",
+      "date": "2026-12-02",
+      "id": "3e63e5b0-92bf-47f9-899d-bd4b98700cbb",
+      "title": "参议院和众议院",
+      "updatedAt": "2026-12-02T20:47:16.767Z",
+      "week": 49
+    },
+    {
+      "content": "represent<SPAN class=\"note-color-blue\">ative</SPAN>代表（名词）<div>represent（动词）</div>",
+      "date": "2026-12-02",
+      "id": "0535bc45-5d6d-4dde-9dc0-ec0e1fb5963e",
+      "title": "代表represent",
+      "updatedAt": "2026-12-02T20:49:36.349Z",
+      "week": 49
+    },
+    {
+      "content": "Who do you like?<div>你喜欢谁？</div><div>我喜欢乔丹。</div><div><div>Who does a U.S. Senator represent?</div><div>Who represents the American people?</div></div>",
+      "date": "2026-12-02",
+      "id": "8491e1d5-8182-4330-bfed-1a66c6d297ff",
+      "title": "特殊疑问句",
+      "updatedAt": "2026-12-02T21:05:00.421Z",
+      "week": 49
+    },
+    {
+      "content": "I am good. 形容词<div>I am a teacher. 名词</div><div>Matt is my husband. 名词</div><div>America is a great country. 名词</div><div>It is 8 o&#039;clock. 时间</div><div>The party is at the clubhouse. 地点</div><div>I am</div><div>We are</div><div>You are</div><div>They are</div><div>He is</div><div>She is </div><div>It is</div>",
+      "date": "2026-12-02",
+      "id": "9dd8a385-53db-49f2-aa72-9cc090147849",
+      "title": "be动词",
+      "updatedAt": "2026-12-02T21:11:19.274Z",
+      "week": 49
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-11-16T21:37:28Z",
+  "updatedAt": "2026-12-02T21:11:19Z",
   "vocabulary": []
 }
