@@ -1280,10 +1280,18 @@
       "title": "More than",
       "updatedAt": "2026-12-04T23:04:27.821Z",
       "week": 49
+    },
+    {
+      "content": "state d<span>inner</span><div>state car</div><div>state visit</div><div>state gift</div><div>state welcome</div><div>red state</div><div>blue state</div><div>state law</div><div>state line</div><div>state university</div><div><div><div>state highway</div></div></div><div>state park</div><div>in-state</div><div>out-of-state</div><div>state capital</div><div>state government </div><div>state tax</div>",
+      "date": "2026-12-08",
+      "id": "b2fe0f2c-930b-49e5-954b-2f82c8efc076",
+      "title": "包含state的组合词",
+      "updatedAt": "2026-12-08T19:49:17.171Z",
+      "week": 50
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-04T23:05:17Z",
+  "updatedAt": "2026-12-08T19:49:17Z",
   "vocabulary": []
 }
