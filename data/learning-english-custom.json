@@ -1290,16 +1290,16 @@
       "week": 50
     },
     {
-      "content": "<div>What did you do yesterday?</div><div>I went to see ice sculpture yesterday. </div><div><br></div><div>How long did it take to get there?</div><div>It took an hour to get there. </div><div><br></div><div>What&#039;s the color of the ice sculpture?</div><div>It has many/a lot of colors. </div><div><br></div><div>Did you buy anything?</div><div><br></div><div>10 minutes to go. </div><div><br></div><div>What did you do after seeing the ice sculpture?</div><div>We had lunch at a Chinese restaurant. </div><div><br></div><div>What did you order?</div><div>We ordered 宫保鸡丁、孢子甘蓝 and fried noodle.</div><div><br></div><div>How much was the lunch?</div><div>It was $42 before tax. </div><div>It was $46 after tax. </div>",
+      "content": "<div>What did you do yesterday?</div><div>I <SPAN class=\"note-color-red\">went</SPAN> (go) to see ice sculpture yesterday. </div><div><br></div><div>How long did it take to get there?</div><div>It took an hour to get there. </div><div><br></div><div>What&#039;s the color of the ice sculpture?</div><div>It has many/a lot of colors. </div><div><br></div><div>Did you buy anything?</div><div><br></div><div>10 minutes to go. </div><div><br></div><div>What did you do after seeing the ice sculpture?</div><div>We had lunch at a Chinese restaurant. </div><div><br></div><div>What did you order?</div><div>We ordered 宫保鸡丁、孢子甘蓝 and fried noodle.</div><div><br></div><div>How much was the lunch?</div><div>It was $42 before tax. </div><div>It was $46 after tax. </div>",
       "date": "2026-12-08",
       "id": "b627d3f0-41e9-460b-87a5-4996e9769085",
       "title": "练习句子",
-      "updatedAt": "2026-12-08T19:54:16.012Z",
+      "updatedAt": "2026-12-08T20:11:36.993Z",
       "week": 50
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-08T20:09:35Z",
+  "updatedAt": "2026-12-08T20:11:37Z",
   "vocabulary": []
 }
