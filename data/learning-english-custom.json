@@ -1298,16 +1298,16 @@
       "week": 50
     },
     {
-      "content": "many很多<div>money钱</div><div>Many Chinese people have money.</div>",
+      "content": "many很多<div>money钱</div><div>Many people have money.</div>",
       "date": "2026-12-09",
       "id": "63a87f1f-b1d9-42db-8567-5556c65a59f6",
       "title": "易混词：money & many",
-      "updatedAt": "2026-12-09T21:20:10.676Z",
+      "updatedAt": "2026-12-09T21:20:25.595Z",
       "week": 50
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-09T21:20:10Z",
+  "updatedAt": "2026-12-09T21:20:25Z",
   "vocabulary": []
 }
