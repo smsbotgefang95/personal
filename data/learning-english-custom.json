@@ -1298,16 +1298,16 @@
       "week": 50
     },
     {
-      "content": "many很多，后面跟可数名词<div>money钱，不可数</div><div>a lot of，跟可数和不可数</div><div>Many people have money.</div>",
+      "content": "many很多，后面跟可数名词<div>money钱，不可数</div><div>a lot of，跟可数和不可数</div><div>Many people have money.</div><div>Many money不对</div>",
       "date": "2026-12-09",
       "id": "63a87f1f-b1d9-42db-8567-5556c65a59f6",
       "title": "易混词：money & many",
-      "updatedAt": "2026-12-09T21:21:32.360Z",
+      "updatedAt": "2026-12-09T21:22:58.444Z",
       "week": 50
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-09T21:21:32Z",
+  "updatedAt": "2026-12-09T21:22:58Z",
   "vocabulary": []
 }
