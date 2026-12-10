@@ -685,7 +685,7 @@ function renderDays() {
   dateNav.replaceChildren(); dayList.replaceChildren();
   for (const [dayIndex, day] of tripDays.entries()) {
     const dayColor = dayColors[dayIndex % dayColors.length];
-    const nav = document.createElement("button"); nav.type = "button"; nav.textContent = day.nav; nav.dataset.day = day.id; nav.style.setProperty("--day-color", dayColor);
+    const nav = document.createElement("button"); nav.type = "button"; nav.textContent = `D${dayIndex + 1} · ${day.nav}`; nav.dataset.day = day.id; nav.style.setProperty("--day-color", dayColor);
     nav.addEventListener("click", () => selectDay(day, "itinerary"));
     dateNav.append(nav);
     const details = document.createElement("details"); details.className = "day-card"; details.style.setProperty("--day-color", dayColor); details.id = day.id; details.open = day.id === (selectedDay || "apr14");
