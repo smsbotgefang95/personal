@@ -119,6 +119,14 @@
   .map-stays > * { display:inline-flex; align-items:center; gap:5px; font-size:.8rem; }
   .map-stays button { padding:2px 0; background:none; border:0; text-align:left; color:#77462d; text-decoration:underline; text-underline-offset:3px; }
   .map-stays .place-icon { color:var(--place-color); }
+  .transport-links { display:block; max-height:8rem; overflow:auto; }
+  .transport-links .transport-group { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
+  .transport-links .transport-group > * { display:inline-flex; gap:4px; align-items:center; }
+  .transport-links .transport-group button { color:#294c69; }
+  .transport-links .place-icon { width:16px; height:16px; padding:1px; border-radius:3px; background:var(--place-color); color:var(--place-ink); }
+  .transport-links details { display:block; margin-top:3px; }
+  .transport-links summary { cursor:pointer; font-size:.8rem; color:#445360; }
+  .transport-links:empty { display:none; }
   #travel-map { width:100%; height:100%; min-height:0; background:#e7f0e9; }
   .map-legend { border-top:1px solid var(--trip-line); font-size:.8rem; gap:6px; }
   .map-legend button { padding:5px 9px; border-radius:16px; background:white; border:1px solid #dfe2e7; display:flex; align-items:center; gap:5px; color:#25303d; font-weight:600; }
@@ -188,6 +196,9 @@
     <path d="M6 10.8h12M12 5.5v5M8.5 17.5l-3 4m10-4 3 4M7.5 20h9"/>
     <path d="M8.9 14.2h.2m5.8 0h.2" stroke-width="2.6"/>
   </symbol>
+  <symbol id="place-icon-ferry" viewBox="0 0 24 24">
+    <path d="M6 13V6h12v7M9 6V3h6v3M3 14l9-4 9 4-3 5M3 14l3 5M12 10v6M2 21q2-2 4 0t4 0t4 0t4 0t4 0"/>
+  </symbol>
   <symbol id="place-icon-bus" viewBox="0 0 24 24">
     <path d="M3 17H2V6.8C2 5.1 3 4 4.8 4h13.6c1.6 0 2.3.9 2.7 2.4l1 5.1V17h-1.7M8.5 17h6.7M2.5 11h19M8 5v6m5-6v6"/>
     <circle cx="6.1" cy="17.4" r="2.2"/><circle cx="17.8" cy="17.4" r="2.2"/>
@@ -235,8 +246,9 @@
         <option value="pompeii">Pompeii · 庞贝古城</option>
         <option value="italy">All Italy · 意大利全境</option>
       </select>
-      <label class="map-toggle"><input type="checkbox" id="transportToggle" checked>Airports &amp; stations · 机场与车站</label>
+      <label class="map-toggle"><input type="checkbox" id="transportToggle" checked>Other transport pins · 其他交通点</label>
       <div id="mapStays" class="map-stays" role="group" aria-label="Day’s lodging · 当日住宿"></div>
+      <div id="mapTransport" class="map-stays transport-links" role="group" aria-label="Transport locations · 交通地点"></div>
     </div>
     <div id="travel-map" role="region" aria-label="Sightseeing map · 景点地图"></div>
     <div>
@@ -250,6 +262,7 @@
 const placeTypes = new Map([
   ["hotel",   {label:"Hotel · 酒店", color:"#80482e", ink:"#fff"}],
   ["rail",    {label:"Train / metro · 火车／地铁站", color:"#172f50", ink:"#fff"}],
+  ["ferry",   {label:"Water bus · 水上巴士", color:"#176379", ink:"#fff"}],
   ["bus",     {label:"Bus / tour pickup · 巴士／集合点", color:"#f9cb53", ink:"#352700"}],
   ["airport", {label:"Airport · 机场", color:"#89ded2", ink:"#103a37"}]
 ]);
@@ -357,24 +370,56 @@ const boat = "Water bus / walk · 水上巴士或步行", tour = "Tour bus · �
 const veniceHotel = [veniceStay.labelEn, veniceStay.labelZh, "hotel"];
 const patria = [romeStay.labelEn, romeStay.labelZh, "hotel"];
 const dimora = [florenceStay.labelEn, florenceStay.labelZh, "hotel"];
-const termini = ["Roma Termini", "罗马特米尼站", "rail"];
+function transportPlace(placeType, labelEn, labelZh, point) {
+  return {placeType, region:"transit", labelEn, labelZh, point};
+}
+const transit = {
+  iad: transportPlace("airport", "Washington Dulles (IAD)", "华盛顿杜勒斯机场", [38.9531, -77.4565]),
+  lis: transportPlace("airport", "Lisbon Airport (LIS)", "里斯本机场", [38.7742, -9.1342]),
+  fco: transportPlace("airport", "Fiumicino Airport (FCO)", "罗马菲乌米奇诺机场", [41.8003, 12.2389]),
+  fcoRail: transportPlace("rail", "Fiumicino Aeroporto station", "菲乌米奇诺机场火车站", [41.79417, 12.25111]),
+  termini: transportPlace("rail", "Roma Termini", "罗马特米尼站", [41.901195, 12.5016713]),
+  repubblica: transportPlace("rail", "Repubblica · Metro A", "共和广场地铁站", [41.9025, 12.49556]),
+  ottaviano: transportPlace("rail", "Ottaviano · Metro A", "奥塔维亚诺地铁站", [41.90944, 12.45806]),
+  garbatella: transportPlace("rail", "Garbatella · Metro B", "加尔巴泰拉地铁站", [41.8663, 12.4831]),
+  napoli: transportPlace("rail", "Napoli Centrale", "那不勒斯中央车站", [40.85255, 14.272]),
+  garibaldi: transportPlace("rail", "Napoli Garibaldi · EAV", "那不勒斯加里波第私铁站", [40.8509, 14.2734]),
+  pompei: transportPlace("rail", "Pompei Scavi – Villa dei Misteri", "庞贝遗址站", [40.74879, 14.4809]),
+  santaLucia: transportPlace("rail", "Venezia Santa Lucia", "威尼斯圣露西亚站", [45.4411, 12.321]),
+  ferrovia: transportPlace("ferry", "Ferrovia water-bus stops", "火车站前水上巴士码头区", [45.4406, 12.3217]),
+  venicePier: transportPlace("ferry", "Hotel-side pier · TBD", "酒店附近码头待定"),
+  vce: transportPlace("airport", "Venice Marco Polo (VCE)", "威尼斯马可波罗机场", [45.50528, 12.35194]),
+  smn: transportPlace("rail", "Firenze Santa Maria Novella", "佛罗伦萨新圣母玛利亚站", [43.7765, 11.2479]),
+  flr: transportPlace("airport", "Florence Airport (FLR)", "佛罗伦萨机场", [43.80861, 11.20278]),
+  pickup: transportPlace("bus", "Florence tour pickup · TBD", "佛罗伦萨集合地点待定"),
+  dropoff: transportPlace("bus", "Florence tour drop-off · TBD", "佛罗伦萨下车点待定")
+};
+const cityTransport = {
+  rome: [transit.fco, transit.termini, transit.fcoRail],
+  venice: [transit.vce, transit.santaLucia, transit.ferrovia],
+  florence: [transit.flr, transit.smn],
+  pompeii: [transit.napoli, transit.garibaldi, transit.pompei]
+};
+function transferStop(time, place, en = place.labelEn, zh = place.labelZh) {
+  return {...place, time, en, zh, transfer:true};
+}
 const outbound = "IAD → LIS → FCO · TP234 + TP834 · 12h 40m";
 const tripDays = [
   {id: "apr12", nav: "Mon 4/12", date: "Monday, April 12th · 4月12日 周一", city: "In flight · 飞机上", area: "Washington → Lisbon · 华盛顿 → 里斯本",
     lodgingNote: "Overnight flight · 夜宿航班",
     flight: outbound,
     timeline: [
-      {time: at("≈19:00", "22:05"), en: "Depart Washington Dulles (IAD) · TP234", zh: "华盛顿杜勒斯机场起飞，搭乘 TP234", placeType: "airport", region: "transit", point: [38.9531, -77.4565], labelEn: "Washington Dulles (IAD)", labelZh: "华盛顿杜勒斯机场"},
-      {time: at("TBD", null, "TP234 · Overnight · 次日抵达", "≈7h 10m"), en: "Lisbon Airport (LIS) · Apr 13", zh: "里斯本机场（4月13日抵达）", placeType: "airport", region: "transit", point: [38.7742, -9.1342], labelEn: "Lisbon Airport (LIS)", labelZh: "里斯本机场"}
+      {time: at("≈19:00", "22:05"), en: "Depart Washington Dulles (IAD) · TP234", zh: "华盛顿杜勒斯机场起飞，搭乘 TP234", ...transit.iad},
+      {time: at("TBD", null, "TP234 · Overnight · 次日抵达", "≈7h 10m"), en: "Lisbon Airport (LIS) · Apr 13", zh: "里斯本机场（4月13日抵达）", ...transit.lis}
     ],
     tip: "Arrive at IAD around 19:00 for check-in and baggage drop. · 建议约19:00抵达IAD办理值机和托运。"
   },
   {id: "apr13", nav: "Tue 4/13", date: "Tuesday, April 13th · 4月13日 周二", city: "Rome · 罗马", area: "Arrival day · 抵达日",
     flight: outbound,
     timeline: [
-      {time: at("TBD", "TBD"), en: "Lisbon (LIS) · Schengen entry & connection", zh: "里斯本机场转机并办理申根入境边检", placeType: "airport", region: "transit", point: [38.7742, -9.1342], labelEn: "Lisbon Airport (LIS)", labelZh: "里斯本机场"},
-      {time: at("16:45", "≈18:00", "TP834 · Flight · 航班", "≈3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", placeType: "airport", region: "transit", point: [41.8003, 12.2389], labelEn: "Fiumicino Airport (FCO)", labelZh: "罗马菲乌米奇诺机场"},
-      {time: at("≈18:32", "≈18:40", express), en: "Roma Termini", zh: "罗马特米尼站", placeType: "rail", region: "transit", point: [41.901195, 12.5016713], labelEn: "Roma Termini", labelZh: "罗马特米尼站"},
+      {time: at("TBD", "TBD"), en: "Lisbon (LIS) · Schengen entry & connection", zh: "里斯本机场转机并办理申根入境边检", ...transit.lis},
+      {time: at("16:45", "≈18:00", "TP834 · Flight · 航班", "≈3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", ...transit.fco, mapAfter: [transit.fcoRail]},
+      {time: at("≈18:32", "≈18:40", express), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
       hotelStop(romeStay, at("≈18:55", "≈20:20", walk), "Hotel Patria · Check-in & dinner nearby", "帕特里亚酒店入住，附近晚餐"),
       {time: at("≈20:40", "≈21:00", walk), en: "Trevi Fountain · Optional", zh: "特雷维喷泉夜景（可选）", region: "rome", point: [41.90087, 12.48336], labelEn: "Trevi Fountain (optional)", labelZh: "特雷维喷泉（可选）"},
       via(at("≈21:20", null, walk), ...patria)
@@ -397,7 +442,7 @@ const tripDays = [
   {id: "apr15", nav: "Thu 4/15", date: "Thursday, April 15th · 4月15日 周四", city: "Vatican & Trastevere · 梵蒂冈与特拉斯提弗列", area: "Vatican → Sant’Angelo → dinner · 梵蒂冈 → 圣天使堡 → 晚餐",
     timeline: [
       via(at(null, "≈07:00"), ...patria),
-      {time: at("≈07:40", "≈10:30", "Metro A + walk · 地铁 A 线及步行 · Repubblica → Ottaviano"), en: "Vatican Museums · Aim for 08:00–08:30 entry", zh: "梵蒂冈博物馆（计划 08:00–08:30 入场）", region: "rome", point: [41.9069066, 12.4529313]},
+      {time: at("≈07:40", "≈10:30", "Metro A + walk · 地铁 A 线及步行 · Repubblica → Ottaviano"), en: "Vatican Museums · Aim for 08:00–08:30 entry", zh: "梵蒂冈博物馆（计划 08:00–08:30 入场）", mapBefore: [transit.repubblica, transit.ottaviano], region: "rome", point: [41.9069066, 12.4529313]},
       {time: at("≈10:45", "≈11:10", "Museum route · 馆内步行"), en: "Sistine Chapel", zh: "西斯廷礼拜堂", region: "rome", point: [41.9027, 12.4541]},
       {time: at("≈11:50", "≈13:30", "Walk via public exit · 经公共出口步行"), en: "St Peter’s Basilica · Allow for security", zh: "圣彼得大教堂（预留安检时间）", region: "rome", point: [41.9022, 12.4537]},
       via(at("≈13:40", "≈14:45", walk), "Lunch in Borgo", "博尔戈区午餐"),
@@ -411,13 +456,13 @@ const tripDays = [
   {id: "apr16", nav: "Fri 4/16", date: "Friday, April 16th · 4月16日 周五", city: "Pompeii · 庞贝古城", area: "Rome ↔ Naples ↔ Pompeii · 罗马 ↔ 那不勒斯 ↔ 庞贝",
     timeline: [
       via(at(null, "≈06:15"), ...patria),
-      via(at("≈06:30", "≈07:00", walk), ...termini),
-      {time: at("≈08:10", "≈08:45", rail), en: "Napoli Centrale → Garibaldi", zh: "那不勒斯中央车站换乘至加里波第站", placeType: "rail", region: "transit", point: [40.85255, 14.272], labelEn: "Napoli Centrale", labelZh: "那不勒斯中央车站"},
-      {time: at("≈09:25", "≈09:30", localTrain), en: "Pompei Scavi – Villa dei Misteri", zh: "庞贝遗址站", placeType: "rail", region: "transit", point: [40.74879, 14.4809], labelEn: "Pompei Scavi – Villa dei Misteri", labelZh: "庞贝遗址站"},
+      transferStop(at("≈06:30", "≈07:00", walk), transit.termini),
+      {time: at("≈08:10", "≈08:45", rail), en: "Napoli Centrale → Garibaldi", zh: "那不勒斯中央车站换乘至加里波第站", ...transit.napoli, mapAfter: [transit.garibaldi]},
+      {time: at("≈09:25", "≈09:30", localTrain), en: "Pompei Scavi – Villa dei Misteri", zh: "庞贝遗址站", ...transit.pompei},
       {time: at("≈09:40", "≈14:15", walk), en: "Pompeii Archaeological Park", zh: "庞贝遗址预留至少4小时游览", region: "pompeii", point: [40.74982, 14.48673], labelZh: "庞贝古城"},
-      via(at("≈14:25", "≈14:50", walk), "Pompei Scavi – Villa dei Misteri", "庞贝遗址站", "rail"),
-      via(at("≈15:30", "≈16:20", localTrain), "Napoli Garibaldi → Centrale", "那不勒斯加里波第站换乘至中央车站", "rail"),
-      {time: at("≈17:30", "≈17:40", rail), en: "Roma Termini", zh: "罗马特米尼站", placeType: "rail", region: "transit", point: [41.901195, 12.5016713], labelEn: "Roma Termini", labelZh: "罗马特米尼站"},
+      transferStop(at("≈14:25", "≈14:50", walk), transit.pompei),
+      {...transferStop(at("≈15:30", "≈16:20", localTrain), transit.garibaldi, "Napoli Garibaldi → Centrale", "那不勒斯加里波第站换乘至中央车站"), mapAfter: [transit.napoli]},
+      {time: at("≈17:30", "≈17:40", rail), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
       via(at("≈17:55", null, walk), ...patria)
     ],
     tip: "This is a long day trip. Buy the dated park ticket in advance, start early, and bring sun protection. · 这是很长的一日游，提前买遗址门票、尽早出发并做好防晒。"
@@ -427,8 +472,8 @@ const tripDays = [
       via(at(null, "≈08:00"), "Hotel Patria · Leave bags", "帕特里亚酒店退房寄存行李", "hotel"),
       {time: at("≈08:30", "≈11:00", walk), en: "Galleria Borghese · 09:00–11:00 visit", zh: "博尔盖塞美术馆（计划 09:00–11:00 参观）", region: "rome", point: [41.9141133, 12.4921053], labelEn: "Borghese Gallery", labelZh: "博尔盖塞美术馆"},
       hotelStop(romeStay, at("≈11:30", "≈12:35", walk), "Pick up bags at Hotel Patria and have a quick lunch", "回帕特里亚酒店取行李并吃简餐"),
-      {time: at("≈12:50", "≈13:30", walk), en: "Roma Termini · Train to Venice", zh: "罗马特米尼站，乘车前往威尼斯", placeType: "rail", region: "transit", point: [41.901195, 12.5016713], labelEn: "Roma Termini", labelZh: "罗马特米尼站"},
-      {time: at("≈17:30", "≈17:50", rail), en: "Venezia Santa Lucia", zh: "威尼斯圣露西亚站", placeType: "rail", region: "transit", point: [45.4411, 12.321], labelEn: "Venice Santa Lucia Station", labelZh: "威尼斯圣露西亚站"},
+      {time: at("≈12:50", "≈13:30", walk), en: "Roma Termini · Train to Venice", zh: "罗马特米尼站，乘车前往威尼斯", ...transit.termini},
+      {time: at("≈17:30", "≈17:50", rail), en: "Venezia Santa Lucia", zh: "威尼斯圣露西亚站", ...transit.santaLucia, mapAfter: [transit.ferrovia, transit.venicePier]},
       via(at("TBD", "TBD", boat), ...veniceHotel),
       {time: at("≈19:30", "≈20:00", boat), en: "Rialto Bridge (optional if energy allows)", zh: "体力允许可逛里亚托桥", region: "venice", point: [45.438, 12.33585], labelEn: "Rialto Bridge", labelZh: "里亚托桥"},
       via(at("TBD", null, boat), ...veniceHotel)
@@ -438,7 +483,7 @@ const tripDays = [
   {id: "apr18", nav: "Sun 4/18", date: "Sunday, April 18th · 4月18日 周日", city: "Venice · 威尼斯", area: "Dorsoduro → San Marco → Grand Canal · 多尔索杜罗 → 圣马可 → 大运河",
     timeline: [
       via(at(null, "TBD"), ...veniceHotel),
-      {time: at("≈09:00", "≈10:25", boat), en: "Accademia Galleries", zh: "威尼斯学院美术馆", region: "venice", point: [45.43139, 12.32833]},
+      {time: at("≈09:00", "≈10:25", boat), en: "Accademia Galleries", zh: "威尼斯学院美术馆", mapBefore: [transit.venicePier], region: "venice", point: [45.43139, 12.32833]},
       {time: at("≈10:50", "≈13:00", walk), en: "Doge’s Palace", zh: "总督宫", region: "venice", point: [45.43373, 12.34019]},
       via(at("≈13:05", "≈14:00", walk), "Lunch near St Mark’s Square", "圣马可广场附近午餐"),
       {time: at("≈14:05", "≈15:15", walk), en: "St Mark’s Basilica", zh: "圣马可大教堂（周日下午参观）", region: "venice", point: [45.43451, 12.33971], labelZh: "圣马可大教堂"},
@@ -450,8 +495,8 @@ const tripDays = [
   {id: "apr19", nav: "Mon 4/19", date: "Monday, April 19th · 4月19日 周一", city: "Venice → Florence · 威尼斯 → 佛罗伦萨", area: "Duomo complex & historic center · 大教堂建筑群与老城",
     timeline: [
       via(at(null, "TBD"), ...veniceHotel),
-      via(at("≈07:30", "≈08:00", boat), "Venezia Santa Lucia", "威尼斯圣露西亚站", "rail"),
-      {time: at("≈10:15", "≈10:25", rail), en: "Firenze Santa Maria Novella", zh: "佛罗伦萨新圣母玛利亚站", placeType: "rail", region: "transit", point: [43.7765, 11.2479], labelEn: "Florence Santa Maria Novella", labelZh: "佛罗伦萨新圣母玛利亚站"},
+      {...transferStop(at("≈07:30", "≈08:00", boat), transit.santaLucia), mapBefore: [transit.venicePier, transit.ferrovia]},
+      {time: at("≈10:15", "≈10:25", rail), en: "Firenze Santa Maria Novella", zh: "佛罗伦萨新圣母玛利亚站", ...transit.smn},
       hotelStop(florenceStay, at("≈10:40", "≈12:55", walk), "La Dimora del Mercante · Bags & lunch nearby", "酒店寄存行李，在共和广场附近午餐"),
       {time: at("≈13:05", "≈14:30", walk), en: "Brunelleschi’s Dome · Aim for 13:30 entry", zh: "圣母百花大教堂穹顶（计划 13:30 入场）", region: "florence", point: [43.77308, 11.25695]},
       {time: at("≈14:35", "≈16:45", walk), en: "Florence Cathedral Museum", zh: "圣母百花大教堂博物馆", region: "florence", point: [43.77334, 11.25807]},
@@ -476,10 +521,10 @@ const tripDays = [
   {id: "apr21", nav: "Wed 4/21", date: "Wednesday, April 21st · 4月21日 周三", city: "Tuscany · 托斯卡纳", area: "Siena & San Gimignano · 锡耶纳与圣吉米尼亚诺",
     timeline: [
       via(at(null, "TBD"), ...dimora),
-      via(at("≈07:45", "≈08:00", "To tour pickup · 前往集合点"), "Florence pickup · Location TBD", "佛罗伦萨集合地点待定", "bus"),
+      transferStop(at("≈07:45", "≈08:00", "To tour pickup · 前往集合点"), transit.pickup),
       {time: at("≈09:30", "≈12:30", tour), en: "Siena · Small-group tour from Florence", zh: "锡耶纳 · 从佛罗伦萨出发跟团游览", region: "tuscany", point: [43.31833, 11.33139], labelEn: "Siena", labelZh: "锡耶纳"},
       {time: at("≈13:30", "≈16:30", tour), en: "San Gimignano", zh: "圣吉米尼亚诺", region: "tuscany", point: [43.46736, 11.04385]},
-      {time: at("≈17:45", "≈17:50", tour), en: "Return to Florence", zh: "傍晚返回佛罗伦萨市区", placeType: "bus", region: "transit", point: [43.7714, 11.2541], approximate: true, labelEn: "Florence · Drop-off TBD", labelZh: "佛罗伦萨 · 下车点待定"},
+      {time: at("≈17:45", "≈17:50", tour), en: "Return to Florence", zh: "傍晚返回佛罗伦萨市区", ...transit.dropoff},
       via(at("TBD", null, "From tour drop-off · 从下车点返回"), ...dimora)
     ],
     tip: "Bring a wind-resistant layer for the Tuscan hills. · 托斯卡纳丘陵风较大，带一件防风外套。"
@@ -487,8 +532,8 @@ const tripDays = [
   {id: "apr22", nav: "Thu 4/22", date: "Thursday, April 22nd · 4月22日 周四", city: "Florence → Rome · 佛罗伦萨 → 罗马", area: "Historic center → Testaccio → Ostiense · 老城 → Testaccio → Ostiense",
     timeline: [
       via(at(null, "≈06:15"), ...dimora),
-      via(at("≈06:30", "≈07:00", walk), "Firenze Santa Maria Novella", "佛罗伦萨新圣母玛利亚站", "rail"),
-      {time: at("≈08:30", "≈08:40", rail), en: "Roma Termini", zh: "罗马特米尼站", placeType: "rail", region: "transit", point: [41.901195, 12.5016713], labelEn: "Roma Termini", labelZh: "罗马特米尼站"},
+      transferStop(at("≈06:30", "≈07:00", walk), transit.smn),
+      {time: at("≈08:30", "≈08:40", rail), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
       hotelStop(romeStay, at("≈08:55", "≈09:20", walk), "Hotel Patria · Tentative bag drop", "帕特里亚酒店寄存行李（暂定）"),
       {time: at("≈09:45", "≈10:10", walk), en: "Spanish Steps", zh: "游览西班牙台阶", region: "rome", point: [41.90572, 12.48233], labelZh: "西班牙台阶"},
       {time: at("≈10:25", "≈10:45", walk), en: "Trevi Fountain", zh: "游览特雷维喷泉", region: "rome", point: [41.90087, 12.48336], labelZh: "特雷维喷泉"},
@@ -497,7 +542,7 @@ const tripDays = [
       {time: at("≈12:50", "≈14:00", taxi), en: "Lunch at Testaccio Market", zh: "约13:00抵达Testaccio市场吃午餐", region: "rome", point: [41.8781225, 12.4760175], labelEn: "Testaccio Market", labelZh: "泰斯塔乔市场"},
       {time: at("≈14:20", "≈15:20", walk), en: "Ostiense Street Art", zh: "欣赏Ostiense街头艺术", region: "rome", point: [41.87228, 12.47889], labelZh: "奥斯蒂恩塞街头艺术区"},
       {time: at("≈15:35", "≈17:45", walk), en: "Centrale Montemartini Museum", zh: "参观Centrale Montemartini博物馆", region: "rome", point: [41.867049, 12.478972], labelEn: "Centrale Montemartini", labelZh: "蒙特马尔蒂尼博物馆"},
-      via(at("≈18:15", null, "Metro B + walk · 地铁 B 线及步行"), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel")
+      {...via(at("≈18:15", null, "Metro B + walk · 地铁 B 线及步行"), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel"), mapBefore: [transit.garbatella, transit.termini]}
     ],
     tip: "If the train arrives late or luggage drop-off takes longer, skip one city-center stop to protect lunch and the museum visit. · 若火车晚到或寄存行李耽误，删掉一个市中心停留点，保住市场午餐和博物馆。"
   },
@@ -505,10 +550,10 @@ const tripDays = [
     flight: "FCO → LIS → IAD · TP833 + TP233 · 13h 35m",
     timeline: [
       via(at(null, "≈08:45"), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel"),
-      via(at("≈09:00", "≈09:20", walk), ...termini),
-      {time: at("≈09:52", "13:00", express), en: "Rome Fiumicino (FCO) · Check-in", zh: "罗马菲乌米奇诺机场办理值机", placeType: "airport", region: "transit", point: [41.8003, 12.2389], labelEn: "Fiumicino Airport (FCO)", labelZh: "罗马菲乌米奇诺机场"},
-      {time: at("TBD", "TBD", "TP833 · Flight · 航班", "≈3h 10m"), en: "Lisbon (LIS) · Schengen exit & connection", zh: "里斯本机场转机并办理申根出境边检", placeType: "airport", region: "transit", point: [38.7742, -9.1342], labelEn: "Lisbon Airport (LIS)", labelZh: "里斯本机场"},
-      {time: at("20:35", null, "TP233 · Flight · 航班", "≈8h 20m"), en: "Arrive at Washington Dulles (IAD)", zh: "约20:35抵达华盛顿", placeType: "airport", region: "transit", point: [38.9531, -77.4565], labelEn: "Washington Dulles (IAD)", labelZh: "华盛顿杜勒斯机场"}
+      transferStop(at("≈09:00", "≈09:20", walk), transit.termini),
+      {time: at("≈09:52", "13:00", express), en: "Rome Fiumicino (FCO) · Check-in", zh: "罗马菲乌米奇诺机场办理值机", ...transit.fco, mapBefore: [transit.fcoRail]},
+      {time: at("TBD", "TBD", "TP833 · Flight · 航班", "≈3h 10m"), en: "Lisbon (LIS) · Schengen exit & connection", zh: "里斯本机场转机并办理申根出境边检", ...transit.lis},
+      {time: at("20:35", null, "TP233 · Flight · 航班", "≈8h 20m"), en: "Arrive at Washington Dulles (IAD)", zh: "约20:35抵达华盛顿", ...transit.iad}
     ],
     tip: "Complete the Schengen exit check in Lisbon. Keep tax-refund goods accessible for customs at FCO. · 在里斯本办理申根出境边检；退税物品放在FCO便于查验。"
   }
@@ -703,6 +748,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-daily-hotels" defer></script>
+<script src="assets/traveling-map.js?v=20261209-daily-transit" defer></script>
 </body>
 </html>

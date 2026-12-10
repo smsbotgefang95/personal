@@ -4,12 +4,26 @@ const transportToggle = document.getElementById("transportToggle");
 const mapPanel = document.querySelector(".map-column");
 const legend = document.getElementById("dayLegend");
 const mapStays = document.getElementById("mapStays");
+const mapTransport = document.getElementById("mapTransport");
 const areas = new Map(Array.from(areaPicker.options, option => [option.value, option.text]));
 const visits = tripDays.flatMap((day, i) => day.stops.flatMap((stop, j) => stop.point ? [{
   day, stop, point:stop.point, region:stop.region, color:dayColors[i], number:j+1,
   en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
 }] : []));
 const sights = visits.filter(v => areas.has(v.region));
+// A station can serve several legs on one day. Give it one locator and retain each visit time.
+const dailyTransport = new Map();
+for (const day of tripDays) {
+  const places = new Map();
+  for (const stop of day.timeline) {
+    for (const place of [...(stop.mapBefore || []), stop, ...(stop.mapAfter || [])]) {
+      if (place.region !== "transit") continue;
+      if (!places.has(place.labelEn)) places.set(place.labelEn, {place, calls:[]});
+      if (place.time) places.get(place.labelEn).calls.push(place);
+    }
+  }
+  dailyTransport.set(day.id, places);
+}
 const dateOptions = document.createElement("optgroup");
 dateOptions.label = "Daily routes · 每日路线";
 tripDays.forEach(day => dateOptions.append(new Option(day.nav + " · " + day.city.split(" · ")[0], day.id)));
@@ -35,11 +49,70 @@ function selectDay(day, jump) {
 function locateStop(day, stop) {
   if (!travelMap) return;
   if (displayMode !== day.id) selectDay(day, false);
-  const pin = visiblePins.find(pin => pin.visit.stop === stop);
+  const pin = visiblePins.find(pin => pin.visit.stop === stop) || transportPin(stop);
   if (!pin) return;
   travelMap.setView(stop.point, Math.max(16,travelMap.getZoom()), {animate:false});
   pin.marker.openPopup();
   revealMap();
+}
+function transportPin(place) {
+  return visiblePins.find(pin => pin.visit.region === "transit" && pin.visit.en === place.labelEn);
+}
+function transportVisit(place, day) {
+  return {stop:place, day, point:place.point, region:"transit", en:place.labelEn, zh:place.labelZh};
+}
+function locateTransport(place) {
+  let pin = transportPin(place);
+  if (!pin) {
+    transportToggle.checked = true;
+    const day = tripDays.find(day => day.id === displayMode);
+    drawPins(mapRows(day), day);
+    pin = transportPin(place);
+  }
+  if (pin) {
+    travelMap.setView(place.point, 16, {animate:false});
+    pin.marker.openPopup();
+  }
+}
+function transportLinks(places) {
+  const links = document.createElement("div");
+  links.className = "transport-group";
+  for (const place of places) {
+    const link = document.createElement(place.point ? "button" : "span");
+    addPlaceIcon(link, place.placeType);
+    link.append(place.labelEn + " · " + place.labelZh);
+    if (place.point) {
+      link.type = "button";
+      link.addEventListener("click", () => locateTransport(place));
+    }
+    links.append(link);
+  }
+  return links;
+}
+function renderTransport(day) {
+  mapTransport.replaceChildren();
+  const scheduled = dailyTransport.get(day?.id);
+  if (scheduled?.size) {
+    const label = document.createElement("strong");
+    label.textContent = "Day’s transport · 当日交通";
+    const links = transportLinks(Array.from(scheduled.values(), entry => entry.place));
+    links.prepend(label);
+    mapTransport.append(links);
+  }
+  const cities = day ? new Set([...hotelsOnMap(day).map(stay => stay.city), ...day.stops.map(stop => stop.region)]) : new Set([displayMode]);
+  const local = new Set();
+  for (const city of cities) {
+    for (const place of cityTransport[city] || []) {
+      if (!scheduled?.has(place.labelEn)) local.add(place);
+    }
+  }
+  if (local.size) {
+    const group = document.createElement("details");
+    const title = document.createElement("summary");
+    title.textContent = "Local airports & stations · 当地机场与车站";
+    group.append(title, transportLinks(local));
+    mapTransport.append(group);
+  }
 }
 function hotelsOnMap(day) {
   return stays.filter(stay => day ? stay.events[day.id] : stay.city === displayMode);
@@ -120,12 +193,14 @@ function addPin(visit, kind = "sight") {
       when.textContent = hub ? type.label : visit.day.date;
     }
     info.append(when);
-    if (!hub && visit.stop.time) {
+    const stationCalls = dailyTransport.get(visit.day?.id)?.get(visit.en)?.calls;
+    const calls = stationCalls || (visit.stop.time ? [visit.stop] : []);
+    for (const stop of hub ? [] : calls) {
       const clocks = document.createElement("small");
-      const times = stopClocks(visit.stop.time).map(pair => pair.join(" ")).join(" · ");
+      const times = stopClocks(stop.time).map(pair => pair.join(" ")).join(" · ");
       clocks.textContent = visit.stop.stay ? visit.day.nav + " · " + times : times;
       info.append(clocks);
-      const leg = visit.stop.inbound;
+      const leg = stop.inbound;
       if (leg) {
         const transfer = document.createElement("small");
         transfer.textContent = "↳ " + leg.mode + " · " + leg.duration;
@@ -274,10 +349,16 @@ function drawPins(rows, day) {
       addPin({region:"stay", stop:{stay,placeType:"hotel"}, day, point:stay.point, en:stay.labelEn,
         zh:stay.labelZh}, "hotel");
     }
+    const occupied = new Set(shown.map(visit => visit.point.join(",")));
+    for (const {place} of dailyTransport.get(day?.id)?.values() || []) {
+      if (!place.point || occupied.has(place.point.join(","))) continue;
+      addPin(transportVisit(place, day), "transfer");
+      occupied.add(place.point.join(","));
+    }
     if (transportToggle.checked) {
-      const occupied = new Set(shown.map(v=>v.point.join(",")));
-      const hubs = uniquePlaces(visits.filter(v=>v.region==="transit" && !occupied.has(v.point.join(",")) && !v.stop.approximate));
-      hubs.forEach(v=>addPin(v,"hub"));
+      for (const place of Object.values(transit)) {
+        if (place.point && !occupied.has(place.point.join(","))) addPin(transportVisit(place), "hub");
+      }
     }
   }
   layoutPins();
@@ -300,11 +381,16 @@ function showMap(mode) {
   }
   updateLegend(rows,day);
   renderDayHotels(day);
+  renderTransport(day);
   travelMap.invalidateSize({pan:false});
   const sites = rows.filter(v=>areas.has(v.region) || v.region==="stay");
   // Arrivals and day trips open at the local sights. Every transfer can be located from the list.
   const fit = day && ["apr13","apr16","apr21"].includes(mode) ? sites : rows;
   const points = fit.map(v=>v.point);
+  for (const {place} of dailyTransport.get(day?.id)?.values() || []) {
+    // Open arrival day on Rome and FCO. The Lisbon connection has its own locator.
+    if (place.point && !(mode === "apr13" && place.labelEn === transit.lis.labelEn)) points.push(place.point);
+  }
   for (const stay of hotelsOnMap(day)) {
     if (stay.point) points.push(stay.point);
   }
