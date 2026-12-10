@@ -1,0 +1,288 @@
+// Stop numbers come from itinerary order, including intervening luggage and transfer stops.
+const areaPicker = document.getElementById("mapArea");
+const transportToggle = document.getElementById("transportToggle");
+const mapPanel = document.querySelector(".map-column");
+const legend = document.getElementById("dayLegend");
+const areas = new Map(Array.from(areaPicker.options, option => [option.value, option.text]));
+const visits = tripDays.flatMap((day, i) => day.stops.flatMap((stop, j) => stop.point ? [{
+  day, stop, point:stop.point, region:stop.region, color:dayColors[i], number:j+1,
+  en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
+}] : []));
+const sights = visits.filter(v => areas.has(v.region));
+const dateOptions = document.createElement("optgroup");
+dateOptions.label = "Daily routes · 每日路线";
+tripDays.forEach(day => dateOptions.append(new Option(day.nav + " · " + day.city.split(" · ")[0], day.id)));
+areaPicker.append(dateOptions);
+
+let travelMap, pins, routes, leaders;
+let visiblePins = [];
+let displayMode = "rome";
+let labelFrame;
+const isMobile = () => matchMedia("(max-width:860px)").matches;
+function revealMap() {
+  if (isMobile()) mapPanel.scrollIntoView({behavior:"smooth", block:"start"});
+}
+function selectDay(day, jump) {
+  selectedDay = day.id;
+  syncActiveDay();
+  const card = document.getElementById(day.id);
+  card.open = true;
+  if (jump && !isMobile()) card.scrollIntoView({behavior:"smooth",block:"start"});
+  showMap(day.id);
+  if (jump) revealMap();
+}
+function locateStop(day, stop) {
+  if (!travelMap) return;
+  if (displayMode !== day.id) selectDay(day, false);
+  const pin = visiblePins.find(pin => pin.visit.stop === stop);
+  if (!pin) return;
+  travelMap.setView(stop.point, Math.max(16,travelMap.getZoom()), {animate:false});
+  pin.marker.openPopup();
+  revealMap();
+}
+function uniquePlaces(rows) {
+  // One pin for repeat visits in city view, with the later scheduled visit on top.
+  return [...new Map(rows.map(v => [v.point.join(","), v])).values()];
+}
+function nameBlock(v) {
+  const names = document.createElement("span");
+  names.className = "site-label";
+  const en = document.createElement("span");
+  en.textContent = v.en;
+  const zh = document.createElement("span");
+  zh.lang = "zh-Hans";
+  zh.textContent = v.zh;
+  names.append(en,zh);
+  return names;
+}
+function addPin(visit, kind = "sight") {
+  const hub = kind === "hub";
+  const size = hub ? 14 : 27;
+  const contents = document.createElement("span");
+  const color = hub ? "#367ab7" : visit.color;
+  contents.style.setProperty("--pin-color",color);
+  const circle = document.createElement("span");
+  circle.className = "pin";
+  circle.textContent = hub ? "" : visit.number;
+  const label = nameBlock(visit);
+  contents.append(circle, label);
+  const icon = L.divIcon({className:"site-marker " + kind, html:contents, iconSize:[size,size], iconAnchor:[size/2,size/2]});
+  const title = [visit.day?.nav, hub ? "" : visit.number, visit.en, visit.zh].filter(Boolean).join(" · ");
+  const marker = L.marker(visit.point, {icon, title, riseOnHover:true, zIndexOffset:hub ? -2000 : 0}).addTo(pins);
+  marker.getElement().setAttribute("aria-label",title);
+  if (kind === "area") {
+    marker.on("click", () => showMap(visit.region));
+  } else {
+    const info = nameBlock(visit);
+    const when = document.createElement("small");
+    when.textContent = hub ? "Airport / station · 机场／车站" : visit.day.date + " · " + visit.stop.time;
+    info.append(when);
+    marker.bindPopup(info,{offset:[0,-12],autoPanPadding:[25,35]});
+  }
+  visiblePins.push({marker,visit,kind,size,circle,label});
+}
+
+// Lay out the number and both names as one unit. If the unit needs to move,
+// keep a line back to the original point and leave the route coordinates untouched.
+function layoutPins() {
+  if (!travelMap) return;
+  leaders.clearLayers();
+  const {x:width,y:height} = travelMap.getSize();
+  const reserved = [[0,0,49,83],[0,height-18,width,height]];
+  const items = visiblePins.map(pin => {
+    const {x,y} = travelMap.latLngToContainerPoint(pin.visit.point);
+    const onScreen = x >= 0 && x <= width && y >= 0 && y <= height;
+    pin.marker.getElement().style.visibility = onScreen ? "visible" : "hidden";
+    pin.label.hidden = false;
+    return {...pin,x,y,onScreen};
+  }).filter(p => p.onScreen);
+  mapPanel.classList.toggle("dense", items.length>10);
+  // Read all dimensions before updating positions to avoid repeated layout work.
+  items.forEach(p => { p.w = p.label.offsetWidth; p.h = Math.max(p.size,p.label.offsetHeight); });
+  const targets = items.filter(p => p.kind !== "hub");
+  const overlaps = (a,b) => a[0] < b[2]+3 && b[0] < a[2]+3 && a[1] < b[3]+3 && b[1] < a[3]+3;
+  // Place the sights before transit symbols so stations cannot crowd them out.
+  const priority = p => p.kind === "hub" ? 2 : Number(p.visit.region === "transit");
+  items.sort((a,b) => priority(a)-priority(b) || a.y-b.y);
+  for (const p of items) {
+    const {x,y,w,h,size,circle,label} = p;
+    const radius = size/2;
+    let best, bestCost = Infinity;
+    const isHub = p.kind === "hub";
+    const maxShift = isHub ? 0 : Math.max(width,height);
+    const boxWidth = size+w+3;
+    // Prefer the real coordinates. Try either side of the pin, then the
+    // nearest open edge of each previously placed label.
+    const edges = [5,width-boxWidth-5];
+    targets.forEach(q => {
+      if (q !== p) edges.push(q.x-q.size/2-boxWidth-4, q.x+q.size/2+4);
+    });
+    reserved.forEach(b=>edges.push(b[0]-boxWidth-4,b[2]+4));
+    for (let offset = 0; offset <= maxShift && offset <= bestCost+5; offset += 8) {
+      for (const dy of offset ? [-offset,offset] : [0]) {
+        const t = Math.min(Math.max(5,y+dy-h/2),height-21-h);
+        const neighbors = reserved.filter(b=>b[1]<t+h+3 && b[3]>t-3);
+        for (const dir of [1,-1]) {
+          const left = dir === 1 ? x-radius : x-radius-w-3;
+          for (const l of [left,...edges]) {
+            if (l<4 || l+boxWidth>width-4) continue;
+            const dx = l-left, sy = t+h/2-y;
+            const distance = Math.hypot(dx,sy);
+            if (distance>=bestCost || (isHub && distance>1)) continue;
+            const box = [l,t,l+boxWidth,t+h];
+            if (neighbors.some(b => overlaps(box,b))) continue;
+            const covers = targets.some(q => q!==p && q.x>l-14 && q.x<box[2]+14 && q.y>t-14 && q.y<box[3]+14);
+            const cost = distance + (covers ? 30 : 0);
+            if (cost<bestCost) {
+              bestCost = cost;
+              best = {box,dx,dy:sy,dir};
+            }
+          }
+        }
+      }
+    }
+    if (!best && isHub) {
+      label.hidden = true;
+      circle.style.transform = "";
+      continue;
+    }
+    // At very small sizes keep every numbered stop paired with its name.
+    if (!best) {
+      const dir = x < width/2 ? 1 : -1;
+      best = {box:[x-radius,y-radius,x+radius,y+radius],dx:0,dy:0,dir};
+    }
+    reserved.push(best.box);
+    const {dx,dy,dir} = best;
+    if (Math.hypot(dx,dy)>radius) {
+      const color = p.visit.color;
+      const shifted = travelMap.containerPointToLatLng([x+dx,y+dy]);
+      L.polyline([p.visit.point,shifted],{color,interactive:false,weight:1.6,opacity:.9}).addTo(leaders);
+      L.circleMarker(p.visit.point,{radius:3,weight:1,color:"white",fillColor:color,fillOpacity:1,interactive:false}).addTo(leaders);
+    }
+    circle.style.transform = "translate("+dx+"px,"+dy+"px)";
+    label.style.left = (dx+(dir===1 ? size+3 : -w-3))+"px";
+    label.style.top = (dy+radius-h/2)+"px";
+  }
+}
+function queueLabels() {
+  cancelAnimationFrame(labelFrame);
+  labelFrame = requestAnimationFrame(layoutPins);
+}
+function updateLegend(rows,day) {
+  legend.replaceChildren();
+  const count = document.createElement("span");
+  count.className="map-count";
+  const n = uniquePlaces(rows).length;
+  count.textContent = n + (n===1 ? " stop" : " stops") + " · " + n + " 站";
+  legend.append(count);
+  const regions = new Set(rows.filter(v=>areas.has(v.region)).map(v=>v.region));
+  if (day && regions.size === 0) regions.add("rome");
+  if (day) {
+    const all = document.createElement("button");
+    all.type="button";
+    all.textContent = "All sites · 全部景点";
+    all.addEventListener("click",()=>showMap(regions.size===1 ? [...regions][0] : "italy"));
+    legend.append(all);
+  }
+  const days = new Set(sights.filter(v=>regions.has(v.region)).map(v=>v.day));
+  if (day) days.add(day);
+  tripDays.forEach((d,i) => {
+    if (!days.has(d)) return;
+    const button = document.createElement("button");
+    button.type="button";
+    button.textContent=d.nav.split(" ")[1];
+    button.title=d.date+" · "+d.city;
+    button.style.setProperty("--day-color",dayColors[i]);
+    button.setAttribute("aria-pressed",String(d===day));
+    button.addEventListener("click",()=>selectDay(d,true));
+    legend.append(button);
+  });
+}
+function drawPins(rows, day) {
+  pins.clearLayers();
+  visiblePins=[];
+  const grouped = displayMode==="italy" && travelMap.getZoom()<10;
+  if (grouped) {
+    for (const [region,name] of areas) {
+      const group = uniquePlaces(rows.filter(v=>v.region===region));
+      if (!group.length) continue;
+      const [en,zh] = name.split(" · ");
+      const center = L.latLngBounds(group.map(v=>v.point)).getCenter();
+      addPin({region,point:center,en,zh,number:group.length,color:"#4338ad"},"area");
+    }
+  } else {
+    const shown = day ? rows : uniquePlaces(rows);
+    shown.forEach(v=>addPin(v));
+    if (transportToggle.checked) {
+      const occupied = new Set(shown.map(v=>v.point.join(",")));
+      const hubs = uniquePlaces(visits.filter(v=>v.region==="transit" && !occupied.has(v.point.join(",")) && v.stop.en!=="Return to Florence"));
+      hubs.forEach(v=>addPin(v,"hub"));
+    }
+  }
+  layoutPins();
+}
+function mapRows(day) {
+  return day ? visits.filter(v=>v.day===day) : sights.filter(v=>displayMode==="italy" || v.region===displayMode);
+}
+function showMap(mode) {
+  if (!travelMap) return;
+  displayMode=mode;
+  areaPicker.value=mode;
+  const day = tripDays.find(d=>d.id===mode);
+  const rows = mapRows(day);
+  routes.clearLayers();
+  travelMap.closePopup();
+  if (day && rows.length>1) {
+    L.polyline(rows.map(v=>v.point),{color:rows[0].color,weight:3,opacity:.75,dashArray:"5 7",interactive:false}).addTo(routes);
+  } else if (mode==="italy") {
+    L.polyline([[41.9028,12.4964],[45.4408,12.3155],[43.7696,11.2558],[41.9028,12.4964]],{color:"#6e56b3",weight:3,dashArray:"6 8",interactive:false}).addTo(routes);
+  }
+  updateLegend(rows,day);
+  travelMap.invalidateSize({pan:false});
+  const sites = rows.filter(v=>areas.has(v.region));
+  // Arrivals and day trips open at the local sights. Every transfer can be located from the list.
+  const fit = day && ["apr13","apr16","apr21"].includes(mode) ? sites : rows;
+  travelMap.fitBounds(fit.map(v=>v.point),{paddingTopLeft:[51,47],paddingBottomRight:[53,60],maxZoom:16,animate:false});
+  drawPins(rows,day);
+}
+function initMap() {
+  if (!window.L) {
+    document.getElementById("travel-map").textContent="Map unavailable. Reload to retry. · 地图加载失败，请刷新重试。";
+    return;
+  }
+  travelMap=L.map("travel-map",{scrollWheelZoom:!isMobile(),zoomSnap:0.25,zoomAnimation:false});
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'}).addTo(travelMap);
+  routes=L.layerGroup().addTo(travelMap);
+  pins=L.layerGroup().addTo(travelMap);
+  leaders=L.layerGroup().addTo(travelMap);
+  showMap(travelMap.getSize().x < 470 ? selectedDay : "rome");
+  travelMap.on("moveend resize", queueLabels);
+  travelMap.on("zoomend",()=>{
+    if (displayMode==="italy" && (travelMap.getZoom()<10)!==(visiblePins[0]?.kind==="area")) drawPins(sights);
+  });
+  new ResizeObserver(()=>travelMap.invalidateSize({pan:false})).observe(document.getElementById("travel-map"));
+  document.fonts.ready.then(queueLabels);
+}
+areaPicker.addEventListener("change",()=>{
+  const day=tripDays.find(d=>d.id===areaPicker.value);
+  if (day) selectDay(day,true);
+  else showMap(areaPicker.value);
+});
+transportToggle.addEventListener("change",()=>{
+  if (!travelMap) return;
+  const day=tripDays.find(d=>d.id===displayMode);
+  drawPins(mapRows(day),day);
+});
+document.getElementById("tripOverviewButton").addEventListener("click",()=>{showMap("italy");revealMap()});
+document.getElementById("toggleMapButton").addEventListener("click",()=>mapPanel.scrollIntoView({behavior:"smooth",block:"start"}));
+function revealItinerary() {
+  document.getElementById(selectedDay).scrollIntoView({behavior:"smooth",block:"start"});
+}
+document.getElementById("toggleListButton").addEventListener("click",revealItinerary);
+document.getElementById("itineraryTab").addEventListener("click",revealItinerary);
+document.getElementById("placesTab").addEventListener("click",()=>{
+  const current = visits.find(v=>v.day.id===selectedDay && areas.has(v.region));
+  showMap(current?.region || "rome");
+  revealMap();
+});
+initMap();
