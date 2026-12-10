@@ -85,7 +85,9 @@
   .clock-line { display:inline-flex; align-items:baseline; gap:4px; white-space:nowrap; }
   .clock-line small { font-size:.76rem; color:#606c7b; font-weight:500; }
   .travel-leg { grid-column:2; justify-self:start; max-width:100%; box-sizing:border-box; display:flex; align-items:center; flex-wrap:wrap; gap:3px 10px; margin:9px 0 14px; padding:5px 9px; border-left:2px solid #bfcedd; border-radius:0 6px 6px 0; background:#eef2f6; color:#455569; font-size:.79rem; }
+  :root { --bus-amber:#946100; }
   .travel-mode { display:inline-flex; align-items:center; gap:4px; max-width:100%; vertical-align:middle; }
+  .travel-mode .icon-bus { color:white; background:var(--bus-amber); border-radius:3px; padding:1px; }
   .travel-leg strong, .leg-times { font-variant-numeric:tabular-nums; white-space:nowrap; }
   .travel-leg strong { color:#26384d; }
   @container (max-width:380px) {
@@ -284,7 +286,7 @@ const placeTypes = new Map([
   ["hotel",   {label:"Hotel · 酒店", color:"#80482e", ink:"#fff"}],
   ["rail",    {label:"Train / metro · 火车／地铁站", color:"#172f50", ink:"#fff"}],
   ["ferry",   {label:"Water bus · 水上巴士", color:"#176379", ink:"#fff"}],
-  ["bus",     {label:"Bus / tour pickup · 巴士／集合点", color:"#f9cb53", ink:"#352700"}],
+  ["bus",     {label:"Bus / tour pickup · 巴士／集合点", color:"var(--bus-amber)", ink:"#fff"}],
   ["airport", {label:"Airport · 机场", color:"#08786b", ink:"#fff"}]
 ]);
 function addPlaceIcon(element, placeType) {
@@ -299,7 +301,7 @@ function addPlaceIcon(element, placeType) {
 function createTravelIcon(id) {
   const namespace = "http://www.w3.org/2000/svg";
   const icon = document.createElementNS(namespace, "svg");
-  icon.setAttribute("class", "place-icon");
+  icon.setAttribute("class", "place-icon icon-" + id);
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("focusable", "false");
   const symbol = document.createElementNS(namespace, "use");
