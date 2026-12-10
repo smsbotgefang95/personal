@@ -173,13 +173,14 @@ function addPin(visit, kind = "sight") {
   const circle = document.createElement("span");
   circle.className = "pin";
   addPlaceIcon(circle, placeType);
+  circle.removeAttribute("title");
   if (number !== undefined) circle.append(String(number));
   const label = nameBlock(visit);
   contents.append(circle, label);
   const icon = L.divIcon({className:"site-marker " + kind, html:contents, iconSize:[size,size], iconAnchor:[size/2,size/2]});
-  const title = [hub ? "" : visit.day?.nav, number, visit.en, visit.zh, type?.label].filter(Boolean).join(" · ");
+  const title = visit.en + " · " + visit.zh;
   const marker = L.marker(visit.point, {icon, title, riseOnHover:true, zIndexOffset:hub ? -2000 : 0}).addTo(pins);
-  marker.getElement().setAttribute("aria-label",title);
+  marker.getElement().setAttribute("aria-label",[hub ? "" : visit.day?.nav, number, title, type?.label].filter(Boolean).join(" · "));
   if (kind === "area") {
     marker.on("click", () => showMap(visit.region));
   } else {

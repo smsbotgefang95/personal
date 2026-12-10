@@ -145,7 +145,8 @@
   .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; background:var(--pin-color); color:white; border:2px solid white; border-radius:50%; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
   .site-marker .pin[data-place-type] { height:26px; margin-block:auto; }
   .site-marker.hub .pin, .site-marker.hotel .pin { height:24px; }
-  .site-marker .site-label { position:absolute; display:grid; width:max-content; max-width:155px; padding:3px 6px; gap:1px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; text-align:center; }
+  .site-marker .site-label { position:absolute; display:flex; align-items:baseline; width:max-content; white-space:nowrap; padding:3px 6px; gap:4px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; }
+  .site-marker .site-label [lang]::before { content:"·"; margin-inline-end:4px; }
   .site-label [lang] { font-size:11.5px; color:#3e4b5b; font-weight:500; }
   .site-marker:focus-visible .pin, .site-marker:hover .pin { outline:3px solid #182339; }
   .site-marker:hover .site-label, .site-marker:focus-visible .site-label { background:rgba(255,255,255,.88); border-color:var(--pin-color); }
@@ -179,7 +180,7 @@
   .toast { position:fixed; z-index:1000; right:20px; bottom:20px; max-width:min(420px,calc(100vw - 40px)); padding:12px 16px; border-radius:12px; background:#202124; color:#fff; box-shadow:var(--trip-shadow); }
   .toast[hidden] { display:none; }
   @media(max-width:1150px) { .trip-layout { grid-template-columns:156px minmax(335px,1fr) minmax(340px,41vw); } .day-summary-actions { grid-column:2/4; justify-content:flex-start; } }
-  @media(max-width:860px) { .trip-header { align-items:flex-start; flex-direction:column; padding:14px 16px; } .trip-layout { display:flex; flex-direction:column; height:auto; min-height:0; } .trip-sidebar { height:auto; border-right:0; border-bottom:1px solid var(--trip-line); padding:10px 14px; } .sidebar-tabs { display:flex; gap:6px; } .sidebar-tab { width:auto; white-space:nowrap; } .sidebar-section-label { margin:12px 4px 6px; } .date-nav { display:flex; overflow:auto; gap:4px; } .date-nav button { white-space:nowrap; } .map-column { position:relative; order:-1; height:68dvh; min-height:440px; border-left:0; border-bottom:1px solid var(--trip-line); } .map-topbar,.map-legend { padding:7px 9px; } .map-legend button { padding:4px 7px; } .map-topbar select { font-size:.82rem; } .itinerary-column { height:auto; overflow:visible; padding:16px; } }
+  @media(max-width:860px) { .trip-header { align-items:flex-start; flex-direction:column; padding:14px 16px; } .trip-layout { display:flex; flex-direction:column; height:auto; min-height:0; } .trip-sidebar { height:auto; border-right:0; border-bottom:1px solid var(--trip-line); padding:10px 14px; } .sidebar-tabs { display:flex; gap:6px; } .sidebar-tab { width:auto; white-space:nowrap; } .sidebar-section-label { margin:12px 4px 6px; } .date-nav { display:flex; overflow:auto; gap:4px; } .date-nav button { white-space:nowrap; } .map-column { position:relative; order:-1; height:auto; min-height:max(440px,68dvh); grid-template-rows:auto minmax(320px,1fr) auto; border-left:0; border-bottom:1px solid var(--trip-line); } .map-topbar,.map-legend { padding:7px 9px; } .map-legend button { padding:4px 7px; } .map-topbar select { font-size:.82rem; } .itinerary-column { height:auto; overflow:visible; padding:16px; } }
   @media(max-width:540px) { .trip-title-row { align-items:flex-start; flex-direction:column; gap:4px; } .trip-header-actions { width:100%; } .trip-header-actions button { flex:1; } .lodging-banner { align-items:flex-start; gap:9px; padding:12px; } .lodging-icon { width:36px; height:36px; flex-basis:36px; } .lodging-banner button:not(.dismiss) { display:none; } .day-summary { grid-template-columns:20px minmax(0,1fr); gap:8px; } .day-summary-actions { grid-column:2; justify-content:flex-start; } .day-heading { font-size:1.15rem; } .day-content { padding-left:28px; } .add-place-form { grid-template-columns:1fr; } .map-legend { font-size:.76rem; } }
 </style>
 </head>
@@ -331,7 +332,7 @@ const florenceStay = {
   name: "La Dimora del Mercante - Residenza d'Epoca",
   address: "Piazza della Repubblica · 共和广场",
   point: [43.77136, 11.25425],
-  labelEn: "La Dimora del Mercante", labelZh: "佛罗伦萨住宿 · 共和广场",
+  labelEn: "La Dimora del Mercante", labelZh: "商人府邸",
   dates: "Apr 19–22, 2027 · 3 nights · 3 晚",
   events: {
     apr19: ["Check-in · 入住", "Night 1 of 3 · 第 1 晚"],
@@ -406,11 +407,11 @@ const transit = {
   fco: transportPlace("airport", "Fiumicino Airport (FCO)", "罗马菲乌米奇诺机场", [41.8003, 12.2389]),
   fcoRail: transportPlace("rail", "Fiumicino Aeroporto station", "菲乌米奇诺机场火车站", [41.79417, 12.25111]),
   termini: transportPlace("rail", "Roma Termini", "罗马特米尼站", [41.901195, 12.5016713]),
-  repubblica: transportPlace("rail", "Repubblica · Metro A", "共和广场地铁站", [41.9025, 12.49556]),
-  ottaviano: transportPlace("rail", "Ottaviano · Metro A", "奥塔维亚诺地铁站", [41.90944, 12.45806]),
-  garbatella: transportPlace("rail", "Garbatella · Metro B", "加尔巴泰拉地铁站", [41.8663, 12.4831]),
+  repubblica: transportPlace("rail", "Repubblica", "共和广场地铁站", [41.9025, 12.49556]),
+  ottaviano: transportPlace("rail", "Ottaviano", "奥塔维亚诺地铁站", [41.90944, 12.45806]),
+  garbatella: transportPlace("rail", "Garbatella", "加尔巴泰拉地铁站", [41.8663, 12.4831]),
   napoli: transportPlace("rail", "Napoli Centrale", "那不勒斯中央车站", [40.85255, 14.272]),
-  garibaldi: transportPlace("rail", "Napoli Garibaldi · EAV", "那不勒斯加里波第私铁站", [40.8509, 14.2734]),
+  garibaldi: transportPlace("rail", "Napoli Garibaldi", "那不勒斯加里波第私铁站", [40.8509, 14.2734]),
   pompei: transportPlace("rail", "Pompei Scavi – Villa dei Misteri", "庞贝遗址站", [40.74879, 14.4809]),
   santaLucia: transportPlace("rail", "Venezia Santa Lucia", "威尼斯圣露西亚站", [45.4411, 12.321]),
   ferrovia: transportPlace("ferry", "Ferrovia water-bus stops", "火车站前水上巴士码头区", [45.4406, 12.3217]),
@@ -446,7 +447,7 @@ const tripDays = [
       {time: at("16:45", "≈18:00", travelMode("TP834 · Flight · 航班", "airport"), "≈3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", ...transit.fco, mapAfter: [transit.fcoRail]},
       {time: at("≈18:32", "≈18:40", express), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
       hotelStop(romeStay, at("≈18:55", "≈20:20", walk), "Hotel Patria · Check-in & dinner nearby", "帕特里亚酒店入住，附近晚餐"),
-      {time: at("≈20:40", "≈21:00", walk), en: "Trevi Fountain · Optional", zh: "特雷维喷泉夜景（可选）", region: "rome", point: [41.90087, 12.48336], labelEn: "Trevi Fountain (optional)", labelZh: "特雷维喷泉（可选）"},
+      {time: at("≈20:40", "≈21:00", walk), en: "Trevi Fountain · Optional", zh: "特雷维喷泉夜景（可选）", region: "rome", point: [41.90087, 12.48336], labelEn: "Trevi Fountain", labelZh: "特雷维喷泉"},
       via(at("≈21:20", null, walk), ...patria)
     ],
     tip: "Keep the first evening light to adjust to the time change. · 第一天晚上轻松安排，适应时差。"
@@ -454,7 +455,7 @@ const tripDays = [
   {id: "apr14", nav: "Wed 4/14", date: "Wednesday, April 14th · 4月14日 周三", city: "Ancient Rome · 罗马古迹区", area: "Colosseum → Capitoline Hill · 斗兽场 → 卡比托利欧山",
     timeline: [
       via(at(null, "≈07:45"), ...patria),
-      {time: at("≈08:10", "≈10:00", walk), en: "Colosseum · Aim for 08:30 entry", zh: "斗兽场（计划 08:30 入场）", region: "rome", point: [41.8909421, 12.491903]},
+      {time: at("≈08:10", "≈10:00", walk), en: "Colosseum · Aim for 08:30 entry", zh: "斗兽场（计划 08:30 入场）", region: "rome", point: [41.8909421, 12.491903], labelEn: "Colosseum", labelZh: "斗兽场"},
       {time: at("≈10:15", "≈11:15", walk), en: "Palatine Hill", zh: "帕拉蒂尼山", region: "rome", point: [41.8896, 12.4881]},
       {time: at("≈11:30", "≈12:45", walk), en: "Roman Forum", zh: "古罗马广场", region: "rome", point: [41.8924, 12.4845]},
       via(at("≈13:10", "≈14:00", walk), "Lunch near Capitoline Hill", "在卡比托利欧山附近午餐"),
@@ -467,9 +468,9 @@ const tripDays = [
   {id: "apr15", nav: "Thu 4/15", date: "Thursday, April 15th · 4月15日 周四", city: "Vatican & Trastevere · 梵蒂冈与特拉斯提弗列", area: "Vatican → Sant’Angelo → dinner · 梵蒂冈 → 圣天使堡 → 晚餐",
     timeline: [
       via(at(null, "≈07:00"), ...patria),
-      {time: at("≈07:40", "≈10:30", travelMode("Metro A + walk · 地铁 A 线及步行 · Repubblica → Ottaviano", "rail", "walk")), en: "Vatican Museums · Aim for 08:00–08:30 entry", zh: "梵蒂冈博物馆（计划 08:00–08:30 入场）", mapBefore: [transit.repubblica, transit.ottaviano], region: "rome", point: [41.9069066, 12.4529313]},
+      {time: at("≈07:40", "≈10:30", travelMode("Metro A + walk · 地铁 A 线及步行 · Repubblica → Ottaviano", "rail", "walk")), en: "Vatican Museums · Aim for 08:00–08:30 entry", zh: "梵蒂冈博物馆（计划 08:00–08:30 入场）", mapBefore: [transit.repubblica, transit.ottaviano], region: "rome", point: [41.9069066, 12.4529313], labelEn: "Vatican Museums", labelZh: "梵蒂冈博物馆"},
       {time: at("≈10:45", "≈11:10", travelMode("Museum route · 馆内步行", "walk")), en: "Sistine Chapel", zh: "西斯廷礼拜堂", region: "rome", point: [41.9027, 12.4541]},
-      {time: at("≈11:50", "≈13:30", travelMode("Walk via public exit · 经公共出口步行", "walk")), en: "St Peter’s Basilica · Allow for security", zh: "圣彼得大教堂（预留安检时间）", region: "rome", point: [41.9022, 12.4537]},
+      {time: at("≈11:50", "≈13:30", travelMode("Walk via public exit · 经公共出口步行", "walk")), en: "St Peter’s Basilica · Allow for security", zh: "圣彼得大教堂（预留安检时间）", region: "rome", point: [41.9022, 12.4537], labelEn: "St Peter’s Basilica", labelZh: "圣彼得大教堂"},
       via(at("≈13:40", "≈14:45", walk), "Lunch in Borgo", "博尔戈区午餐"),
       {time: at("≈15:00", "≈15:20", walk), en: "Ponte Sant’Angelo", zh: "圣天使桥", region: "rome", point: [41.902, 12.4665]},
       {time: at("≈15:25", "≈17:00", walk), en: "Castel Sant’Angelo (interior optional)", zh: "圣天使堡（内部参观可选）", region: "rome", point: [41.9031, 12.4663], labelEn: "Castel Sant’Angelo", labelZh: "圣天使堡"},
@@ -512,7 +513,7 @@ const tripDays = [
       {time: at("≈10:50", "≈13:00", walk), en: "Doge’s Palace", zh: "总督宫", region: "venice", point: [45.43373, 12.34019]},
       via(at("≈13:05", "≈14:00", walk), "Lunch near St Mark’s Square", "圣马可广场附近午餐"),
       {time: at("≈14:05", "≈15:15", walk), en: "St Mark’s Basilica", zh: "圣马可大教堂（周日下午参观）", region: "venice", point: [45.43451, 12.33971], labelZh: "圣马可大教堂"},
-      {time: at("≈15:45", "≈17:30", travelMode("Walk via Accademia Bridge · 经学院桥步行", "walk")), en: "Walk along the Grand Canal", zh: "傍晚沿大运河自由漫步", region: "venice", point: [45.43203, 12.33566], labelEn: "Grand Canal · Salute", labelZh: "大运河 · 安康圣母教堂附近"},
+      {time: at("≈15:45", "≈17:30", travelMode("Walk via Accademia Bridge · 经学院桥步行", "walk")), en: "Walk along the Grand Canal", zh: "傍晚沿大运河自由漫步", region: "venice", point: [45.43203, 12.33566], labelEn: "Grand Canal", labelZh: "大运河"},
       via(at("TBD", null, boat), ...veniceHotel)
     ],
     tip: "Check the 2027 Sunday visitor hours before travel; register for the Venice access-fee exemption QR code if required. · 出发前核对2027年周日开放时段，并按规定登记住宿免进城费二维码。"
@@ -523,7 +524,7 @@ const tripDays = [
       {...transferStop(at("≈07:30", "≈08:00", boat), transit.santaLucia), mapBefore: [transit.venicePier, transit.ferrovia]},
       {time: at("≈10:15", "≈10:25", rail), en: "Firenze Santa Maria Novella", zh: "佛罗伦萨新圣母玛利亚站", ...transit.smn},
       hotelStop(florenceStay, at("≈10:40", "≈12:55", walk), "La Dimora del Mercante · Bags & lunch nearby", "酒店寄存行李，在共和广场附近午餐"),
-      {time: at("≈13:05", "≈14:30", walk), en: "Brunelleschi’s Dome · Aim for 13:30 entry", zh: "圣母百花大教堂穹顶（计划 13:30 入场）", region: "florence", point: [43.77308, 11.25695]},
+      {time: at("≈13:05", "≈14:30", walk), en: "Brunelleschi’s Dome · Aim for 13:30 entry", zh: "圣母百花大教堂穹顶（计划 13:30 入场）", region: "florence", point: [43.77308, 11.25695], labelEn: "Brunelleschi’s Dome", labelZh: "圣母百花大教堂穹顶"},
       {time: at("≈14:35", "≈16:45", walk), en: "Florence Cathedral Museum", zh: "圣母百花大教堂博物馆", region: "florence", point: [43.77334, 11.25807]},
       {time: at("≈17:00", "≈18:00", walk), en: "Ponte Vecchio", zh: "老桥", region: "florence", point: [43.76795, 11.25305]},
       via(at("≈18:10", null, walk), ...dimora)
@@ -796,6 +797,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-transport-icons" defer></script>
+<script src="assets/traveling-map.js?v=20261209-place-names" defer></script>
 </body>
 </html>
