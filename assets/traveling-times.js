@@ -73,7 +73,7 @@ function clockInput(value) {
 }
 function displayClock(value) {
   const [hour, minute] = clockInput(value).split(":");
-  return (value.startsWith("≈") ? "≈" : "") + (Number(hour) % 12 || 12) + ":" + minute + (Number(hour) < 12 ? " AM" : " PM");
+  return (Number(hour) % 12 || 12) + ":" + minute + (Number(hour) < 12 ? " AM" : " PM");
 }
 // Return null for an invalid entry so it can't be mistaken for a cleared field.
 function parseClock(text) {
