@@ -379,14 +379,14 @@ function updateLegend(rows,day) {
   const count = document.createElement("span");
   count.className="map-count";
   const n = uniquePlaces(rows).length;
-  count.textContent = n + (n===1 ? " stop" : " stops") + " · " + n + " 站";
+  count.textContent = n + (n===1 ? " stop" : " stops");
   legend.append(count);
   const regions = new Set(rows.filter(v=>areas.has(v.region)).map(v=>v.region));
   if (day && regions.size === 0) regions.add("rome");
   if (day) {
     const all = document.createElement("button");
     all.type="button";
-    all.textContent = "All sites · 全部景点";
+    all.textContent = "All sites";
     all.addEventListener("click",()=>showMap(regions.size===1 ? [...regions][0] : "italy"));
     legend.append(all);
   }
