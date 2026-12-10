@@ -150,6 +150,12 @@
   .place-key { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:5px 12px 8px; color:#44515e; font-size:.75rem; }
   .place-key span { display:inline-flex; gap:4px; align-items:center; }
   .place-key .place-icon { width:21px; height:21px; padding:2px; border-radius:5px; color:var(--place-ink); background:var(--place-color); }
+  .place-key .place-icon use { transform-box:fill-box; transform-origin:center; }
+  .place-key .icon-hotel use { transform:scale(1.12); }
+  .place-key .icon-rail use { transform:scale(1.04); }
+  .place-key .icon-ferry use { transform:scale(1); }
+  .place-key .icon-bus use { transform:scale(1.02); }
+  .place-key .icon-airport use { transform:scale(.88); }
   .place-key .sight-key::before { content:""; width:12px; height:12px; border-radius:50%; background:conic-gradient(#9333ea 0 33%,#16a34a 33% 66%,#2563eb 66%); }
   .site-marker { color:#192634; font:600 12px/1.22 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; background:var(--pin-color); color:white; border:2px solid white; border-radius:50%; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
