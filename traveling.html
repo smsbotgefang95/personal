@@ -49,6 +49,7 @@
   .itinerary-heading { display:flex; justify-content:space-between; align-items:center; margin:0 0 12px; }
   .itinerary-heading h2 { margin:0; font-size:1.25rem; }
   .itinerary-heading span { color:var(--trip-muted); font-size:.9rem; }
+  .itinerary-column.single-day .lodging-banner, .itinerary-column.single-day .trip-length { display:none; }
   .day-card { border-bottom:1px solid var(--trip-line); padding:15px 0 18px; scroll-margin-top:12px; }
   .day-summary { display:grid; grid-template-columns:26px minmax(0,1fr) auto; gap:12px; align-items:start; list-style:none; cursor:pointer; }
   .day-summary::-webkit-details-marker { display:none; }
@@ -82,7 +83,8 @@
   .stop-time { display:grid; gap:2px; color:#26384d; font-size:.86rem; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.4; }
   .clock-line { display:flex; justify-content:space-between; align-items:baseline; gap:3px; white-space:nowrap; }
   .clock-line small { font-size:.76rem; color:#606c7b; font-weight:500; }
-  .travel-leg { grid-column:2/-1; display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px; margin:9px 0 13px; color:#566474; font-size:.79rem; }
+  .travel-leg { grid-column:2/-1; display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; margin:9px 0 13px; color:#566474; font-size:.79rem; }
+  .travel-mode { display:inline-flex; align-items:center; gap:4px; max-width:100%; vertical-align:middle; }
   .travel-leg strong { padding:3px 8px; border-radius:6px; background:#eef2f6; font-size:.8rem; color:#36485e; font-variant-numeric:tabular-nums; white-space:nowrap; }
   @container (max-width:380px) {
     .stop-item { grid-template-columns:40px 96px minmax(0,1fr); column-gap:7px; }
@@ -143,10 +145,10 @@
   .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; background:var(--pin-color); color:white; border:2px solid white; border-radius:50%; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
   .site-marker .pin[data-place-type] { height:26px; margin-block:auto; }
   .site-marker.hub .pin, .site-marker.hotel .pin { height:24px; }
-  .site-marker .site-label { position:absolute; display:grid; width:max-content; max-width:155px; padding:3px 6px; gap:1px; background:rgba(255,255,255,.96); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; text-align:center; }
+  .site-marker .site-label { position:absolute; display:grid; width:max-content; max-width:155px; padding:3px 6px; gap:1px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; text-align:center; }
   .site-label [lang] { font-size:11.5px; color:#3e4b5b; font-weight:500; }
   .site-marker:focus-visible .pin, .site-marker:hover .pin { outline:3px solid #182339; }
-  .site-marker:hover .site-label { background:#fff; border-color:var(--pin-color); }
+  .site-marker:hover .site-label, .site-marker:focus-visible .site-label { background:rgba(255,255,255,.88); border-color:var(--pin-color); }
   .site-marker .site-label[hidden] { display:none; }
   .leaflet-popup-content { line-height:1.5; font-size:14px; }
   .leaflet-popup-content small { color:#596574; }
@@ -203,6 +205,16 @@
     <path d="M3 17H2V6.8C2 5.1 3 4 4.8 4h13.6c1.6 0 2.3.9 2.7 2.4l1 5.1V17h-1.7M8.5 17h6.7M2.5 11h19M8 5v6m5-6v6"/>
     <circle cx="6.1" cy="17.4" r="2.2"/><circle cx="17.8" cy="17.4" r="2.2"/>
   </symbol>
+  <symbol id="place-icon-walk" viewBox="0 0 24 24">
+    <circle cx="14.5" cy="3.5" r="2" fill="currentColor" stroke="none"/>
+    <path d="m6 12 3-4 4-1 3 5 4 1m-7-6-2 7 4 3 2 5m-6-8-2 4-4 4"/>
+  </symbol>
+  <symbol id="place-icon-taxi" viewBox="0 0 24 24">
+    <path d="M9 6V3h6v3M3.5 12l2-6h13l2 6M3.5 12h17v7h-17zM5.5 19v2m13-2v2M6.5 15.5h2m7 0h2"/>
+  </symbol>
+  <symbol id="place-icon-transfer" viewBox="0 0 24 24">
+    <path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/>
+  </symbol>
 </svg>
 <site-nav active-page="traveling"></site-nav>
 <header class="trip-header">
@@ -224,7 +236,7 @@
       <button class="sidebar-tab active" id="itineraryTab" type="button" aria-current="page">☷ Itinerary · 行程</button>
     </div>
     <p class="sidebar-section-label">Trip dates · 出行日期</p>
-    <nav class="date-nav" id="dateNavigation" aria-label="Jump to day"></nav>
+    <nav class="date-nav" id="dateNavigation" aria-label="Choose an itinerary date · 选择行程日期"></nav>
   </aside>
   <main class="itinerary-column" id="itineraryColumn">
     <div class="lodging-banner" id="lodgingBanner">
@@ -233,7 +245,11 @@
       <button type="button" id="lodgingNotesButton">Add lodging note · 添加住宿备注</button>
       <button class="dismiss" type="button" id="dismissLodging" aria-label="Dismiss lodging reminder">×</button>
     </div>
-    <div class="itinerary-heading"><h2>Itinerary · 行程</h2><span>12 days · 12天</span></div>
+    <div class="itinerary-heading">
+      <h2>Itinerary · 行程</h2>
+      <span class="trip-length">12 days · 12天</span>
+      <button type="button" class="text-action" id="allDaysButton" hidden>All days · 全部日期</button>
+    </div>
     <div id="dayList"></div>
   </main>
   <section class="map-column" aria-label="Italy route map 意大利路线图">
@@ -264,7 +280,7 @@ const placeTypes = new Map([
   ["rail",    {label:"Train / metro · 火车／地铁站", color:"#172f50", ink:"#fff"}],
   ["ferry",   {label:"Water bus · 水上巴士", color:"#176379", ink:"#fff"}],
   ["bus",     {label:"Bus / tour pickup · 巴士／集合点", color:"#f9cb53", ink:"#352700"}],
-  ["airport", {label:"Airport · 机场", color:"#89ded2", ink:"#103a37"}]
+  ["airport", {label:"Airport · 机场", color:"#08786b", ink:"#fff"}]
 ]);
 function addPlaceIcon(element, placeType) {
   const type = placeTypes.get(placeType);
@@ -273,15 +289,18 @@ function addPlaceIcon(element, placeType) {
   element.style.setProperty("--place-color", type.color);
   element.style.setProperty("--place-ink", type.ink);
   element.title = type.label;
+  element.append(createTravelIcon(placeType));
+}
+function createTravelIcon(id) {
   const namespace = "http://www.w3.org/2000/svg";
   const icon = document.createElementNS(namespace, "svg");
   icon.setAttribute("class", "place-icon");
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("focusable", "false");
   const symbol = document.createElementNS(namespace, "use");
-  symbol.setAttribute("href", "#place-icon-" + placeType);
+  symbol.setAttribute("href", "#place-icon-" + id);
   icon.append(symbol);
-  element.append(icon);
+  return icon;
 }
 for (const [id, type] of placeTypes) {
   const swatch = document.createElement("span");
@@ -364,9 +383,17 @@ function at(arrive, depart, mode, duration) {
 function via(time, en, zh, placeType) {
   return {time, en, zh, placeType, transfer:true};
 }
-const walk = "Walk · 步行", rail = "High-speed train · 高铁", taxi = "Taxi · 出租车";
-const express = "Leonardo Express · 机场快线", localTrain = "Circumvesuviana · 私铁";
-const boat = "Water bus / walk · 水上巴士或步行", tour = "Tour bus · 小团巴士";
+function travelMode(label, ...icons) {
+  return {label, icons};
+}
+const walk = travelMode("Walk · 步行", "walk");
+const rail = travelMode("High-speed train · 高铁", "rail");
+const taxi = travelMode("Taxi · 出租车", "taxi");
+const express = travelMode("Leonardo Express · 机场快线", "rail");
+const localTrain = travelMode("Circumvesuviana · 私铁", "rail");
+const boat = travelMode("Water bus / walk · 水上巴士或步行", "ferry", "walk");
+const tour = travelMode("Tour bus · 小团巴士", "bus");
+const pendingTransfer = travelMode("Transfer · 交通待定", "transfer");
 const veniceHotel = [veniceStay.labelEn, veniceStay.labelZh, "hotel"];
 const patria = [romeStay.labelEn, romeStay.labelZh, "hotel"];
 const dimora = [florenceStay.labelEn, florenceStay.labelZh, "hotel"];
@@ -408,7 +435,7 @@ const tripDays = [
     flight: outbound,
     timeline: [
       {time: at("≈19:00", "22:05"), en: "Depart Washington Dulles (IAD) · TP234", zh: "华盛顿杜勒斯机场起飞，搭乘 TP234", ...transit.iad},
-      {time: at("TBD", null, "TP234 · Overnight · 次日抵达", "≈7h 10m"), en: "Lisbon Airport (LIS) · Apr 13", zh: "里斯本机场（4月13日抵达）", ...transit.lis}
+      {time: at("TBD", null, travelMode("TP234 · Overnight · 次日抵达", "airport"), "≈7h 10m"), en: "Lisbon Airport (LIS) · Apr 13", zh: "里斯本机场（4月13日抵达）", ...transit.lis}
     ],
     tip: "Arrive at IAD around 19:00 for check-in and baggage drop. · 建议约19:00抵达IAD办理值机和托运。"
   },
@@ -416,7 +443,7 @@ const tripDays = [
     flight: outbound,
     timeline: [
       {time: at("TBD", "TBD"), en: "Lisbon (LIS) · Schengen entry & connection", zh: "里斯本机场转机并办理申根入境边检", ...transit.lis},
-      {time: at("16:45", "≈18:00", "TP834 · Flight · 航班", "≈3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", ...transit.fco, mapAfter: [transit.fcoRail]},
+      {time: at("16:45", "≈18:00", travelMode("TP834 · Flight · 航班", "airport"), "≈3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", ...transit.fco, mapAfter: [transit.fcoRail]},
       {time: at("≈18:32", "≈18:40", express), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
       hotelStop(romeStay, at("≈18:55", "≈20:20", walk), "Hotel Patria · Check-in & dinner nearby", "帕特里亚酒店入住，附近晚餐"),
       {time: at("≈20:40", "≈21:00", walk), en: "Trevi Fountain · Optional", zh: "特雷维喷泉夜景（可选）", region: "rome", point: [41.90087, 12.48336], labelEn: "Trevi Fountain (optional)", labelZh: "特雷维喷泉（可选）"},
@@ -440,9 +467,9 @@ const tripDays = [
   {id: "apr15", nav: "Thu 4/15", date: "Thursday, April 15th · 4月15日 周四", city: "Vatican & Trastevere · 梵蒂冈与特拉斯提弗列", area: "Vatican → Sant’Angelo → dinner · 梵蒂冈 → 圣天使堡 → 晚餐",
     timeline: [
       via(at(null, "≈07:00"), ...patria),
-      {time: at("≈07:40", "≈10:30", "Metro A + walk · 地铁 A 线及步行 · Repubblica → Ottaviano"), en: "Vatican Museums · Aim for 08:00–08:30 entry", zh: "梵蒂冈博物馆（计划 08:00–08:30 入场）", mapBefore: [transit.repubblica, transit.ottaviano], region: "rome", point: [41.9069066, 12.4529313]},
-      {time: at("≈10:45", "≈11:10", "Museum route · 馆内步行"), en: "Sistine Chapel", zh: "西斯廷礼拜堂", region: "rome", point: [41.9027, 12.4541]},
-      {time: at("≈11:50", "≈13:30", "Walk via public exit · 经公共出口步行"), en: "St Peter’s Basilica · Allow for security", zh: "圣彼得大教堂（预留安检时间）", region: "rome", point: [41.9022, 12.4537]},
+      {time: at("≈07:40", "≈10:30", travelMode("Metro A + walk · 地铁 A 线及步行 · Repubblica → Ottaviano", "rail", "walk")), en: "Vatican Museums · Aim for 08:00–08:30 entry", zh: "梵蒂冈博物馆（计划 08:00–08:30 入场）", mapBefore: [transit.repubblica, transit.ottaviano], region: "rome", point: [41.9069066, 12.4529313]},
+      {time: at("≈10:45", "≈11:10", travelMode("Museum route · 馆内步行", "walk")), en: "Sistine Chapel", zh: "西斯廷礼拜堂", region: "rome", point: [41.9027, 12.4541]},
+      {time: at("≈11:50", "≈13:30", travelMode("Walk via public exit · 经公共出口步行", "walk")), en: "St Peter’s Basilica · Allow for security", zh: "圣彼得大教堂（预留安检时间）", region: "rome", point: [41.9022, 12.4537]},
       via(at("≈13:40", "≈14:45", walk), "Lunch in Borgo", "博尔戈区午餐"),
       {time: at("≈15:00", "≈15:20", walk), en: "Ponte Sant’Angelo", zh: "圣天使桥", region: "rome", point: [41.902, 12.4665]},
       {time: at("≈15:25", "≈17:00", walk), en: "Castel Sant’Angelo (interior optional)", zh: "圣天使堡（内部参观可选）", region: "rome", point: [41.9031, 12.4663], labelEn: "Castel Sant’Angelo", labelZh: "圣天使堡"},
@@ -485,7 +512,7 @@ const tripDays = [
       {time: at("≈10:50", "≈13:00", walk), en: "Doge’s Palace", zh: "总督宫", region: "venice", point: [45.43373, 12.34019]},
       via(at("≈13:05", "≈14:00", walk), "Lunch near St Mark’s Square", "圣马可广场附近午餐"),
       {time: at("≈14:05", "≈15:15", walk), en: "St Mark’s Basilica", zh: "圣马可大教堂（周日下午参观）", region: "venice", point: [45.43451, 12.33971], labelZh: "圣马可大教堂"},
-      {time: at("≈15:45", "≈17:30", "Walk via Accademia Bridge · 经学院桥步行"), en: "Walk along the Grand Canal", zh: "傍晚沿大运河自由漫步", region: "venice", point: [45.43203, 12.33566], labelEn: "Grand Canal · Salute", labelZh: "大运河 · 安康圣母教堂附近"},
+      {time: at("≈15:45", "≈17:30", travelMode("Walk via Accademia Bridge · 经学院桥步行", "walk")), en: "Walk along the Grand Canal", zh: "傍晚沿大运河自由漫步", region: "venice", point: [45.43203, 12.33566], labelEn: "Grand Canal · Salute", labelZh: "大运河 · 安康圣母教堂附近"},
       via(at("TBD", null, boat), ...veniceHotel)
     ],
     tip: "Check the 2027 Sunday visitor hours before travel; register for the Venice access-fee exemption QR code if required. · 出发前核对2027年周日开放时段，并按规定登记住宿免进城费二维码。"
@@ -519,11 +546,11 @@ const tripDays = [
   {id: "apr21", nav: "Wed 4/21", date: "Wednesday, April 21st · 4月21日 周三", city: "Tuscany · 托斯卡纳", area: "Siena & San Gimignano · 锡耶纳与圣吉米尼亚诺",
     timeline: [
       via(at(null, "TBD"), ...dimora),
-      transferStop(at("≈07:45", "≈08:00", "To tour pickup · 前往集合点"), transit.pickup),
+      transferStop(at("≈07:45", "≈08:00", travelMode("To tour pickup · 前往集合点", "transfer")), transit.pickup),
       {time: at("≈09:30", "≈12:30", tour), en: "Siena · Small-group tour from Florence", zh: "锡耶纳 · 从佛罗伦萨出发跟团游览", region: "tuscany", point: [43.31833, 11.33139], labelEn: "Siena", labelZh: "锡耶纳"},
       {time: at("≈13:30", "≈16:30", tour), en: "San Gimignano", zh: "圣吉米尼亚诺", region: "tuscany", point: [43.46736, 11.04385]},
       {time: at("≈17:45", "≈17:50", tour), en: "Return to Florence", zh: "傍晚返回佛罗伦萨市区", ...transit.dropoff},
-      via(at("TBD", null, "From tour drop-off · 从下车点返回"), ...dimora)
+      via(at("TBD", null, travelMode("From tour drop-off · 从下车点返回", "transfer")), ...dimora)
     ],
     tip: "Bring a wind-resistant layer for the Tuscan hills. · 托斯卡纳丘陵风较大，带一件防风外套。"
   },
@@ -540,7 +567,7 @@ const tripDays = [
       {time: at("≈12:50", "≈14:00", taxi), en: "Lunch at Testaccio Market", zh: "约13:00抵达Testaccio市场吃午餐", region: "rome", point: [41.8781225, 12.4760175], labelEn: "Testaccio Market", labelZh: "泰斯塔乔市场"},
       {time: at("≈14:20", "≈15:20", walk), en: "Ostiense Street Art", zh: "欣赏Ostiense街头艺术", region: "rome", point: [41.87228, 12.47889], labelZh: "奥斯蒂恩塞街头艺术区"},
       {time: at("≈15:35", "≈17:45", walk), en: "Centrale Montemartini Museum", zh: "参观Centrale Montemartini博物馆", region: "rome", point: [41.867049, 12.478972], labelEn: "Centrale Montemartini", labelZh: "蒙特马尔蒂尼博物馆"},
-      {...via(at("≈18:15", null, "Metro B + walk · 地铁 B 线及步行"), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel"), mapBefore: [transit.garbatella, transit.termini]}
+      {...via(at("≈18:15", null, travelMode("Metro B + walk · 地铁 B 线及步行", "rail", "walk")), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel"), mapBefore: [transit.garbatella, transit.termini]}
     ],
     tip: "If the train arrives late or luggage drop-off takes longer, skip one city-center stop to protect lunch and the museum visit. · 若火车晚到或寄存行李耽误，删掉一个市中心停留点，保住市场午餐和博物馆。"
   },
@@ -550,8 +577,8 @@ const tripDays = [
       via(at(null, "≈08:45"), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel"),
       transferStop(at("≈09:00", "≈09:20", walk), transit.termini),
       {time: at("≈09:52", "13:00", express), en: "Rome Fiumicino (FCO) · Check-in", zh: "罗马菲乌米奇诺机场办理值机", ...transit.fco, mapBefore: [transit.fcoRail]},
-      {time: at("TBD", "TBD", "TP833 · Flight · 航班", "≈3h 10m"), en: "Lisbon (LIS) · Schengen exit & connection", zh: "里斯本机场转机并办理申根出境边检", ...transit.lis},
-      {time: at("20:35", null, "TP233 · Flight · 航班", "≈8h 20m"), en: "Arrive at Washington Dulles (IAD)", zh: "约20:35抵达华盛顿", ...transit.iad}
+      {time: at("TBD", "TBD", travelMode("TP833 · Flight · 航班", "airport"), "≈3h 10m"), en: "Lisbon (LIS) · Schengen exit & connection", zh: "里斯本机场转机并办理申根出境边检", ...transit.lis},
+      {time: at("20:35", null, travelMode("TP233 · Flight · 航班", "airport"), "≈8h 20m"), en: "Arrive at Washington Dulles (IAD)", zh: "约20:35抵达华盛顿", ...transit.iad}
     ],
     tip: "Complete the Schengen exit check in Lisbon. Keep tax-refund goods accessible for customs at FCO. · 在里斯本办理申根出境边检；退税物品放在FCO便于查验。"
   }
@@ -596,21 +623,32 @@ function renderClocks(time) {
   }
   return clocks;
 }
+function renderTravelMode(mode = pendingTransfer) {
+  const group = document.createElement("span");
+  group.className = "travel-mode";
+  for (const id of mode.icons || pendingTransfer.icons) group.append(createTravelIcon(id));
+  const text = document.createElement("span");
+  text.textContent = mode.label || mode;
+  group.append(text);
+  return group;
+}
 function renderLeg(leg) {
   const travel = document.createElement("span");
   travel.className = "travel-leg";
   const duration = document.createElement("strong");
   duration.textContent = leg?.duration || "TBD";
-  travel.append(duration, leg?.mode || "Transfer · 交通待定");
+  travel.append(duration, renderTravelMode(leg?.mode));
   return travel;
 }
 const dayColors = ["#4f46e5","#ea580c","#16a34a","#9333ea","#0891b2","#db2777","#a16207","#2563eb","#be123c","#0f766e","#00558c","#475569"];
 const stateKey = "personal.traveling.italy-2027.v1";
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(stateKey) || "{}"); } catch (_) { saved = {}; }
-let selectedDay = "apr14";
+let selectedDay = null;
 const dateNav = document.getElementById("dateNavigation");
 const dayList = document.getElementById("dayList");
+const itineraryColumn = document.getElementById("itineraryColumn");
+const allDaysButton = document.getElementById("allDaysButton");
 const toast = document.getElementById("toast");
 let toastTimer;
 
@@ -620,15 +658,15 @@ function renderDays() {
   dateNav.replaceChildren(); dayList.replaceChildren();
   for (const [dayIndex, day] of tripDays.entries()) {
     const dayColor = dayColors[dayIndex % dayColors.length];
-    const nav = document.createElement("button"); nav.type = "button"; nav.textContent = day.nav; nav.dataset.day = day.id; nav.classList.toggle("active", day.id === selectedDay); nav.style.setProperty("--day-color", dayColor);
-    nav.addEventListener("click", () => selectDay(day, true));
+    const nav = document.createElement("button"); nav.type = "button"; nav.textContent = day.nav; nav.dataset.day = day.id; nav.style.setProperty("--day-color", dayColor);
+    nav.addEventListener("click", () => selectDay(day, "itinerary"));
     dateNav.append(nav);
-    const details = document.createElement("details"); details.className = "day-card"; details.style.setProperty("--day-color", dayColor); details.id = day.id; details.open = day.id === selectedDay;
+    const details = document.createElement("details"); details.className = "day-card"; details.style.setProperty("--day-color", dayColor); details.id = day.id; details.open = day.id === (selectedDay || "apr14");
     const summary = document.createElement("summary"); summary.className = "day-summary";
     summary.addEventListener("click", event => {
-      if (!details.open && !event.target.closest("button")) {
+      if (selectedDay !== day.id && !event.target.closest("button")) {
         event.preventDefault();
-        selectDay(day, false);
+        selectDay(day, "itinerary");
       }
     });
     const chevron = document.createElement("span"); chevron.className = "day-chevron"; chevron.textContent = "›"; chevron.setAttribute("aria-hidden","true");
@@ -662,7 +700,7 @@ function renderDays() {
     dayMap.type = "button";
     dayMap.className = "text-action";
     dayMap.textContent = "Show on map · 查看地图";
-    dayMap.addEventListener("click", () => selectDay(day, true));
+    dayMap.addEventListener("click", () => selectDay(day, "map"));
     content.append(dayMap);
     const key = document.createElement("p");
     key.className = "time-key";
@@ -740,12 +778,24 @@ function renderDays() {
   }
   syncActiveDay();
 }
-function syncActiveDay(){dateNav.querySelectorAll("button").forEach(button=>button.classList.toggle("active",button.dataset.day===selectedDay));}
+function syncActiveDay() {
+  itineraryColumn.classList.toggle("single-day", Boolean(selectedDay));
+  allDaysButton.hidden = !selectedDay;
+  for (const card of dayList.children) {
+    card.hidden = Boolean(selectedDay) && card.id !== selectedDay;
+    if (selectedDay) card.open = card.id === selectedDay;
+  }
+  for (const button of dateNav.children) {
+    const active = button.dataset.day === selectedDay;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
 
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-trip-transport" defer></script>
+<script src="assets/traveling-map.js?v=20261209-transport-icons" defer></script>
 </body>
 </html>

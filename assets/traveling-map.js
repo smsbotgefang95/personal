@@ -39,18 +39,16 @@ const isMobile = () => matchMedia("(max-width:860px)").matches;
 function revealMap() {
   if (isMobile()) mapPanel.scrollIntoView({behavior:"smooth", block:"start"});
 }
-function selectDay(day, jump) {
+function selectDay(day, view) {
   selectedDay = day.id;
   syncActiveDay();
-  const card = document.getElementById(day.id);
-  card.open = true;
-  if (jump && !isMobile()) card.scrollIntoView({behavior:"smooth",block:"start"});
   showMap(day.id);
-  if (jump) revealMap();
+  if (view === "itinerary" || (view === "map" && !isMobile())) revealItinerary();
+  else if (view === "map") revealMap();
 }
 function locateStop(day, stop) {
   if (!travelMap) return;
-  if (displayMode !== day.id) selectDay(day, false);
+  if (selectedDay !== day.id || displayMode !== day.id) selectDay(day);
   const pin = visiblePins.find(pin => pin.visit.stop === stop) || transportPin(stop);
   if (!pin) return;
   travelMap.setView(stop.point, Math.max(16,travelMap.getZoom()), {animate:false});
@@ -210,7 +208,7 @@ function addPin(visit, kind = "sight") {
       const leg = stop.inbound;
       if (leg) {
         const transfer = document.createElement("small");
-        transfer.textContent = "↳ " + leg.mode + " · " + leg.duration;
+        transfer.append(renderTravelMode(leg.mode), " · ", leg.duration);
         info.append(transfer);
       }
     }
@@ -219,86 +217,126 @@ function addPin(visit, kind = "sight") {
   visiblePins.push({marker,visit,kind,size,circle,label,color});
 }
 
-// Lay out the number and both names as one unit. If the unit needs to move,
-// keep a line back to the original point and leave the route coordinates untouched.
+// Work in map-container pixels. Reserve every visible icon, including unnamed
+// transport pins, before placing any labels. Each final badge and label then
+// replaces its original reservation.
+const markerGap = 4;
+function boxAt(x, y, width, height) {
+  return {left:x, top:y, right:x+width, bottom:y+height};
+}
+function touchesBox(a, b) {
+  return a.left < b.right + markerGap && a.right > b.left - markerGap &&
+    a.top < b.bottom + markerGap && a.bottom > b.top - markerGap;
+}
+function axisSlots(ideal, length, low, high, obstacles, start, end) {
+  const limit = high - length;
+  if (limit < low) return [];
+  const positions = new Set([Math.max(low, Math.min(ideal, limit)), low, limit]);
+  for (const box of obstacles) {
+    const before = box[start] - length - markerGap, after = box[end] + markerGap;
+    if (before >= low && before <= limit) positions.add(before);
+    if (after >= low && after <= limit) positions.add(after);
+  }
+  return [...positions].sort((a,b) => Math.abs(a-ideal) - Math.abs(b-ideal));
+}
+function placeMarker(pin, obstacles, width, height, withLabel) {
+  const w = pin.size, h = pin.iconHeight, lw = pin.labelWidth, lh = pin.labelHeight;
+  // Offsets for a label to the right, left, below or above the icon. Keeping
+  // the icon at its geographic position takes precedence over label direction.
+  const offsets = withLabel ? [[w+markerGap,(h-lh)/2],[-lw-markerGap,(h-lh)/2],
+    [(w-lw)/2,h+markerGap],[(w-lw)/2,-lh-markerGap]] : [[0,0]];
+  let best, shortest = Infinity;
+  for (const [lx,ly] of offsets) {
+    const left = Math.min(0,lx), top = Math.min(0,ly);
+    const bw = Math.max(w,lx+(withLabel ? lw : 0))-left;
+    const bh = Math.max(h,ly+(withLabel ? lh : 0))-top;
+    const idealX = pin.x-w/2+left, idealY = pin.y-h/2+top;
+    const xs = axisSlots(idealX,bw,markerGap,width-markerGap,obstacles,"left","right");
+    const ys = axisSlots(idealY,bh,markerGap,height-markerGap,obstacles,"top","bottom");
+    for (const y of ys) {
+      const dy = y-idealY;
+      if (dy*dy >= shortest) break;
+      const neighbors = obstacles.filter(b=>b.top<y+bh+markerGap && b.bottom>y-markerGap);
+      for (const x of xs) {
+        const dx = x-idealX, distance = dx*dx+dy*dy;
+        if (distance >= shortest) break;
+        const iconBox = boxAt(x-left,y-top,w,h);
+        const labelBox = withLabel ? boxAt(iconBox.left+lx,iconBox.top+ly,lw,lh) : null;
+        if (neighbors.some(b => touchesBox(iconBox,b) || (labelBox && touchesBox(labelBox,b)))) continue;
+        best = {dx,dy,lx,ly,iconBox,labelBox};
+        shortest = distance;
+        break;
+      }
+    }
+    if (shortest === 0) break;
+  }
+  return best;
+}
+function planPlacements(items, controls, width, height) {
+  const reserved = controls.slice();
+  const pending = new Map(items.map(pin => [pin,pin.anchorBox]));
+  const placements = new Map();
+  let hiddenStops = 0;
+  for (const pin of items) {
+    pending.delete(pin);
+    const obstacles = reserved.concat([...pending.values()]);
+    let placement = placeMarker(pin,obstacles,width,height,true);
+    // Keep optional transport icons near the stations they represent.
+    if (!placement || (pin.kind === "hub" && Math.hypot(placement.dx,placement.dy)>24)) {
+      placement = placeMarker(pin,obstacles,width,height,false);
+    }
+    // The original icon footprint stays clear of text even in a full viewport.
+    placement ??= {dx:0,dy:0,lx:0,ly:0,iconBox:pin.anchorBox,labelBox:null};
+    reserved.push(placement.iconBox);
+    if (placement.labelBox) reserved.push(placement.labelBox);
+    else if (pin.kind !== "hub") hiddenStops++;
+    placements.set(pin,placement);
+  }
+  return {placements,hiddenStops};
+}
 function layoutPins() {
   if (!travelMap) return;
   leaders.clearLayers();
   const {x:width,y:height} = travelMap.getSize();
-  const reserved = [[0,0,49,83],[0,height-18,width,height]];
+  const mapRect = travelMap.getContainer().getBoundingClientRect();
+  const controls = Array.from(travelMap.getContainer().querySelectorAll(".leaflet-control"), control => {
+    const r = control.getBoundingClientRect();
+    return boxAt(r.left-mapRect.left,r.top-mapRect.top,r.width,r.height);
+  });
   const items = visiblePins.map(pin => {
     const {x,y} = travelMap.latLngToContainerPoint(pin.visit.point);
-    const onScreen = x >= 0 && x <= width && y >= 0 && y <= height;
+    const onScreen = x>=0 && x<=width && y>=0 && y<=height;
     pin.marker.getElement().style.visibility = onScreen ? "visible" : "hidden";
     pin.label.hidden = false;
     return {...pin,x,y,onScreen};
   }).filter(p => p.onScreen);
   mapPanel.classList.toggle("dense", items.length>10);
-  // Read all dimensions before updating positions to avoid repeated layout work.
-  items.forEach(p => { p.w = p.label.offsetWidth; p.h = Math.max(p.size,p.label.offsetHeight); });
-  const targets = items.filter(p => p.kind !== "hub");
-  const overlaps = (a,b) => a[0] < b[2]+3 && b[0] < a[2]+3 && a[1] < b[3]+3 && b[1] < a[3]+3;
-  // Place the sights before transit symbols so stations cannot crowd them out.
+  for (const p of items) {
+    p.labelWidth = Math.ceil(p.label.getBoundingClientRect().width);
+    p.labelHeight = Math.ceil(p.label.getBoundingClientRect().height);
+    p.iconHeight = p.circle.offsetHeight;
+    p.anchorBox = boxAt(p.x-p.size/2,p.y-p.iconHeight/2,p.size,p.iconHeight);
+  }
   const priority = p => p.kind === "hub" ? 2 : Number(p.visit.region === "transit");
   items.sort((a,b) => priority(a)-priority(b) || a.y-b.y);
-  for (const p of items) {
-    const {x,y,w,h,size,circle,label} = p;
-    const radius = size/2;
-    let best, bestCost = Infinity;
-    const isHub = p.kind === "hub";
-    const maxShift = isHub ? 0 : Math.max(width,height);
-    const boxWidth = size+w+3;
-    // Prefer the real coordinates. Try either side of the pin, then the
-    // nearest open edge of each previously placed label.
-    const edges = [5,width-boxWidth-5];
-    targets.forEach(q => {
-      if (q !== p) edges.push(q.x-q.size/2-boxWidth-4, q.x+q.size/2+4);
-    });
-    reserved.forEach(b=>edges.push(b[0]-boxWidth-4,b[2]+4));
-    for (let offset = 0; offset <= maxShift && offset <= bestCost+5; offset += 8) {
-      for (const dy of offset ? [-offset,offset] : [0]) {
-        const t = Math.min(Math.max(5,y+dy-h/2),height-21-h);
-        const neighbors = reserved.filter(b=>b[1]<t+h+3 && b[3]>t-3);
-        for (const dir of [1,-1]) {
-          const left = dir === 1 ? x-radius : x-radius-w-3;
-          for (const l of [left,...edges]) {
-            if (l<4 || l+boxWidth>width-4) continue;
-            const dx = l-left, sy = t+h/2-y;
-            const distance = Math.hypot(dx,sy);
-            if (distance>=bestCost || (isHub && distance>1)) continue;
-            const box = [l,t,l+boxWidth,t+h];
-            if (neighbors.some(b => overlaps(box,b))) continue;
-            const covers = targets.some(q => q!==p && q.x>l-14 && q.x<box[2]+14 && q.y>t-14 && q.y<box[3]+14);
-            const cost = distance + (covers ? 30 : 0);
-            if (cost<bestCost) {
-              bestCost = cost;
-              best = {box,dx,dy:sy,dir};
-            }
-          }
-        }
-      }
+  let plan = planPlacements(items,controls,width,height);
+  if (plan.hiddenStops) {
+    // A dense overview can fit more names by placing larger labels first.
+    items.sort((a,b) => priority(a)-priority(b) || b.labelWidth*b.labelHeight-a.labelWidth*a.labelHeight);
+    const alternative = planPlacements(items,controls,width,height);
+    if (alternative.hiddenStops < plan.hiddenStops) plan = alternative;
+  }
+  for (const [p,placement] of plan.placements) {
+    const {labelBox,dx,dy,lx,ly} = placement;
+    p.label.hidden = !labelBox;
+    if (Math.hypot(dx,dy)>p.size/2) {
+      const shifted = travelMap.containerPointToLatLng([p.x+dx,p.y+dy]);
+      L.polyline([p.visit.point,shifted],{color:p.color,interactive:false,weight:1.6,opacity:.9}).addTo(leaders);
+      L.circleMarker(p.visit.point,{radius:3,weight:1,color:"white",fillColor:p.color,fillOpacity:1,interactive:false}).addTo(leaders);
     }
-    if (!best && isHub) {
-      label.hidden = true;
-      circle.style.transform = "";
-      continue;
-    }
-    // At very small sizes keep every numbered stop paired with its name.
-    if (!best) {
-      const dir = x < width/2 ? 1 : -1;
-      best = {box:[x-radius,y-radius,x+radius,y+radius],dx:0,dy:0,dir};
-    }
-    reserved.push(best.box);
-    const {dx,dy,dir} = best;
-    if (Math.hypot(dx,dy)>radius) {
-      const color = p.color;
-      const shifted = travelMap.containerPointToLatLng([x+dx,y+dy]);
-      L.polyline([p.visit.point,shifted],{color,interactive:false,weight:1.6,opacity:.9}).addTo(leaders);
-      L.circleMarker(p.visit.point,{radius:3,weight:1,color:"white",fillColor:color,fillOpacity:1,interactive:false}).addTo(leaders);
-    }
-    circle.style.transform = "translate("+dx+"px,"+dy+"px)";
-    label.style.left = (dx+(dir===1 ? size+3 : -w-3))+"px";
-    label.style.top = (dy+radius-h/2)+"px";
+    p.circle.style.transform = "translate("+dx+"px,"+dy+"px)";
+    p.label.style.left = (dx+lx)+"px";
+    p.label.style.top = (dy+(p.size-p.iconHeight)/2+ly)+"px";
   }
 }
 function queueLabels() {
@@ -331,7 +369,7 @@ function updateLegend(rows,day) {
     button.title=d.date+" · "+d.city;
     button.style.setProperty("--day-color",dayColors[i]);
     button.setAttribute("aria-pressed",String(d===day));
-    button.addEventListener("click",()=>selectDay(d,true));
+    button.addEventListener("click",()=>selectDay(d,"map"));
     legend.append(button);
   });
 }
@@ -415,7 +453,8 @@ function initMap() {
   routes=L.layerGroup().addTo(travelMap);
   pins=L.layerGroup().addTo(travelMap);
   leaders=L.layerGroup().addTo(travelMap);
-  showMap(travelMap.getSize().x < 470 ? selectedDay : "rome");
+  if (travelMap.getSize().x < 470) selectDay(tripDays.find(day => day.id === "apr14"));
+  else showMap("rome");
   travelMap.on("moveend resize", queueLabels);
   travelMap.on("zoomend",()=>{
     if (displayMode==="italy" && (travelMap.getZoom()<10)!==(visiblePins[0]?.kind==="area")) drawPins(sights);
@@ -425,7 +464,7 @@ function initMap() {
 }
 areaPicker.addEventListener("change",()=>{
   const day=tripDays.find(d=>d.id===areaPicker.value);
-  if (day) selectDay(day,true);
+  if (day) selectDay(day,"map");
   else showMap(areaPicker.value);
 });
 transportToggle.addEventListener("change",()=>{
@@ -433,13 +472,28 @@ transportToggle.addEventListener("change",()=>{
   const day=tripDays.find(d=>d.id===displayMode);
   drawPins(mapRows(day),day);
 });
-document.getElementById("tripOverviewButton").addEventListener("click",()=>{showMap("italy");revealMap()});
+function showAllDays() {
+  selectedDay = null;
+  syncActiveDay();
+  showMap("italy");
+}
+document.getElementById("tripOverviewButton").addEventListener("click",()=>{
+  showAllDays();
+  if (isMobile()) revealMap();
+  else revealItinerary();
+});
 document.getElementById("toggleMapButton").addEventListener("click",()=>mapPanel.scrollIntoView({behavior:"smooth",block:"start"}));
 function revealItinerary() {
-  document.getElementById(selectedDay).scrollIntoView({behavior:"smooth",block:"start"});
+  if (isMobile()) itineraryColumn.scrollIntoView({behavior:"smooth",block:"start"});
+  else itineraryColumn.scrollTo({top:0,behavior:"instant"});
 }
 document.getElementById("toggleListButton").addEventListener("click",revealItinerary);
-document.getElementById("itineraryTab").addEventListener("click",revealItinerary);
+function openFullItinerary() {
+  showAllDays();
+  revealItinerary();
+}
+allDaysButton.addEventListener("click",openFullItinerary);
+document.getElementById("itineraryTab").addEventListener("click",openFullItinerary);
 document.getElementById("placesTab").addEventListener("click",()=>{
   const current = visits.find(v=>v.day.id===selectedDay && areas.has(v.region));
   showMap(current?.region || "rome");
