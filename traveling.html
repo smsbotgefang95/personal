@@ -86,6 +86,12 @@
   .place-icon { display:block; width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   .transfer .stop-name { color:#48596b; font-size:.9rem; }
   .stop-name { grid-column:2; justify-self:start; max-width:100%; }
+  .stop-title-row { grid-column:2; display:flex; align-items:flex-start; gap:8px; min-width:0; }
+  .stop-title-row .stop-name { flex:1; min-width:0; }
+  .stop-order-actions { display:flex; flex:none; gap:2px; }
+  .stop-order-actions button { width:27px; height:27px; padding:0; border:1px solid #d4dce5; border-radius:7px; background:#fff; color:#45566b; font:700 .9rem/1 system-ui,sans-serif; }
+  .stop-order-actions button:disabled { color:#b9c1cb; background:#f4f6f8; }
+  .stop-order-actions button:focus-visible { outline:2px solid #5650b8; outline-offset:2px; }
   .stop-time { grid-column:2; display:flex; align-items:center; flex-wrap:wrap; gap:4px 9px; margin-top:4px; color:#526172; font-size:.82rem; font-variant-numeric:tabular-nums; }
   .time-chip { display:inline-flex; align-items:center; gap:7px; padding:5px 10px; border:0; border-radius:16px; background:#ececfd; color:#393586; font:inherit; font-weight:650; }
   .time-chip::after { content:"✎"; }
@@ -758,7 +764,30 @@ let toastTimer;
 function saveState() { try { localStorage.setItem(stateKey, JSON.stringify(saved)); } catch (_) {} }
 function showToast(message) { toast.textContent = message; toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 2600); }
 function itineraryStops(day) {
-  return [...day.timeline, ...(saved[day.id]?.places || [])];
+  const entries = day.timeline.map((stop, index) => ({stop, key:"plan:" + index}));
+  const places = saved[day.id]?.places || [];
+  places.forEach((stop, index) => {
+    if (!stop.id) stop.id = "legacy-" + index + "-" + encodeURIComponent(stop.en || "place");
+    entries.push({stop, key:"added:" + stop.id});
+  });
+  const order = saved[day.id]?.order;
+  if (!Array.isArray(order)) return entries;
+  const rank = new Map(order.map((key, index) => [key, index]));
+  return entries.sort((a, b) => (rank.get(a.key) ?? Infinity) - (rank.get(b.key) ?? Infinity));
+}
+function moveItineraryStop(day, key, direction) {
+  const entries = itineraryStops(day);
+  const index = entries.findIndex(entry => entry.key === key);
+  const next = index + direction;
+  if (index < 0 || next < 0 || next >= entries.length) return;
+  [entries[index], entries[next]] = [entries[next], entries[index]];
+  saved[day.id] ||= {};
+  saved[day.id].order = entries.map(entry => entry.key);
+  saveState();
+  renderDays();
+  document.getElementById(day.id).open = true;
+  window.dispatchEvent(new Event("itinerary:reordered"));
+  showToast("Itinerary order saved on this device.");
 }
 function renderDays() {
   dateNav.replaceChildren(); dayList.replaceChildren();
@@ -822,9 +851,9 @@ function renderDays() {
     }
     const list=document.createElement("ol");list.className="stop-list";
     const stops = itineraryStops(day);
-    registerVisitTimes(day, stops);
+    registerVisitTimes(day, stops.map(entry => entry.stop));
     let stopNumber = 0;
-    stops.forEach((stop, index) => {
+    stops.forEach(({stop, key:stopKey}, index) => {
       const li = document.createElement("li");
       li.className = stop.transfer ? "stop-item transfer" : "stop-item";
       const number = document.createElement("span");
@@ -854,7 +883,23 @@ function renderDays() {
         entry.textContent = "Entry target · 入场目标 " + stop.entry;
         name.append(entry);
       }
-      li.append(number, name, renderVisitTime(day, stop));
+      const titleRow = document.createElement("div");
+      titleRow.className = "stop-title-row";
+      const orderActions = document.createElement("span");
+      orderActions.className = "stop-order-actions";
+      orderActions.setAttribute("aria-label", "Reorder " + (stop.labelEn || stop.en));
+      for (const [direction, symbol, label] of [[-1, "↑", "up"], [1, "↓", "down"]]) {
+        const move = document.createElement("button");
+        move.type = "button";
+        move.textContent = symbol;
+        move.setAttribute("aria-label", "Move " + (stop.labelEn || stop.en) + " " + label);
+        move.title = "Move " + label;
+        move.disabled = index + direction < 0 || index + direction >= stops.length;
+        move.addEventListener("click", () => moveItineraryStop(day, stopKey, direction));
+        orderActions.append(move);
+      }
+      titleRow.append(name, orderActions);
+      li.append(number, titleRow, renderVisitTime(day, stop));
       const placeName = stop.labelEn || stop.en;
       const sight = stop.point && typeof sightDetails !== "undefined" && sightDetails[placeName];
       if (sight?.photo) {
@@ -885,7 +930,7 @@ function renderDays() {
         tickets.setAttribute("aria-label", tickets.textContent + " — " + placeName);
         li.append(tickets);
       }
-      const next = stops[index + 1];
+      const next = stops[index + 1]?.stop;
       if (next) li.append(itineraryLeg(stop, next));
       list.append(li);
     });
@@ -903,7 +948,7 @@ function renderDays() {
       event.preventDefault();
       saved[day.id] ||= {};
       saved[day.id].places ||= [];
-      saved[day.id].places.push({en:enInput.value.trim(), zh:zhInput.value.trim(), placeType:typeSelect.value});
+      saved[day.id].places.push({id:"place-" + Date.now() + "-" + Math.random().toString(36).slice(2), en:enInput.value.trim(), zh:zhInput.value.trim(), placeType:typeSelect.value});
       saveState();
       renderDays();
       document.getElementById(day.id).open = true;
@@ -939,6 +984,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-route-times" defer></script>
+<script src="assets/traveling-map.js?v=20261209-reorder" defer></script>
 </body>
 </html>

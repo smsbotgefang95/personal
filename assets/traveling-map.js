@@ -10,11 +10,17 @@ const legend = document.getElementById("dayLegend");
 const mapStays = document.getElementById("mapStays");
 const mapTransport = document.getElementById("mapTransport");
 const areas = new Map(Array.from(areaPicker.options, option => [option.value, option.text]));
-const visits = tripDays.flatMap((day, i) => day.stops.flatMap((stop, j) => stop.point ? [{
-  day, stop, point:stop.point, region:stop.region, color:dayColors[i], number:j+1,
-  en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
-}] : []));
-const sights = visits.filter(v => areas.has(v.region));
+let visits = [], sights = [];
+function refreshMapItinerary() {
+  visits = tripDays.flatMap((day, i) => itineraryStops(day).filter(({stop}) => !stop.transfer).flatMap(({stop}, j) => stop.point ? [{
+    day, stop, point:stop.point, region:stop.region, color:dayColors[i], number:j+1,
+    en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
+  }] : []));
+  sights = visits.filter(v => areas.has(v.region));
+  if (travelMap) showMap(displayMode);
+}
+refreshMapItinerary();
+window.addEventListener("itinerary:reordered", refreshMapItinerary);
 const placeCard = document.getElementById("placeCard");
 const placeNote = document.getElementById("placeNote");
 const noteStatus = document.getElementById("placeNoteStatus");
