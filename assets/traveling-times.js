@@ -5,9 +5,11 @@ const visitTimeDialog = document.getElementById("visitTimeDialog");
 const visitTimeForm = document.getElementById("visitTimeForm");
 const visitTimeError = document.getElementById("visitTimeError");
 const timeOptions = document.getElementById("visitTimeOptions");
+const toggleTimeOptions = document.getElementById("toggleTimeOptions");
 const timeFields = ["arrive", "depart"];
 let editingVisit;
 let activeTimeField;
+let showAllTimeOptions = false;
 
 function readVisitOverrides(key) {
   const overrides = {};
@@ -120,7 +122,13 @@ function showTimeOptions(field) {
   document.getElementById("noTimeOptions").hidden = Boolean(choices.length);
   const target = value || (isEnd && start ? start : "08:00");
   const suggested = choices.find(time => time >= target) || choices.at(-1);
-  for (const time of choices) {
+  const suggestedIndex = choices.indexOf(suggested);
+  const nearbyChoices = choices.slice(Math.max(0, suggestedIndex), Math.max(0, suggestedIndex) + 5);
+  const visibleChoices = showAllTimeOptions ? choices : nearbyChoices;
+  toggleTimeOptions.hidden = choices.length <= 5;
+  toggleTimeOptions.textContent = showAllTimeOptions ? "Fewer times" : "More times";
+  toggleTimeOptions.setAttribute("aria-expanded", String(showAllTimeOptions));
+  for (const time of visibleChoices) {
     const option = document.createElement("div");
     option.setAttribute("role", "option");
     option.setAttribute("aria-selected", String(time === value));
@@ -132,6 +140,10 @@ function showTimeOptions(field) {
   }
   highlightTimeOption(timeOptions.querySelector(".active"), true);
 }
+toggleTimeOptions.addEventListener("click", () => {
+  showAllTimeOptions = !showAllTimeOptions;
+  showTimeOptions(activeTimeField);
+});
 function chooseTime(option) {
   if (!option) return;
   activeTimeField.value = option.dataset.time;
@@ -202,6 +214,7 @@ function openTimeEditor(day, stop, opener) {
   for (const field of timeFields) visitTimeForm.elements[field].value = clockInput(time[field]);
   document.getElementById("restoreVisitTime").hidden = !Object.keys(visitTimes.get(stop).overrides).length;
   visitTimeError.hidden = true;
+  showAllTimeOptions = false;
   visitTimeDialog.showModal();
   const start = visitTimeForm.elements.arrive;
   const field = start.value && !visitTimeForm.elements.depart.value ? visitTimeForm.elements.depart : start;

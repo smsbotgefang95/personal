@@ -95,10 +95,12 @@
   .time-fields label { min-width:0; padding:7px 10px; background:#f2f3f5; border-radius:9px; font-size:.8rem; font-weight:650; }
   .time-fields label.active { box-shadow:0 0 0 3px #cccef9; }
   .time-fields input { display:block; width:100%; min-width:0; padding:0; border:0; outline:0; background:transparent; color:#334153; font:400 1rem/1.4 system-ui,sans-serif; }
-  .time-options { height:clamp(92px,24dvh,180px); overflow-y:auto; overscroll-behavior:contain; border:1px solid #d4dce5; border-radius:8px; }
-  .time-options > [role=option] { padding:7px 14px; cursor:pointer; font-variant-numeric:tabular-nums; }
+  .time-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; max-height:126px; overflow-y:auto; overscroll-behavior:contain; padding:5px; border:1px solid #d4dce5; border-radius:8px; }
+  .time-options[hidden] { display:none; }
+  .time-options > [role=option] { padding:5px 3px; border-radius:6px; text-align:center; cursor:pointer; font-size:.88rem; font-variant-numeric:tabular-nums; }
   .time-options > [aria-selected=true] { background:#eeeff3; font-weight:650; }
   .time-options > [role=option]:hover,.time-options:focus-visible > .active { background:#e7e7fc; }
+  #toggleTimeOptions { justify-self:end; margin:-5px 0; padding:3px 2px; border:0; background:transparent; color:var(--trip-blue); font-size:.76rem; font-weight:650; }
   .time-actions { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; }
   .time-actions button { padding:8px 14px; border:0; border-radius:20px; font:650 .85rem system-ui,sans-serif; background:#ebecef; color:#465263; }
   .time-actions button[type=submit] { background:#b63b2e; color:white; }
@@ -378,6 +380,7 @@
       <span aria-hidden="true">–</span>
       <label>End time<input type="text" name="depart" placeholder="HH:MM" autocomplete="off" spellcheck="false" aria-controls="visitTimeOptions"></label>
     </div>
+    <button type="button" id="toggleTimeOptions" aria-controls="visitTimeOptions" aria-expanded="false">More times</button>
     <div class="time-options" id="visitTimeOptions" role="listbox" aria-label="Start time choices" tabindex="0"></div>
     <p id="noTimeOptions" hidden>Type an exact end time</p>
     <p role="alert" id="visitTimeError" hidden></p>
