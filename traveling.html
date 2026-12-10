@@ -687,7 +687,7 @@ function renderDays() {
     });
     const chevron = document.createElement("span"); chevron.className = "day-chevron"; chevron.textContent = "›"; chevron.setAttribute("aria-hidden","true");
     const titleGroup = document.createElement("span");
-    const h = document.createElement("h3"); h.className = "day-heading"; h.textContent = day.date;
+    const h = document.createElement("h3"); h.className = "day-heading"; h.textContent = day.nav.replace(" ", ", ");
     const sub = document.createElement("p"); sub.className = `day-subheading${saved[day.id]?.subheading ? " has-value" : ""}`; sub.textContent = saved[day.id]?.subheading || `${day.city} · ${day.area}`;
     titleGroup.append(h,sub);
     for (const stay of stays) {
