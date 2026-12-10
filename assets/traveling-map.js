@@ -3,6 +3,7 @@ const areaPicker = document.getElementById("mapArea");
 const transportToggle = document.getElementById("transportToggle");
 const mapPanel = document.querySelector(".map-column");
 const legend = document.getElementById("dayLegend");
+const mapStays = document.getElementById("mapStays");
 const areas = new Map(Array.from(areaPicker.options, option => [option.value, option.text]));
 const visits = tripDays.flatMap((day, i) => day.stops.flatMap((stop, j) => stop.point ? [{
   day, stop, point:stop.point, region:stop.region, color:dayColors[i], number:j+1,
@@ -40,6 +41,32 @@ function locateStop(day, stop) {
   pin.marker.openPopup();
   revealMap();
 }
+function hotelsOnMap(day) {
+  return stays.filter(stay => day ? stay.events[day.id] : stay.city === displayMode);
+}
+function renderDayHotels(day) {
+  mapStays.replaceChildren();
+  if (!day) return;
+  if (day.lodgingNote) mapStays.append(day.lodgingNote);
+  for (const stay of hotelsOnMap(day)) {
+    const item = document.createElement(stay.point ? "button" : "span");
+    addPlaceIcon(item, "hotel");
+    if (stay.point) {
+      item.type = "button";
+      item.title = "Locate hotel · 查看酒店位置";
+      item.append(stay.labelEn + " · " + stay.events[day.id][0]);
+      item.addEventListener("click", () => {
+        const pin = visiblePins.find(pin => pin.visit.stop?.stay === stay);
+        if (!pin) return;
+        travelMap.setView(stay.point, 16, {animate:false});
+        pin.marker.openPopup();
+      });
+    } else {
+      item.append(stay.labelEn + " · " + stay.labelZh);
+    }
+    mapStays.append(item);
+  }
+}
 function uniquePlaces(rows) {
   // One pin for repeat visits in city view, with the later scheduled visit on top.
   return [...new Map(rows.map(v => [v.point.join(","), v])).values()];
@@ -57,20 +84,22 @@ function nameBlock(v) {
 }
 function addPin(visit, kind = "sight") {
   const hub = kind === "hub";
-  const size = hub ? 14 : 27;
   const contents = document.createElement("span");
   const placeType = visit.stop?.placeType;
   const type = placeTypes.get(placeType);
+  const number = hub ? undefined : visit.number;
+  // Reserve space for the pictogram and digits together when placing bilingual labels.
+  const size = type ? (number ? 40 : 24) : 27;
   const color = type?.color || visit.color;
-  stylePlaceMarker(contents, placeType);
   contents.style.setProperty("--pin-color",color);
   const circle = document.createElement("span");
   circle.className = "pin";
-  circle.textContent = hub ? "" : visit.number;
+  addPlaceIcon(circle, placeType);
+  if (number !== undefined) circle.append(String(number));
   const label = nameBlock(visit);
   contents.append(circle, label);
   const icon = L.divIcon({className:"site-marker " + kind, html:contents, iconSize:[size,size], iconAnchor:[size/2,size/2]});
-  const title = [hub ? "" : visit.day?.nav, hub ? "" : visit.number, visit.en, visit.zh, type?.label].filter(Boolean).join(" · ");
+  const title = [hub ? "" : visit.day?.nav, number, visit.en, visit.zh, type?.label].filter(Boolean).join(" · ");
   const marker = L.marker(visit.point, {icon, title, riseOnHover:true, zIndexOffset:hub ? -2000 : 0}).addTo(pins);
   marker.getElement().setAttribute("aria-label",title);
   if (kind === "area") {
@@ -240,10 +269,10 @@ function drawPins(rows, day) {
     const shown = day ? rows : uniquePlaces(rows);
     shown.forEach(v=>addPin(v));
     // A scheduled check-in or bag pickup already has a numbered pin.
-    for (const stay of stays) {
-      if (!showHotelReference(stay, day, shown)) continue;
+    for (const stay of hotelsOnMap(day)) {
+      if (!stay.point || shown.some(visit => visit.stop.stay === stay)) continue;
       addPin({region:"stay", stop:{stay,placeType:"hotel"}, day, point:stay.point, en:stay.labelEn,
-        zh:stay.labelZh, number:"⌂"}, "hotel");
+        zh:stay.labelZh}, "hotel");
     }
     if (transportToggle.checked) {
       const occupied = new Set(shown.map(v=>v.point.join(",")));
@@ -252,11 +281,6 @@ function drawPins(rows, day) {
     }
   }
   layoutPins();
-}
-function showHotelReference(stay, day, rows) {
-  if (!day) return displayMode === stay.city;
-  return stay.events[day.id] && rows.some(v=>v.region === stay.city) &&
-    !rows.some(v=>v.stop.stay === stay);
 }
 function mapRows(day) {
   return day ? visits.filter(v=>v.day===day) : sights.filter(v=>displayMode==="italy" || v.region===displayMode);
@@ -275,13 +299,14 @@ function showMap(mode) {
     L.polyline([[41.9028,12.4964],[45.4408,12.3155],[43.7696,11.2558],[41.9028,12.4964]],{color:"#6e56b3",weight:3,dashArray:"6 8",interactive:false}).addTo(routes);
   }
   updateLegend(rows,day);
+  renderDayHotels(day);
   travelMap.invalidateSize({pan:false});
   const sites = rows.filter(v=>areas.has(v.region) || v.region==="stay");
   // Arrivals and day trips open at the local sights. Every transfer can be located from the list.
   const fit = day && ["apr13","apr16","apr21"].includes(mode) ? sites : rows;
   const points = fit.map(v=>v.point);
-  for (const stay of stays) {
-    if (showHotelReference(stay,day,rows)) points.push(stay.point);
+  for (const stay of hotelsOnMap(day)) {
+    if (stay.point) points.push(stay.point);
   }
   travelMap.fitBounds(points,{paddingTopLeft:[51,47],paddingBottomRight:[53,60],maxZoom:16,animate:false});
   drawPins(rows,day);

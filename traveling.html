@@ -67,15 +67,17 @@
   .flight-total { margin:0 0 16px; padding:9px 12px; background:#eff5ff; border-radius:10px; color:#26446f; font-size:.87rem; font-weight:650; }
   .flight-total small { display:block; font-size:.78rem; font-weight:500; margin-top:3px; }
   .stop-list { display:grid; margin:0; padding:0; list-style:none; container-type:inline-size; }
-  .stop-item { display:grid; grid-template-columns:26px 105px minmax(0,1fr); column-gap:11px; align-items:start; overflow-wrap:anywhere; position:relative; }
-  .stop-item:not(:last-child)::before { content:""; position:absolute; top:22px; bottom:-6px; left:12px; border-left:2px dotted #ccd4df; }
+  .stop-item { display:grid; grid-template-columns:40px 105px minmax(0,1fr); column-gap:8px; align-items:start; overflow-wrap:anywhere; position:relative; }
+  .stop-item:not(:last-child)::before { content:""; position:absolute; top:22px; bottom:-6px; left:19px; border-left:2px dotted #ccd4df; }
   .stop-number { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--day-color,#4f46e5); color:#fff; font-size:.82rem; font-weight:800; font-variant-numeric:tabular-nums; }
-  .stop-number { position:relative; }
+  .stop-number { position:relative; justify-self:center; }
   .transfer .stop-number { background:white; color:var(--day-color); }
   .transfer .stop-number::after { content:""; width:8px; height:8px; border:2px solid currentColor; border-radius:50%; }
-  .stop-number[data-place-type] { border-radius:6px; background:var(--place-color); color:var(--place-ink); }
-  .transfer .stop-number[data-place-type] { width:15px; height:15px; margin:5.5px; border-radius:4px; box-shadow:0 0 0 2px white; }
+  .stop-number[data-place-type], .site-marker .pin[data-place-type] { display:flex; align-items:center; justify-content:center; gap:2px; border-radius:7px; background:var(--place-color); color:var(--place-ink); }
+  .stop-number[data-place-type] { width:40px; }
+  .transfer .stop-number[data-place-type] { width:24px; height:24px; margin-block:1px; box-shadow:0 0 0 2px white; }
   .transfer .stop-number[data-place-type]::after { content:none; }
+  .place-icon { display:block; width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   .transfer .stop-name { color:#48596b; font-size:.9rem; }
   .stop-time { display:grid; gap:2px; color:#26384d; font-size:.86rem; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.4; }
   .clock-line { display:flex; justify-content:space-between; align-items:baseline; gap:3px; white-space:nowrap; }
@@ -83,13 +85,13 @@
   .travel-leg { grid-column:2/-1; display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px; margin:9px 0 13px; color:#566474; font-size:.79rem; }
   .travel-leg strong { padding:3px 8px; border-radius:6px; background:#eef2f6; font-size:.8rem; color:#36485e; font-variant-numeric:tabular-nums; white-space:nowrap; }
   @container (max-width:380px) {
-    .stop-item { grid-template-columns:26px 96px minmax(0,1fr); column-gap:7px; }
+    .stop-item { grid-template-columns:40px 96px minmax(0,1fr); column-gap:7px; }
     .stop-time { font-size:.8rem; }
     .clock-line small { font-size:.71rem; }
     .stop-name { font-size:.91rem; }
   }
   @container (max-width:300px) {
-    .stop-item { grid-template-columns:26px minmax(0,1fr); }
+    .stop-item { grid-template-columns:40px minmax(0,1fr); }
     .stop-time { display:flex; flex-wrap:wrap; gap:3px 11px; margin:3px 0 6px; }
     .stop-name { grid-column:2; }
   }
@@ -112,6 +114,11 @@
   .map-topbar select { min-width:0; max-width:100%; font:inherit; font-size:.9rem; font-weight:700; border:1px solid #d9dce2; border-radius:9px; padding:7px 5px; background:#fff; color:var(--trip-ink); }
   .map-toggle { padding:5px 0; display:flex; align-items:center; gap:5px; font-size:.8rem; color:#485462; cursor:pointer; }
   .map-toggle input { margin:0; accent-color:#367ab7; }
+  .map-stays { flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; }
+  .map-stays:empty { display:none; }
+  .map-stays > * { display:inline-flex; align-items:center; gap:5px; font-size:.8rem; }
+  .map-stays button { padding:2px 0; background:none; border:0; text-align:left; color:#77462d; text-decoration:underline; text-underline-offset:3px; }
+  .map-stays .place-icon { color:var(--place-color); }
   #travel-map { width:100%; height:100%; min-height:0; background:#e7f0e9; }
   .map-legend { border-top:1px solid var(--trip-line); font-size:.8rem; gap:6px; }
   .map-legend button { padding:5px 9px; border-radius:16px; background:white; border:1px solid #dfe2e7; display:flex; align-items:center; gap:5px; color:#25303d; font-weight:600; }
@@ -122,13 +129,12 @@
   .map-count { color:#555f6c; margin-right:auto; font-weight:650; }
   .place-key { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:5px 12px 8px; color:#44515e; font-size:.75rem; }
   .place-key span { display:inline-flex; gap:4px; align-items:center; }
-  .place-key span::before { content:""; width:11px; height:11px; border-radius:3px; background:var(--place-color); box-shadow:inset 0 0 0 1px #14253a30; }
-  .place-key .sight-key::before { border-radius:50%; background:conic-gradient(#9333ea 0 33%,#16a34a 33% 66%,#2563eb 66%); }
+  .place-key .place-icon { width:21px; height:21px; padding:2px; border-radius:5px; color:var(--place-ink); background:var(--place-color); }
+  .place-key .sight-key::before { content:""; width:12px; height:12px; border-radius:50%; background:conic-gradient(#9333ea 0 33%,#16a34a 33% 66%,#2563eb 66%); }
   .site-marker { color:#192634; font:600 12px/1.22 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; background:var(--pin-color); color:white; border:2px solid white; border-radius:50%; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
-  .site-marker.hub .pin { border-radius:4px; }
-  .site-marker [data-place-type] .pin { border-radius:6px; background:var(--place-color); color:var(--place-ink); }
-  .site-marker.hub [data-place-type] .pin { border-radius:4px; }
+  .site-marker .pin[data-place-type] { height:26px; margin-block:auto; }
+  .site-marker.hub .pin, .site-marker.hotel .pin { height:24px; }
   .site-marker .site-label { position:absolute; display:grid; width:max-content; max-width:155px; padding:3px 6px; gap:1px; background:rgba(255,255,255,.96); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; text-align:center; }
   .site-label [lang] { font-size:11.5px; color:#3e4b5b; font-weight:500; }
   .site-marker:focus-visible .pin, .site-marker:hover .pin { outline:3px solid #182339; }
@@ -168,6 +174,25 @@
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="place-icon-airport" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="none" d="M12 1.5c-1.1 0-1.7 1.6-1.7 3.1v4.1L2 13.9v2.3l8.3-2.6v4.5l-2.8 2.1v1.6l4.5-1.3 4.5 1.3v-1.6l-2.8-2.1v-4.5l8.3 2.6v-2.3l-8.3-5.2V4.6c0-1.5-.6-3.1-1.7-3.1z"/>
+  </symbol>
+  <symbol id="place-icon-hotel" viewBox="0 0 24 24">
+    <path d="M2.5 5v15m19-8v8M3 16h18.5"/>
+    <circle cx="7" cy="10" r="2" fill="currentColor" stroke="none"/>
+    <path d="M10.5 8.5h7.2c2.3 0 3.8 1.4 3.8 3.6V14h-11z" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="place-icon-rail" viewBox="0 0 24 24">
+    <rect x="5.3" y="2.5" width="13.4" height="15" rx="3.5"/>
+    <path d="M6 10.8h12M12 5.5v5M8.5 17.5l-3 4m10-4 3 4M7.5 20h9"/>
+    <path d="M8.9 14.2h.2m5.8 0h.2" stroke-width="2.6"/>
+  </symbol>
+  <symbol id="place-icon-bus" viewBox="0 0 24 24">
+    <path d="M3 17H2V6.8C2 5.1 3 4 4.8 4h13.6c1.6 0 2.3.9 2.7 2.4l1 5.1V17h-1.7M8.5 17h6.7M2.5 11h19M8 5v6m5-6v6"/>
+    <circle cx="6.1" cy="17.4" r="2.2"/><circle cx="17.8" cy="17.4" r="2.2"/>
+  </symbol>
+</svg>
 <site-nav active-page="traveling"></site-nav>
 <header class="trip-header">
   <div class="trip-title-row">
@@ -211,6 +236,7 @@
         <option value="italy">All Italy · 意大利全境</option>
       </select>
       <label class="map-toggle"><input type="checkbox" id="transportToggle" checked>Airports &amp; stations · 机场与车站</label>
+      <div id="mapStays" class="map-stays" role="group" aria-label="Day’s lodging · 当日住宿"></div>
     </div>
     <div id="travel-map" role="region" aria-label="Sightseeing map · 景点地图"></div>
     <div>
@@ -227,18 +253,27 @@ const placeTypes = new Map([
   ["bus",     {label:"Bus / tour pickup · 巴士／集合点", color:"#f9cb53", ink:"#352700"}],
   ["airport", {label:"Airport · 机场", color:"#89ded2", ink:"#103a37"}]
 ]);
-function stylePlaceMarker(element, placeType) {
+function addPlaceIcon(element, placeType) {
   const type = placeTypes.get(placeType);
   if (!type) return;
   element.dataset.placeType = placeType;
   element.style.setProperty("--place-color", type.color);
   element.style.setProperty("--place-ink", type.ink);
   element.title = type.label;
+  const namespace = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(namespace, "svg");
+  icon.setAttribute("class", "place-icon");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  const symbol = document.createElementNS(namespace, "use");
+  symbol.setAttribute("href", "#place-icon-" + placeType);
+  icon.append(symbol);
+  element.append(icon);
 }
 for (const [id, type] of placeTypes) {
   const swatch = document.createElement("span");
-  stylePlaceMarker(swatch, id);
-  swatch.textContent = type.label;
+  addPlaceIcon(swatch, id);
+  swatch.append(type.label);
   document.getElementById("placeKey").append(swatch);
 }
 const romeStay = {
@@ -273,7 +308,18 @@ const florenceStay = {
     apr22: ["Check-out · 退房", "Before the train to Rome · 乘高铁去罗马前"]
   }
 };
-const stays = [romeStay, florenceStay];
+const veniceStay = {
+  city: "venice", heading: "Venice · 威尼斯",
+  name: "Venice hotel · TBD", labelEn: "Venice hotel · TBD", labelZh: "威尼斯酒店待定",
+  dates: "Apr 17–19, 2027 · 2 nights · 2 晚",
+  address: "Location pending · 地址待定",
+  events: {
+    apr17: ["Check-in · 入住", "Night 1 of 2 · 第 1 晚"],
+    apr18: ["Venice · 威尼斯", "Night 2 of 2 · 第 2 晚"],
+    apr19: ["Check-out · 退房", "Train to Florence · 乘火车前往佛罗伦萨"]
+  }
+};
+const stays = [romeStay, veniceStay, florenceStay];
 for (const stay of stays) {
   const summary = document.createElement("p");
   const heading = document.createElement("span");
@@ -308,13 +354,14 @@ function via(time, en, zh, placeType) {
 const walk = "Walk · 步行", rail = "High-speed train · 高铁", taxi = "Taxi · 出租车";
 const express = "Leonardo Express · 机场快线", localTrain = "Circumvesuviana · 私铁";
 const boat = "Water bus / walk · 水上巴士或步行", tour = "Tour bus · 小团巴士";
-const veniceHotel = ["Venice hotel · TBD", "威尼斯酒店待定", "hotel"];
+const veniceHotel = [veniceStay.labelEn, veniceStay.labelZh, "hotel"];
 const patria = [romeStay.labelEn, romeStay.labelZh, "hotel"];
 const dimora = [florenceStay.labelEn, florenceStay.labelZh, "hotel"];
 const termini = ["Roma Termini", "罗马特米尼站", "rail"];
 const outbound = "IAD → LIS → FCO · TP234 + TP834 · 12h 40m";
 const tripDays = [
   {id: "apr12", nav: "Mon 4/12", date: "Monday, April 12th · 4月12日 周一", city: "In flight · 飞机上", area: "Washington → Lisbon · 华盛顿 → 里斯本",
+    lodgingNote: "Overnight flight · 夜宿航班",
     flight: outbound,
     timeline: [
       {time: at("≈19:00", "22:05"), en: "Depart Washington Dulles (IAD) · TP234", zh: "华盛顿杜勒斯机场起飞，搭乘 TP234", placeType: "airport", region: "transit", point: [38.9531, -77.4565], labelEn: "Washington Dulles (IAD)", labelZh: "华盛顿杜勒斯机场"},
@@ -594,11 +641,11 @@ function renderDays() {
       li.className = stop.transfer ? "stop-item transfer" : "stop-item";
       const number = document.createElement("span");
       number.className = "stop-number";
-      stylePlaceMarker(number, stop.placeType);
+      addPlaceIcon(number, stop.placeType);
       if (stop.transfer) {
         number.setAttribute("aria-hidden","true");
       } else {
-        number.textContent = ++stopNumber;
+        number.append(String(++stopNumber));
         number.setAttribute("aria-label", ["Stop " + stopNumber, number.title].filter(Boolean).join(" · "));
       }
       const name = document.createElement(stop.point ? "button" : "span");
@@ -656,6 +703,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-place-colors" defer></script>
+<script src="assets/traveling-map.js?v=20261209-daily-hotels" defer></script>
 </body>
 </html>
