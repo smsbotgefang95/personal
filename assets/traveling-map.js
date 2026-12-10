@@ -144,7 +144,7 @@ function renderTransport(day) {
   if (local.size) {
     const group = document.createElement("details");
     const title = document.createElement("summary");
-    title.textContent = "Local airports & stations · 当地机场与车站";
+    title.textContent = "Local airports & stations";
     group.append(title, transportLinks(local));
     mapTransport.append(group);
   }
