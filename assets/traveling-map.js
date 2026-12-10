@@ -13,11 +13,13 @@ const visits = tripDays.flatMap((day, i) => day.stops.flatMap((stop, j) => stop.
 const sights = visits.filter(v => areas.has(v.region));
 // A station can serve several legs on one day. Give it one locator and retain each visit time.
 const dailyTransport = new Map();
+const tripTransport = new Map();
 for (const day of tripDays) {
   const places = new Map();
   for (const stop of day.timeline) {
     for (const place of [...(stop.mapBefore || []), stop, ...(stop.mapAfter || [])]) {
       if (place.region !== "transit") continue;
+      tripTransport.set(place.labelEn, place);
       if (!places.has(place.labelEn)) places.set(place.labelEn, {place, calls:[]});
       if (place.time) places.get(place.labelEn).calls.push(place);
     }
@@ -89,6 +91,17 @@ function transportLinks(places) {
   }
   return links;
 }
+function localTransport(day) {
+  const scheduled = dailyTransport.get(day?.id);
+  const cities = day ? new Set([...hotelsOnMap(day).map(stay => stay.city), ...day.stops.map(stop => stop.region)]) : new Set([displayMode]);
+  const places = new Set();
+  for (const city of cities) {
+    for (const place of cityTransport[city] || []) {
+      if (tripTransport.has(place.labelEn) && !scheduled?.has(place.labelEn)) places.add(place);
+    }
+  }
+  return places;
+}
 function renderTransport(day) {
   mapTransport.replaceChildren();
   const scheduled = dailyTransport.get(day?.id);
@@ -99,13 +112,7 @@ function renderTransport(day) {
     links.prepend(label);
     mapTransport.append(links);
   }
-  const cities = day ? new Set([...hotelsOnMap(day).map(stay => stay.city), ...day.stops.map(stop => stop.region)]) : new Set([displayMode]);
-  const local = new Set();
-  for (const city of cities) {
-    for (const place of cityTransport[city] || []) {
-      if (!scheduled?.has(place.labelEn)) local.add(place);
-    }
-  }
+  const local = localTransport(day);
   if (local.size) {
     const group = document.createElement("details");
     const title = document.createElement("summary");
@@ -356,7 +363,8 @@ function drawPins(rows, day) {
       occupied.add(place.point.join(","));
     }
     if (transportToggle.checked) {
-      for (const place of Object.values(transit)) {
+      const extraPlaces = day ? localTransport(day) : tripTransport.values();
+      for (const place of extraPlaces) {
         if (place.point && !occupied.has(place.point.join(","))) addPin(transportVisit(place), "hub");
       }
     }

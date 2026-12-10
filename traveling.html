@@ -388,16 +388,14 @@ const transit = {
   santaLucia: transportPlace("rail", "Venezia Santa Lucia", "威尼斯圣露西亚站", [45.4411, 12.321]),
   ferrovia: transportPlace("ferry", "Ferrovia water-bus stops", "火车站前水上巴士码头区", [45.4406, 12.3217]),
   venicePier: transportPlace("ferry", "Hotel-side pier · TBD", "酒店附近码头待定"),
-  vce: transportPlace("airport", "Venice Marco Polo (VCE)", "威尼斯马可波罗机场", [45.50528, 12.35194]),
   smn: transportPlace("rail", "Firenze Santa Maria Novella", "佛罗伦萨新圣母玛利亚站", [43.7765, 11.2479]),
-  flr: transportPlace("airport", "Florence Airport (FLR)", "佛罗伦萨机场", [43.80861, 11.20278]),
   pickup: transportPlace("bus", "Florence tour pickup · TBD", "佛罗伦萨集合地点待定"),
   dropoff: transportPlace("bus", "Florence tour drop-off · TBD", "佛罗伦萨下车点待定")
 };
 const cityTransport = {
   rome: [transit.fco, transit.termini, transit.fcoRail],
-  venice: [transit.vce, transit.santaLucia, transit.ferrovia],
-  florence: [transit.flr, transit.smn],
+  venice: [transit.santaLucia, transit.ferrovia],
+  florence: [transit.smn],
   pompeii: [transit.napoli, transit.garibaldi, transit.pompei]
 };
 function transferStop(time, place, en = place.labelEn, zh = place.labelZh) {
@@ -748,6 +746,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-daily-transit" defer></script>
+<script src="assets/traveling-map.js?v=20261209-trip-transport" defer></script>
 </body>
 </html>
