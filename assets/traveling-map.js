@@ -2,6 +2,10 @@
 const areaPicker = document.getElementById("mapArea");
 const transportToggle = document.getElementById("transportToggle");
 const mapPanel = document.querySelector(".map-column");
+const mapHome = mapPanel.parentElement;
+const mapDialog = document.getElementById("fullMapDialog");
+const headerMapButton = document.getElementById("toggleMapButton");
+let expandButton, mapOpener, expansion;
 const legend = document.getElementById("dayLegend");
 const mapStays = document.getElementById("mapStays");
 const mapTransport = document.getElementById("mapTransport");
@@ -37,12 +41,38 @@ let displayMode = "rome";
 let labelFrame;
 const isMobile = () => matchMedia("(max-width:860px)").matches;
 function revealMap() {
-  if (isMobile()) mapPanel.scrollIntoView({behavior:"smooth", block:"start"});
+  if (isMobile() && !mapDialog.open) mapPanel.scrollIntoView({behavior:"smooth", block:"start"});
 }
+function openFullMap(event) {
+  if (!travelMap || mapDialog.open) return;
+  mapOpener = event.currentTarget;
+  const bounds = travelMap.getBounds();
+  const compactZoom = travelMap.getZoom();
+  mapDialog.append(mapPanel);
+  expandButton.textContent = "Close map · 关闭地图";
+  mapDialog.showModal();
+  expandButton.focus({preventScroll:true});
+  travelMap.invalidateSize({animate:false});
+  const fullZoom = Math.max(compactZoom, travelMap.getBoundsZoom(bounds));
+  travelMap.setZoom(fullZoom,{animate:false});
+  expansion = {mode:displayMode,compactZoom,fullZoom};
+  queueLabels();
+}
+mapDialog.addEventListener("close", () => {
+  mapHome.append(mapPanel);
+  expandButton.textContent = "Full map · 全屏地图";
+  travelMap.invalidateSize({animate:false});
+  if (displayMode === expansion.mode && travelMap.getZoom() === expansion.fullZoom) {
+    travelMap.setZoom(expansion.compactZoom,{animate:false});
+  }
+  queueLabels();
+  mapOpener.focus({preventScroll:true});
+});
 function selectDay(day, view) {
   selectedDay = day.id;
   syncActiveDay();
   showMap(day.id);
+  if (mapDialog.open) return;
   if (view === "itinerary" || (view === "map" && !isMobile())) revealItinerary();
   else if (view === "map") revealMap();
 }
@@ -435,10 +465,12 @@ function showMap(mode) {
   const fit = day && ["apr13","apr16","apr21"].includes(mode) ? sites : rows;
   const points = fit.map(v=>v.point);
   for (const {place} of dailyTransport.get(day?.id)?.values() || []) {
-    // Open arrival day on Rome and FCO. The Lisbon connection has its own locator.
+    // Keep distant connections reachable from the transport list without shrinking the city view.
+    if (mode === "apr22" && place.labelEn === transit.smn.labelEn) continue;
     if (place.point && !(mode === "apr13" && place.labelEn === transit.lis.labelEn)) points.push(place.point);
   }
   for (const stay of hotelsOnMap(day)) {
+    if (mode === "apr22" && stay.city !== "rome") continue;
     if (stay.point) points.push(stay.point);
   }
   travelMap.fitBounds(points,{paddingTopLeft:[51,47],paddingBottomRight:[53,60],maxZoom:16,animate:false});
@@ -447,9 +479,25 @@ function showMap(mode) {
 function initMap() {
   if (!window.L) {
     document.getElementById("travel-map").textContent="Map unavailable. Reload to retry. · 地图加载失败，请刷新重试。";
+    headerMapButton.disabled = true;
     return;
   }
   travelMap=L.map("travel-map",{scrollWheelZoom:!isMobile(),zoomSnap:0.25,zoomAnimation:false});
+  const expandControl = L.control({position:"topright"});
+  expandControl.onAdd = () => {
+    expandButton = document.createElement("button");
+    expandButton.type = "button";
+    expandButton.className = "map-expand";
+    expandButton.textContent = "Full map · 全屏地图";
+    expandButton.setAttribute("aria-controls",mapDialog.id);
+    L.DomEvent.disableClickPropagation(expandButton);
+    expandButton.addEventListener("click", event => {
+      if (mapDialog.open) mapDialog.close();
+      else openFullMap(event);
+    });
+    return expandButton;
+  };
+  expandControl.addTo(travelMap);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'}).addTo(travelMap);
   routes=L.layerGroup().addTo(travelMap);
   pins=L.layerGroup().addTo(travelMap);
@@ -483,7 +531,7 @@ document.getElementById("tripOverviewButton").addEventListener("click",()=>{
   if (isMobile()) revealMap();
   else revealItinerary();
 });
-document.getElementById("toggleMapButton").addEventListener("click",()=>mapPanel.scrollIntoView({behavior:"smooth",block:"start"}));
+headerMapButton.addEventListener("click",openFullMap);
 function revealItinerary() {
   if (isMobile()) itineraryColumn.scrollIntoView({behavior:"smooth",block:"start"});
   else itineraryColumn.scrollTo({top:0,behavior:"instant"});

@@ -68,7 +68,7 @@
   .flight-total { margin:0 0 16px; padding:9px 12px; background:#eff5ff; border-radius:10px; color:#26446f; font-size:.87rem; font-weight:650; }
   .flight-total small { display:block; font-size:.78rem; font-weight:500; margin-top:3px; }
   .stop-list { display:grid; margin:0; padding:0; list-style:none; container-type:inline-size; }
-  .stop-item { display:grid; grid-template-columns:40px 105px minmax(0,1fr); column-gap:8px; align-items:start; overflow-wrap:anywhere; position:relative; }
+  .stop-item { display:grid; grid-template-columns:40px minmax(0,1fr); column-gap:8px; align-items:start; overflow-wrap:anywhere; position:relative; }
   .stop-item:not(:last-child)::before { content:""; position:absolute; top:22px; bottom:-6px; left:19px; border-left:2px dotted #ccd4df; }
   .stop-number { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--day-color,#4f46e5); color:#fff; font-size:.82rem; font-weight:800; font-variant-numeric:tabular-nums; }
   .stop-number { position:relative; justify-self:center; }
@@ -80,22 +80,19 @@
   .transfer .stop-number[data-place-type]::after { content:none; }
   .place-icon { display:block; width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   .transfer .stop-name { color:#48596b; font-size:.9rem; }
-  .stop-time { display:grid; gap:2px; color:#26384d; font-size:.86rem; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.4; }
-  .clock-line { display:flex; justify-content:space-between; align-items:baseline; gap:3px; white-space:nowrap; }
+  .stop-name { grid-column:2; justify-self:start; max-width:100%; }
+  .stop-time { grid-column:2; display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:4px; color:#26384d; font-size:.84rem; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.4; }
+  .clock-line { display:inline-flex; align-items:baseline; gap:4px; white-space:nowrap; }
   .clock-line small { font-size:.76rem; color:#606c7b; font-weight:500; }
-  .travel-leg { grid-column:2/-1; display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; margin:9px 0 13px; color:#566474; font-size:.79rem; }
+  .travel-leg { grid-column:2; justify-self:start; max-width:100%; box-sizing:border-box; display:flex; align-items:center; flex-wrap:wrap; gap:3px 10px; margin:9px 0 14px; padding:5px 9px; border-left:2px solid #bfcedd; border-radius:0 6px 6px 0; background:#eef2f6; color:#455569; font-size:.79rem; }
   .travel-mode { display:inline-flex; align-items:center; gap:4px; max-width:100%; vertical-align:middle; }
-  .travel-leg strong { padding:3px 8px; border-radius:6px; background:#eef2f6; font-size:.8rem; color:#36485e; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .travel-leg strong, .leg-times { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .travel-leg strong { color:#26384d; }
   @container (max-width:380px) {
-    .stop-item { grid-template-columns:40px 96px minmax(0,1fr); column-gap:7px; }
+    .stop-item { column-gap:7px; }
     .stop-time { font-size:.8rem; }
     .clock-line small { font-size:.71rem; }
     .stop-name { font-size:.91rem; }
-  }
-  @container (max-width:300px) {
-    .stop-item { grid-template-columns:40px minmax(0,1fr); }
-    .stop-time { display:flex; flex-wrap:wrap; gap:3px 11px; margin:3px 0 6px; }
-    .stop-name { grid-column:2; }
   }
   .stop-name strong { display:block; font-weight:650; }
   .stop-name small { display:block; margin-top:1px; color:#68717a; }
@@ -130,6 +127,12 @@
   .transport-links summary { cursor:pointer; font-size:.8rem; color:#445360; }
   .transport-links:empty { display:none; }
   #travel-map { width:100%; height:100%; min-height:0; background:#e7f0e9; }
+  #fullMapDialog { inset:0; margin:0; padding:0; border:0; width:100%; height:100%; max-width:none; max-height:none; }
+  body:has(#fullMapDialog[open]) { overflow:hidden; }
+  #fullMapDialog .map-column { height:100%; min-height:0; border:0; grid-template-rows:auto minmax(0,1fr) auto; }
+  #fullMapDialog .map-topbar { max-height:24dvh; overflow:auto; }
+  @media (max-width:860px), (max-height:540px) { #fullMapDialog .map-column > footer { display:none; } }
+  .map-expand { min-height:32px; padding:4px 10px; border:1px solid #9da9af; border-radius:5px; background:white; color:var(--trip-ink); font:600 13px/1.3 system-ui,sans-serif; box-shadow:var(--trip-shadow); }
   .map-legend { border-top:1px solid var(--trip-line); font-size:.8rem; gap:6px; }
   .map-legend button { padding:5px 9px; border-radius:16px; background:white; border:1px solid #dfe2e7; display:flex; align-items:center; gap:5px; color:#25303d; font-weight:600; }
   .map-legend button[aria-pressed=true] { border-color:var(--day-color); box-shadow:inset 0 0 0 1px var(--day-color); }
@@ -226,7 +229,7 @@
   </div>
   <div class="trip-header-actions" aria-label="Trip views">
     <button class="share-button" type="button" id="tripOverviewButton">✈ Trip plan · 行程总览</button>
-    <button type="button" id="toggleMapButton">Map · 地图</button>
+    <button type="button" id="toggleMapButton" aria-haspopup="dialog" aria-controls="fullMapDialog">Full map · 全屏地图</button>
     <button type="button" id="toggleListButton">List · 列表</button>
   </div>
 </header>
@@ -268,12 +271,13 @@
       <div id="mapTransport" class="map-stays transport-links" role="group" aria-label="Transport locations · 交通地点"></div>
     </div>
     <div id="travel-map" role="region" aria-label="Sightseeing map · 景点地图"></div>
-    <div>
+    <footer>
       <div class="map-legend" id="dayLegend" aria-label="Map dates · 地图日期"></div>
       <div class="place-key" id="placeKey" role="group" aria-label="Map symbols · 地图图例"><span class="sight-key">Sights by day · 每日景点</span></div>
-    </div>
+    </footer>
   </section>
 </div>
+<dialog id="fullMapDialog" aria-label="Full itinerary map · 全屏行程地图"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script>
 const placeTypes = new Map([
@@ -614,7 +618,10 @@ function stopClocks(time) {
 function renderClocks(time) {
   const clocks = document.createElement("span");
   clocks.className = "stop-time";
-  for (const [label, value] of stopClocks(time)) {
+  const entries = stopClocks(time);
+  const stay = localDuration(time?.arrive, time?.depart);
+  if (stay !== "TBD") entries.push(["Stay", stay]);
+  for (const [label, value] of entries) {
     const line = document.createElement("span");
     line.className = "clock-line";
     const caption = document.createElement("small");
@@ -633,12 +640,18 @@ function renderTravelMode(mode = pendingTransfer) {
   group.append(text);
   return group;
 }
-function renderLeg(leg) {
+function renderLeg(leg, depart, arrive) {
   const travel = document.createElement("span");
   travel.className = "travel-leg";
   const duration = document.createElement("strong");
   duration.textContent = leg?.duration || "TBD";
-  travel.append(duration, renderTravelMode(leg?.mode));
+  travel.append(renderTravelMode(leg?.mode), duration);
+  if ((depart && depart !== "TBD") || (arrive && arrive !== "TBD")) {
+    const range = document.createElement("span");
+    range.className = "leg-times";
+    range.textContent = (depart || "TBD") + " → " + (arrive || "TBD");
+    travel.append(range);
+  }
   return travel;
 }
 const dayColors = ["#4f46e5","#ea580c","#16a34a","#9333ea","#0891b2","#db2777","#a16207","#2563eb","#be123c","#0f766e","#00558c","#475569"];
@@ -705,7 +718,7 @@ function renderDays() {
     content.append(dayMap);
     const key = document.createElement("p");
     key.className = "time-key";
-    key.textContent = "Local time 当地时间 · Arrive 到达 / Depart 离开 · ≈ Estimated 预估 · TBD 待定";
+    key.textContent = "Local time 当地时间 · Arrive 到达 / Depart 离开 / Stay 停留 · ≈ Estimated 预估 · TBD 待定";
     content.append(key);
     if (day.flight) {
       const flight = document.createElement("p");
@@ -743,8 +756,9 @@ function renderDays() {
       zh.lang = "zh-Hans";
       zh.textContent = stop.zh;
       name.append(en, zh);
-      li.append(number, renderClocks(stop.time), name);
-      if (index + 1 < stops.length) li.append(renderLeg(stops[index + 1].inbound));
+      li.append(number, name, renderClocks(stop.time));
+      const next = stops[index + 1];
+      if (next) li.append(renderLeg(next.inbound, stop.time?.depart, next.time?.arrive));
       list.append(li);
     });
     content.append(list);
@@ -797,6 +811,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-place-names" defer></script>
+<script src="assets/traveling-map.js?v=20261209-full-map" defer></script>
 </body>
 </html>
