@@ -226,7 +226,7 @@
   <div class="trip-title-row">
     <h1>Trip to Italy</h1>
     <p>Rome · 罗马 → Venice · 威尼斯 → Florence · 佛罗伦萨 → Rome · 罗马</p>
-    <span class="trip-date-pill">Apr 12–23, 2027 · 2027年4月12–23日</span>
+    <span class="trip-date-pill">Apr 12–23, 2027</span>
   </div>
   <div class="trip-header-actions" aria-label="Trip views">
     <button class="share-button" type="button" id="tripOverviewButton">✈ Trip plan</button>
@@ -240,8 +240,8 @@
       <button class="sidebar-tab" type="button" id="placesTab">📍 Places to visit · 景点清单</button>
       <button class="sidebar-tab active" id="itineraryTab" type="button" aria-current="page">☷ Itinerary · 行程</button>
     </div>
-    <p class="sidebar-section-label">Trip dates · 出行日期</p>
-    <nav class="date-nav" id="dateNavigation" aria-label="Choose an itinerary date · 选择行程日期"></nav>
+    <p class="sidebar-section-label">Trip dates</p>
+    <nav class="date-nav" id="dateNavigation" aria-label="Choose an itinerary date"></nav>
   </aside>
   <main class="itinerary-column" id="itineraryColumn">
     <div class="lodging-banner" id="lodgingBanner">
@@ -273,7 +273,7 @@
     </div>
     <div id="travel-map" role="region" aria-label="Sightseeing map · 景点地图"></div>
     <footer>
-      <div class="map-legend" id="dayLegend" aria-label="Map dates · 地图日期"></div>
+      <div class="map-legend" id="dayLegend" aria-label="Map dates"></div>
       <div class="place-key" id="placeKey" role="group" aria-label="Map symbols"><span class="sight-key">Sights by day</span></div>
     </footer>
   </section>
@@ -319,8 +319,8 @@ const romeStay = {
   city: "rome", heading: "Rome · 罗马",
   name: "Hotel Patria",
   address: "Via Torino 36, Central Station, 00184 Rome, Italy",
-  dates: "Apr 13–17, 2027 · 4 nights · 4 晚",
-  returnDates: "Apr 22–23, 2027 · 1 night · Tentative · 暂定 1 晚",
+  dates: "Apr 13–17, 2027 · 4 nights",
+  returnDates: "Apr 22–23, 2027 · 1 night · Tentative",
   point: [41.9026677, 12.4946893],
   labelEn: "Hotel Patria", labelZh: "帕特里亚酒店",
   events: {
@@ -339,7 +339,7 @@ const florenceStay = {
   address: "Piazza della Repubblica · 共和广场",
   point: [43.77136, 11.25425],
   labelEn: "La Dimora del Mercante", labelZh: "商人府邸",
-  dates: "Apr 19–22, 2027 · 3 nights · 3 晚",
+  dates: "Apr 19–22, 2027 · 3 nights",
   events: {
     apr19: ["Check-in · 入住", "Night 1 of 3 · 第 1 晚"],
     apr20: ["Florence · 佛罗伦萨", "Night 2 of 3 · 第 2 晚"],
@@ -350,7 +350,7 @@ const florenceStay = {
 const veniceStay = {
   city: "venice", heading: "Venice · 威尼斯",
   name: "Venice hotel · TBD", labelEn: "Venice hotel · TBD", labelZh: "威尼斯酒店待定",
-  dates: "Apr 17–19, 2027 · 2 nights · 2 晚",
+  dates: "Apr 17–19, 2027 · 2 nights",
   address: "Location pending · 地址待定",
   events: {
     apr17: ["Check-in · 入住", "Night 1 of 2 · 第 1 晚"],
