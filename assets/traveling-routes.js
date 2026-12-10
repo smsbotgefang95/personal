@@ -301,11 +301,11 @@ class TravelConnection extends HTMLElement {
     let text;
     if (this.result) {
       const miles = (this.result.km / 1.609344).toFixed(2);
-      text = "≈" + routeMinutes(this.result.minutes) + " · " + miles + " mi";
+      text = routeMinutes(this.result.minutes) + " · " + miles + " mi";
       this.estimate.title = "Estimated travel time along the mapped route";
     } else if (this.failed) text = "Route unavailable";
     else if (this.query) text = "Calculating";
-    else if (this.modeId === "plan" && to.time.duration) text = "Plan " + to.time.duration;
+    else if (this.modeId === "plan" && to.time.duration) text = "Plan " + to.time.duration.replace(/^≈/, "");
     else if (!routePoint(from) || !routePoint(to)) text = "Location needed";
     else text = "Check timetable";
     this.estimate.textContent = text;
@@ -313,12 +313,12 @@ class TravelConnection extends HTMLElement {
     if (!this.accessNote.hidden) {
       const {walkMinutes, roadOnly} = this.result;
       const access = roadOnly ? "Road time only. Access walk unverified. " :
-        (walkMinutes ? "Includes ≈" + routeMinutes(walkMinutes) + " walking. " : "");
+        (walkMinutes ? "Includes " + routeMinutes(walkMinutes) + " walking. " : "");
       this.accessNote.textContent = access + (this.modeId === "taxi" ? "Pickup wait and live traffic excluded." : "");
     }
     this.retry.hidden = !(this.failed || this.result?.roadOnly);
     this.retry.textContent = this.result?.roadOnly ? "Retry access walk" : "Retry";
-    const clocks = [start || "TBD", end || "TBD"].join(" → ");
+    const clocks = [start || "TBD", end || "TBD"].map(clock => clock.replace(/^≈/, "")).join(" → ");
     const gap = !this.flight && departure !== null && arrival !== null ? arrival - departure : null;
     let needed = this.result?.minutes;
     if (this.modeId === "plan" && to.time.duration) {

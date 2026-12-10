@@ -401,8 +401,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="assets/traveling-places.js?v=20261209-map-controls"></script>
-<script src="assets/traveling-times.js?v=20261209-route-times"></script>
-<script src="assets/traveling-routes.js?v=20261209-route-times"></script>
+<script src="assets/traveling-times.js?v=20261209-clean-times"></script>
+<script src="assets/traveling-routes.js?v=20261209-clean-times"></script>
 <script>
 const placeTypes = new Map([
   ["hotel",   {label:"Hotel", color:"#80482e", ink:"#fff"}],
@@ -725,8 +725,7 @@ function localDuration(from, to) {
   const elapsed = minutes(to) - minutes(from);
   if (!(elapsed > 0)) return "TBD";
   const hours = Math.floor(elapsed / 60), mins = elapsed % 60;
-  const approximate = from.startsWith("≈") || to.startsWith("≈");
-  return (approximate ? "≈" : "") + (hours ? hours + "h" + (mins ? " " + mins + "m" : "") : mins + " min");
+  return hours ? hours + "h" + (mins ? " " + mins + "m" : "") : mins + " min";
 }
 for (const day of tripDays) {
   day.stops = day.timeline.filter(stop => !stop.transfer);
@@ -811,7 +810,7 @@ function renderDays() {
     content.append(dayMap);
     const key = document.createElement("p");
     key.className = "time-key";
-    key.textContent = "Local time 当地时间 · Arrive 到达 / Depart 离开 / Stay 停留 · ≈ Estimated 预估 · TBD 待定";
+    key.textContent = "Local time 当地时间 · Arrive 到达 / Depart 离开 / Stay 停留 · Estimated 预估 · TBD 待定";
     content.append(key);
     if (day.flight) {
       const flight = document.createElement("p");
