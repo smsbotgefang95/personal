@@ -274,7 +274,7 @@
     <div id="travel-map" role="region" aria-label="Sightseeing map · 景点地图"></div>
     <footer>
       <div class="map-legend" id="dayLegend" aria-label="Map dates · 地图日期"></div>
-      <div class="place-key" id="placeKey" role="group" aria-label="Map symbols · 地图图例"><span class="sight-key">Sights by day · 每日景点</span></div>
+      <div class="place-key" id="placeKey" role="group" aria-label="Map symbols"><span class="sight-key">Sights by day</span></div>
     </footer>
   </section>
 </div>
@@ -311,7 +311,8 @@ function createTravelIcon(id) {
 for (const [id, type] of placeTypes) {
   const swatch = document.createElement("span");
   addPlaceIcon(swatch, id);
-  swatch.append(type.label);
+  swatch.removeAttribute("title");
+  swatch.append(type.label.split(" · ")[0]);
   document.getElementById("placeKey").append(swatch);
 }
 const romeStay = {
