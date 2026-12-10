@@ -150,8 +150,7 @@
   .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; background:var(--pin-color); color:white; border:2px solid white; border-radius:50%; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
   .site-marker .pin[data-place-type] { height:26px; margin-block:auto; }
   .site-marker.hub .pin, .site-marker.hotel .pin { height:24px; }
-  .site-marker .site-label { position:absolute; display:flex; align-items:baseline; width:max-content; white-space:nowrap; padding:3px 6px; gap:4px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; }
-  .site-marker .site-label [lang]::before { content:"·"; margin-inline-end:4px; }
+  .site-marker .site-label { position:absolute; display:grid; grid-template-columns:max-content; justify-items:center; width:max-content; white-space:nowrap; padding:3px 6px; row-gap:1px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; }
   .site-label [lang] { font-size:11.5px; color:#3e4b5b; font-weight:500; }
   .site-marker:focus-visible .pin, .site-marker:hover .pin { outline:3px solid #182339; }
   .site-marker:hover .site-label, .site-marker:focus-visible .site-label { background:rgba(255,255,255,.88); border-color:var(--pin-color); }
