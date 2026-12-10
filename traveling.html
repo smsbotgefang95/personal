@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Traveling · Italy 2027</title>
+<link rel="stylesheet" href="assets/site-nav.css?v=20260809-smart-shopping" />
+<script src="assets/site-nav.js?v=20261209-traveling" defer></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+<style>
+  :root { --trip-ink:#202124; --trip-muted:#697078; --trip-line:#e5e7eb; --trip-surface:#fff; --trip-blue:#4f46e5; --trip-blue-soft:#eef0ff; --trip-purple:#7748b7; --trip-lilac:#eee2f7; --trip-green:#17865c; --trip-shadow:0 2px 10px rgba(28,35,48,.08); }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--trip-ink); background:#f7f8fa; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.45; }
+  button,input,textarea { font:inherit; }
+  button { cursor:pointer; }
+  .trip-header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 24px; background:#fff; border-bottom:1px solid var(--trip-line); }
+  .trip-title-row { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+  .trip-title-row h1 { margin:0; font-size:1.35rem; line-height:1.2; }
+  .trip-title-row p { margin:0; color:var(--trip-muted); }
+  .trip-date-pill { padding:8px 13px; border-radius:999px; background:#f0f1f3; font-weight:700; white-space:nowrap; }
+  .trip-header-actions { display:flex; align-items:center; gap:8px; }
+  .trip-header-actions button,.action-button { border:0; border-radius:999px; padding:9px 13px; background:#f1f2f4; color:var(--trip-ink); font-weight:650; }
+  .trip-header-actions .share-button { background:#202124; color:#fff; }
+  .trip-layout { display:grid; grid-template-columns:220px minmax(420px,1fr) minmax(390px,42vw); height:calc(100vh - 126px); min-height:680px; }
+  .trip-sidebar { height:100%; padding:18px 12px; border-right:1px solid var(--trip-line); background:#fff; overflow:auto; }
+  .sidebar-tab { width:100%; display:flex; align-items:center; gap:12px; padding:12px 14px; border:0; border-radius:12px; background:transparent; color:#667078; text-align:left; font-weight:600; }
+  .sidebar-tab.active { background:#202124; color:#fff; }
+  .sidebar-section-label { margin:23px 12px 8px; color:#858c93; font-size:.75rem; font-weight:750; letter-spacing:.08em; text-transform:uppercase; }
+  .date-nav { display:grid; gap:3px; }
+  .date-nav button { padding:11px 14px; border:0; border-radius:10px; background:transparent; color:#626a72; text-align:left; }
+  .date-nav button:hover { background:#f2f3f5; }
+  .date-nav button.active { background:#fff; color:#23262a; box-shadow:0 0 0 2px #d6d7ff inset; }
+  .itinerary-column { min-width:0; padding:18px 22px 46px; overflow:auto; scroll-behavior:smooth; }
+  .lodging-banner { display:flex; align-items:center; gap:14px; margin-bottom:22px; padding:14px 16px; border-radius:18px; background:#eee2f7; color:#312641; }
+  .lodging-icon { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; border-radius:50%; background:var(--trip-purple); color:#fff; font-size:1.2rem; }
+  .lodging-banner p { flex:1; margin:0; }
+  .lodging-banner button { border:0; border-radius:999px; padding:11px 18px; background:var(--trip-purple); color:#fff; font-weight:700; white-space:nowrap; }
+  .lodging-banner .dismiss { padding:5px 9px; background:transparent; color:#697078; font-size:1.25rem; }
+  .itinerary-heading { display:flex; justify-content:space-between; align-items:center; margin:0 0 12px; }
+  .itinerary-heading h2 { margin:0; font-size:1.25rem; }
+  .itinerary-heading span { color:var(--trip-muted); font-size:.9rem; }
+  .day-card { border-bottom:1px solid var(--trip-line); padding:15px 0 18px; scroll-margin-top:12px; }
+  .day-summary { display:grid; grid-template-columns:26px minmax(0,1fr) auto; gap:12px; align-items:start; list-style:none; cursor:pointer; }
+  .day-summary::-webkit-details-marker { display:none; }
+  .day-chevron { padding-top:3px; color:#535961; transition:transform .16s ease; }
+  .day-card[open] .day-chevron { transform:rotate(90deg); }
+  .day-heading { margin:0; font-size:1.35rem; line-height:1.25; }
+  .day-subheading { margin:5px 0 0; color:#a0a8b0; font-size:1.05rem; font-weight:700; }
+  .day-subheading.has-value { color:#606770; font-weight:500; }
+  .day-summary-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+  .text-action { border:0; padding:6px 3px; background:transparent; color:var(--trip-blue); font-weight:700; white-space:nowrap; }
+  .text-action:disabled { color:#a0a5ad; cursor:default; }
+  .day-more { border:0; padding:3px 8px; background:transparent; color:#747b82; font-size:1.15rem; }
+  .day-content { padding:14px 0 0 38px; }
+  .day-description { margin:0 0 14px; color:#646b73; }
+  .stop-list { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+  .stop-item { display:grid; grid-template-columns:30px 88px minmax(0,1fr); gap:9px; align-items:start; overflow-wrap:anywhere; }
+  .stop-number { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--day-color,#4f46e5); color:#fff; font-size:.82rem; font-weight:800; font-variant-numeric:tabular-nums; }
+  .stop-time { color:#77808a; font-variant-numeric:tabular-nums; }
+  .stop-name strong { display:block; font-weight:650; }
+  .stop-name small { display:block; margin-top:1px; color:#68717a; }
+  .day-footer-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px; }
+  .round-action { min-width:42px; min-height:42px; border:0; border-radius:50%; background:#f0f1f3; color:#33383e; font-size:1.1rem; }
+  .round-action:hover,.action-button:hover { background:#e5e7eb; }
+  .add-place-form { display:grid; grid-template-columns:1fr 1fr auto; gap:8px; margin-top:13px; padding:12px; border-radius:12px; background:#f1f2f4; }
+  .add-place-form input { min-width:0; width:100%; border:0; outline:0; background:transparent; }
+  .add-place-form button { border:0; border-radius:8px; padding:8px 13px; background:var(--trip-blue); color:#fff; font-weight:700; }
+  .day-note { display:grid; gap:8px; margin-top:12px; }
+  .day-note textarea { min-height:72px; resize:vertical; border:1px solid var(--trip-line); border-radius:10px; padding:10px; }
+  .day-note button { justify-self:end; border:0; border-radius:8px; padding:7px 12px; background:var(--trip-blue); color:#fff; }
+  .day-note[hidden],.lodging-banner[hidden] { display:none; }
+  .map-column { position:relative; isolation:isolate; height:100%; min-height:0; border-left:1px solid var(--trip-line); background:#e8f1eb; }
+  #travel-map .leaflet-control-zoom { margin-top:90px; }
+  .trip-transit-pin { display:block; }
+  .map-topbar { position:absolute; z-index:500; top:14px; left:14px; right:14px; display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none; }
+  .map-topbar > * { pointer-events:auto; }
+  .map-label { padding:9px 13px; border-radius:999px; background:rgba(255,255,255,.95); box-shadow:var(--trip-shadow); font-weight:700; }
+  .map-toggle { border:0; border-radius:999px; padding:9px 12px; background:rgba(255,255,255,.95); box-shadow:var(--trip-shadow); color:#33383e; font-weight:650; }
+  #travel-map { width:100%; height:100%; min-height:0; background:#e7f0e9; }
+  .map-legend { position:absolute; z-index:500; bottom:20px; left:14px; display:flex; flex-wrap:wrap; gap:9px 14px; max-width:calc(100% - 28px); padding:10px 13px; border-radius:14px; background:rgba(255,255,255,.95); box-shadow:var(--trip-shadow); color:#4e555c; font-size:.82rem; }
+  .map-legend span { display:inline-flex; align-items:center; gap:6px; }
+  .legend-dot { width:12px; height:12px; border-radius:50%; background:var(--trip-purple); }
+  .legend-square { width:11px; height:11px; border-radius:3px; background:#367ab7; }
+  .trip-day-legend { color:var(--trip-ink); font-weight:700; }
+  .trip-city-pin { display:grid; place-items:center; width:34px; height:34px; border:3px solid #fff; border-radius:50%; background:var(--trip-purple); color:#fff; box-shadow:0 2px 7px rgba(0,0,0,.28); font-weight:800; }
+  .trip-city-pin.is-active { width:40px; height:40px; background:var(--trip-blue); box-shadow:0 0 0 6px rgba(79,70,229,.19),0 2px 7px rgba(0,0,0,.28); }
+  .trip-transit-pin { width:15px; height:15px; border:3px solid #fff; border-radius:4px; background:#367ab7; box-shadow:0 1px 5px rgba(0,0,0,.3); }
+  .day-stop-pin { display:grid; place-items:center; width:31px; height:31px; border:3px solid #fff; border-radius:50%; color:#fff; box-shadow:0 2px 7px rgba(0,0,0,.35); font-size:.82rem; font-weight:850; font-variant-numeric:tabular-nums; }
+  .leaflet-popup-content { line-height:1.5; }
+  .leaflet-popup-content small { color:#68717a; }
+  .toast { position:fixed; z-index:1000; right:20px; bottom:20px; max-width:min(420px,calc(100vw - 40px)); padding:12px 16px; border-radius:12px; background:#202124; color:#fff; box-shadow:var(--trip-shadow); }
+  .toast[hidden] { display:none; }
+  @media(max-width:1150px) { .trip-layout { grid-template-columns:190px minmax(390px,1fr) minmax(340px,38vw); } .day-summary-actions { grid-column:2/4; justify-content:flex-start; } }
+  @media(max-width:860px) { .trip-header { align-items:flex-start; flex-direction:column; padding:14px 16px; } .trip-layout { display:flex; flex-direction:column; height:auto; min-height:0; } .trip-sidebar { height:auto; border-right:0; border-bottom:1px solid var(--trip-line); padding:10px 14px; } .sidebar-tabs { display:flex; gap:6px; } .sidebar-tab { width:auto; white-space:nowrap; } .sidebar-section-label { margin:12px 4px 6px; } .date-nav { display:flex; overflow:auto; gap:4px; } .date-nav button { white-space:nowrap; } .map-column { position:relative; order:-1; height:48vh; min-height:330px; border-left:0; border-bottom:1px solid var(--trip-line); } #travel-map { min-height:330px; } .itinerary-column { height:auto; overflow:visible; padding:16px; } }
+  @media(max-width:540px) { .trip-title-row { align-items:flex-start; flex-direction:column; gap:4px; } .trip-header-actions { width:100%; } .trip-header-actions button { flex:1; } .lodging-banner { align-items:flex-start; gap:9px; padding:12px; } .lodging-icon { width:36px; height:36px; flex-basis:36px; } .lodging-banner button:not(.dismiss) { display:none; } .day-summary { grid-template-columns:20px minmax(0,1fr); gap:8px; } .day-summary-actions { grid-column:2; justify-content:flex-start; } .day-heading { font-size:1.15rem; } .day-content { padding-left:28px; } .add-place-form { grid-template-columns:1fr; } .map-legend { font-size:.76rem; } }
+</style>
+</head>
+<body>
+<site-nav active-page="traveling"></site-nav>
+<header class="trip-header">
+  <div class="trip-title-row">
+    <h1>Trip to Italy · 意大利之旅</h1>
+    <p>Rome · 罗马 → Venice · 威尼斯 → Florence · 佛罗伦萨 → Rome · 罗马</p>
+    <span class="trip-date-pill">Apr 12–23, 2027 · 2027年4月12–23日</span>
+  </div>
+  <div class="trip-header-actions" aria-label="Trip views">
+    <button class="share-button" type="button" id="tripOverviewButton">✈ Trip plan · 行程总览</button>
+    <button type="button" id="toggleMapButton">Map · 地图</button>
+    <button type="button" id="toggleListButton">List · 列表</button>
+  </div>
+</header>
+<div class="trip-layout">
+  <aside class="trip-sidebar" aria-label="Trip navigation">
+    <div class="sidebar-tabs">
+      <button class="sidebar-tab" type="button" id="placesTab">📍 Places to visit · 景点清单</button>
+      <button class="sidebar-tab active" type="button" aria-current="page">☷ Itinerary · 行程</button>
+    </div>
+    <p class="sidebar-section-label">Trip dates · 出行日期</p>
+    <nav class="date-nav" id="dateNavigation" aria-label="Jump to day"></nav>
+  </aside>
+  <main class="itinerary-column" id="itineraryColumn">
+    <div class="lodging-banner" id="lodgingBanner">
+      <span class="lodging-icon" aria-hidden="true">⌂</span>
+      <p><strong>Keep your stays with the trip · 把住宿信息放进行程</strong><br><span>Save hotel names, addresses and check-in notes for each city. · 保存各城市酒店名称、地址和入住备注。</span></p>
+      <button type="button" id="lodgingNotesButton">Add lodging note · 添加住宿备注</button>
+      <button class="dismiss" type="button" id="dismissLodging" aria-label="Dismiss lodging reminder">×</button>
+    </div>
+    <div class="itinerary-heading"><h2>Itinerary · 行程</h2><span>12 days · 12天</span></div>
+    <div id="dayList"></div>
+  </main>
+  <section class="map-column" aria-label="Italy route map 意大利路线图">
+    <div class="map-topbar"><span class="map-label" id="mapTitle">Italy · 意大利</span><button class="map-toggle" type="button" id="transportToggle" aria-pressed="true">Airports &amp; stations · 机场与车站</button></div>
+    <div id="travel-map" role="img" aria-label="Map of Rome, Venice and Florence with route and transport hubs"></div>
+    <div class="map-legend" aria-label="Map legend 地图图例"><span class="trip-day-legend" id="dayLegend"><i class="legend-dot"></i>Trip cities · 行程城市</span><span><i class="legend-square"></i>Airport / station · 机场／车站</span></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script>
+const tripDays = [
+  {id:"apr12",nav:"Mon 4/12",date:"Monday, April 12th · 4月12日 周一",city:"In flight · 飞机上",area:"Washington → Lisbon · 华盛顿 → 里斯本",place:"rome",stops:[{time:"22:05",en:"Depart Washington Dulles (IAD) · TP234",zh:"华盛顿杜勒斯机场起飞，搭乘 TP234"},{time:"Overnight",en:"Overnight flight to Lisbon (LIS)",zh:"夜航前往里斯本机场（LIS）"}],tip:"Arrive at IAD around 19:00 for check-in and baggage drop. · 建议约19:00抵达IAD办理值机和托运。"},
+  {id:"apr13",nav:"Tue 4/13",date:"Tuesday, April 13th · 4月13日 周二",city:"Rome · 罗马",area:"Arrival day · 抵达日",place:"rome",stops:[{time:"Connection",en:"Connect in Lisbon and complete Schengen entry checks",zh:"在里斯本转机并办理申根区入境边检"},{time:"16:45",en:"Arrive at Rome Fiumicino Airport (FCO) · TP834",zh:"搭乘TP834抵达罗马菲乌米奇诺机场（FCO）"},{time:"32 min",en:"Leonardo Express to Roma Termini",zh:"乘Leonardo Express约32分钟到罗马特米尼站"},{time:"Check-in",en:"Hotel check-in",zh:"前往酒店入住"},{time:"Evening",en:"Dinner nearby; optional Trevi Fountain visit",zh:"酒店附近晚餐；体力允许可看特雷维喷泉夜景"}],tip:"Keep the first evening light to adjust to the time change. · 第一天晚上轻松安排，适应时差。"},
+  {id:"apr14",nav:"Wed 4/14",date:"Wednesday, April 14th · 4月14日 周三",city:"Ancient Rome · 罗马古迹区",area:"Colosseum → Capitoline Hill · 斗兽场 → 卡比托利欧山",place:"rome",stops:[{time:"Morning",en:"Colosseum",zh:"斗兽场"},{time:"Morning",en:"Roman Forum",zh:"古罗马广场"},{time:"Morning",en:"Palatine Hill",zh:"帕拉蒂尼山"},{time:"Afternoon",en:"Capitoline Museums",zh:"卡比托利欧博物馆"},{time:"Evening",en:"Piazza Venezia",zh:"威尼斯广场"}],tip:"The archaeological area is large and exposed. Wear walking shoes and skip other major museums today. · 遗址范围大且多暴晒，穿舒适运动鞋；当天不再加大型博物馆。"},
+  {id:"apr15",nav:"Thu 4/15",date:"Thursday, April 15th · 4月15日 周四",city:"Vatican & Trastevere · 梵蒂冈与特拉斯提弗列",area:"Vatican → Sant’Angelo → dinner · 梵蒂冈 → 圣天使堡 → 晚餐",place:"rome",stops:[{time:"08:00–08:30",en:"Vatican Museums",zh:"梵蒂冈博物馆"},{time:"Morning",en:"Sistine Chapel",zh:"西斯廷礼拜堂"},{time:"Late morning",en:"St Peter’s Basilica",zh:"圣彼得大教堂"},{time:"Afternoon",en:"Ponte Sant’Angelo",zh:"圣天使桥"},{time:"Afternoon",en:"Castel Sant’Angelo (interior optional)",zh:"圣天使堡（内部参观可选）"},{time:"Evening",en:"Trastevere",zh:"特拉斯提弗列晚餐"}],tip:"If the Vatican visit runs late, keep the bridge and castle exterior, then head to dinner. Cover shoulders and knees at St Peter’s. · 若梵蒂冈结束较晚，可只看桥和城堡外观；进入教堂须遮肩过膝。"},
+  {id:"apr16",nav:"Fri 4/16",date:"Friday, April 16th · 4月16日 周五",city:"Pompeii · 庞贝古城",area:"Rome ↔ Naples ↔ Pompeii · 罗马 ↔ 那不勒斯 ↔ 庞贝",place:"pompeii",stops:[{time:"Early",en:"Roma Termini → Napoli Centrale by high-speed train",zh:"从罗马特米尼站搭高铁到那不勒斯中央车站"},{time:"Transfer",en:"Circumvesuviana to Pompei Scavi",zh:"换乘Circumvesuviana私铁到Pompei Scavi站"},{time:"4+ hours",en:"Pompeii Archaeological Park",zh:"庞贝遗址预留至少4小时游览"},{time:"Evening",en:"Return to Rome",zh:"晚上乘火车返回罗马"}],tip:"This is a long day trip. Buy the dated park ticket in advance, start early, and bring sun protection. · 这是很长的一日游，提前买遗址门票、尽早出发并做好防晒。"},
+  {id:"apr17",nav:"Sat 4/17",date:"Saturday, April 17th · 4月17日 周六",city:"Rome → Venice · 罗马 → 威尼斯",area:"Borghese Gallery → Roma Termini · 博尔盖塞美术馆 → 特米尼站",place:"venice",stops:[{time:"09:00–11:00",en:"Galleria Borghese (strict 2-hour visit)",zh:"预约博尔盖塞美术馆，严格按两小时场次参观"},{time:"Midday",en:"Return to hotel for bags and a quick lunch",zh:"回酒店取行李并吃简餐"},{time:"~13:30",en:"Roma Termini → high-speed train to Venice (~4 hr)",zh:"乘约13:30高铁北上威尼斯，车程约4小时"},{time:"Evening",en:"Water bus to island hotel",zh:"乘水上巴士进岛入住"},{time:"Evening",en:"Rialto Bridge (optional if energy allows)",zh:"体力允许可逛里亚托桥"}],tip:"Travel light at the gallery; luggage stays at the hotel or a luggage-storage point. Check the ticket’s own instructions for exchange time. · 美术馆只带小包，行李留在酒店或寄存点；按实际票种说明确认换票时间。"},
+  {id:"apr18",nav:"Sun 4/18",date:"Sunday, April 18th · 4月18日 周日",city:"Venice · 威尼斯",area:"Dorsoduro → San Marco → Grand Canal · 多尔索杜罗 → 圣马可 → 大运河",place:"venice",stops:[{time:"Morning",en:"Gallerie dell’Accademia → Doge’s Palace",zh:"上午参观威尼斯学院美术馆与总督宫"},{time:"After 14:00",en:"St Mark’s Basilica",zh:"周日上午有弥撒，建议14:00后入内参观"},{time:"Evening",en:"Walk along the Grand Canal",zh:"傍晚沿大运河自由漫步"}],tip:"Check the 2027 Sunday visitor hours before travel; register for the Venice access-fee exemption QR code if required. · 出发前核对2027年周日开放时段，并按规定登记住宿免进城费二维码。"},
+  {id:"apr19",nav:"Mon 4/19",date:"Monday, April 19th · 4月19日 周一",city:"Venice → Florence · 威尼斯 → 佛罗伦萨",area:"Duomo complex & historic center · 大教堂建筑群与老城",place:"florence",stops:[{time:"Morning",en:"High-speed train to Florence (~2 hr 15 min)",zh:"乘早班高铁前往佛罗伦萨，约2小时15分钟"},{time:"Arrival",en:"Leave bags at La Dimora del Mercante, Piazza della Repubblica 1",zh:"到共和广场1号的La Dimora del Mercante寄放行李"},{time:"Afternoon",en:"Climb the Duomo dome; visit the Opera Museum; walk to Ponte Vecchio",zh:"按预约登穹顶，再参观歌剧博物馆并走到老桥"}],tip:"The hotel address is confirmed. Uffizi and Accademia are closed Monday, so the cathedral complex fits well. · 酒店地址已确认；周一乌菲齐和学院美术馆闭馆，安排大教堂建筑群合适。"},
+  {id:"apr20",nav:"Tue 4/20",date:"Tuesday, April 20th · 4月20日 周二",city:"Florence · 佛罗伦萨",area:"Uffizi → Medici → Accademia → sunset · 乌菲齐 → 美第奇 → 学院 → 日落",place:"florence",stops:[{time:"Morning",en:"Uffizi Gallery",zh:"上午参观乌菲齐美术馆"},{time:"Midday",en:"Medici Chapels",zh:"中午参观美第奇礼拜堂"},{time:"Afternoon",en:"Accademia Gallery (David)",zh:"下午参观学院美术馆看《大卫》"},{time:"~19:00",en:"Piazzale Michelangelo for sunset",zh:"约19:00出发去米开朗基罗广场看日落"}],tip:"Book timed entries with gaps; take a short hotel break at midday. Bring a light layer for the hilltop. · 预约时段留出间隔，中午回酒店休息；山顶带薄外套。"},
+  {id:"apr21",nav:"Wed 4/21",date:"Wednesday, April 21st · 4月21日 周三",city:"Tuscany · 托斯卡纳",area:"Siena & San Gimignano · 锡耶纳与圣吉米尼亚诺",place:"tuscany",stops:[{time:"Full day",en:"Small-group tour from Florence to Siena and San Gimignano",zh:"参加从佛罗伦萨出发的锡耶纳与圣吉米尼亚诺小团一日游"},{time:"Evening",en:"Return to Florence",zh:"傍晚返回佛罗伦萨市区"}],tip:"Bring a wind-resistant layer for the Tuscan hills. · 托斯卡纳丘陵风较大，带一件防风外套。"},
+  {id:"apr22",nav:"Thu 4/22",date:"Thursday, April 22nd · 4月22日 周四",city:"Florence → Rome · 佛罗伦萨 → 罗马",area:"Historic center → Testaccio → Ostiense · 老城 → Testaccio → Ostiense",place:"rome",stops:[{time:"Early",en:"High-speed train from Firenze Santa Maria Novella to Roma Termini (~1 hr 30 min)",zh:"乘早班高铁从佛罗伦萨新圣母玛利亚站到罗马特米尼站，约1小时30分钟"},{time:"Arrival",en:"Drop bags at the hotel",zh:"办理入住或寄放行李"},{time:"Morning",en:"Spanish Steps",zh:"游览西班牙台阶"},{time:"Morning",en:"Trevi Fountain",zh:"游览特雷维喷泉"},{time:"Morning",en:"Pantheon",zh:"游览万神殿"},{time:"Late morning",en:"Piazza Navona",zh:"游览纳沃纳广场"},{time:"~13:00",en:"Lunch at Testaccio Market",zh:"约13:00抵达Testaccio市场吃午餐"},{time:"Afternoon",en:"Ostiense Street Art",zh:"欣赏Ostiense街头艺术"},{time:"Afternoon",en:"Centrale Montemartini Museum",zh:"参观Centrale Montemartini博物馆"}],tip:"If the train arrives late or luggage drop-off takes longer, skip one city-center stop to protect lunch and the museum visit. · 若火车晚到或寄存行李耽误，删掉一个市中心停留点，保住市场午餐和博物馆。"},
+  {id:"apr23",nav:"Fri 4/23",date:"Friday, April 23rd · 4月23日 周五",city:"Rome → United States · 罗马 → 美国",area:"Fiumicino Airport (FCO) · 菲乌米奇诺机场",place:"rome",stops:[{time:"~09:00",en:"Leave central Rome for FCO; aim to arrive before 10:00",zh:"约09:00从市区出发去FCO，争取10:00前抵达"},{time:"13:00",en:"TP833 to Lisbon (LIS), then TP233 to Washington Dulles (IAD)",zh:"搭乘TP833经里斯本转TP233返回华盛顿杜勒斯机场"},{time:"20:35",en:"Arrive at Washington Dulles (IAD)",zh:"约20:35抵达华盛顿"}],tip:"Complete the Schengen exit check in Lisbon. Keep tax-refund goods accessible for customs at FCO. · 在里斯本办理申根出境边检；退税物品放在FCO便于查验。"}
+];
+
+const dayColors = ["#4f46e5","#ea580c","#16a34a","#9333ea","#0891b2","#db2777","#a16207","#2563eb","#be123c","#0f766e","#7c3aed","#475569"];
+const romeDayStops = {
+  apr14: [
+    {en:"Colosseum",zh:"斗兽场",lat:41.8909421,lng:12.491903},
+    {en:"Roman Forum",zh:"古罗马广场",lat:41.8924,lng:12.4845},
+    {en:"Palatine Hill",zh:"帕拉蒂尼山",lat:41.8896,lng:12.4881},
+    {en:"Capitoline Museums",zh:"卡比托利欧博物馆",lat:41.8932,lng:12.4826},
+    {en:"Piazza Venezia",zh:"威尼斯广场",lat:41.8957,lng:12.4828}
+  ],
+  apr15: [
+    {en:"Vatican Museums",zh:"梵蒂冈博物馆",lat:41.9069066,lng:12.4529313},
+    {en:"Sistine Chapel",zh:"西斯廷礼拜堂",lat:41.9027,lng:12.4541},
+    {en:"St Peter’s Basilica",zh:"圣彼得大教堂",lat:41.9022,lng:12.4537},
+    {en:"Ponte Sant’Angelo",zh:"圣天使桥",lat:41.902,lng:12.4665},
+    {en:"Castel Sant’Angelo",zh:"圣天使堡",lat:41.9031,lng:12.4663},
+    {en:"Trastevere",zh:"特拉斯提弗列",lat:41.889378,lng:12.470182}
+  ],
+  apr22: [
+    {n:1,en:"Roma Termini",zh:"罗马特米尼站",lat:41.901195,lng:12.5016713},
+    {n:3,en:"Spanish Steps",zh:"西班牙台阶",lat:41.90572,lng:12.48233},
+    {n:4,en:"Trevi Fountain",zh:"特雷维喷泉",lat:41.90087,lng:12.48336},
+    {n:5,en:"Pantheon",zh:"万神殿",lat:41.89861,lng:12.47687},
+    {n:6,en:"Piazza Navona",zh:"纳沃纳广场",lat:41.89918,lng:12.47322},
+    {n:7,en:"Testaccio Market",zh:"Testaccio 市集",lat:41.8781225,lng:12.4760175},
+    {n:8,en:"Ostiense Street Art",zh:"Ostiense 街头艺术区",lat:41.87228,lng:12.47889},
+    {n:9,en:"Centrale Montemartini",zh:"Centrale Montemartini 博物馆",lat:41.867049,lng:12.478972}
+  ]
+};
+const stateKey = "personal.traveling.italy-2027.v1";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(stateKey) || "{}"); } catch (_) { saved = {}; }
+let selectedDay = "apr13";
+const dateNav = document.getElementById("dateNavigation");
+const dayList = document.getElementById("dayList");
+const toast = document.getElementById("toast");
+let toastTimer;
+
+function saveState() { try { localStorage.setItem(stateKey, JSON.stringify(saved)); } catch (_) {} }
+function showToast(message) { toast.textContent = message; toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 2600); }
+function renderDays() {
+  dateNav.replaceChildren(); dayList.replaceChildren();
+  for (const [dayIndex, day] of tripDays.entries()) {
+    const dayColor = dayColors[dayIndex % dayColors.length];
+    const nav = document.createElement("button"); nav.type = "button"; nav.textContent = day.nav; nav.dataset.day = day.id; nav.classList.toggle("active", day.id === selectedDay); nav.style.setProperty("--day-color", dayColor);
+    nav.addEventListener("click", () => { selectedDay = day.id; document.getElementById(day.id).open = true; document.getElementById(day.id).scrollIntoView({behavior:"smooth",block:"start"}); syncActiveDay(); focusMap(day.place); showDayStops(day.id); });
+    dateNav.append(nav);
+    const details = document.createElement("details"); details.className = "day-card"; details.style.setProperty("--day-color", dayColor); details.id = day.id; details.open = day.id === selectedDay;
+    details.addEventListener("toggle", () => { if (details.open) { selectedDay = day.id; syncActiveDay(); focusMap(day.place); showDayStops(day.id); } });
+    const summary = document.createElement("summary"); summary.className = "day-summary";
+    const chevron = document.createElement("span"); chevron.className = "day-chevron"; chevron.textContent = "›"; chevron.setAttribute("aria-hidden","true");
+    const titleGroup = document.createElement("span");
+    const h = document.createElement("h3"); h.className = "day-heading"; h.textContent = day.date;
+    const sub = document.createElement("p"); sub.className = `day-subheading${saved[day.id]?.subheading ? " has-value" : ""}`; sub.textContent = saved[day.id]?.subheading || `${day.city} · ${day.area}`;
+    titleGroup.append(h,sub);
+    const actions = document.createElement("span"); actions.className = "day-summary-actions";
+    const autofill = document.createElement("button"); autofill.className = "text-action"; autofill.type = "button"; autofill.textContent = "✦ Auto-fill day"; autofill.addEventListener("click", e => {e.preventDefault();e.stopPropagation();showToast("This day already has planned stops. · 这一天已有行程安排。")});
+    const optimize = document.createElement("button"); optimize.className = "text-action"; optimize.type = "button"; optimize.textContent = "⌘ Optimize route"; optimize.addEventListener("click", e => {e.preventDefault();e.stopPropagation();showToast("Timed entries and the saved visit order are preserved. · 已保留预约时段与当前游览顺序。")});
+    const more = document.createElement("button"); more.className = "day-more"; more.type = "button"; more.textContent = "···"; more.setAttribute("aria-label",`More options for ${day.nav}`); more.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();const value=window.prompt("Add a short bilingual subheading / 添加中英双语小标题",saved[day.id]?.subheading||"");if(value!==null){saved[day.id] ||= {};saved[day.id].subheading=value;saveState();renderDays();document.getElementById(day.id).open=true;}});
+    actions.append(autofill,optimize,more); summary.append(chevron,titleGroup,actions); details.append(summary);
+    const content=document.createElement("div");content.className="day-content";
+    const description=document.createElement("p");description.className="day-description";description.textContent=`${day.city} · ${day.area}`;content.append(description);
+    const list=document.createElement("ol");list.className="stop-list";
+    const stops=[...day.stops,...(saved[day.id]?.places||[])];
+    stops.forEach((stop,stopIndex)=>{const li=document.createElement("li");li.className="stop-item";const number=document.createElement("span");number.className="stop-number";number.textContent=String(stopIndex+1);number.setAttribute("aria-label",`Stop ${stopIndex+1}`);const time=document.createElement("span");time.className="stop-time";time.textContent=stop.time||"Added";const name=document.createElement("span");name.className="stop-name";const en=document.createElement("strong");en.textContent=stop.en;const zh=document.createElement("small");zh.textContent=stop.zh;name.append(en,zh);li.append(number,time,name);list.append(li)});
+    content.append(list);
+    const form=document.createElement("form");form.className="add-place-form";form.setAttribute("aria-label",`Add a place to ${day.nav}`);
+    const enInput=document.createElement("input");enInput.placeholder="Add a place · English";enInput.setAttribute("aria-label","Place name in English");enInput.required=true;
+    const zhInput=document.createElement("input");zhInput.placeholder="添加地点 · 中文名称";zhInput.setAttribute("aria-label","地点中文名称");zhInput.required=true;
+    const add=document.createElement("button");add.type="submit";add.textContent="Add · 添加";
+    form.append(enInput,zhInput,add);form.addEventListener("submit",e=>{e.preventDefault();saved[day.id] ||= {};saved[day.id].places ||= [];saved[day.id].places.push({en:enInput.value.trim(),zh:zhInput.value.trim()});saveState();renderDays();document.getElementById(day.id).open=true;showToast("Place added to this day. · 已添加到当天行程。")});
+    content.append(form);
+    const footer=document.createElement("div");footer.className="day-footer-actions";
+    const noteButton=document.createElement("button");noteButton.className="round-action";noteButton.type="button";noteButton.textContent="▱";noteButton.setAttribute("aria-label","Add a note / 添加备注");
+    const checklistButton=document.createElement("button");checklistButton.className="round-action";checklistButton.type="button";checklistButton.textContent="☷";checklistButton.setAttribute("aria-label","Day checklist / 当日清单");
+    footer.append(noteButton,checklistButton);content.append(footer);
+    const note=document.createElement("div");note.className="day-note";note.hidden=true;const textarea=document.createElement("textarea");textarea.placeholder="Notes for this day · 当天备注";textarea.value=saved[day.id]?.note||"";const saveNote=document.createElement("button");saveNote.type="button";saveNote.textContent="Save note · 保存备注";saveNote.addEventListener("click",()=>{saved[day.id] ||= {};saved[day.id].note=textarea.value;saveState();note.hidden=true;showToast("Note saved on this device. · 备注已保存在此设备。")});note.append(textarea,saveNote);content.append(note);
+    noteButton.addEventListener("click",()=>{note.hidden=!note.hidden;if(!note.hidden)textarea.focus()});
+    checklistButton.addEventListener("click",()=>showToast("Checklist: tickets · hotel address · transit · 门票 · 酒店地址 · 交通"));
+    details.append(content);dayList.append(details);
+  }
+  syncActiveDay();
+}
+function syncActiveDay(){dateNav.querySelectorAll("button").forEach(button=>button.classList.toggle("active",button.dataset.day===selectedDay));}
+
+let travelMap; let cityMarkers={}; let transportLayer; let stopLayer; let transportVisible=true;
+function showDayStops(dayId){
+  if(!travelMap || !stopLayer)return;
+  stopLayer.clearLayers();
+  const stops=romeDayStops[dayId];
+  if(!stops){
+    document.getElementById("mapTitle").textContent="Italy · 意大利";
+    document.getElementById("dayLegend").innerHTML='<i class="legend-dot"></i>Trip cities · 行程城市';
+    return;
+  }
+  const color=dayColors[tripDays.findIndex(day=>day.id===dayId)%dayColors.length];
+  const bounds=[];
+  stops.forEach((stop,index)=>{
+    const latlng=[stop.lat,stop.lng];bounds.push(latlng);
+    const icon=L.divIcon({className:"",html:`<span class="day-stop-pin" style="background:${color}">${stop.n||index+1}</span>`,iconSize:[31,31],iconAnchor:[15,15]});
+    L.marker(latlng,{icon}).bindPopup(`<strong>${stop.n||index+1}. ${stop.en}</strong><br><small>${stop.zh}</small>`).addTo(stopLayer);
+  });
+  L.polyline(bounds,{color,weight:4,opacity:.8,dashArray:"5 7"}).addTo(stopLayer);
+  travelMap.fitBounds(L.latLngBounds(bounds),{padding:[65,65],maxZoom:15});
+  const day=tripDays.find(item=>item.id===dayId);
+  document.getElementById("mapTitle").textContent=`${day.nav} · ${day.city}`;
+  document.getElementById("dayLegend").innerHTML=`<i class="legend-dot" style="background:${color}"></i>${day.nav} · ${day.city} · ${stops.length} stops / ${stops.length}站`;
+}
+function showTripOverview(){
+  if(!travelMap)return;
+  stopLayer?.clearLayers();
+  document.getElementById("mapTitle").textContent="Italy · 意大利";
+  document.getElementById("dayLegend").innerHTML='<i class="legend-dot"></i>Trip cities · 行程城市';
+  const points=[[41.9028,12.4964],[45.4408,12.3155],[43.7696,11.2558],[41.9028,12.4964]];
+  travelMap.fitBounds(L.latLngBounds(points),{padding:[45,45]});
+}
+function focusMap(place){if(!travelMap||!cityMarkers[place])return;Object.entries(cityMarkers).forEach(([key,marker])=>{const el=marker.getElement()?.querySelector(".trip-city-pin");if(el)el.classList.toggle("is-active",key===place)});const point=cityMarkers[place].getLatLng();if(place==="rome")travelMap.flyTo(point,7,{duration:.45});else travelMap.flyTo(point,8,{duration:.45});}
+function initMap(){
+  if(!window.L){showToast("Map library unavailable; itinerary is still available. · 地图暂时无法加载，行程仍可查看。");return;}
+  travelMap=L.map("travel-map",{scrollWheelZoom:false,zoomControl:true}).setView([42.3,12.8],5);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'}).addTo(travelMap);
+  const cities=[{id:"rome",n:1,lat:41.9028,lng:12.4964,en:"Rome",zh:"罗马"},{id:"venice",n:2,lat:45.4408,lng:12.3155,en:"Venice",zh:"威尼斯"},{id:"florence",n:3,lat:43.7696,lng:11.2558,en:"Florence",zh:"佛罗伦萨"}];
+  cities.forEach(city=>{const icon=L.divIcon({className:"",html:`<span class="trip-city-pin ${city.id===tripDays.find(day=>day.id===selectedDay)?.place?"is-active":""}">${city.n}</span>`,iconSize:[40,40],iconAnchor:[20,20]});const marker=L.marker([city.lat,city.lng],{icon}).addTo(travelMap).bindPopup(`<strong>${city.en} · ${city.zh}</strong><br><small>${city.id==="rome"?"FCO · Termini":"Main rail station · 主要火车站"}</small>`);cityMarkers[city.id]=marker;});
+  const route=cities.filter(c=>["rome","venice","florence"].includes(c.id)).map(c=>[c.lat,c.lng]);route.push([cities[0].lat,cities[0].lng]);L.polyline(route,{color:"#6e56b3",weight:3,opacity:.72,dashArray:"7 8"}).addTo(travelMap);
+  stopLayer=L.layerGroup().addTo(travelMap);
+  transportLayer=L.layerGroup();
+  const transit=[{lat:41.8003,lng:12.2389,en:"Fiumicino Airport (FCO)",zh:"菲乌米奇诺机场（FCO）"},{lat:41.9009,lng:12.5023,en:"Roma Termini",zh:"罗马特米尼站"},{lat:45.4414,lng:12.3211,en:"Venezia Santa Lucia",zh:"威尼斯圣露西亚站"},{lat:43.7765,lng:11.2479,en:"Firenze Santa Maria Novella",zh:"佛罗伦萨新圣母玛利亚站"},{lat:40.7491,lng:14.4869,en:"Pompei Scavi",zh:"庞贝考古遗址站"}];
+  transit.forEach(stop=>{const icon=L.divIcon({className:"",html:'<span class="trip-transit-pin"></span>',iconSize:[16,16],iconAnchor:[8,8]});L.marker([stop.lat,stop.lng],{icon}).bindPopup(`<strong>${stop.en}</strong><br><small>${stop.zh}</small>`).addTo(transportLayer)});transportLayer.addTo(travelMap);
+  travelMap.fitBounds(L.latLngBounds(route),{padding:[45,45]});
+  setTimeout(()=>travelMap.invalidateSize(),150);
+}
+renderDays();
+document.getElementById("tripOverviewButton").addEventListener("click",()=>{selectedDay="apr13";document.getElementById("apr13").scrollIntoView({behavior:"smooth"});syncActiveDay();showTripOverview()});
+document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
+document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
+document.getElementById("transportToggle").addEventListener("click",event=>{transportVisible=!transportVisible;transportVisible?transportLayer?.addTo(travelMap):travelMap?.removeLayer(transportLayer);event.currentTarget.setAttribute("aria-pressed",String(transportVisible))});
+document.getElementById("toggleMapButton").addEventListener("click",()=>document.querySelector(".map-column").scrollIntoView({behavior:"smooth",block:"start"}));
+document.getElementById("toggleListButton").addEventListener("click",()=>document.getElementById("itineraryColumn").scrollIntoView({behavior:"smooth",block:"start"}));
+document.getElementById("placesTab").addEventListener("click",()=>showToast("Add places within any day below. · 可在对应日期的行程中添加地点。"));
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initMap);else initMap();
+</script>
+</body>
+</html>
