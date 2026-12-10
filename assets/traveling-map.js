@@ -15,6 +15,96 @@ const visits = tripDays.flatMap((day, i) => day.stops.flatMap((stop, j) => stop.
   en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
 }] : []));
 const sights = visits.filter(v => areas.has(v.region));
+const placeCard = document.getElementById("placeCard");
+const placeNote = document.getElementById("placeNote");
+const noteStatus = document.getElementById("placeNoteStatus");
+const noteDrafts = new Map();
+let cardMarker, noteKey;
+
+function closePlaceCard(restoreFocus = false) {
+  if (placeCard.hidden) return;
+  placeCard.hidden = true;
+  if (restoreFocus || placeCard.contains(document.activeElement)) {
+    cardMarker?.getElement()?.focus({preventScroll:true});
+  }
+  cardMarker = null;
+  noteKey = null;
+}
+placeCard.querySelector(".place-card-close").addEventListener("click", () => closePlaceCard(true));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !visitTimeDialog.open && !placeCard.hidden) {
+    event.preventDefault();
+    event.stopPropagation();
+    closePlaceCard(true);
+  }
+}, true);
+placeNote.addEventListener("input", () => {
+  if (!noteKey) return;
+  let message;
+  try {
+    if (placeNote.value) localStorage.setItem(noteKey, placeNote.value);
+    else localStorage.removeItem(noteKey);
+    noteDrafts.delete(noteKey);
+    message = "Saved in this browser";
+  } catch {
+    noteDrafts.set(noteKey, placeNote.value);
+    message = "Saved for this page session only";
+  }
+  if (message !== noteStatus.textContent) noteStatus.textContent = message;
+});
+function openPlaceCard(visit, marker) {
+  travelMap.closePopup();
+  cardMarker = marker;
+  const details = sightDetails[visit.en];
+  const heading = document.getElementById("placeCardName");
+  heading.replaceChildren(...nameBlock(visit).children);
+  const photo = document.getElementById("placePhoto");
+  photo.alt = visit.en + " · " + visit.zh;
+  photo.src = "assets/travel-places/" + details.photo + ".webp";
+  const credit = document.getElementById("placePhotoCredit");
+  credit.href = "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(details.file.replaceAll(" ", "_"));
+  credit.textContent = details.author;
+  const license = document.getElementById("placePhotoLicense");
+  license.href = photoLicenses[details.license];
+  license.textContent = details.license;
+  const times = document.getElementById("placeVisits");
+  times.replaceChildren();
+  const scheduled = displayMode === visit.day.id ? [visit] : sights.filter(s => s.en === visit.en);
+  for (const {day, stop} of scheduled) {
+    const row = document.createElement("li");
+    row.append(day.nav, renderVisitTime(day, stop));
+    const detail = stop.entry ? "Entry target " + stop.entry : stop.visitNote;
+    if (detail) {
+      const note = document.createElement("span");
+      note.className = "visit-detail";
+      note.textContent = detail;
+      row.append(note);
+    }
+    const index = day.timeline.indexOf(stop);
+    if (index > 0) row.append(itineraryLeg(day.timeline[index-1], stop));
+    times.append(row);
+  }
+  const tickets = document.getElementById("placeTickets");
+  tickets.hidden = !details.ticket;
+  if (details.ticket) {
+    tickets.href = details.ticket;
+    tickets.textContent = details.ticketLabel || "Official tickets";
+  } else {
+    tickets.removeAttribute("href");
+    tickets.textContent = "";
+  }
+  noteKey = stateKey + ".place-note." + details.photo;
+  noteStatus.textContent = "Autosaves in this browser";
+  try {
+    placeNote.value = noteDrafts.get(noteKey) ?? localStorage.getItem(noteKey) ?? "";
+  } catch {
+    placeNote.value = noteDrafts.get(noteKey) ?? "";
+    noteStatus.textContent = "Browser storage unavailable";
+  }
+  placeCard.hidden = false;
+  placeCard.querySelector(".place-card-body").scrollTop = 0;
+  heading.focus({preventScroll:true});
+}
 // A station can serve several legs on one day. Give it one locator and retain each visit time.
 const dailyTransport = new Map();
 const tripTransport = new Map();
@@ -82,7 +172,8 @@ function locateStop(day, stop) {
   const pin = visiblePins.find(pin => pin.visit.stop === stop) || transportPin(stop);
   if (!pin) return;
   travelMap.setView(stop.point, Math.max(16,travelMap.getZoom()), {animate:false});
-  pin.marker.openPopup();
+  if (sightDetails[pin.visit.en]) openPlaceCard(pin.visit, pin.marker);
+  else pin.marker.openPopup();
   revealMap();
 }
 function transportPin(place) {
@@ -213,37 +304,45 @@ function addPin(visit, kind = "sight") {
   marker.getElement().setAttribute("aria-label",[hub ? "" : visit.day?.nav, number, title, type?.label].filter(Boolean).join(" · "));
   if (kind === "area") {
     marker.on("click", () => showMap(visit.region));
-  } else {
-    const info = nameBlock(visit);
-    const when = document.createElement("small");
-    if (visit.region === "stay") {
-      const stay = visit.stop.stay;
-      info.firstElementChild.textContent = stay.name;
-      const address = document.createElement("small");
-      address.textContent = stay.address;
-      info.append(address);
-      const returnStay = visit.day?.id === "apr22" || visit.day?.id === "apr23";
-      when.textContent = stay.returnDates && returnStay ? stay.returnDates : stay.dates;
-      if (!visit.day && stay.returnDates) when.textContent += " · " + stay.returnDates;
-    } else {
-      when.textContent = hub ? type.label : visit.day.date;
-    }
-    info.append(when);
-    const stationCalls = dailyTransport.get(visit.day?.id)?.get(visit.en)?.calls;
-    const calls = stationCalls || (visit.stop.time ? [visit.stop] : []);
-    for (const stop of hub ? [] : calls) {
-      const clocks = document.createElement("small");
-      const times = stopClocks(stop.time).map(pair => pair.join(" ")).join(" · ");
-      clocks.textContent = visit.stop.stay ? visit.day.nav + " · " + times : times;
-      info.append(clocks);
-      const leg = stop.inbound;
-      if (leg) {
-        const transfer = document.createElement("small");
-        transfer.append(renderTravelMode(leg.mode), " · ", leg.duration);
-        info.append(transfer);
+  } else if (sightDetails[visit.en]) {
+    marker.on("click", () => openPlaceCard(visit, marker));
+    marker.getElement().setAttribute("aria-controls", placeCard.id);
+    marker.getElement().addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+        openPlaceCard(visit, marker);
       }
-    }
-    marker.bindPopup(info,{offset:[0,-12],autoPanPadding:[25,35]});
+    });
+  } else {
+    marker.bindPopup(() => {
+      const info = nameBlock(visit);
+      const when = document.createElement("small");
+      if (visit.region === "stay") {
+        const stay = visit.stop.stay;
+        info.firstElementChild.textContent = stay.name;
+        const address = document.createElement("small");
+        address.textContent = stay.address;
+        info.append(address);
+        const returnStay = visit.day?.id === "apr22" || visit.day?.id === "apr23";
+        when.textContent = stay.returnDates && returnStay ? stay.returnDates : stay.dates;
+        if (!visit.day && stay.returnDates) when.textContent += " · " + stay.returnDates;
+      } else {
+        when.textContent = hub ? type.label : visit.day.date;
+      }
+      info.append(when);
+      const stationCalls = dailyTransport.get(visit.day?.id)?.get(visit.en)?.calls;
+      const calls = stationCalls || (visit.stop.time ? [visit.stop] : []);
+      for (const stop of hub ? [] : calls) {
+        const clocks = document.createElement("small");
+        const times = stopClocks(plannedTime(stop)).map(pair => pair.join(" ")).join(" · ");
+        clocks.textContent = visit.stop.stay ? visit.day.nav + " · " + times : times;
+        info.append(clocks);
+        const index = visit.day.timeline.indexOf(stop);
+        if (index > 0) info.append(itineraryLeg(visit.day.timeline[index-1], stop));
+      }
+      return info;
+    },{offset:[0,-12],autoPanPadding:[25,35]});
   }
   visiblePins.push({marker,visit,kind,size,circle,label,color});
 }
@@ -405,6 +504,7 @@ function updateLegend(rows,day) {
   });
 }
 function drawPins(rows, day) {
+  closePlaceCard();
   pins.clearLayers();
   visiblePins=[];
   const grouped = displayMode==="italy" && travelMap.getZoom()<10;
@@ -483,6 +583,7 @@ function initMap() {
     return;
   }
   travelMap=L.map("travel-map",{scrollWheelZoom:!isMobile(),zoomSnap:0.25,zoomAnimation:false});
+  travelMap.on("click popupopen", () => closePlaceCard());
   const expandControl = L.control({position:"topright"});
   expandControl.onAdd = () => {
     expandButton = document.createElement("button");
@@ -515,6 +616,9 @@ areaPicker.addEventListener("change",()=>{
   const day=tripDays.find(d=>d.id===areaPicker.value);
   if (day) selectDay(day,"map");
   else showMap(areaPicker.value);
+});
+document.addEventListener("visit-times-changed", () => {
+  visiblePins.find(pin => pin.marker.isPopupOpen())?.marker.getPopup().update();
 });
 transportToggle.addEventListener("change",()=>{
   if (!travelMap) return;
