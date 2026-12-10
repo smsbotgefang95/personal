@@ -246,8 +246,20 @@ function renderTransport(day) {
     mapTransport.append(group);
   }
 }
+const hotelOptions = [{
+  city: "rome",
+  labelEn: "La Terrazza di Evelina Guest House", labelZh: "埃韦利娜露台旅馆",
+  address: "Via Emanuele Filiberto, 66, Central Station, 00185 Rome, Italy",
+  // Turismo Roma's address pin for Via Emanuele Filiberto 66.
+  point: [41.8888487, 12.5075126],
+  status: "Hotel option · 备选住宿"
+}];
 function hotelsOnMap(day) {
-  return stays.filter(stay => day ? stay.events[day.id] : stay.city === displayMode);
+  const scheduled = stays.filter(stay => day ? stay.events[day.id] : stay.city === displayMode);
+  const options = hotelOptions.filter(option => day
+    ? scheduled.some(stay => stay.city === option.city)
+    : displayMode === "italy" || displayMode === option.city);
+  return [...scheduled, ...options];
 }
 function renderDayHotels(day) {
   mapStays.replaceChildren();
@@ -259,7 +271,7 @@ function renderDayHotels(day) {
     if (stay.point) {
       item.type = "button";
       item.title = "Locate hotel";
-      item.append(stay.labelEn + " · " + stay.labelZh + " · " + stay.events[day.id][0]);
+      item.append(stay.labelEn + " · " + stay.labelZh + " · " + (stay.status || stay.events[day.id][0]));
       item.addEventListener("click", () => {
         const pin = visiblePins.find(pin => pin.visit.stop?.stay === stay);
         if (!pin) return;
@@ -326,12 +338,12 @@ function addPin(visit, kind = "sight") {
       const when = document.createElement("small");
       if (visit.region === "stay") {
         const stay = visit.stop.stay;
-        info.firstElementChild.textContent = stay.name;
+        info.firstElementChild.textContent = stay.name || visit.en;
         const address = document.createElement("small");
         address.textContent = stay.address;
         info.append(address);
         const returnStay = visit.day?.id === "apr22" || visit.day?.id === "apr23";
-        when.textContent = stay.returnDates && returnStay ? stay.returnDates : stay.dates;
+        when.textContent = stay.returnDates && returnStay ? stay.returnDates : stay.dates || stay.status;
         if (!visit.day && stay.returnDates) when.textContent += " · " + stay.returnDates;
       } else {
         when.textContent = hub ? type.label : visit.day.date;
