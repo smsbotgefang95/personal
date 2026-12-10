@@ -69,6 +69,11 @@
   .flight-total small { display:block; font-size:.78rem; font-weight:500; margin-top:3px; }
   .stop-list { display:grid; margin:0; padding:0; list-style:none; container-type:inline-size; }
   .stop-item { display:grid; grid-template-columns:40px minmax(0,1fr); column-gap:8px; align-items:start; overflow-wrap:anywhere; position:relative; }
+  .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) clamp(90px,27cqw,168px); }
+  .stop-photo { grid-column:3; grid-row:1 / span 2; padding:0; border:0; border-radius:9px; overflow:hidden; background:transparent; }
+  .stop-photo img { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
+  .stop-tickets { grid-column:2 / -1; justify-self:start; padding:4px 0; color:#254f83; font-size:.86rem; font-weight:650; text-decoration:underline; text-underline-offset:2px; }
+  .has-photo > .travel-leg { grid-column:2 / -1; }
   .stop-item:not(:last-child)::before { content:""; position:absolute; top:22px; bottom:-6px; left:19px; border-left:2px dotted #ccd4df; }
   .stop-number { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--day-color,#4f46e5); color:#fff; font-size:.82rem; font-weight:800; font-variant-numeric:tabular-nums; }
   .stop-number { position:relative; justify-self:center; }
@@ -130,6 +135,9 @@
   .travel-leg [hidden] { display:none; }
   @container (max-width:380px) {
     .stop-item { column-gap:7px; }
+    .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) 80px; }
+    .stop-photo { grid-row:1; }
+    .has-photo > .stop-time { grid-column:2 / -1; }
     .stop-time { font-size:.8rem; }
     .stop-name { font-size:.91rem; }
   }
@@ -392,6 +400,7 @@
   </form>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="assets/traveling-places.js?v=20261209-map-controls"></script>
 <script src="assets/traveling-times.js?v=20261209-route-times"></script>
 <script src="assets/traveling-routes.js?v=20261209-route-times"></script>
 <script>
@@ -847,6 +856,36 @@ function renderDays() {
         name.append(entry);
       }
       li.append(number, name, renderVisitTime(day, stop));
+      const placeName = stop.labelEn || stop.en;
+      const sight = stop.point && typeof sightDetails !== "undefined" && sightDetails[placeName];
+      if (sight?.photo) {
+        li.classList.add("has-photo");
+        const photoButton = document.createElement("button");
+        photoButton.type = "button";
+        photoButton.className = "stop-photo";
+        photoButton.setAttribute("aria-label", "Open place card and photo credits for " + placeName);
+        photoButton.title = "Photo: " + sight.author + " · " + sight.license;
+        photoButton.addEventListener("click", () => locateStop(day, stop));
+        const image = document.createElement("img");
+        image.alt = placeName + " · " + (stop.labelZh || stop.zh);
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.width = 168;
+        image.height = 112;
+        image.src = "assets/travel-places/" + sight.photo + ".webp";
+        photoButton.append(image);
+        li.append(photoButton);
+      }
+      if (sight?.ticket) {
+        const tickets = document.createElement("a");
+        tickets.className = "stop-tickets";
+        tickets.href = sight.ticket;
+        tickets.target = "_blank";
+        tickets.rel = "noopener noreferrer";
+        tickets.textContent = sight.ticketLabel || "Official tickets";
+        tickets.setAttribute("aria-label", tickets.textContent + " — " + placeName);
+        li.append(tickets);
+      }
       const next = stops[index + 1];
       if (next) li.append(itineraryLeg(stop, next));
       list.append(li);
@@ -901,7 +940,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-places.js?v=20261209-map-controls" defer></script>
 <script src="assets/traveling-map.js?v=20261209-route-times" defer></script>
 </body>
 </html>
