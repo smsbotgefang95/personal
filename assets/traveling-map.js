@@ -31,7 +31,7 @@ for (const day of tripDays) {
   dailyTransport.set(day.id, places);
 }
 const dateOptions = document.createElement("optgroup");
-dateOptions.label = "Daily routes · 每日路线";
+dateOptions.label = "Daily routes";
 tripDays.forEach(day => dateOptions.append(new Option(day.nav + " · " + day.city.split(" · ")[0], day.id)));
 areaPicker.append(dateOptions);
 
@@ -49,7 +49,7 @@ function openFullMap(event) {
   const bounds = travelMap.getBounds();
   const compactZoom = travelMap.getZoom();
   mapDialog.append(mapPanel);
-  expandButton.textContent = "Close map · 关闭地图";
+  expandButton.textContent = "Close map";
   mapDialog.showModal();
   expandButton.focus({preventScroll:true});
   travelMap.invalidateSize({animate:false});
@@ -161,8 +161,8 @@ function renderDayHotels(day) {
     addPlaceIcon(item, "hotel");
     if (stay.point) {
       item.type = "button";
-      item.title = "Locate hotel · 查看酒店位置";
-      item.append(stay.labelEn + " · " + stay.events[day.id][0]);
+      item.title = "Locate hotel";
+      item.append(stay.labelEn + " · " + stay.labelZh + " · " + stay.events[day.id][0]);
       item.addEventListener("click", () => {
         const pin = visiblePins.find(pin => pin.visit.stop?.stay === stay);
         if (!pin) return;
@@ -478,7 +478,7 @@ function showMap(mode) {
 }
 function initMap() {
   if (!window.L) {
-    document.getElementById("travel-map").textContent="Map unavailable. Reload to retry. · 地图加载失败，请刷新重试。";
+    document.getElementById("travel-map").textContent="Map unavailable. Reload to retry.";
     headerMapButton.disabled = true;
     return;
   }
