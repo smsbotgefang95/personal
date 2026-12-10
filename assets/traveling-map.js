@@ -59,7 +59,10 @@ function addPin(visit, kind = "sight") {
   const hub = kind === "hub";
   const size = hub ? 14 : 27;
   const contents = document.createElement("span");
-  const color = hub ? "#367ab7" : visit.color;
+  const placeType = visit.stop?.placeType;
+  const type = placeTypes.get(placeType);
+  const color = type?.color || visit.color;
+  stylePlaceMarker(contents, placeType);
   contents.style.setProperty("--pin-color",color);
   const circle = document.createElement("span");
   circle.className = "pin";
@@ -67,7 +70,7 @@ function addPin(visit, kind = "sight") {
   const label = nameBlock(visit);
   contents.append(circle, label);
   const icon = L.divIcon({className:"site-marker " + kind, html:contents, iconSize:[size,size], iconAnchor:[size/2,size/2]});
-  const title = [visit.day?.nav, hub ? "" : visit.number, visit.en, visit.zh].filter(Boolean).join(" · ");
+  const title = [hub ? "" : visit.day?.nav, hub ? "" : visit.number, visit.en, visit.zh, type?.label].filter(Boolean).join(" · ");
   const marker = L.marker(visit.point, {icon, title, riseOnHover:true, zIndexOffset:hub ? -2000 : 0}).addTo(pins);
   marker.getElement().setAttribute("aria-label",title);
   if (kind === "area") {
@@ -75,11 +78,34 @@ function addPin(visit, kind = "sight") {
   } else {
     const info = nameBlock(visit);
     const when = document.createElement("small");
-    when.textContent = hub ? "Airport / station · 机场／车站" : visit.day.date + " · " + visit.stop.time;
+    if (visit.region === "stay") {
+      const stay = visit.stop.stay;
+      info.firstElementChild.textContent = stay.name;
+      const address = document.createElement("small");
+      address.textContent = stay.address;
+      info.append(address);
+      const returnStay = visit.day?.id === "apr22" || visit.day?.id === "apr23";
+      when.textContent = stay.returnDates && returnStay ? stay.returnDates : stay.dates;
+      if (!visit.day && stay.returnDates) when.textContent += " · " + stay.returnDates;
+    } else {
+      when.textContent = hub ? type.label : visit.day.date;
+    }
     info.append(when);
+    if (!hub && visit.stop.time) {
+      const clocks = document.createElement("small");
+      const times = stopClocks(visit.stop.time).map(pair => pair.join(" ")).join(" · ");
+      clocks.textContent = visit.stop.stay ? visit.day.nav + " · " + times : times;
+      info.append(clocks);
+      const leg = visit.stop.inbound;
+      if (leg) {
+        const transfer = document.createElement("small");
+        transfer.textContent = "↳ " + leg.mode + " · " + leg.duration;
+        info.append(transfer);
+      }
+    }
     marker.bindPopup(info,{offset:[0,-12],autoPanPadding:[25,35]});
   }
-  visiblePins.push({marker,visit,kind,size,circle,label});
+  visiblePins.push({marker,visit,kind,size,circle,label,color});
 }
 
 // Lay out the number and both names as one unit. If the unit needs to move,
@@ -154,7 +180,7 @@ function layoutPins() {
     reserved.push(best.box);
     const {dx,dy,dir} = best;
     if (Math.hypot(dx,dy)>radius) {
-      const color = p.visit.color;
+      const color = p.color;
       const shifted = travelMap.containerPointToLatLng([x+dx,y+dy]);
       L.polyline([p.visit.point,shifted],{color,interactive:false,weight:1.6,opacity:.9}).addTo(leaders);
       L.circleMarker(p.visit.point,{radius:3,weight:1,color:"white",fillColor:color,fillOpacity:1,interactive:false}).addTo(leaders);
@@ -213,13 +239,24 @@ function drawPins(rows, day) {
   } else {
     const shown = day ? rows : uniquePlaces(rows);
     shown.forEach(v=>addPin(v));
+    // A scheduled check-in or bag pickup already has a numbered pin.
+    for (const stay of stays) {
+      if (!showHotelReference(stay, day, shown)) continue;
+      addPin({region:"stay", stop:{stay,placeType:"hotel"}, day, point:stay.point, en:stay.labelEn,
+        zh:stay.labelZh, number:"⌂"}, "hotel");
+    }
     if (transportToggle.checked) {
       const occupied = new Set(shown.map(v=>v.point.join(",")));
-      const hubs = uniquePlaces(visits.filter(v=>v.region==="transit" && !occupied.has(v.point.join(",")) && v.stop.en!=="Return to Florence"));
+      const hubs = uniquePlaces(visits.filter(v=>v.region==="transit" && !occupied.has(v.point.join(",")) && !v.stop.approximate));
       hubs.forEach(v=>addPin(v,"hub"));
     }
   }
   layoutPins();
+}
+function showHotelReference(stay, day, rows) {
+  if (!day) return displayMode === stay.city;
+  return stay.events[day.id] && rows.some(v=>v.region === stay.city) &&
+    !rows.some(v=>v.stop.stay === stay);
 }
 function mapRows(day) {
   return day ? visits.filter(v=>v.day===day) : sights.filter(v=>displayMode==="italy" || v.region===displayMode);
@@ -239,10 +276,14 @@ function showMap(mode) {
   }
   updateLegend(rows,day);
   travelMap.invalidateSize({pan:false});
-  const sites = rows.filter(v=>areas.has(v.region));
+  const sites = rows.filter(v=>areas.has(v.region) || v.region==="stay");
   // Arrivals and day trips open at the local sights. Every transfer can be located from the list.
   const fit = day && ["apr13","apr16","apr21"].includes(mode) ? sites : rows;
-  travelMap.fitBounds(fit.map(v=>v.point),{paddingTopLeft:[51,47],paddingBottomRight:[53,60],maxZoom:16,animate:false});
+  const points = fit.map(v=>v.point);
+  for (const stay of stays) {
+    if (showHotelReference(stay,day,rows)) points.push(stay.point);
+  }
+  travelMap.fitBounds(points,{paddingTopLeft:[51,47],paddingBottomRight:[53,60],maxZoom:16,animate:false});
   drawPins(rows,day);
 }
 function initMap() {
