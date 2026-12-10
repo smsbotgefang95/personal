@@ -168,7 +168,12 @@
   .map-column { position:relative; isolation:isolate; min-width:0; height:100%; min-height:0; border-left:1px solid var(--trip-line); background:white; display:grid; grid-template-rows:auto minmax(0,1fr) auto; scroll-margin-top:64px; }
   .map-topbar,.map-legend { display:flex; align-items:center; gap:8px; padding:10px 12px; flex-wrap:wrap; }
   .map-topbar { justify-content:space-between; border-bottom:1px solid var(--trip-line); }
+  .map-area-controls { display:flex; align-items:center; gap:8px; }
   .map-topbar select { min-width:0; max-width:100%; font:inherit; font-size:.9rem; font-weight:700; border:1px solid #d9dce2; border-radius:9px; padding:7px 5px; background:#fff; color:var(--trip-ink); }
+  .map-zoom-controls { display:flex; gap:4px; }
+  .map-zoom-controls button { width:34px; height:34px; padding:0; border:1px solid #c8ced5; border-radius:8px; background:#fff; color:#252b33; font:600 22px/1 system-ui,sans-serif; box-shadow:0 1px 3px #17283f20; }
+  .map-zoom-controls button:hover { background:#f1f3f5; }
+  .map-zoom-controls button:focus-visible { outline:3px solid #5279e780; outline-offset:2px; }
   .map-toggle { padding:5px 0; display:flex; align-items:center; gap:5px; font-size:.8rem; color:#485462; cursor:pointer; }
   .map-toggle input { margin:0; accent-color:#367ab7; }
   .map-stays { flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; }
@@ -345,14 +350,20 @@
   </main>
   <section class="map-column" aria-label="Italy route map">
     <div class="map-topbar">
-      <select id="mapArea" aria-label="Map area">
-        <option value="rome">Rome · 罗马</option>
-        <option value="venice">Venice · 威尼斯</option>
-        <option value="florence">Florence · 佛罗伦萨</option>
-        <option value="tuscany">Tuscany · 托斯卡纳</option>
-        <option value="pompeii">Pompeii · 庞贝古城</option>
-        <option value="italy">All Italy · 意大利全境</option>
-      </select>
+      <div class="map-area-controls">
+        <select id="mapArea" aria-label="Map area">
+          <option value="rome">Rome · 罗马</option>
+          <option value="venice">Venice · 威尼斯</option>
+          <option value="florence">Florence · 佛罗伦萨</option>
+          <option value="tuscany">Tuscany · 托斯卡纳</option>
+          <option value="pompeii">Pompeii · 庞贝古城</option>
+          <option value="italy">All Italy · 意大利全境</option>
+        </select>
+        <div class="map-zoom-controls" role="group" aria-label="Map zoom">
+          <button type="button" id="mapZoomIn" aria-label="Zoom in on map" title="Zoom in">+</button>
+          <button type="button" id="mapZoomOut" aria-label="Zoom out on map" title="Zoom out">−</button>
+        </div>
+      </div>
       <label class="map-toggle"><input type="checkbox" id="transportToggle" checked>Other transport pins</label>
       <div id="mapStays" class="map-stays" role="group" aria-label="Day’s lodging"></div>
       <div id="mapTransport" class="map-stays transport-links" role="group" aria-label="Transport locations"></div>
@@ -993,6 +1004,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-reorder" defer></script>
+<script src="assets/traveling-map.js?v=20261210-map-zoom" defer></script>
 </body>
 </html>

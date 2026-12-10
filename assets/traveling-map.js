@@ -10,6 +10,7 @@ const legend = document.getElementById("dayLegend");
 const mapStays = document.getElementById("mapStays");
 const mapTransport = document.getElementById("mapTransport");
 const areas = new Map(Array.from(areaPicker.options, option => [option.value, option.text]));
+let travelMap, pins, routes, leaders;
 let visits = [], sights = [];
 function refreshMapItinerary() {
   visits = tripDays.flatMap((day, i) => itineraryStops(day).filter(({stop}) => !stop.transfer).flatMap(({stop}, j) => stop.point ? [{
@@ -131,7 +132,6 @@ dateOptions.label = "Daily routes";
 tripDays.forEach(day => dateOptions.append(new Option(day.nav + " · " + day.city.split(" · ")[0], day.id)));
 areaPicker.append(dateOptions);
 
-let travelMap, pins, routes, leaders;
 let visiblePins = [];
 let displayMode = "rome";
 let labelFrame;
@@ -588,7 +588,7 @@ function initMap() {
     headerMapButton.disabled = true;
     return;
   }
-  travelMap=L.map("travel-map",{scrollWheelZoom:!isMobile(),zoomSnap:0.25,zoomAnimation:false});
+  travelMap=L.map("travel-map",{scrollWheelZoom:!isMobile(),zoomControl:false,zoomSnap:0.25,zoomAnimation:false});
   travelMap.on("click popupopen", () => closePlaceCard());
   const expandControl = L.control({position:"topright"});
   expandControl.onAdd = () => {
@@ -623,6 +623,8 @@ areaPicker.addEventListener("change",()=>{
   if (day) selectDay(day,"map");
   else showMap(areaPicker.value);
 });
+document.getElementById("mapZoomIn").addEventListener("click",()=>travelMap?.zoomIn());
+document.getElementById("mapZoomOut").addEventListener("click",()=>travelMap?.zoomOut());
 document.addEventListener("visit-times-changed", () => {
   visiblePins.find(pin => pin.marker.isPopupOpen())?.marker.getPopup().update();
 });
