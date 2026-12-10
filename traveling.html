@@ -224,14 +224,14 @@
 <site-nav active-page="traveling"></site-nav>
 <header class="trip-header">
   <div class="trip-title-row">
-    <h1>Trip to Italy · 意大利之旅</h1>
+    <h1>Trip to Italy</h1>
     <p>Rome · 罗马 → Venice · 威尼斯 → Florence · 佛罗伦萨 → Rome · 罗马</p>
     <span class="trip-date-pill">Apr 12–23, 2027 · 2027年4月12–23日</span>
   </div>
   <div class="trip-header-actions" aria-label="Trip views">
-    <button class="share-button" type="button" id="tripOverviewButton">✈ Trip plan · 行程总览</button>
-    <button type="button" id="toggleMapButton" aria-haspopup="dialog" aria-controls="fullMapDialog">Full map · 全屏地图</button>
-    <button type="button" id="toggleListButton">List · 列表</button>
+    <button class="share-button" type="button" id="tripOverviewButton">✈ Trip plan</button>
+    <button type="button" id="toggleMapButton" aria-haspopup="dialog" aria-controls="fullMapDialog">Full map</button>
+    <button type="button" id="toggleListButton">List</button>
   </div>
 </header>
 <div class="trip-layout">
@@ -251,9 +251,9 @@
       <button class="dismiss" type="button" id="dismissLodging" aria-label="Dismiss lodging reminder">×</button>
     </div>
     <div class="itinerary-heading">
-      <h2>Itinerary · 行程</h2>
+      <h2>Itinerary</h2>
       <span class="trip-length">12 days · 12天</span>
-      <button type="button" class="text-action" id="allDaysButton" hidden>All days · 全部日期</button>
+      <button type="button" class="text-action" id="allDaysButton" hidden>All days</button>
     </div>
     <div id="dayList"></div>
   </main>
@@ -267,7 +267,7 @@
         <option value="pompeii">Pompeii · 庞贝古城</option>
         <option value="italy">All Italy · 意大利全境</option>
       </select>
-      <label class="map-toggle"><input type="checkbox" id="transportToggle" checked>Other transport pins · 其他交通点</label>
+      <label class="map-toggle"><input type="checkbox" id="transportToggle" checked>Other transport pins</label>
       <div id="mapStays" class="map-stays" role="group" aria-label="Day’s lodging · 当日住宿"></div>
       <div id="mapTransport" class="map-stays transport-links" role="group" aria-label="Transport locations · 交通地点"></div>
     </div>
@@ -436,7 +436,7 @@ function transferStop(time, place, en = place.labelEn, zh = place.labelZh) {
 }
 const outbound = "IAD → LIS → FCO · TP234 + TP834 · 12h 40m";
 const tripDays = [
-  {id: "apr12", nav: "Mon 4/12", date: "Monday, April 12th · 4月12日 周一", city: "In flight · 飞机上", area: "Washington → Lisbon · 华盛顿 → 里斯本",
+  {id: "apr12", nav: "Mon 4/12", date: "Monday, April 12th", city: "In flight · 飞机上", area: "Washington → Lisbon · 华盛顿 → 里斯本",
     lodgingNote: "Overnight flight · 夜宿航班",
     flight: outbound,
     timeline: [
@@ -445,7 +445,7 @@ const tripDays = [
     ],
     tip: "Arrive at IAD around 19:00 for check-in and baggage drop. · 建议约19:00抵达IAD办理值机和托运。"
   },
-  {id: "apr13", nav: "Tue 4/13", date: "Tuesday, April 13th · 4月13日 周二", city: "Rome · 罗马", area: "Arrival day · 抵达日",
+  {id: "apr13", nav: "Tue 4/13", date: "Tuesday, April 13th", city: "Rome · 罗马", area: "Arrival day · 抵达日",
     flight: outbound,
     timeline: [
       {time: at("TBD", "TBD"), en: "Lisbon (LIS) · Schengen entry & connection", zh: "里斯本机场转机并办理申根入境边检", ...transit.lis},
@@ -457,7 +457,7 @@ const tripDays = [
     ],
     tip: "Keep the first evening light to adjust to the time change. · 第一天晚上轻松安排，适应时差。"
   },
-  {id: "apr14", nav: "Wed 4/14", date: "Wednesday, April 14th · 4月14日 周三", city: "Ancient Rome · 罗马古迹区", area: "Colosseum → Capitoline Hill · 斗兽场 → 卡比托利欧山",
+  {id: "apr14", nav: "Wed 4/14", date: "Wednesday, April 14th", city: "Ancient Rome · 罗马古迹区", area: "Colosseum → Capitoline Hill · 斗兽场 → 卡比托利欧山",
     timeline: [
       via(at(null, "≈07:45"), ...patria),
       {time: at("≈08:10", "≈10:00", walk), en: "Colosseum · Aim for 08:30 entry", zh: "斗兽场（计划 08:30 入场）", region: "rome", point: [41.8909421, 12.491903], labelEn: "Colosseum", labelZh: "斗兽场"},
@@ -470,7 +470,7 @@ const tripDays = [
     ],
     tip: "The archaeological area is large and exposed. Wear walking shoes and skip other major museums today. · 遗址范围大且多暴晒，穿舒适运动鞋；当天不再加大型博物馆。"
   },
-  {id: "apr15", nav: "Thu 4/15", date: "Thursday, April 15th · 4月15日 周四", city: "Vatican & Trastevere · 梵蒂冈与特拉斯提弗列", area: "Vatican → Sant’Angelo → dinner · 梵蒂冈 → 圣天使堡 → 晚餐",
+  {id: "apr15", nav: "Thu 4/15", date: "Thursday, April 15th", city: "Vatican & Trastevere · 梵蒂冈与特拉斯提弗列", area: "Vatican → Sant’Angelo → dinner · 梵蒂冈 → 圣天使堡 → 晚餐",
     timeline: [
       via(at(null, "≈07:00"), ...patria),
       {time: at("≈07:40", "≈10:30", travelMode("Metro A + walk · 地铁 A 线及步行 · Repubblica → Ottaviano", "rail", "walk")), en: "Vatican Museums · Aim for 08:00–08:30 entry", zh: "梵蒂冈博物馆（计划 08:00–08:30 入场）", mapBefore: [transit.repubblica, transit.ottaviano], region: "rome", point: [41.9069066, 12.4529313], labelEn: "Vatican Museums", labelZh: "梵蒂冈博物馆"},
@@ -484,7 +484,7 @@ const tripDays = [
     ],
     tip: "If the Vatican visit runs late, keep the bridge and castle exterior, then head to dinner. Cover shoulders and knees at St Peter’s. · 若梵蒂冈结束较晚，可只看桥和城堡外观；进入教堂须遮肩过膝。"
   },
-  {id: "apr16", nav: "Fri 4/16", date: "Friday, April 16th · 4月16日 周五", city: "Pompeii · 庞贝古城", area: "Rome ↔ Naples ↔ Pompeii · 罗马 ↔ 那不勒斯 ↔ 庞贝",
+  {id: "apr16", nav: "Fri 4/16", date: "Friday, April 16th", city: "Pompeii · 庞贝古城", area: "Rome ↔ Naples ↔ Pompeii · 罗马 ↔ 那不勒斯 ↔ 庞贝",
     timeline: [
       via(at(null, "≈06:15"), ...patria),
       transferStop(at("≈06:30", "≈07:00", walk), transit.termini),
@@ -498,7 +498,7 @@ const tripDays = [
     ],
     tip: "This is a long day trip. Buy the dated park ticket in advance, start early, and bring sun protection. · 这是很长的一日游，提前买遗址门票、尽早出发并做好防晒。"
   },
-  {id: "apr17", nav: "Sat 4/17", date: "Saturday, April 17th · 4月17日 周六", city: "Rome → Venice · 罗马 → 威尼斯", area: "Borghese Gallery → Roma Termini · 博尔盖塞美术馆 → 特米尼站",
+  {id: "apr17", nav: "Sat 4/17", date: "Saturday, April 17th", city: "Rome → Venice · 罗马 → 威尼斯", area: "Borghese Gallery → Roma Termini · 博尔盖塞美术馆 → 特米尼站",
     timeline: [
       via(at(null, "≈08:00"), "Hotel Patria · Leave bags", "帕特里亚酒店退房寄存行李", "hotel"),
       {time: at("≈08:30", "≈11:00", walk), en: "Galleria Borghese · 09:00–11:00 visit", zh: "博尔盖塞美术馆（计划 09:00–11:00 参观）", region: "rome", point: [41.9141133, 12.4921053], labelEn: "Borghese Gallery", labelZh: "博尔盖塞美术馆"},
@@ -511,7 +511,7 @@ const tripDays = [
     ],
     tip: "Travel light at the gallery; luggage stays at the hotel or a luggage-storage point. Check the ticket’s own instructions for exchange time. · 美术馆只带小包，行李留在酒店或寄存点；按实际票种说明确认换票时间。"
   },
-  {id: "apr18", nav: "Sun 4/18", date: "Sunday, April 18th · 4月18日 周日", city: "Venice · 威尼斯", area: "Dorsoduro → San Marco → Grand Canal · 多尔索杜罗 → 圣马可 → 大运河",
+  {id: "apr18", nav: "Sun 4/18", date: "Sunday, April 18th", city: "Venice · 威尼斯", area: "Dorsoduro → San Marco → Grand Canal · 多尔索杜罗 → 圣马可 → 大运河",
     timeline: [
       via(at(null, "TBD"), ...veniceHotel),
       {time: at("≈09:00", "≈10:25", boat), en: "Accademia Galleries", zh: "威尼斯学院美术馆", mapBefore: [transit.venicePier], region: "venice", point: [45.43139, 12.32833]},
@@ -523,7 +523,7 @@ const tripDays = [
     ],
     tip: "Check the 2027 Sunday visitor hours before travel; register for the Venice access-fee exemption QR code if required. · 出发前核对2027年周日开放时段，并按规定登记住宿免进城费二维码。"
   },
-  {id: "apr19", nav: "Mon 4/19", date: "Monday, April 19th · 4月19日 周一", city: "Venice → Florence · 威尼斯 → 佛罗伦萨", area: "Duomo complex & historic center · 大教堂建筑群与老城",
+  {id: "apr19", nav: "Mon 4/19", date: "Monday, April 19th", city: "Venice → Florence · 威尼斯 → 佛罗伦萨", area: "Duomo complex & historic center · 大教堂建筑群与老城",
     timeline: [
       via(at(null, "TBD"), ...veniceHotel),
       {...transferStop(at("≈07:30", "≈08:00", boat), transit.santaLucia), mapBefore: [transit.venicePier, transit.ferrovia]},
@@ -536,7 +536,7 @@ const tripDays = [
     ],
     tip: "Check the hotel’s arrival instructions for the entrance on Piazza della Repubblica. · 请按酒店的入住指引确认共和广场的入口。"
   },
-  {id: "apr20", nav: "Tue 4/20", date: "Tuesday, April 20th · 4月20日 周二", city: "Florence · 佛罗伦萨", area: "Uffizi → Medici → Accademia → sunset · 乌菲齐 → 美第奇 → 学院 → 日落",
+  {id: "apr20", nav: "Tue 4/20", date: "Tuesday, April 20th", city: "Florence · 佛罗伦萨", area: "Uffizi → Medici → Accademia → sunset · 乌菲齐 → 美第奇 → 学院 → 日落",
     timeline: [
       via(at(null, "≈07:50"), ...dimora),
       {time: at("≈08:00", "≈11:30", walk), en: "Uffizi Gallery", zh: "上午参观乌菲齐美术馆", region: "florence", point: [43.7683, 11.2553], labelZh: "乌菲齐美术馆"},
@@ -549,7 +549,7 @@ const tripDays = [
     ],
     tip: "Book timed entries with gaps; take a short hotel break at midday. Bring a light layer for the hilltop. · 预约时段留出间隔，中午回酒店休息；山顶带薄外套。"
   },
-  {id: "apr21", nav: "Wed 4/21", date: "Wednesday, April 21st · 4月21日 周三", city: "Tuscany · 托斯卡纳", area: "Siena & San Gimignano · 锡耶纳与圣吉米尼亚诺",
+  {id: "apr21", nav: "Wed 4/21", date: "Wednesday, April 21st", city: "Tuscany · 托斯卡纳", area: "Siena & San Gimignano · 锡耶纳与圣吉米尼亚诺",
     timeline: [
       via(at(null, "TBD"), ...dimora),
       transferStop(at("≈07:45", "≈08:00", travelMode("To tour pickup · 前往集合点", "transfer")), transit.pickup),
@@ -560,7 +560,7 @@ const tripDays = [
     ],
     tip: "Bring a wind-resistant layer for the Tuscan hills. · 托斯卡纳丘陵风较大，带一件防风外套。"
   },
-  {id: "apr22", nav: "Thu 4/22", date: "Thursday, April 22nd · 4月22日 周四", city: "Florence → Rome · 佛罗伦萨 → 罗马", area: "Historic center → Testaccio → Ostiense · 老城 → Testaccio → Ostiense",
+  {id: "apr22", nav: "Thu 4/22", date: "Thursday, April 22nd", city: "Florence → Rome · 佛罗伦萨 → 罗马", area: "Historic center → Testaccio → Ostiense · 老城 → Testaccio → Ostiense",
     timeline: [
       via(at(null, "≈06:15"), ...dimora),
       transferStop(at("≈06:30", "≈07:00", walk), transit.smn),
@@ -577,7 +577,7 @@ const tripDays = [
     ],
     tip: "If the train arrives late or luggage drop-off takes longer, skip one city-center stop to protect lunch and the museum visit. · 若火车晚到或寄存行李耽误，删掉一个市中心停留点，保住市场午餐和博物馆。"
   },
-  {id: "apr23", nav: "Fri 4/23", date: "Friday, April 23rd · 4月23日 周五", city: "Rome → United States · 罗马 → 美国", area: "Fiumicino Airport (FCO) · 菲乌米奇诺机场",
+  {id: "apr23", nav: "Fri 4/23", date: "Friday, April 23rd", city: "Rome → United States · 罗马 → 美国", area: "Fiumicino Airport (FCO) · 菲乌米奇诺机场",
     flight: "FCO → LIS → IAD · TP833 + TP233 · 13h 35m",
     timeline: [
       via(at(null, "≈08:45"), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel"),
@@ -812,6 +812,6 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261209-full-map" defer></script>
+<script src="assets/traveling-map.js?v=20261209-map-labels" defer></script>
 </body>
 </html>

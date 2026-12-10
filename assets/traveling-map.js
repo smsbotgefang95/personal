@@ -60,7 +60,7 @@ function openFullMap(event) {
 }
 mapDialog.addEventListener("close", () => {
   mapHome.append(mapPanel);
-  expandButton.textContent = "Full map · 全屏地图";
+  expandButton.textContent = "Full map";
   travelMap.invalidateSize({animate:false});
   if (displayMode === expansion.mode && travelMap.getZoom() === expansion.fullZoom) {
     travelMap.setZoom(expansion.compactZoom,{animate:false});
@@ -135,7 +135,7 @@ function renderTransport(day) {
   const scheduled = dailyTransport.get(day?.id);
   if (scheduled?.size) {
     const label = document.createElement("strong");
-    label.textContent = "Day’s transport · 当日交通";
+    label.textContent = "Day’s transport";
     const links = transportLinks(Array.from(scheduled.values(), entry => entry.place));
     links.prepend(label);
     mapTransport.append(links);
@@ -488,7 +488,7 @@ function initMap() {
     expandButton = document.createElement("button");
     expandButton.type = "button";
     expandButton.className = "map-expand";
-    expandButton.textContent = "Full map · 全屏地图";
+    expandButton.textContent = "Full map";
     expandButton.setAttribute("aria-controls",mapDialog.id);
     L.DomEvent.disableClickPropagation(expandButton);
     expandButton.addEventListener("click", event => {
