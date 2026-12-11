@@ -474,6 +474,18 @@ const michelangeloStay = {
     apr16: ["Check-out · Check in to MaPi Suites", "After Pompeii · 庞贝一日游后"]
   }
 };
+const michelangeloReturnStay = {
+  city: "rome", heading: "Rome · 罗马",
+  name: "Michelangelo Suite Roma Termini",
+  address: "7 Via Volturno, Central Station, 00185 Rome, Italy",
+  dates: "Apr 22–23, 2027 · 1 night",
+  point: [41.90494629, 12.4989484],
+  labelEn: "Michelangelo Suite Roma Termini", labelZh: "米开朗基罗套房罗马特米尼",
+  events: {
+    apr22: ["Check-in", "1 night · 第 1 晚"],
+    apr23: ["Check-out", "Leave for FCO · 前往罗马机场"]
+  }
+};
 const mapiStay = {
   city: "rome", heading: "Rome · 罗马",
   name: "MaPi Suites",
@@ -484,18 +496,6 @@ const mapiStay = {
   events: {
     apr16: ["Check-in", "Night 1 of 1 · 第 1 晚"],
     apr17: ["Check-out", "Before the train to Venice · 乘高铁去威尼斯前"]
-  }
-};
-const returnRomeStay = {
-  city: "rome", heading: "Rome · 罗马 · Tentative · 暂定",
-  name: "Hotel Patria",
-  address: "Via Torino 36, Central Station, 00184 Rome, Italy",
-  dates: "Apr 22–23, 2027 · 1 night · Tentative",
-  point: [41.9026677, 12.4946893],
-  labelEn: "Hotel Patria", labelZh: "帕特里亚酒店",
-  events: {
-    apr22: ["Tentative check-in", "1 night · 1 晚"],
-    apr23: ["Tentative check-out", "Leave for FCO · 前往罗马机场"]
   }
 };
 const florenceStay = {
@@ -523,7 +523,7 @@ const veniceStay = {
     apr19: ["Check-out", "Train to Florence · 乘火车前往佛罗伦萨"]
   }
 };
-const stays = [michelangeloStay, mapiStay, returnRomeStay, veniceStay, florenceStay];
+const stays = [michelangeloStay, michelangeloReturnStay, mapiStay, veniceStay, florenceStay];
 for (const stay of stays) {
   const summary = document.createElement("p");
   const heading = document.createElement("span");
@@ -732,7 +732,7 @@ const tripDays = [
       via(at(null, "≈06:15"), ...dimora),
       transferStop(at("≈06:30", "≈07:00", walk), transit.smn),
       {time: at("≈08:30", "≈08:40", rail, "≈1h 30m"), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
-      hotelStop(returnRomeStay, at("≈08:55", "≈09:20", walk), "Hotel Patria · Tentative bag drop", "帕特里亚酒店寄存行李（暂定）"),
+      hotelStop(michelangeloReturnStay, at("≈08:55", "≈09:20", walk), "Michelangelo Suite Roma Termini · Bag drop", "Michelangelo Suite Roma Termini · 寄存行李"),
       {time: at("≈09:45", "≈10:10", walk), en: "Spanish Steps", zh: "游览西班牙台阶", region: "rome", point: [41.90572, 12.48233], labelZh: "西班牙台阶"},
       {time: at("≈10:25", "≈10:45", walk), en: "Trevi Fountain", zh: "游览特雷维喷泉", region: "rome", point: [41.90087, 12.48336], labelZh: "特雷维喷泉"},
       {time: at("≈11:00", "≈11:40", walk), en: "Pantheon", zh: "游览万神殿", region: "rome", point: [41.89861, 12.47687], labelZh: "万神殿"},
@@ -740,14 +740,14 @@ const tripDays = [
       {time: at("≈12:50", "≈14:00", taxi), en: "Lunch at Testaccio Market", zh: "约13:00抵达Testaccio市场吃午餐", region: "rome", point: [41.8781225, 12.4760175], labelEn: "Testaccio Market", labelZh: "泰斯塔乔市场"},
       {time: at("≈14:20", "≈15:20", walk), en: "Ostiense Street Art", zh: "欣赏Ostiense街头艺术", region: "rome", point: [41.87228, 12.47889], labelZh: "奥斯蒂恩塞街头艺术区"},
       {time: at("≈15:35", "≈17:45", walk), en: "Centrale Montemartini Museum", zh: "参观Centrale Montemartini博物馆", region: "rome", point: [41.867049, 12.478972], labelEn: "Centrale Montemartini", labelZh: "蒙特马尔蒂尼博物馆"},
-      {...via(at("≈18:15", null, travelMode("Metro B + walk", "rail", "walk"), "≈30 min"), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel", returnRomeStay), mapBefore: [transit.garbatella, transit.termini]}
+      {...via(at("≈18:15", null, travelMode("Metro B + walk", "rail", "walk"), "≈30 min"), "Michelangelo Suite Roma Termini", "返回Michelangelo Suite Roma Termini", "hotel", michelangeloReturnStay), mapBefore: [transit.garbatella, transit.termini]}
     ],
     tip: "If the train arrives late or luggage drop-off takes longer, skip one city-center stop to protect lunch and the museum visit. · 若火车晚到或寄存行李耽误，删掉一个市中心停留点，保住市场午餐和博物馆。"
   },
   {id: "apr23", nav: "Fri 4/23", date: "Friday, April 23rd", city: "Rome → United States · 罗马 → 美国", area: "Fiumicino Airport (FCO) · 菲乌米奇诺机场",
     flight: "FCO → LIS → IAD · TP833 + TP233 · 13h 35m",
     timeline: [
-      via(at(null, "≈08:45"), "Hotel Patria · Tentative", "帕特里亚酒店（暂定）", "hotel", returnRomeStay),
+      via(at(null, "≈08:45"), "Michelangelo Suite Roma Termini", "Michelangelo Suite Roma Termini", "hotel", michelangeloReturnStay),
       transferStop(at("≈09:00", "≈09:20", walk), transit.termini),
       {time: at("≈09:52", "13:00", express, "≈32 min"), en: "Rome Fiumicino (FCO) · Check-in", zh: "罗马菲乌米奇诺机场办理值机", ...transit.fco, mapBefore: [transit.fcoRail]},
       {time: at("TBD", "TBD", travelMode("TP833 · Flight", "airport"), "≈3h 10m"), en: "Lisbon (LIS) · Schengen exit & connection", zh: "里斯本机场转机并办理申根出境边检", ...transit.lis},
