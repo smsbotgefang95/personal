@@ -49,19 +49,6 @@
   .itinerary-heading { display:flex; justify-content:space-between; align-items:center; margin:0 0 12px; }
   .itinerary-heading h2 { margin:0; font-size:1.25rem; }
   .itinerary-heading span { color:var(--trip-muted); font-size:.9rem; }
-  .expense-panel { margin:0 0 22px; padding:16px; border:1px solid #dfe4eb; border-radius:16px; background:#fff; box-shadow:var(--trip-shadow); }
-  .expense-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
-  .expense-heading h2 { margin:0; font-size:1.15rem; }
-  .expense-total { color:#176344; font-size:1.2rem; font-weight:800; font-variant-numeric:tabular-nums; }
-  .expense-form { display:grid; grid-template-columns:minmax(0,1fr) minmax(105px,140px) auto; gap:8px; }
-  .expense-form input { min-width:0; padding:9px 11px; border:1px solid #cbd3dc; border-radius:9px; }
-  .expense-form button { padding:8px 14px; border:0; border-radius:9px; background:#202124; color:#fff; font-weight:700; }
-  .expense-list { display:grid; gap:6px; margin:12px 0 0; padding:0; list-style:none; }
-  .expense-list:empty { display:none; }
-  .expense-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #edf0f3; }
-  .expense-row strong { font-variant-numeric:tabular-nums; }
-  .expense-delete { border:0; padding:4px 8px; border-radius:7px; background:#f3f4f6; color:#59616a; }
-  .expense-note { margin:10px 0 0; color:var(--trip-muted); font-size:.8rem; }
   .itinerary-column.single-day .lodging-banner, .itinerary-column.single-day .trip-length { display:none; }
   .day-card { border-bottom:1px solid var(--trip-line); padding:15px 0 18px; scroll-margin-top:12px; }
   .day-summary { display:grid; grid-template-columns:26px minmax(0,1fr) auto; gap:12px; align-items:start; list-style:none; cursor:pointer; }
@@ -357,16 +344,6 @@
       <button type="button" id="lodgingNotesButton">Add lodging note · 添加住宿备注</button>
       <button class="dismiss" type="button" id="dismissLodging" aria-label="Dismiss lodging reminder">×</button>
     </div>
-    <section class="expense-panel" aria-labelledby="expenseTitle">
-      <div class="expense-heading"><h2 id="expenseTitle">Trip spending</h2><output class="expense-total" id="expenseTotal" aria-live="polite">$0.00</output></div>
-      <form class="expense-form" id="expenseForm">
-        <input name="description" aria-label="Expense description" placeholder="What did you pay for?" required maxlength="100">
-        <input name="amount" aria-label="Amount in US dollars" type="number" min="0.01" step="0.01" placeholder="Amount ($)" required>
-        <button type="submit">Add</button>
-      </form>
-      <ul class="expense-list" id="expenseList" aria-label="Trip expenses"></ul>
-      <p class="expense-note">Expenses are saved in this browser on this device.</p>
-    </section>
     <div class="itinerary-heading">
       <h2>Itinerary</h2>
       <span class="trip-length">12 days · 12天</span>
@@ -811,33 +788,6 @@ let toastTimer;
 
 function saveState() { try { localStorage.setItem(stateKey, JSON.stringify(saved)); } catch (_) {} }
 function showToast(message) { toast.textContent = message; toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 2600); }
-const expenseForm = document.getElementById("expenseForm");
-function renderExpenses() {
-  const expenses = Array.isArray(saved.expenses) ? saved.expenses : [];
-  const list = document.getElementById("expenseList");
-  list.replaceChildren();
-  let total = 0;
-  for (const [index, expense] of expenses.entries()) {
-    const amount = Number(expense.amount);
-    if (!Number.isFinite(amount) || amount <= 0) continue;
-    total += amount;
-    const row = document.createElement("li"); row.className = "expense-row";
-    const description = document.createElement("span"); description.textContent = expense.description;
-    const value = document.createElement("strong"); value.textContent = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(amount);
-    const remove = document.createElement("button"); remove.type = "button"; remove.className = "expense-delete"; remove.textContent = "Remove"; remove.setAttribute("aria-label", "Remove " + expense.description);
-    remove.addEventListener("click", () => { saved.expenses.splice(index, 1); saveState(); renderExpenses(); });
-    row.append(description, value, remove); list.append(row);
-  }
-  document.getElementById("expenseTotal").textContent = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(total);
-}
-expenseForm.addEventListener("submit", event => {
-  event.preventDefault();
-  const data = new FormData(expenseForm);
-  saved.expenses ||= [];
-  saved.expenses.push({description:String(data.get("description")).trim(), amount:Number(data.get("amount"))});
-  saveState(); renderExpenses(); expenseForm.reset(); expenseForm.elements.description.focus();
-});
-renderExpenses();
 function itineraryStops(day) {
   const entries = day.timeline.map((stop, index) => ({stop, key:"plan:" + index}));
   const places = saved[day.id]?.places || [];
