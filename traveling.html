@@ -460,19 +460,30 @@ for (const [id, type] of placeTypes) {
   swatch.append(type.label);
   document.getElementById("placeKey").append(swatch);
 }
-const romeStay = {
+const michelangeloStay = {
   city: "rome", heading: "Rome · 罗马",
-  name: "Gemme Di Roma Accomodation",
-  address: "Via Gaeta 64, Central Station, 00185 Rome, Italy",
-  dates: "Apr 13–17, 2027 · 4 nights",
-  point: [41.90448105, 12.50053769],
-  labelEn: "Gemme Di Roma Accomodation", labelZh: "Gemme Di Roma住宿",
+  name: "Michelangelo Suite Roma Termini",
+  address: "7 Via Volturno, Central Station, 00185 Rome, Italy",
+  dates: "Apr 13–16, 2027 · 3 nights",
+  point: [41.90494629, 12.4989484],
+  labelEn: "Michelangelo Suite Roma Termini", labelZh: "米开朗基罗套房罗马特米尼",
   events: {
-    apr13: ["Check-in", "Night 1 of 4 · 第 1 晚"],
-    apr14: ["Rome · 罗马", "Night 2 of 4 · 第 2 晚"],
-    apr15: ["Rome · 罗马", "Night 3 of 4 · 第 3 晚"],
-    apr16: ["Return from Pompeii · 庞贝", "Night 4 of 4 · 第 4 晚"],
-    apr17: ["Check-out", "Pick up bags before the train to Venice · 乘高铁去威尼斯前取行李"]
+    apr13: ["Check-in", "Night 1 of 3 · 第 1 晚"],
+    apr14: ["Rome · 罗马", "Night 2 of 3 · 第 2 晚"],
+    apr15: ["Rome · 罗马", "Night 3 of 3 · 第 3 晚"],
+    apr16: ["Check-out · Check in to MaPi Suites", "After Pompeii · 庞贝一日游后"]
+  }
+};
+const mapiStay = {
+  city: "rome", heading: "Rome · 罗马",
+  name: "MaPi Suites",
+  address: "Via Volturno, Central Station, 00185 Rome, Italy",
+  dates: "Apr 16–17, 2027 · 1 night",
+  point: [41.9048, 12.49929],
+  labelEn: "MaPi Suites", labelZh: "MaPi套房",
+  events: {
+    apr16: ["Check-in", "Night 1 of 1 · 第 1 晚"],
+    apr17: ["Check-out", "Before the train to Venice · 乘高铁去威尼斯前"]
   }
 };
 const returnRomeStay = {
@@ -512,7 +523,7 @@ const veniceStay = {
     apr19: ["Check-out", "Train to Florence · 乘火车前往佛罗伦萨"]
   }
 };
-const stays = [romeStay, returnRomeStay, veniceStay, florenceStay];
+const stays = [michelangeloStay, mapiStay, returnRomeStay, veniceStay, florenceStay];
 for (const stay of stays) {
   const summary = document.createElement("p");
   const heading = document.createElement("span");
@@ -556,7 +567,8 @@ const boat = travelMode("Water bus / walk", "ferry", "walk");
 const tour = travelMode("Tour bus", "bus");
 const pendingTransfer = travelMode("Transfer", "transfer");
 const veniceHotel = [veniceStay.labelEn, veniceStay.labelZh, "hotel", veniceStay];
-const patria = [romeStay.labelEn, romeStay.labelZh, "hotel", romeStay];
+const michelangeloHotel = [michelangeloStay.labelEn, michelangeloStay.labelZh, "hotel", michelangeloStay];
+const mapiHotel = [mapiStay.labelEn, mapiStay.labelZh, "hotel", mapiStay];
 const dimora = [florenceStay.labelEn, florenceStay.labelZh, "hotel", florenceStay];
 function transportPlace(placeType, labelEn, labelZh, point) {
   return {placeType, region:"transit", labelEn, labelZh, point};
@@ -606,28 +618,28 @@ const tripDays = [
       {time: at("TBD", "TBD"), en: "Lisbon (LIS) · Schengen entry & connection", zh: "里斯本机场转机并办理申根入境边检", ...transit.lis},
       {time: at("16:45", "≈18:00", travelMode("TP834 · Flight", "airport"), "≈3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", ...transit.fco, mapAfter: [transit.fcoRail]},
       {time: at("≈18:32", "≈18:40", express, "≈32 min"), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
-      hotelStop(romeStay, at("≈18:55", "≈20:20", walk), "Gemme Di Roma Accomodation · Check-in & dinner nearby", "Gemme Di Roma住宿入住，附近晚餐"),
+      hotelStop(michelangeloStay, at("≈18:55", "≈20:20", walk), "Michelangelo Suite Roma Termini · Check-in & dinner nearby", "入住Michelangelo Suite Roma Termini，附近晚餐"),
       {time: at("≈20:40", "≈21:00", walk), visitNote: "Optional evening walk · 可选夜游", en: "Trevi Fountain · Optional", zh: "特雷维喷泉夜景（可选）", region: "rome", point: [41.90087, 12.48336], labelEn: "Trevi Fountain", labelZh: "特雷维喷泉"},
-      via(at("≈21:20", null, walk), ...patria)
+      via(at("≈21:20", null, walk), ...michelangeloHotel)
     ],
     tip: "Keep the first evening light to adjust to the time change. · 第一天晚上轻松安排，适应时差。"
   },
   {id: "apr14", nav: "Wed 4/14", date: "Wednesday, April 14th", city: "Ancient Rome · 罗马古迹区", area: "Colosseum → Capitoline Hill · 斗兽场 → 卡比托利欧山",
     timeline: [
-      via(at(null, "≈07:45"), ...patria),
+      via(at(null, "≈07:45"), ...michelangeloHotel),
       {time: at("≈08:10", "≈10:00", walk), entry: "08:30", en: "Colosseum · Aim for 08:30 entry", zh: "斗兽场（计划 08:30 入场）", region: "rome", point: [41.8909421, 12.491903], labelEn: "Colosseum", labelZh: "斗兽场"},
       {time: at("≈10:15", "≈11:15", walk), en: "Palatine Hill", zh: "帕拉蒂尼山", region: "rome", point: [41.8896, 12.4881]},
       {time: at("≈11:30", "≈12:45", walk), en: "Roman Forum", zh: "古罗马广场", region: "rome", point: [41.8924, 12.4845]},
       via(at("≈13:10", "≈14:00", walk), "Lunch near Capitoline Hill", "在卡比托利欧山附近午餐"),
       {time: at("≈14:10", "≈16:45", walk), en: "Capitoline Museums", zh: "卡比托利欧博物馆", region: "rome", point: [41.8932, 12.4826]},
       {time: at("≈16:55", "≈17:40", walk), en: "Piazza Venezia", zh: "威尼斯广场", region: "rome", point: [41.8957, 12.4828]},
-      via(at("≈18:05", null, walk), ...patria)
+      via(at("≈18:05", null, walk), ...michelangeloHotel)
     ],
     tip: "The archaeological area is large and exposed. Wear walking shoes and skip other major museums today. · 遗址范围大且多暴晒，穿舒适运动鞋；当天不再加大型博物馆。"
   },
   {id: "apr15", nav: "Thu 4/15", date: "Thursday, April 15th", city: "Vatican & Trastevere · 梵蒂冈与特拉斯提弗列", area: "Vatican → Sant’Angelo → dinner · 梵蒂冈 → 圣天使堡 → 晚餐",
     timeline: [
-      via(at(null, "≈07:00"), ...patria),
+      via(at(null, "≈07:00"), ...michelangeloHotel),
       {time: at("≈07:40", "≈10:30", travelMode("Metro A + walk · Repubblica → Ottaviano", "rail", "walk"), "≈40 min"), entry: "08:00–08:30", en: "Vatican Museums · Aim for 08:00–08:30 entry", zh: "梵蒂冈博物馆（计划 08:00–08:30 入场）", mapBefore: [transit.repubblica, transit.ottaviano], region: "rome", point: [41.9069066, 12.4529313], labelEn: "Vatican Museums", labelZh: "梵蒂冈博物馆"},
       {time: at("≈10:45", "≈11:10", travelMode("Museum route", "walk"), "≈15 min"), indoor:true, en: "Sistine Chapel", zh: "西斯廷礼拜堂", region: "rome", point: [41.9027, 12.4541]},
       {time: at("≈11:50", "≈13:30", travelMode("Walk via public exit", "walk"), "≈40 min"), indoor:true, en: "St Peter’s Basilica · Allow for security", zh: "圣彼得大教堂（预留安检时间）", region: "rome", point: [41.9022, 12.4537], labelEn: "St Peter’s Basilica", labelZh: "圣彼得大教堂"},
@@ -635,13 +647,13 @@ const tripDays = [
       {time: at("≈15:00", "≈15:20", walk), en: "Ponte Sant’Angelo", zh: "圣天使桥", region: "rome", point: [41.902, 12.4665]},
       {time: at("≈15:25", "≈17:00", walk), visitNote: "Optional interior visit · 内部参观可选", en: "Castel Sant’Angelo (interior optional)", zh: "圣天使堡（内部参观可选）", region: "rome", point: [41.9031, 12.4663], labelEn: "Castel Sant’Angelo", labelZh: "圣天使堡"},
       {time: at("≈17:35", "≈20:00", walk), en: "Trastevere", zh: "特拉斯提弗列晚餐", region: "rome", point: [41.889378, 12.470182], labelZh: "特拉斯提弗列"},
-      via(at("≈20:25", null, taxi), ...patria)
+      via(at("≈20:25", null, taxi), ...michelangeloHotel)
     ],
     tip: "If the Vatican visit runs late, keep the bridge and castle exterior, then head to dinner. Cover shoulders and knees at St Peter’s. · 若梵蒂冈结束较晚，可只看桥和城堡外观；进入教堂须遮肩过膝。"
   },
   {id: "apr16", nav: "Fri 4/16", date: "Friday, April 16th", city: "Pompeii · 庞贝古城", area: "Rome ↔ Naples ↔ Pompeii · 罗马 ↔ 那不勒斯 ↔ 庞贝",
     timeline: [
-      via(at(null, "≈06:15"), ...patria),
+      via(at(null, "≈06:15"), ...michelangeloHotel),
       transferStop(at("≈06:30", "≈07:00", walk), transit.termini),
       {time: at("≈08:10", "≈08:45", rail, "≈1h 10m"), en: "Napoli Centrale → Garibaldi", zh: "那不勒斯中央车站换乘至加里波第站", ...transit.napoli, mapAfter: [transit.garibaldi]},
       {time: at("≈09:25", "≈09:30", localTrain, "≈40 min"), en: "Pompei Scavi – Villa dei Misteri", zh: "庞贝遗址站", ...transit.pompei},
@@ -649,15 +661,15 @@ const tripDays = [
       transferStop(at("≈14:25", "≈14:50", walk), transit.pompei),
       {...transferStop(at("≈15:30", "≈16:20", localTrain, "≈40 min"), transit.garibaldi, "Napoli Garibaldi → Centrale", "那不勒斯加里波第站换乘至中央车站"), mapAfter: [transit.napoli]},
       {time: at("≈17:30", "≈17:40", rail, "≈1h 10m"), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
-      via(at("≈17:55", null, walk), ...patria)
+      hotelStop(mapiStay, at("≈17:55", null, walk), "MaPi Suites · Check-in after Pompeii", "庞贝一日游后入住MaPi Suites")
     ],
     tip: "This is a long day trip. Buy the dated park ticket in advance, start early, and bring sun protection. · 这是很长的一日游，提前买遗址门票、尽早出发并做好防晒。"
   },
   {id: "apr17", nav: "Sat 4/17", date: "Saturday, April 17th", city: "Rome → Venice · 罗马 → 威尼斯", area: "Borghese Gallery → Roma Termini · 博尔盖塞美术馆 → 特米尼站",
     timeline: [
-      via(at(null, "≈08:00"), "Gemme Di Roma Accomodation · Leave bags", "Gemme Di Roma住宿退房寄存行李", "hotel", romeStay),
+      via(at(null, "≈08:00"), "MaPi Suites · Check out & leave bags", "MaPi Suites退房并寄存行李", "hotel", mapiStay),
       {time: at("≈08:30", "≈11:00", walk), entry: "09:00", en: "Galleria Borghese · 09:00–11:00 visit", zh: "博尔盖塞美术馆（计划 09:00–11:00 参观）", region: "rome", point: [41.9141133, 12.4921053], labelEn: "Borghese Gallery", labelZh: "博尔盖塞美术馆"},
-      hotelStop(romeStay, at("≈11:30", "≈12:35", walk), "Pick up bags at Gemme Di Roma Accomodation and have a quick lunch", "回Gemme Di Roma住宿取行李并吃简餐"),
+      hotelStop(mapiStay, at("≈11:30", "≈12:35", walk), "Pick up bags at MaPi Suites and have a quick lunch", "回MaPi Suites取行李并吃简餐"),
       {time: at("≈12:50", "≈13:30", walk), en: "Roma Termini · Train to Venice", zh: "罗马特米尼站，乘车前往威尼斯", ...transit.termini},
       {time: at("≈17:30", "≈17:50", rail, "≈4h"), en: "Venezia Santa Lucia", zh: "威尼斯圣露西亚站", ...transit.santaLucia, mapAfter: [transit.ferrovia, transit.venicePier]},
       via(at("TBD", "TBD", boat), ...veniceHotel),
