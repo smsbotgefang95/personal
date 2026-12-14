@@ -164,6 +164,8 @@
   .add-place-form button:hover { background:#4338ca; box-shadow:0 3px 8px #4f46e540; }
   .add-place-form button:active { transform:translateY(1px); }
   .add-place-form button:focus-visible { outline:3px solid #5279e780; outline-offset:2px; }
+  .day-note-preview { width:100%; margin-top:12px; padding:12px 14px; text-align:left; border:0; border-left:3px solid var(--day-color); border-radius:6px; color:var(--trip-ink); background:#f4f7fb; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }
+  .day-note-preview::before { display:block; content:"Day note · 当天备注"; color:var(--trip-muted,#54647a); font-size:.82rem; font-weight:700; margin-bottom:4px; }
   .day-note { display:grid; gap:8px; margin-top:12px; }
   .day-note textarea { min-height:72px; resize:vertical; border:1px solid var(--trip-line); border-radius:10px; padding:10px; }
   .day-note button { justify-self:end; border:0; border-radius:8px; padding:7px 12px; background:var(--trip-blue); color:#fff; }
@@ -283,15 +285,20 @@
   .trip-header-actions { flex-wrap:wrap; }
   #phoneSyncButton[data-state="ready"] { color:#096649; background:#dcf5eb; }
   #phoneSyncButton[data-state="pending"] { color:#854410; background:#fff1d4; }
-  #phoneSyncDialog { color:var(--trip-ink); width:min(420px,94vw); border:0; border-radius:20px; padding:22px; box-shadow:0 10px 48px #0002; }
-  #phoneSyncDialog::backdrop { background:#11182766; }
-  #phoneSyncDialog h2 { font-size:1.22rem; margin:0; }
+  #phoneSyncDialog, #editPlaceDialog { color:var(--trip-ink); width:min(420px,94vw); border:0; border-radius:20px; padding:22px; box-shadow:0 10px 48px #0002; }
+  #phoneSyncDialog::backdrop, #editPlaceDialog::backdrop { background:#11182766; }
+  #phoneSyncDialog h2, #editPlaceDialog h2 { font-size:1.22rem; margin:0; }
   #phoneSyncDialog p { font-size:.91rem; line-height:1.5; }
-  #phoneSyncDialog label { display:block; font-weight:600; }
-  #phoneSyncDialog input { width:100%; padding:10px; margin:6px 0 12px; border:1px solid #bbc5d0; border-radius:9px; }
-  #phoneSyncDialog button { border:0; padding:11px 14px; border-radius:12px; font-weight:600; }
-  #phoneSyncDialog .sync-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
-  #phoneSyncDialog #publishTravel { background:#214976; color:white; }
+  #phoneSyncDialog label, #editPlaceDialog label { display:block; font-weight:600; }
+  #phoneSyncDialog input, #phoneSyncDialog select, #editPlaceDialog input, #editPlaceDialog select { width:100%; padding:10px; margin:6px 0 12px; border:1px solid #bbc5d0; border-radius:9px; }
+  #phoneSyncDialog button, #editPlaceDialog button { border:0; padding:11px 14px; border-radius:12px; font-weight:600; }
+  #phoneSyncDialog .sync-actions, #editPlaceDialog .sync-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+  #phoneSyncDialog #publishTravel, #editPlaceDialog button[type="submit"] { background:#214976; color:white; }
+  #editPlaceDialog h2 { margin-bottom:16px; }
+  #editPlaceDialog .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  #removePlace { color:#aa1824; margin-right:auto; }
+  #placeEditStatus { color:#aa1824; }
+  .stop-order-actions .edit-stop { width:auto; padding:0 7px; color:var(--trip-blue); }
   #phoneSyncDialog #closeSync { margin-left:auto; }
   #phoneSyncDialog #travelSyncStatus { color:#214976; background:#eff5fc; border-radius:10px; padding:10px; }
   #phoneSyncDialog button:disabled { opacity:.55; }
@@ -423,8 +430,8 @@
   </section>
 </div>
 <dialog id="phoneSyncDialog" aria-labelledby="syncHeading">
-  <h2 id="syncHeading">Sync to iPhone</h2>
-  <p>Publish this browser’s itinerary, including saved notes, to your private travel feed. Future edits here publish automatically. Open Traveling on your iPhone to refresh.</p>
+  <h2 id="syncHeading">iPhone sync</h2>
+  <p>Sync this browser’s itinerary and shared notes with Traveling. Saved edits sync automatically while the website and app are open. Private phone notes stay on the phone.</p>
   <form id="travelSyncForm">
     <div id="syncLogin">
       <label for="travelSyncSecret">Personal site sync key</label>
@@ -432,19 +439,45 @@
       <small>Use your private site key, never your Apple password. Only travel access is saved in this browser.</small>
     </div>
     <div id="syncPair" hidden>
-      <label for="travelReadKey">Private iPhone code</label>
+      <label for="travelAccess">iPhone access</label>
+      <select id="travelAccess">
+        <option value="edit">Edit and view</option>
+        <option value="read">View only</option>
+      </select>
+      <label id="travelCodeLabel" for="travelReadKey">iPhone editing code</label>
       <input id="travelReadKey" type="password" readonly autocomplete="off">
       <div class="sync-actions">
-        <button id="copyTravelCode" type="button">Copy code</button>
+        <button id="copyTravelCode" type="button">Copy editing code</button>
         <button id="showTravelCode" type="button">Show</button>
       </div>
-      <p>In Traveling, open <strong>Sync</strong> and paste this code once. Anyone with the code can read the plan and its website notes.</p>
+      <p id="travelCodeHelp"></p>
+      <small role="status" id="travelCopyResult"></small>
     </div>
     <p id="travelSyncStatus" role="status"></p>
     <div class="sync-actions">
       <button id="publishTravel" type="submit">Publish</button>
+      <button id="takeTravelRemote" type="button" hidden>Use published plan</button>
       <button id="stopTravelSync" type="button" hidden>Disconnect</button>
       <button id="closeSync" type="button">Close</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="editPlaceDialog" aria-labelledby="editPlaceTitle">
+  <form id="editPlaceForm">
+    <h2 id="editPlaceTitle">Edit place</h2>
+    <label>English name<input name="english" required></label>
+    <label>Chinese name<input name="chinese" required></label>
+    <label>Place type<select name="kind"><option value="sight">Sight</option></select></label>
+    <div class="pair">
+      <label>Latitude<input name="lat" type="number" step="any" min="-90" max="90"></label>
+      <label>Longitude<input name="lon" type="number" step="any" min="-180" max="180"></label>
+    </div>
+    <small>Leave both coordinates blank if you don’t know the location.</small>
+    <p id="placeEditStatus" role="alert"></p>
+    <div class="sync-actions">
+      <button type="button" id="removePlace">Remove</button>
+      <button type="button" id="cancelPlaceEdit">Cancel</button>
+      <button type="submit">Save</button>
     </div>
   </form>
 </dialog>
@@ -473,8 +506,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="assets/traveling-places.js?v=20261209-map-controls"></script>
-<script src="assets/traveling-times.js?v=20261214-sync"></script>
-<script src="assets/traveling-routes.js?v=20261214-sync"></script>
+<script src="assets/traveling-times.js?v=20261214-twoway"></script>
+<script src="assets/traveling-routes.js?v=20261214-twoway"></script>
 <script>
 const placeTypes = new Map([
   ["restaurant", {label:"Restaurant", color:"#a33d32", ink:"#fff"}],
@@ -948,7 +981,7 @@ function moveItineraryStop(day, key, direction) {
   renderDays();
   document.getElementById(day.id).open = true;
   window.dispatchEvent(new Event("itinerary:reordered"));
-  showToast("Itinerary order saved on this device.");
+  showToast("Itinerary order saved.");
 }
 function walkingLinks(point, name) {
   const links = document.createElement("div");
@@ -1046,9 +1079,10 @@ function renderDays() {
         number.append(String(++stopNumber));
         number.setAttribute("aria-label", ["Stop " + stopNumber, number.title].filter(Boolean).join(" · "));
       }
-      const name = document.createElement(stop.point ? "button" : "span");
+      const point = stop.planKey ? stop.point : routePoint(stop);
+      const name = document.createElement(point ? "button" : "span");
       name.className = "stop-name";
-      if (stop.point) {
+      if (point) {
         name.type = "button";
         name.title = "Show on map";
         name.addEventListener("click", () => locateStop(day, stop));
@@ -1069,6 +1103,15 @@ function renderDays() {
       const orderActions = document.createElement("span");
       orderActions.className = "stop-order-actions";
       orderActions.setAttribute("aria-label", "Reorder " + (stop.labelEn || stop.en));
+      if (stopKey.startsWith("added:")) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "edit-stop";
+        edit.setAttribute("aria-label", "Edit " + stop.en);
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => editAddedPlace(day, stopKey));
+        orderActions.append(edit);
+      }
       for (const [direction, symbol, label] of [[-1, "↑", "up"], [1, "↓", "down"]]) {
         const move = document.createElement("button");
         move.type = "button";
@@ -1111,7 +1154,7 @@ function renderDays() {
         tickets.setAttribute("aria-label", tickets.textContent + " — " + placeName);
         li.append(tickets);
       }
-      if (stop.point) li.append(walkingLinks(stop.point, placeName));
+      if (point) li.append(walkingLinks(point, placeName));
       const next = stops[index + 1]?.stop;
       if (next) li.append(itineraryLeg(stop, next));
       list.append(li);
@@ -1128,12 +1171,14 @@ function renderDays() {
     form.append(enInput, zhInput, typeSelect, add);
     form.addEventListener("submit", event => {
       event.preventDefault();
+      if (!enInput.value.trim() || !zhInput.value.trim()) return showToast("Enter both place names.");
       saved[day.id] ||= {};
       saved[day.id].places ||= [];
-      saved[day.id].places.push({id:"place-" + Date.now() + "-" + Math.random().toString(36).slice(2), en:enInput.value.trim(), zh:zhInput.value.trim(), placeType:typeSelect.value});
+      saved[day.id].places.push({id:"place-" + Date.now() + "-" + Math.random().toString(36).slice(2), useVisitID:true, en:enInput.value.trim(), zh:zhInput.value.trim(), placeType:typeSelect.value});
       saveState();
       renderDays();
       document.getElementById(day.id).open = true;
+      window.dispatchEvent(new Event("itinerary:reordered"));
       showToast("Place added to this day.");
     });
     content.append(form);
@@ -1141,8 +1186,37 @@ function renderDays() {
     const noteButton=document.createElement("button");noteButton.className="round-action";noteButton.type="button";noteButton.textContent="▱";noteButton.setAttribute("aria-label","Add a note / 添加备注");
     const checklistButton=document.createElement("button");checklistButton.className="round-action";checklistButton.type="button";checklistButton.textContent="☷";checklistButton.setAttribute("aria-label","Day checklist / 当日清单");
     footer.append(noteButton,checklistButton);content.append(footer);
-    const note=document.createElement("div");note.className="day-note";note.hidden=true;const textarea=document.createElement("textarea");textarea.placeholder="Notes for this day · 当天备注";textarea.value=saved[day.id]?.note||"";const saveNote=document.createElement("button");saveNote.type="button";saveNote.textContent="Save note · 保存备注";saveNote.addEventListener("click",()=>{saved[day.id] ||= {};saved[day.id].note=textarea.value;saveState();note.hidden=true;showToast("Note saved on this device. · 备注已保存在此设备。")});note.append(textarea,saveNote);content.append(note);
-    noteButton.addEventListener("click",()=>{note.hidden=!note.hidden;if(!note.hidden)textarea.focus()});
+    const preview = document.createElement("button");
+    preview.type = "button";
+    preview.className = "day-note-preview";
+    const note = document.createElement("div");
+    note.className = "day-note";
+    note.hidden = true;
+    const textarea = document.createElement("textarea");
+    textarea.placeholder = "Notes for this day · 当天备注";
+    textarea.value = saved[day.id]?.note || "";
+    const saveNote = document.createElement("button");
+    saveNote.type = "button";
+    saveNote.textContent = "Save note · 保存备注";
+    function showNote(editing) {
+      note.hidden = !editing;
+      preview.textContent = saved[day.id]?.note || "";
+      preview.hidden = editing || !preview.textContent;
+      noteButton.setAttribute("aria-expanded", String(editing));
+      if (editing) textarea.focus();
+    }
+    saveNote.addEventListener("click", () => {
+      saved[day.id] ||= {};
+      saved[day.id].note = textarea.value;
+      saveState();
+      showNote(false);
+      showToast("Note saved. · 备注已保存。");
+    });
+    note.append(textarea, saveNote);
+    content.append(preview, note);
+    noteButton.addEventListener("click", () => showNote(note.hidden));
+    preview.addEventListener("click", () => showNote(true));
+    showNote(false);
     checklistButton.addEventListener("click",()=>showToast("Checklist: tickets · hotel address · transit · 门票 · 酒店地址 · 交通"));
     details.append(content);dayList.append(details);
   }
@@ -1163,12 +1237,13 @@ function syncActiveDay() {
 }
 
 renderDays();
-document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
+document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261214-sync" defer></script>
-<script src="assets/traveling-snapshot.js?v=20261214-sync" defer></script>
-<script src="assets/traveling-sync.js?v=20261214-sync" defer></script>
+<script src="assets/traveling-map.js?v=20261214-twoway" defer></script>
+<script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
+<script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
+<script src="assets/traveling-sync.js?v=20261214-twoway" defer></script>
 <script>
 function updateOfflineNotice() {
   document.getElementById("offlineNotice").hidden = navigator.onLine;

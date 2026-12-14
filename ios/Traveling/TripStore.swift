@@ -100,18 +100,28 @@ struct DayNotes {
 
 // The server returns one complete revision. Validate before replacing the
 // last known-good file, including when loading that file on a cold start.
-struct PublishedPlan: Decodable {
+struct PublishedPlan: Codable {
     let revision: String
     let updatedAt: Date
     let trip: Trip
+    // Only the local cache can set these. Keep the server base intact until
+    // the complete edited copy has been accepted, even across app restarts.
+    var pending: Trip?
+    var canEdit: Bool?
+    var attempted: Trip?
 
-    static func decode(_ data: Data) throws -> PublishedPlan {
-        guard data.count <= 1024 * 1024 else { throw TripError.invalid("download size") }
+    static func decode(_ data: Data, local: Bool = false) throws -> PublishedPlan {
+        guard data.count <= (local ? 3 : 1) * 1024 * 1024 else { throw TripError.invalid("download size") }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let plan = try decoder.decode(Self.self, from: data)
         guard !plan.revision.isEmpty else { throw TripError.invalid("revision") }
+        guard local || (plan.pending == nil && plan.canEdit == nil && plan.attempted == nil) else {
+            throw TripError.invalid("source")
+        }
         _ = try TripStore.validate(plan.trip)
+        if let draft = plan.pending { _ = try TripStore.validate(draft) }
+        if let attempted = plan.attempted { _ = try TripStore.validate(attempted) }
         return plan
     }
 }
@@ -121,19 +131,27 @@ struct PlanCache {
     private var file: URL { directory.appending(path: "italy-2027-published.json") }
 
     func load() throws -> PublishedPlan? {
-        do { return try PublishedPlan.decode(Data(contentsOf: file)) }
+        do { return try PublishedPlan.decode(Data(contentsOf: file), local: true) }
         catch CocoaError.fileReadNoSuchFile { return nil }
     }
 
     func replace(with data: Data) throws -> PublishedPlan {
         let plan = try PublishedPlan.decode(data)
+        try save(plan)
+        return plan
+    }
+
+    func save(_ plan: PublishedPlan) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(plan)
+        _ = try PublishedPlan.decode(data, local: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS)
         options.insert(.completeFileProtection)
         #endif
         try data.write(to: file, options: options)
-        return plan
     }
 
     func clear() throws {

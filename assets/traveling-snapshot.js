@@ -1,6 +1,16 @@
+// Swift omits nil optionals and JSON object order may differ across devices.
+// Preserve array order because it defines the itinerary and its routes.
+function canonicalTravelSnapshot(trip) {
+  return JSON.stringify(trip, (_, value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort()
+      .filter(key => value[key] != null).map(key => [key, value[key]]));
+  });
+}
+
 // Same wire format as ios/tools/export-trip.mjs, with the open browser's edits.
 // Called after renderDays has registered visit identities, including added places.
-function buildTravelSnapshot() {
+function buildTravelSnapshot({placeNotes} = {}) {
   const stayIDs = new Map(stays.map(stay => [stay, stay.city + "-" + stay.checkIn]));
   const coordinate = point => point ? {latitude: point[0], longitude: point[1]} : undefined;
   const waypoint = place => ({
@@ -10,17 +20,17 @@ function buildTravelSnapshot() {
   function placeNote(sight) {
     if (!sight?.photo) return;
     const key = stateKey + ".place-note." + sight.photo;
+    if (placeNotes) return placeNotes.get(key);
     if (typeof noteDrafts !== "undefined" && noteDrafts.has(key)) return noteDrafts.get(key);
     return localStorage.getItem(key) ?? undefined;
   }
 
   // The planned mode, duration and waypoints belong to one *ordered pair*.
   // A moved visit retains its clocks but does not carry its old leg with it.
-  function leg(day, from, to) {
-    const index = day.timeline.indexOf(to);
-    const original = index > 0 && day.timeline[index - 1] === from;
-    const key = "mode." + visitTimes.get(from).key + ">" + visitTimes.get(to).key;
-    const selected = preference(key);
+  function leg(from, to) {
+    const original = isPlannedLeg(from, to);
+    const selected = preference(routeModeKey(from, to));
+    if (selected === "unplanned") return {};
     if (selected && selected !== "plan" && modeChoices(from, to).has(selected)) {
       if (!original || selected !== choiceFor(to)) return {mode: routeModes[selected].label};
     }
@@ -29,7 +39,7 @@ function buildTravelSnapshot() {
 
   function snapshotDay(day) {
     const entries = itineraryStops(day);
-    const inbound = entries.map(({stop}, i) => i ? leg(day, entries[i - 1].stop, stop) : {});
+    const inbound = entries.map(({stop}, i) => i ? leg(entries[i - 1].stop, stop) : {});
     return {
       date: day.isoDate, city: day.city, area: day.area, tip: day.tip,
       flight: day.flight, lodgingNote: day.lodgingNote,

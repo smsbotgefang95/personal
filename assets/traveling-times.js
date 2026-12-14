@@ -35,7 +35,11 @@ function registerVisitTimes(day, stops) {
       visitsByTimeKey.get(visitTimes.get(stop).key).day = day;
       continue;
     }
-    const key = base + "." + ordinal;
+    // Synced additions have stable IDs. Keep legacy keys until imported so
+    // existing unsynced browser edits still resolve by name and occurrence.
+    const key = group === "added" && stop.useVisitID
+      ? stateKey + ".visit-time." + day.id + ".added-id." + encodeURIComponent(stop.id)
+      : base + "." + ordinal;
     visitTimes.set(stop, {key, overrides:readVisitOverrides(key)});
     visitsByTimeKey.set(key, {day, stop});
   }

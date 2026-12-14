@@ -1,14 +1,16 @@
-// One publishing browser, read-only phones. Never send a key in a URL or
-// persist the site-wide credential. Updates compare the last accepted revision.
+// Keep the exact last shared plan alongside this browser's credentials. A
+// pending edit is always relative to that base, even after an offline reload.
 (() => {
   const byID = id => document.getElementById(id);
   const button = byID("phoneSyncButton"), dialog = byID("phoneSyncDialog");
   const secret = byID("travelSyncSecret"), code = byID("travelReadKey");
   const submit = byID("publishTravel"), stop = byID("stopTravelSync");
+  const takeRemote = byID("takeTravelRemote"), access = byID("travelAccess");
+  const copy = byID("copyTravelCode"), copyResult = byID("travelCopyResult");
   const storageKey = stateKey + ".publisher";
+  const validKey = key => typeof key === "string" && /^[a-zA-Z0-9_-]{43}$/.test(key);
   let publisher, timer, busy = false, dirty = false, stale = false, conflict;
   try { publisher = JSON.parse(localStorage.getItem(storageKey)); } catch {}
-  const validKey = key => typeof key === "string" && /^[a-zA-Z0-9_-]{43}$/.test(key);
   if (!validKey(publisher?.writeKey) || !validKey(publisher?.readKey) || !publisher.revision) publisher = null;
 
   function status(message, state) {
@@ -23,103 +25,166 @@
     byID("syncLogin").hidden = !!publisher;
     stop.hidden = !publisher;
     stop.disabled = busy || stale;
-    byID("syncPair").hidden = !publisher || stale;
-    submit.disabled = busy || stale;
-    submit.textContent = busy ? "Publishing…" : conflict ? "Replace published plan" : publisher ? "Publish now" : "Publish";
-    code.value = dialog.open && publisher && !stale ? publisher.readKey : "";
+    const showPair = !!publisher && validKey(publisher.editKey) && !stale;
+    byID("syncPair").hidden = !showPair;
+    submit.disabled = takeRemote.disabled = busy || stale;
+    takeRemote.hidden = !conflict?.trip;
+    const merge = !!(publisher?.baseTrip && conflict?.trip);
+    takeRemote.textContent = merge ? "Keep published edits" : "Use published plan";
+    submit.textContent = busy ? "Syncing…" : conflict ? (merge ? "Keep browser edits" :
+      conflict.trip ? "Replace published plan" : "Restore published plan") : publisher ? "Sync now" : "Publish";
+    const edit = access.value === "edit";
+    code.value = dialog.open && showPair ? (edit ? publisher.editKey : publisher.readKey) : "";
+    byID("travelCodeLabel").textContent = edit ? "iPhone editing code" : "View-only code";
+    copy.textContent = edit ? "Copy editing code" : "Copy view-only code";
+    byID("travelCodeHelp").textContent = edit ?
+      "Paste in Traveling → Sync to enable editing. Anyone with this code can change the trip." :
+      "Anyone with this code can read the shared trip and its notes. Changing this menu does not revoke existing codes.";
   }
 
   function persist() {
     try {
       if (publisher) localStorage.setItem(storageKey, JSON.stringify(publisher));
       else localStorage.removeItem(storageKey);
-      return true;
     } catch {
-      status("Browser storage is unavailable. This connection may only last until the page closes.", "pending");
-      return false;
+      status("Browser storage is full or unavailable. Keep this page open and try again.", "pending");
     }
   }
 
   function schedule() {
     clearTimeout(timer);
-    if (publisher && dirty && !stale && !conflict && !busy) {
-      timer = setTimeout(() => publish(false), 900);
+    if (publisher && !stale && !conflict && !busy) timer = setTimeout(() => sync(), 900);
+  }
+
+  function review(result) {
+    conflict = result;
+    if (!result.trip) {
+      status("The shared plan is missing. Restore it only if this browser has the complete itinerary.", "pending");
+    } else if (!publisher?.baseTrip) {
+      status("A different plan is already published. Choose which entire plan to keep.", "pending");
+    } else {
+      const details = (result.conflicts || []).join(" • ");
+      status("Review overlapping edits. " + details +
+        ". Choose which edits to keep for those items. Other changes will be combined.", "pending");
     }
   }
 
-  async function fingerprint(trip) {
-    const data = new TextEncoder().encode(JSON.stringify(trip));
-    const hash = await crypto.subtle.digest("SHA-256", data);
-    return btoa(String.fromCharCode(...new Uint8Array(hash)));
-  }
-
-  async function publish(manual) {
-    if (busy || stale || (!manual && (!publisher || conflict || !dirty))) return;
-    if (conflict && !window.confirm("Replace the whole published itinerary with this browser’s version? Other browsers’ edits will be lost from the feed.")) return;
+  // Never send a browser change back as a phone edit. Pull-only checks use
+  // GET. Opening the old one-way browser connection upgrades it via a
+  // revision-checked, idempotent POST to receive the separate editing code.
+  async function sync(choice) {
+    if (busy || stale || (conflict && !choice) || (!publisher && !choice)) return;
     const token = publisher?.writeKey || secret.value.trim();
-    if (!token) return;
-    if (!window.isSecureContext) {
-      status("Use the HTTPS site to publish.", "pending");
-      return;
-    }
+    if (!token) { secret.focus(); return; }
+    if (!window.isSecureContext) return status("Use the HTTPS site to sync.", "pending");
+    const resolving = !!conflict;
+    if (resolving && !window.confirm((choice === "remote" ? takeRemote : submit).textContent +
+        (publisher?.baseTrip && conflict.trip ? " for the conflicting items?" : " for the whole trip?"))) return;
     busy = true;
     dirty = false;
     clearTimeout(timer);
     render();
-    status("Publishing itinerary…", "pending");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
-    let published = false;
     try {
-      const trip = buildTravelSnapshot();
-      const checksum = await fingerprint(trip);
+      const local = buildTravelSnapshot();
+      const base = publisher?.baseTrip;
+      const different = !base || canonicalTravelSnapshot(local) !== canonicalTravelSnapshot(base);
+      const posting = resolving || different || !!publisher?.attempted || !validKey(publisher?.editKey);
+      const previous = publisher?.attempted;
+      const request = {
+        signal: controller.signal, redirect: "error", cache: "no-store",
+        headers: {Authorization: "Bearer " + token}
+      };
+      if (posting) {
+        const update = {trip: local, baseTrip: base || null, baseRevision: publisher?.revision || null};
+        if (resolving) {
+          update.baseRevision = conflict.revision;
+          if (base && conflict.trip) update.preferLocal = choice !== "remote";
+          else {
+            update.baseTrip = null;
+            if (choice === "remote") update.trip = conflict.trip;
+          }
+        }
+        if (base && update.baseTrip) {
+          if (previous && canonicalTravelSnapshot(previous) !== canonicalTravelSnapshot(local)) {
+            update.previousTrip = previous;
+          }
+          // If the reply is lost and the user changes the draft again, the
+          // server needs to recognize our earlier attempt, including undos.
+          if (!previous && navigator.onLine) {
+            publisher.attempted = local;
+            publisher.pending = true;
+            persist();
+          }
+        }
+        request.method = "POST";
+        request.headers["Content-Type"] = "application/json";
+        request.body = JSON.stringify(update);
+        request.keepalive = document.hidden && new TextEncoder().encode(request.body).length < 65536;
+        status("Syncing itinerary…", "pending");
+      }
+      const response = await fetch("/api/traveling", request);
       if (stale) return;
-      const body = JSON.stringify({trip, baseRevision: conflict ? conflict.revision : (publisher?.revision ?? null)});
-      const response = await fetch("/api/traveling", {
-        method: "POST", signal: controller.signal, redirect: "error", cache: "no-store",
-        headers: {"Content-Type":"application/json", Authorization:"Bearer " + token},
-        body, keepalive: document.hidden && new TextEncoder().encode(body).length < 65536
-      });
-      if (stale) return;
-      if (response.status === 401) {
+      if (publisher && !previous && publisher.attempted && response.status >= 400 && response.status < 500) {
+        delete publisher.attempted;
+        persist();
+      }
+      if (response.status === 401 || response.status === 403) {
         publisher = conflict = null;
         persist();
         secret.value = "";
-        status("Key not accepted. Enter the Personal site sync key to reconnect.", "pending");
+        status("Key not accepted. Enter the website publishing key to reconnect.", "pending");
         return;
       }
-      if (response.status === 409) {
-        conflict = await response.json();
-        const reason = conflict.revision ? "Another plan was published " + new Date(conflict.updatedAt).toLocaleString()
-          : "The published plan is missing";
-        status(reason + ". Automatic updates paused. Only replace it if this browser has the complete plan.", "pending");
-        return;
-      }
+      if (response.status === 404 && !posting) return review({revision: null, trip: null});
       if (response.status === 413 || response.status === 400) {
         status(response.status === 413 ? "Plan too large. Shorten notes before trying again." :
-          "Plan could not be validated. The published plan is unchanged.", "pending");
+          "Plan could not be validated. Your edits remain here.", "pending");
         return;
       }
-      if (!response.ok) throw new Error();
+      if (!response.ok && response.status !== 409) throw new Error();
       const result = await response.json();
-      if (!validKey(result.readKey) || !validKey(result.writeKey) || !result.revision || !result.updatedAt) throw new Error();
       if (stale) return;
-      publisher = {writeKey: result.writeKey, readKey: result.readKey, revision: result.revision,
-        updatedAt: result.updatedAt, checksum, pending: dirty};
+      if (response.status === 409) return review(result);
+      if (result.trip?.id !== "italy-2027" || !result.revision || !result.updatedAt) throw new Error();
+      if (posting && ![result.writeKey, result.editKey, result.readKey].every(validKey)) throw new Error();
+
+      if (!posting && publisher.revision === result.revision && !publisher.pending && !dirty) {
+        // A check without a change must not invalidate another open tab.
+        status("Synced · Published " + new Date(result.updatedAt).toLocaleString(), "ready");
+        return;
+      }
+      const incoming = canonicalTravelSnapshot(result.trip) !== canonicalTravelSnapshot(local);
+      if (incoming) {
+        // A second edit during the request still belongs to the old revision.
+        // Retain that base and retry the merge instead of erasing the new edit.
+        if (dirty || travelHasDrafts()) {
+          status("An update is waiting. Finish editing to sync.", "pending");
+          return;
+        }
+        try { importTravelSnapshot(result.trip); }
+        catch {
+          status("Couldn’t apply the shared plan safely. Your local version is unchanged. Reload and try again.", "pending");
+          return;
+        }
+      }
+      const keys = posting ? result : publisher;
+      publisher = {writeKey: keys.writeKey, readKey: keys.readKey, editKey: keys.editKey,
+        revision: result.revision, updatedAt: result.updatedAt, baseTrip: result.trip, pending: dirty};
       secret.value = "";
       conflict = null;
-      published = true;
-      status(dirty ? "More edits waiting…" : "Published " + new Date(result.updatedAt).toLocaleString(), dirty ? "pending" : "ready");
+      status(dirty ? "More changes waiting…" : "Synced · Published " +
+        new Date(result.updatedAt).toLocaleString(), dirty ? "pending" : "ready");
       persist();
     } catch {
-      status("Couldn’t verify publication. Check your connection and try again.", "pending");
+      status("Couldn’t sync. Reconnect and keep this page open to retry.", "pending");
     } finally {
       clearTimeout(timeout);
       busy = false;
-      if (!published) dirty = true;
-      if (stale) status("This plan changed in another tab. Reload before publishing.", "pending");
+      if (stale) status("This plan changed in another tab. Reload before syncing.", "pending");
       render();
-      if (published && dirty) schedule();
+      if (dirty) schedule();
     }
   }
 
@@ -129,46 +194,57 @@
     if (publisher && !stale) {
       publisher.pending = true;
       persist();
-      if (!conflict) status("Edits waiting to publish…", "pending");
+      if (!conflict) status("Changes waiting to sync…", "pending");
     }
     schedule();
   });
   window.addEventListener("online", schedule);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) publish(false);
+    if (document.hidden && dirty) sync();
+    else if (!document.hidden) schedule();
   });
+  // A website left open receives phone edits, including after reconnecting.
+  setInterval(() => { if (!document.hidden && !dirty && navigator.onLine) sync(); }, 20000);
   window.addEventListener("storage", event => {
     if (event.key === null || event.key === stateKey || event.key.startsWith(stateKey + ".") ||
         event.key.startsWith(routePrefix + "mode.") || event.key.startsWith(routePrefix + "location.")) {
       stale = true;
       clearTimeout(timer);
-      status("This plan changed in another tab. Reload before publishing.", "pending");
+      status("This plan changed in another tab. Reload before syncing.", "pending");
       render();
     }
   });
   button.addEventListener("click", () => { dialog.showModal(); render(); });
   byID("closeSync").onclick = () => dialog.close();
+  function mask() {
+    code.type = "password";
+    copyResult.textContent = "";
+    byID("showTravelCode").textContent = "Show";
+  }
+  access.onchange = () => { mask(); render(); };
   dialog.addEventListener("close", () => {
     secret.value = code.value = "";
-    code.type = "password";
-    byID("showTravelCode").textContent = "Show";
+    mask();
   });
-  byID("travelSyncForm").onsubmit = event => { event.preventDefault(); publish(true); };
+  byID("travelSyncForm").onsubmit = event => { event.preventDefault(); sync("local"); };
+  takeRemote.onclick = () => sync("remote");
   byID("showTravelCode").onclick = event => {
     code.type = code.type === "password" ? "text" : "password";
     event.currentTarget.textContent = code.type === "password" ? "Show" : "Hide";
   };
-  byID("copyTravelCode").onclick = async () => {
+  copy.onclick = async () => {
+    if (!validKey(code.value)) return;
     try {
       await navigator.clipboard.writeText(code.value);
-      if (!conflict && !dirty) byID("travelSyncStatus").textContent = "Code copied. Paste it into Traveling → Sync.";
-    } catch { byID("travelSyncStatus").textContent = "Choose Show and copy the code manually."; }
+      copyResult.textContent = "Code copied. Paste it into Traveling → Sync.";
+    } catch { copyResult.textContent = "Choose Show and copy the code manually."; }
   };
   stop.onclick = () => {
-    if (!confirm("Stop publishing from this browser? Existing phones keep access to the last published plan.")) return;
+    if (!confirm("Stop syncing from this browser? Other devices keep access to the shared plan.")) return;
     clearTimeout(timer);
     publisher = conflict = null;
     dirty = false;
+    mask();
     status("Disconnected. Changes stay in this browser.", "");
     persist();
     render();
@@ -176,23 +252,8 @@
   button.hidden = false;
   render();
   if (!publisher) status("Off · Changes stay in this browser until you publish.", "");
-  else if (publisher.pending) {
-    dirty = true;
-    status("Edits waiting to publish…", "pending");
-    schedule();
-  } else {
-    status("Published " + new Date(publisher.updatedAt).toLocaleString(), "ready");
-    // A new website version may change the base itinerary without a browser edit.
-    const previous = publisher;
-    (async () => {
-      try {
-        const checksum = await fingerprint(buildTravelSnapshot());
-        if (previous === publisher && !stale && !busy && !dirty && checksum !== previous.checksum) {
-          document.dispatchEvent(new Event("travel:edited"));
-        }
-      } catch {
-        status("Couldn’t read this itinerary. Reload the page before publishing.", "pending");
-      }
-    })();
+  else {
+    status("Checking for changes…", "pending");
+    sync();
   }
 })();

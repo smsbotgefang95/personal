@@ -64,6 +64,7 @@ TRAVEL_ADMIN_KEY = os.environ.get("TRAVEL_ADMIN_KEY", ADMIN_KEY).strip()
 TRAVEL_PATH = "/api/traveling"
 TRAVEL_DATA_PATH = env_path("TRAVEL_DATA_PATH", "~/personal-data/traveling-italy-2027.json")
 TRAVEL_MAX_BYTES = 512 * 1024
+TRAVEL_POST_MAX_BYTES = 1600 * 1024  # Base, previous attempt, latest trip and v2 envelope.
 TRAVEL_LOCK = threading.Lock()
 GIT_SYNC = os.environ.get("VOCAB_GIT_SYNC", "1") != "0"
 LIFE_EVENTS_DATA_PATH = env_path("LIFE_EVENTS_DATA_PATH", "~/personal-data/life-events.json")
@@ -1589,13 +1590,14 @@ def write_learning_english_custom(payload):
 
 
 def travel_keys():
-    # The phone only receives the read token. Neither token grants site access.
+    # Keep the original read and publish credentials stable. The phone's edit
+    # credential cannot issue another credential or initialize the shared plan.
     def derive(role):
         label = f"personal/traveling/italy-2027/v1/{role}".encode()
         digest = hmac.digest(TRAVEL_ADMIN_KEY.encode(), label, "sha256")
         return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
-    return derive("read"), derive("write")
+    return derive("read"), derive("write"), derive("edit")
 
 
 def travel_json(raw):
@@ -1693,7 +1695,137 @@ def validate_travel_trip(trip):
     require(not any(key in text for key in (TRAVEL_ADMIN_KEY, *travel_keys())))
 
 
-def travel_snapshot(incoming=None):
+def travel_normalized(value):
+    # Swift's Codable omits optional nils. Browser JSON may use explicit null.
+    if isinstance(value, dict):
+        return {k: travel_normalized(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [travel_normalized(v) for v in value]
+    return value
+
+
+def merge_travel_plans(base, local, remote, prefer_local=True):
+    """Merge validated plans. Conflicts default to the preferred side only on explicit resolution."""
+    conflicts = []
+    if not prefer_local:
+        local, remote = remote, local
+
+    def conflict(label):
+        if label not in conflicts and len(conflicts) < 20:
+            conflicts.append(label)
+
+    def choose(old, left, right, label):
+        if left == old:
+            return right
+        if right != old and left != right:
+            conflict(label)
+        return left
+
+    names = {"lodgingNote": "Lodging note", "note": "Day note", "placeNote": "Place note",
+             "subheading": "Day heading", "visitNote": "Visit note"}
+
+    def fields(rows, label, excluded=()):
+        result = {}
+        for key in sorted(set().union(*rows).difference(excluded)):
+            value = choose(*(row.get(key) for row in rows), label + " · " + names.get(key, key))
+            if value is not None:
+                result[key] = value
+        return result
+
+    def collection(lists, key, label, merge_row, *, visits=False):
+        indexes = [{row[key]: row for row in rows} for rows in lists]
+        orders = [list(index) for index in indexes]
+        old, left, right = indexes
+        warning = ""
+        if visits and left.keys() != right.keys():
+            warning = ". Stops missing from the selected list will be discarded"
+        order = choose(*orders, label + " · Order or membership" + warning)
+        # One side can remove a row that the other edited. On resolution, the
+        # preferred side owns the conflicting membership, never a partial row.
+        for ident in old.keys() - (left.keys() & right.keys()):
+            survivor = left.get(ident) or right.get(ident)
+            if survivor and survivor != old[ident]:
+                conflict(label + " · Removed item was edited" + warning)
+                order = orders[1]
+
+        if visits:
+            # A leg belongs to the pair (A,B), with some data stored on each
+            # visit. Never move A's waypoints to a new destination after sorting.
+            legs = []
+            clocks = []
+            for index, ids in zip(indexes, orders):
+                legs.append({(a, b): (index[a]["after"] if a else [],
+                                     index[b]["before"] if b else [],
+                                     index[b].get("inboundMode") if b else None,
+                                     index[b].get("duration") if b else None)
+                             for a, b in zip([None] + ids, ids + [None])})
+                clocks.append({ident: (row.get("arrive"), row.get("depart"))
+                               for ident, row in index.items()})
+            for edge in legs[0].keys() - (legs[1].keys() & legs[2].keys()):
+                survivor = legs[1].get(edge) or legs[2].get(edge)
+                if survivor and survivor != legs[0][edge]:
+                    conflict(label + " · Route and order" + warning)
+                    order = orders[1]
+
+        result = []
+        for number, ident in enumerate(order, 1):
+            rows = [index.get(ident) for index in indexes]
+            if None in rows:
+                # Entirely new item, or a delete/edit conflict resolved above.
+                row = choose(*rows, label + " · Added or removed item") or rows[1] or rows[2]
+            else:
+                row = merge_row(rows, number)
+            result.append(dict(row))
+        if visits:
+            for i, (ident, row) in enumerate(zip(order, result)):
+                prefix = f"{label} · Stop {i + 1}"
+                pair = choose(*(clock.get(ident) for clock in clocks), prefix + " · Arrival/departure")
+                row["arrive"], row["depart"] = pair or clocks[1].get(ident) or clocks[2][ident]
+            for i, (a, b) in enumerate(zip([None] + order, order + [None])):
+                edge = (a, b)
+                values = [mapping.get(edge) for mapping in legs]
+                # Only inspect plans that actually contain this ordered pair.
+                if values[1] is not None and values[2] is not None:
+                    leg = choose(*values, f"{label} · Route {i}")
+                else:
+                    leg = values[1] or values[2]
+                after, before, mode, duration = leg
+                if a:
+                    result[i - 1]["after"] = after
+                if b:
+                    result[i].update(before=before, inboundMode=mode, duration=duration)
+        return result
+
+    def merge_stay(rows, number):
+        label = f"Stay {number}"
+        stay = fields(rows, label, {"checkIn", "checkOut", "notes", "checkoutNotes"})
+        dates = [(row["checkIn"], row["checkOut"]) for row in rows]
+        stay["checkIn"], stay["checkOut"] = choose(*dates, label + " · Dates")
+        for key in ("notes", "checkoutNotes"):
+            notes = fields([row.get(key, {}) for row in rows], label + " · " + key)
+            if notes:
+                stay[key] = notes
+        return stay
+
+    def merge_day(rows, number):
+        label = rows[0]["date"]
+        day = fields(rows, label, {"visits"})
+
+        def merge_visit(items, stop):
+            return fields(items, f"{label} · Stop {stop}",
+                          {"arrive", "depart", "inboundMode", "duration", "before", "after"})
+
+        day["visits"] = collection([row["visits"] for row in rows], "id", label, merge_visit, visits=True)
+        return day
+
+    plans = [travel_normalized(plan) for plan in (base, local, remote)]
+    trip = fields(plans, "Trip", {"stays", "days"})
+    trip["stays"] = collection([plan["stays"] for plan in plans], "id", "Stays", merge_stay)
+    trip["days"] = collection([plan["days"] for plan in plans], "date", "Days", merge_day)
+    return travel_normalized(trip), conflicts
+
+
+def travel_snapshot(incoming=None, *, editor=False):
     # The service runs one ThreadingHTTPServer with concurrent request handlers.
     # Keep the read, revision check and atomic replacement in one critical section.
     with TRAVEL_LOCK:
@@ -1715,16 +1847,66 @@ def travel_snapshot(incoming=None):
             return 200, current
 
         revision = current["revision"] if current else None
-        if current is None or current["trip"] != incoming["trip"]:
-            if incoming["baseRevision"] != revision:
-                return 409, {"revision": revision, "updatedAt": current["updatedAt"] if current else None}
+        stale = incoming["baseRevision"] != revision
+        v2 = "baseTrip" in incoming
+        resolving = "preferLocal" in incoming
+        trip = incoming["trip"]
+
+        def conflict(*reasons):
+            result = {"revision": revision, "updatedAt": current["updatedAt"] if current else None}
+            if v2:
+                result.update(trip=current["trip"] if current else None, conflicts=list(reasons))
+            return 409, result
+
+        if editor and not current:
+            return conflict("No published trip")
+        if v2 and (stale or resolving):
+            if current is None or incoming["baseTrip"] is None:
+                if not current or travel_normalized(current["trip"]) != travel_normalized(trip):
+                    return conflict("Trip changed")
+            else:
+                server_trip = current["trip"]
+                undo_conflicts = []
+                if "previousTrip" in incoming and travel_normalized(trip) != travel_normalized(server_trip):
+                    # A timed-out upload may already have landed. Undo that
+                    # attempt in memory before applying the latest draft. Keep
+                    # intervening changes unless the user explicitly reviewed
+                    # this revision and selected their own conflicting values.
+                    server_trip, undo_conflicts = merge_travel_plans(
+                        incoming["previousTrip"], incoming["baseTrip"], server_trip,
+                        prefer_local=not stale and incoming.get("preferLocal", False))
+                trip, conflicts = merge_travel_plans(incoming["baseTrip"], trip, server_trip,
+                                                      incoming.get("preferLocal", True))
+                conflicts = list(dict.fromkeys(undo_conflicts + conflicts))
+                if resolving and stale:
+                    # A later edit can introduce a new conflict. Show the new
+                    # list and require a fresh decision for that exact revision.
+                    return conflict("Trip changed during review", *conflicts)
+                if conflicts and not resolving:
+                    return conflict(*conflicts)
+                try:
+                    validate_travel_trip(trip)
+                except ValueError:
+                    return conflict("Combined plan needs review")
+
+        changed = not current or (travel_normalized(current["trip"]) != travel_normalized(trip)
+                                  if v2 else current["trip"] != trip)
+        if changed:
+            if not v2 and stale:
+                return conflict()
+            if v2 and len(json.dumps(trip, ensure_ascii=False, separators=(",", ":")).encode()) > TRAVEL_MAX_BYTES:
+                return 413, {"error": "payload_too_large"}
             current = {
-                "trip": incoming["trip"],
+                "trip": trip,
                 "revision": uuid.uuid4().hex,
                 "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             }
             atomic_write(TRAVEL_DATA_PATH, current)
-        read, write = travel_keys()
+        if editor:
+            return 200, current
+        read, write, edit = travel_keys()
+        if v2:
+            return 200, dict(current, writeKey=write, readKey=read, editKey=edit)
         return 200, {"revision": current["revision"], "updatedAt": current["updatedAt"],
                      "writeKey": write, "readKey": read}
 
@@ -1732,12 +1914,14 @@ def travel_snapshot(incoming=None):
 class Handler(BaseHTTPRequestHandler):
     server_version = "VocabularyAPI/1.0"
 
-    def send_json(self, status, payload, *, cors=True):
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    def send_json(self, status, payload, *, cors=True, travel_access=None):
+        body = json.dumps(payload, ensure_ascii=False, separators=None if cors else (",", ":")).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if travel_access:
+            self.send_header("X-Travel-Access", travel_access)
         if cors:
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
@@ -1753,11 +1937,13 @@ class Handler(BaseHTTPRequestHandler):
             return reply(400, {"error": "no_query_parameters"})
         if not TRAVEL_ADMIN_KEY:
             return reply(503, {"error": "sync_unavailable"})
-        read, write = travel_keys()
-        allowed = (write, read) if self.command == "GET" else (write, TRAVEL_ADMIN_KEY)
+        read, write, edit = travel_keys()
+        allowed = [(write, "publish"), (edit, "edit")]
+        allowed.append((read, "read") if self.command == "GET" else (TRAVEL_ADMIN_KEY, "publish"))
         headers = self.headers.get_all("Authorization", [])
-        if len(headers) != 1 or not any(hmac.compare_digest(headers[0].encode(), ("Bearer " + k).encode())
-                                        for k in allowed):
+        access = next((role for k, role in allowed if len(headers) == 1
+                       and hmac.compare_digest(headers[0].encode(), ("Bearer " + k).encode())), None)
+        if not access:
             return reply(401, {"error": "authorization_required"})
         incoming = None
         if self.command == "POST":
@@ -1768,25 +1954,52 @@ class Handler(BaseHTTPRequestHandler):
                 if not length.isdigit() or self.headers.get("Transfer-Encoding") is not None:
                     raise ValueError
                 length = int(length)
-                if length > TRAVEL_MAX_BYTES:
+                if length > TRAVEL_POST_MAX_BYTES:
                     return reply(413, {"error": "payload_too_large"})
                 body = self.rfile.read(length)
                 if len(body) != length:
                     raise ValueError
                 incoming = travel_json(body)
-                if not isinstance(incoming, dict) or incoming.keys() != {"trip", "baseRevision"}:
+                if not isinstance(incoming, dict):
+                    raise ValueError
+                v2 = "baseTrip" in incoming
+                if not v2 and length > TRAVEL_MAX_BYTES:
+                    return reply(413, {"error": "payload_too_large"})
+                expected = {"trip", "baseRevision"}
+                if v2:
+                    expected.add("baseTrip")
+                    if "previousTrip" in incoming:
+                        expected.add("previousTrip")
+                        if incoming["baseTrip"] is None or incoming["previousTrip"] is None:
+                            raise ValueError
+                    if "preferLocal" in incoming:
+                        expected.add("preferLocal")
+                        if type(incoming["preferLocal"]) is not bool or incoming["baseTrip"] is None:
+                            raise ValueError
+                if incoming.keys() != expected:
                     raise ValueError
                 base = incoming["baseRevision"]
                 if base is not None and (not isinstance(base, str) or not 0 < len(base) <= 128):
                     raise ValueError
-                validate_travel_trip(incoming["trip"])
+                if access == "edit" and (not v2 or base is None):
+                    return reply(403, {"error": "published_base_required"})
+                if v2 and incoming["baseTrip"] is not None and base is None:
+                    raise ValueError
+                for name in ("trip", "baseTrip", "previousTrip"):
+                    if name != "trip" and incoming.get(name) is None:
+                        continue
+                    item = incoming[name]
+                    validate_travel_trip(item)
+                    if v2 and len(json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode()) > TRAVEL_MAX_BYTES:
+                        return reply(413, {"error": "payload_too_large"})
             except (ValueError, RecursionError):
                 return reply(400, {"error": "invalid_snapshot"})
         try:
-            status, result = travel_snapshot(incoming)
+            status, result = travel_snapshot(incoming, editor=access == "edit")
         except (OSError, ValueError, TypeError, RecursionError):
             return reply(503, {"error": "sync_unavailable"})
-        reply(status, result)
+        self.send_json(status, result, cors=False,
+                       travel_access=access if status == 200 and self.command == "GET" else None)
 
     def do_OPTIONS(self):
         if self.path.split("?", 1)[0] == TRAVEL_PATH:

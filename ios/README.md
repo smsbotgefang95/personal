@@ -1,20 +1,24 @@
 # Traveling for iPhone
 
-Traveling 0.2 adds optional one-way updates from the Traveling website to the native iPhone app.
+Traveling 0.3 supports two-way editing of the Italy 2027 itinerary in the browser and on iPhone. Existing phone codes retain view-only access.
 
 The iPhone app is a SwiftUI project for iOS 17 and later. It runs independently of Safari. The schedule, bilingual descriptions, hotel addresses and saved day notes work without a server. Maps, external directions and ticket sites have their own connectivity requirements. There is no bundled street map.
 
 ## Connect once
 
 1. Install the new build over the existing app with the same signing team and bundle ID. Deleting the app can erase phone notes.
-2. On your computer, open [Traveling](https://personal.homehomehooray.com/traveling.html) in the browser profile that has your complete itinerary. Choose **iPhone sync**, enter the private Personal site sync key and choose **Publish**. This includes website notes, custom places, times, order, route choices and stays. Use a trusted computer. Keep the key out of messages.
-3. Choose **Copy code**. In the iPhone app, open **Sync**, paste the private iPhone code and tap **Connect and download**. Anyone with this code can read the published itinerary and its notes.
-4. Edit in the connected browser. Changes publish automatically. The browser also checks for changes to the website’s built-in plan when you reload it. When offline, reopen the same browser online to send saved edits. Check **iPhone sync** for publication errors.
-5. Open the app to check for updates, pull down on the itinerary or tap **Sync → Refresh now**. The phone keeps the last verified copy offline. Notes written on the phone stay separate. Itinerary updates do not require a new app build. Development signing still expires on its own schedule.
+2. On the Mac, open [Traveling](https://personal.homehomehooray.com/traveling.html) in the browser profile that has your complete plan and reload. Open **iPhone sync**. A connected browser upgrades automatically. For a new connection enter the private site publishing key and choose **Publish**. Keep all codes out of messages.
+3. Choose **Edit and view → Copy editing code**. In the app open **Sync**, paste the code and choose **Update access** or **Connect and download**. The app should show **Two-way sync**. To share a read-only copy, choose **View only** in the website menu instead. Changing the menu does not revoke any codes.
+4. In **Itinerary → Edit day**, change the shared day note or heading. Tap a stop to edit local times or a shared sight note. **Reorder** moves stops. **Add place** creates a custom stop with bilingual names and optional coordinates. Edit or remove custom stops from either device. Choose **Save day** to save locally and send the changes.
+5. Edit the website as usual. Its saved changes are sent automatically. Use **Sync now** in the browser or **Refresh now** on the phone for an immediate check. The phone also checks on foreground entry, about every 30 seconds while active and about every 10 seconds with edits waiting. A visible browser checks about every 20 seconds and on reconnection. Open the app and the original publishing browser after offline use. Sync pauses while the app is closed or in the background.
 
-If another browser published a different plan, automatic publishing pauses. Compare the plans before choosing **Replace published plan**. This replaces the entire server copy. There is no automatic merge. If another tab edited the same browser’s plan, reload the tab before continuing.
+### Shared and private data
 
-**Disconnect** on the phone removes the downloaded copy and code, keeping your day notes and the bundled schedule. On the website it stops publication from that browser. Neither action revokes other devices or deletes the server copy.
+Shared day notes and sight notes appear on all connected devices. **Private note on this phone** keeps the original device-only day notes separate, including existing notes. No automatic upload of private notes occurs. Website notes and edit credentials are stored in the connected browser profile. Use a trusted computer.
+
+The server combines changes that do not overlap. If both sides edited the same note, visit times or stop list, review the items in **Sync** or **iPhone sync** before choosing which edits to keep. A stop missing from the selected list may be removed. If there is no common saved version, the website asks which whole plan to keep. Reload any browser tab that has fallen behind. Complete unsaved form edits before applying another device’s changes.
+
+**Disconnect** on the phone removes the downloaded copy and code, including unsent edits after confirmation. Private notes and the included itinerary remain. On the website it stops syncing from this browser. Other devices and the server copy remain connected. Itinerary changes do not require reinstalling the app. Development signing expires separately.
 
 ## How the pieces fit
 
@@ -36,16 +40,16 @@ traveling.html + sight details
                                                         │
                                               Tap to open Apple or Google Maps
 
-Publishing browser → POST /api/traveling → private server copy
-                                                       │
-                        iPhone Sync → authenticated GET → validate → offline copy
+Publishing browser ⇄ /api/traveling ⇄ iPhone Sync ⇄ protected offline copy
+                            │
+                   Private server copy
 ```
 
 | Responsibility | Implementation |
 | --- | --- |
 | Load the plan | [TripStore.swift](Traveling/TripStore.swift) decodes the bundled resource. Invalid dates, duplicate identifiers, unsafe ticket URL schemes and broken stay references fail the load. The app displays an error instead of silently losing stops. |
-| Publish edits | [traveling-snapshot.js](../assets/traveling-snapshot.js) assembles the open itinerary. [traveling-sync.js](../assets/traveling-sync.js) compares revisions and saves scoped credentials in the publishing browser. |
-| Download updates | [TripSync.swift](Traveling/TripSync.swift) stores the phone code in Keychain. It checks the HTTPS feed on foreground entry and on demand. A validated revision replaces the previous file atomically. |
+| Publish edits | [traveling-snapshot.js](../assets/traveling-snapshot.js) assembles the open itinerary. [traveling-sync.js](../assets/traveling-sync.js) compares revisions and saves scoped credentials in the publishing browser. [traveling-import.js](../assets/traveling-import.js) stages incoming edits and checks that they reproduce the shared itinerary before it replaces the local plan. |
+| Sync updates | [TripSync.swift](Traveling/TripSync.swift) stores the phone code in Keychain. The app stores the last acknowledged plan, the current draft and any unconfirmed upload together in one protected file. [ItineraryEditor.swift](Traveling/ItineraryEditor.swift) works on a separate draft until Save day. |
 | Interpret the schedule | [Trip.swift](Traveling/Trip.swift) holds Foundation types and calendar, stay, map and directions logic. There is no SwiftUI or networking dependency in this layer. |
 | Coordinate screens | [TravelingApp.swift](Traveling/TravelingApp.swift) chooses the device’s local travel day on launch, falling back to day one outside the trip. The date menu and arrows change both Itinerary and Map. |
 | Read and annotate | [ItineraryView.swift](Traveling/ItineraryView.swift) shows the timeline, visit details, external ticket links, hotel stays and the day note editor. |
@@ -58,12 +62,12 @@ Publishing browser → POST /api/traveling → private server copy
 * Days use Gregorian calendar dates. Each clock string belongs to the stop’s local time. Missing, approximate and TBD times remain distinct. A flight can arrive on the following date. Never subtract two local flight clocks to calculate elapsed time.
 * A stay includes its check-in night and excludes checkout. Two reservations at the same hotel have distinct identifiers. Official ticket links and entry targets do not prove a purchase.
 * A visit ID identifies a specific occurrence within this snapshot. The source uses positional keys. Regenerating after inserting or deleting a stop can change its ID. Durable edits must never depend on those keys.
-* Day notes are UTF-8 files in the app’s Application Support directory keyed by trip and calendar date. Writes use atomic replacement and complete file protection on iOS. A failed read disables saving. These notes stay separate from the bundle and can be lost on uninstall. They do not sync with the website.
+* Private day notes are UTF-8 files in the app’s Application Support directory keyed by trip and calendar date. Writes use atomic replacement and complete file protection on iOS. A failed read disables saving. These notes stay separate from the bundle and can be lost on uninstall. They do not sync with the website.
 * The app requests no GPS or background permission. A directions link passes the chosen destination to the selected provider. MapKit supplies the native map. The user manages offline areas in Apple Maps separately.
 
 ### Private service
 
-The existing Personal API serves `/api/traveling` through nginx. It stores the validated itinerary in `~/personal-data/traveling-italy-2027.json` outside the web root. The optional `TRAVEL_DATA_PATH` must also point outside the web root. Requests use bearer credentials and a 512 KiB upload limit. The static development server serves the interface only.
+The existing Personal API serves `/api/traveling` through nginx. It stores the validated itinerary in `~/personal-data/traveling-italy-2027.json` outside the web root. The optional `TRAVEL_DATA_PATH` must also point outside the web root. Read, edit and publishing codes have different permissions. Only the publishing browser can create the initial plan or obtain other codes. Each plan is limited to 512 KiB. A two-way request can contain the current draft, the last shared plan and an earlier upload with a lost response, with a 1600 KiB request limit. The static development server serves the interface only.
 
 Set `TRAVEL_ADMIN_KEY` in the service’s private `~/personal-data/vocabulary-api.env` for a dedicated publisher setup key. If unset it uses the existing `VOCAB_ADMIN_KEY`. An empty travel key disables the service. The browser stores only derived travel credentials. To revoke all travel codes, set a fresh, random `TRAVEL_ADMIN_KEY`, restart the Personal API, publish again and reconnect phones with the new code. A phone can replace a rejected code while keeping its saved itinerary.
 
@@ -73,11 +77,14 @@ From the repository root, run the following checks on a Mac with Node, Python 3 
 
 ```sh
 node scripts/test-travel-snapshot.js
+node scripts/test-travel-import.js
 python3 -B scripts/test-travel-sync.py
 bash ios/tools/check.sh
 ```
 
 These checks cover browser edits, a temporary loopback API, snapshot drift, the project and shared scheme, [offline storage](Tests/TripTests.swift) and [phone requests](Tests/TravelFeedTests.swift). With the iOS Simulator SDK the shell script also builds the app without signing and verifies the bundled JSON. With Command Line Tools alone it reports the skipped build and attempts a Mac Catalyst type-check when the compatible SDK is present.
+
+For an end-to-end check with Playwright and Chrome installed, run `node ios/Tests/BrowserSync.cjs` from the repository root. The local static server defaults to port 8016, configurable with `TRAVEL_TEST_PORT`. The test uses temporary credentials, an isolated browser and a loopback API. It compiles a Swift edit fixture.
 
 To refresh the bundled fallback for a new app release, regenerate the resource and review its diff and the expected test values before rebuilding.
 
@@ -97,4 +104,4 @@ The website deployment excludes the root `ios/` directory. A website deployment 
 3. On April 20, select the Florence hotel pin and verify the repeated visits are individually accessible. Check that an unmapped Tuscany pickup on April 21 has no directions action.
 4. Online, compare the destination in both map apps. Test Apple Maps again with a downloaded area and no connection. Confirm the schedule remains usable if map tiles do not load.
 5. Check large text, VoiceOver, light and dark appearances on a small iPhone. Test a failed note save before relying on notes in the field.
-6. Pair the phone. Change a visit time and a website day note in the publishing browser. Check both on the phone after reopening, then relaunch in airplane mode. Verify that the phone’s own note is unchanged.
+6. Pair with an editing code. Edit a time on the website, refresh on the phone, then add a custom stop on the phone in airplane mode. Relaunch offline to confirm it survived. Reconnect and verify the stop on the website. Check that the private note has never appeared there.

@@ -13,10 +13,13 @@ const areas = new Map(Array.from(areaPicker.options, option => [option.value, op
 let travelMap, pins, routes, leaders;
 let visits = [], sights = [];
 function refreshMapItinerary() {
-  visits = tripDays.flatMap((day, i) => itineraryStops(day).filter(({stop}) => !stop.transfer).flatMap(({stop}, j) => stop.point ? [{
-    day, stop, point:stop.point, region:stop.region, color:dayColors[i], number:j+1,
-    en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
-  }] : []));
+  visits = tripDays.flatMap((day, i) => itineraryStops(day).filter(({stop}) => !stop.transfer).flatMap(({stop}, j) => {
+    const point = stop.planKey ? stop.point : routePoint(stop);
+    return point ? [{
+      day, stop, point, region:stop.region, color:dayColors[i], number:j+1,
+      en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
+    }] : [];
+  }));
   sights = visits.filter(v => areas.has(v.region));
   if (travelMap) showMap(displayMode);
 }
@@ -36,6 +39,11 @@ function closePlaceCard(restoreFocus = false) {
   }
   cardMarker = null;
   noteKey = null;
+}
+function appendInboundLeg(row, day, stop) {
+  const entries = itineraryStops(day);
+  const index = entries.findIndex(entry => entry.stop === stop);
+  if (index > 0) row.append(itineraryLeg(entries[index - 1].stop, stop));
 }
 placeCard.querySelector(".place-card-close").addEventListener("click", () => closePlaceCard(true));
 document.addEventListener("keydown", event => {
@@ -89,8 +97,7 @@ function openPlaceCard(visit, marker) {
       note.textContent = detail;
       row.append(note);
     }
-    const index = day.timeline.indexOf(stop);
-    if (index > 0) row.append(itineraryLeg(day.timeline[index-1], stop));
+    appendInboundLeg(row, day, stop);
     times.append(row);
   }
   const tickets = document.getElementById("placeTickets");
@@ -179,8 +186,8 @@ function locateStop(day, stop) {
   if (selectedDay !== day.id || displayMode !== day.id) selectDay(day);
   const pin = visiblePins.find(pin => pin.visit.stop === stop) || transportPin(stop);
   if (!pin) return;
-  travelMap.setView(stop.point, Math.max(16,travelMap.getZoom()), {animate:false});
-  if (sightDetails[pin.visit.en]) openPlaceCard(pin.visit, pin.marker);
+  travelMap.setView(pin.visit.point, Math.max(16,travelMap.getZoom()), {animate:false});
+  if (stop.point && sightDetails[pin.visit.en]?.photo) openPlaceCard(pin.visit, pin.marker);
   else pin.marker.openPopup();
   revealMap();
 }
@@ -324,7 +331,7 @@ function addPin(visit, kind = "sight") {
   marker.getElement().setAttribute("aria-label",[hub ? "" : visit.day?.nav, number, title, type?.label].filter(Boolean).join(" · "));
   if (kind === "area") {
     marker.on("click", () => showMap(visit.region));
-  } else if (sightDetails[visit.en]) {
+  } else if (visit.stop?.point && sightDetails[visit.en]?.photo) {
     marker.on("click", () => openPlaceCard(visit, marker));
     marker.getElement().setAttribute("aria-controls", placeCard.id);
     marker.getElement().addEventListener("keydown", event => {
@@ -349,15 +356,14 @@ function addPin(visit, kind = "sight") {
         when.textContent = hub ? type.label : visit.day.date;
       }
       info.append(when);
-      const stationCalls = dailyTransport.get(visit.day?.id)?.get(visit.en)?.calls;
-      const calls = stationCalls || (visit.stop.time ? [visit.stop] : []);
+      const stationCalls = visit.stop.point && dailyTransport.get(visit.day?.id)?.get(visit.en)?.calls;
+      const calls = stationCalls || (Object.keys(plannedTime(visit.stop)).length ? [visit.stop] : []);
       for (const stop of hub ? [] : calls) {
         const clocks = document.createElement("small");
         const times = stopClocks(plannedTime(stop)).map(pair => pair.join(" ")).join(" · ");
         clocks.textContent = visit.stop.stay ? visit.day.nav + " · " + times : times;
         info.append(clocks);
-        const index = visit.day.timeline.indexOf(stop);
-        if (index > 0) info.append(itineraryLeg(visit.day.timeline[index-1], stop));
+        appendInboundLeg(info, visit.day, stop);
       }
       info.append(walkingLinks(visit.point, visit.en));
       return info;

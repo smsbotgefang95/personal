@@ -11,7 +11,7 @@ struct ItineraryView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(day.city).font(.title2.bold())
                     if let heading = day.subheading, !heading.isEmpty {
-                        Text(heading).font(.headline)
+                        Text(verbatim: heading).font(.headline)
                     }
                     Text(day.area).foregroundStyle(.secondary)
                     if let flight = day.flight {
@@ -38,19 +38,19 @@ struct ItineraryView: View {
                 Text("≈ means approximate. Entry targets are planned times.")
             }
             if let note = day.note, !note.isEmpty {
-                Section("Website note") { Text(note).textSelection(.enabled) }
+                Section("Shared day note") { Text(verbatim: note).textSelection(.enabled) }
             }
             Section("For this day") {
                 Text(day.tip).font(.subheadline)
                 Button(action: editNote) {
-                    Label("My day note", systemImage: "square.and.pencil")
+                    Label("Private note on this phone", systemImage: "lock")
                 }
             }
         }
     }
 }
 
-private struct VisitRow: View {
+struct VisitRow: View {
     let visit: Visit
 
     private var symbol: String {
@@ -98,7 +98,7 @@ struct VisitDetail: View {
                 if let note = visit.visitNote { Text(note) }
             }
             if let note = visit.placeNote, !note.isEmpty {
-                Section("Website note") { Text(note).textSelection(.enabled) }
+                Section("Shared place note") { Text(verbatim: note).textSelection(.enabled) }
             }
             Section("Local schedule") {
                 if let arrival = visit.arrive { LabeledContent("Arrive", value: arrival) }
@@ -158,7 +158,7 @@ struct StaysView: View {
     var body: some View {
         List {
             if let note = lodgingNote, !note.isEmpty {
-                Section("Website lodging note") { Text(note).textSelection(.enabled) }
+                Section("Shared lodging note") { Text(verbatim: note).textSelection(.enabled) }
             }
             ForEach(stays) { stay in
                 staySection(stay)
@@ -195,10 +195,10 @@ struct DayNoteEditor: View {
                 Section {
                     TextEditor(text: $draft)
                         .frame(minHeight: 180)
-                        .accessibilityLabel("Day note")
+                        .accessibilityLabel("Private day note")
                         .disabled(!loaded)
                 } footer: {
-                    Text("Saved on this device. Notes are separate from the website.")
+                    Text("Private to this phone. This note is never shared with the website.")
                 }
                 if let failure { Text(failure).foregroundStyle(.red) }
             }

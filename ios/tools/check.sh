@@ -10,13 +10,12 @@ build=$(mktemp -d "${TMPDIR:-/tmp}/traveling-check.XXXXXXXX")
 trap 'rm -rf "$build"' EXIT
 arch=$(uname -m)
 flags=(-swift-version 5 -module-cache-path "$build/modules")
-swiftc "${flags[@]}" -target "$arch-apple-macosx14.0" \
-    Traveling/Trip.swift Traveling/TripStore.swift Tests/TripTests.swift -o "$build/tests"
-"$build/tests" Traveling/Resources/italy-2027.json
-swiftc "${flags[@]}" -target "$arch-apple-macosx14.0" \
-    Traveling/Trip.swift Traveling/TripStore.swift Traveling/TripSync.swift \
-    Tests/TravelFeedTests.swift -o "$build/feed-tests"
-"$build/feed-tests" Traveling/Resources/italy-2027.json
+for suite in TripTests TravelEditingTests TravelFeedTests TwoWaySyncTests; do
+    swiftc "${flags[@]}" -target "$arch-apple-macosx14.0" \
+        Traveling/Trip.swift Traveling/TripStore.swift Traveling/TripSync.swift \
+        "Tests/$suite.swift" -o "$build/$suite"
+    "$build/$suite" Traveling/Resources/italy-2027.json
+done
 
 if xcrun --sdk iphonesimulator --show-sdk-path >/dev/null 2>&1; then
     xcodebuild -project Traveling.xcodeproj -scheme Traveling -configuration Debug \

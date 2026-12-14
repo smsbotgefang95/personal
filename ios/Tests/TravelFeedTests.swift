@@ -39,8 +39,8 @@ enum TravelFeedTests {
         config.protocolClasses = [FeedStub.self]
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
-        let data = try await TravelFeed.download(code: FeedStub.code(200), session: session)
-        let plan = try PublishedPlan.decode(data)
+        let plan = try await TravelFeed.download(code: FeedStub.code(200), session: session)
+        precondition(plan.canEdit == false, "A legacy read code must stay read-only")
         precondition(plan.trip.id == "italy-2027" && plan.trip.days.count == 12)
 
         for (code, message) in [(FeedStub.code(401), "iPhone code"), (FeedStub.code(403), "iPhone code"),

@@ -24,11 +24,20 @@ function savePreferences(entries) {
     catch { showToast("Travel change saved for this session"); }
   }
   refreshConnections(entries.map(([key]) => key));
+  if (entries.some(([key]) => key.startsWith("location."))) refreshMapItinerary();
   document.dispatchEvent(new Event("travel:edited"));
 }
 function locationKey(stop) {
   const stay = stop.routeStay || stop.stay;
   return "location." + (stay ? stay.city + "." + stay.labelEn : visitTimes.get(stop).key);
+}
+function routeModeKey(from, to) {
+  return "mode." + visitTimes.get(from).key + ">" + visitTimes.get(to).key;
+}
+function isPlannedLeg(from, to) {
+  const {day} = visitsByTimeKey.get(visitTimes.get(to).key);
+  const index = day.timeline.indexOf(to);
+  return index > 0 && day.timeline[index - 1] === from;
 }
 function validPoint(point) {
   return Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) &&
@@ -62,11 +71,13 @@ function isVeniceIsland(stop) {
     (point && point[0] > 45.423 && point[0] < 45.452 && point[1] > 12.318 && point[1] < 12.375);
 }
 function modeChoices(from, to) {
+  const planned = isPlannedLeg(from, to);
   const original = choiceFor(to);
   const plan = to.time?.mode;
   const flight = plan?.icons.includes("airport");
   const choices = new Map();
-  if (original === "plan") {
+  if (!planned && plan) choices.set("unplanned", pendingTransfer);
+  if (planned && original === "plan") {
     choices.set("plan", {...plan, icon:plan.icons[0], directions:to.indoor || plan === walk ? "walking" : "transit"});
     if (flight || to.indoor) return choices;
     if (plan === walk) choices.get("plan").label = "Planned walk";
@@ -77,7 +88,7 @@ function modeChoices(from, to) {
     choices.set("taxi", routeModes.taxi);
     choices.set("bike", routeModes.bike);
   }
-  if (original !== "plan") choices.set("transit", routeModes.transit);
+  if (!planned || original !== "plan") choices.set("transit", routeModes.transit);
   return choices;
 }
 function directionsUrl(a, b, mode) {
@@ -198,7 +209,7 @@ function locationEditor(from, to) {
     label.append(placeName(stop) + " · Latitude, longitude");
     const input = document.createElement("input");
     input.placeholder = "41.89094, 12.49190";
-    input.value = routePoint(stop)?.join(", ") || "";
+    input.defaultValue = routePoint(stop)?.join(", ") || "";
     label.append(input);
     fields.set(key, input);
     form.append(label);
@@ -239,13 +250,14 @@ class TravelConnection extends HTMLElement {
   refresh() {
     const {from, to} = this;
     const choices = modeChoices(from, to);
-    const key = "mode." + visitTimes.get(from).key + ">" + visitTimes.get(to).key;
+    const key = routeModeKey(from, to);
     this.modeKey = key;
     const savedMode = preference(key);
-    this.modeId = choices.has(savedMode) ? savedMode : choiceFor(to);
+    if (savedMode === "unplanned") choices.set("unplanned", pendingTransfer);
+    this.modeId = choices.has(savedMode) ? savedMode : choices.has("unplanned") ? "unplanned" : choiceFor(to);
     const mode = choices.get(this.modeId);
     const a = routePoint(from), b = routePoint(to);
-    this.flight = to.time?.mode?.icons.includes("airport");
+    this.flight = this.modeId === "plan" && to.time?.mode?.icons.includes("airport");
     this.query = a && b && mode.costing ? routeQuery(a, b, mode) : null;
     this.queryKey = this.query && [mode.costing, a.join(","), b.join(",")].join("|");
     this.result = this.queryKey && cachedRoute(this.queryKey);
@@ -272,7 +284,7 @@ class TravelConnection extends HTMLElement {
     this.accessNote = document.createElement("small");
     this.accessNote.className = "leg-times";
     this.replaceChildren(group, this.estimate);
-    if (a && b && !this.flight && !to.indoor) {
+    if (a && b && mode.directions && !this.flight && !to.indoor) {
       const link = document.createElement("a");
       link.textContent = "Directions";
       link.href = directionsUrl(a, b, mode.directions);
@@ -307,6 +319,7 @@ class TravelConnection extends HTMLElement {
       this.estimate.title = "Estimated travel time along the mapped route";
     } else if (this.failed) text = "Route unavailable";
     else if (this.query) text = "Calculating";
+    else if (this.modeId === "unplanned") text = "Choose transport";
     else if (this.modeId === "plan" && to.time.duration) text = "Plan " + to.time.duration.replace(/^≈/, "");
     else if (!routePoint(from) || !routePoint(to)) text = "Location needed";
     else text = "Check timetable";

@@ -270,7 +270,7 @@ server {
     }
 
     location = /api/traveling {
-        client_max_body_size 512k;
+        client_max_body_size 1600k;
         access_log off;
         proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
         proxy_http_version 1.1;
