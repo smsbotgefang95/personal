@@ -1,0 +1,10 @@
+{
+  "name": "Italy 2027",
+  "short_name": "Italy",
+  "start_url": "./traveling.html",
+  "scope": "./traveling.html",
+  "display": "standalone",
+  "theme_color": "#214976",
+  "background_color": "#ffffff",
+  "icons": [{"src":"assets/italy.svg","sizes":"any","type":"image/svg+xml"}]
+}

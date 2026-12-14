@@ -64,6 +64,7 @@ function openPlaceCard(visit, marker) {
   cardMarker = marker;
   const details = sightDetails[visit.en];
   const heading = document.getElementById("placeCardName");
+  document.getElementById("placeWalking").replaceChildren(walkingLinks(visit.point, visit.en));
   heading.replaceChildren(...nameBlock(visit).children);
   const photo = document.getElementById("placePhoto");
   photo.alt = visit.en + " · " + visit.zh;
@@ -357,6 +358,7 @@ function addPin(visit, kind = "sight") {
         const index = visit.day.timeline.indexOf(stop);
         if (index > 0) info.append(itineraryLeg(visit.day.timeline[index-1], stop));
       }
+      info.append(walkingLinks(visit.point, visit.en));
       return info;
     },{offset:[0,-12],autoPanPadding:[25,35]});
   }

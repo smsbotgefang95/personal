@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="manifest" href="traveling.webmanifest">
+<link rel="apple-touch-icon" href="assets/italy-touch.png">
+<meta name="apple-mobile-web-app-title" content="Italy">
 <title>Traveling · Italy 2027</title>
 <link rel="stylesheet" href="assets/site-nav.css?v=20260809-smart-shopping" />
 <script src="assets/site-nav.js?v=20261209-traveling" defer></script>
@@ -273,6 +276,11 @@
   @media(max-width:1150px) { .trip-layout { grid-template-columns:156px minmax(335px,1fr) minmax(340px,41vw); } .day-summary-actions { grid-column:2/4; justify-content:flex-start; } }
   @media(max-width:860px) { .trip-header { align-items:flex-start; flex-direction:column; padding:14px 16px; } .trip-layout { display:flex; flex-direction:column; height:auto; min-height:0; } .trip-sidebar { height:auto; border-right:0; border-bottom:1px solid var(--trip-line); padding:10px 14px; } .sidebar-tabs { display:flex; gap:6px; } .sidebar-tab { width:auto; white-space:nowrap; } .sidebar-section-label { margin:12px 4px 6px; } .date-nav { display:flex; overflow:auto; gap:4px; } .date-nav button { white-space:nowrap; } .map-column { position:relative; order:-1; height:auto; min-height:max(440px,68dvh); grid-template-rows:auto minmax(320px,1fr) auto; border-left:0; border-bottom:1px solid var(--trip-line); } .map-topbar,.map-legend { padding:7px 9px; } .map-legend button { padding:4px 7px; } .map-topbar select { font-size:.82rem; } .itinerary-column { height:auto; overflow:visible; padding:16px; } }
   @media(max-width:540px) { .trip-title-row { align-items:flex-start; flex-direction:column; gap:4px; } .trip-header-actions { width:100%; } .trip-header-actions button { flex:1; } .lodging-banner { align-items:flex-start; gap:9px; padding:12px; } .lodging-icon { width:36px; height:36px; flex-basis:36px; } .lodging-banner button:not(.dismiss) { display:none; } .day-summary { grid-template-columns:20px minmax(0,1fr); gap:8px; } .day-summary-actions { grid-column:2; justify-content:flex-start; } .day-heading { font-size:1.15rem; } .day-content { padding-left:28px; } .add-place-form { grid-template-columns:1fr; } .map-legend { font-size:.76rem; } }
+  .walking-links { display:flex; align-items:center; flex-wrap:wrap; gap:6px; grid-column:2/-1; margin:6px 0; }
+  .walking-links a { display:inline-flex; align-items:center; min-height:40px; padding:0 10px; background:#edf3fa; border-radius:10px; color:#214976; font:600 13px system-ui; text-decoration:none; }
+  .walking-links a:first-child { background:#214976; color:white; }
+  .walking-links a:hover { text-decoration:underline; }
+  #offlineNotice { padding:10px; background:#fff4cf; text-align:center; }
 </style>
 </head>
 <body>
@@ -328,6 +336,7 @@
     <button type="button" id="toggleListButton">List</button>
   </div>
 </header>
+<div id="offlineNotice" role="status" hidden>Offline · Map tiles need internet. For walking directions, use a downloaded area in Apple Maps.</div>
 <div class="trip-layout">
   <aside class="trip-sidebar" aria-label="Trip navigation">
     <div class="sidebar-tabs">
@@ -382,7 +391,7 @@
           </header>
           <p class="photo-credit">Photo <a id="placePhotoCredit" title="Original photo" target="_blank" rel="noopener noreferrer"></a> · <a id="placePhotoLicense" target="_blank" rel="noopener noreferrer"></a></p>
           <strong>Planned visit</strong>
-          <ul class="visit-times" id="placeVisits"></ul>
+          <div id="placeWalking"></div><ul class="visit-times" id="placeVisits"></ul>
           <a class="ticket-link" id="placeTickets" target="_blank" rel="noopener noreferrer" hidden></a>
           <label for="placeNote">My notes</label>
           <textarea id="placeNote" rows="2"></textarea>
@@ -896,6 +905,25 @@ function moveItineraryStop(day, key, direction) {
   window.dispatchEvent(new Event("itinerary:reordered"));
   showToast("Itinerary order saved on this device.");
 }
+function walkingLinks(point, name) {
+  const links = document.createElement("div");
+  links.className = "walking-links";
+  const destination = point.join(",");
+  for (const [provider, url] of [
+    ["Apple Maps", "https://maps.apple.com/?dirflg=w&daddr=" + destination],
+    ["Google Maps", "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + encodeURIComponent(destination)]
+  ]) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = provider;
+    link.title = "Walk to " + name + " with " + provider;
+    link.setAttribute("aria-label", link.title);
+    links.append(link);
+  }
+  return links;
+}
 function renderDays() {
   dateNav.replaceChildren(); dayList.replaceChildren();
   for (const [dayIndex, day] of tripDays.entries()) {
@@ -1038,6 +1066,7 @@ function renderDays() {
         tickets.setAttribute("aria-label", tickets.textContent + " — " + placeName);
         li.append(tickets);
       }
+      if (stop.point) li.append(walkingLinks(stop.point, placeName));
       const next = stops[index + 1]?.stop;
       if (next) li.append(itineraryLeg(stop, next));
       list.append(li);
@@ -1092,6 +1121,18 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261214-stays" defer></script>
+<script src="assets/traveling-map.js?v=20261214-walk-links" defer></script>
+<script>
+function updateOfflineNotice() {
+  document.getElementById("offlineNotice").hidden = navigator.onLine;
+}
+updateOfflineNotice();
+window.addEventListener("online", updateOfflineNotice);
+window.addEventListener("offline", updateOfflineNotice);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./traveling-sw.js", {scope:"./traveling.html"})
+    .catch(error => console.warn("Offline itinerary unavailable", error));
+}
+</script>
 </body>
 </html>
