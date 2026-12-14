@@ -1330,16 +1330,16 @@
       "week": 51
     },
     {
-      "content": "<div>How long表述时间或长度</div><div>How much?不可数</div><div>How many? 可数</div><div>How old?</div><div>How many times?</div><div><br></div><div>How many children do you have?</div><div>How old are you?</div><div>How old is Rosanna?</div><div>How old <SPAN class=\"note-color-red\">is</SPAN> your son?</div>",
+      "content": "<div>How long表述时间或长度</div><div>How much?不可数</div><div>How many? 可数</div><div>How old?</div><div>How many times?</div><div><br></div><div>How many children do you have?</div><div>How old are you?</div><div>How old is Rosanna?</div><div>How old <span class=\"note-color-red\">is</span> your son?</div><div>How old <SPAN class=\"note-color-red\">is </SPAN>(are) your children?</div>",
       "date": "2026-12-14",
       "id": "e3b5d959-f891-4746-a76b-f41f1df82be8",
       "title": "How打头的疑问句",
-      "updatedAt": "2026-12-14T20:54:21.808Z",
+      "updatedAt": "2026-12-14T20:54:59.717Z",
       "week": 51
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-14T20:54:21Z",
+  "updatedAt": "2026-12-14T20:54:59Z",
   "vocabulary": []
 }
