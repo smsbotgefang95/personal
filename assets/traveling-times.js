@@ -31,7 +31,10 @@ function registerVisitTimes(day, stops) {
     const base = stateKey + ".visit-time." + day.id + "." + group + "." + encodeURIComponent(name);
     const ordinal = (occurrences.get(base) || 0) + 1;
     occurrences.set(base, ordinal);
-    if (visitTimes.has(stop)) continue;
+    if (visitTimes.has(stop)) {
+      visitsByTimeKey.get(visitTimes.get(stop).key).day = day;
+      continue;
+    }
     const key = base + "." + ordinal;
     visitTimes.set(stop, {key, overrides:readVisitOverrides(key)});
     visitsByTimeKey.set(key, {day, stop});

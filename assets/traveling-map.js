@@ -255,7 +255,7 @@ const hotelOptions = [{
   status: "Hotel option · 备选住宿"
 }];
 function hotelsOnMap(day) {
-  const scheduled = stays.filter(stay => day ? stay.events[day.id] : stay.city === displayMode);
+  const scheduled = stays.filter(stay => day ? stayEventForDate(stay, day.isoDate) : stay.city === displayMode);
   const options = hotelOptions.filter(option => day
     ? scheduled.some(stay => stay.city === option.city)
     : displayMode === "italy" || displayMode === option.city);
@@ -271,7 +271,7 @@ function renderDayHotels(day) {
     if (stay.point) {
       item.type = "button";
       item.title = "Locate hotel";
-      item.append(stay.labelEn + " · " + stay.labelZh + " · " + (stay.status || stay.events[day.id][0]));
+      item.append(stay.labelEn + " · " + stay.labelZh + " · " + (stay.status || stayEventForDate(stay, day.isoDate)[0]));
       item.addEventListener("click", () => {
         const pin = visiblePins.find(pin => pin.visit.stop?.stay === stay);
         if (!pin) return;
@@ -342,9 +342,7 @@ function addPin(visit, kind = "sight") {
         const address = document.createElement("small");
         address.textContent = stay.address;
         info.append(address);
-        const returnStay = visit.day?.id === "apr22" || visit.day?.id === "apr23";
-        when.textContent = stay.returnDates && returnStay ? stay.returnDates : stay.dates || stay.status;
-        if (!visit.day && stay.returnDates) when.textContent += " · " + stay.returnDates;
+        when.textContent = stay.status || formatStayDates(stay);
       } else {
         when.textContent = hub ? type.label : visit.day.date;
       }
