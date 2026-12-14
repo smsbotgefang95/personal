@@ -1320,10 +1320,18 @@
       "title": "练习句子",
       "updatedAt": "2026-12-14T20:37:58.816Z",
       "week": 51
+    },
+    {
+      "content": "1英里长<div>1 mile long</div><div><br></div><div>1米高</div><div>1 meter tall</div><div><br></div><div>79岁</div><div>79 years old</div>",
+      "date": "2026-12-14",
+      "id": "5641154b-b289-4c84-9d77-4ac64210d3b6",
+      "title": "Class notes",
+      "updatedAt": "2026-12-14T20:43:23.601Z",
+      "week": 51
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-14T20:37:58Z",
+  "updatedAt": "2026-12-14T20:43:23Z",
   "vocabulary": []
 }
