@@ -1,0 +1,1917 @@
+{
+  "schemaVersion": 1,
+  "id": "italy-2027",
+  "title": "Italy 2027",
+  "stays": [
+    {
+      "id": "rome-2027-04-13",
+      "name": "Michelangelo Suite Roma Termini",
+      "heading": "Rome · 罗马 · Confirmed · 已预订",
+      "address": "7 Via Volturno, Central Station, 00185 Rome, Italy",
+      "checkIn": "2027-04-13",
+      "checkOut": "2027-04-16",
+      "coordinate": {
+        "latitude": 41.90494629,
+        "longitude": 12.4989484
+      },
+      "notes": {
+        "2027-04-14": "Rome · 罗马",
+        "2027-04-15": "Rome · 罗马"
+      },
+      "checkoutNotes": {
+        "2027-04-16": "After Pompeii · 庞贝一日游后"
+      }
+    },
+    {
+      "id": "rome-2027-04-16",
+      "name": "MaPi Suites",
+      "heading": "Rome · 罗马 · Confirmed · 已预订",
+      "address": "Via Volturno, Central Station, 00185 Rome, Italy",
+      "checkIn": "2027-04-16",
+      "checkOut": "2027-04-17",
+      "coordinate": {
+        "latitude": 41.9048,
+        "longitude": 12.49929
+      },
+      "checkoutNotes": {
+        "2027-04-17": "Before the train to Venice · 乘高铁去威尼斯前"
+      }
+    },
+    {
+      "id": "venice-2027-04-17",
+      "name": "Abbazia De Luxe",
+      "heading": "Venice · 威尼斯 · Confirmed · 已预订",
+      "address": "Calle Priuli dei Cavalletti 61, Cannaregio, 30121 Venezia",
+      "checkIn": "2027-04-17",
+      "checkOut": "2027-04-19",
+      "coordinate": {
+        "latitude": 45.44125,
+        "longitude": 12.32235
+      },
+      "notes": {
+        "2027-04-18": "Venice · 威尼斯"
+      },
+      "checkoutNotes": {
+        "2027-04-19": "Train to Florence · 乘火车前往佛罗伦萨"
+      }
+    },
+    {
+      "id": "florence-2027-04-19",
+      "name": "La Dimora del Mercante - Residenza d'Epoca",
+      "heading": "Florence · 佛罗伦萨 · Confirmed · 已预订",
+      "address": "Piazza della Repubblica · 共和广场",
+      "checkIn": "2027-04-19",
+      "checkOut": "2027-04-22",
+      "coordinate": {
+        "latitude": 43.77136,
+        "longitude": 11.25425
+      },
+      "notes": {
+        "2027-04-20": "Florence · 佛罗伦萨",
+        "2027-04-21": "Return from Tuscany · 托斯卡纳"
+      },
+      "checkoutNotes": {
+        "2027-04-22": "Before the train to Rome · 乘高铁去罗马前"
+      }
+    },
+    {
+      "id": "rome-2027-04-22",
+      "name": "Michelangelo Suite Roma Termini",
+      "heading": "Rome · 罗马 · Confirmed · 已预订",
+      "address": "7 Via Volturno, Central Station, 00185 Rome, Italy",
+      "checkIn": "2027-04-22",
+      "checkOut": "2027-04-23",
+      "coordinate": {
+        "latitude": 41.90494629,
+        "longitude": 12.4989484
+      },
+      "checkoutNotes": {
+        "2027-04-23": "Leave for FCO · 前往罗马机场"
+      }
+    }
+  ],
+  "days": [
+    {
+      "date": "2027-04-12",
+      "city": "In flight",
+      "area": "Washington → Lisbon · 华盛顿 → 里斯本",
+      "tip": "Arrive at IAD around 19:00 for check-in and baggage drop. · 建议约19:00抵达IAD办理值机和托运。",
+      "flight": "IAD → LIS → FCO · TP234 + TP834 · 12h 40m",
+      "lodgingNote": "Overnight flight",
+      "visits": [
+        {
+          "id": "apr12:plan:0",
+          "en": "Depart Washington Dulles (IAD) · TP234",
+          "zh": "华盛顿杜勒斯机场起飞，搭乘 TP234",
+          "labelEn": "Washington Dulles (IAD)",
+          "labelZh": "华盛顿杜勒斯机场",
+          "kind": "airport",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 38.9531,
+            "longitude": -77.4565
+          },
+          "arrive": "≈19:00",
+          "depart": "22:05",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr12:plan:1",
+          "en": "Lisbon Airport (LIS) · Apr 13",
+          "zh": "里斯本机场（4月13日抵达）",
+          "labelEn": "Lisbon Airport (LIS)",
+          "labelZh": "里斯本机场",
+          "kind": "airport",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 38.7742,
+            "longitude": -9.1342
+          },
+          "arrive": "TBD",
+          "depart": null,
+          "inboundMode": "TP234 · Overnight",
+          "duration": "≈7h 10m",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-13",
+      "city": "Rome · 罗马",
+      "area": "Arrival day · 抵达日",
+      "tip": "Keep the first evening light to adjust to the time change. · 第一天晚上轻松安排，适应时差。",
+      "flight": "IAD → LIS → FCO · TP234 + TP834 · 12h 40m",
+      "visits": [
+        {
+          "id": "apr13:plan:0",
+          "en": "Lisbon (LIS) · Schengen entry & connection",
+          "zh": "里斯本机场转机并办理申根入境边检",
+          "labelEn": "Lisbon Airport (LIS)",
+          "labelZh": "里斯本机场",
+          "kind": "airport",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 38.7742,
+            "longitude": -9.1342
+          },
+          "arrive": "TBD",
+          "depart": "TBD",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr13:plan:1",
+          "en": "Rome Fiumicino (FCO) · Bags & train",
+          "zh": "罗马菲乌米奇诺机场取行李，前往火车站",
+          "labelEn": "Fiumicino Airport (FCO)",
+          "labelZh": "罗马菲乌米奇诺机场",
+          "kind": "airport",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.8003,
+            "longitude": 12.2389
+          },
+          "arrive": "16:45",
+          "depart": "≈18:00",
+          "inboundMode": "TP834 · Flight",
+          "duration": "≈3h",
+          "before": [],
+          "after": [
+            {
+              "en": "Fiumicino Aeroporto station",
+              "zh": "菲乌米奇诺机场火车站",
+              "coordinate": {
+                "latitude": 41.79417,
+                "longitude": 12.25111
+              }
+            }
+          ]
+        },
+        {
+          "id": "apr13:plan:2",
+          "en": "Roma Termini",
+          "zh": "罗马特米尼站",
+          "labelEn": "Roma Termini",
+          "labelZh": "罗马特米尼站",
+          "kind": "rail",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.901195,
+            "longitude": 12.5016713
+          },
+          "arrive": "≈18:32",
+          "depart": "≈18:40",
+          "inboundMode": "Leonardo Express",
+          "duration": "≈32 min",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr13:plan:3",
+          "en": "Michelangelo Suite Roma Termini · Dinner nearby",
+          "zh": "Michelangelo Suite Roma Termini 附近晚餐",
+          "labelEn": "Michelangelo Suite Roma Termini",
+          "labelZh": "米开朗基罗套房罗马特米尼",
+          "kind": "hotel",
+          "transfer": false,
+          "indoor": false,
+          "stayID": "rome-2027-04-13",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": "≈18:55",
+          "depart": "≈20:20",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr13:plan:4",
+          "en": "Trevi Fountain · Optional",
+          "zh": "特雷维喷泉夜景（可选）",
+          "labelEn": "Trevi Fountain",
+          "labelZh": "特雷维喷泉",
+          "visitNote": "Optional evening walk · 可选夜游",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.90087,
+            "longitude": 12.48336
+          },
+          "arrive": "≈20:40",
+          "depart": "≈21:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://fontanaditrevi.vivaticket.it/",
+          "ticketLabel": "Official basin access tickets"
+        },
+        {
+          "id": "apr13:plan:5",
+          "en": "Michelangelo Suite Roma Termini",
+          "zh": "米开朗基罗套房罗马特米尼",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-13",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": "≈21:20",
+          "depart": null,
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-14",
+      "city": "Ancient Rome · 罗马古迹区",
+      "area": "Colosseum → Capitoline Hill · 斗兽场 → 卡比托利欧山",
+      "tip": "The archaeological area is large and exposed. Wear walking shoes and skip other major museums today. · 遗址范围大且多暴晒，穿舒适运动鞋；当天不再加大型博物馆。",
+      "visits": [
+        {
+          "id": "apr14:plan:0",
+          "en": "Michelangelo Suite Roma Termini",
+          "zh": "米开朗基罗套房罗马特米尼",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-13",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": null,
+          "depart": "≈07:45",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr14:plan:1",
+          "en": "Colosseum · Aim for 08:30 entry",
+          "zh": "斗兽场（计划 08:30 入场）",
+          "labelEn": "Colosseum",
+          "labelZh": "斗兽场",
+          "entry": "08:30",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.8909421,
+            "longitude": 12.491903
+          },
+          "arrive": "≈08:10",
+          "depart": "≈10:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://ticketing.colosseo.it/en/"
+        },
+        {
+          "id": "apr14:plan:2",
+          "en": "Palatine Hill",
+          "zh": "帕拉蒂尼山",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.8896,
+            "longitude": 12.4881
+          },
+          "arrive": "≈10:15",
+          "depart": "≈11:15",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://ticketing.colosseo.it/en/",
+          "ticketLabel": "Official park tickets"
+        },
+        {
+          "id": "apr14:plan:3",
+          "en": "Roman Forum",
+          "zh": "古罗马广场",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.8924,
+            "longitude": 12.4845
+          },
+          "arrive": "≈11:30",
+          "depart": "≈12:45",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://ticketing.colosseo.it/en/",
+          "ticketLabel": "Official park tickets"
+        },
+        {
+          "id": "apr14:plan:4",
+          "en": "Lunch near Capitoline Hill",
+          "zh": "在卡比托利欧山附近午餐",
+          "kind": "break",
+          "transfer": true,
+          "indoor": false,
+          "arrive": "≈13:10",
+          "depart": "≈14:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr14:plan:5",
+          "en": "Capitoline Museums",
+          "zh": "卡比托利欧博物馆",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.8932,
+            "longitude": 12.4826
+          },
+          "arrive": "≈14:10",
+          "depart": "≈16:45",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://www.museicapitolini.org/en/infopage/biglietti"
+        },
+        {
+          "id": "apr14:plan:6",
+          "en": "Piazza Venezia",
+          "zh": "威尼斯广场",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.8957,
+            "longitude": 12.4828
+          },
+          "arrive": "≈16:55",
+          "depart": "≈17:40",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr14:plan:7",
+          "en": "Michelangelo Suite Roma Termini",
+          "zh": "米开朗基罗套房罗马特米尼",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-13",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": "≈18:05",
+          "depart": null,
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-15",
+      "city": "Vatican & Trastevere · 梵蒂冈与特拉斯提弗列",
+      "area": "Vatican → Sant’Angelo → dinner · 梵蒂冈 → 圣天使堡 → 晚餐",
+      "tip": "If the Vatican visit runs late, keep the bridge and castle exterior, then head to dinner. Cover shoulders and knees at St Peter’s. · 若梵蒂冈结束较晚，可只看桥和城堡外观；进入教堂须遮肩过膝。",
+      "visits": [
+        {
+          "id": "apr15:plan:0",
+          "en": "Michelangelo Suite Roma Termini",
+          "zh": "米开朗基罗套房罗马特米尼",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-13",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": null,
+          "depart": "≈07:00",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr15:plan:1",
+          "en": "Vatican Museums · Aim for 08:00–08:30 entry",
+          "zh": "梵蒂冈博物馆（计划 08:00–08:30 入场）",
+          "labelEn": "Vatican Museums",
+          "labelZh": "梵蒂冈博物馆",
+          "entry": "08:00–08:30",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.9069066,
+            "longitude": 12.4529313
+          },
+          "arrive": "≈07:40",
+          "depart": "≈10:30",
+          "inboundMode": "Metro A + walk · Repubblica → Ottaviano",
+          "duration": "≈40 min",
+          "before": [
+            {
+              "en": "Repubblica",
+              "zh": "共和广场地铁站",
+              "coordinate": {
+                "latitude": 41.9025,
+                "longitude": 12.49556
+              }
+            },
+            {
+              "en": "Ottaviano",
+              "zh": "奥塔维亚诺地铁站",
+              "coordinate": {
+                "latitude": 41.90944,
+                "longitude": 12.45806
+              }
+            }
+          ],
+          "after": [],
+          "ticketURL": "https://www.museivaticani.va/content/museivaticani/en/organizza-visita/tariffe-e-biglietti.html"
+        },
+        {
+          "id": "apr15:plan:2",
+          "en": "Sistine Chapel",
+          "zh": "西斯廷礼拜堂",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": true,
+          "coordinate": {
+            "latitude": 41.9027,
+            "longitude": 12.4541
+          },
+          "arrive": "≈10:45",
+          "depart": "≈11:10",
+          "inboundMode": "Museum route",
+          "duration": "≈15 min",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://www.museivaticani.va/content/museivaticani/en/organizza-visita/tariffe-e-biglietti.html",
+          "ticketLabel": "Tickets for Vatican Museums · 梵蒂冈博物馆"
+        },
+        {
+          "id": "apr15:plan:3",
+          "en": "St Peter’s Basilica · Allow for security",
+          "zh": "圣彼得大教堂（预留安检时间）",
+          "labelEn": "St Peter’s Basilica",
+          "labelZh": "圣彼得大教堂",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": true,
+          "coordinate": {
+            "latitude": 41.9022,
+            "longitude": 12.4537
+          },
+          "arrive": "≈11:50",
+          "depart": "≈13:30",
+          "inboundMode": "Walk via public exit",
+          "duration": "≈40 min",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://www.basilicasanpietro.va/en/products",
+          "ticketLabel": "Optional basilica reservation"
+        },
+        {
+          "id": "apr15:plan:4",
+          "en": "Lunch in Borgo",
+          "zh": "博尔戈区午餐",
+          "kind": "break",
+          "transfer": true,
+          "indoor": false,
+          "arrive": "≈13:40",
+          "depart": "≈14:45",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr15:plan:5",
+          "en": "Ponte Sant’Angelo",
+          "zh": "圣天使桥",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.902,
+            "longitude": 12.4665
+          },
+          "arrive": "≈15:00",
+          "depart": "≈15:20",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr15:plan:6",
+          "en": "Castel Sant’Angelo (interior optional)",
+          "zh": "圣天使堡（内部参观可选）",
+          "labelEn": "Castel Sant’Angelo",
+          "labelZh": "圣天使堡",
+          "visitNote": "Optional interior visit · 内部参观可选",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.9031,
+            "longitude": 12.4663
+          },
+          "arrive": "≈15:25",
+          "depart": "≈17:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://direzionemuseiroma.cultura.gov.it/en/museo-nazionale-di-castel-santangelo/"
+        },
+        {
+          "id": "apr15:plan:7",
+          "en": "Trastevere",
+          "zh": "特拉斯提弗列晚餐",
+          "labelZh": "特拉斯提弗列",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.889378,
+            "longitude": 12.470182
+          },
+          "arrive": "≈17:35",
+          "depart": "≈20:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr15:plan:8",
+          "en": "Michelangelo Suite Roma Termini",
+          "zh": "米开朗基罗套房罗马特米尼",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-13",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": "≈20:25",
+          "depart": null,
+          "inboundMode": "Taxi",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-16",
+      "city": "Pompeii · 庞贝古城",
+      "area": "Rome ↔ Naples ↔ Pompeii · 罗马 ↔ 那不勒斯 ↔ 庞贝",
+      "tip": "This is a long day trip. Buy the dated park ticket in advance, start early, and bring sun protection. · 这是很长的一日游，提前买遗址门票、尽早出发并做好防晒。",
+      "visits": [
+        {
+          "id": "apr16:plan:0",
+          "en": "Michelangelo Suite Roma Termini",
+          "zh": "米开朗基罗套房罗马特米尼",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-13",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": null,
+          "depart": "≈06:15",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr16:plan:1",
+          "en": "Roma Termini",
+          "zh": "罗马特米尼站",
+          "labelEn": "Roma Termini",
+          "labelZh": "罗马特米尼站",
+          "kind": "rail",
+          "transfer": true,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.901195,
+            "longitude": 12.5016713
+          },
+          "arrive": "≈06:30",
+          "depart": "≈07:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr16:plan:2",
+          "en": "Napoli Centrale → Garibaldi",
+          "zh": "那不勒斯中央车站换乘至加里波第站",
+          "labelEn": "Napoli Centrale",
+          "labelZh": "那不勒斯中央车站",
+          "kind": "rail",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 40.85255,
+            "longitude": 14.272
+          },
+          "arrive": "≈08:10",
+          "depart": "≈08:45",
+          "inboundMode": "High-speed train",
+          "duration": "≈1h 10m",
+          "before": [],
+          "after": [
+            {
+              "en": "Napoli Garibaldi",
+              "zh": "那不勒斯加里波第私铁站",
+              "coordinate": {
+                "latitude": 40.8509,
+                "longitude": 14.2734
+              }
+            }
+          ]
+        },
+        {
+          "id": "apr16:plan:3",
+          "en": "Pompei Scavi – Villa dei Misteri",
+          "zh": "庞贝遗址站",
+          "labelEn": "Pompei Scavi – Villa dei Misteri",
+          "labelZh": "庞贝遗址站",
+          "kind": "rail",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 40.74879,
+            "longitude": 14.4809
+          },
+          "arrive": "≈09:25",
+          "depart": "≈09:30",
+          "inboundMode": "Circumvesuviana",
+          "duration": "≈40 min",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr16:plan:4",
+          "en": "Pompeii Archaeological Park",
+          "zh": "庞贝遗址预留至少4小时游览",
+          "labelZh": "庞贝古城",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 40.74982,
+            "longitude": 14.48673
+          },
+          "arrive": "≈09:40",
+          "depart": "≈14:15",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://pompeiisites.org/en/visiting-info/timetables-and-tickets/"
+        },
+        {
+          "id": "apr16:plan:5",
+          "en": "Pompei Scavi – Villa dei Misteri",
+          "zh": "庞贝遗址站",
+          "labelEn": "Pompei Scavi – Villa dei Misteri",
+          "labelZh": "庞贝遗址站",
+          "kind": "rail",
+          "transfer": true,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 40.74879,
+            "longitude": 14.4809
+          },
+          "arrive": "≈14:25",
+          "depart": "≈14:50",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr16:plan:6",
+          "en": "Napoli Garibaldi → Centrale",
+          "zh": "那不勒斯加里波第站换乘至中央车站",
+          "labelEn": "Napoli Garibaldi",
+          "labelZh": "那不勒斯加里波第私铁站",
+          "kind": "rail",
+          "transfer": true,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 40.8509,
+            "longitude": 14.2734
+          },
+          "arrive": "≈15:30",
+          "depart": "≈16:20",
+          "inboundMode": "Circumvesuviana",
+          "duration": "≈40 min",
+          "before": [],
+          "after": [
+            {
+              "en": "Napoli Centrale",
+              "zh": "那不勒斯中央车站",
+              "coordinate": {
+                "latitude": 40.85255,
+                "longitude": 14.272
+              }
+            }
+          ]
+        },
+        {
+          "id": "apr16:plan:7",
+          "en": "Roma Termini",
+          "zh": "罗马特米尼站",
+          "labelEn": "Roma Termini",
+          "labelZh": "罗马特米尼站",
+          "kind": "rail",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.901195,
+            "longitude": 12.5016713
+          },
+          "arrive": "≈17:30",
+          "depart": "≈17:40",
+          "inboundMode": "High-speed train",
+          "duration": "≈1h 10m",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr16:plan:8",
+          "en": "MaPi Suites · After Pompeii",
+          "zh": "庞贝一日游后前往 MaPi Suites",
+          "labelEn": "MaPi Suites",
+          "labelZh": "MaPi套房",
+          "kind": "hotel",
+          "transfer": false,
+          "indoor": false,
+          "stayID": "rome-2027-04-16",
+          "coordinate": {
+            "latitude": 41.9048,
+            "longitude": 12.49929
+          },
+          "arrive": "≈17:55",
+          "depart": null,
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-17",
+      "city": "Rome → Venice · 罗马 → 威尼斯",
+      "area": "Borghese Gallery → Roma Termini · 博尔盖塞美术馆 → 特米尼站",
+      "tip": "Travel light at the gallery; luggage stays at the hotel or a luggage-storage point. Check the ticket’s own instructions for exchange time. · 美术馆只带小包，行李留在酒店或寄存点；按实际票种说明确认换票时间。",
+      "visits": [
+        {
+          "id": "apr17:plan:0",
+          "en": "MaPi Suites · Leave bags",
+          "zh": "MaPi Suites 寄存行李",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-16",
+          "coordinate": {
+            "latitude": 41.9048,
+            "longitude": 12.49929
+          },
+          "arrive": null,
+          "depart": "≈08:00",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr17:plan:1",
+          "en": "Galleria Borghese · 09:00–11:00 visit",
+          "zh": "博尔盖塞美术馆（计划 09:00–11:00 参观）",
+          "labelEn": "Borghese Gallery",
+          "labelZh": "博尔盖塞美术馆",
+          "entry": "09:00",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.9141133,
+            "longitude": 12.4921053
+          },
+          "arrive": "≈08:30",
+          "depart": "≈11:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://galleriaborghese.cultura.gov.it/en/info/"
+        },
+        {
+          "id": "apr17:plan:2",
+          "en": "Pick up bags at MaPi Suites and have a quick lunch",
+          "zh": "回MaPi Suites取行李并吃简餐",
+          "labelEn": "MaPi Suites",
+          "labelZh": "MaPi套房",
+          "kind": "hotel",
+          "transfer": false,
+          "indoor": false,
+          "stayID": "rome-2027-04-16",
+          "coordinate": {
+            "latitude": 41.9048,
+            "longitude": 12.49929
+          },
+          "arrive": "≈11:30",
+          "depart": "≈12:35",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr17:plan:3",
+          "en": "Roma Termini · Train to Venice",
+          "zh": "罗马特米尼站，乘车前往威尼斯",
+          "labelEn": "Roma Termini",
+          "labelZh": "罗马特米尼站",
+          "kind": "rail",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.901195,
+            "longitude": 12.5016713
+          },
+          "arrive": "≈12:50",
+          "depart": "≈13:30",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr17:plan:4",
+          "en": "Venezia Santa Lucia",
+          "zh": "威尼斯圣露西亚站",
+          "labelEn": "Venezia Santa Lucia",
+          "labelZh": "威尼斯圣露西亚站",
+          "kind": "rail",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 45.4411,
+            "longitude": 12.321
+          },
+          "arrive": "≈17:30",
+          "depart": "≈17:50",
+          "inboundMode": "High-speed train",
+          "duration": "≈4h",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr17:plan:5",
+          "en": "Abbazia De Luxe",
+          "zh": "Abbazia De Luxe 酒店",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "venice-2027-04-17",
+          "coordinate": {
+            "latitude": 45.44125,
+            "longitude": 12.32235
+          },
+          "arrive": "≈18:00",
+          "depart": "≈18:50",
+          "inboundMode": "Walk",
+          "duration": "≈10m",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr17:plan:6",
+          "en": "Rialto Bridge (optional if energy allows)",
+          "zh": "体力允许可逛里亚托桥",
+          "labelEn": "Rialto Bridge",
+          "labelZh": "里亚托桥",
+          "visitNote": "Optional evening walk · 可选夜游",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 45.438,
+            "longitude": 12.33585
+          },
+          "arrive": "≈19:30",
+          "depart": "≈20:00",
+          "inboundMode": "Water bus / walk",
+          "duration": "≈40m",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr17:plan:7",
+          "en": "Abbazia De Luxe",
+          "zh": "Abbazia De Luxe 酒店",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "venice-2027-04-17",
+          "coordinate": {
+            "latitude": 45.44125,
+            "longitude": 12.32235
+          },
+          "arrive": "≈20:40",
+          "depart": null,
+          "inboundMode": "Water bus / walk",
+          "duration": "≈40m",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-18",
+      "city": "Venice · 威尼斯",
+      "area": "Dorsoduro → San Marco → Grand Canal · 多尔索杜罗 → 圣马可 → 大运河",
+      "tip": "Check the 2027 Sunday visitor hours before travel; register for the Venice access-fee exemption QR code if required. · 出发前核对2027年周日开放时段，并按规定登记住宿免进城费二维码。",
+      "visits": [
+        {
+          "id": "apr18:plan:0",
+          "en": "Abbazia De Luxe",
+          "zh": "Abbazia De Luxe 酒店",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "venice-2027-04-17",
+          "coordinate": {
+            "latitude": 45.44125,
+            "longitude": 12.32235
+          },
+          "arrive": null,
+          "depart": "≈08:05",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr18:plan:1",
+          "en": "Accademia Galleries",
+          "zh": "威尼斯学院美术馆",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 45.43139,
+            "longitude": 12.32833
+          },
+          "arrive": "≈09:00",
+          "depart": "≈10:25",
+          "inboundMode": "Water bus / walk",
+          "duration": "≈55m",
+          "before": [
+            {
+              "en": "Ferrovia water-bus stops",
+              "zh": "火车站前水上巴士码头区",
+              "coordinate": {
+                "latitude": 45.4406,
+                "longitude": 12.3217
+              }
+            }
+          ],
+          "after": [],
+          "ticketURL": "https://www.gallerieaccademia.it/en/visit/opening-hours-and-tickets/"
+        },
+        {
+          "id": "apr18:plan:2",
+          "en": "Doge’s Palace",
+          "zh": "总督宫",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 45.43373,
+            "longitude": 12.34019
+          },
+          "arrive": "≈10:50",
+          "depart": "≈13:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://muve.vivaticket.it/en/tour/palazzo-ducale/2478"
+        },
+        {
+          "id": "apr18:plan:3",
+          "en": "Lunch near St Mark’s Square",
+          "zh": "圣马可广场附近午餐",
+          "kind": "break",
+          "transfer": true,
+          "indoor": false,
+          "arrive": "≈13:05",
+          "depart": "≈14:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr18:plan:4",
+          "en": "St Mark’s Basilica",
+          "zh": "圣马可大教堂（周日下午参观）",
+          "labelZh": "圣马可大教堂",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 45.43451,
+            "longitude": 12.33971
+          },
+          "arrive": "≈14:05",
+          "depart": "≈15:15",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://tickets.basilicasanmarco.it/en/"
+        },
+        {
+          "id": "apr18:plan:5",
+          "en": "Walk along the Grand Canal",
+          "zh": "傍晚沿大运河自由漫步",
+          "labelEn": "Grand Canal",
+          "labelZh": "大运河",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 45.43203,
+            "longitude": 12.33566
+          },
+          "arrive": "≈15:45",
+          "depart": "≈17:30",
+          "inboundMode": "Walk via Accademia Bridge · 学院桥",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr18:plan:6",
+          "en": "Abbazia De Luxe",
+          "zh": "Abbazia De Luxe 酒店",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "venice-2027-04-17",
+          "coordinate": {
+            "latitude": 45.44125,
+            "longitude": 12.32235
+          },
+          "arrive": "≈18:25",
+          "depart": null,
+          "inboundMode": "Water bus / walk",
+          "duration": "≈55m",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-19",
+      "city": "Venice → Florence · 威尼斯 → 佛罗伦萨",
+      "area": "Duomo complex & historic center · 大教堂建筑群与老城",
+      "tip": "Check the hotel’s arrival instructions for the entrance on Piazza della Repubblica. · 请按酒店的入住指引确认共和广场的入口。",
+      "visits": [
+        {
+          "id": "apr19:plan:0",
+          "en": "Abbazia De Luxe",
+          "zh": "Abbazia De Luxe 酒店",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "venice-2027-04-17",
+          "coordinate": {
+            "latitude": 45.44125,
+            "longitude": 12.32235
+          },
+          "arrive": null,
+          "depart": "≈07:20",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr19:plan:1",
+          "en": "Venezia Santa Lucia",
+          "zh": "威尼斯圣露西亚站",
+          "labelEn": "Venezia Santa Lucia",
+          "labelZh": "威尼斯圣露西亚站",
+          "kind": "rail",
+          "transfer": true,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 45.4411,
+            "longitude": 12.321
+          },
+          "arrive": "≈07:30",
+          "depart": "≈08:00",
+          "inboundMode": "Walk",
+          "duration": "≈10m",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr19:plan:2",
+          "en": "Firenze Santa Maria Novella",
+          "zh": "佛罗伦萨新圣母玛利亚站",
+          "labelEn": "Firenze Santa Maria Novella",
+          "labelZh": "佛罗伦萨新圣母玛利亚站",
+          "kind": "rail",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.7765,
+            "longitude": 11.2479
+          },
+          "arrive": "≈10:15",
+          "depart": "≈10:25",
+          "inboundMode": "High-speed train",
+          "duration": "≈2h 15m",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr19:plan:3",
+          "en": "La Dimora del Mercante · Bags & lunch nearby",
+          "zh": "酒店寄存行李，在共和广场附近午餐",
+          "labelEn": "La Dimora del Mercante",
+          "labelZh": "商人府邸",
+          "kind": "hotel",
+          "transfer": false,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": "≈10:40",
+          "depart": "≈12:55",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr19:plan:4",
+          "en": "Brunelleschi’s Dome · Aim for 13:30 entry",
+          "zh": "圣母百花大教堂穹顶（计划 13:30 入场）",
+          "labelEn": "Brunelleschi’s Dome",
+          "labelZh": "圣母百花大教堂穹顶",
+          "entry": "13:30",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.77308,
+            "longitude": 11.25695
+          },
+          "arrive": "≈13:05",
+          "depart": "≈14:30",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://tickets.duomo.firenze.it/en/products/tickets/3006"
+        },
+        {
+          "id": "apr19:plan:5",
+          "en": "Florence Cathedral Museum",
+          "zh": "圣母百花大教堂博物馆",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.77334,
+            "longitude": 11.25807
+          },
+          "arrive": "≈14:35",
+          "depart": "≈16:45",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://tickets.duomo.firenze.it/en/products/tickets/3006"
+        },
+        {
+          "id": "apr19:plan:6",
+          "en": "Ponte Vecchio",
+          "zh": "老桥",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.76795,
+            "longitude": 11.25305
+          },
+          "arrive": "≈17:00",
+          "depart": "≈18:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr19:plan:7",
+          "en": "La Dimora del Mercante",
+          "zh": "商人府邸",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": "≈18:10",
+          "depart": null,
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-20",
+      "city": "Florence · 佛罗伦萨",
+      "area": "Uffizi → Medici → Accademia → sunset · 乌菲齐 → 美第奇 → 学院 → 日落",
+      "tip": "Book timed entries with gaps; take a short hotel break at midday. Bring a light layer for the hilltop. · 预约时段留出间隔，中午回酒店休息；山顶带薄外套。",
+      "visits": [
+        {
+          "id": "apr20:plan:0",
+          "en": "La Dimora del Mercante",
+          "zh": "商人府邸",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": null,
+          "depart": "≈07:50",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr20:plan:1",
+          "en": "Uffizi Gallery",
+          "zh": "上午参观乌菲齐美术馆",
+          "labelZh": "乌菲齐美术馆",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.7683,
+            "longitude": 11.2553
+          },
+          "arrive": "≈08:00",
+          "depart": "≈11:30",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://www.uffizi.it/en/tickets"
+        },
+        {
+          "id": "apr20:plan:2",
+          "en": "La Dimora del Mercante · Lunch & rest",
+          "zh": "回酒店附近午餐、休息",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": "≈11:40",
+          "depart": "≈13:05",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr20:plan:3",
+          "en": "Medici Chapels",
+          "zh": "中午参观美第奇礼拜堂",
+          "labelZh": "美第奇礼拜堂",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.77528,
+            "longitude": 11.25361
+          },
+          "arrive": "≈13:15",
+          "depart": "≈14:30",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://bargellomusei.it/en/tickets/cappelle-medicee/"
+        },
+        {
+          "id": "apr20:plan:4",
+          "en": "Accademia Gallery (David)",
+          "zh": "下午参观学院美术馆看《大卫》",
+          "labelEn": "Accademia Gallery",
+          "labelZh": "佛罗伦萨学院美术馆",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.7767,
+            "longitude": 11.2589
+          },
+          "arrive": "≈14:45",
+          "depart": "≈16:15",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://www.galleriaaccademiafirenze.it/en/tickets/"
+        },
+        {
+          "id": "apr20:plan:5",
+          "en": "La Dimora del Mercante",
+          "zh": "商人府邸",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": "≈16:30",
+          "depart": "≈19:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr20:plan:6",
+          "en": "Piazzale Michelangelo for sunset",
+          "zh": "约19:00出发去米开朗基罗广场看日落",
+          "labelEn": "Piazzale Michelangelo",
+          "labelZh": "米开朗基罗广场",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.76292,
+            "longitude": 11.26506
+          },
+          "arrive": "≈19:20",
+          "depart": "≈20:20",
+          "inboundMode": "Taxi",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr20:plan:7",
+          "en": "La Dimora del Mercante",
+          "zh": "商人府邸",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": "≈20:40",
+          "depart": null,
+          "inboundMode": "Taxi",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-21",
+      "city": "Tuscany · 托斯卡纳",
+      "area": "Siena & San Gimignano · 锡耶纳与圣吉米尼亚诺",
+      "tip": "Bring a wind-resistant layer for the Tuscan hills. · 托斯卡纳丘陵风较大，带一件防风外套。",
+      "visits": [
+        {
+          "id": "apr21:plan:0",
+          "en": "La Dimora del Mercante",
+          "zh": "商人府邸",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": null,
+          "depart": "TBD",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr21:plan:1",
+          "en": "Florence tour pickup · TBD",
+          "zh": "佛罗伦萨集合地点待定",
+          "labelEn": "Florence tour pickup · TBD",
+          "labelZh": "佛罗伦萨集合地点待定",
+          "kind": "bus",
+          "transfer": true,
+          "indoor": false,
+          "arrive": "≈07:45",
+          "depart": "≈08:00",
+          "inboundMode": "To tour pickup",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr21:plan:2",
+          "en": "Siena · Small-group tour from Florence",
+          "zh": "锡耶纳 · 从佛罗伦萨出发跟团游览",
+          "labelEn": "Siena",
+          "labelZh": "锡耶纳",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.31833,
+            "longitude": 11.33139
+          },
+          "arrive": "≈09:30",
+          "depart": "≈12:30",
+          "inboundMode": "Tour bus",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr21:plan:3",
+          "en": "San Gimignano",
+          "zh": "圣吉米尼亚诺",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.46736,
+            "longitude": 11.04385
+          },
+          "arrive": "≈13:30",
+          "depart": "≈16:30",
+          "inboundMode": "Tour bus",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr21:plan:4",
+          "en": "Return to Florence",
+          "zh": "傍晚返回佛罗伦萨市区",
+          "labelEn": "Florence tour drop-off · TBD",
+          "labelZh": "佛罗伦萨下车点待定",
+          "kind": "bus",
+          "transfer": false,
+          "indoor": false,
+          "arrive": "≈17:45",
+          "depart": "≈17:50",
+          "inboundMode": "Tour bus",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr21:plan:5",
+          "en": "La Dimora del Mercante",
+          "zh": "商人府邸",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": "TBD",
+          "depart": null,
+          "inboundMode": "From tour drop-off",
+          "before": [],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-22",
+      "city": "Florence → Rome · 佛罗伦萨 → 罗马",
+      "area": "Historic center → Testaccio → Ostiense · 老城 → Testaccio → Ostiense",
+      "tip": "If the train arrives late or luggage drop-off takes longer, skip one city-center stop to protect lunch and the museum visit. · 若火车晚到或寄存行李耽误，删掉一个市中心停留点，保住市场午餐和博物馆。",
+      "visits": [
+        {
+          "id": "apr22:plan:0",
+          "en": "La Dimora del Mercante",
+          "zh": "商人府邸",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "florence-2027-04-19",
+          "coordinate": {
+            "latitude": 43.77136,
+            "longitude": 11.25425
+          },
+          "arrive": null,
+          "depart": "≈06:15",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr22:plan:1",
+          "en": "Firenze Santa Maria Novella",
+          "zh": "佛罗伦萨新圣母玛利亚站",
+          "labelEn": "Firenze Santa Maria Novella",
+          "labelZh": "佛罗伦萨新圣母玛利亚站",
+          "kind": "rail",
+          "transfer": true,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 43.7765,
+            "longitude": 11.2479
+          },
+          "arrive": "≈06:30",
+          "depart": "≈07:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr22:plan:2",
+          "en": "Roma Termini",
+          "zh": "罗马特米尼站",
+          "labelEn": "Roma Termini",
+          "labelZh": "罗马特米尼站",
+          "kind": "rail",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.901195,
+            "longitude": 12.5016713
+          },
+          "arrive": "≈08:30",
+          "depart": "≈08:40",
+          "inboundMode": "High-speed train",
+          "duration": "≈1h 30m",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr22:plan:3",
+          "en": "Michelangelo Suite Roma Termini · Bag drop",
+          "zh": "Michelangelo Suite Roma Termini · 寄存行李",
+          "labelEn": "Michelangelo Suite Roma Termini",
+          "labelZh": "米开朗基罗套房罗马特米尼",
+          "kind": "hotel",
+          "transfer": false,
+          "indoor": false,
+          "stayID": "rome-2027-04-22",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": "≈08:55",
+          "depart": "≈09:20",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr22:plan:4",
+          "en": "Spanish Steps",
+          "zh": "游览西班牙台阶",
+          "labelZh": "西班牙台阶",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.90572,
+            "longitude": 12.48233
+          },
+          "arrive": "≈09:45",
+          "depart": "≈10:10",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr22:plan:5",
+          "en": "Trevi Fountain",
+          "zh": "游览特雷维喷泉",
+          "labelZh": "特雷维喷泉",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.90087,
+            "longitude": 12.48336
+          },
+          "arrive": "≈10:25",
+          "depart": "≈10:45",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://fontanaditrevi.vivaticket.it/",
+          "ticketLabel": "Official basin access tickets"
+        },
+        {
+          "id": "apr22:plan:6",
+          "en": "Pantheon",
+          "zh": "游览万神殿",
+          "labelZh": "万神殿",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.89861,
+            "longitude": 12.47687
+          },
+          "arrive": "≈11:00",
+          "depart": "≈11:40",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://direzionemuseiroma.cultura.gov.it/en/pantheon/"
+        },
+        {
+          "id": "apr22:plan:7",
+          "en": "Piazza Navona",
+          "zh": "游览纳沃纳广场",
+          "labelZh": "纳沃纳广场",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.89918,
+            "longitude": 12.47322
+          },
+          "arrive": "≈11:50",
+          "depart": "≈12:25",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr22:plan:8",
+          "en": "Lunch at Testaccio Market",
+          "zh": "约13:00抵达Testaccio市场吃午餐",
+          "labelEn": "Testaccio Market",
+          "labelZh": "泰斯塔乔市场",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.8781225,
+            "longitude": 12.4760175
+          },
+          "arrive": "≈12:50",
+          "depart": "≈14:00",
+          "inboundMode": "Taxi",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr22:plan:9",
+          "en": "Ostiense Street Art",
+          "zh": "欣赏Ostiense街头艺术",
+          "labelZh": "奥斯蒂恩塞街头艺术区",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.87228,
+            "longitude": 12.47889
+          },
+          "arrive": "≈14:20",
+          "depart": "≈15:20",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr22:plan:10",
+          "en": "Centrale Montemartini Museum",
+          "zh": "参观Centrale Montemartini博物馆",
+          "labelEn": "Centrale Montemartini",
+          "labelZh": "蒙特马尔蒂尼博物馆",
+          "kind": "sight",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.867049,
+            "longitude": 12.478972
+          },
+          "arrive": "≈15:35",
+          "depart": "≈17:45",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": [],
+          "ticketURL": "https://www.centralemontemartini.org/en/informazioni_pratiche/biglietti"
+        },
+        {
+          "id": "apr22:plan:11",
+          "en": "Michelangelo Suite Roma Termini",
+          "zh": "返回Michelangelo Suite Roma Termini",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-22",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": "≈18:15",
+          "depart": null,
+          "inboundMode": "Metro B + walk",
+          "duration": "≈30 min",
+          "before": [
+            {
+              "en": "Garbatella",
+              "zh": "加尔巴泰拉地铁站",
+              "coordinate": {
+                "latitude": 41.8663,
+                "longitude": 12.4831
+              }
+            },
+            {
+              "en": "Roma Termini",
+              "zh": "罗马特米尼站",
+              "coordinate": {
+                "latitude": 41.901195,
+                "longitude": 12.5016713
+              }
+            }
+          ],
+          "after": []
+        }
+      ]
+    },
+    {
+      "date": "2027-04-23",
+      "city": "Rome → United States · 罗马 → 美国",
+      "area": "Fiumicino Airport (FCO) · 菲乌米奇诺机场",
+      "tip": "Complete the Schengen exit check in Lisbon. Keep tax-refund goods accessible for customs at FCO. · 在里斯本办理申根出境边检；退税物品放在FCO便于查验。",
+      "flight": "FCO → LIS → IAD · TP833 + TP233 · 13h 35m",
+      "visits": [
+        {
+          "id": "apr23:plan:0",
+          "en": "Michelangelo Suite Roma Termini",
+          "zh": "Michelangelo Suite Roma Termini",
+          "kind": "hotel",
+          "transfer": true,
+          "indoor": false,
+          "stayID": "rome-2027-04-22",
+          "coordinate": {
+            "latitude": 41.90494629,
+            "longitude": 12.4989484
+          },
+          "arrive": null,
+          "depart": "≈08:45",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr23:plan:1",
+          "en": "Roma Termini",
+          "zh": "罗马特米尼站",
+          "labelEn": "Roma Termini",
+          "labelZh": "罗马特米尼站",
+          "kind": "rail",
+          "transfer": true,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.901195,
+            "longitude": 12.5016713
+          },
+          "arrive": "≈09:00",
+          "depart": "≈09:20",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr23:plan:2",
+          "en": "Rome Fiumicino (FCO) · Check-in",
+          "zh": "罗马菲乌米奇诺机场办理值机",
+          "labelEn": "Fiumicino Airport (FCO)",
+          "labelZh": "罗马菲乌米奇诺机场",
+          "kind": "airport",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 41.8003,
+            "longitude": 12.2389
+          },
+          "arrive": "≈09:52",
+          "depart": "13:00",
+          "inboundMode": "Leonardo Express",
+          "duration": "≈32 min",
+          "before": [
+            {
+              "en": "Fiumicino Aeroporto station",
+              "zh": "菲乌米奇诺机场火车站",
+              "coordinate": {
+                "latitude": 41.79417,
+                "longitude": 12.25111
+              }
+            }
+          ],
+          "after": []
+        },
+        {
+          "id": "apr23:plan:3",
+          "en": "Lisbon (LIS) · Schengen exit & connection",
+          "zh": "里斯本机场转机并办理申根出境边检",
+          "labelEn": "Lisbon Airport (LIS)",
+          "labelZh": "里斯本机场",
+          "kind": "airport",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 38.7742,
+            "longitude": -9.1342
+          },
+          "arrive": "TBD",
+          "depart": "TBD",
+          "inboundMode": "TP833 · Flight",
+          "duration": "≈3h 10m",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr23:plan:4",
+          "en": "Arrive at Washington Dulles (IAD)",
+          "zh": "约20:35抵达华盛顿",
+          "labelEn": "Washington Dulles (IAD)",
+          "labelZh": "华盛顿杜勒斯机场",
+          "kind": "airport",
+          "transfer": false,
+          "indoor": false,
+          "coordinate": {
+            "latitude": 38.9531,
+            "longitude": -77.4565
+          },
+          "arrive": "20:35",
+          "depart": null,
+          "inboundMode": "TP233 · Flight",
+          "duration": "≈8h 20m",
+          "before": [],
+          "after": []
+        }
+      ]
+    }
+  ]
+}

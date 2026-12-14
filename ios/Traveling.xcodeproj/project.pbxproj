@@ -1,0 +1,242 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B00100000000000000000001 /* TravelingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000001 /* TravelingApp.swift */; };
+		B00100000000000000000002 /* ItineraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000002 /* ItineraryView.swift */; };
+		B00100000000000000000003 /* DayMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000003 /* DayMap.swift */; };
+		B00100000000000000000004 /* Trip.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000004 /* Trip.swift */; };
+		B00100000000000000000005 /* TripStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000005 /* TripStore.swift */; };
+		B00100000000000000000006 /* italy-2027.json in Resources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000006 /* italy-2027.json */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		F00100000000000000000001 /* TravelingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelingApp.swift; sourceTree = "<group>"; };
+		F00100000000000000000002 /* ItineraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItineraryView.swift; sourceTree = "<group>"; };
+		F00100000000000000000003 /* DayMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMap.swift; sourceTree = "<group>"; };
+		F00100000000000000000004 /* Trip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trip.swift; sourceTree = "<group>"; };
+		F00100000000000000000005 /* TripStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripStore.swift; sourceTree = "<group>"; };
+		F00100000000000000000006 /* italy-2027.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "italy-2027.json"; sourceTree = "<group>"; };
+		F00100000000000000000007 /* Traveling.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Traveling.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B00200000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00100000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A00100000000000000000002 /* Traveling */,
+				A00100000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00100000000000000000002 /* Traveling */ = {
+			isa = PBXGroup;
+			children = (
+				F00100000000000000000001 /* TravelingApp.swift */,
+				F00100000000000000000002 /* ItineraryView.swift */,
+				F00100000000000000000003 /* DayMap.swift */,
+				F00100000000000000000004 /* Trip.swift */,
+				F00100000000000000000005 /* TripStore.swift */,
+				A00100000000000000000003 /* Resources */,
+			);
+			path = Traveling;
+			sourceTree = "<group>";
+		};
+		A00100000000000000000003 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F00100000000000000000006 /* italy-2027.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A00100000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F00100000000000000000007 /* Traveling.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00200000000000000000001 /* Traveling */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00200000000000000000002 /* Build configuration list for PBXNativeTarget "Traveling" */;
+			buildPhases = (
+				B00200000000000000000001 /* Sources */,
+				B00200000000000000000002 /* Frameworks */,
+				B00200000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Traveling;
+			productName = Traveling;
+			productReference = F00100000000000000000007 /* Traveling.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00300000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					A00200000000000000000001 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = C00200000000000000000001 /* Build configuration list for PBXProject "Traveling" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A00100000000000000000001;
+			productRefGroup = A00100000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00200000000000000000001 /* Traveling */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B00200000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00100000000000000000006 /* italy-2027.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B00200000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00100000000000000000001 /* TravelingApp.swift in Sources */,
+				B00100000000000000000002 /* ItineraryView.swift in Sources */,
+				B00100000000000000000003 /* DayMap.swift in Sources */,
+				B00100000000000000000004 /* Trip.swift in Sources */,
+				B00100000000000000000005 /* TripStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C00100000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C00100000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C00100000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Traveling;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C00100000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Traveling;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C00200000000000000000001 /* Build configuration list for PBXProject "Traveling" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C00100000000000000000001 /* Debug */,
+				C00100000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C00200000000000000000002 /* Build configuration list for PBXNativeTarget "Traveling" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C00100000000000000000003 /* Debug */,
+				C00100000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A00300000000000000000001 /* Project object */;
+}
