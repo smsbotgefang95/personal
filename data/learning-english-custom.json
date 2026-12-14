@@ -1322,16 +1322,16 @@
       "week": 51
     },
     {
-      "content": "1英里长<div>1 mile long</div><div><br></div><div>1米高</div><div>1 meter tall</div><div><br></div><div>79岁</div><div>79 years old</div>",
+      "content": "1英里长<div>1 mile long</div><div><br></div><div>1米高</div><div>1 meter tall</div><div><br></div><div>79岁</div><div>79 years old</div><div><br></div><div>How long表述时间或长度</div><div>How much?不可数</div><div>How many? 可数</div><div>How old?</div><div>How many times?</div>",
       "date": "2026-12-14",
       "id": "5641154b-b289-4c84-9d77-4ac64210d3b6",
       "title": "测量单位",
-      "updatedAt": "2026-12-14T20:43:57.551Z",
+      "updatedAt": "2026-12-14T20:50:16.487Z",
       "week": 51
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-14T20:43:57Z",
+  "updatedAt": "2026-12-14T20:50:16Z",
   "vocabulary": []
 }
