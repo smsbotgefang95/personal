@@ -53,7 +53,7 @@ fi
 echo "🧹 Cleaning and copying pages to web root..."
 sudo mkdir -p "$WEB_ROOT"
 # Native sources and the bundled itinerary are not website assets.
-sudo rsync -av --delete --exclude='/ios/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
+rsync -av --delete --exclude='/ios/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
 
 echo "📚 Preparing shared vocabulary data..."
 mkdir -p "$DATA_DIR"
