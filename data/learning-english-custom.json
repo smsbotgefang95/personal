@@ -1312,10 +1312,18 @@
       "title": "次数Time",
       "updatedAt": "2026-12-14T20:34:20.894Z",
       "week": 51
+    },
+    {
+      "content": "How old is Ivy?<div>Ivy is old 60. </div><div>Ivy is 60 old. </div><div>Ivy is 60 </div>",
+      "date": "2026-12-14",
+      "id": "4b44d5ff-f042-4d06-b94c-9066fef3748b",
+      "title": "练习句子",
+      "updatedAt": "2026-12-14T20:37:58.816Z",
+      "week": 51
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-14T20:34:59Z",
+  "updatedAt": "2026-12-14T20:37:58Z",
   "vocabulary": []
 }
