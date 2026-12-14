@@ -7,7 +7,7 @@ const SHARED_NAV_ITEMS = [
   { id: "gardening", href: "gardening-journal.html", label: "🌱 Gardening Journal" },
   { id: "traveling", href: "traveling.html", label: "Traveling" },
   { id: "utility-bills", href: "utility-bills.html", label: "Utility Bills" },
-  { id: "smart-shopping", href: "smart-shopping.html", label: "🛒 Smart Shopping" }
+  { id: "smart-shopping", href: "smart-shopping.html", label: "🛒 Grocery" }
 ];
 
 class SiteNav extends HTMLElement {
