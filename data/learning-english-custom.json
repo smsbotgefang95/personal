@@ -1328,10 +1328,18 @@
       "title": "测量单位",
       "updatedAt": "2026-12-14T20:50:32.716Z",
       "week": 51
+    },
+    {
+      "content": "<div>How long表述时间或长度</div><div>How much?不可数</div><div>How many? 可数</div><div>How old?</div><div>How many times?</div>",
+      "date": "2026-12-14",
+      "id": "e3b5d959-f891-4746-a76b-f41f1df82be8",
+      "title": "How打头的疑问句",
+      "updatedAt": "2026-12-14T20:50:49.831Z",
+      "week": 51
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-14T20:50:32Z",
+  "updatedAt": "2026-12-14T20:50:49Z",
   "vocabulary": []
 }
