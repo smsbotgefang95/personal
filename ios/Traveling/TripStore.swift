@@ -66,9 +66,11 @@ enum TripStore {
 // position or place name. One file per day also isolates read and write errors.
 struct DayNotes {
     let directory: URL
+    var syncWhileLocked: Bool
 
-    init(directory: URL = .applicationSupportDirectory) {
+    init(directory: URL = .applicationSupportDirectory, syncWhileLocked: Bool = false) {
         self.directory = directory
+        self.syncWhileLocked = syncWhileLocked
     }
 
     private func file(tripID: String, date: String) throws -> URL {
@@ -100,7 +102,7 @@ struct DayNotes {
         var conflict: String?
     }
 
-    private var historyURL: URL { directory.appending(path: "italy-2027-private-history.json") }
+    fileprivate var historyURL: URL { directory.appending(path: "italy-2027-private-history.json") }
 
     func history() throws -> [String: History] {
         do {
@@ -122,7 +124,7 @@ struct DayNotes {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS)
-        options.insert(.completeFileProtection)
+        options.insert(syncWhileLocked ? .completeFileProtectionUntilFirstUserAuthentication : .completeFileProtection)
         #endif
         try data.write(to: url, options: options)
     }
@@ -159,6 +161,7 @@ struct PublishedPlan: Codable {
 
 struct PlanCache {
     var directory: URL = .applicationSupportDirectory
+    var syncWhileLocked = false
     private var file: URL { directory.appending(path: "italy-2027-published.json") }
 
     func load() throws -> PublishedPlan? {
@@ -180,9 +183,54 @@ struct PlanCache {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS)
-        options.insert(.completeFileProtection)
+        options.insert(syncWhileLocked ? .completeFileProtectionUntilFirstUserAuthentication : .completeFileProtection)
         #endif
         try data.write(to: file, options: options)
+    }
+
+    // Migrate metadata in place. Enumerating first distinguishes an absent
+    // file from a protected file whose attributes cannot currently be read.
+    func setFileProtection(syncWhileLocked: Bool, includeNotes: Bool) throws {
+        #if os(iOS)
+        let manager = FileManager.default
+        let files: [URL]
+        do {
+            files = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        } catch CocoaError.fileReadNoSuchFile {
+            return // No Application Support directory yet.
+        }
+        let target: FileProtectionType = syncWhileLocked ? .completeUntilFirstUserAuthentication : .complete
+        let history = DayNotes(directory: directory).historyURL.lastPathComponent
+        var changes: [(path: String, previous: FileProtectionType)] = []
+        for url in files {
+            let name = url.lastPathComponent
+            if name != file.lastPathComponent {
+                guard includeNotes else { continue }
+                if name != history {
+                    guard let match = name.wholeMatch(of: #/italy-2027-([0-9]{4}-[0-9]{2}-[0-9]{2})\.txt/#),
+                          TripCalendar.date(String(match.1)) != nil else { continue }
+                }
+            }
+            let attributes = try manager.attributesOfItem(atPath: url.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular,
+                  let previous = attributes[.protectionKey] as? FileProtectionType else {
+                throw TripError.invalid("file protection")
+            }
+            if previous != target { changes.append((url.path, previous)) }
+        }
+        var applied = 0
+        do {
+            for change in changes {
+                try manager.setAttributes([.protectionKey: target], ofItemAtPath: change.path)
+                applied += 1
+            }
+        } catch {
+            for change in changes.prefix(applied).reversed() {
+                try? manager.setAttributes([.protectionKey: change.previous], ofItemAtPath: change.path)
+            }
+            throw error
+        }
+        #endif
     }
 
     func clear() throws {

@@ -3,90 +3,295 @@ import SwiftUI
 struct ItineraryView: View {
     let trip: Trip
     let day: TripDay
+    let dayIndex: Int
     let syncingNotes: Bool
+    let canEdit: Bool
     let busy: Bool
+    let editDay: () -> Void
     let editNote: () -> Void
+    let editVisit: (Visit) -> Void
+    let showMap: (Visit?) -> Void
+    let showStay: (Stay) -> Void
+
+    private var heading: String {
+        if let heading = day.subheading, !heading.isEmpty { return heading }
+        return [day.city, day.area].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(day.city).font(.title2.bold())
-                    if let heading = day.subheading, !heading.isEmpty {
-                        Text(verbatim: heading).font(.headline)
-                    }
-                    Text(day.area).foregroundStyle(.secondary)
-                    if let flight = day.flight {
-                        Label(flight, systemImage: "airplane")
-                    }
-                    if let lodging = trip.night(on: day.date)?.name ?? day.lodgingNote {
-                        Label(lodging, systemImage: "moon.stars")
-                    }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(day.dateLabel).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(action: editDay) {
+                    Label(canEdit ? "Edit day" : "Enable editing", systemImage: canEdit ? "square.and.pencil" : "lock")
+                        .frame(minHeight: 44)
                 }
-                .font(.subheadline)
-                .padding(.vertical, 6)
+                .disabled(busy)
+                .font(.subheadline.bold()).foregroundStyle(TripStyle.indigo)
             }
-            Section {
-                ForEach(day.visits) { visit in
-                    NavigationLink {
-                        VisitDetail(visit: visit)
-                    } label: {
-                        VisitRow(visit: visit)
+            Text(verbatim: heading)
+                .font(.headline).foregroundStyle(TripStyle.muted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ForEach(trip.stays) { stay in
+                if let event = stay.event(on: day.date) {
+                    Button { showStay(stay) } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(event.title).font(.footnote.bold()).foregroundStyle(TripStyle.purple)
+                                Text(stay.name).font(.subheadline.bold())
+                                if !event.detail.isEmpty { Text(event.detail).font(.footnote) }
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "bed.double.fill").foregroundStyle(TripStyle.purple)
+                        }
+                        .padding(12).foregroundStyle(TripStyle.plum)
+                        .background(TripStyle.lavender, in: RoundedRectangle(cornerRadius: 11))
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Open this reservation in Stays")
+                    .padding(.top, 10)
                 }
-            } header: {
-                Text("Schedule · local times")
-            } footer: {
-                Text("≈ means approximate. Entry targets are planned times.")
             }
-            if let note = day.note, !note.isEmpty {
-                Section("Shared day note") { Text(verbatim: note).textSelection(.enabled) }
+            if let lodging = day.lodgingNote, trip.night(on: day.date) == nil {
+                Label(lodging, systemImage: "moon.stars.fill").font(.subheadline.bold())
+                    .foregroundStyle(TripStyle.purple).padding(.top, 10)
             }
-            Section("For this day") {
-                Text(day.tip).font(.subheadline)
-                Button(action: editNote) {
-                    Label(syncingNotes ? "Private note" : "Private note on this phone", systemImage: "lock")
+
+            ViewThatFits(in: .horizontal) {
+                HStack { dayActions }
+                VStack(alignment: .leading, spacing: 0) { dayActions }
+            }
+            .font(.subheadline.bold()).padding(.vertical, 4)
+
+            if let flight = day.flight {
+                Label(flight, systemImage: "airplane").font(.subheadline.bold())
+                    .foregroundStyle(TripStyle.navy)
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(TripStyle.mapTint, in: RoundedRectangle(cornerRadius: 10))
+                    .padding(.bottom, 12)
+            }
+            Text("Local time 当地时间 · ≈ Estimated 预估 · TBD 待定")
+                .font(.caption).foregroundStyle(TripStyle.muted).padding(.bottom, 12)
+            ForEach(Array(day.visits.enumerated()), id: \.element.id) { index, visit in
+                TimelineStop(visit: visit, next: index + 1 < day.visits.count ? day.visits[index + 1] : nil,
+                             number: day.number(for: visit), dayColor: TripStyle.day(dayIndex),
+                             canEdit: canEdit, busy: busy, edit: { editVisit(visit) }, locate: { showMap(visit) })
+            }
+
+            if canEdit {
+                Button { editVisit(day.newPlace()) } label: {
+                    Label("Add place", systemImage: "plus.circle")
+                        .font(.subheadline.bold()).foregroundStyle(TripStyle.indigo).frame(minHeight: 44)
                 }
                 .disabled(busy)
             }
+            Divider().padding(.vertical, 12)
+            if let note = day.note, !note.isEmpty {
+                Label("Shared day note", systemImage: "person.2").font(.headline)
+                Text(verbatim: note).textSelection(.enabled).padding(.vertical, 8)
+            }
+            Text(day.tip).font(.subheadline).foregroundStyle(TripStyle.muted)
+            privateNote.padding(.top, 6)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(TripStyle.ink)
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(TripStyle.canvas)
+    }
+
+    @ViewBuilder private var dayActions: some View {
+        Button { showMap(nil) } label: {
+            Label("Show on map", systemImage: "map")
+                .frame(minHeight: 44).foregroundStyle(TripStyle.indigo)
+        }
+        .disabled(day.pins.isEmpty)
+        Spacer(minLength: 8)
+        privateNote
+    }
+
+    private var privateNote: some View {
+        Button(action: editNote) {
+            Label(syncingNotes ? "Private note" : "Private note on phone", systemImage: "lock")
+                .frame(minHeight: 44).foregroundStyle(TripStyle.indigo)
+                .font(.subheadline.bold())
+        }
+        .disabled(busy)
+        .accessibilityHint(syncingNotes ? "Edit your private day note" : "Edit a private note stored only on this phone")
+    }
+}
+
+private struct TimelineStop: View {
+    let visit: Visit
+    let next: Visit?
+    let number: Int?
+    let dayColor: Color
+    let canEdit: Bool
+    let busy: Bool
+    let edit: () -> Void
+    let locate: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var name: String { visit.entry == nil ? visit.en : visit.labelEn ?? visit.en }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            let badge = StopBadge(visit: visit, number: number, dayColor: dayColor)
+            if visit.coordinate != nil {
+                Button(action: locate) {
+                    badge.frame(width: 44, height: 44, alignment: .top).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Show \(name) on map")
+            } else {
+                badge.frame(width: 44)
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                NavigationLink {
+                    VisitDetail(visit: visit)
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(verbatim: name).font(.subheadline.bold())
+                                .foregroundStyle(visit.transfer ? TripStyle.muted : TripStyle.ink)
+                            Text(verbatim: visit.entry == nil ? visit.zh : visit.labelZh ?? visit.zh)
+                                .font(.footnote).foregroundStyle(TripStyle.muted)
+                            if let entry = visit.entry {
+                                Text("Entry target · 入场目标 \(entry)")
+                                    .font(.caption).foregroundStyle(TripStyle.muted)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if !typeSize.isAccessibilitySize { PlaceThumbnail(visit: visit, width: 82) }
+                    }
+                    .frame(minHeight: 44, alignment: .top)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Open stop details")
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { timeAndStay }
+                    VStack(alignment: .leading, spacing: 0) { timeAndStay }
+                }
+
+                if let url = visit.ticketURL {
+                    Link(destination: url) {
+                        Text(visit.ticketLabel ?? "Official tickets")
+                            .font(.subheadline.bold()).underline().foregroundStyle(TripStyle.navy)
+                            .frame(minHeight: 44)
+                    }
+                }
+                if let point = visit.coordinate, visit.arrive != nil || !visit.transfer {
+                    MapButtons(coordinate: point)
+                        .padding(.top, 2)
+                }
+                if let next {
+                    if let mode = next.inboundMode {
+                        TravelLeg(mode: mode, duration: next.duration,
+                                  available: TripCalendar.interval(visit.depart, next.arrive))
+                            .padding(.top, 10)
+                    }
+                }
+            }
+            .padding(.bottom, 15)
+        }
+        .background(alignment: .topLeading) {
+            if next != nil {
+                GeometryReader { bounds in
+                    Path { path in
+                        path.move(to: CGPoint(x: 22, y: 28))
+                        path.addLine(to: CGPoint(x: 22, y: bounds.size.height))
+                    }
+                    .stroke(TripStyle.line, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 4]))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var timeAndStay: some View {
+        let time = HStack(spacing: 5) {
+            Text(visit.displayTime).monospacedDigit()
+            if canEdit { Image(systemName: "pencil") }
+        }
+        .font(.footnote.bold()).foregroundStyle(TripStyle.timeText)
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(TripStyle.timeFill, in: Capsule())
+        if canEdit {
+            Button(action: edit) { time.frame(minHeight: 44).contentShape(Rectangle()) }
+                .disabled(busy).accessibilityHint("Edit this stop and its local times")
+        } else {
+            time.padding(.vertical, 5)
+        }
+        if let length = visit.stayLength {
+            Text("Stay \(length)").font(.caption).foregroundStyle(TripStyle.muted)
         }
     }
 }
 
-struct VisitRow: View {
-    let visit: Visit
+private struct TravelLeg: View {
+    let mode: String
+    let duration, available: String?
 
     private var symbol: String {
-        switch visit.kind {
-        case "hotel": return "bed.double"
-        case "airport": return "airplane"
-        case "rail": return "tram"
-        case "ferry": return "ferry"
-        case "bus": return "bus"
-        case "break", "restaurant": return "fork.knife"
-        default: return "mappin.and.ellipse"
-        }
+        let text = mode.lowercased()
+        if text.contains("flight") || text.contains("overnight") { return "airplane" }
+        if text.contains("water bus") { return "ferry.fill" }
+        if text.contains("bus") { return "bus" }
+        if text.contains("taxi") { return "car" }
+        if text.hasPrefix("walk") || text.contains("museum route") { return "figure.walk" }
+        if ["metro", "train", "circumvesuviana", "express"].contains(where: text.contains) { return "tram" }
+        return "arrow.right"
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.body.weight(.medium))
-                .frame(width: 34, height: 34)
-                .foregroundStyle(visit.transfer ? Color.secondary : .teal)
-                .background(.quaternary, in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(visit.timeLabel).font(.subheadline.weight(.semibold)).monospacedDigit()
-                Text(visit.en).font(.body.weight(.medium))
-                Text(visit.zh).font(.subheadline).foregroundStyle(.secondary)
-                if let mode = visit.inboundMode {
-                    Text([mode, visit.duration].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.body)
+            Text(mode).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if let duration {
+                Text(duration)
+            } else if let available, symbol != "airplane" {
+                Text("\(available) available")
             }
         }
-        .padding(.vertical, 5)
+        .font(.caption)
+        .foregroundStyle(TripStyle.muted).padding(10)
+        .background(TripStyle.legFill, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(alignment: .leading) { Rectangle().fill(TripStyle.line).frame(width: 2) }
+    }
+}
+
+struct MapButtons: View {
+    let coordinate: Coordinate
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading))
+            : AnyLayout(HStackLayout(spacing: 6))
+        layout {
+            if let url = coordinate.appleWalk {
+                Link(destination: url) {
+                    Text("Apple Maps").foregroundStyle(.white)
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(TripStyle.mapFill, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .accessibilityHint("Open walking directions")
+            }
+            if let url = coordinate.googleWalk {
+                Link(destination: url) {
+                    Text("Google Maps").foregroundStyle(TripStyle.navy)
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(TripStyle.mapTint, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .accessibilityHint("Open walking directions")
+            }
+        }
+        .buttonStyle(.plain)
+        .font(.footnote.bold())
     }
 }
 
@@ -96,6 +301,18 @@ struct VisitDetail: View {
     var body: some View {
         List {
             Section {
+                if let photo = PlacePhoto.forVisit(visit), let image = photo.image(maxPixels: 1200) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        image.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
+                        HStack {
+                            Link("Photo by \(photo.author)", destination: photo.sourceURL)
+                            Spacer()
+                            Link(photo.license, destination: photo.licenseURL)
+                        }
+                        .font(.caption)
+                    }
+                    .padding(.vertical, 5)
+                }
                 Text(visit.en).font(.title2.bold())
                 Text(visit.zh).foregroundStyle(.secondary)
                 if let note = visit.visitNote { Text(note) }
@@ -104,8 +321,8 @@ struct VisitDetail: View {
                 Section("Shared place note") { Text(verbatim: note).textSelection(.enabled) }
             }
             Section("Local schedule") {
-                if let arrival = visit.arrive { LabeledContent("Arrive", value: arrival) }
-                if let departure = visit.depart { LabeledContent("Depart", value: departure) }
+                if let arrival = visit.arrive { LabeledContent("Arrive", value: TripCalendar.clockLabel(arrival)) }
+                if let departure = visit.depart { LabeledContent("Depart", value: TripCalendar.clockLabel(departure)) }
                 if let entry = visit.entry { LabeledContent("Entry target", value: entry) }
                 if let mode = visit.inboundMode { LabeledContent("Getting here", value: mode) }
                 if let duration = visit.duration { LabeledContent("Planned travel", value: duration) }
@@ -118,7 +335,7 @@ struct VisitDetail: View {
             }
             if let coordinate = visit.coordinate {
                 Section {
-                    WalkingLinks(coordinate: coordinate)
+                    MapButtons(coordinate: coordinate)
                 } footer: {
                     if visit.indoor {
                         Text("For indoor visits, follow the venue’s visitor route.")
@@ -133,53 +350,54 @@ struct VisitDetail: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(TripStyle.canvas)
         .navigationTitle("Stop details")
-    }
-}
-
-struct WalkingLinks: View {
-    let coordinate: Coordinate
-
-    var body: some View {
-        if let url = coordinate.appleWalk {
-            Link(destination: url) {
-                Label("Walk with Apple Maps", systemImage: "figure.walk").fontWeight(.semibold)
-            }
-        }
-        if let url = coordinate.googleWalk {
-            Link(destination: url) {
-                Label("Walk with Google Maps", systemImage: "arrow.up.right.square")
-            }
-        }
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        #endif
     }
 }
 
 struct StaysView: View {
     let stays: [Stay]
     let lodgingNote: String?
+    @Binding var selectedID: Stay.ID?
 
     var body: some View {
-        List {
-            if let note = lodgingNote, !note.isEmpty {
-                Section("Shared lodging note") { Text(verbatim: note).textSelection(.enabled) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let note = lodgingNote, !note.isEmpty {
+                    Label("Shared lodging note", systemImage: "person.2").font(.headline)
+                    Text(verbatim: note).textSelection(.enabled)
+                }
+                ForEach(stays) { stay in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label(stay.heading, systemImage: "bed.double.fill")
+                            .font(.footnote.bold()).foregroundStyle(TripStyle.purple)
+                        Text(stay.name).font(.headline).foregroundStyle(TripStyle.plum)
+                        let nights = TripCalendar.nights(stay.checkIn, stay.checkOut)
+                        Text(TripCalendar.range(stay.checkIn, stay.checkOut) + " · " +
+                             (nights == 1 ? "1 night" : "\(nights) nights"))
+                            .font(.subheadline.weight(.medium))
+                        Text(stay.address).textSelection(.enabled).font(.subheadline)
+                        if let note = stay.checkoutNotes?[stay.checkOut] {
+                            Text("Check-out · \(note)").font(.footnote).foregroundStyle(TripStyle.muted)
+                        }
+                        MapButtons(coordinate: stay.coordinate)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(TripStyle.lavender, in: RoundedRectangle(cornerRadius: 14))
+                    .id(stay.id)
+                }
             }
-            ForEach(stays) { stay in
-                staySection(stay)
-            }
+            .scrollTargetLayout()
+            .padding()
         }
-    }
-
-    private func staySection(_ stay: Stay) -> some View {
-        Section(stay.heading) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(stay.name).font(.headline)
-                Text(stay.address).textSelection(.enabled)
-                Text("\(TripCalendar.label(stay.checkIn)) → \(TripCalendar.label(stay.checkOut))")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if let note = stay.checkoutNotes?[stay.checkOut] { Text(note).font(.footnote) }
-            }
-            WalkingLinks(coordinate: stay.coordinate)
-        }
+        .scrollPosition(id: $selectedID, anchor: .top)
+        .background(TripStyle.canvas)
     }
 }
 

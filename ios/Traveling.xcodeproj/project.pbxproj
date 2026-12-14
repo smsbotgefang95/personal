@@ -11,10 +11,16 @@
 		B00100000000000000000002 /* ItineraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000002 /* ItineraryView.swift */; };
 		B00100000000000000000003 /* DayMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000003 /* DayMap.swift */; };
 		B00100000000000000000004 /* Trip.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000004 /* Trip.swift */; };
+		B0010000000000000000000E /* TripStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0010000000000000000000E /* TripStyle.swift */; };
+		B0010000000000000000000D /* PlacePhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0010000000000000000000D /* PlacePhotos.swift */; };
+		B0010000000000000000000C /* TripPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0010000000000000000000C /* TripPresentation.swift */; };
 		B00100000000000000000005 /* TripStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000005 /* TripStore.swift */; };
 		B00100000000000000000008 /* TripSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000008 /* TripSync.swift */; };
 		B00100000000000000000009 /* ItineraryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000009 /* ItineraryEditor.swift */; };
+		B0010000000000000000000A /* TravelBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0010000000000000000000A /* TravelBackground.swift */; };
 		B00100000000000000000006 /* italy-2027.json in Resources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000006 /* italy-2027.json */; };
+		B00100000000000000000010 /* travel-places in Resources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000010 /* travel-places */; };
+		B0010000000000000000000F /* place-photos.json in Resources */ = {isa = PBXBuildFile; fileRef = F0010000000000000000000F /* place-photos.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,10 +28,17 @@
 		F00100000000000000000002 /* ItineraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItineraryView.swift; sourceTree = "<group>"; };
 		F00100000000000000000003 /* DayMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMap.swift; sourceTree = "<group>"; };
 		F00100000000000000000004 /* Trip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trip.swift; sourceTree = "<group>"; };
+		F0010000000000000000000E /* TripStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripStyle.swift; sourceTree = "<group>"; };
+		F0010000000000000000000D /* PlacePhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacePhotos.swift; sourceTree = "<group>"; };
+		F0010000000000000000000C /* TripPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripPresentation.swift; sourceTree = "<group>"; };
 		F00100000000000000000005 /* TripStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripStore.swift; sourceTree = "<group>"; };
 		F00100000000000000000008 /* TripSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSync.swift; sourceTree = "<group>"; };
 		F00100000000000000000009 /* ItineraryEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItineraryEditor.swift; sourceTree = "<group>"; };
+		F0010000000000000000000A /* TravelBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelBackground.swift; sourceTree = "<group>"; };
+		F0010000000000000000000B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F00100000000000000000006 /* italy-2027.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "italy-2027.json"; sourceTree = "<group>"; };
+		F00100000000000000000010 /* travel-places */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "travel-places"; path = "../assets/travel-places"; sourceTree = SOURCE_ROOT; };
+		F0010000000000000000000F /* place-photos.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "place-photos.json"; sourceTree = "<group>"; };
 		F00100000000000000000007 /* Traveling.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Traveling.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -52,9 +65,14 @@
 			isa = PBXGroup;
 			children = (
 				F00100000000000000000001 /* TravelingApp.swift */,
+				F0010000000000000000000A /* TravelBackground.swift */,
+				F0010000000000000000000B /* Info.plist */,
 				F00100000000000000000002 /* ItineraryView.swift */,
 				F00100000000000000000003 /* DayMap.swift */,
 				F00100000000000000000004 /* Trip.swift */,
+				F0010000000000000000000E /* TripStyle.swift */,
+				F0010000000000000000000D /* PlacePhotos.swift */,
+				F0010000000000000000000C /* TripPresentation.swift */,
 				F00100000000000000000005 /* TripStore.swift */,
 				F00100000000000000000008 /* TripSync.swift */,
 				F00100000000000000000009 /* ItineraryEditor.swift */,
@@ -67,6 +85,8 @@
 			isa = PBXGroup;
 			children = (
 				F00100000000000000000006 /* italy-2027.json */,
+				F00100000000000000000010 /* travel-places */,
+				F0010000000000000000000F /* place-photos.json */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -136,6 +156,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				B00100000000000000000006 /* italy-2027.json in Resources */,
+				B00100000000000000000010 /* travel-places in Resources */,
+				B0010000000000000000000F /* place-photos.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -147,9 +169,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				B00100000000000000000001 /* TravelingApp.swift in Sources */,
+				B0010000000000000000000A /* TravelBackground.swift in Sources */,
 				B00100000000000000000002 /* ItineraryView.swift in Sources */,
 				B00100000000000000000003 /* DayMap.swift in Sources */,
 				B00100000000000000000004 /* Trip.swift in Sources */,
+				B0010000000000000000000E /* TripStyle.swift in Sources */,
+				B0010000000000000000000D /* PlacePhotos.swift in Sources */,
+				B0010000000000000000000C /* TripPresentation.swift in Sources */,
 				B00100000000000000000005 /* TripStore.swift in Sources */,
 				B00100000000000000000008 /* TripSync.swift in Sources */,
 				B00100000000000000000009 /* ItineraryEditor.swift in Sources */,
@@ -189,12 +215,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Traveling/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Traveling;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -208,12 +235,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Traveling/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Traveling;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

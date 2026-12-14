@@ -7,8 +7,10 @@ struct ItineraryEditor: View {
 
     var body: some View {
         NavigationStack {
-            if let day = trip.days.first(where: { $0.date == date }) {
-                DayForm(original: day) { draft in try save(trip.applying(draft)) }
+            if let index = trip.days.firstIndex(where: { $0.date == date }) {
+                DayForm(original: trip.days[index], dayIndex: index) { draft in
+                    try save(trip.applying(draft))
+                }
             } else {
                 ContentUnavailableView("Travel day unavailable", systemImage: "calendar")
             }
@@ -24,6 +26,7 @@ private extension Binding where Value == String? {
 
 private struct DayForm: View {
     let original: TripDay
+    let dayIndex: Int
     let save: (TripDay) throws -> Void
     @State private var day: TripDay
     @State private var selected: Visit?
@@ -32,8 +35,9 @@ private struct DayForm: View {
     @State private var discard = false
     @Environment(\.dismiss) private var dismiss
 
-    init(original: TripDay, save: @escaping (TripDay) throws -> Void) {
+    init(original: TripDay, dayIndex: Int, save: @escaping (TripDay) throws -> Void) {
         self.original = original
+        self.dayIndex = dayIndex
         self.save = save
         _day = State(initialValue: original)
     }
@@ -52,9 +56,10 @@ private struct DayForm: View {
                 ForEach(day.visits) { visit in
                     Button { selected = visit } label: {
                         HStack {
+                            StopBadge(visit: visit, number: day.number(for: visit), dayColor: TripStyle.day(dayIndex))
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(visit.timeLabel).font(.caption.weight(.semibold))
-                                    .monospacedDigit().foregroundStyle(.teal)
+                                Text(visit.displayTime).font(.caption.weight(.semibold))
+                                    .monospacedDigit().foregroundStyle(TripStyle.timeText)
                                 Text(verbatim: visit.en).foregroundStyle(.primary)
                                 Text(verbatim: visit.zh).font(.subheadline).foregroundStyle(.secondary)
                             }
@@ -118,10 +123,10 @@ private struct DayForm: View {
     }
 }
 
-private struct VisitForm: View {
+struct VisitForm: View {
     let isNew: Bool
     let update: (Visit) throws -> Void
-    let remove: () -> Void
+    let remove: () throws -> Void
     @State private var visit: Visit
     @State private var latitude: String
     @State private var longitude: String
@@ -129,7 +134,7 @@ private struct VisitForm: View {
     @State private var confirmDelete = false
     @Environment(\.dismiss) private var dismiss
 
-    init(visit: Visit, isNew: Bool, update: @escaping (Visit) throws -> Void, remove: @escaping () -> Void) {
+    init(visit: Visit, isNew: Bool, update: @escaping (Visit) throws -> Void, remove: @escaping () throws -> Void) {
         self.isNew = isNew
         self.update = update
         self.remove = remove
@@ -203,7 +208,12 @@ private struct VisitForm: View {
                 }
             }
             .confirmationDialog("Remove this place from the day?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Remove place", role: .destructive) { remove(); dismiss() }
+                Button("Remove place", role: .destructive) {
+                    do {
+                        try remove()
+                        dismiss()
+                    } catch { failure = error.localizedDescription }
+                }
             }
             .editFailure($failure)
         }

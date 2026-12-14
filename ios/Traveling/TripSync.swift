@@ -37,6 +37,25 @@ private enum TravelKey {
         let result = SecItemDelete(query as CFDictionary)
         guard result == errSecSuccess || result == errSecItemNotFound else { throw SyncFailure.keychain }
     }
+
+    // Keep the choice with the device-only credential. A reinstall or pairing
+    // with another code must not inherit a preference from a restored backup.
+    static func allowsLockedSync() throws -> Bool {
+        var request = query
+        request[kSecReturnAttributes as String] = true
+        var item: CFTypeRef?
+        let result = SecItemCopyMatching(request as CFDictionary, &item)
+        if result == errSecItemNotFound { return false }
+        guard result == errSecSuccess, let attributes = item as? [String: Any],
+              let protection = attributes[kSecAttrAccessible as String] as? String else { throw SyncFailure.keychain }
+        return protection == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
+    }
+
+    static func setLockedSync(_ enabled: Bool) throws {
+        let value = enabled ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let result = SecItemUpdate(query as CFDictionary, [kSecAttrAccessible as String: value] as CFDictionary)
+        guard result == errSecSuccess else { throw SyncFailure.keychain }
+    }
 }
 
 private enum SyncFailure: LocalizedError {
@@ -82,6 +101,7 @@ struct TravelUpdate: Encodable {
 enum TravelFeed {
     private static func send(code: String, session: URLSession,
                              update: TravelUpdate? = nil) async throws -> (Data, String?) {
+        try Task.checkCancellation()
         guard code.wholeMatch(of: #/[A-Za-z0-9_-]{43}/#) != nil else { throw SyncFailure.invalidCode }
         var request = URLRequest(url: URL(string: "https://personal.homehomehooray.com/api/traveling")!,
                                  cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
@@ -92,6 +112,7 @@ enum TravelFeed {
             request.httpBody = try JSONEncoder().encode(update)
         }
         let (data, response) = try await session.data(for: request, delegate: RejectRedirect())
+        try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse else { throw SyncFailure.unavailable }
         switch http.statusCode {
         case 200:
@@ -153,6 +174,7 @@ private struct NotesResponse: Decodable {
     let notes: [String: String]
 
     static func fetch(code: String, session: URLSession, change: NoteChange? = nil) async throws -> [String: String] {
+        try Task.checkCancellation()
         var request = URLRequest(url: URL(string: "https://personal.homehomehooray.com/api/traveling/notes")!,
                                  cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("Bearer " + code, forHTTPHeaderField: "Authorization")
@@ -162,6 +184,7 @@ private struct NotesResponse: Decodable {
             request.httpBody = try JSONEncoder().encode(change)
         }
         let (data, response) = try await session.data(for: request, delegate: RejectRedirect())
+        try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse else { throw SyncFailure.unavailable }
         switch http.statusCode {
         case 401, 403: throw SyncFailure.invalidCode
@@ -186,7 +209,10 @@ struct SyncCredentials {
     let load: () throws -> String?
     let save: (String) throws -> Void
     let clear: () throws -> Void
-    static let keychain = Self(load: TravelKey.load, save: TravelKey.save, clear: TravelKey.clear)
+    var allowsLockedSync: () throws -> Bool = { false }
+    var setLockedSync: (Bool) throws -> Void = { _ in }
+    static let keychain = Self(load: TravelKey.load, save: TravelKey.save, clear: TravelKey.clear,
+                               allowsLockedSync: TravelKey.allowsLockedSync, setLockedSync: TravelKey.setLockedSync)
 }
 
 @MainActor
@@ -207,22 +233,87 @@ final class TripSync: ObservableObject {
     var canSyncNotes: Bool { paired && published?.canSyncNotes == true }
     var pending: Bool { published?.pending != nil }
     var itinerary: Trip? { published?.pending ?? published?.trip }
-    private let cache: PlanCache
+    @Published private(set) var syncWhileLocked = false
+    @Published private(set) var storageReady = false
+    private var cache: PlanCache
+    private let protectedDataAvailable: () -> Bool
     private let session: URLSession
     private let credentials: SyncCredentials
     private var verifiedOwner: String?
-    private var notes: DayNotes { DayNotes(directory: cache.directory) }
+    private var notes: DayNotes {
+        DayNotes(directory: cache.directory, syncWhileLocked: syncWhileLocked && canSyncNotes)
+    }
 
     init(cache: PlanCache = PlanCache(), session: URLSession = URLSession(configuration: .ephemeral),
-         credentials: SyncCredentials = .keychain) {
+         credentials: SyncCredentials = .keychain, protectedDataAvailable: @escaping () -> Bool = { true }) {
         self.cache = cache
         self.session = session
         self.credentials = credentials
-        do { paired = try credentials.load() != nil }
-        catch { failure = error.localizedDescription }
-        do { published = try cache.load() }
-        catch { failure = "Couldn’t load the saved website plan. Showing the bundled plan." }
-        updateNoteStatus()
+        self.protectedDataAvailable = protectedDataAvailable
+        restoreIfNeeded()
+    }
+
+    // A cold background launch may occur before the first unlock. An unreadable
+    // cache is never an empty cache: it may contain a pending draft or upload.
+    @discardableResult
+    func restoreIfNeeded() -> Bool {
+        if storageReady { return syncWhileLocked || protectedDataAvailable() }
+        do {
+            let allowed = try credentials.allowsLockedSync()
+            guard allowed || protectedDataAvailable() else { return false }
+            let connected = try credentials.load() != nil
+            let saved = try cache.load()
+            paired = connected
+            syncWhileLocked = connected && allowed
+            cache.syncWhileLocked = syncWhileLocked
+            published = saved
+            storageReady = true
+            failure = nil
+            updateNoteStatus()
+            return true
+        } catch {
+            if protectedDataAvailable() {
+                failure = "Couldn’t open saved sync data. Your edits are preserved. Unlock the phone and retry."
+            }
+            return false
+        }
+    }
+
+    func setSyncWhileLocked(_ enabled: Bool) throws {
+        guard paired, !busy, !editing, protectedDataAvailable() else { throw SyncFailure.busy }
+        try changeProtection(enabled)
+    }
+
+    private func changeProtection(_ enabled: Bool) throws {
+        guard enabled != syncWhileLocked else { return }
+        let includeNotes = !enabled || canSyncNotes
+        try cache.setFileProtection(syncWhileLocked: enabled, includeNotes: includeNotes)
+        do {
+            try credentials.setLockedSync(enabled)
+        } catch {
+            try cache.setFileProtection(syncWhileLocked: !enabled, includeNotes: canSyncNotes)
+            throw error
+        }
+        cache.syncWhileLocked = enabled
+        syncWhileLocked = enabled
+    }
+
+    private func checkAccess() throws {
+        guard !Task.isCancelled, syncWhileLocked || protectedDataAvailable() else { throw CancellationError() }
+    }
+
+    // Use the same serial writer as the foreground. A suspended editor or
+    // outstanding conflict never authorizes picking one version automatically.
+    func backgroundRefresh() async -> Bool {
+        guard !Task.isCancelled, !busy, !editing, !needsCode, restoreIfNeeded(), paired else { return false }
+        if conflict != nil {
+            await refreshNotes()
+            return false
+        }
+        let previous = checked
+        await refresh()
+        return !Task.isCancelled && checked != previous && failure == nil && notesFailure == nil &&
+            !pending && !notesPending && conflict == nil && noteConflicts.isEmpty && !needsCode
     }
 
     // Saving is always local first. Coalesce edits against the same server
@@ -245,7 +336,7 @@ final class TripSync: ObservableObject {
     }
 
     func refresh(pairingCode: String? = nil, preferLocal: Bool? = nil) async {
-        guard !busy, !editing else { return }
+        guard !busy, !editing, !Task.isCancelled, restoreIfNeeded() else { return }
         guard preferLocal == nil || conflict != nil else { return }
         busy = true
         defer { busy = false }
@@ -260,7 +351,9 @@ final class TripSync: ObservableObject {
                 // queued edit with the server copy used to verify that code.
                 if pairingCode != nil {
                     let check = try await TravelFeed.download(code: key, session: session)
+                    try checkAccess()
                     guard check.canEdit == true else { throw SyncFailure.editingCode }
+                    try changeProtection(false)
                     try credentials.save(key)
                     current.canSyncNotes = check.canSyncNotes
                     try cache.save(current)
@@ -284,7 +377,9 @@ final class TripSync: ObservableObject {
                 }
                 do {
                     result = try await TravelFeed.upload(update, code: key, session: session)
+                    try checkAccess()
                 } catch {
+                    try checkAccess()
                     if previous == nil && (error is TravelConflict || error is SyncFailure ||
                         (error as? URLError)?.code == .notConnectedToInternet) {
                         current.attempted = nil
@@ -295,8 +390,13 @@ final class TripSync: ObservableObject {
                 }
             } else {
                 result = try await TravelFeed.download(code: key, session: session)
-                if pairingCode != nil { try credentials.save(key) }
+                try checkAccess()
+                if pairingCode != nil {
+                    try changeProtection(false)
+                    try credentials.save(key)
+                }
             }
+            if syncWhileLocked && result.canSyncNotes != published?.canSyncNotes { try changeProtection(false) }
             paired = true
             needsCode = false
             if result.revision != published?.revision || pending || result.canEdit != published?.canEdit ||
@@ -333,6 +433,7 @@ final class TripSync: ObservableObject {
     func disconnect() {
         guard !busy, !editing else { return }
         do {
+            try changeProtection(false)
             try cache.clear()
             try credentials.clear()
             published = nil
@@ -367,7 +468,7 @@ extension TripSync {
     }
 
     func refreshNotes() async {
-        guard canSyncNotes, !busy, !editing, !needsCode else { return }
+        guard !Task.isCancelled, !busy, !editing, !needsCode, restoreIfNeeded(), canSyncNotes else { return }
         busy = true
         defer { busy = false }
         await syncPrivateNotes()
@@ -412,20 +513,24 @@ extension TripSync {
     // for each date, never with a copy of the shared itinerary.
     private func syncPrivateNotes(resolving: PrivateNoteConflict? = nil, preferLocal: Bool = false) async {
         guard let plan = published, canSyncNotes, !editing else { return }
-        defer { updateNoteStatus() }
+        defer { if syncWhileLocked || protectedDataAvailable() { updateNoteStatus() } }
         do {
+            try checkAccess()
             guard let key = try credentials.load() else { throw SyncFailure.invalidCode }
             // Cached roles support offline UI only. Recheck the actual credential
             // before the first private request after relaunch or key rotation.
             if verifiedOwner != key {
                 let verified = try await TravelFeed.download(code: key, session: session)
+                try checkAccess()
                 guard verified.canSyncNotes == true else { throw SyncFailure.invalidCode }
                 verifiedOwner = key
             }
             var history = try notes.history()
             var remote = try await NotesResponse.fetch(code: key, session: session)
+            try checkAccess()
             notesFailure = nil
             for day in plan.trip.days {
+                try checkAccess()
                 guard !editing else { return }
                 let date = day.date
                 if let resolving, resolving.date != date { continue }
@@ -478,6 +583,7 @@ extension TripSync {
                 try record(.init(base: online, attempted: local))
                 let change = NoteChange(date: date, base: online, text: local)
                 remote = try await NotesResponse.fetch(code: key, session: session, change: change)
+                try checkAccess()
                 guard !editing else { return }
                 let stored = remote[date, default: ""]
                 if stored == local {
@@ -490,6 +596,10 @@ extension TripSync {
         } catch let error as SyncFailure {
             if case .invalidCode = error { needsCode = true }
             notesFailure = error.localizedDescription
+        } catch is CancellationError {
+            return
+        } catch let error as URLError where error.code == .cancelled {
+            return
         } catch let error as NoteFailure {
             notesFailure = error.localizedDescription
         } catch is URLError {

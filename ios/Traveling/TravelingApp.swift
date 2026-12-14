@@ -2,14 +2,16 @@ import SwiftUI
 
 @main
 struct TravelingApp: App {
+    @UIApplicationDelegateAdaptor(TravelBackground.self) private var background
     private let plan = Result { try TripStore.bundled() }
 
     var body: some Scene {
         WindowGroup {
             switch plan {
             case .success(let trip):
-                TripTabs(trip: trip)
-                    .tint(.teal)
+                TripTabs(trip: trip, sync: background.sync)
+                    .environmentObject(background)
+                    .tint(TripStyle.indigo)
             case .failure(let error):
                 ContentUnavailableView("Cannot open itinerary", systemImage: "suitcase",
                                        description: Text(error.localizedDescription))
@@ -21,11 +23,21 @@ struct TravelingApp: App {
 private struct TripTabs: View {
     let trip: Trip
     @Environment(\.scenePhase) private var phase
-    @StateObject private var sync = TripSync()
+    @ObservedObject var sync: TripSync
+    @EnvironmentObject private var background: TravelBackground
     @State private var selectedDate: String?
     @State private var editingDay: TripDay?
     @State private var sharedDay: TripDay?
     @State private var selectedTab = 0
+    @State private var focusedVisit: Visit?
+    @State private var selectedStayID: Stay.ID?
+    @State private var stopEdit: StopEdit?
+
+    private struct StopEdit: Identifiable {
+        let day: TripDay
+        let visit: Visit
+        var id: String { visit.id }
+    }
 
     var body: some View {
         let plan = sync.itinerary ?? trip
@@ -38,32 +50,36 @@ private struct TripTabs: View {
         TabView(selection: $selectedTab) {
             NavigationStack {
                 VStack(spacing: 0) {
-                    DayPicker(trip: plan, index: selection)
-                    ItineraryView(trip: plan, day: day, syncingNotes: sync.canSyncNotes, busy: sync.busy) {
-                        sync.editing = true
-                        editingDay = day
-                    }
-                        .id(day.id)
-                        .refreshable { await sync.refresh() }
-                }
-                .navigationTitle(plan.title)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
+                    TripHeader(trip: plan, index: selection)
+                    ScrollView {
+                        ItineraryView(trip: plan, day: day, dayIndex: selection.wrappedValue,
+                                      syncingNotes: sync.canSyncNotes, canEdit: sync.canEdit, busy: sync.busy,
+                                      editDay: {
                             if sync.canEdit {
                                 sync.editing = true
                                 sharedDay = day
                             } else {
                                 selectedTab = 3
                             }
-                        } label: {
-                            Label(sync.canEdit ? "Edit day" : "Enable editing",
-                                  systemImage: sync.canEdit ? "square.and.pencil" : "lock")
-                                .labelStyle(.titleAndIcon)
-                        }
-                        .disabled(sync.busy)
+                        }, editNote: {
+                            sync.editing = true
+                            editingDay = day
+                        }, editVisit: { visit in
+                            sync.editing = true
+                            stopEdit = StopEdit(day: day, visit: visit)
+                        }, showMap: { visit in
+                            focusedVisit = visit
+                            selectedTab = 1
+                        }, showStay: { stay in
+                            selectedStayID = stay.id
+                            selectedTab = 2
+                        })
                     }
+                    .id(day.id)
+                    .refreshable { await sync.refresh() }
                 }
+                .background(TripStyle.canvas)
+                .toolbar(.hidden, for: .navigationBar)
                 .safeAreaInset(edge: .bottom) {
                     if sync.pending {
                         Button { selectedTab = 3 } label: {
@@ -83,31 +99,50 @@ private struct TripTabs: View {
 
             NavigationStack {
                 VStack(spacing: 0) {
-                    DayPicker(trip: plan, index: selection)
-                    DayMap(day: day).id(day.id)
+                    TripHeader(trip: plan, index: selection)
+                    DayMap(day: day, dayIndex: selection.wrappedValue, focusedVisit: $focusedVisit)
+                        .id(day.id)
                 }
-                .navigationTitle("Day map")
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
+                .toolbar(.hidden, for: .navigationBar)
             }
             .id(sync.presentationID)
             .tag(1)
             .tabItem { Label("Map", systemImage: "map") }
 
-            NavigationStack {
-                StaysView(stays: plan.stays, lodgingNote: plan.lodgingNote)
-                    .navigationTitle("Hotel stays")
+            VStack(spacing: 0) {
+                TripBanner(title: "Hotel stays", symbol: "bed.double.fill") {
+                    Text(plan.dateRange).font(.footnote.bold())
+                }
+                StaysView(stays: plan.stays, lodgingNote: plan.lodgingNote, selectedID: $selectedStayID)
             }
             .tag(2)
             .tabItem { Label("Stays", systemImage: "bed.double") }
 
-            NavigationStack {
+            VStack(spacing: 0) {
+                TripBanner(title: "Sync", symbol: "arrow.triangle.2.circlepath") {
+                    Text(plan.title).font(.subheadline.bold())
+                }
                 SyncSettings(sync: sync)
             }
             .tag(3)
             .tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
             .badge(sync.failure == nil && sync.notesFailure == nil && !sync.pending && !sync.notesPending ? 0 : 1)
+        }
+        .onChange(of: day.id) { _, _ in focusedVisit = nil }
+        .sheet(item: $stopEdit, onDismiss: {
+            sync.editing = false
+            Task { await sync.refresh() }
+        }) { edit in
+            VisitForm(visit: edit.visit, isNew: !edit.day.visits.contains { $0.id == edit.id },
+                      update: { visit in
+                          var draft = edit.day
+                          try draft.updateVisit(visit)
+                          try sync.save(plan.applying(draft))
+                      }, remove: {
+                          var draft = edit.day
+                          draft.visits.removeAll { $0.id == edit.id && $0.isAdded }
+                          try sync.save(plan.applying(draft))
+                      })
         }
         .sheet(item: $editingDay, onDismiss: {
             sync.editing = false
@@ -121,7 +156,18 @@ private struct TripTabs: View {
         }) { day in
             ItineraryEditor(trip: plan, date: day.date, save: sync.save)
         }
+        .onChange(of: sync.paired) { _, _ in background.updateSchedule() }
+        .onChange(of: sync.needsCode) { _, _ in background.updateSchedule() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.backgroundRefreshStatusDidChangeNotification)) { _ in
+            background.updateSchedule()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+            sync.restoreIfNeeded()
+            background.updateSchedule()
+        }
         .task(id: phase) {
+            if phase == .active { sync.restoreIfNeeded() }
+            background.updateSchedule()
             guard phase == .active else { return }
             // Foreground checks cover both reconnection and edits made while
             // the phone stays open. Don't retry a conflict without a decision.
@@ -135,42 +181,6 @@ private struct TripTabs: View {
                 catch { return }
             }
         }
-    }
-}
-
-private struct DayPicker: View {
-    let trip: Trip
-    @Binding var index: Int
-
-    var body: some View {
-        HStack {
-            Button { index -= 1 } label: {
-                Image(systemName: "chevron.left").frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Previous day")
-            .disabled(index == 0)
-            Spacer()
-            Menu {
-                Picker("Travel day", selection: $index) {
-                    ForEach(trip.days.indices, id: \.self) { i in
-                        let day = trip.days[i]
-                        Text("\(TripCalendar.label(day.date)) · \(day.city)").tag(i)
-                    }
-                }
-            } label: {
-                Label("Day \(index + 1) · \(TripCalendar.label(trip.days[index].date))",
-                      systemImage: "calendar")
-                    .font(.headline)
-                    .frame(minHeight: 44)
-            }
-            Spacer()
-            Button { index += 1 } label: {
-                Image(systemName: "chevron.right").frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Next day")
-            .disabled(index == trip.days.count - 1)
-        }
-        .padding(.horizontal, 8)
     }
 }
 
@@ -240,6 +250,9 @@ private struct SyncSettings: View {
                 }
                 .disabled(sync.busy)
             }
+            if sync.paired {
+                BackgroundSyncSection(sync: sync)
+            }
             if sync.paired || sync.published != nil {
                 Section {
                     if sync.paired {
@@ -247,7 +260,7 @@ private struct SyncSettings: View {
                     }
                     Button("Disconnect", role: .destructive) { confirmDisconnect = true }
                 } footer: {
-                    Text("Traveling syncs while open and retries saved edits when you reconnect.")
+                    Text("Traveling checks for updates when opened and during background refreshes. Tap Refresh now for an immediate check.")
                 }
                 .disabled(sync.busy)
             }
@@ -270,7 +283,8 @@ private struct SyncSettings: View {
                 }
             }
         }
-        .navigationTitle("Sync")
+        .scrollContentBackground(.hidden)
+        .background(TripStyle.canvas)
         .confirmationDialog("Replace the other private note?",
                             isPresented: Binding(get: { noteChoice != nil }, set: { if !$0 { noteChoice = nil } }),
                             titleVisibility: .visible, presenting: noteChoice) { note in
@@ -296,5 +310,52 @@ private struct SyncSettings: View {
                             isPresented: $confirmDisconnect, titleVisibility: .visible) {
             Button("Disconnect", role: .destructive) { sync.disconnect() }
         }
+    }
+}
+
+private struct BackgroundSyncSection: View {
+    @ObservedObject var sync: TripSync
+    @EnvironmentObject private var background: TravelBackground
+    @State private var confirmAccess = false
+    @State private var protectionError = false
+
+    var body: some View {
+        Section {
+            LabeledContent("Background sync", value: background.status)
+            if let last = background.lastSuccess {
+                LabeledContent("Last background sync", value: last.formatted(date: .abbreviated, time: .shortened))
+            }
+            Toggle("Sync while locked", isOn: Binding(get: { sync.syncWhileLocked }, set: { enabled in
+                if enabled { confirmAccess = true } else { changeProtection(false) }
+            }))
+            .disabled(sync.busy || sync.needsCode)
+            if protectionError {
+                Text("Couldn’t change lock protection. Unlock your phone and try again.").foregroundStyle(.red)
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("iOS chooses when to refresh. Leave Traveling in the app switcher.")
+                if UIApplication.shared.backgroundRefreshStatus != .available {
+                    Text("Check Settings → General → Background App Refresh and turn off Low Power Mode.")
+                }
+                Text(sync.syncWhileLocked
+                     ? "After a restart, unlock your iPhone once before syncing."
+                     : "Background sync waits until your phone is unlocked.")
+            }
+        }
+        .confirmationDialog("Allow sync while locked?", isPresented: $confirmAccess, titleVisibility: .visible) {
+            Button("Allow while locked") { changeProtection(true) }
+        } message: {
+            Text(sync.canSyncNotes
+                 ? "After the first unlock following a restart, Traveling can access your sync code, itinerary and private notes while the iPhone is locked. You can switch this off at any time."
+                 : "After the first unlock following a restart, Traveling can access your sync code and itinerary while the iPhone is locked. Phone-only notes stay locked.")
+        }
+    }
+
+    private func changeProtection(_ enabled: Bool) {
+        do {
+            try sync.setSyncWhileLocked(enabled)
+            protectionError = false
+        } catch { protectionError = true }
     }
 }
