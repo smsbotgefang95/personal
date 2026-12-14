@@ -423,7 +423,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="assets/traveling-places.js?v=20261209-map-controls"></script>
 <script src="assets/traveling-times.js?v=20261209-clean-times"></script>
-<script src="assets/traveling-routes.js?v=20261209-clean-times"></script>
+<script src="assets/traveling-routes.js?v=20261214-walk"></script>
 <script>
 const placeTypes = new Map([
   ["restaurant", {label:"Restaurant", color:"#a33d32", ink:"#fff"}],
@@ -672,28 +672,28 @@ const tripDays = [
       hotelStop(mapiStay, at("≈11:30", "≈12:35", walk), "Pick up bags at MaPi Suites and have a quick lunch", "回MaPi Suites取行李并吃简餐"),
       {time: at("≈12:50", "≈13:30", walk), en: "Roma Termini · Train to Venice", zh: "罗马特米尼站，乘车前往威尼斯", ...transit.termini},
       {time: at("≈17:30", "≈17:50", rail, "≈4h"), en: "Venezia Santa Lucia", zh: "威尼斯圣露西亚站", ...transit.santaLucia},
-      via(at("TBD", "TBD", walk), ...veniceHotel),
-      {time: at("≈19:30", "≈20:00", boat), visitNote: "Optional evening walk · 可选夜游", en: "Rialto Bridge (optional if energy allows)", zh: "体力允许可逛里亚托桥", region: "venice", point: [45.438, 12.33585], labelEn: "Rialto Bridge", labelZh: "里亚托桥"},
-      via(at("TBD", null, boat), ...veniceHotel)
+      via(at("≈18:00", "≈18:50", walk, "≈10m"), ...veniceHotel),
+      {time: at("≈19:30", "≈20:00", boat, "≈40m"), visitNote: "Optional evening walk · 可选夜游", en: "Rialto Bridge (optional if energy allows)", zh: "体力允许可逛里亚托桥", region: "venice", point: [45.438, 12.33585], labelEn: "Rialto Bridge", labelZh: "里亚托桥"},
+      via(at("≈20:40", null, boat, "≈40m"), ...veniceHotel)
     ],
     tip: "Travel light at the gallery; luggage stays at the hotel or a luggage-storage point. Check the ticket’s own instructions for exchange time. · 美术馆只带小包，行李留在酒店或寄存点；按实际票种说明确认换票时间。"
   },
   {id: "apr18", nav: "Sun 4/18", date: "Sunday, April 18th", city: "Venice · 威尼斯", area: "Dorsoduro → San Marco → Grand Canal · 多尔索杜罗 → 圣马可 → 大运河",
     timeline: [
-      via(at(null, "TBD"), ...veniceHotel),
-      {time: at("≈09:00", "≈10:25", boat), en: "Accademia Galleries", zh: "威尼斯学院美术馆", mapBefore: [transit.ferrovia], region: "venice", point: [45.43139, 12.32833]},
+      via(at(null, "≈08:05"), ...veniceHotel),
+      {time: at("≈09:00", "≈10:25", boat, "≈55m"), en: "Accademia Galleries", zh: "威尼斯学院美术馆", mapBefore: [transit.ferrovia], region: "venice", point: [45.43139, 12.32833]},
       {time: at("≈10:50", "≈13:00", walk), en: "Doge’s Palace", zh: "总督宫", region: "venice", point: [45.43373, 12.34019]},
       via(at("≈13:05", "≈14:00", walk), "Lunch near St Mark’s Square", "圣马可广场附近午餐"),
       {time: at("≈14:05", "≈15:15", walk), en: "St Mark’s Basilica", zh: "圣马可大教堂（周日下午参观）", region: "venice", point: [45.43451, 12.33971], labelZh: "圣马可大教堂"},
       {time: at("≈15:45", "≈17:30", travelMode("Walk via Accademia Bridge · 学院桥", "walk")), en: "Walk along the Grand Canal", zh: "傍晚沿大运河自由漫步", region: "venice", point: [45.43203, 12.33566], labelEn: "Grand Canal", labelZh: "大运河"},
-      via(at("TBD", null, boat), ...veniceHotel)
+      via(at("≈18:25", null, boat, "≈55m"), ...veniceHotel)
     ],
     tip: "Check the 2027 Sunday visitor hours before travel; register for the Venice access-fee exemption QR code if required. · 出发前核对2027年周日开放时段，并按规定登记住宿免进城费二维码。"
   },
   {id: "apr19", nav: "Mon 4/19", date: "Monday, April 19th", city: "Venice → Florence · 威尼斯 → 佛罗伦萨", area: "Duomo complex & historic center · 大教堂建筑群与老城",
     timeline: [
-      via(at(null, "TBD"), ...veniceHotel),
-      transferStop(at("≈07:30", "≈08:00", walk), transit.santaLucia),
+      via(at(null, "≈07:20"), ...veniceHotel),
+      transferStop(at("≈07:30", "≈08:00", walk, "≈10m"), transit.santaLucia),
       {time: at("≈10:15", "≈10:25", rail, "≈2h 15m"), en: "Firenze Santa Maria Novella", zh: "佛罗伦萨新圣母玛利亚站", ...transit.smn},
       hotelStop(florenceStay, at("≈10:40", "≈12:55", walk), "La Dimora del Mercante · Bags & lunch nearby", "酒店寄存行李，在共和广场附近午餐"),
       {time: at("≈13:05", "≈14:30", walk), entry: "13:30", en: "Brunelleschi’s Dome · Aim for 13:30 entry", zh: "圣母百花大教堂穹顶（计划 13:30 入场）", region: "florence", point: [43.77308, 11.25695], labelEn: "Brunelleschi’s Dome", labelZh: "圣母百花大教堂穹顶"},

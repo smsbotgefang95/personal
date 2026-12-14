@@ -66,8 +66,9 @@ function modeChoices(from, to) {
   const flight = plan?.icons.includes("airport");
   const choices = new Map();
   if (original === "plan") {
-    choices.set("plan", {...plan, icon:plan.icons[0], directions:to.indoor ? "walking" : "transit"});
+    choices.set("plan", {...plan, icon:plan.icons[0], directions:to.indoor || plan === walk ? "walking" : "transit"});
     if (flight || to.indoor) return choices;
+    if (plan === walk) choices.get("plan").label = "Planned walk";
   }
   if (original === "coach") choices.set("coach", routeModes.coach);
   choices.set("walk", routeModes.walk);
