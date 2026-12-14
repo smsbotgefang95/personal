@@ -513,10 +513,11 @@ const florenceStay = {
   }
 };
 const veniceStay = {
-  city: "venice", heading: "Venice · 威尼斯",
-  name: "Venice hotel · TBD", labelEn: "Venice hotel · TBD", labelZh: "威尼斯酒店待定",
+  city: "venice", heading: "Venice · 威尼斯 · Confirmed · 已预订",
+  name: "Abbazia De Luxe", labelEn: "Abbazia De Luxe", labelZh: "Abbazia De Luxe 酒店",
   dates: "Apr 17–19, 2027 · 2 nights",
-  address: "Location pending · 地址待定",
+  address: "Calle Priuli dei Cavalletti 61, Cannaregio, 30121 Venezia",
+  point: [45.44125, 12.32235], // Approximate, opposite Ponte degli Scalzi
   events: {
     apr17: ["Check-in", "Night 1 of 2 · 第 1 晚"],
     apr18: ["Venice · 威尼斯", "Night 2 of 2 · 第 2 晚"],
@@ -587,7 +588,6 @@ const transit = {
   pompei: transportPlace("rail", "Pompei Scavi – Villa dei Misteri", "庞贝遗址站", [40.74879, 14.4809]),
   santaLucia: transportPlace("rail", "Venezia Santa Lucia", "威尼斯圣露西亚站", [45.4411, 12.321]),
   ferrovia: transportPlace("ferry", "Ferrovia water-bus stops", "火车站前水上巴士码头区", [45.4406, 12.3217]),
-  venicePier: transportPlace("ferry", "Hotel-side pier · TBD", "酒店附近码头待定"),
   smn: transportPlace("rail", "Firenze Santa Maria Novella", "佛罗伦萨新圣母玛利亚站", [43.7765, 11.2479]),
   pickup: transportPlace("bus", "Florence tour pickup · TBD", "佛罗伦萨集合地点待定"),
   dropoff: transportPlace("bus", "Florence tour drop-off · TBD", "佛罗伦萨下车点待定")
@@ -671,8 +671,8 @@ const tripDays = [
       {time: at("≈08:30", "≈11:00", walk), entry: "09:00", en: "Galleria Borghese · 09:00–11:00 visit", zh: "博尔盖塞美术馆（计划 09:00–11:00 参观）", region: "rome", point: [41.9141133, 12.4921053], labelEn: "Borghese Gallery", labelZh: "博尔盖塞美术馆"},
       hotelStop(mapiStay, at("≈11:30", "≈12:35", walk), "Pick up bags at MaPi Suites and have a quick lunch", "回MaPi Suites取行李并吃简餐"),
       {time: at("≈12:50", "≈13:30", walk), en: "Roma Termini · Train to Venice", zh: "罗马特米尼站，乘车前往威尼斯", ...transit.termini},
-      {time: at("≈17:30", "≈17:50", rail, "≈4h"), en: "Venezia Santa Lucia", zh: "威尼斯圣露西亚站", ...transit.santaLucia, mapAfter: [transit.ferrovia, transit.venicePier]},
-      via(at("TBD", "TBD", boat), ...veniceHotel),
+      {time: at("≈17:30", "≈17:50", rail, "≈4h"), en: "Venezia Santa Lucia", zh: "威尼斯圣露西亚站", ...transit.santaLucia},
+      via(at("TBD", "TBD", walk), ...veniceHotel),
       {time: at("≈19:30", "≈20:00", boat), visitNote: "Optional evening walk · 可选夜游", en: "Rialto Bridge (optional if energy allows)", zh: "体力允许可逛里亚托桥", region: "venice", point: [45.438, 12.33585], labelEn: "Rialto Bridge", labelZh: "里亚托桥"},
       via(at("TBD", null, boat), ...veniceHotel)
     ],
@@ -681,7 +681,7 @@ const tripDays = [
   {id: "apr18", nav: "Sun 4/18", date: "Sunday, April 18th", city: "Venice · 威尼斯", area: "Dorsoduro → San Marco → Grand Canal · 多尔索杜罗 → 圣马可 → 大运河",
     timeline: [
       via(at(null, "TBD"), ...veniceHotel),
-      {time: at("≈09:00", "≈10:25", boat), en: "Accademia Galleries", zh: "威尼斯学院美术馆", mapBefore: [transit.venicePier], region: "venice", point: [45.43139, 12.32833]},
+      {time: at("≈09:00", "≈10:25", boat), en: "Accademia Galleries", zh: "威尼斯学院美术馆", mapBefore: [transit.ferrovia], region: "venice", point: [45.43139, 12.32833]},
       {time: at("≈10:50", "≈13:00", walk), en: "Doge’s Palace", zh: "总督宫", region: "venice", point: [45.43373, 12.34019]},
       via(at("≈13:05", "≈14:00", walk), "Lunch near St Mark’s Square", "圣马可广场附近午餐"),
       {time: at("≈14:05", "≈15:15", walk), en: "St Mark’s Basilica", zh: "圣马可大教堂（周日下午参观）", region: "venice", point: [45.43451, 12.33971], labelZh: "圣马可大教堂"},
@@ -693,7 +693,7 @@ const tripDays = [
   {id: "apr19", nav: "Mon 4/19", date: "Monday, April 19th", city: "Venice → Florence · 威尼斯 → 佛罗伦萨", area: "Duomo complex & historic center · 大教堂建筑群与老城",
     timeline: [
       via(at(null, "TBD"), ...veniceHotel),
-      {...transferStop(at("≈07:30", "≈08:00", boat), transit.santaLucia), mapBefore: [transit.venicePier, transit.ferrovia]},
+      transferStop(at("≈07:30", "≈08:00", walk), transit.santaLucia),
       {time: at("≈10:15", "≈10:25", rail, "≈2h 15m"), en: "Firenze Santa Maria Novella", zh: "佛罗伦萨新圣母玛利亚站", ...transit.smn},
       hotelStop(florenceStay, at("≈10:40", "≈12:55", walk), "La Dimora del Mercante · Bags & lunch nearby", "酒店寄存行李，在共和广场附近午餐"),
       {time: at("≈13:05", "≈14:30", walk), entry: "13:30", en: "Brunelleschi’s Dome · Aim for 13:30 entry", zh: "圣母百花大教堂穹顶（计划 13:30 入场）", region: "florence", point: [43.77308, 11.25695], labelEn: "Brunelleschi’s Dome", labelZh: "圣母百花大教堂穹顶"},
