@@ -25,6 +25,7 @@ enum TripCalendar {
 struct Trip: Decodable, Identifiable {
     let schemaVersion: Int
     let id, title: String
+    let lodgingNote: String?
     let stays: [Stay]
     let days: [TripDay]
 
@@ -47,7 +48,7 @@ struct Stay: Decodable, Identifiable {
 struct TripDay: Decodable, Identifiable {
     var id: String { date }
     let date, city, area, tip: String
-    let flight, lodgingNote: String?
+    let flight, lodgingNote, note, subheading: String?
     let visits: [Visit]
 
     // Several visits may share an address, including the start and end of a day.
@@ -73,7 +74,7 @@ struct MapPin: Identifiable {
 
 struct Visit: Decodable, Identifiable {
     let id, en, zh, kind: String
-    let labelEn, labelZh, entry, visitNote: String?
+    let labelEn, labelZh, entry, visitNote, placeNote: String?
     let transfer, indoor: Bool
     let stayID: String?
     let coordinate: Coordinate?

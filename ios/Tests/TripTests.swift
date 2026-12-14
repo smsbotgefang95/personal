@@ -44,7 +44,8 @@ enum TripTests {
             try expectRejection { _ = try TripStore.decode(Data(invalid.utf8)) }
         }
         try checkNotes(tripID: trip.id, date: rome.date)
-        print("Traveling data, calendar, map, validation and day note tests passed.")
+        try checkCache(data)
+        print("Traveling data, calendar, map, validation, notes and published plan tests passed.")
     }
 
     static func expectRejection(_ operation: () throws -> Void) throws {
@@ -64,5 +65,54 @@ enum TripTests {
         precondition(original == "Morning\n斗兽场" && other.isEmpty)
         try expectRejection { _ = try reopened.read(tripID: "../outside", date: date) }
         try expectRejection { _ = try reopened.read(tripID: tripID, date: "2027-02-29") }
+    }
+
+    static func checkCache(_ data: Data) throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = PlanCache(directory: directory)
+        let notes = DayNotes(directory: directory)
+        try notes.save("Phone note", tripID: "italy-2027", date: "2027-04-14")
+
+        typealias Object = [String: Any]
+        var trip = try JSONSerialization.jsonObject(with: data) as! Object
+        var days = trip["days"] as! [Object]
+        var visits = days[2]["visits"] as! [Object]
+        visits[1]["placeNote"] = "Gate 1"
+        visits.swapAt(1, 2)
+        days[2]["visits"] = visits
+        days[2]["note"] = "Website note"
+        days[2]["subheading"] = "Rome"
+        trip["days"] = days
+        trip["lodgingNote"] = "Leave bags"
+        func envelope(_ changes: Object = [:]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "trip": trip.merging(changes) { _, new in new },
+                "revision": String(repeating: "a", count: 32), "updatedAt": "2026-12-14T15:56:48Z"
+            ])
+        }
+        let published = try cache.replace(with: envelope())
+        let day = published.trip.days[2]
+        precondition(published.trip.lodgingNote == "Leave bags" && day.subheading == "Rome")
+        precondition(day.visits[2].id == "apr14:plan:1" && day.visits[2].placeNote == "Gate 1")
+
+        // An interrupted or incompatible sync must leave the offline copy intact.
+        let oversized = try envelope() + Data(repeating: 32, count: 1_048_576)
+        for bad in [Data("{".utf8), try envelope(["schemaVersion": 2]),
+                    try envelope(["id": "wrong-trip"]), oversized] {
+            do {
+                _ = try cache.replace(with: bad)
+                fatalError("Accepted invalid published plan")
+            } catch is DecodingError {
+                precondition(bad == Data("{".utf8))
+            } catch is TripError {}
+            let restored = try PlanCache(directory: directory).load()
+            precondition(restored?.revision == published.revision)
+            precondition(restored?.trip.days[2].note == "Website note")
+        }
+        try cache.clear()
+        let empty = try cache.load()
+        let phone = try notes.read(tripID: published.trip.id, date: day.date)
+        precondition(empty == nil && phone == "Phone note")
     }
 }

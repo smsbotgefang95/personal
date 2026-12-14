@@ -58,6 +58,7 @@ placeNote.addEventListener("input", () => {
     message = "Saved for this page session only";
   }
   if (message !== noteStatus.textContent) noteStatus.textContent = message;
+  document.dispatchEvent(new Event("travel:edited"));
 });
 function openPlaceCard(visit, marker) {
   travelMap.closePopup();

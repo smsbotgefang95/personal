@@ -3,13 +3,16 @@ import SwiftUI
 struct ItineraryView: View {
     let trip: Trip
     let day: TripDay
-    @State private var editingNote = false
+    let editNote: () -> Void
 
     var body: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(day.city).font(.title2.bold())
+                    if let heading = day.subheading, !heading.isEmpty {
+                        Text(heading).font(.headline)
+                    }
                     Text(day.area).foregroundStyle(.secondary)
                     if let flight = day.flight {
                         Label(flight, systemImage: "airplane")
@@ -34,15 +37,15 @@ struct ItineraryView: View {
             } footer: {
                 Text("≈ means approximate. Entry targets are planned times.")
             }
+            if let note = day.note, !note.isEmpty {
+                Section("Website note") { Text(note).textSelection(.enabled) }
+            }
             Section("For this day") {
                 Text(day.tip).font(.subheadline)
-                Button { editingNote = true } label: {
+                Button(action: editNote) {
                     Label("My day note", systemImage: "square.and.pencil")
                 }
             }
-        }
-        .sheet(isPresented: $editingNote) {
-            DayNoteEditor(tripID: trip.id, date: day.date)
         }
     }
 }
@@ -93,6 +96,9 @@ struct VisitDetail: View {
                 Text(visit.en).font(.title2.bold())
                 Text(visit.zh).foregroundStyle(.secondary)
                 if let note = visit.visitNote { Text(note) }
+            }
+            if let note = visit.placeNote, !note.isEmpty {
+                Section("Website note") { Text(note).textSelection(.enabled) }
             }
             Section("Local schedule") {
                 if let arrival = visit.arrive { LabeledContent("Arrive", value: arrival) }
@@ -147,24 +153,34 @@ struct WalkingLinks: View {
 
 struct StaysView: View {
     let stays: [Stay]
+    let lodgingNote: String?
 
     var body: some View {
-        List(stays) { stay in
-            Section(stay.heading) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(stay.name).font(.headline)
-                    Text(stay.address).textSelection(.enabled)
-                    Text("\(TripCalendar.label(stay.checkIn)) → \(TripCalendar.label(stay.checkOut))")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    if let note = stay.checkoutNotes?[stay.checkOut] { Text(note).font(.footnote) }
-                }
-                WalkingLinks(coordinate: stay.coordinate)
+        List {
+            if let note = lodgingNote, !note.isEmpty {
+                Section("Website lodging note") { Text(note).textSelection(.enabled) }
             }
+            ForEach(stays) { stay in
+                staySection(stay)
+            }
+        }
+    }
+
+    private func staySection(_ stay: Stay) -> some View {
+        Section(stay.heading) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(stay.name).font(.headline)
+                Text(stay.address).textSelection(.enabled)
+                Text("\(TripCalendar.label(stay.checkIn)) → \(TripCalendar.label(stay.checkOut))")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                if let note = stay.checkoutNotes?[stay.checkOut] { Text(note).font(.footnote) }
+            }
+            WalkingLinks(coordinate: stay.coordinate)
         }
     }
 }
 
-private struct DayNoteEditor: View {
+struct DayNoteEditor: View {
     let tripID: String
     let date: String
     private let notes = DayNotes()

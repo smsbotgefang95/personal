@@ -21,8 +21,11 @@ enum TripStore {
     }
 
     static func decode(_ data: Data) throws -> Trip {
-        let trip = try JSONDecoder().decode(Trip.self, from: data)
-        guard trip.schemaVersion == 1 else { throw TripError.unsupported }
+        try validate(JSONDecoder().decode(Trip.self, from: data))
+    }
+
+    static func validate(_ trip: Trip) throws -> Trip {
+        guard trip.schemaVersion == 1, trip.id == "italy-2027" else { throw TripError.unsupported }
         guard !trip.days.isEmpty, !trip.id.isEmpty, !trip.title.isEmpty else {
             throw TripError.invalid("trip")
         }
@@ -50,7 +53,7 @@ enum TripStore {
                 if let id = visit.stayID, !stayIDs.contains(id) {
                     throw TripError.invalid("hotel reference at \(visit.id)")
                 }
-                if let url = visit.ticketURL, url.scheme != "https" || url.host == nil {
+                if let url = visit.ticketURL, url.scheme != "https" || url.host == nil || url.user != nil {
                     throw TripError.invalid("ticket link at \(visit.id)")
                 }
             }
@@ -92,5 +95,49 @@ struct DayNotes {
         options.insert(.completeFileProtection)
         #endif
         try Data(text.utf8).write(to: url, options: options)
+    }
+}
+
+// The server returns one complete revision. Validate before replacing the
+// last known-good file, including when loading that file on a cold start.
+struct PublishedPlan: Decodable {
+    let revision: String
+    let updatedAt: Date
+    let trip: Trip
+
+    static func decode(_ data: Data) throws -> PublishedPlan {
+        guard data.count <= 1024 * 1024 else { throw TripError.invalid("download size") }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let plan = try decoder.decode(Self.self, from: data)
+        guard !plan.revision.isEmpty else { throw TripError.invalid("revision") }
+        _ = try TripStore.validate(plan.trip)
+        return plan
+    }
+}
+
+struct PlanCache {
+    var directory: URL = .applicationSupportDirectory
+    private var file: URL { directory.appending(path: "italy-2027-published.json") }
+
+    func load() throws -> PublishedPlan? {
+        do { return try PublishedPlan.decode(Data(contentsOf: file)) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+    }
+
+    func replace(with data: Data) throws -> PublishedPlan {
+        let plan = try PublishedPlan.decode(data)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var options: Data.WritingOptions = [.atomic]
+        #if os(iOS)
+        options.insert(.completeFileProtection)
+        #endif
+        try data.write(to: file, options: options)
+        return plan
+    }
+
+    func clear() throws {
+        do { try FileManager.default.removeItem(at: file) }
+        catch CocoaError.fileNoSuchFile {}
     }
 }

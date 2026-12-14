@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Small same-origin API for shared personal site data."""
 
+import base64
+import hmac
 import json
 import os
 import subprocess
@@ -58,6 +60,11 @@ PUBLIC_PATH = Path(PUBLIC_PATH).expanduser() if PUBLIC_PATH else None
 REPO_DIR = env_path("VOCAB_REPO_DIR", "~/personal")
 REPO_DATA_PATH = REPO_DIR / "data" / "vocabulary-overrides.json"
 ADMIN_KEY = os.environ.get("VOCAB_ADMIN_KEY", "")
+TRAVEL_ADMIN_KEY = os.environ.get("TRAVEL_ADMIN_KEY", ADMIN_KEY).strip()
+TRAVEL_PATH = "/api/traveling"
+TRAVEL_DATA_PATH = env_path("TRAVEL_DATA_PATH", "~/personal-data/traveling-italy-2027.json")
+TRAVEL_MAX_BYTES = 512 * 1024
+TRAVEL_LOCK = threading.Lock()
 GIT_SYNC = os.environ.get("VOCAB_GIT_SYNC", "1") != "0"
 LIFE_EVENTS_DATA_PATH = env_path("LIFE_EVENTS_DATA_PATH", "~/personal-data/life-events.json")
 LIFE_EVENTS_PUBLIC_PATH = os.environ.get("LIFE_EVENTS_PUBLIC_PATH")
@@ -1581,22 +1588,209 @@ def write_learning_english_custom(payload):
     return git_result
 
 
+def travel_keys():
+    # The phone only receives the read token. Neither token grants site access.
+    def derive(role):
+        label = f"personal/traveling/italy-2027/v1/{role}".encode()
+        digest = hmac.digest(TRAVEL_ADMIN_KEY.encode(), label, "sha256")
+        return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+
+    return derive("read"), derive("write")
+
+
+def travel_json(raw):
+    def unique_fields(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate field")
+        return result
+
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+
+
+def validate_travel_trip(trip):
+    """Check the version 1 Swift decoding contract before replacing a good plan."""
+    def require(condition):
+        if not condition:
+            raise ValueError("invalid trip")
+
+    def fields(item, required, optional="", other=""):
+        require(isinstance(item, dict))
+        require(item.keys() <= set((required + " " + optional + " " + other).split()))
+        for key in required.split():
+            require(isinstance(item.get(key), str) and item[key].strip())
+        for key in optional.split():
+            require(item.get(key) is None or isinstance(item[key], str))
+
+    def calendar_date(value):
+        require(isinstance(value, str) and len(value) == 10)
+        require(datetime.strptime(value, "%Y-%m-%d").date().isoformat() == value)
+
+    def coordinate(point):
+        require(isinstance(point, dict) and point.keys() == {"latitude", "longitude"})
+        for name, bound in (("latitude", 90), ("longitude", 180)):
+            require(type(point[name]) in (int, float) and -bound <= point[name] <= bound)
+
+    fields(trip, "id title", "lodgingNote", "schemaVersion days stays")
+    require(type(trip.get("schemaVersion")) is int and trip["schemaVersion"] == 1)
+    require(trip["id"] == "italy-2027")
+    require(isinstance(trip.get("stays"), list))
+    require(isinstance(trip.get("days"), list) and trip["days"])
+    stay_ids, visit_ids = set(), set()
+    for stay in trip["stays"]:
+        fields(stay, "id name heading address checkIn checkOut", other="coordinate notes checkoutNotes")
+        require(stay["id"] not in stay_ids)
+        stay_ids.add(stay["id"])
+        calendar_date(stay["checkIn"])
+        calendar_date(stay["checkOut"])
+        require(stay["checkIn"] < stay["checkOut"])
+        coordinate(stay.get("coordinate"))
+        for key in ("notes", "checkoutNotes"):
+            if stay.get(key) is not None:
+                require(isinstance(stay[key], dict))
+                for date, text in stay[key].items():
+                    calendar_date(date)
+                    require(isinstance(text, str))
+
+    previous = ""
+    for day in trip["days"]:
+        fields(day, "date city area tip", "flight lodgingNote note subheading", "visits")
+        calendar_date(day["date"])
+        require(day["date"] > previous)
+        previous = day["date"]
+        require(isinstance(day.get("visits"), list) and day["visits"])
+        for visit in day["visits"]:
+            fields(visit, "id en zh kind",
+                   "labelEn labelZh entry visitNote placeNote stayID arrive depart "
+                   "inboundMode duration ticketURL ticketLabel",
+                   "transfer indoor coordinate before after")
+            require(visit["id"] not in visit_ids)
+            visit_ids.add(visit["id"])
+            require(isinstance(visit.get("transfer"), bool) and isinstance(visit.get("indoor"), bool))
+            require(visit.get("stayID") is None or visit["stayID"] in stay_ids)
+            if visit.get("coordinate") is not None:
+                coordinate(visit["coordinate"])
+            for key in ("before", "after"):
+                require(isinstance(visit.get(key), list))
+                for waypoint in visit[key]:
+                    fields(waypoint, "en zh", other="coordinate")
+                    if waypoint.get("coordinate") is not None:
+                        coordinate(waypoint["coordinate"])
+            if visit.get("ticketURL") is not None:
+                url = visit["ticketURL"]
+                require(not any(c.isspace() or ord(c) < 32 or c in "\\\x7f" for c in url))
+                parts = urllib.parse.urlsplit(url)
+                require(url.startswith("https://") and parts.hostname and parts.username is None)
+                require(parts.port is None or parts.port > 0)
+                host = parts.hostname.encode("idna").decode("ascii")
+                require(len(host) <= 253 and all(
+                    label and not label.startswith("-") and not label.endswith("-")
+                    and label.replace("-", "").isalnum() for label in host.split(".")))
+
+    # Also reject invalid Unicode and accidental credentials pasted into notes.
+    text = json.dumps(trip, ensure_ascii=False, allow_nan=False)
+    text.encode("utf-8")
+    require(not any(key in text for key in (TRAVEL_ADMIN_KEY, *travel_keys())))
+
+
+def travel_snapshot(incoming=None):
+    # The service runs one ThreadingHTTPServer with concurrent request handlers.
+    # Keep the read, revision check and atomic replacement in one critical section.
+    with TRAVEL_LOCK:
+        try:
+            current = travel_json(TRAVEL_DATA_PATH.read_bytes())
+        except FileNotFoundError:
+            current = None
+        else:
+            if not isinstance(current, dict) or current.keys() != {"revision", "updatedAt", "trip"}:
+                raise ValueError("invalid stored snapshot")
+            revision = current["revision"]
+            if not isinstance(revision, str) or uuid.UUID(hex=revision).hex != revision:
+                raise ValueError("invalid stored revision")
+            datetime.strptime(current["updatedAt"], "%Y-%m-%dT%H:%M:%SZ")
+            validate_travel_trip(current["trip"])
+        if incoming is None:
+            if current is None:
+                return 404, {"error": "no_snapshot"}
+            return 200, current
+
+        revision = current["revision"] if current else None
+        if current is None or current["trip"] != incoming["trip"]:
+            if incoming["baseRevision"] != revision:
+                return 409, {"revision": revision, "updatedAt": current["updatedAt"] if current else None}
+            current = {
+                "trip": incoming["trip"],
+                "revision": uuid.uuid4().hex,
+                "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+            atomic_write(TRAVEL_DATA_PATH, current)
+        read, write = travel_keys()
+        return 200, {"revision": current["revision"], "updatedAt": current["updatedAt"],
+                     "writeKey": write, "readKey": read}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "VocabularyAPI/1.0"
 
-    def send_json(self, status, payload):
+    def send_json(self, status, payload, *, cors=True):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Vocab-Admin-Key, X-Life-Events-Admin-Key, X-Time-Tracking-Admin-Key, X-Urine-Log-Admin-Key, X-Water-Log-Admin-Key, X-Learning-English-Admin-Key, X-Smart-Shopping-Admin-Key")
+        if cors:
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Vocab-Admin-Key, X-Life-Events-Admin-Key, X-Time-Tracking-Admin-Key, X-Urine-Log-Admin-Key, X-Water-Log-Admin-Key, X-Learning-English-Admin-Key, X-Smart-Shopping-Admin-Key")
         self.end_headers()
         self.wfile.write(body)
 
+    def travel_request(self):
+        def reply(status, payload):
+            self.send_json(status, payload, cors=False)
+
+        if self.path != TRAVEL_PATH:
+            return reply(400, {"error": "no_query_parameters"})
+        if not TRAVEL_ADMIN_KEY:
+            return reply(503, {"error": "sync_unavailable"})
+        read, write = travel_keys()
+        allowed = (write, read) if self.command == "GET" else (write, TRAVEL_ADMIN_KEY)
+        headers = self.headers.get_all("Authorization", [])
+        if len(headers) != 1 or not any(hmac.compare_digest(headers[0].encode(), ("Bearer " + k).encode())
+                                        for k in allowed):
+            return reply(401, {"error": "authorization_required"})
+        incoming = None
+        if self.command == "POST":
+            if self.headers.get_content_type() != "application/json":
+                return reply(415, {"error": "json_required"})
+            try:
+                length, = self.headers.get_all("Content-Length", [])
+                if not length.isdigit() or self.headers.get("Transfer-Encoding") is not None:
+                    raise ValueError
+                length = int(length)
+                if length > TRAVEL_MAX_BYTES:
+                    return reply(413, {"error": "payload_too_large"})
+                body = self.rfile.read(length)
+                if len(body) != length:
+                    raise ValueError
+                incoming = travel_json(body)
+                if not isinstance(incoming, dict) or incoming.keys() != {"trip", "baseRevision"}:
+                    raise ValueError
+                base = incoming["baseRevision"]
+                if base is not None and (not isinstance(base, str) or not 0 < len(base) <= 128):
+                    raise ValueError
+                validate_travel_trip(incoming["trip"])
+            except (ValueError, RecursionError):
+                return reply(400, {"error": "invalid_snapshot"})
+        try:
+            status, result = travel_snapshot(incoming)
+        except (OSError, ValueError, TypeError, RecursionError):
+            return reply(503, {"error": "sync_unavailable"})
+        reply(status, result)
+
     def do_OPTIONS(self):
+        if self.path.split("?", 1)[0] == TRAVEL_PATH:
+            return self.send_json(405, {"error": "method_not_allowed"}, cors=False)
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
@@ -1631,6 +1825,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        if path == TRAVEL_PATH:
+            return self.travel_request()
         if path == "/api/water-entries":
             if WATER_LOG_ADMIN_KEY and self.headers.get("X-Water-Log-Admin-Key") != WATER_LOG_ADMIN_KEY:
                 self.send_json(401, {"ok": False, "error": "admin_key_required"})
@@ -1801,6 +1997,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
+        if path == TRAVEL_PATH:
+            return self.travel_request()
         if path == "/api/water-entries":
             if WATER_LOG_ADMIN_KEY and self.headers.get("X-Water-Log-Admin-Key") != WATER_LOG_ADMIN_KEY:
                 self.send_json(401, {"ok": False, "error": "admin_key_required", "message": "The Personal site private key is required."})
@@ -2007,6 +2205,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "git": git_result})
 
     def log_message(self, fmt, *args):
+        if getattr(self, "path", "").split("?", 1)[0] == TRAVEL_PATH:
+            return
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
 
 

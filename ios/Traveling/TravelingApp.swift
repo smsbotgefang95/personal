@@ -20,28 +20,35 @@ struct TravelingApp: App {
 
 private struct TripTabs: View {
     let trip: Trip
-    @State private var dayIndex: Int
-
-    init(trip: Trip) {
-        self.trip = trip
-        _dayIndex = State(initialValue: trip.dayIndex(at: .now) ?? 0)
-    }
+    @Environment(\.scenePhase) private var phase
+    @StateObject private var sync = TripSync()
+    @State private var selectedDate: String?
+    @State private var editingDay: TripDay?
 
     var body: some View {
-        let day = trip.days[dayIndex]
+        let plan = sync.published?.trip ?? trip
+        let selection = Binding<Int>(get: {
+            plan.days.firstIndex(where: { $0.date == selectedDate }) ?? plan.dayIndex(at: .now) ?? 0
+        }, set: { index in
+            if plan.days.indices.contains(index) { selectedDate = plan.days[index].date }
+        })
+        let day = plan.days[selection.wrappedValue]
         TabView {
             NavigationStack {
                 VStack(spacing: 0) {
-                    DayPicker(trip: trip, index: $dayIndex)
-                    ItineraryView(trip: trip, day: day).id(day.id)
+                    DayPicker(trip: plan, index: selection)
+                    ItineraryView(trip: plan, day: day) { editingDay = day }
+                        .id(day.id)
+                        .refreshable { await sync.refresh() }
                 }
-                .navigationTitle(trip.title)
+                .navigationTitle(plan.title)
             }
+            .id("itinerary-" + (sync.published?.revision ?? "bundle"))
             .tabItem { Label("Itinerary", systemImage: "list.bullet.rectangle") }
 
             NavigationStack {
                 VStack(spacing: 0) {
-                    DayPicker(trip: trip, index: $dayIndex)
+                    DayPicker(trip: plan, index: selection)
                     DayMap(day: day).id(day.id)
                 }
                 .navigationTitle("Day map")
@@ -49,13 +56,26 @@ private struct TripTabs: View {
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
             }
+            .id(sync.published?.revision)
             .tabItem { Label("Map", systemImage: "map") }
 
             NavigationStack {
-                StaysView(stays: trip.stays)
+                StaysView(stays: plan.stays, lodgingNote: plan.lodgingNote)
                     .navigationTitle("Hotel stays")
             }
             .tabItem { Label("Stays", systemImage: "bed.double") }
+
+            NavigationStack {
+                SyncSettings(sync: sync)
+            }
+            .tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
+            .badge(sync.failure == nil ? 0 : 1)
+        }
+        .sheet(item: $editingDay) { day in
+            DayNoteEditor(tripID: trip.id, date: day.date)
+        }
+        .task(id: phase) {
+            if phase == .active { await sync.refresh() }
         }
     }
 }
@@ -93,5 +113,65 @@ private struct DayPicker: View {
             .disabled(index == trip.days.count - 1)
         }
         .padding(.horizontal, 8)
+    }
+}
+
+private struct SyncSettings: View {
+    @ObservedObject var sync: TripSync
+    @State private var code = ""
+    @State private var confirmDisconnect = false
+
+    var body: some View {
+        Form {
+            Section("Itinerary source") {
+                Label(sync.published == nil ? "Included with the app" : "Website · available offline",
+                      systemImage: sync.published == nil ? "suitcase" : "checkmark.icloud")
+                if let date = sync.published?.updatedAt {
+                    LabeledContent("Published", value: date.formatted())
+                }
+                if let checked = sync.checked {
+                    LabeledContent("Last checked", value: checked.formatted())
+                }
+                if let error = sync.failure {
+                    Text(error).foregroundStyle(.red)
+                }
+                if sync.busy { ProgressView("Checking itinerary…") }
+            }
+
+            if sync.paired || sync.published != nil {
+                Section {
+                    if sync.paired {
+                        Button("Refresh now") { Task { await sync.refresh() } }
+                    }
+                    Button("Disconnect", role: .destructive) { confirmDisconnect = true }
+                } footer: {
+                    Text("Traveling checks for updates when you open it. Notes you write on this phone stay here.")
+                }
+                .disabled(sync.busy)
+            }
+            if !sync.paired || sync.needsCode {
+                Section(sync.paired ? "Replace iPhone code" : "Connect this phone") {
+                    Text("On your computer, open Traveling → iPhone sync. Publish your plan, then copy the private iPhone code.")
+                    SecureField("Paste iPhone code", text: $code)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                    Button("Connect and download") {
+                        let key = code.trimmingCharacters(in: .whitespacesAndNewlines)
+                        Task {
+                            await sync.refresh(pairingCode: key)
+                            if sync.failure == nil { code = "" }
+                        }
+                    }
+                    .disabled(sync.busy || code.isEmpty)
+                }
+            }
+        }
+        .navigationTitle("Sync")
+        .confirmationDialog("Remove the downloaded plan and code? Your phone notes will stay here.",
+                            isPresented: $confirmDisconnect, titleVisibility: .visible) {
+            Button("Disconnect", role: .destructive) { sync.disconnect() }
+        }
     }
 }

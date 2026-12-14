@@ -24,6 +24,7 @@ function savePreferences(entries) {
     catch { showToast("Travel change saved for this session"); }
   }
   refreshConnections(entries.map(([key]) => key));
+  document.dispatchEvent(new Event("travel:edited"));
 }
 function locationKey(stop) {
   const stay = stop.routeStay || stop.stay;

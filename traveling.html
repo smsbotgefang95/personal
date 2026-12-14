@@ -280,6 +280,21 @@
   .walking-links a { display:inline-flex; align-items:center; min-height:40px; padding:0 10px; background:#edf3fa; border-radius:10px; color:#214976; font:600 13px system-ui; text-decoration:none; }
   .walking-links a:first-child { background:#214976; color:white; }
   .walking-links a:hover { text-decoration:underline; }
+  .trip-header-actions { flex-wrap:wrap; }
+  #phoneSyncButton[data-state="ready"] { color:#096649; background:#dcf5eb; }
+  #phoneSyncButton[data-state="pending"] { color:#854410; background:#fff1d4; }
+  #phoneSyncDialog { color:var(--trip-ink); width:min(420px,94vw); border:0; border-radius:20px; padding:22px; box-shadow:0 10px 48px #0002; }
+  #phoneSyncDialog::backdrop { background:#11182766; }
+  #phoneSyncDialog h2 { font-size:1.22rem; margin:0; }
+  #phoneSyncDialog p { font-size:.91rem; line-height:1.5; }
+  #phoneSyncDialog label { display:block; font-weight:600; }
+  #phoneSyncDialog input { width:100%; padding:10px; margin:6px 0 12px; border:1px solid #bbc5d0; border-radius:9px; }
+  #phoneSyncDialog button { border:0; padding:11px 14px; border-radius:12px; font-weight:600; }
+  #phoneSyncDialog .sync-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+  #phoneSyncDialog #publishTravel { background:#214976; color:white; }
+  #phoneSyncDialog #closeSync { margin-left:auto; }
+  #phoneSyncDialog #travelSyncStatus { color:#214976; background:#eff5fc; border-radius:10px; padding:10px; }
+  #phoneSyncDialog button:disabled { opacity:.55; }
   #offlineNotice { padding:10px; background:#fff4cf; text-align:center; }
 </style>
 </head>
@@ -331,6 +346,7 @@
     <span class="trip-date-pill">Apr 12–23, 2027</span>
   </div>
   <div class="trip-header-actions" aria-label="Trip views">
+    <button type="button" id="phoneSyncButton" aria-haspopup="dialog" aria-controls="phoneSyncDialog" hidden>iPhone sync</button>
     <button class="share-button" type="button" id="tripOverviewButton">✈ Trip plan</button>
     <button type="button" id="toggleMapButton" aria-haspopup="dialog" aria-controls="fullMapDialog">Full map</button>
     <button type="button" id="toggleListButton">List</button>
@@ -406,6 +422,32 @@
     </footer>
   </section>
 </div>
+<dialog id="phoneSyncDialog" aria-labelledby="syncHeading">
+  <h2 id="syncHeading">Sync to iPhone</h2>
+  <p>Publish this browser’s itinerary, including saved notes, to your private travel feed. Future edits here publish automatically. Open Traveling on your iPhone to refresh.</p>
+  <form id="travelSyncForm">
+    <div id="syncLogin">
+      <label for="travelSyncSecret">Personal site sync key</label>
+      <input type="password" id="travelSyncSecret" autocomplete="off" required>
+      <small>Use your private site key, never your Apple password. Only travel access is saved in this browser.</small>
+    </div>
+    <div id="syncPair" hidden>
+      <label for="travelReadKey">Private iPhone code</label>
+      <input id="travelReadKey" type="password" readonly autocomplete="off">
+      <div class="sync-actions">
+        <button id="copyTravelCode" type="button">Copy code</button>
+        <button id="showTravelCode" type="button">Show</button>
+      </div>
+      <p>In Traveling, open <strong>Sync</strong> and paste this code once. Anyone with the code can read the plan and its website notes.</p>
+    </div>
+    <p id="travelSyncStatus" role="status"></p>
+    <div class="sync-actions">
+      <button id="publishTravel" type="submit">Publish</button>
+      <button id="stopTravelSync" type="button" hidden>Disconnect</button>
+      <button id="closeSync" type="button">Close</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="fullMapDialog" aria-label="Full itinerary map"></dialog>
 <dialog id="visitTimeDialog" aria-label="Local visit time" aria-describedby="visitTimePlace">
   <form id="visitTimeForm">
@@ -431,8 +473,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="assets/traveling-places.js?v=20261209-map-controls"></script>
-<script src="assets/traveling-times.js?v=20261214-stays"></script>
-<script src="assets/traveling-routes.js?v=20261214-walk"></script>
+<script src="assets/traveling-times.js?v=20261214-sync"></script>
+<script src="assets/traveling-routes.js?v=20261214-sync"></script>
 <script>
 const placeTypes = new Map([
   ["restaurant", {label:"Restaurant", color:"#a33d32", ink:"#fff"}],
@@ -870,7 +912,10 @@ const allDaysButton = document.getElementById("allDaysButton");
 const toast = document.getElementById("toast");
 let toastTimer;
 
-function saveState() { try { localStorage.setItem(stateKey, JSON.stringify(saved)); } catch (_) {} }
+function saveState() {
+  try { localStorage.setItem(stateKey, JSON.stringify(saved)); } catch (_) {}
+  document.dispatchEvent(new Event("travel:edited"));
+}
 function showToast(message) { toast.textContent = message; toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 2600); }
 function itineraryStops(day) {
   const entries = day.timeline.map(stop => ({stop, key:stop.planKey}));
@@ -1121,7 +1166,9 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved on this device. · 住宿备注已保存在此设备。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261214-walk-links" defer></script>
+<script src="assets/traveling-map.js?v=20261214-sync" defer></script>
+<script src="assets/traveling-snapshot.js?v=20261214-sync" defer></script>
+<script src="assets/traveling-sync.js?v=20261214-sync" defer></script>
 <script>
 function updateOfflineNotice() {
   document.getElementById("offlineNotice").hidden = navigator.onLine;

@@ -259,6 +259,7 @@ function saveVisitTimes(overrides) {
     return;
   }
   applyVisitTimes(day, stop, overrides);
+  document.dispatchEvent(new Event("travel:edited"));
   visitTimeDialog.close();
 }
 visitTimeForm.addEventListener("submit", event => {

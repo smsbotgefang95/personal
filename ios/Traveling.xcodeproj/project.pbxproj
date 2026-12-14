@@ -12,6 +12,7 @@
 		B00100000000000000000003 /* DayMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000003 /* DayMap.swift */; };
 		B00100000000000000000004 /* Trip.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000004 /* Trip.swift */; };
 		B00100000000000000000005 /* TripStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000005 /* TripStore.swift */; };
+		B00100000000000000000008 /* TripSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000008 /* TripSync.swift */; };
 		B00100000000000000000006 /* italy-2027.json in Resources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000006 /* italy-2027.json */; };
 /* End PBXBuildFile section */
 
@@ -21,6 +22,7 @@
 		F00100000000000000000003 /* DayMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMap.swift; sourceTree = "<group>"; };
 		F00100000000000000000004 /* Trip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trip.swift; sourceTree = "<group>"; };
 		F00100000000000000000005 /* TripStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripStore.swift; sourceTree = "<group>"; };
+		F00100000000000000000008 /* TripSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSync.swift; sourceTree = "<group>"; };
 		F00100000000000000000006 /* italy-2027.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "italy-2027.json"; sourceTree = "<group>"; };
 		F00100000000000000000007 /* Traveling.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Traveling.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -52,6 +54,7 @@
 				F00100000000000000000003 /* DayMap.swift */,
 				F00100000000000000000004 /* Trip.swift */,
 				F00100000000000000000005 /* TripStore.swift */,
+				F00100000000000000000008 /* TripSync.swift */,
 				A00100000000000000000003 /* Resources */,
 			);
 			path = Traveling;
@@ -145,6 +148,7 @@
 				B00100000000000000000003 /* DayMap.swift in Sources */,
 				B00100000000000000000004 /* Trip.swift in Sources */,
 				B00100000000000000000005 /* TripStore.swift in Sources */,
+				B00100000000000000000008 /* TripSync.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -181,12 +185,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Traveling;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -200,12 +204,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Traveling;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
