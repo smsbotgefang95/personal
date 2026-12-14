@@ -155,6 +155,10 @@
   .day-footer-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px; }
   .round-action { min-width:42px; min-height:42px; border:0; border-radius:50%; background:#f0f1f3; color:#33383e; font-size:1.1rem; }
   .round-action:hover,.action-button:hover { background:#e5e7eb; }
+  .private-note-button { margin-left:auto; border:0; border-radius:22px; background:#edf3fa; color:#214976; font-size:.9rem; font-weight:650; padding:9px 13px; }
+  .private-note-button svg { vertical-align:-3px; margin-right:6px; }
+  .private-note-button[data-state="pending"] { background:#fff1d4; color:#854410; }
+  .private-note-button[data-state="saved"] { background:#dcf5eb; color:#096649; }
   .add-place-form { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(120px,.62fr) auto; gap:9px; margin-top:13px; padding:12px; border:1px solid #e3e6ec; border-radius:14px; background:#f4f5f7; }
   .add-place-form input { min-width:0; width:100%; min-height:44px; padding:0 12px; border:1px solid #d8dee8; border-radius:9px; outline:0; background:#fff; color:var(--trip-ink); font-size:.8rem; transition:border-color .15s,box-shadow .15s; }
   .add-place-form input::placeholder { color:#737b85; opacity:1; }
@@ -165,7 +169,7 @@
   .add-place-form button:active { transform:translateY(1px); }
   .add-place-form button:focus-visible { outline:3px solid #5279e780; outline-offset:2px; }
   .day-note-preview { width:100%; margin-top:12px; padding:12px 14px; text-align:left; border:0; border-left:3px solid var(--day-color); border-radius:6px; color:var(--trip-ink); background:#f4f7fb; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }
-  .day-note-preview::before { display:block; content:"Day note · 当天备注"; color:var(--trip-muted,#54647a); font-size:.82rem; font-weight:700; margin-bottom:4px; }
+  .day-note-preview::before { display:block; content:"Shared day note · 共享备注"; color:var(--trip-muted,#54647a); font-size:.82rem; font-weight:700; margin-bottom:4px; }
   .day-note { display:grid; gap:8px; margin-top:12px; }
   .day-note textarea { min-height:72px; resize:vertical; border:1px solid var(--trip-line); border-radius:10px; padding:10px; }
   .day-note button { justify-self:end; border:0; border-radius:8px; padding:7px 12px; background:var(--trip-blue); color:#fff; }
@@ -302,6 +306,19 @@
   #phoneSyncDialog #closeSync { margin-left:auto; }
   #phoneSyncDialog #travelSyncStatus { color:#214976; background:#eff5fc; border-radius:10px; padding:10px; }
   #phoneSyncDialog button:disabled { opacity:.55; }
+  #privateNoteDialog { width:min(480px,94vw); border:0; border-radius:20px; color:var(--trip-ink); padding:22px; box-shadow:0 10px 48px #0002; }
+  #privateNoteDialog::backdrop { background:#11182766; }
+  #privateNoteDialog h2 { font-size:1.22rem; margin:0; }
+  #privateNoteDialog p, #privateNoteStatus { color:#526172; font-size:.91rem; }
+  #privateNoteDialog textarea { display:block; width:100%; min-height:10rem; resize:vertical; padding:12px; border:1px solid #bbc5d0; border-radius:10px; }
+  #privateNoteDialog label { display:block; margin-bottom:6px; font-weight:600; }
+  #remoteNoteText { white-space:pre-wrap; overflow-wrap:anywhere; max-height:10rem; overflow:auto; padding:12px; border-radius:10px; background:#eff5fc; }
+  #privateNoteDialog footer { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  #privateNoteDialog button { padding:11px 14px; border:0; border-radius:12px; font-weight:600; color:#214976; background:#edf3fa; }
+  #privateNoteDialog #savePrivateNote { margin-left:auto; color:white; background:#214976; }
+  #privateNoteDialog button:disabled { opacity:.55; }
+  #privateNoteDialog #noteMessage, #privateNoteStatus[data-state="pending"] { color:#854410; }
+  @media print { #privateNoteDialog, .private-note-button, #phoneSyncDialog { display:none; } }
   #offlineNotice { padding:10px; background:#fff4cf; text-align:center; }
 </style>
 </head>
@@ -431,7 +448,7 @@
 </div>
 <dialog id="phoneSyncDialog" aria-labelledby="syncHeading">
   <h2 id="syncHeading">iPhone sync</h2>
-  <p>Sync this browser’s itinerary and shared notes with Traveling. Saved edits sync automatically while the website and app are open. Private phone notes stay on the phone.</p>
+  <p>Keep Traveling open on both devices to sync saved edits. Choose Owner for your own iPhone to include private day notes.</p>
   <form id="travelSyncForm">
     <div id="syncLogin">
       <label for="travelSyncSecret">Personal site sync key</label>
@@ -443,6 +460,7 @@
       <select id="travelAccess">
         <option value="edit">Edit and view</option>
         <option value="read">View only</option>
+        <option value="owner" disabled>Owner · includes private notes</option>
       </select>
       <label id="travelCodeLabel" for="travelReadKey">iPhone editing code</label>
       <input id="travelReadKey" type="password" readonly autocomplete="off">
@@ -454,6 +472,7 @@
       <small role="status" id="travelCopyResult"></small>
     </div>
     <p id="travelSyncStatus" role="status"></p>
+    <p id="privateNoteStatus" role="status" hidden></p>
     <div class="sync-actions">
       <button id="publishTravel" type="submit">Publish</button>
       <button id="takeTravelRemote" type="button" hidden>Use published plan</button>
@@ -461,6 +480,23 @@
       <button id="closeSync" type="button">Close</button>
     </div>
   </form>
+</dialog>
+<dialog id="privateNoteDialog" aria-labelledby="privateNoteHeading">
+  <h2 id="privateNoteHeading">Private note</h2>
+  <p>Only this publishing account and phones with the owner code can access private notes. Leave the note blank to delete it.</p>
+  <label for="privateNoteText" id="privateNoteLabel">Your note</label>
+  <textarea id="privateNoteText" rows="6" autocomplete="off" aria-describedby="noteMessage"></textarea>
+  <div id="privateNoteConflict" hidden>
+    <p><strong>Other saved version</strong></p>
+    <div id="remoteNoteText" tabindex="0"></div>
+  </div>
+  <p id="noteMessage" role="status"></p>
+  <footer>
+    <button type="button" id="closePrivateNote">Cancel</button>
+    <button type="button" id="savePrivateNote">Save note</button>
+    <button type="button" id="keepLocalNote" hidden>Keep mine</button>
+    <button type="button" id="keepRemoteNote" hidden>Use other version</button>
+  </footer>
 </dialog>
 <dialog id="editPlaceDialog" aria-labelledby="editPlaceTitle">
   <form id="editPlaceForm">
@@ -1183,9 +1219,17 @@ function renderDays() {
     });
     content.append(form);
     const footer=document.createElement("div");footer.className="day-footer-actions";
-    const noteButton=document.createElement("button");noteButton.className="round-action";noteButton.type="button";noteButton.textContent="▱";noteButton.setAttribute("aria-label","Add a note / 添加备注");
+    const noteButton=document.createElement("button");noteButton.className="round-action";noteButton.type="button";noteButton.textContent="▱";noteButton.setAttribute("aria-label","Shared day note / 共享备注");
+    noteButton.title = "Shared day note";
     const checklistButton=document.createElement("button");checklistButton.className="round-action";checklistButton.type="button";checklistButton.textContent="☷";checklistButton.setAttribute("aria-label","Day checklist / 当日清单");
-    footer.append(noteButton,checklistButton);content.append(footer);
+    const privateButton = document.createElement("button");
+    privateButton.type = "button";
+    privateButton.className = "private-note-button";
+    privateButton.dataset.date = day.isoDate;
+    privateButton.hidden = true;
+    privateButton.setAttribute("aria-haspopup", "dialog");
+    privateButton.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg><span>Private note</span>';
+    footer.append(noteButton,checklistButton,privateButton);content.append(footer);
     const preview = document.createElement("button");
     preview.type = "button";
     preview.className = "day-note-preview";
@@ -1193,11 +1237,11 @@ function renderDays() {
     note.className = "day-note";
     note.hidden = true;
     const textarea = document.createElement("textarea");
-    textarea.placeholder = "Notes for this day · 当天备注";
+    textarea.placeholder = "Visible to everyone with the trip · 共享备注";
     textarea.value = saved[day.id]?.note || "";
     const saveNote = document.createElement("button");
     saveNote.type = "button";
-    saveNote.textContent = "Save note · 保存备注";
+    saveNote.textContent = "Save shared note · 保存共享备注";
     function showNote(editing) {
       note.hidden = !editing;
       preview.textContent = saved[day.id]?.note || "";
@@ -1221,6 +1265,7 @@ function renderDays() {
     details.append(content);dayList.append(details);
   }
   syncActiveDay();
+  document.dispatchEvent(new Event("travel:days-rendered"));
 }
 function syncActiveDay() {
   itineraryColumn.classList.toggle("single-day", Boolean(selectedDay));
@@ -1243,7 +1288,8 @@ document.getElementById("dismissLodging").addEventListener("click",()=>{document
 <script src="assets/traveling-map.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
-<script src="assets/traveling-sync.js?v=20261214-twoway" defer></script>
+<script src="assets/traveling-notes.js?v=20261214-private" defer></script>
+<script src="assets/traveling-sync.js?v=20261214-private" defer></script>
 <script>
 function updateOfflineNotice() {
   document.getElementById("offlineNotice").hidden = navigator.onLine;

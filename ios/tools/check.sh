@@ -10,7 +10,7 @@ build=$(mktemp -d "${TMPDIR:-/tmp}/traveling-check.XXXXXXXX")
 trap 'rm -rf "$build"' EXIT
 arch=$(uname -m)
 flags=(-swift-version 5 -module-cache-path "$build/modules")
-for suite in TripTests TravelEditingTests TravelFeedTests TwoWaySyncTests; do
+for suite in TripTests TravelEditingTests TravelFeedTests TwoWaySyncTests PrivateNotesTests; do
     swiftc "${flags[@]}" -target "$arch-apple-macosx14.0" \
         Traveling/Trip.swift Traveling/TripStore.swift Traveling/TripSync.swift \
         "Tests/$suite.swift" -o "$build/$suite"

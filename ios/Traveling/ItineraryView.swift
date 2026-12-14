@@ -3,6 +3,8 @@ import SwiftUI
 struct ItineraryView: View {
     let trip: Trip
     let day: TripDay
+    let syncingNotes: Bool
+    let busy: Bool
     let editNote: () -> Void
 
     var body: some View {
@@ -43,8 +45,9 @@ struct ItineraryView: View {
             Section("For this day") {
                 Text(day.tip).font(.subheadline)
                 Button(action: editNote) {
-                    Label("Private note on this phone", systemImage: "lock")
+                    Label(syncingNotes ? "Private note" : "Private note on this phone", systemImage: "lock")
                 }
+                .disabled(busy)
             }
         }
     }
@@ -181,9 +184,8 @@ struct StaysView: View {
 }
 
 struct DayNoteEditor: View {
-    let tripID: String
+    @ObservedObject var sync: TripSync
     let date: String
-    private let notes = DayNotes()
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
     @State private var loaded = false
@@ -198,7 +200,9 @@ struct DayNoteEditor: View {
                         .accessibilityLabel("Private day note")
                         .disabled(!loaded)
                 } footer: {
-                    Text("Private to this phone. This note is never shared with the website.")
+                    Text(sync.canSyncNotes
+                         ? "Saved on this phone and synced with the publishing browser and owner phones. Leave blank to delete."
+                         : "Saved on this phone. Use an owner code in Sync to include this note on the website.")
                 }
                 if let failure { Text(failure).foregroundStyle(.red) }
             }
@@ -210,7 +214,7 @@ struct DayNoteEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         do {
-                            try notes.save(draft, tripID: tripID, date: date)
+                            try sync.saveNote(draft, date: date)
                             dismiss()
                         } catch {
                             failure = "Couldn’t save this note. \(error.localizedDescription)"
@@ -222,7 +226,7 @@ struct DayNoteEditor: View {
             .onAppear {
                 guard !loaded else { return }
                 do {
-                    draft = try notes.read(tripID: tripID, date: date)
+                    draft = try sync.readNote(date: date)
                     loaded = true
                 } catch {
                     failure = "Couldn’t open this note. \(error.localizedDescription)"

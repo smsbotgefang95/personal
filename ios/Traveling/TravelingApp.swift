@@ -39,7 +39,10 @@ private struct TripTabs: View {
             NavigationStack {
                 VStack(spacing: 0) {
                     DayPicker(trip: plan, index: selection)
-                    ItineraryView(trip: plan, day: day) { editingDay = day }
+                    ItineraryView(trip: plan, day: day, syncingNotes: sync.canSyncNotes, busy: sync.busy) {
+                        sync.editing = true
+                        editingDay = day
+                    }
                         .id(day.id)
                         .refreshable { await sync.refresh() }
                 }
@@ -104,10 +107,13 @@ private struct TripTabs: View {
             }
             .tag(3)
             .tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
-            .badge(sync.failure == nil && !sync.pending ? 0 : 1)
+            .badge(sync.failure == nil && sync.notesFailure == nil && !sync.pending && !sync.notesPending ? 0 : 1)
         }
-        .sheet(item: $editingDay) { day in
-            DayNoteEditor(tripID: trip.id, date: day.date)
+        .sheet(item: $editingDay, onDismiss: {
+            sync.editing = false
+            Task { await sync.refreshNotes() }
+        }) { day in
+            DayNoteEditor(sync: sync, date: day.date)
         }
         .sheet(item: $sharedDay, onDismiss: {
             sync.editing = false
@@ -120,8 +126,12 @@ private struct TripTabs: View {
             // Foreground checks cover both reconnection and edits made while
             // the phone stays open. Don't retry a conflict without a decision.
             while !Task.isCancelled {
-                if sync.conflict == nil && !sync.needsCode { await sync.refresh() }
-                do { try await Task.sleep(for: .seconds(sync.pending ? 10 : 30)) }
+                if !sync.needsCode {
+                    if sync.conflict == nil { await sync.refresh() }
+                    else { await sync.refreshNotes() }
+                }
+                let retry = (sync.pending && sync.conflict == nil) || (sync.notesPending && sync.noteConflicts.isEmpty)
+                do { try await Task.sleep(for: .seconds(retry ? 10 : 30)) }
                 catch { return }
             }
         }
@@ -169,6 +179,8 @@ private struct SyncSettings: View {
     @State private var code = ""
     @State private var confirmDisconnect = false
     @State private var resolution: Bool?
+    @State private var noteChoice: PrivateNoteConflict?
+    @State private var usePhoneNote = false
 
     var body: some View {
         Form {
@@ -194,6 +206,29 @@ private struct SyncSettings: View {
                 if sync.busy { ProgressView("Checking itinerary…") }
             }
 
+            Section {
+                LabeledContent("Private notes", value: sync.canSyncNotes ? "Owner access" : "This phone only")
+                if let error = sync.notesFailure {
+                    Text(error).foregroundStyle(.red)
+                } else if sync.notesPending && sync.noteConflicts.isEmpty {
+                    Label("Private notes waiting to sync", systemImage: "clock").foregroundStyle(.orange)
+                }
+                ForEach(sync.noteConflicts) { note in
+                    DisclosureGroup("Review " + TripCalendar.label(note.date)) {
+                        Text("On this phone").font(.caption.bold())
+                        Text(verbatim: note.local.isEmpty ? "(Deleted)" : note.local).textSelection(.enabled)
+                        Text("On the website").font(.caption.bold())
+                        Text(verbatim: note.remote.isEmpty ? "(Deleted)" : note.remote).textSelection(.enabled)
+                        Button("Keep iPhone note") { usePhoneNote = true; noteChoice = note }
+                        Button("Keep website note") { usePhoneNote = false; noteChoice = note }
+                    }
+                    .disabled(sync.busy || sync.needsCode)
+                }
+            } footer: {
+                Text(sync.canSyncNotes
+                     ? "Only the publishing browser and phones with the owner code can sync private notes."
+                     : "An owner code syncs all your private day notes, including existing ones. Regular editing and view-only codes keep them on this phone.")
+            }
             if let conflict = sync.conflict {
                 Section("Review overlapping edits") {
                     Text("Both devices changed the same part of the trip. Choose which edits to keep for the items below. Other edits will be combined.")
@@ -212,13 +247,13 @@ private struct SyncSettings: View {
                     }
                     Button("Disconnect", role: .destructive) { confirmDisconnect = true }
                 } footer: {
-                    Text("Traveling syncs while open and retries saved edits when you reconnect. Private day notes stay on this phone.")
+                    Text("Traveling syncs while open and retries saved edits when you reconnect.")
                 }
                 .disabled(sync.busy)
             }
-            if !sync.paired || sync.needsCode || !sync.canEdit {
-                Section(sync.needsCode ? "Replace iPhone code" : sync.paired ? "Enable editing" : "Connect this phone") {
-                    Text("On your computer, open Traveling → iPhone sync and choose Copy editing code. Paste it here to sync changes in both directions.")
+            if !sync.paired || sync.needsCode || !sync.canSyncNotes {
+                Section(sync.needsCode ? "Replace iPhone code" : sync.canEdit ? "Sync private notes" : sync.paired ? "Enable editing" : "Connect this phone") {
+                    Text("On your computer, open Traveling → iPhone sync. Choose Owner → Copy owner code to include private notes, or Edit and view for the shared trip alone.")
                     SecureField("Paste iPhone code", text: $code)
                         .autocorrectionDisabled()
                         #if os(iOS)
@@ -236,6 +271,16 @@ private struct SyncSettings: View {
             }
         }
         .navigationTitle("Sync")
+        .confirmationDialog("Replace the other private note?",
+                            isPresented: Binding(get: { noteChoice != nil }, set: { if !$0 { noteChoice = nil } }),
+                            titleVisibility: .visible, presenting: noteChoice) { note in
+            Button(usePhoneNote ? "Keep iPhone note" : "Keep website note") {
+                let local = usePhoneNote
+                Task { await sync.resolveNote(note, preferLocal: local) }
+            }
+        } message: { note in
+            Text("This applies only to the private note for " + TripCalendar.label(note.date) + ".")
+        }
         .confirmationDialog("Keep the selected edits?",
                             isPresented: Binding(get: { resolution != nil }, set: { if !$0 { resolution = nil } }),
                             titleVisibility: .visible, presenting: resolution) { local in

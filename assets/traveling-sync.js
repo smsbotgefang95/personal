@@ -12,6 +12,7 @@
   let publisher, timer, busy = false, dirty = false, stale = false, conflict;
   try { publisher = JSON.parse(localStorage.getItem(storageKey)); } catch {}
   if (!validKey(publisher?.writeKey) || !validKey(publisher?.readKey) || !publisher.revision) publisher = null;
+  const privateNotes = createTravelNotes(() => !stale && publisher?.writeKey, render);
 
   function status(message, state) {
     byID("travelSyncStatus").textContent = message;
@@ -33,11 +34,15 @@
     takeRemote.textContent = merge ? "Keep published edits" : "Use published plan";
     submit.textContent = busy ? "Syncing…" : conflict ? (merge ? "Keep browser edits" :
       conflict.trip ? "Replace published plan" : "Restore published plan") : publisher ? "Sync now" : "Publish";
-    const edit = access.value === "edit";
-    code.value = dialog.open && showPair ? (edit ? publisher.editKey : publisher.readKey) : "";
-    byID("travelCodeLabel").textContent = edit ? "iPhone editing code" : "View-only code";
-    copy.textContent = edit ? "Copy editing code" : "Copy view-only code";
-    byID("travelCodeHelp").textContent = edit ?
+    const ownerKey = showPair && privateNotes.ownerKey;
+    access.querySelector('[value="owner"]').disabled = !ownerKey;
+    const edit = access.value === "edit", owner = access.value === "owner";
+    code.value = dialog.open && showPair ? (owner ? ownerKey || "" : edit ? publisher.editKey : publisher.readKey) : "";
+    copy.disabled = byID("showTravelCode").disabled = !code.value;
+    byID("travelCodeLabel").textContent = owner ? "iPhone owner code" : edit ? "iPhone editing code" : "View-only code";
+    copy.textContent = owner ? "Copy owner code" : edit ? "Copy editing code" : "Copy view-only code";
+    byID("travelCodeHelp").textContent = owner ?
+      "For your own phone only. Anyone with this code can read and change your private notes and the shared trip. Paste it in Traveling → Sync to include existing phone notes." : edit ?
       "Paste in Traveling → Sync to enable editing. Anyone with this code can change the trip." :
       "Anyone with this code can read the shared trip and its notes. Changing this menu does not revoke existing codes.";
   }
@@ -183,6 +188,7 @@
       clearTimeout(timeout);
       busy = false;
       if (stale) status("This plan changed in another tab. Reload before syncing.", "pending");
+      privateNotes.connect();
       render();
       if (dirty) schedule();
     }
@@ -198,18 +204,24 @@
     }
     schedule();
   });
-  window.addEventListener("online", schedule);
+  window.addEventListener("online", () => { schedule(); privateNotes.sync(); });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && dirty) sync();
-    else if (!document.hidden) schedule();
+    else if (!document.hidden) { schedule(); privateNotes.sync(); }
   });
   // A website left open receives phone edits, including after reconnecting.
-  setInterval(() => { if (!document.hidden && !dirty && navigator.onLine) sync(); }, 20000);
+  setInterval(() => {
+    if (!document.hidden && navigator.onLine) {
+      if (!dirty) sync();
+      privateNotes.sync();
+    }
+  }, 20000);
   window.addEventListener("storage", event => {
     if (event.key === null || event.key === stateKey || event.key.startsWith(stateKey + ".") ||
         event.key.startsWith(routePrefix + "mode.") || event.key.startsWith(routePrefix + "location.")) {
       stale = true;
       clearTimeout(timer);
+      privateNotes.connect();
       status("This plan changed in another tab. Reload before syncing.", "pending");
       render();
     }
@@ -224,9 +236,10 @@
   access.onchange = () => { mask(); render(); };
   dialog.addEventListener("close", () => {
     secret.value = code.value = "";
+    access.value = "edit";
     mask();
   });
-  byID("travelSyncForm").onsubmit = event => { event.preventDefault(); sync("local"); };
+  byID("travelSyncForm").onsubmit = event => { event.preventDefault(); sync("local"); privateNotes.sync(); };
   takeRemote.onclick = () => sync("remote");
   byID("showTravelCode").onclick = event => {
     code.type = code.type === "password" ? "text" : "password";
@@ -240,7 +253,10 @@
     } catch { copyResult.textContent = "Choose Show and copy the code manually."; }
   };
   stop.onclick = () => {
-    if (!confirm("Stop syncing from this browser? Other devices keep access to the shared plan.")) return;
+    if (!confirm("Stop syncing from this browser? " + (privateNotes.pending ?
+      "This will discard unsynced private notes and remove the browser’s private copy." :
+      "This removes the browser’s private notes. The website and connected phones keep their copies."))) return;
+    if (!privateNotes.clear()) return;
     clearTimeout(timer);
     publisher = conflict = null;
     dirty = false;
@@ -250,6 +266,7 @@
     render();
   };
   button.hidden = false;
+  privateNotes.connect();
   render();
   if (!publisher) status("Off · Changes stay in this browser until you publish.", "");
   else {

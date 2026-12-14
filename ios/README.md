@@ -1,6 +1,6 @@
 # Traveling for iPhone
 
-Traveling 0.3 supports two-way editing of the Italy 2027 itinerary in the browser and on iPhone. Existing phone codes retain view-only access.
+Traveling 0.4 adds private day notes to two-way sync for the Italy 2027 itinerary. Existing editing and view-only codes keep their current permissions.
 
 The iPhone app is a SwiftUI project for iOS 17 and later. It runs independently of Safari. The schedule, bilingual descriptions, hotel addresses and saved day notes work without a server. Maps, external directions and ticket sites have their own connectivity requirements. There is no bundled street map.
 
@@ -8,17 +8,19 @@ The iPhone app is a SwiftUI project for iOS 17 and later. It runs independently 
 
 1. Install the new build over the existing app with the same signing team and bundle ID. Deleting the app can erase phone notes.
 2. On the Mac, open [Traveling](https://personal.homehomehooray.com/traveling.html) in the browser profile that has your complete plan and reload. Open **iPhone sync**. A connected browser upgrades automatically. For a new connection enter the private site publishing key and choose **Publish**. Keep all codes out of messages.
-3. Choose **Edit and view → Copy editing code**. In the app open **Sync**, paste the code and choose **Update access** or **Connect and download**. The app should show **Two-way sync**. To share a read-only copy, choose **View only** in the website menu instead. Changing the menu does not revoke any codes.
+3. For your own phone, choose **Owner · includes private notes → Copy owner code**. In the app open **Sync**, paste the code and choose **Update access** or **Connect and download**. Look for **Private notes → Owner access**. This enables shared editing and syncs existing private notes. Keep the owner code to yourself. For other travelers use **Edit and view** or **View only**. Changing the menu does not revoke any codes.
 4. In **Itinerary → Edit day**, change the shared day note or heading. Tap a stop to edit local times or a shared sight note. **Reorder** moves stops. **Add place** creates a custom stop with bilingual names and optional coordinates. Edit or remove custom stops from either device. Choose **Save day** to save locally and send the changes.
 5. Edit the website as usual. Its saved changes are sent automatically. Use **Sync now** in the browser or **Refresh now** on the phone for an immediate check. The phone also checks on foreground entry, about every 30 seconds while active and about every 10 seconds with edits waiting. A visible browser checks about every 20 seconds and on reconnection. Open the app and the original publishing browser after offline use. Sync pauses while the app is closed or in the background.
 
 ### Shared and private data
 
-Shared day notes and sight notes appear on all connected devices. **Private note on this phone** keeps the original device-only day notes separate, including existing notes. No automatic upload of private notes occurs. Website notes and edit credentials are stored in the connected browser profile. Use a trusted computer.
+Shared day notes and sight notes appear on all connected devices. To open a **Private note**, use the lock button at the bottom of the day on either device. Only a publishing browser or a phone with the owner code can sync private notes. Without owner access, the iPhone keeps notes local. A private note never enters the shared trip or the bundled plan. Keep the publishing browser profile private. It saves an offline copy of your notes and credentials. These notes are also stored on the server and do not have end-to-end encryption.
+
+Save a blank note to delete it. Each date syncs separately, with a limit of 16 KiB of UTF-8 text per note. An existing phone note over that limit stays on the phone until shortened. If both sides have different edits, open **Sync → Review** on the phone or **Review private note** on that day in the browser. Compare both versions before choosing which to keep. A private note may be waiting for sync even when the shared itinerary is current.
 
 The server combines changes that do not overlap. If both sides edited the same note, visit times or stop list, review the items in **Sync** or **iPhone sync** before choosing which edits to keep. A stop missing from the selected list may be removed. If there is no common saved version, the website asks which whole plan to keep. Reload any browser tab that has fallen behind. Complete unsaved form edits before applying another device’s changes.
 
-**Disconnect** on the phone removes the downloaded copy and code, including unsent edits after confirmation. Private notes and the included itinerary remain. On the website it stops syncing from this browser. Other devices and the server copy remain connected. Itinerary changes do not require reinstalling the app. Development signing expires separately.
+**Disconnect** on the phone removes the downloaded plan and code, including unsent shared edits after confirmation. Private notes and the included itinerary remain on that phone. On the website, **Disconnect** removes the browser’s private note cache and any queued private edits after confirmation. Other devices and the server copy remain connected. Itinerary changes do not require reinstalling the app. Development signing expires separately.
 
 ## How the pieces fit
 
@@ -34,7 +36,7 @@ traveling.html + sight details
                                               Trip → TripDay → Visit
                                                         │
                                               SwiftUI shares the selected day
-                                                ├─ Itinerary ⇄ DayNotes
+                                                ├─ Itinerary ⇄ DayNotes ⇄ owner sync
                                                 ├─ Map → MapKit pins
                                                 └─ Stays → hotel addresses
                                                         │
@@ -62,10 +64,12 @@ Publishing browser ⇄ /api/traveling ⇄ iPhone Sync ⇄ protected offline copy
 * Days use Gregorian calendar dates. Each clock string belongs to the stop’s local time. Missing, approximate and TBD times remain distinct. A flight can arrive on the following date. Never subtract two local flight clocks to calculate elapsed time.
 * A stay includes its check-in night and excludes checkout. Two reservations at the same hotel have distinct identifiers. Official ticket links and entry targets do not prove a purchase.
 * A visit ID identifies a specific occurrence within this snapshot. The source uses positional keys. Regenerating after inserting or deleting a stop can change its ID. Durable edits must never depend on those keys.
-* Private day notes are UTF-8 files in the app’s Application Support directory keyed by trip and calendar date. Writes use atomic replacement and complete file protection on iOS. A failed read disables saving. These notes stay separate from the bundle and can be lost on uninstall. They do not sync with the website.
+* Private day notes remain UTF-8 files in the app’s Application Support directory keyed by trip and calendar date. Writes use atomic replacement and complete file protection on iOS. A failed read disables saving. A separate protected file tracks the last synced text, unconfirmed attempts and conflicts. Uninstalling can erase local edits.
 * The app requests no GPS or background permission. A directions link passes the chosen destination to the selected provider. MapKit supplies the native map. The user manages offline areas in Apple Maps separately.
 
 ### Private service
+
+The separate `/api/traveling/notes` endpoint accepts the publishing browser's derived credential and the owner code. Only an authenticated publisher GET returns the owner code. The phone cannot mint codes. The server stores notes next to the itinerary in `traveling-italy-2027-notes.json` by default. Back up both files privately. An update contains a date, the previous text and the new text. A mismatch returns the current notes for review. Repeating the same write is safe. See [traveling-notes.js](../assets/traveling-notes.js) and [PrivateNotesTests.swift](Tests/PrivateNotesTests.swift).
 
 The existing Personal API serves `/api/traveling` through nginx. It stores the validated itinerary in `~/personal-data/traveling-italy-2027.json` outside the web root. The optional `TRAVEL_DATA_PATH` must also point outside the web root. Read, edit and publishing codes have different permissions. Only the publishing browser can create the initial plan or obtain other codes. Each plan is limited to 512 KiB. A two-way request can contain the current draft, the last shared plan and an earlier upload with a lost response, with a 1600 KiB request limit. The static development server serves the interface only.
 
@@ -104,4 +108,5 @@ The website deployment excludes the root `ios/` directory. A website deployment 
 3. On April 20, select the Florence hotel pin and verify the repeated visits are individually accessible. Check that an unmapped Tuscany pickup on April 21 has no directions action.
 4. Online, compare the destination in both map apps. Test Apple Maps again with a downloaded area and no connection. Confirm the schedule remains usable if map tiles do not load.
 5. Check large text, VoiceOver, light and dark appearances on a small iPhone. Test a failed note save before relying on notes in the field.
-6. Pair with an editing code. Edit a time on the website, refresh on the phone, then add a custom stop on the phone in airplane mode. Relaunch offline to confirm it survived. Reconnect and verify the stop on the website. Check that the private note has never appeared there.
+6. Pair with an editing code. Edit a time on the website, refresh on the phone, then add a custom stop on the phone in airplane mode. Relaunch offline to confirm it survived. Reconnect and verify the stop on the website. Confirm that the phone-only note has stayed local.
+7. Pair a test device with the owner code. Check that its existing note appears in the publishing browser’s **Private note** editor. Change the note there, refresh the phone and compare. Confirm that a second device with an ordinary editing code cannot access that synced note.

@@ -46,7 +46,7 @@ private struct DayForm: View {
                 TextField("Shared day note · 当天备注", text: $day.note.text, axis: .vertical)
                     .lineLimit(2...8)
             } footer: {
-                Text("Anyone with access to the plan can see these changes. For a private note, use “Private note on this phone” in the itinerary.")
+                Text("Anyone with access to the plan can see these changes. For a private note, use the lock button in the itinerary.")
             }
             Section {
                 ForEach(day.visits) { visit in

@@ -40,14 +40,18 @@ async function run() {
   const context = await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
   const errors = [], tabs = new Set();
   context.on("page", p => tabs.add(p));
-  let drop = false, offline = false;
+  const notesEndpoint = site + "/api/traveling/notes";
+  const privateMarker = "Private fixture " + randomBytes(8).toString("hex");
+  let drop = false, offline = false, leakedNote = false;
   try {
     await context.route("**/*", async route => {
       const request = route.request();
-      if (request.url() === site + "/api/traveling") {
+      const isNotes = request.url() === notesEndpoint;
+      if (!isNotes && (request.postData() || "").includes(privateMarker)) leakedNote = true;
+      if (isNotes || request.url() === site + "/api/traveling") {
         if (offline) return route.abort("internetdisconnected");
-        const response = await route.fetch({url});
-        if (drop && request.method() === "POST") {
+        const response = await route.fetch({url: isNotes ? url + "/notes" : url});
+        if (!isNotes && drop && request.method() === "POST") {
           drop = false;
           return route.abort("connectionfailed");
         }
@@ -71,6 +75,8 @@ async function run() {
       await page.fill("#apr14 .day-note textarea",value);
       await click("#apr14 .day-note button");
     };
+    const privateButton = "#apr14 .private-note-button";
+    assert(!await page.isVisible(privateButton));
     await open();
     await page.fill("#travelSyncSecret",token);
     await click("#publishTravel");
@@ -83,19 +89,20 @@ async function run() {
     assert(!await page.evaluate(value => JSON.stringify(localStorage).includes(value),token));
     await close();
 
-    const request = async (key,change) => {
-      const res=await fetch(url,{method:change?"POST":"GET",headers:{
-        "Authorization":"Bearer "+key,"Content-Type":"application/json"
-      },body:change?JSON.stringify(change):undefined});
+    const send = (key,change,path = "") => fetch(url + path,{method:change?"POST":"GET",headers:{
+      "Authorization":"Bearer "+key,"Content-Type":"application/json"
+    },body:change?JSON.stringify(change):undefined});
+    const request = async (key,change,path) => {
+      const res = await send(key,change,path);
       assert.equal(res.status,200);
       return res.json();
     };
     const read = () => request(readKey);
-    const edit = async modify => {
+    const edit = async (modify,key = editKey) => {
       const current = await read();
       const trip = structuredClone(current.trip);
       modify(trip);
-      return request(editKey,{baseTrip:current.trip,baseRevision:current.revision,trip});
+      return request(key,{baseTrip:current.trip,baseRevision:current.revision,trip});
     };
     // Migrate an existing paired browser. It must keep its original revision.
     const initial = await read();
@@ -170,8 +177,125 @@ async function run() {
     await until(async()=>(await read()).trip.days[2].note==="Phone version");
     await ready();
     assert.equal((await snapshot()).days[2].note,"Phone version");
-    assert.deepEqual(errors,[]);
     console.log("Lost response and subsequent undo passed.");
+
+    // A publisher can pair an owner's phone. Regular invitees must never
+    // receive that credential or the owner's notes, even with editing access.
+    const {ownerKey, notes} = await request(writeKey,undefined,"/notes");
+    assert(ownerKey && new Set([ownerKey,editKey,readKey,writeKey]).size === 4);
+    assert.deepEqual(notes,{});
+    await open();
+    await until(()=>page.isEnabled('#travelAccess option[value="owner"]'));
+    await page.selectOption("#travelAccess","owner");
+    await until(async()=>await page.inputValue("#travelReadKey") === ownerKey);
+    await page.selectOption("#travelAccess","read");
+    assert((await page.inputValue("#travelReadKey")) === readKey);
+    await close();
+    await until(async()=>!await page.inputValue("#travelReadKey"));
+    const date = "2027-04-14", otherDate = "2027-04-12";
+    const ownerNotes = async change => {
+      const result = await request(ownerKey,change,"/notes");
+      assert.deepEqual(Object.keys(result),["notes"]);
+      return result.notes;
+    };
+    const revision = (await read()).revision;
+    const incoming = privateMarker + " · 来自手机", outgoing = privateMarker + " · browser";
+    const other = privateMarker + " · another day";
+    await ownerNotes({date:otherDate,base:"",text:other});
+    await ownerNotes({date,base:"",text:incoming});
+    for (const key of [readKey, editKey]) {
+      for (const change of [undefined, {date,base:incoming,text:"not allowed"}]) {
+        const denied = await send(key,change,"/notes");
+        assert.equal(denied.status,401);
+        const body = await denied.text();
+        assert(!body.includes(privateMarker) && !body.includes(ownerKey));
+      }
+    }
+    const openPrivate = async expected => {
+      await click(privateButton);
+      await page.waitForSelector("#privateNoteDialog[open]");
+      await until(async()=>await page.isEditable("#privateNoteText") &&
+        await page.inputValue("#privateNoteText") === expected);
+    };
+    const savedPrivate = () => page.waitForSelector("#privateNoteDialog",{state:"hidden"});
+    await openPrivate(incoming);
+    await page.emulateMedia({media:"print"});
+    assert(!await page.isVisible("#privateNoteDialog") && !await page.isVisible(privateButton));
+    await page.emulateMedia({media:"screen"});
+    await page.fill("#privateNoteText",outgoing);
+    await click("#savePrivateNote");
+    await savedPrivate();
+    assert.deepEqual(await ownerNotes(),{[date]:outgoing,[otherDate]:other});
+    assert.equal((await read()).revision,revision);
+    for (const shared of [await read(), await request(editKey), await request(ownerKey),
+                         await snapshot(), (await state()).baseTrip]) {
+      const json = JSON.stringify(shared);
+      assert(!json.includes(privateMarker) && !json.includes(ownerKey));
+    }
+    // Shared edits in both directions must leave private data separate.
+    const ownerEdit = await edit(trip=>trip.days[0].note="Owner's shared edit",ownerKey);
+    assert(!JSON.stringify(ownerEdit).includes(privateMarker) && !ownerEdit.ownerKey);
+    await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+    await until(async()=>(await snapshot()).days[0].note==="Owner's shared edit");
+    await note("Shared note only");
+    await until(async()=>(await read()).trip.days[2].note==="Shared note only");
+    await ready();
+    assert(!leakedNote && !JSON.stringify(await read()).includes(privateMarker));
+    console.log("Owner pairing, note exchange and isolation from shared access passed.");
+
+    async function resolvePrivateConflict(base, keepLocal) {
+      const hour = keepLocal ? 17 : 15;
+      const draft = privateMarker + " · Pick up bags at " + hour + ":00";
+      let remote = privateMarker + " · Pick up bags at " + (hour + 1) + ":00";
+      await openPrivate(base);
+      await page.fill("#privateNoteText",draft);
+      await ownerNotes({date,base,text:remote});
+      await click("#savePrivateNote");
+      await page.waitForSelector("#keepRemoteNote");
+      assert.equal(await page.inputValue("#privateNoteText"),draft);
+      assert.equal(await page.textContent("#remoteNoteText"),remote);
+      assert.equal((await ownerNotes())[date],remote);
+      if (!keepLocal) {
+        const revised = remote + " (updated)";
+        await ownerNotes({date,base:remote,text:revised});
+        await click("#keepRemoteNote");
+        await until(async()=>await page.textContent("#remoteNoteText") === revised);
+        assert.equal(await page.inputValue("#privateNoteText"),draft);
+        remote = revised;
+      }
+      await click(keepLocal ? "#keepLocalNote" : "#keepRemoteNote");
+      await savedPrivate();
+      const chosen = keepLocal ? draft : remote;
+      assert.deepEqual(await ownerNotes(),{[date]:chosen,[otherDate]:other});
+      return chosen;
+    }
+    const remote = await resolvePrivateConflict(outgoing,false);
+    const local = await resolvePrivateConflict(remote,true);
+
+    // A queued empty string means delete this date, leaving all others intact.
+    await openPrivate(local);
+    offline = true;
+    await page.fill("#privateNoteText","");
+    await click("#savePrivateNote");
+    await savedPrivate();
+    assert.equal((await ownerNotes())[date],local);
+    offline = false;
+    await page.reload({waitUntil:"domcontentloaded"});
+    await ready();
+    await until(async()=>!Object.hasOwn(await ownerNotes(),date));
+    assert.deepEqual(await ownerNotes(),{[otherDate]:other});
+    await click('[data-day="apr14"]');
+    await openPrivate("");
+    await click("#closePrivateNote");
+    await open();
+    page.once("dialog",d=>d.accept());
+    await click("#stopTravelSync");
+    await close();
+    assert(!await page.isVisible(privateButton));
+    assert(await page.evaluate(()=>localStorage.getItem(stateKey + ".privateNotes") === null));
+    assert(!leakedNote);
+    assert.deepEqual(errors,[]);
+    console.log("Both private conflict choices, offline deletion, reload and disconnect passed.");
   } finally {
     for (const tab of tabs) if (!tab.isClosed()) await tab.close();
     assert.equal(context.pages().length,0);

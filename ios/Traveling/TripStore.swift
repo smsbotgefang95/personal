@@ -89,12 +89,42 @@ struct DayNotes {
 
     func save(_ text: String, tripID: String, date: String) throws {
         let url = try file(tripID: tripID, date: date)
+        try writeProtected(Data(text.utf8), to: url)
+    }
+
+    // The existing per-day text files remain authoritative, including notes
+    // written before pairing. This separate file records only sync history.
+    struct History: Codable, Equatable {
+        var base = ""
+        var attempted: String?
+        var conflict: String?
+    }
+
+    private var historyURL: URL { directory.appending(path: "italy-2027-private-history.json") }
+
+    func history() throws -> [String: History] {
+        do {
+            let records = try JSONDecoder().decode([String: History].self, from: Data(contentsOf: historyURL))
+            guard records.allSatisfy({ date, state in
+                TripCalendar.date(date) != nil &&
+                [state.base, state.attempted, state.conflict].compactMap { $0 }
+                    .allSatisfy { $0.utf8.count <= 16384 }
+            }) else { throw TripError.invalid("private note history") }
+            return records
+        } catch CocoaError.fileReadNoSuchFile { return [:] }
+    }
+
+    func saveHistory(_ records: [String: History]) throws {
+        try writeProtected(JSONEncoder().encode(records), to: historyURL)
+    }
+
+    private func writeProtected(_ data: Data, to url: URL) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS)
         options.insert(.completeFileProtection)
         #endif
-        try Data(text.utf8).write(to: url, options: options)
+        try data.write(to: url, options: options)
     }
 }
 
@@ -108,6 +138,7 @@ struct PublishedPlan: Codable {
     // the complete edited copy has been accepted, even across app restarts.
     var pending: Trip?
     var canEdit: Bool?
+    var canSyncNotes: Bool?
     var attempted: Trip?
 
     static func decode(_ data: Data, local: Bool = false) throws -> PublishedPlan {
@@ -116,7 +147,7 @@ struct PublishedPlan: Codable {
         decoder.dateDecodingStrategy = .iso8601
         let plan = try decoder.decode(Self.self, from: data)
         guard !plan.revision.isEmpty else { throw TripError.invalid("revision") }
-        guard local || (plan.pending == nil && plan.canEdit == nil && plan.attempted == nil) else {
+        guard local || (plan.pending == nil && plan.canEdit == nil && plan.attempted == nil && plan.canSyncNotes == nil) else {
             throw TripError.invalid("source")
         }
         _ = try TripStore.validate(plan.trip)

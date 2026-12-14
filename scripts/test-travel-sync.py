@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Exercise the real travel handler against a temporary private store."""
+import base64
 import concurrent.futures
 import contextlib
+import hmac
 import http.client
 import importlib.util
 import io
@@ -20,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("personal_api", ROOT / "server/vocabulary_api.py")
 API = importlib.util.module_from_spec(SPEC)
 ADMIN = "testing-only-unique-site-admin-key"
+NOTES = "/api/traveling/notes"
 with patch.dict(os.environ, {"VOCAB_ADMIN_KEY": ADMIN}, clear=True):
     SPEC.loader.exec_module(API)
 
@@ -72,6 +75,103 @@ class TravelSync(unittest.TestCase):
 
     def sync(self, key, revision, base, plan, **extra):
         return self.request("POST", key, dict(baseRevision=revision, baseTrip=base, trip=plan, **extra))
+
+    def note(self, key, text, base="", date="2027-04-12"):
+        return self.request("POST", key, dict(date=date, base=base, text=text), NOTES)
+
+    def test_owner_and_private_access(self):
+        def expected(role):
+            label = ("personal/traveling/italy-2027/v1/" + role).encode()
+            return base64.urlsafe_b64encode(hmac.digest(ADMIN.encode(), label, "sha256")).decode().rstrip("=")
+
+        read, write, edit = API.travel_keys()
+        self.assertEqual((read, write, edit), tuple(expected(role) for role in ("read", "write", "edit")))
+        owner = expected("owner")
+        for key in (write, owner):
+            self.assertEqual(self.request("GET", key, path=NOTES)[0], 404)
+            self.assertEqual(self.note(key, "Not published")[0], 404)
+        self.assertEqual(self.sync(owner, None, None, self.trip)[0], 403)
+        self.assertFalse(self.path.parent.exists())
+        _, first = self.sync(ADMIN, None, None, self.trip)
+        self.assertNotIn(owner, json.dumps(first))
+        with patch.object(API, "TRAVEL_ADMIN_KEY", ""):
+            self.assertEqual(self.request("GET", write, path=NOTES)[0], 503)
+        for key in (None, ADMIN, read, edit, "invalid"):
+            self.assertEqual(self.request("GET", key, path=NOTES)[0], 401)
+            self.assertEqual(self.note(key, "Do not store")[0], 401)
+        self.assertEqual(self.request("OPTIONS", path=NOTES)[0], 405)
+        self.assertEqual(self.request("GET", write, path=NOTES), (200, {"ownerKey": owner, "notes": {}}))
+        self.assertEqual(self.request("GET", owner, path=NOTES), (200, {"notes": {}}))
+        self.assertEqual(self.publish(owner, first["revision"])[0], 403)
+        self.assertEqual(self.sync(edit, first["revision"], self.trip, dict(self.trip, lodgingNote=owner))[0], 400)
+        changed = dict(self.trip, lodgingNote="Early arrival")
+        status, result = self.request("POST", owner, {
+            "baseRevision": first["revision"], "baseTrip": self.trip, "trip": changed
+        }, expected_access="owner")
+        self.assertEqual(status, 200)
+        self.assertEqual(set(result), {"trip", "revision", "updatedAt"})
+        self.assertEqual(result["trip"], changed)
+        self.assertEqual(self.request("GET", owner, expected_access="owner"), (200, result))
+        self.assertEqual(self.request("GET", read), (200, result))
+
+    def test_private_notes_separate_atomic_and_idempotent(self):
+        _, first = self.publish()
+        write = first["writeKey"]
+        owner = self.request("GET", write, path=NOTES)[1]["ownerKey"]
+        shared = self.path.read_bytes()
+        text = "Private text\n寄存行李"
+        day, other = "2027-04-12", "2027-04-23"
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(self.request("GET", path=NOTES + "?code=" + owner)[0], 400)
+            self.assertEqual(self.note(owner, text), (200, {"notes": {day: text}}))
+            self.assertEqual(self.note(owner, text), (200, {"notes": {day: text}}))
+            self.assertEqual(self.note(write, "different"), (409, {"notes": {day: text}}))
+            self.assertEqual(self.note(write, "Return", date=other), (200, {"notes": {day: text, other: "Return"}}))
+        self.assertEqual(output.getvalue(), "")
+        private = self.path.with_name("travel-notes.json")
+        self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(private.read_bytes()), {day: text, other: "Return"})
+        self.assertEqual(self.path.read_bytes(), shared)
+        for key in API.travel_keys():
+            self.assertEqual(self.request("GET", key), (200, json.loads(shared)))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda item: self.note(item[0], item[1], text),
+                                     ((owner, "Phone"), (write, "Web"))))
+        self.assertEqual(sorted(status for status, _ in outcomes), [200, 409])
+        self.assertEqual(outcomes[0][1], outcomes[1][1])
+        winner = outcomes[0][1]["notes"][day]
+        self.assertIn(winner, ("Phone", "Web"))
+        self.assertEqual(self.note(owner, "", text), (409, outcomes[0][1]))
+        for _ in range(2):
+            self.assertEqual(self.note(write, "", winner), (200, {"notes": {other: "Return"}}))
+        self.assertEqual(self.request("GET", owner, path=NOTES), (200, {"notes": {other: "Return"}}))
+        self.assertEqual(json.loads(private.read_bytes()), {other: "Return"})
+        self.assertEqual(self.path.read_bytes(), shared)
+
+    def test_private_note_validation_and_storage_failures(self):
+        _, first = self.publish()
+        write = first["writeKey"]
+        owner = self.request("GET", write, path=NOTES)[1]["ownerKey"]
+        for key in (ADMIN, *API.travel_keys(), owner):
+            self.assertEqual(self.note(write, "Code " + key)[0], 400)
+        for date in ("2027-04-11", "2027-04-24", "2026-04-12", "2027-04-12 ", None):
+            self.assertEqual(self.note(write, "outside", date=date)[0], 400)
+        for invalid in ({"date": "2027-04-12", "text": ""}, {"date": "2027-04-12", "base": "", "text": 1},
+                        {"date": "2027-04-12", "base": "", "text": "", "extra": True},
+                        b'{"date":"2027-04-12","text":"x","text":"y","base":""}', b'[]', b'\xff'):
+            self.assertEqual(self.request("POST", owner, invalid, NOTES)[0], 400)
+        limit = "🚄" * 4096
+        self.assertEqual(self.note(owner, limit + "x")[0], 413)
+        self.assertEqual(self.note(owner, "", limit + "x")[0], 413)
+        self.assertEqual(self.note(owner, limit)[0], 200)
+        self.assertEqual(self.note(write, "ok", limit)[0], 200)
+        private = self.path.with_name("travel-notes.json")
+        private.write_text("truncated")
+        self.assertEqual(self.note(write, "do not overwrite")[0], 503)
+        self.assertEqual(self.request("GET", owner, path=NOTES)[0], 503)
+        self.assertEqual(private.read_text(), "truncated")
+        self.assertEqual(self.request("GET", first["readKey"])[0], 200)
 
     def test_two_way_access_and_compatibility(self):
         status, first = self.sync(ADMIN, None, None, self.trip)

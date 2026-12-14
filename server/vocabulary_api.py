@@ -62,6 +62,11 @@ REPO_DATA_PATH = REPO_DIR / "data" / "vocabulary-overrides.json"
 ADMIN_KEY = os.environ.get("VOCAB_ADMIN_KEY", "")
 TRAVEL_ADMIN_KEY = os.environ.get("TRAVEL_ADMIN_KEY", ADMIN_KEY).strip()
 TRAVEL_PATH = "/api/traveling"
+TRAVEL_NOTES_PATH = TRAVEL_PATH + "/notes"
+TRAVEL_PATHS = (TRAVEL_PATH, TRAVEL_NOTES_PATH)
+TRAVEL_NOTE_DATES = frozenset(f"2027-04-{day}" for day in range(12, 24))
+TRAVEL_NOTE_MAX_BYTES = 16 * 1024
+TRAVEL_NOTE_POST_MAX_BYTES = 200 * 1024  # Two fully JSON-escaped note values.
 TRAVEL_DATA_PATH = env_path("TRAVEL_DATA_PATH", "~/personal-data/traveling-italy-2027.json")
 TRAVEL_MAX_BYTES = 512 * 1024
 TRAVEL_POST_MAX_BYTES = 1600 * 1024  # Base, previous attempt, latest trip and v2 envelope.
@@ -1589,15 +1594,20 @@ def write_learning_english_custom(payload):
     return git_result
 
 
-def travel_keys():
-    # Keep the original read and publish credentials stable. The phone's edit
-    # credential cannot issue another credential or initialize the shared plan.
-    def derive(role):
-        label = f"personal/traveling/italy-2027/v1/{role}".encode()
-        digest = hmac.digest(TRAVEL_ADMIN_KEY.encode(), label, "sha256")
-        return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+def travel_key(role):
+    label = f"personal/traveling/italy-2027/v1/{role}".encode()
+    digest = hmac.digest(TRAVEL_ADMIN_KEY.encode(), label, "sha256")
+    return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
-    return derive("read"), derive("write"), derive("edit")
+
+def travel_keys():
+    # Keep existing callers and old pairing codes unchanged. The owner code
+    # is returned only by a separate, authenticated publisher request.
+    return travel_key("read"), travel_key("write"), travel_key("edit")
+
+
+def contains_travel_key(text):
+    return any(key in text for key in (TRAVEL_ADMIN_KEY, *travel_keys(), travel_key("owner")))
 
 
 def travel_json(raw):
@@ -1692,7 +1702,7 @@ def validate_travel_trip(trip):
     # Also reject invalid Unicode and accidental credentials pasted into notes.
     text = json.dumps(trip, ensure_ascii=False, allow_nan=False)
     text.encode("utf-8")
-    require(not any(key in text for key in (TRAVEL_ADMIN_KEY, *travel_keys())))
+    require(not contains_travel_key(text))
 
 
 def travel_normalized(value):
@@ -1825,22 +1835,65 @@ def merge_travel_plans(base, local, remote, prefer_local=True):
     return travel_normalized(trip), conflicts
 
 
+def load_travel_snapshot():
+    try:
+        current = travel_json(TRAVEL_DATA_PATH.read_bytes())
+    except FileNotFoundError:
+        return None
+    if not isinstance(current, dict) or current.keys() != {"revision", "updatedAt", "trip"}:
+        raise ValueError("invalid stored snapshot")
+    revision = current["revision"]
+    if not isinstance(revision, str) or uuid.UUID(hex=revision).hex != revision:
+        raise ValueError("invalid stored revision")
+    datetime.strptime(current["updatedAt"], "%Y-%m-%dT%H:%M:%SZ")
+    validate_travel_trip(current["trip"])
+    return current
+
+
+def travel_private_notes(incoming=None, *, publisher=False):
+    # Never put private text or pairing details in the shared snapshot. Serialize
+    # writes with plan updates, but compare only the edited day's previous text.
+    path = TRAVEL_DATA_PATH.with_name(TRAVEL_DATA_PATH.stem + "-notes.json")
+    with TRAVEL_LOCK:
+        current = load_travel_snapshot()
+        if current is None:
+            return 404, {"error": "no_snapshot"}
+        dates = TRAVEL_NOTE_DATES.intersection(day["date"] for day in current["trip"]["days"])
+        try:
+            notes = travel_json(path.read_bytes())
+        except FileNotFoundError:
+            notes = {}
+        if not isinstance(notes, dict) or not notes.keys() <= TRAVEL_NOTE_DATES:
+            raise ValueError("invalid stored notes")
+        for text in notes.values():
+            if not isinstance(text, str) or len(text.encode()) > TRAVEL_NOTE_MAX_BYTES or contains_travel_key(text):
+                raise ValueError("invalid stored note")
+        status = 200
+        if incoming is not None:
+            date, base, text = incoming["date"], incoming["base"], incoming["text"]
+            if date not in dates:
+                return 400, {"error": "invalid_date"}
+            existing = notes.get(date, "")
+            if text != existing:
+                if base != existing:
+                    status = 409
+                else:
+                    if text:
+                        notes[date] = text
+                    else:
+                        notes.pop(date)
+                    atomic_write(path, notes)
+        result = {"notes": {date: text for date, text in notes.items() if text and date in dates}}
+        if incoming is None and publisher:
+            result["ownerKey"] = travel_key("owner")
+        return status, result
+
+
 def travel_snapshot(incoming=None, *, editor=False):
     # The service runs one ThreadingHTTPServer with concurrent request handlers.
     # Keep the read, revision check and atomic replacement in one critical section.
     with TRAVEL_LOCK:
-        try:
-            current = travel_json(TRAVEL_DATA_PATH.read_bytes())
-        except FileNotFoundError:
-            current = None
-        else:
-            if not isinstance(current, dict) or current.keys() != {"revision", "updatedAt", "trip"}:
-                raise ValueError("invalid stored snapshot")
-            revision = current["revision"]
-            if not isinstance(revision, str) or uuid.UUID(hex=revision).hex != revision:
-                raise ValueError("invalid stored revision")
-            datetime.strptime(current["updatedAt"], "%Y-%m-%dT%H:%M:%SZ")
-            validate_travel_trip(current["trip"])
+        current = load_travel_snapshot()
         if incoming is None:
             if current is None:
                 return 404, {"error": "no_snapshot"}
@@ -1933,13 +1986,16 @@ class Handler(BaseHTTPRequestHandler):
         def reply(status, payload):
             self.send_json(status, payload, cors=False)
 
-        if self.path != TRAVEL_PATH:
+        if self.path not in TRAVEL_PATHS:
             return reply(400, {"error": "no_query_parameters"})
         if not TRAVEL_ADMIN_KEY:
             return reply(503, {"error": "sync_unavailable"})
+        notes = self.path == TRAVEL_NOTES_PATH
         read, write, edit = travel_keys()
-        allowed = [(write, "publish"), (edit, "edit")]
-        allowed.append((read, "read") if self.command == "GET" else (TRAVEL_ADMIN_KEY, "publish"))
+        allowed = [(write, "publish"), (travel_key("owner"), "owner")]
+        if not notes:
+            allowed.append((edit, "edit"))
+            allowed.append((read, "read") if self.command == "GET" else (TRAVEL_ADMIN_KEY, "publish"))
         headers = self.headers.get_all("Authorization", [])
         access = next((role for k, role in allowed if len(headers) == 1
                        and hmac.compare_digest(headers[0].encode(), ("Bearer " + k).encode())), None)
@@ -1954,7 +2010,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not length.isdigit() or self.headers.get("Transfer-Encoding") is not None:
                     raise ValueError
                 length = int(length)
-                if length > TRAVEL_POST_MAX_BYTES:
+                if length > (TRAVEL_NOTE_POST_MAX_BYTES if notes else TRAVEL_POST_MAX_BYTES):
                     return reply(413, {"error": "payload_too_large"})
                 body = self.rfile.read(length)
                 if len(body) != length:
@@ -1962,6 +2018,30 @@ class Handler(BaseHTTPRequestHandler):
                 incoming = travel_json(body)
                 if not isinstance(incoming, dict):
                     raise ValueError
+            except (ValueError, RecursionError):
+                return reply(400, {"error": "invalid_note" if notes else "invalid_snapshot"})
+        if notes:
+            if incoming is not None:
+                try:
+                    if incoming.keys() != {"date", "base", "text"} or not all(
+                            isinstance(value, str) for value in incoming.values()):
+                        raise ValueError
+                    for value in (incoming["base"], incoming["text"]):
+                        if len(value.encode()) > TRAVEL_NOTE_MAX_BYTES:
+                            return reply(413, {"error": "note_too_large"})
+                        if contains_travel_key(value):
+                            raise ValueError
+                except ValueError:
+                    return reply(400, {"error": "invalid_note"})
+            try:
+                status, result = travel_private_notes(incoming, publisher=access == "publish")
+            except (OSError, ValueError, TypeError, RecursionError):
+                return reply(503, {"error": "sync_unavailable"})
+            return reply(status, result)
+
+        phone = access in ("edit", "owner")
+        if incoming is not None:
+            try:
                 v2 = "baseTrip" in incoming
                 if not v2 and length > TRAVEL_MAX_BYTES:
                     return reply(413, {"error": "payload_too_large"})
@@ -1981,7 +2061,7 @@ class Handler(BaseHTTPRequestHandler):
                 base = incoming["baseRevision"]
                 if base is not None and (not isinstance(base, str) or not 0 < len(base) <= 128):
                     raise ValueError
-                if access == "edit" and (not v2 or base is None):
+                if phone and (not v2 or base is None):
                     return reply(403, {"error": "published_base_required"})
                 if v2 and incoming["baseTrip"] is not None and base is None:
                     raise ValueError
@@ -1995,14 +2075,14 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, RecursionError):
                 return reply(400, {"error": "invalid_snapshot"})
         try:
-            status, result = travel_snapshot(incoming, editor=access == "edit")
+            status, result = travel_snapshot(incoming, editor=phone)
         except (OSError, ValueError, TypeError, RecursionError):
             return reply(503, {"error": "sync_unavailable"})
         self.send_json(status, result, cors=False,
-                       travel_access=access if status == 200 and self.command == "GET" else None)
+                       travel_access=access if status == 200 and (self.command == "GET" or access == "owner") else None)
 
     def do_OPTIONS(self):
-        if self.path.split("?", 1)[0] == TRAVEL_PATH:
+        if self.path.split("?", 1)[0] in TRAVEL_PATHS:
             return self.send_json(405, {"error": "method_not_allowed"}, cors=False)
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -2038,7 +2118,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
-        if path == TRAVEL_PATH:
+        if path in TRAVEL_PATHS:
             return self.travel_request()
         if path == "/api/water-entries":
             if WATER_LOG_ADMIN_KEY and self.headers.get("X-Water-Log-Admin-Key") != WATER_LOG_ADMIN_KEY:
@@ -2210,7 +2290,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        if path == TRAVEL_PATH:
+        if path in TRAVEL_PATHS:
             return self.travel_request()
         if path == "/api/water-entries":
             if WATER_LOG_ADMIN_KEY and self.headers.get("X-Water-Log-Admin-Key") != WATER_LOG_ADMIN_KEY:
@@ -2418,7 +2498,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "git": git_result})
 
     def log_message(self, fmt, *args):
-        if getattr(self, "path", "").split("?", 1)[0] == TRAVEL_PATH:
+        if getattr(self, "path", "").split("?", 1)[0] in TRAVEL_PATHS:
             return
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
 
