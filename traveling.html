@@ -87,7 +87,7 @@
   .stop-tickets { padding:6px 0; color:#254f83; font-size:.84rem; font-weight:600; text-underline-offset:2px; }
   .stop-item:not(:last-child)::before { content:""; position:absolute; top:22px; bottom:-6px; left:19px; border-left:2px dotted #ccd4df; }
   .stop-icon { position:relative; justify-self:center; display:grid; place-items:center; width:26px; height:26px; border-radius:7px; background:var(--day-color,#4f46e5); color:white; }
-  .stop-icon[data-place-type] { display:flex; align-items:center; justify-content:center; gap:2px; border-radius:7px; background:var(--place-color); color:var(--place-ink); }
+  .stop-icon[data-place-type], .site-marker .pin[data-place-type] { display:flex; align-items:center; justify-content:center; gap:2px; border-radius:7px; background:var(--place-color); color:var(--place-ink); }
   .place-icon { display:block; width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   .transfer .stop-name { color:#48596b; font-size:.9rem; }
   .stop-name { grid-column:2; justify-self:start; max-width:100%; overflow-wrap:anywhere; }
@@ -243,13 +243,22 @@
   .map-count { color:#555f6c; margin-right:auto; font-weight:650; }
   .place-key { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:5px 12px 8px; color:#44515e; font-size:.75rem; }
   .place-key span { display:inline-flex; gap:4px; align-items:center; }
-  .place-key .map-icon { width:22px; height:22px; }
-  .map-icon { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 1px 1.5px #172c4050); }
-  .pin-number { font-family:system-ui,sans-serif; font-weight:750; fill:white; text-anchor:middle; }
+  .place-key .place-icon { width:21px; height:21px; padding:2px; border-radius:5px; color:var(--place-ink); background:var(--place-color); }
+  .place-key .place-icon use { transform-box:fill-box; transform-origin:center; }
+  .place-key .icon-hotel use { transform:scale(1.12); }
+  .place-key .icon-rail use { transform:scale(1.04); }
+  .place-key .icon-ferry use { transform:scale(1); }
+  .place-key .icon-bus use { transform:scale(1.02); }
+  .place-key .icon-airport use { transform:scale(.88); }
+  .place-key .sight-key .place-icon { color:white; background:conic-gradient(#9333ea 0 33%,#16a34a 33% 66%,#2563eb 66%); }
   .site-marker { color:#192634; font:600 12px/1.22 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-  .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; border-radius:50%; color:var(--pin-color); }
-  .site-marker .pin[data-place-type]::before { content:""; position:absolute; inset:-3px; }
-  .site-marker .pin:not([data-place-type]) { background:var(--pin-color); color:white; border:2px solid white; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
+  .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; background:var(--pin-color); color:white; border:2px solid white; border-radius:50%; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
+  .site-marker .pin[data-place-type] { height:26px; margin-block:auto; }
+  .site-marker.hub .pin, .site-marker.hotel .pin { height:24px; }
+  .site-marker .pin.numbered-icon { height:31px; border-radius:9px; }
+  .numbered-icon .place-icon { width:19px; height:19px; }
+  .pin-number { position:absolute; left:-9px; top:-9px; width:17px; height:17px; display:grid; place-items:center; border-radius:50%; background:white; color:#16283b; font:800 11px/1 system-ui; box-shadow:0 0 0 1.5px var(--place-color),0 1px 4px #13253e55; }
+  .pin-number.shared { left:-1px; transform:translateX(-50%); width:max-content; min-width:33px; height:18px; padding:0 4px; white-space:nowrap; border-radius:12px; font-size:11.5px; }
   .site-marker .site-label { position:absolute; display:grid; grid-template-columns:max-content; justify-items:center; width:max-content; white-space:nowrap; padding:3px 6px; row-gap:1px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; }
   .site-label [lang] { font-size:11.5px; color:#3e4b5b; font-weight:500; }
   .site-marker:focus-visible .pin, .site-marker:hover .pin { outline:3px solid #182339; }
@@ -332,28 +341,6 @@
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <symbol id="map-icon-sight" viewBox="0 0 64 64" data-center="25.8305">
-    <path transform="translate(32 4) scale(1 0.94915) translate(-32 -2)" d="M32 61C29 61 9 39 9 25A23 23 0 1 1 55 25C55 39 35 61 32 61Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
-  </symbol>
-  <symbol id="map-icon-hotel" viewBox="0 0 64 64" data-center="36">
-    <path d="M4 24L28 5.6Q32 2.5 36 5.6L60 24Q64 28 59 30L56 30V54Q56 60 50 60H14Q8 60 8 54V30H5Q0 28 4 24Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
-  </symbol>
-  <symbol id="map-icon-airport" viewBox="0 0 64 64" data-center="28.5614">
-    <path transform="translate(32 4) scale(1 0.98246) translate(-32 -4)" d="M32 4C37 4 40 10 41 17L59 28Q62 30 62 33V39Q62 41 60 40L43 36L38 49L46 56V61L32 58L18 61V56L26 49L21 36L4 40Q2 41 2 39V33Q2 30 5 28L23 17C24 10 27 4 32 4Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
-  </symbol>
-  <symbol id="map-icon-rail" viewBox="0 0 64 64" data-center="25">
-    <path d="M7 16Q7 4 32 4Q57 4 57 16V36Q57 44 49 45L60 58Q61 60 59 60H53Q51 60 49 58L47 55H17L15 58Q13 60 11 60H5Q3 60 4 58L15 45Q7 44 7 36Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
-    <path fill="white" d="M23 45L20 50H44L41 45Z"/>
-  </symbol>
-  <symbol id="map-icon-restaurant" viewBox="0 0 64 64" data-center="34.8571">
-    <path transform="translate(32 4) scale(0.98 1.14286) translate(-32 -7)" d="M7 46Q7 21 28 17V15A5 5 0 1 1 36 15V17Q57 21 57 46ZM3 50H61Q60 56 54 56H10Q4 56 3 50Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
-  </symbol>
-  <symbol id="map-icon-bus" viewBox="0 0 64 64" data-center="33">
-    <path d="M9 14Q9 4 19 4H45Q55 4 55 14V19H58Q60 19 60 21V27Q60 29 58 29H55V48Q55 52 51 53V57Q51 60 48 60H44Q41 60 41 57V53H23V57Q23 60 20 60H16Q13 60 13 57V53Q9 52 9 48V29H6Q4 29 4 27V21Q4 19 6 19H9Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/><path fill="white" d="M15 19V15Q15 10 20 10H44Q49 10 49 15V19Z"/><circle cx="18" cy="45" r="3" fill="white"/><circle cx="46" cy="45" r="3" fill="white"/>
-  </symbol>
-  <symbol id="map-icon-ferry" viewBox="0 0 64 64" data-center="30.069">
-    <path transform="translate(32 4) scale(0.99 0.96552) translate(-32 -5)" d="M4 36L13 33V19Q13 16 16 16H23V11H29V5H35V11H41V16H48Q51 16 51 19V33L60 36L52 52Q47 55 42 51Q32 58 22 51Q17 55 12 52ZM10 57Q16 60 22 56Q32 62 42 56Q48 60 54 57L52 61Q47 63 42 60Q32 66 22 60Q17 63 12 61Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
-  </symbol>
   <symbol id="place-icon-sight" viewBox="0 0 24 24">
     <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
     <circle cx="12" cy="10" r="3"/>
@@ -611,40 +598,12 @@ function createTravelIcon(id) {
   icon.append(symbol);
   return icon;
 }
-// Use the same silhouettes on the map and in the key, separate from itinerary icons.
-function createMapIcon(id, number) {
-  const ns = "http://www.w3.org/2000/svg";
-  const icon = document.createElementNS(ns, "svg");
-  icon.setAttribute("class", "map-icon");
-  icon.setAttribute("viewBox", "0 0 64 64");
-  icon.setAttribute("aria-hidden", "true");
-  const shape = document.getElementById("map-icon-" + id);
-  const use = document.createElementNS(ns, "use");
-  use.setAttribute("href", "#" + shape.id);
-  icon.append(use);
-  if (number !== undefined) {
-    const text = document.createElementNS(ns, "text");
-    const value = String(number);
-    // Fit repeat visits inside the house and two digits inside the airplane.
-    const size = value.includes(",") ? Math.min(21, 84/value.length) :
-      value.length > 1 ? (id === "airport" ? 17 : 23) : 27;
-    text.setAttribute("class", "pin-number");
-    text.setAttribute("font-size", size);
-    text.setAttribute("x", 32);
-    text.setAttribute("y", Number(shape.dataset.center) + size * 0.36);
-    text.textContent = value;
-    icon.append(text);
-  }
-  return icon;
-}
-const sightKeyIcon = createMapIcon("sight");
-sightKeyIcon.style.color = "#ea580c";
-document.querySelector(".sight-key").prepend(sightKeyIcon);
+document.querySelector(".sight-key").prepend(createTravelIcon("sight"));
 for (const [id, type] of placeTypes) {
   const swatch = document.createElement("span");
-  const icon = createMapIcon(id);
-  icon.style.color = type.color;
-  swatch.append(icon, type.label);
+  addPlaceIcon(swatch, id);
+  swatch.removeAttribute("title");
+  swatch.append(type.label);
   document.getElementById("placeKey").append(swatch);
 }
 const michelangeloStay = {
@@ -1348,7 +1307,7 @@ function syncActiveDay() {
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 </script>
-<script src="assets/traveling-map.js?v=20261215-compact-markers" defer></script>
+<script src="assets/traveling-map.js?v=20261215-sight-pin-shared-hotel" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>
