@@ -354,13 +354,12 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
     : placeTypes.get(placeType);
   const number = hub ? undefined : shared ? pinVisits.map(v => v.number).join(", ") : visit.number;
   const numberedIcon = type && number !== undefined;
-  const size = type ? (numberedIcon ? 31 : 24) : 27;
+  const size = 31;
   const color = type?.color || visit.color;
   contents.style.setProperty("--pin-color",color);
   const circle = document.createElement("span");
   circle.className = "pin";
   if (numberedIcon) {
-    circle.classList.add("numbered-icon");
     const badge = document.createElement("span");
     badge.className = shared ? "pin-number shared" : "pin-number";
     badge.textContent = number;

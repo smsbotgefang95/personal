@@ -253,10 +253,8 @@
   .place-key .sight-key .place-icon { color:white; background:conic-gradient(#9333ea 0 33%,#16a34a 33% 66%,#2563eb 66%); }
   .site-marker { color:#192634; font:600 12px/1.22 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; background:var(--pin-color); color:white; border:2px solid white; border-radius:50%; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
-  .site-marker .pin[data-place-type] { height:26px; margin-block:auto; }
-  .site-marker.hub .pin, .site-marker.hotel .pin { height:24px; }
-  .site-marker .pin.numbered-icon { height:31px; border-radius:9px; }
-  .numbered-icon .place-icon { width:19px; height:19px; }
+  .site-marker .pin[data-place-type] { border-radius:9px; }
+  .site-marker .pin .place-icon { width:19px; height:19px; }
   .pin-number { position:absolute; left:-9px; top:-9px; width:17px; height:17px; display:grid; place-items:center; border-radius:50%; background:white; color:#16283b; font:800 11px/1 system-ui; box-shadow:0 0 0 1.5px var(--place-color),0 1px 4px #13253e55; }
   .pin-number.shared { left:-1px; transform:translateX(-50%); width:max-content; min-width:33px; height:18px; padding:0 4px; white-space:nowrap; border-radius:12px; font-size:11.5px; }
   .site-marker .site-label { position:absolute; display:grid; grid-template-columns:max-content; justify-items:center; width:max-content; white-space:nowrap; padding:3px 6px; row-gap:1px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; }
@@ -1307,7 +1305,7 @@ function syncActiveDay() {
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 </script>
-<script src="assets/traveling-map.js?v=20261215-sight-pin-shared-hotel" defer></script>
+<script src="assets/traveling-map.js?v=20261215-uniform-pins" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>
