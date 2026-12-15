@@ -357,7 +357,7 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
   const contents = document.createElement("span");
   const placeType = visit.stop?.placeType || (kind === "sight" ? "sight" : undefined);
   const type = placeType === "sight"
-    ? {label:"Sight", color:visit.color, ink:"#fff"}
+    ? {label:"Sight", color:displayMode === visit.day.id ? sightColor : visit.color, ink:"#fff"}
     : placeTypes.get(placeType);
   const number = hub ? undefined : shared ? pinVisits.map(v => v.number).join(", ") : visit.number;
   const numberedIcon = type && number !== undefined;
@@ -563,6 +563,8 @@ function queueLabels() {
   labelFrame = requestAnimationFrame(layoutPins);
 }
 function updateLegend(rows,day) {
+  sightKey.classList.toggle("by-day", !day);
+  sightKey.lastChild.textContent = day ? "Sights" : "Sights by day";
   legend.replaceChildren();
   const count = document.createElement("span");
   count.className="map-count";
@@ -651,7 +653,7 @@ function showMap(mode) {
   routes.clearLayers();
   travelMap.closePopup();
   if (day && rows.length>1) {
-    L.polyline(rows.map(v=>v.point),{color:rows[0].color,weight:3,opacity:.75,dashArray:"5 7",interactive:false}).addTo(routes);
+    L.polyline(rows.map(v=>v.point),{color:sightColor,weight:3,opacity:.75,dashArray:"5 7",interactive:false}).addTo(routes);
   } else if (mode==="italy") {
     L.polyline([[41.9028,12.4964],[45.4408,12.3155],[43.7696,11.2558],[41.9028,12.4964]],{color:"#6e56b3",weight:3,dashArray:"6 8",interactive:false}).addTo(routes);
   }
