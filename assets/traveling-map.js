@@ -226,7 +226,7 @@ function revealStop(visit, marker) {
 function locateStop(day, stop) {
   if (!travelMap) return showToast("Map unavailable. Check your connection and reload the page.");
   if (selectedDay !== day.id || displayMode !== day.id) selectDay(day);
-  const pin = visiblePins.find(pin => pin.visit.stop === stop) ||
+  const pin = visiblePins.find(pin => pin.visits.some(v => v.stop === stop)) ||
     (stop.routeStay && visiblePins.find(pin => visitStay(pin.visit) === stop.routeStay)) ||
     transportPin(stop);
   if (!pin) return showToast("No map marker is available for this stop.");
@@ -344,12 +344,13 @@ function nameBlock(v) {
   names.append(en,zh);
   return names;
 }
-function addPin(visit, kind = "sight") {
+function addPin(visit, kind = "sight", pinVisits = [visit]) {
+  const shared = pinVisits.length > 1;
   const hub = kind === "hub";
   const contents = document.createElement("span");
   const placeType = visit.stop?.placeType;
   const type = placeTypes.get(placeType);
-  const number = hub ? undefined : visit.number;
+  const number = hub ? undefined : shared ? pinVisits.map(v => v.number).join(", ") : visit.number;
   const numberedIcon = type && number !== undefined;
   const size = type ? (numberedIcon ? 31 : 24) : 27;
   const color = type?.color || visit.color;
@@ -359,7 +360,7 @@ function addPin(visit, kind = "sight") {
   if (numberedIcon) {
     circle.classList.add("numbered-icon");
     const badge = document.createElement("span");
-    badge.className = "pin-number";
+    badge.className = shared ? "pin-number shared" : "pin-number";
     badge.textContent = number;
     circle.append(badge);
   } else if (number !== undefined) circle.append(String(number));
@@ -399,11 +400,11 @@ function addPin(visit, kind = "sight") {
       }
       info.append(when);
       const stationCalls = visit.stop.point && dailyTransport.get(visit.day?.id)?.get(visit.en)?.calls;
-      const calls = stationCalls || (Object.keys(plannedTime(visit.stop)).length ? [visit.stop] : []);
-      for (const stop of hub ? [] : calls) {
+      const calls = shared ? pinVisits.map(v => v.stop) : stationCalls || (Object.keys(plannedTime(visit.stop)).length ? [visit.stop] : []);
+      for (const [index,stop] of (hub ? [] : calls).entries()) {
         const clocks = document.createElement("small");
         const times = stopClocks(plannedTime(stop)).map(([label, value]) => label + " " + displayPlanClocks(value)).join(" · ");
-        clocks.textContent = visit.stop.stay ? visit.day.nav + " · " + times : times;
+        clocks.textContent = shared ? "Stop " + pinVisits[index].number + " · " + times : visit.stop.stay ? visit.day.nav + " · " + times : times;
         info.append(clocks);
         appendNextLeg(info, visit.day, stop);
       }
@@ -413,7 +414,7 @@ function addPin(visit, kind = "sight") {
   }
   if (visit.day) marker.on("click", () => revealStop(visit, marker));
   // Include the upper-left badge in collision checks without moving the map anchor.
-  visiblePins.push({marker,visit,kind,size,circle,label,color,number,overhang:numberedIcon ? 10 : 0});
+  visiblePins.push({marker,visit,visits:pinVisits,kind,size,circle,label,color,number,overhang:numberedIcon ? 10 : 0});
 }
 
 // Work in map-container pixels. Reserve every visible icon, including unnamed
@@ -439,7 +440,7 @@ function axisSlots(ideal, length, low, high, obstacles, start, end) {
   return [...positions].sort((a,b) => Math.abs(a-ideal) - Math.abs(b-ideal));
 }
 function placeMarker(pin, obstacles, width, height, withLabel) {
-  const w = pin.size+pin.overhang, h = pin.iconHeight+pin.overhang, lw = pin.labelWidth, lh = pin.labelHeight;
+  const w = pin.size+pin.leftInset, h = pin.iconHeight+pin.overhang, lw = pin.labelWidth, lh = pin.labelHeight;
   // Move a numbered pin and its name together so the number always reads first.
   const gap = pin.overhang && width >= 360 ? 8 : markerGap;
   const offsets = withLabel ? [[w+gap,(h+pin.overhang-lh)/2]] : [[0,0]];
@@ -516,8 +517,10 @@ function layoutPins() {
     p.labelWidth = Math.ceil(p.label.getBoundingClientRect().width);
     p.labelHeight = Math.ceil(p.label.getBoundingClientRect().height);
     p.iconHeight = p.circle.offsetHeight;
-    p.anchorBox = boxAt(p.x-p.size/2-p.overhang,p.y-p.iconHeight/2-p.overhang,
-      p.size+p.overhang,p.iconHeight+p.overhang);
+    const sharedBadge = p.circle.querySelector(".pin-number.shared");
+    p.leftInset = sharedBadge ? Math.ceil(sharedBadge.offsetWidth/2)+2 : p.overhang;
+    p.anchorBox = boxAt(p.x-p.size/2-p.leftInset,p.y-p.iconHeight/2-p.overhang,
+      p.size+p.leftInset,p.iconHeight+p.overhang);
   }
   const priority = p => p.kind === "hub" ? 2 : Number(p.visit.region === "transit");
   items.sort((a,b) => priority(a)-priority(b) || a.y-b.y);
@@ -537,7 +540,7 @@ function layoutPins() {
       L.circleMarker(p.visit.point,{radius:3,weight:1,color:"white",fillColor:p.color,fillOpacity:1,interactive:false}).addTo(leaders);
     }
     p.circle.style.transform = "translate("+dx+"px,"+dy+"px)";
-    p.label.style.left = (dx+lx-p.overhang)+"px";
+    p.label.style.left = (dx+lx-p.leftInset)+"px";
     p.label.style.top = (dy+(p.size-p.iconHeight)/2+ly-p.overhang)+"px";
   }
 }
@@ -591,7 +594,20 @@ function drawPins(rows, day) {
     }
   } else {
     const shown = day ? rows : uniquePlaces(rows);
-    shown.forEach(v=>addPin(v));
+    // Group only the markers. The route still visits every stop in order.
+    const hotelVisits = new Map();
+    if (day) {
+      for (const visit of shown) {
+        const stay = visitStay(visit);
+        if (!stay) continue;
+        if (!hotelVisits.has(stay)) hotelVisits.set(stay, []);
+        hotelVisits.get(stay).push(visit);
+      }
+    }
+    for (const visit of shown) {
+      const group = hotelVisits.get(visitStay(visit));
+      if (!group || group[0] === visit) addPin(visit, "sight", group);
+    }
     // A scheduled check-in or bag pickup already has a numbered pin.
     for (const stay of hotelsOnMap(day)) {
       if (!stay.point || shown.some(visit => visitStay(visit) === stay)) continue;
