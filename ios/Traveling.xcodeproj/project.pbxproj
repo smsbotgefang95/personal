@@ -21,6 +21,7 @@
 		B00100000000000000000006 /* italy-2027.json in Resources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000006 /* italy-2027.json */; };
 		B00100000000000000000010 /* travel-places in Resources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000010 /* travel-places */; };
 		B0010000000000000000000F /* place-photos.json in Resources */ = {isa = PBXBuildFile; fileRef = F0010000000000000000000F /* place-photos.json */; };
+		B00100000000000000000011 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F00100000000000000000011 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +37,7 @@
 		F00100000000000000000009 /* ItineraryEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItineraryEditor.swift; sourceTree = "<group>"; };
 		F0010000000000000000000A /* TravelBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelBackground.swift; sourceTree = "<group>"; };
 		F0010000000000000000000B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F00100000000000000000011 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F00100000000000000000006 /* italy-2027.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "italy-2027.json"; sourceTree = "<group>"; };
 		F00100000000000000000010 /* travel-places */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "travel-places"; path = "../assets/travel-places"; sourceTree = SOURCE_ROOT; };
 		F0010000000000000000000F /* place-photos.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "place-photos.json"; sourceTree = "<group>"; };
@@ -67,6 +69,7 @@
 				F00100000000000000000001 /* TravelingApp.swift */,
 				F0010000000000000000000A /* TravelBackground.swift */,
 				F0010000000000000000000B /* Info.plist */,
+				F00100000000000000000011 /* Assets.xcassets */,
 				F00100000000000000000002 /* ItineraryView.swift */,
 				F00100000000000000000003 /* DayMap.swift */,
 				F00100000000000000000004 /* Trip.swift */,
@@ -158,6 +161,7 @@
 				B00100000000000000000006 /* italy-2027.json in Resources */,
 				B00100000000000000000010 /* travel-places in Resources */,
 				B0010000000000000000000F /* place-photos.json in Resources */,
+				B00100000000000000000011 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -214,6 +218,7 @@
 		C00100000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -234,6 +239,7 @@
 		C00100000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
