@@ -72,6 +72,9 @@
   .flight-total small { display:block; font-size:.78rem; font-weight:500; margin-top:3px; }
   .stop-list { display:grid; margin:0; padding:0; list-style:none; container-type:inline-size; }
   .stop-item { display:grid; grid-template-columns:40px minmax(0,1fr); column-gap:8px; align-items:start; overflow-wrap:anywhere; position:relative; }
+  .stop-item.is-linked { background:#e8efff; border-radius:10px; box-shadow:0 0 0 3px #e8efff, 0 0 0 5px #3659c2; }
+  .stop-icon[data-locator] { cursor:pointer; }
+  .site-marker.is-linked .pin { outline:3px solid #233d99; outline-offset:3px; box-shadow:0 0 0 4px white,0 0 0 10px #5376ff55; }
   .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) clamp(90px,27cqw,168px); }
   .stop-photo { grid-column:3; grid-row:1 / span 2; padding:0; border:0; border-radius:9px; overflow:hidden; background:transparent; }
   .stop-photo img { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
@@ -1036,6 +1039,7 @@ function walkingLinks(point, name) {
   }
   return links;
 }
+const timelineRows = new WeakMap();
 function renderDays() {
   dateNav.replaceChildren(); dayList.replaceChildren();
   for (const [dayIndex, day] of tripDays.entries()) {
@@ -1102,6 +1106,7 @@ function renderDays() {
     registerVisitTimes(day, stops.map(entry => entry.stop));
     stops.forEach(({stop, key:stopKey}, index) => {
       const li = document.createElement("li");
+      timelineRows.set(stop, li);
       li.className = stop.transfer ? "stop-item transfer" : "stop-item";
       const badge = document.createElement("span");
       badge.className = "stop-icon";
@@ -1111,12 +1116,14 @@ function renderDays() {
         badge.append(createTravelIcon(stop.transfer ? "transfer" : "sight"));
         badge.setAttribute("aria-hidden", "true");
       }
-      const point = stop.planKey ? stop.point : routePoint(stop);
+      const point = stop.planKey ? stop.point || stop.routeStay?.point : routePoint(stop);
       const name = document.createElement(point ? "button" : "span");
       name.className = "stop-name";
       if (point) {
         name.type = "button";
         name.title = "Show on map";
+        badge.dataset.locator = "";
+        badge.addEventListener("click", () => name.click());
         name.addEventListener("click", () => locateStop(day, stop));
       }
       const en = document.createElement("strong");
@@ -1281,7 +1288,7 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261214-twoway" defer></script>
+<script src="assets/traveling-map.js?v=20261215-highlight" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>

@@ -120,6 +120,18 @@ function openPlaceCard(visit, marker) {
   placeCard.hidden = false;
   placeCard.querySelector(".place-card-body").scrollTop = 0;
   heading.focus({preventScroll:true});
+  // Keep the pin in the exposed part of the map above or beside the card.
+  const map = travelMap.getContainer().getBoundingClientRect();
+  const card = placeCard.getBoundingClientRect();
+  const point = travelMap.latLngToContainerPoint(visit.point);
+  const right = card.right - map.left;
+  const top = card.top - map.top;
+  if (point.x < right + 30 && point.y > top - 30) {
+    const offset = map.width - right > 150
+      ? [point.x - (right + map.width) / 2, 0]
+      : [0, point.y - top / 2];
+    travelMap.panBy(offset, {animate:false});
+  }
 }
 // A station can serve several legs on one day. Give it one locator and retain each visit time.
 const dailyTransport = new Map();
@@ -181,11 +193,44 @@ function selectDay(day, view) {
   if (view === "itinerary" || (view === "map" && !isMobile())) revealItinerary();
   else if (view === "map") revealMap();
 }
+let linkedStop, linkedMarker;
+function highlightStop(stop, marker) {
+  timelineRows.get(linkedStop)?.classList.remove("is-linked");
+  linkedMarker?.getElement()?.classList.remove("is-linked");
+  linkedMarker?.setZIndexOffset(0);
+  linkedStop = stop;
+  linkedMarker = marker;
+  timelineRows.get(stop)?.classList.add("is-linked");
+  marker?.getElement()?.classList.add("is-linked");
+  marker?.setZIndexOffset(3000);
+}
+function revealStop(visit, marker) {
+  const day = visit.day;
+  if (!day) return;
+  const stop = timelineRows.has(visit.stop) ? visit.stop :
+    itineraryStops(day).find(({stop}) => stop.transfer &&
+      (visit.stop.stay ? stop.routeStay === visit.stop.stay : stop.labelEn === visit.en))?.stop;
+  const row = timelineRows.get(stop);
+  if (!row) return;
+  selectedDay = day.id;
+  syncActiveDay();
+  highlightStop(stop, marker);
+  const scroll = () => row.scrollIntoView({
+    block:"center", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+  });
+  if (mapDialog.open) {
+    mapDialog.addEventListener("close", scroll, {once:true});
+    mapDialog.close();
+  } else scroll();
+}
 function locateStop(day, stop) {
   if (!travelMap) return;
   if (selectedDay !== day.id || displayMode !== day.id) selectDay(day);
-  const pin = visiblePins.find(pin => pin.visit.stop === stop) || transportPin(stop);
+  const pin = visiblePins.find(pin => pin.visit.stop === stop) ||
+    (stop.routeStay && visiblePins.find(pin => pin.visit.stop?.stay === stop.routeStay)) ||
+    transportPin(stop);
   if (!pin) return;
+  highlightStop(stop, pin.marker);
   travelMap.setView(pin.visit.point, Math.max(16,travelMap.getZoom()), {animate:false});
   if (stop.point && sightDetails[pin.visit.en]?.photo) openPlaceCard(pin.visit, pin.marker);
   else pin.marker.openPopup();
@@ -338,7 +383,7 @@ function addPin(visit, kind = "sight") {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         event.stopPropagation();
-        openPlaceCard(visit, marker);
+        marker.fire("click");
       }
     });
   } else {
@@ -369,6 +414,7 @@ function addPin(visit, kind = "sight") {
       return info;
     },{offset:[0,-12],autoPanPadding:[25,35]});
   }
+  if (visit.day) marker.on("click", () => revealStop(visit, marker));
   visiblePins.push({marker,visit,kind,size,circle,label,color});
 }
 
@@ -529,6 +575,7 @@ function updateLegend(rows,day) {
   });
 }
 function drawPins(rows, day) {
+  highlightStop();
   closePlaceCard();
   pins.clearLayers();
   visiblePins=[];
