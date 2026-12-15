@@ -266,9 +266,9 @@
   .site-marker .site-label[hidden] { display:none; }
   .leaflet-popup-content { line-height:1.5; font-size:14px; }
   .leaflet-popup-content small { color:#596574; }
-  button.stop-name { display:block; color:inherit; text-align:left; background:transparent; padding:0; border:none; }
-  button.stop-name strong { text-decoration:underline dotted #a6b0bf; text-underline-offset:3px; }
-  button.stop-name:hover strong { color:var(--day-color); }
+  a.stop-name { color:inherit; text-decoration:none; }
+  a.stop-name strong { text-decoration:underline dotted #a6b0bf; text-underline-offset:3px; }
+  a.stop-name:hover strong { color:var(--day-color); }
   .day-card { scroll-margin-top:68px; }
   .sidebar-tabs { overflow-x:auto; }
   .map-legend button:not([style])::before { display:none; }
@@ -1128,11 +1128,13 @@ function renderDays() {
         badge.append(createTravelIcon(stop.transfer ? "transfer" : "sight"));
         if (!point) badge.setAttribute("aria-hidden", "true");
       }
-      const name = document.createElement(point ? "button" : "span");
+      const name = document.createElement(point ? "a" : "span");
       name.className = "stop-name";
       if (point) {
-        name.type = "button";
-        name.title = "Show on map";
+        name.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(point.join(","));
+        name.target = "_blank";
+        name.rel = "noopener noreferrer";
+        name.title = "Open in Google Maps";
         badge.type = "button";
         badge.title = "Show on map";
         badge.setAttribute("aria-label", "Show " + (stop.en || stop.labelEn) + " on map");
@@ -1141,7 +1143,6 @@ function renderDays() {
           locateStop(day, stop);
         };
         badge.addEventListener("click", showStop);
-        name.addEventListener("click", showStop);
       }
       const formatDescription = stop.planKey ? displayPlanClocks : text => text;
       const en = document.createElement("strong");
@@ -1203,7 +1204,6 @@ function renderDays() {
       }
       const links = document.createElement("div");
       links.className = "stop-links";
-      if (point) links.append(walkingLinks(point, placeName));
       if (sight?.ticket) {
         const tickets = document.createElement("a");
         tickets.className = "stop-tickets";
