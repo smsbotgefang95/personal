@@ -3,33 +3,29 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Life Events Decision Dashboard</title>
-<link rel="stylesheet" href="assets/site-nav.css?v=20260809-smart-shopping" />
+<title>Life Events</title>
 <script src="assets/site-nav.js?v=20261214-grocery" defer></script>
 <style>
   :root {
-    --bg: #030712;
-    --surface: #111827;
-    --surface-2: #0f172a;
-    --surface-3: #1f2937;
-    --text: #ffffff;
-    --muted: #9ca3af;
-    --dim: #6b7280;
-    --border: #1f2937;
-    --accent: #ec4899;
-    --accent-light: #1a0022;
-    --blue: #3b82f6;
-    --blue-soft: #0b1738;
-    --green: #22c55e;
-    --green-soft: #001a0b;
-    --warm: #f59e0b;
-    --warm-soft: #1a1000;
-    --indigo: #6366f1;
-    --indigo-soft: #1e1b4b;
+    color-scheme: dark;
+    --bg: #101720;
+    --surface: #141e29;
+    --surface-2: #1b2633;
+    --surface-3: #283544;
+    --text: #f0f4f8;
+    --muted: #a6b4c4;
+    --dim: #7e90a3;
+    --border: #2b3847;
+    --divider: #243140;
+    --accent: #70e1c3;
+    --accent-light: #183932;
+    --green: #70e1c3;
+    --green-soft: #12332b;
+    --warm: #edbc74;
+    --warm-soft: #322519;
     --slate: #94a3b8;
-    --slate-soft: #0f172a;
-    --danger: #ef4444;
-    --danger-soft: #1a0000;
+    --danger: #ff969b;
+    --danger-soft: #392128;
     --good: var(--green);
     --good-bg: var(--green-soft);
     --bad: var(--danger);
@@ -37,10 +33,8 @@
     --warn: var(--warm);
     --warn-bg: var(--warm-soft);
     --neutral: var(--slate);
-    --shadow: none;
-    --life-area-tabs-height: 64px;
-    --life-area-option-height: 51px;
-    --life-topic-header-top: calc(var(--life-area-tabs-height) + var(--life-area-option-height));
+    --shadow: 0 12px 36px #0004;
+    --topic-width: clamp(125px, 12vw, 180px);
   }
 
   * { box-sizing: border-box; }
@@ -55,6 +49,7 @@
     background: var(--bg);
     color: var(--text);
     line-height: 1.45;
+    font-variant-numeric: tabular-nums;
   }
 
   button,
@@ -70,52 +65,93 @@
   }
 
   main {
-    max-width: 100%;
+    max-width: 1720px;
     margin: 0 auto;
-    padding: 18px 18px 48px;
+    padding: 0 clamp(16px, 3vw, 52px) 48px;
   }
 
-  .topbar {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 16px;
-    align-items: start;
-    margin-bottom: 18px;
+  h1, h2, h3, p { margin: 0; }
+  h1 { color: var(--text); font-size: 1.4rem; letter-spacing: -.035em; font-weight: 650; }
+  .icons { position: absolute; width: 0; height: 0; }
+  svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
   }
-
-  .eyebrow {
-    color: var(--accent);
-    font-size: 0.78rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    margin-bottom: 5px;
-    text-transform: uppercase;
-  }
-
-  h1,
-  h2,
-  h3,
-  p {
-    margin: 0;
-  }
-
-  h1 {
-    font-size: clamp(1.7rem, 4vw, 2.35rem);
-    line-height: 1.1;
-  }
-
-  .subtitle {
-    color: var(--muted);
-    margin-top: 8px;
-    max-width: 760px;
-  }
-
-  .toolbar {
+  button, summary, select { cursor: pointer; }
+  button { background: transparent; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .topbar, .breadcrumb, .insight-tabs, .area-option-bar, .tool-group,
+  .picker-label, .tool-button, summary, #modeSwitch, #modeSwitch button {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
-    justify-content: flex-end;
   }
+  .topbar {
+    min-height: 76px;
+    border-bottom: 1px solid var(--border);
+    gap: 30px;
+    font-size: .92rem;
+  }
+  .breadcrumb { margin-right: auto; color: var(--muted); }
+  .breadcrumb a { color: inherit; text-decoration: none; }
+  .breadcrumb a:hover, summary:hover, .tool-button:hover { color: var(--text); }
+  .right { transform: rotate(-90deg); color: var(--dim); }
+  .site-picker summary svg { width: 20px; height: 20px; }
+  .site-picker .popup { width: max-content; top: 100%; }
+  .site-picker .site-links { display: grid; }
+  .site-picker .site-brand { display: none; }
+  .insight-tabs { gap: 24px; }
+  .insight-tab { color: var(--muted); padding: 10px 0; font-weight: 500; }
+  .insight-tab.active, .insight-tab:hover { color: var(--text); }
+  .insight-tab.active { font-weight: 650; }
+  .picker { position: relative; }
+  summary { list-style: none; min-height: 36px; }
+  summary::-webkit-details-marker { display: none; }
+  .popup {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    z-index: 50;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    padding: 6px;
+    border-radius: 11px;
+    box-shadow: var(--shadow);
+    color: var(--text);
+    font-size: .9rem;
+    max-height: min(440px, 62vh);
+    overflow: auto;
+    max-width: calc(100vw - 32px);
+  }
+  .popup button, .popup a {
+    display: block;
+    text-align: left;
+    padding: 8px 11px;
+    border-radius: 6px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .popup button:hover, .popup a:hover { background: var(--surface-3); }
+  .popup button:disabled { opacity: .3; cursor: default; }
+  .site-picker .site-links .active { color: var(--accent); }
+  .year-picker .popup { width: 236px; }
+  .year-picker button { width: 100%; }
+  .year-picker [aria-pressed=true] { color: var(--accent); }
+  .year-fields { display: flex; gap: 10px; margin: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .year-fields label { flex: 1; color: var(--muted); font-size: .82rem; }
+  .manage-picker .popup { width: 310px; }
+  .manage-picker h3 { font-size: .9rem; padding: 8px; }
+  .manage-row { display: flex; align-items: center; gap: 2px; padding: 4px 0 4px 8px; border-top: 1px solid var(--border); }
+  .manage-row span { margin-right: auto; overflow-wrap: anywhere; }
+  .manage-row button { font-size: .8rem; padding: 7px 9px; color: var(--muted); }
+  .manage-row [data-restore-topic] { color: var(--accent); }
 
   .btn {
     align-items: center;
@@ -138,7 +174,7 @@
   .btn-primary {
     background: var(--accent);
     box-shadow: none;
-    color: #ffffff;
+    color: #082820;
   }
 
   .btn-secondary {
@@ -161,10 +197,6 @@
     gap: 18px;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-  }
-
-  .timeline-panel {
-    margin-top: 18px;
   }
 
   .panel {
@@ -201,35 +233,6 @@
     display: grid;
     gap: 12px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .insight-tabs {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .insight-tab {
-    background: var(--surface-3);
-    border: 1px solid transparent;
-    border-radius: 7px;
-    color: var(--muted);
-    font-size: 0.88rem;
-    font-weight: 800;
-    min-height: 38px;
-    padding: 9px 13px;
-  }
-
-  .insight-tab:hover {
-    background: var(--border);
-    color: var(--text);
-  }
-
-  .insight-tab.active {
-    background: var(--accent);
-    box-shadow: none;
-    color: #ffffff;
   }
 
   .insight-pane {
@@ -304,23 +307,16 @@
   .stat .label {
     color: var(--muted);
     font-size: 0.76rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
   .stat .value {
     font-size: 1.65rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1;
     margin-top: 7px;
-  }
-
-  .filters {
-    display: grid;
-    gap: 10px;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    margin-bottom: 14px;
   }
 
   .field {
@@ -331,7 +327,7 @@
   .field label {
     color: var(--muted);
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
   }
 
   .field input,
@@ -368,7 +364,7 @@
     cursor: pointer;
     font: inherit;
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0;
   }
 
@@ -413,7 +409,7 @@
 
   .people-trigger:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.18);
+    box-shadow: 0 0 0 3px var(--accent-light);
     outline: 0;
   }
 
@@ -455,7 +451,7 @@
   }
 
   .people-check:has(input[value="all"]) span {
-    font-weight: 800;
+    font-weight: 600;
   }
 
   .people-check input {
@@ -472,7 +468,7 @@
   .field select:focus,
   .field textarea:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.18);
+    box-shadow: 0 0 0 3px var(--accent-light);
   }
 
   .form-grid {
@@ -504,404 +500,136 @@
     margin-top: 14px;
   }
 
-  .event-list {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    overflow: visible;
-  }
-
-  .area-tabs {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    display: grid;
-    gap: 8px;
-    grid-auto-columns: minmax(132px, 1fr);
-    grid-auto-flow: column;
-    min-width: 0;
-    overflow-x: auto;
-    padding: 12px 0;
+  #reviewTools {
     position: sticky;
     top: 0;
-    z-index: 6;
+    z-index: 12;
+    background: var(--bg);
+    font-size: .89rem;
   }
-
-  .area-tab {
-    background: var(--area-soft, var(--surface-3));
-    border: 1px solid var(--area-border, var(--border));
-    border-radius: 4px;
-    color: var(--area-text, var(--muted));
-    font-size: 0.78rem;
-    font-weight: 800;
-    min-height: 38px;
-    padding: 7px 12px;
-    text-decoration: none;
-    white-space: nowrap;
-    width: 100%;
-  }
-
-  .area-tab:hover {
-    background: var(--area-hover, var(--accent-light));
-    border-color: var(--area-border, var(--accent));
-    color: var(--area-text, var(--accent));
-  }
-
-  .area-tab.active {
-    background: var(--area-strong, var(--accent));
-    border-color: var(--area-strong, var(--accent));
-    color: var(--area-active-text, #ffffff);
-  }
-
-  .area-option-bar {
-    align-items: center;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
+  .area-tabs {
     display: flex;
-    gap: 10px;
-    padding: 8px 10px;
-    position: sticky;
-    top: var(--life-area-tabs-height);
-    z-index: 5;
-  }
-
-  .area-option-bar label {
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 800;
-    white-space: nowrap;
-  }
-
-  .area-option-select {
-    background: var(--surface-3);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    color: var(--text);
-    font: inherit;
-    font-size: 0.86rem;
-    font-weight: 700;
-    min-height: 34px;
-    min-width: 180px;
-    padding: 6px 32px 6px 10px;
-  }
-
-  .sheet-title {
-    background: var(--accent-light);
-    border-bottom: 1px solid rgba(236, 72, 153, 0.45);
-    border-left: 6px solid var(--accent);
-    color: var(--accent);
-    font-size: 1rem;
-    font-weight: 800;
-    margin: 0;
-    padding: 10px 12px;
-    position: sticky;
-    top: 91px;
-    z-index: 4;
-  }
-
-  .topic-shell {
-    border-top: 1px solid var(--border);
-    position: relative;
-  }
-
-  .topic-header-scroll {
-    background: var(--surface);
-    overflow: hidden;
-    position: sticky;
-    top: var(--life-topic-header-top);
-    z-index: 30;
-  }
-
-  .topic-body-scroll {
+    gap: clamp(18px, 2.3vw, 40px);
     overflow-x: auto;
-    overflow-y: visible;
-  }
-
-  .topic-table {
-    isolation: isolate;
-    position: relative;
-    width: max-content;
-  }
-
-  .topic-header,
-  .topic-row {
-    display: grid;
-    gap: 0;
-    grid-template-columns: 150px repeat(var(--year-count, 1), 320px);
-    width: max-content;
-  }
-
-  .topic-header {
-    background: var(--surface);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
     border-bottom: 1px solid var(--border);
-    box-shadow: 0 1px 0 var(--border);
-    min-height: 50px;
-    position: relative;
-    z-index: 31;
   }
-
-  .topic-header-scroll::before {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    bottom: 0;
-    content: "";
-    left: 0;
-    position: absolute;
-    right: 0;
-    top: calc(-1 * var(--life-topic-header-top));
-    z-index: -1;
-  }
-
-  .topic-row {
-    border-bottom: 1px solid var(--border);
-    position: relative;
-    z-index: 1;
-  }
-
-  .topic-row:last-child {
-    border-bottom: 0;
-  }
-
-  .topic-corner,
-  .topic-label,
-  .year-label {
-    background: var(--surface-2);
-    color: var(--text);
-    font-weight: 800;
-    padding: 12px;
-  }
-
-  .topic-corner,
-  .year-label {
-    align-items: center;
-    background: var(--surface-2);
-    display: flex;
-    min-height: 50px;
-    position: relative;
-    z-index: 32;
-  }
-
-  .topic-corner,
-  .topic-label {
-    border-right: 1px solid var(--border);
-    left: 0;
-    position: sticky;
-    z-index: 3;
-  }
-
-  .topic-corner {
-    z-index: 33;
-  }
-
-  .topic-label {
-    align-items: flex-start;
-    display: flex;
-    flex-direction: column;
-    font-size: 0.88rem;
-    gap: 7px;
-    justify-content: flex-start;
-  }
-
-  .topic-label-text {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    width: 100%;
-  }
-
-  .topic-row-actions {
-    display: flex;
-    flex: 0 0 auto;
-    gap: 4px;
-  }
-
-  .topic-move-btn,
-  .topic-hide-btn,
-  .hidden-row-restore-btn {
-    align-items: center;
-    background: var(--surface-3);
-    border: 1px solid var(--border);
-    border-radius: 5px;
+  .area-tab {
     color: var(--muted);
-    display: inline-flex;
-    font-size: 0.76rem;
-    font-weight: 900;
-    height: 26px;
-    justify-content: center;
-    line-height: 1;
-    padding: 0;
-    width: 26px;
-  }
-
-  .topic-hide-btn {
-    color: var(--danger);
-    font-size: 0.72rem;
-    padding: 0 7px;
-    width: auto;
-  }
-
-  .topic-move-btn:hover:not(:disabled),
-  .topic-hide-btn:hover,
-  .hidden-row-restore-btn:hover {
-    border-color: var(--accent);
-    color: var(--text);
-  }
-
-  .topic-move-btn:disabled {
-    cursor: not-allowed;
-    opacity: 0.36;
-  }
-
-  .hidden-row-restore {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-left: auto;
-  }
-
-  .hidden-row-restore-label {
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 800;
-  }
-
-  .hidden-row-restore-btn {
-    font-size: 0.76rem;
-    height: 28px;
-    padding: 0 8px;
-    width: auto;
-  }
-
-  .year-label {
-    border-right: 1px solid var(--border);
-    font-size: 0.9rem;
-    justify-content: center;
-    text-align: center;
-  }
-
-  .category-card {
-    background: var(--surface);
-    border: 0;
-    border-right: 1px solid var(--border);
-    border-radius: 0;
-    color: var(--text);
-    min-height: 78px;
-    min-width: 0;
-    overflow: hidden;
-    width: 100%;
-  }
-
-  .category-card:hover {
-    border-color: var(--indigo);
-    box-shadow: inset 0 0 0 1px var(--indigo);
-  }
-
-  .category-card.empty {
-    background: var(--surface-2);
-    border-color: var(--border);
-  }
-
-  .category-title {
-    align-items: center;
-    background: var(--surface-2);
-    border-bottom: 1px solid var(--border);
-    color: var(--muted);
-    display: flex;
-    font-size: 0.78rem;
-    font-weight: 800;
-    justify-content: space-between;
-    min-height: 34px;
-    padding: 8px 10px;
-  }
-
-  .category-title.year-card-title {
-    display: none;
-  }
-
-  .category-count {
-    color: var(--muted);
-    font-size: 0.72rem;
-    font-weight: 800;
-  }
-
-  .category-card .cell-entry {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    padding: 12px;
-  }
-
-  .cell-content {
-    font-size: 0.9rem;
-    line-height: 1.45;
-    white-space: pre-wrap;
-  }
-
-  .cell-content ul {
-    margin: 0;
-    padding-left: 18px;
-  }
-
-  .cell-content li {
-    margin: 0 0 3px;
-    padding-left: 2px;
-  }
-
-  .cell-entry + .cell-entry {
-    border-top: 1px solid var(--border);
-    margin-top: 6px;
-    padding-top: 6px;
-  }
-
-  .cell-date {
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 800;
-    margin-bottom: 4px;
-  }
-
-  .cell-meta {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    color: var(--muted);
-    font-size: 0.78rem;
-    gap: 4px;
-    margin-top: 5px;
-  }
-
-  .cell-actions {
-    display: flex;
-    gap: 5px;
-    margin-top: 5px;
-  }
-
-  .cell-actions .btn {
-    font-size: 0.76rem;
-    min-height: 30px;
-    padding: 5px 8px;
-  }
-
-  .pill {
-    align-items: center;
-    background: var(--surface-3);
-    border-radius: 999px;
-    color: var(--muted);
-    display: inline-flex;
-    font-size: 0.76rem;
-    font-weight: 800;
-    min-height: 24px;
-    padding: 4px 8px;
+    padding: 16px 1px 13px;
+    font-weight: 500;
     white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    outline-offset: -3px;
   }
-
-  .pill.good { background: var(--good-bg); color: var(--good); }
-  .pill.bad { background: var(--bad-bg); color: var(--bad); }
-  .pill.warn { background: var(--warn-bg); color: var(--warn); }
-  .pill.blue { background: var(--accent-light); color: var(--accent); }
-
-  .side-stack {
+  .area-tab:hover { color: var(--text); }
+  .area-tab.active { border-color: var(--accent); color: var(--accent); font-weight: 650; }
+  .area-option-bar { padding: 15px 0; color: var(--muted); flex-wrap: wrap; }
+  .area-option-bar, .tool-group { gap: 20px; }
+  .tool-group { color: var(--text); }
+  .picker-label, .tool-button, #modeSwitch button { min-height: 36px; padding: 0; }
+  .picker-label { position: relative; min-width: 0; }
+  .picker-label svg { position: absolute; right: 0; }
+  .picker-label svg:first-child { left: 0; }
+  .picker-label select {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 8px 21px 8px 0;
+    min-width: 0;
+    max-width: 220px;
+    field-sizing: content;
+    text-overflow: ellipsis;
+  }
+  #areaOptionSelect { padding-left: 25px; }
+  option { background: var(--surface); color: var(--text); }
+  .picker-label svg, .year-picker svg { color: var(--muted); }
+  .tool-button[aria-expanded=true], .tool-button:has(#filterCount:not([hidden])), .manage-picker[open] { color: var(--accent); }
+  #filterCount { background: var(--accent-light); border-radius: 5px; padding: 0 6px; }
+  #timelineSummary { color: var(--muted); font-size: .82rem; }
+  #modeSwitch {
+    margin-left: auto;
+    border-radius: 10px;
+    padding: 3px;
+    background: var(--surface-2);
+    gap: 3px;
+  }
+  #modeSwitch button { min-height: 33px; border-radius: 7px; padding: 0 13px; font-size: .86rem; font-weight: 500; }
+  #modeSwitch button[aria-pressed=true] { color: var(--text); background: var(--surface-3); box-shadow: 0 1px 4px #0002; }
+  #modeSwitch button:hover { color: var(--text); }
+  .filters {
     display: grid;
-    gap: 18px;
+    grid-template-columns: repeat(auto-fit,minmax(155px,1fr));
+    align-items: end;
+    gap: 14px;
+    padding: 4px 0 20px;
   }
+  .filters .field { min-width: 0; }
+  .filters input, .filters select, .filters .people-trigger { font-size: .9rem; min-width: 0; }
+  .people-trigger span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .people-menu { max-width: min(340px, calc(100vw - 32px)); }
+  .empty-text, .comparison-hint { color: var(--muted); font-size: .9rem; }
+  #eventList > .empty-text { padding: 42px 14px; text-align: center; background: var(--surface-2); border-radius: 9px; }
+  .topic-header-scroll {
+    overflow: hidden;
+    position: sticky;
+    top: var(--tools-height, 0px);
+    z-index: 5;
+    background: var(--surface-2);
+    border-radius: 8px 8px 0 0;
+  }
+  .topic-body-scroll, .comparison-scroll { overflow-x: auto; scrollbar-color: var(--dim) var(--bg); }
+  .topic-header, .topic-row {
+    display: grid;
+    min-width: calc(var(--topic-width) + var(--year-count) * 273px);
+    grid-template-columns: var(--topic-width) repeat(var(--year-count), minmax(273px,1fr));
+  }
+  .topic-row { border-bottom: 1px solid var(--border); }
+  .topic-corner, .topic-label, .year-label {
+    font-size: .95rem;
+    padding: 12px 20px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .topic-corner, .topic-label { left: 0; position: sticky; z-index: 2; }
+  .topic-corner { background: var(--surface-2); color: var(--muted); font-size: .9rem; font-weight: 500; }
+  .topic-label { background: var(--bg); padding-top: 20px; font-size: 1rem; }
+  .category-card, .year-label { border-left: 1px solid var(--divider); }
+  .category-card { min-width: 0; }
+  .category-card.empty::after { content: "—"; display: block; padding: 18px 20px; color: var(--dim); }
+  .category-title { display: none; }
+  .cell-entry { margin: 0 20px; padding: 14px 0 19px; overflow-wrap: anywhere; }
+  .cell-entry + .cell-entry { border-top: 1px solid var(--divider); }
+  .cell-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .cell-date, .cell-meta { color: var(--muted); font-size: .82rem; }
+  .entry-more { color: var(--muted); border-radius: 6px; font-size: 1rem; height: 28px; width: 34px; letter-spacing: 1px; line-height: 1; margin-right: -8px; white-space: nowrap; padding: 0; }
+  .entry-more:hover, .entry-more[aria-expanded=true] { background: var(--surface-3); color: var(--text); }
+  #entryMenu { position: fixed; width: 135px; }
+  #entryMenu button { width: 100%; }
+  #entryMenu [data-delete] { color: var(--danger); }
+  .cell-content { font-size: .95rem; line-height: 1.7; white-space: pre-wrap; color: #dce5ee; }
+  .cell-content > * + * { margin-top: 6px; }
+  .note-heading { margin-right: 9px; color: var(--muted); }
+  .note-list { padding-left: 1em; }
+  .note-list li::marker { color: var(--dim); font-size: .8em; }
+  .note-list li + li { margin-top: 4px; }
+  .cell-content strong { color: var(--text); font-weight: 650; }
+  .cell-meta { margin-top: 8px; }
+  .comparison-table {
+    table-layout: fixed;
+    border-spacing: 0;
+    width: 100%;
+    min-width: calc(160px + var(--year-count) * 118px);
+  }
+  .comparison-table :is(th,td) { text-align: left; border-bottom: 1px solid var(--border); padding: 16px 20px; overflow-wrap: anywhere; }
+  .comparison-table th { font-size: .92rem; font-weight: 500; }
+  .comparison-table th:first-child { width: clamp(160px,20vw,275px); position: sticky; left: 0; background: var(--bg); }
+  .comparison-table tbody tr:first-child th { background: var(--surface-2); font-weight: 600; padding-block: 12px; }
+  .comparison-table td { font-weight: 550; }
+  .comparison-table .no-value { font-weight: 400; color: var(--dim); }
+  .comparison-hint { margin: 16px 0; font-size: .82rem; }
 
   .area-list,
   .tag-list {
@@ -936,7 +664,7 @@
   .rank-score {
     color: var(--muted);
     font-size: 0.8rem;
-    font-weight: 800;
+    font-weight: 600;
   }
 
   .import-input {
@@ -980,7 +708,7 @@
     color: var(--text);
     display: block;
     font-size: 0.86rem;
-    font-weight: 800;
+    font-weight: 600;
     margin-bottom: 7px;
   }
 
@@ -1040,200 +768,186 @@
     display: block;
   }
 
-  @media (max-width: 1020px) {
-    .shell-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .stats-row,
-    .filters {
-      grid-template-columns: repeat(2, 1fr);
-    }
+  @media (max-width: 940px) {
+    .topbar, .insight-tabs, .area-option-bar, .tool-group { gap: 15px; }
+    .breadcrumb { gap: 6px; }
+    .breadcrumb a, .breadcrumb .right { display: none; }
+    .site-picker .site-brand { display: block; }
+    #timelineSummary { display: none; }
+    .guidance-grid { grid-template-columns: 1fr; }
+    .manage-picker .popup { left: auto; right: 0; }
+    .picker-label select { max-width: 165px; }
   }
 
   @media (max-width: 720px) {
-    main {
-      padding: 18px 14px 40px;
-    }
-
-    .topbar {
-      grid-template-columns: 1fr;
-    }
-
-    .toolbar {
-      justify-content: flex-start;
-    }
-
-    .guidance-grid,
-    .stats-row,
-    .filters,
-    .form-grid {
-      grid-template-columns: 1fr;
-    }
-
-    #eventForm .form-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .panel-head {
-      flex-direction: column;
-    }
-
-    .area-option-bar {
-      align-items: stretch;
-      flex-direction: column;
-      gap: 6px;
-      position: static;
-    }
-
-    .area-option-select {
-      min-width: 0;
-      width: 100%;
-    }
-
-    .area-tabs {
-      grid-auto-columns: minmax(112px, 1fr);
-      max-width: 100%;
-      padding: 10px 0;
-      width: 100%;
-    }
-
-    .topic-header-scroll {
-      display: none;
-    }
-
-    .topic-body-scroll {
-      overflow-x: visible;
-    }
-
-    .topic-table {
-      overflow-x: visible;
-      width: 100%;
-    }
-
-    .topic-header {
-      display: none;
-    }
-
-    .topic-row {
-      display: block;
-      padding: 0 0 12px;
-      width: auto;
-    }
-
-    .topic-corner,
-    .topic-label {
-      border-bottom: 1px solid var(--border);
-      border-right: 0;
-      left: auto;
-      position: static;
-    }
-
-    .year-label {
-      text-align: left;
-    }
-
-    .category-card {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      margin: 10px 12px 0;
-      min-height: 0;
-      min-width: 0;
-      overflow: visible;
-    }
-
-    .category-card:hover {
-      box-shadow: 0 7px 18px rgba(0, 0, 0, 0.24);
-    }
-
-    .category-title.year-card-title {
-      display: flex;
-    }
+    .topbar { padding: 14px 0 0; flex-wrap: wrap; gap: 8px; }
+    h1 { font-size: 1.2rem; }
+    .insight-tabs { order: 3; width: 100%; gap: 24px; }
+    .insight-tab { font-size: .88rem; }
+    #reviewTools { position: static; }
+    .area-tabs { gap: 22px; }
+    .area-tab { padding-block: 13px 11px; }
+    .area-option-bar { gap: 8px 16px; padding: 12px 0; position: relative; }
+    .area-option-bar .picker { position: static; }
+    .area-option-bar .popup { top: 50px; }
+    .year-picker .popup { right: 0; left: auto; }
+    .tool-group { width: 100%; justify-content: space-between; gap: 10px; }
+    #areaOptionSelect { max-width: min(44vw,230px); }
+    #insightTools select { max-width: 40vw; }
+    .manage-picker .popup { left: 0; top: 100%; right: auto; }
+    #modeSwitch { gap: 1px; }
+    #modeSwitch button { font-size: .8rem; padding: 0 9px; gap: 5px; }
+    #modeSwitch svg { width: 15px; }
+    #reviewTools:has(.picker[open]) { z-index: 37; position: relative; }
+    .stats-row, .filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .form-grid, #eventForm .form-grid { grid-template-columns: minmax(0,1fr); }
+    .panel-head { flex-direction: column; }
+    .topic-header-scroll, .category-card.empty { display: none; }
+    .topic-body-scroll { overflow: visible; }
+    .topic-row { display: block; border: 0; min-width: 0; }
+    .topic-label { position: sticky; top: 0; padding: 9px 12px; background: var(--surface-2); border-radius: 6px; }
+    .category-card { border: 0; }
+    .category-title { display: flex; justify-content: space-between; padding: 14px 12px 0; font-weight: 600; font-size: .92rem; }
+    .category-count { display: none; }
+    .cell-entry { margin: 0 12px; padding: 3px 0 14px; }
+    .category-card + .category-card { border-top: 1px solid var(--divider); }
+    .comparison-table { min-width: calc(112px + var(--year-count) * 83px); }
+    .comparison-table th:first-child { width: 112px; }
+    .comparison-table :is(th,td) { padding: 12px 8px; font-size: .88rem; }
+    .people-menu { max-width: calc(100vw - 36px); }
+  }
+  @media (max-width: 370px) {
+    #modeSwitch svg, .tool-button svg { display: none; }
+    .area-option-bar { gap: 7px; }
+    .tool-group { font-size: .8rem; }
+    .filters { grid-template-columns: minmax(0,1fr); }
+  }
+  @media (pointer: coarse) {
+    .entry-more, summary, .tool-button, .popup button, #modeSwitch button { min-height: 42px; }
+    .entry-more { min-width: 42px; }
   }
 </style>
 </head>
 <body>
-<site-nav active-page="life"></site-nav>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+  <symbol id="filter" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+  <symbol id="notes" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 8h4m-4 4h4m-4 4h4m4-8h5m-5 4h5"/></symbol>
+  <symbol id="compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M4 6h9M4 12h8M4 18h6m5-1 5-5 2 2-5 5-3 1z"/></symbol>
+</svg>
 <main>
   <header class="topbar">
-    <div>
-      <div class="eyebrow">Decision dashboard</div>
+    <div class="breadcrumb">
+      <details class="picker site-picker">
+        <summary aria-label="Site navigation" title="Site navigation"><svg><use href="#grid"/></svg></summary>
+        <site-nav class="popup" active-page="life"></site-nav>
+      </details>
+      <a href="index.html">Home</a>
+      <svg class="right"><use href="#down"/></svg>
       <h1>Life Events</h1>
-      <p class="subtitle">Log meaningful events once, then use the patterns to decide what to do more, do less, watch, and act on next.</p>
     </div>
-    <div class="toolbar">
-      <div class="insight-tabs" role="tablist" aria-label="Life event insights">
-        <button class="insight-tab" id="newEventBtn" type="button" role="tab" aria-selected="false" aria-controls="eventWorkspace">New Event</button>
-        <button class="insight-tab active" id="timelineTab" type="button" role="tab" aria-selected="true" aria-controls="timelinePanel">Timeline</button>
-        <button class="insight-tab" id="guidanceTab" type="button" role="tab" aria-selected="false" aria-controls="guidancePane" data-insight-tab="guidance">What This Is Telling You</button>
-        <button class="insight-tab" id="areaTab" type="button" role="tab" aria-selected="false" aria-controls="areaPane" data-insight-tab="area">Area Signals</button>
-      </div>
+    <div class="insight-tabs" role="group" aria-label="Life event views">
+      <button class="insight-tab active" id="timelineTab" type="button" aria-pressed="true" aria-controls="timelinePanel">Timeline</button>
+      <button class="insight-tab" id="guidanceTab" type="button" aria-pressed="false" aria-controls="guidancePane" data-insight-tab="guidance">Insights</button>
+      <button class="insight-tab" id="areaTab" type="button" aria-pressed="false" aria-controls="areaPane" data-insight-tab="area">Area signals</button>
     </div>
+    <button class="btn btn-primary" id="newEventBtn" type="button" aria-controls="eventWorkspace"><svg><use href="#plus"/></svg>New event</button>
   </header>
 
-  <section class="panel timeline-panel" id="timelinePanel" aria-labelledby="timelineTitle">
-    <div class="panel-head">
-      <div>
-        <h2 id="timelineTitle">Timeline</h2>
-        <p id="timelineSummary">No events yet.</p>
+  <div id="reviewTools">
+    <nav class="area-tabs" id="areaTabs" aria-label="Life areas"></nav>
+    <div class="area-option-bar">
+      <div class="tool-group" id="timelineTools">
+        <label class="picker-label">
+          <svg><use href="#folder"/></svg>
+          <select id="areaOptionSelect" aria-label="Topic"></select>
+          <svg><use href="#down"/></svg>
+        </label>
+        <details class="picker year-picker">
+          <summary aria-label="Select years"><svg><use href="#calendar"/></svg><span id="yearLabel">Recent years</span><svg><use href="#down"/></svg></summary>
+          <div class="popup">
+            <button type="button" data-years="recent">Recent years</button>
+            <button type="button" data-years="all">All years</button>
+            <div class="year-fields">
+              <label class="field">From<select id="yearFrom"></select></label>
+              <label class="field">To<select id="yearTo"></select></label>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="tool-group" id="insightTools" hidden>
+        <label class="picker-label"><select id="filterArea" aria-label="Area for insights"></select><svg><use href="#down"/></svg></label>
+        <label class="picker-label"><select id="filterColumn" aria-label="Topic for insights"></select><svg><use href="#down"/></svg></label>
+      </div>
+      <button id="filterToggle" class="tool-button" type="button" aria-controls="filters" aria-expanded="false">
+        <svg><use href="#filter"/></svg>Filters<span id="filterCount" hidden></span>
+      </button>
+      <details class="picker manage-picker">
+        <summary title="Manage topics" aria-label="Manage topics"><svg><use href="#settings"/></svg></summary>
+        <div class="popup"><h3>Manage topics</h3><div id="topicManager"></div></div>
+      </details>
+      <span id="timelineSummary" role="status"></span>
+      <div id="modeSwitch" role="group" aria-label="Timeline display">
+        <button type="button" data-mode="notes" aria-pressed="true"><svg><use href="#notes"/></svg>Notes</button>
+        <button type="button" data-mode="compare" aria-pressed="false"><svg><use href="#compare"/></svg>Compare</button>
       </div>
     </div>
-    <div class="panel-body">
-      <div class="filters" aria-label="Event filters">
-        <div class="field">
-          <label for="filterArea">Area</label>
-          <select id="filterArea"></select>
-        </div>
-        <div class="field">
-          <label for="filterColumn">Column</label>
-          <select id="filterColumn"></select>
-        </div>
-        <div class="field">
-          <label id="filterPeopleLabel" for="filterPeople">People</label>
-          <div id="filterPeople" class="people-multiselect" role="group" aria-labelledby="filterPeopleLabel"></div>
-        </div>
-        <div class="field">
-          <label for="filterImpact">Impact</label>
-          <select id="filterImpact">
-            <option value="all">All impact</option>
-            <option value="positive">Positive</option>
-            <option value="negative">Negative</option>
-            <option value="neutral">Neutral</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="filterTime">Timeframe</label>
-          <select id="filterTime">
-            <option value="all">All time</option>
-            <option value="30">Last 30 days</option>
-            <option value="90">Last 90 days</option>
-            <option value="365">Last 12 months</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="filterStartDate">From</label>
-          <input id="filterStartDate" type="date" />
-        </div>
-        <div class="field">
-          <label for="filterEndDate">To</label>
-          <input id="filterEndDate" type="date" />
-        </div>
-        <div class="field">
-          <label for="filterPattern">Recommendation</label>
-          <select id="filterPattern">
-            <option value="all">All types</option>
-            <option value="Repeat more">Repeat more</option>
-            <option value="Reduce">Reduce</option>
-            <option value="Watch">Watch</option>
-            <option value="One-time">One-time</option>
-          </select>
-        </div>
-      </div>
-      <div class="event-list" id="eventList"></div>
+  </div>
+  <div class="filters" id="filters" hidden>
+    <div class="field">
+      <label id="filterPeopleLabel" for="filterPeopleButton">People</label>
+      <div id="filterPeople" class="people-multiselect" role="group" aria-labelledby="filterPeopleLabel"></div>
     </div>
+    <div class="field">
+      <label for="filterImpact">Impact</label>
+      <select id="filterImpact">
+        <option value="all">All impact</option>
+        <option value="positive">Positive</option>
+        <option value="negative">Negative</option>
+        <option value="neutral">Neutral</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="filterTime">Timeframe</label>
+      <select id="filterTime">
+        <option value="all">All time</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+        <option value="365">Last 12 months</option>
+        <option value="custom">Custom dates</option>
+      </select>
+    </div>
+    <div class="field custom-date" hidden>
+      <label for="filterStartDate">From</label>
+      <input id="filterStartDate" type="date" />
+    </div>
+    <div class="field custom-date" hidden>
+      <label for="filterEndDate">To</label>
+      <input id="filterEndDate" type="date" />
+    </div>
+    <div class="field">
+      <label for="filterPattern">Recommendation</label>
+      <select id="filterPattern">
+        <option value="all">All types</option>
+        <option value="Repeat more">Repeat more</option>
+        <option value="Reduce">Reduce</option>
+        <option value="Watch">Watch</option>
+        <option value="One-time">One-time</option>
+      </select>
+    </div>
+    <button id="clearFilters" type="button" class="btn btn-secondary">Clear filters</button>
+  </div>
+
+  <section id="timelinePanel" aria-labelledby="timelineTab">
+    <div id="eventList"></div>
   </section>
 
-  <section class="stats-row" id="statsRow" aria-label="Life event summary">
+  <section class="stats-row" id="statsRow" aria-label="Life event summary" hidden>
     <div class="stat"><div class="label">Events</div><div class="value" id="totalEvents">0</div></div>
     <div class="stat"><div class="label">Positive</div><div class="value" id="positiveEvents">0</div></div>
     <div class="stat"><div class="label">Needs Attention</div><div class="value" id="watchEvents">0</div></div>
@@ -1244,11 +958,10 @@
     <div class="panel-head">
       <div>
         <h2 id="insightsTitle">Insights</h2>
-        <p>Switch between recommendations and weighted area signals from the visible event set.</p>
       </div>
     </div>
     <div class="panel-body">
-      <div class="insight-pane" id="guidancePane" role="tabpanel" aria-labelledby="guidanceTab">
+      <div class="insight-pane" id="guidancePane" role="region" aria-labelledby="guidanceTab">
         <div class="guidance-grid">
           <div class="guidance good">
             <h3>Do More</h3>
@@ -1268,7 +981,7 @@
           </div>
         </div>
       </div>
-      <div class="insight-pane" id="areaPane" role="tabpanel" aria-labelledby="areaTab">
+      <div class="insight-pane" id="areaPane" role="region" aria-labelledby="areaTab">
         <div class="area-list" id="areaSignals"></div>
       </div>
     </div>
@@ -1296,11 +1009,11 @@
                 <input id="eventEndDate" type="date" />
               </div>
               <div class="field">
-                <label for="eventArea">Topic</label>
+                <label for="eventArea">Area</label>
                 <select id="eventArea" required></select>
               </div>
               <div class="field">
-                <label for="eventSourceColumn">Column</label>
+                <label for="eventSourceColumn">Topic</label>
                 <select id="eventSourceColumn" required></select>
               </div>
               <div class="field full">
@@ -1390,6 +1103,10 @@
   </div>
 
 </main>
+<div class="popup" id="entryMenu" role="group" aria-label="Event actions" hidden>
+  <button type="button" data-edit>Edit</button>
+  <button type="button" data-delete>Delete</button>
+</div>
 <div class="admin-key-dialog" id="adminKeyDialog" role="dialog" aria-modal="true" aria-labelledby="adminKeyTitle" hidden>
   <form class="admin-key-panel" id="adminKeyForm" method="post" action="/api/life-events" autocomplete="on">
     <h2 id="adminKeyTitle">Save Life Events changes</h2>
@@ -1432,21 +1149,6 @@
   const GOOGLE_SHEET_IMPORT_VERSION = "2026-05-24-restore-parent-health-deleted-import";
   const GENERIC_NEXT_ACTION = "Review and decide the next concrete action.";
   const AREAS = ["Health", "Intellectual", "Career", "Financial", "Family", "Love", "Parent", "Social", "Emotional", "Character", "Spiritual", "Quality of Life", "Life Vision"];
-  const AREA_COLORS = {
-    Health: { soft: "#001a0b", hover: "#064e3b", border: "#065f46", strong: "#22c55e", text: "#86efac", activeText: "#ffffff" },
-    Intellectual: { soft: "#1a1000", hover: "#7c2d12", border: "#92400e", strong: "#f97316", text: "#fed7aa", activeText: "#ffffff" },
-    Career: { soft: "#0b1738", hover: "#1e3a8a", border: "#1d4ed8", strong: "#3b82f6", text: "#bfdbfe", activeText: "#ffffff" },
-    Financial: { soft: "#1a1000", hover: "#713f12", border: "#92400e", strong: "#eab308", text: "#fde68a", activeText: "#030712" },
-    Family: { soft: "#1e1b4b", hover: "#3730a3", border: "#4f46e5", strong: "#6366f1", text: "#c7d2fe", activeText: "#ffffff" },
-    Love: { soft: "#1a0000", hover: "#7f1d1d", border: "#991b1b", strong: "#ef4444", text: "#fecaca", activeText: "#ffffff" },
-    Parent: { soft: "#1a0022", hover: "#831843", border: "#9d174d", strong: "#ec4899", text: "#fbcfe8", activeText: "#ffffff" },
-    Social: { soft: "#1a0022", hover: "#831843", border: "#9d174d", strong: "#db2777", text: "#fbcfe8", activeText: "#ffffff" },
-    Emotional: { soft: "#042f2e", hover: "#134e4a", border: "#0f766e", strong: "#14b8a6", text: "#99f6e4", activeText: "#ffffff" },
-    Character: { soft: "#0f172a", hover: "#334155", border: "#475569", strong: "#94a3b8", text: "#cbd5e1", activeText: "#030712" },
-    Spiritual: { soft: "#1e1b4b", hover: "#581c87", border: "#7e22ce", strong: "#9333ea", text: "#e9d5ff", activeText: "#ffffff" },
-    "Quality of Life": { soft: "#0f172a", hover: "#334155", border: "#475569", strong: "#64748b", text: "#cbd5e1", activeText: "#ffffff" },
-    "Life Vision": { soft: "#0b1738", hover: "#3730a3", border: "#4f46e5", strong: "#6366f1", text: "#c7d2fe", activeText: "#ffffff" }
-  };
   const HIDDEN_SOURCE_COLUMNS = {
     Parent: new Set(["视频", "妈妈"])
   };
@@ -1940,6 +1642,18 @@ W03: Cornbread`],
     filterPattern: document.getElementById("filterPattern"),
     eventList: document.getElementById("eventList"),
     timelineSummary: document.getElementById("timelineSummary"),
+    areaTabs: document.getElementById("areaTabs"),
+    topic: document.getElementById("areaOptionSelect"),
+    yearFrom: document.getElementById("yearFrom"),
+    yearTo: document.getElementById("yearTo"),
+    yearLabel: document.getElementById("yearLabel"),
+    filters: document.getElementById("filters"),
+    filterToggle: document.getElementById("filterToggle"),
+    filterCount: document.getElementById("filterCount"),
+    tools: document.getElementById("reviewTools"),
+    modeSwitch: document.getElementById("modeSwitch"),
+    manager: document.getElementById("topicManager"),
+    entryMenu: document.getElementById("entryMenu"),
     timelinePanel: document.getElementById("timelinePanel"),
     statsRow: document.getElementById("statsRow"),
     eventWorkspace: document.getElementById("eventWorkspace"),
@@ -1962,6 +1676,8 @@ W03: Cornbread`],
   let hiddenTopicRows = loadHiddenTopicRows();
   let selectedAreaTab = "";
   let selectedAreaOption = "all";
+  let timelineMode = "notes";
+  let yearMode = "recent";
   let returnViewState = null;
   let lastTimelineViewState = null;
   let timelineViewStateTimer = null;
@@ -2565,6 +2281,7 @@ W03: Cornbread`],
       els.filterPeople.querySelectorAll("input[type='checkbox']").forEach((input) => {
         if (input.value !== "all") input.checked = false;
       });
+      updatePeopleTrigger(els.filterPeople, "All people");
       return;
     }
     if (changedInput?.value !== "all" && changedInput?.checked) {
@@ -2773,7 +2490,7 @@ W03: Cornbread`],
   function updateColumnOptions() {
     const currentValue = els.filterColumn.value || "all";
     const options = sourceColumnOptions(els.filterArea.value || "all");
-    els.filterColumn.innerHTML = `<option value="all">All columns</option>${options.map((column) => `<option value="${escapeHtml(column)}">${escapeHtml(column)}</option>`).join("")}`;
+    els.filterColumn.innerHTML = `<option value="all">All topics</option>${options.map((column) => `<option value="${escapeHtml(column)}">${escapeHtml(column)}</option>`).join("")}`;
     els.filterColumn.value = options.includes(currentValue) ? currentValue : "all";
   }
 
@@ -2785,15 +2502,11 @@ W03: Cornbread`],
   }
 
   function peopleOptions() {
-    const selectedArea = els.filterArea.value || "all";
     const names = events.flatMap((event) => {
       if (isHiddenSourceColumn(event.area, event.sourceColumn || "Manual entry")) return [];
-      if (selectedArea !== "all" && event.area !== selectedArea) return [];
       return peopleList(event.people);
     });
-    if (selectedArea === "all") {
-      names.push("Faina Stepensky");
-    }
+    names.push("Faina Stepensky");
     return [...new Set(names)].sort((a, b) => a.localeCompare(b));
   }
 
@@ -2821,20 +2534,17 @@ W03: Cornbread`],
     };
   }
 
-  function filteredEvents() {
-    const filters = currentFilters();
+  function filteredEvents(filters) {
     return events.filter((event) => {
       const impact = Number(event.impact || 0);
       if (isHiddenSourceColumn(event.area, event.sourceColumn || "Manual entry")) return false;
-      if (filters.area !== "all" && event.area !== filters.area) return false;
-      if (filters.column !== "all" && (event.sourceColumn || "Manual entry") !== filters.column) return false;
       if (filters.people.length && !filters.people.some((person) => peopleList(event.people).includes(person))) return false;
       if (filters.pattern !== "all" && event.pattern !== filters.pattern) return false;
       if (filters.impact === "positive" && impact <= 0) return false;
       if (filters.impact === "negative" && impact >= 0) return false;
       if (filters.impact === "neutral" && impact !== 0) return false;
       if (filters.hasCustomDateRange && !dateRangeOverlaps(event, filters.startDate, filters.endDate)) return false;
-      if (!filters.hasCustomDateRange && filters.time !== "all" && daysAgo(eventEndDate(event)) > Number(filters.time)) return false;
+      if (filters.time !== "custom" && filters.time !== "all" && daysAgo(eventEndDate(event)) > Number(filters.time)) return false;
       return true;
     }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
@@ -2903,6 +2613,7 @@ W03: Cornbread`],
 
   function fillForm(event) {
     closeNewPersonEditor();
+    document.getElementById("eventFormTitle").textContent = event.id ? "Edit event" : "New event";
     els.eventId.value = event.id || "";
     els.eventDate.value = event.date || today();
     els.eventEndDate.value = event.endDate || "";
@@ -3002,114 +2713,167 @@ W03: Cornbread`],
     els.openActions.textContent = sourceEvents.filter((event) => event.action || event.pattern === "Watch" || Number(event.impact || 0) < 0).length;
   }
 
-  function renderEvents(sourceEvents) {
-    els.timelineSummary.textContent = sourceEvents.length
-      ? `${sourceEvents.length} visible event${sourceEvents.length === 1 ? "" : "s"} from ${events.length} total.`
-      : "No events match the current filters.";
+  function updateFilterBar(filters) {
+    const count = [filters.people.length, filters.impact !== "all", filters.time !== "all", filters.pattern !== "all"].filter(Boolean).length;
+    els.filterCount.hidden = !count;
+    els.filterCount.textContent = String(count);
+    document.querySelectorAll(".custom-date").forEach(field => field.hidden = filters.time !== "custom");
+  }
 
-    if (!sourceEvents.length) {
-      els.eventList.innerHTML = `<p class="empty-text">No events yet. Add one important event to start getting recommendations.</p>`;
+  function renderYears(areaEvents) {
+    const known = allKnownYears();
+    if (yearMode === "custom") {
+      for (const bound of [els.yearFrom.value, els.yearTo.value]) {
+        if (bound && !known.includes(bound)) known.push(bound);
+      }
+      known.sort(sortYearsNewestFirst);
+    }
+    const populated = areaYears(areaEvents);
+    // Recent shows up to three calendar years ending at this area's most recent entry.
+    // Explicit bounds stay put when changing topics, including when no entry matches.
+    const latest = Number(populated[0]);
+    const recent = populated.filter(year => !latest || Number(year) >= latest - 2);
+    const custom = yearMode === "custom";
+    const from = custom ? els.yearFrom.value : yearMode === "all" ? known.at(-1) : recent.at(-1);
+    const to = custom ? els.yearTo.value : yearMode === "all" ? known[0] : recent[0];
+    const options = known.map(year => `<option>${escapeHtml(year)}</option>`).join("");
+    for (const select of [els.yearFrom, els.yearTo]) select.innerHTML = options;
+    els.yearFrom.value = from || known.at(-1) || "";
+    els.yearTo.value = to || known[0] || "";
+    document.querySelectorAll("[data-years]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.years === yearMode));
+    });
+    const label = from === to ? from : `${from} – ${to}`;
+    els.yearLabel.textContent = yearMode === "all" ? "All years" : label || "Recent years";
+    if (custom) return known.filter(year => year >= from && year <= to);
+    return yearMode === "all" ? populated : recent;
+  }
+
+  function renderTopicManager() {
+    const topics = sourceColumnOptions(selectedAreaTab);
+    const hidden = hiddenTopicRows[selectedAreaTab] || [];
+    els.manager.innerHTML = topics.map((topic, i) => {
+      const name = escapeHtml(topic);
+      return `<div class="manage-row"><span>${name}</span>
+        <button type="button" data-move-topic="${name}" data-direction="-1" aria-label="Move ${name} up" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button type="button" data-move-topic="${name}" data-direction="1" aria-label="Move ${name} down" ${i === topics.length - 1 ? "disabled" : ""}>↓</button>
+        <button type="button" data-hide-topic="${name}" aria-label="Hide ${name}">Hide</button>
+      </div>`;
+    }).join("") + hidden.map(topic => `<div class="manage-row"><span>${escapeHtml(topic)}</span>
+        <button type="button" data-restore-topic="${escapeHtml(topic)}">Restore</button></div>`).join("");
+  }
+
+  function renderEvents(sourceEvents) {
+    closeEntryMenu();
+    const areas = AREAS.filter(area => events.some(event => event.area === area && !isHiddenSourceColumn(area, event.sourceColumn)));
+    if (!areas.includes(selectedAreaTab)) selectedAreaTab = areas[0] || "";
+    const tabs = areas.map(area => {
+      const active = area === selectedAreaTab;
+      return `<button type="button" class="area-tab${active ? " active" : ""}" data-area-tab="${escapeHtml(area)}" aria-pressed="${active}">${escapeHtml(area)}</button>`;
+    }).join("");
+    if (els.areaTabs.innerHTML !== tabs) els.areaTabs.innerHTML = tabs;
+    const available = visibleTimelineEvents(events.filter(event => event.area === selectedAreaTab));
+    const topics = areaColumns(available, sourceColumnOptions(selectedAreaTab));
+    if (!topics.includes(selectedAreaOption)) selectedAreaOption = "all";
+    els.topic.innerHTML = '<option value="all">All topics</option>' + topics.map(topic => `<option>${escapeHtml(topic)}</option>`).join("");
+    els.topic.value = selectedAreaOption;
+    renderTopicManager();
+    const areaEvents = sourceEvents.filter(event => event.area === selectedAreaTab);
+    const scoped = areaEvents.filter(event => selectedAreaOption === "all" || (event.sourceColumn || "Manual entry") === selectedAreaOption);
+    const years = renderYears(scoped);
+    const entries = scoped.filter(event => years.includes(eventYearLabel(event)));
+    const visibleTopics = areaColumns(entries, topics);
+    els.timelineSummary.textContent = `${entries.length} event${entries.length === 1 ? "" : "s"}`;
+    els.modeSwitch.querySelectorAll("button").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.mode === timelineMode));
+    });
+    if (!entries.length) {
+      const message = !events.length ? "Add your first event to start the timeline."
+        : !available.length ? "All topics are hidden. Restore one in Manage topics."
+        : "No events match this selection. Try another topic, year range or filter.";
+      els.eventList.innerHTML = `<p class="empty-text">${message}</p>`;
       return;
     }
-
-    const visibleSourceEvents = visibleTimelineEvents(sourceEvents);
-    const areas = AREAS.filter((area) => visibleSourceEvents.some((event) => event.area === area));
-    if (!areas.includes(selectedAreaTab)) selectedAreaTab = areas[0] || "";
-    const selectedAreaOptions = selectedAreaTab ? sourceColumnOptions(selectedAreaTab) : [];
-    if (selectedAreaOption !== "all" && !selectedAreaOptions.includes(selectedAreaOption)) selectedAreaOption = "all";
-    const visibleAreas = selectedAreaTab ? [selectedAreaTab] : areas;
-    const visibleYears = allKnownYears();
-    const sections = visibleAreas.map((area) => {
-      const areaEvents = visibleSourceEvents.filter((event) => event.area === area);
-      const columnOrder = sourceColumnOptions(area);
-      const years = visibleYears;
-      const topics = areaColumns(areaEvents, columnOrder);
-      const visibleTopics = area === selectedAreaTab && selectedAreaOption !== "all"
-        ? topics.filter((topic) => topic === selectedAreaOption)
-        : topics;
-      const yearCount = Math.max(years.length, 1);
-
-      const rows = visibleTopics.map((topic) => {
-        const topicIndex = topics.indexOf(topic);
-        return `
-        <div class="topic-row" style="--year-count:${yearCount}">
-          <div class="topic-label">
-            <span class="topic-label-text">${escapeHtml(topic)}</span>
-            <span class="topic-row-actions" aria-label="Move ${escapeHtml(topic)} row">
-              <button class="topic-move-btn" type="button" data-move-topic-area="${escapeHtml(area)}" data-move-topic="${escapeHtml(topic)}" data-move-direction="-1" aria-label="Move ${escapeHtml(topic)} up"${topicIndex <= 0 ? " disabled" : ""}>▲</button>
-              <button class="topic-move-btn" type="button" data-move-topic-area="${escapeHtml(area)}" data-move-topic="${escapeHtml(topic)}" data-move-direction="1" aria-label="Move ${escapeHtml(topic)} down"${topicIndex >= topics.length - 1 ? " disabled" : ""}>▼</button>
-              <button class="topic-hide-btn" type="button" data-hide-topic-area="${escapeHtml(area)}" data-hide-topic="${escapeHtml(topic)}" aria-label="Hide ${escapeHtml(topic)} row">Hide</button>
-            </span>
+    if (timelineMode === "compare") {
+      els.eventList.innerHTML = renderLifeComparison(entries, visibleTopics, years, yearMode === "custom");
+      return;
+    }
+    els.eventList.innerHTML = `
+      <section class="sheet-section" aria-label="${escapeHtml(selectedAreaTab)} notes" style="--year-count:${years.length}">
+        <div class="topic-header-scroll" data-topic-header-scroll>
+          <div class="topic-header">
+            <div class="topic-corner">Topic</div>
+            ${years.map(year => `<div class="year-label">${escapeHtml(year)}</div>`).join("")}
           </div>
-          ${renderTopicYearCards(areaEvents, topic, years)}
         </div>
-      `;
-      }).join("");
-
-      const areaId = `area-${area.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-      return `
-        <section class="sheet-section" id="${escapeHtml(areaId)}">
-          <div class="topic-shell">
-            <div class="topic-header-scroll" data-topic-header-scroll>
-              <div class="topic-header" style="--year-count:${yearCount}">
-                <div class="topic-corner">Topic</div>
-                ${years.map((year) => `<div class="year-label">${escapeHtml(year)}</div>`).join("")}
-              </div>
-            </div>
-            <div class="topic-body-scroll" data-topic-body-scroll>
-              <div class="topic-table">
-                ${rows}
-              </div>
-            </div>
-          </div>
-        </section>
-      `;
-    }).join("");
-
-    const tabs = `
-      <nav class="area-tabs" aria-label="Life area shortcuts">
-        ${areas.map((area) => {
-          const activeClass = area === selectedAreaTab ? " active" : "";
-          const color = AREA_COLORS[area] || {};
-          const colorStyle = [
-            color.soft ? `--area-soft: ${color.soft}` : "",
-            color.hover ? `--area-hover: ${color.hover}` : "",
-            color.border ? `--area-border: ${color.border}` : "",
-            color.strong ? `--area-strong: ${color.strong}` : "",
-            color.text ? `--area-text: ${color.text}` : "",
-            color.activeText ? `--area-active-text: ${color.activeText}` : ""
-          ].filter(Boolean).join("; ");
-          const styleAttr = colorStyle ? ` style="${colorStyle}"` : "";
-          return `<button class="area-tab${activeClass}" type="button" data-area-tab="${escapeHtml(area)}"${styleAttr}>${escapeHtml(area)}</button>`;
-        }).join("")}
-      </nav>
-    `;
-
-    const hiddenTopicsForSelectedArea = selectedAreaTab
-      ? (hiddenTopicRows[selectedAreaTab] || []).filter((topic) => applyTopicOrder(selectedAreaTab, defaultSourceColumnOptions(selectedAreaTab)).includes(topic))
-      : [];
-    const hiddenRowsRestore = hiddenTopicsForSelectedArea.length ? `
-      <div class="hidden-row-restore" aria-label="Hidden ${escapeHtml(selectedAreaTab)} rows">
-        <span class="hidden-row-restore-label">Hidden rows</span>
-        ${hiddenTopicsForSelectedArea.map((topic) => `
-          <button class="hidden-row-restore-btn" type="button" data-restore-topic-area="${escapeHtml(selectedAreaTab)}" data-restore-topic="${escapeHtml(topic)}" aria-label="Restore ${escapeHtml(topic)} row">${escapeHtml(topic)}</button>
-        `).join("")}
-      </div>
-    ` : "";
-
-    const optionSelect = selectedAreaTab ? `
-      <div class="area-option-bar">
-        <label for="areaOptionSelect">${escapeHtml(selectedAreaTab)} options</label>
-        <select class="area-option-select" id="areaOptionSelect" data-area-option-select>
-          <option value="all"${selectedAreaOption === "all" ? " selected" : ""}>All ${escapeHtml(selectedAreaTab)} options</option>
-          ${selectedAreaOptions.map((option) => `<option value="${escapeHtml(option)}"${selectedAreaOption === option ? " selected" : ""}>${escapeHtml(option)}</option>`).join("")}
-        </select>
-        ${hiddenRowsRestore}
-      </div>
-    ` : "";
-
-    els.eventList.innerHTML = tabs + optionSelect + sections;
+        <div class="topic-body-scroll" data-topic-body-scroll>
+          ${visibleTopics.map(topic => `<div class="topic-row">
+            <div class="topic-label">${escapeHtml(topic)}</div>
+            ${renderTopicYearCards(entries, topic, years)}
+          </div>`).join("")}
+        </div>
+      </section>`;
     syncTopicScrollers();
+  }
+
+  function lifeMeasurements(text) {
+    // Keep recorded values verbatim. Never infer percentages or evaluate expressions.
+    const amount = /^[+−-]?[$€£¥￥]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:[%％]|kg|lb[s]?|km|mi|mins?|minutes?|hrs?|hours?|steps?|次|步|分钟|小时|分|天|公斤|斤|公里|万元|元))?(?:\s*[（(][^）)]+[）)])?$/iu;
+    const result = [];
+    let heading = "";
+    for (const raw of String(text || "").split(/\r?\n/)) {
+      const line = raw.trim().replace(/^(?:[•*]\s*|-\s+)/, "");
+      // The imported sheets also use “睡眠平均分” followed by “• 89”, or “按时起床55%”.
+      const pair = line.match(/^([^:：=]{1,60})[:：=](.+)$/u)
+        || line.match(/^(.{0,59}\p{L})\s*(\d+(?:\.\d+)?\s*[%％](?:\s*[（(][^）)]+[）)])?)$/u);
+      const label = pair ? pair[1].trim() : heading;
+      const value = pair ? pair[2].trim() : line;
+      if (label.length <= 60 && /\p{L}/u.test(label) && !/[，。；！？,;!?]/.test(label) && amount.test(value)) {
+        result.push([label, value]);
+      }
+      heading = !pair && raw.trim() === line ? line.replace(/[:：]$/, "").trim() : "";
+    }
+    return result;
+  }
+
+  function renderLifeComparison(areaEvents, topics, years, keepEmptyYears = true) {
+    const groups = new Map(topics.map(topic => [topic, new Map()]));
+    const measured = new Set();
+    for (const event of areaEvents) {
+      const rows = groups.get(event.sourceColumn || "Manual entry");
+      const year = eventYearLabel(event);
+      if (!rows || !years.includes(year)) continue;
+      for (const [label, value] of lifeMeasurements(event.notes || event.lesson)) {
+        measured.add(year);
+        if (!rows.has(label)) rows.set(label, new Map());
+        const cells = rows.get(label);
+        if (!cells.has(year)) cells.set(year, []);
+        cells.get(year).push(value);
+      }
+    }
+
+    if (!keepEmptyYears) years = years.filter(year => measured.has(year));
+    const yearHeaders = years.map(year => `<th scope="col">${escapeHtml(year)}</th>`).join("");
+    const bodies = [];
+    for (const [topic, rows] of groups) {
+      if (!rows.size) continue;
+      const metrics = [];
+      for (const [label, cells] of rows) {
+        const values = years.map(year => {
+          const entries = cells.get(year);
+          return entries ? `<td>${entries.map(escapeHtml).join("<br>")}</td>` : '<td class="no-value">—</td>';
+        }).join("");
+        metrics.push(`<tr><th scope="row">${escapeHtml(label)}</th>${values}</tr>`);
+      }
+      bodies.push(`<tbody><tr><th scope="col">${escapeHtml(topic)}</th>${yearHeaders}</tr>${metrics.join("")}</tbody>`);
+    }
+    if (!bodies.length) {
+      return '<p class="empty-text">No labeled measurements found in these notes. Add a line like “Sleep score: 89” to compare values across years.</p>';
+    }
+    return `<div class="comparison-scroll" tabindex="0" role="region" aria-label="Yearly measurements">
+      <table class="comparison-table" style="--year-count:${years.length}" aria-label="Measurements by topic and year">${bodies.join("")}</table>
+    </div>
+    <p class="comparison-hint">Only labeled measurements are shown. A dash means no matching value was found. See Notes for the full entries.</p>`;
   }
 
   function syncTopicScrollers() {
@@ -3178,46 +2942,51 @@ W03: Cornbread`],
       }).join("");
   }
 
+  const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+
   function renderSheetCellEvent(event) {
     const people = eventEntryPeopleList(event.people);
     const content = event.notes || event.lesson || "";
     const action = event.action === GENERIC_NEXT_ACTION ? "" : event.action;
+    const date = formatEventDateRange(event);
+    const day = new Date(event.date + "T00:00:00");
+    const label = date === event.date && Number.isFinite(day.getTime()) ? shortDate.format(day) : date;
     return `
       <div class="cell-entry">
-        <div class="cell-date">${escapeHtml(formatEventDateRange(event))}</div>
-        ${content ? `<div class="cell-content">${formatCellContent(content)}</div>` : ""}
-        ${people.length ? `<div class="cell-meta"><span>${escapeHtml(people.join(", "))}</span></div>` : ""}
-        ${action ? `<div class="cell-meta"><strong>Next:</strong> ${escapeHtml(action)}</div>` : ""}
-        <div class="cell-actions">
-          <button class="btn btn-secondary" type="button" data-edit="${escapeHtml(event.id)}">Edit</button>
-          <button class="btn btn-danger" type="button" data-delete="${escapeHtml(event.id)}">Delete</button>
+        <div class="cell-heading">
+          <span class="cell-date" title="${escapeHtml(date)}">${escapeHtml(label)}</span>
+          <button class="entry-more" type="button" data-entry="${escapeHtml(event.id)}" aria-controls="entryMenu" aria-expanded="false" aria-label="Actions for ${escapeHtml(event.title)} on ${escapeHtml(date)}">•••</button>
         </div>
+        ${!isImportedEventId(event.id) && event.title ? `<strong>${escapeHtml(event.title)}</strong>` : ""}
+        ${content ? `<div class="cell-content">${formatCellContent(content)}</div>` : ""}
+        ${people.length ? `<div class="cell-meta">${escapeHtml(people.join(", "))}</div>` : ""}
+        ${action ? `<div class="cell-meta"><strong>Next</strong> ${escapeHtml(action)}</div>` : ""}
       </div>
     `;
   }
 
   function formatCellContent(value) {
-    const lines = String(value || "").split(/\n/);
-    if (!lines.some((line) => /^\s*[•-]\s+/.test(line))) return escapeHtml(value);
-
+    const lines = String(value || "").split(/\r?\n/);
+    const bullet = /^\s*[•-]\s+/;
     const chunks = [];
-    let listItems = [];
-    const flushList = () => {
-      if (!listItems.length) return;
-      chunks.push(`<ul>${listItems.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`);
-      listItems = [];
-    };
-
-    lines.forEach((line) => {
-      const bullet = line.match(/^\s*[•-]\s+(.*)$/);
-      if (bullet) {
-        listItems.push(bullet[1]);
-        return;
+    // Imported notes often put one value on a bullet below its label.
+    // Keep longer lists grouped, and leave the underlying event text intact.
+    for (let i = 0; i < lines.length;) {
+      const heading = bullet.test(lines[i]) ? "" : lines[i++].trim();
+      const items = [];
+      while (i < lines.length && bullet.test(lines[i])) {
+        items.push(lines[i++].replace(bullet, ""));
       }
-      flushList();
-      if (line.trim()) chunks.push(`<div>${escapeHtml(line)}</div>`);
-    });
-    flushList();
+      if (items.length === 1 && heading.length <= 24) {
+        const prefix = heading ? `<span class="note-heading">${escapeHtml(heading)}</span>` : "";
+        const text = items[0];
+        const value = /^\d+(?:\.\d+)?[%％]?$/.test(text) ? `<strong>${escapeHtml(text)}</strong>` : escapeHtml(text);
+        chunks.push(`<div>${prefix}${value}</div>`);
+      } else {
+        if (heading) chunks.push(`<div>${escapeHtml(heading)}</div>`);
+        if (items.length) chunks.push(`<ul class="note-list">${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`);
+      }
+    }
     return chunks.join("");
   }
 
@@ -3284,14 +3053,20 @@ W03: Cornbread`],
   }
 
   function render() {
-    const sourceEvents = visibleTimelineEvents(filteredEvents());
+    const filters = currentFilters();
+    updateFilterBar(filters);
+    const timelineEvents = visibleTimelineEvents(filteredEvents(filters));
+    const { area, column } = filters;
+    const sourceEvents = timelineEvents.filter(event =>
+      (area === "all" || event.area === area) &&
+      (column === "all" || (event.sourceColumn || "Manual entry") === column));
     const recommendations = buildRecommendations(sourceEvents);
     renderStats(sourceEvents);
     renderRecommendationList(els.doMoreList, recommendations.doMore, "Add positive or repeatable events to see what to do more.");
     renderRecommendationList(els.doLessList, recommendations.doLess, "Add draining or negative events to see what to reduce.");
     renderRecommendationList(els.watchList, recommendations.watch, "High-importance risks will appear here.");
     renderRecommendationList(els.nextActionList, recommendations.next, "Important follow-ups will appear here.");
-    renderEvents(sourceEvents);
+    renderEvents(timelineEvents);
     renderRankings(sourceEvents);
   }
 
@@ -3342,6 +3117,12 @@ W03: Cornbread`],
     return {
       selectedAreaTab,
       selectedAreaOption,
+      timelineMode,
+      yearMode,
+      yearFrom: els.yearFrom.value,
+      yearTo: els.yearTo.value,
+      filtersOpen: !els.filters.hidden,
+      scrollLeft: els.eventList.querySelector(".topic-body-scroll, .comparison-scroll")?.scrollLeft || 0,
       scrollY: window.scrollY,
       filters: {
         area: els.filterArea.value,
@@ -3406,61 +3187,58 @@ W03: Cornbread`],
     els.filterPattern.value = filters.pattern || "all";
     selectedAreaTab = state.selectedAreaTab || "";
     selectedAreaOption = state.selectedAreaOption || "all";
+    timelineMode = state.timelineMode;
+    yearMode = state.yearMode;
+    els.yearFrom.value = state.yearFrom;
+    els.yearTo.value = state.yearTo;
+    setFiltersOpen(state.filtersOpen);
     render();
+    const scroller = els.eventList.querySelector(".topic-body-scroll, .comparison-scroll");
+    if (scroller) scroller.scrollLeft = state.scrollLeft;
     restoreScrollPosition(state.scrollY);
+    rememberTimelineViewState();
+  }
+
+  function showView(view) {
+    const timeline = view === "timeline";
+    const editor = view === "edit";
+    const insights = !timeline && !editor;
+    els.eventWorkspace.hidden = !editor;
+    els.timelinePanel.hidden = !timeline;
+    els.insightsPanel.hidden = els.statsRow.hidden = !insights;
+    els.tools.hidden = editor;
+    if (editor) setFiltersOpen(false);
+    els.areaTabs.hidden = els.modeSwitch.hidden = els.timelineSummary.hidden = !timeline;
+    document.getElementById("timelineTools").hidden = !timeline;
+    document.getElementById("insightTools").hidden = !insights;
+    els.manager.closest("details").hidden = !timeline;
+    document.getElementById("insightsTitle").textContent = view === "area" ? "Area signals" : "Insights";
+    [els.timelineTab, ...els.insightTabs].forEach(tab => {
+      const active = (tab.dataset.insightTab || "timeline") === view;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-pressed", String(active));
+    });
+    els.insightPanes.forEach(pane => pane.classList.toggle("active", pane.id === view + "Pane"));
   }
 
   function clearToolbarSelection() {
-    els.eventWorkspace.hidden = true;
-    els.insightsPanel.hidden = true;
-    els.timelinePanel.hidden = false;
-    els.statsRow.hidden = false;
-    els.timelineTab.classList.add("active");
-    els.timelineTab.setAttribute("aria-selected", "true");
-    els.newEventBtn.classList.remove("active");
-    els.newEventBtn.setAttribute("aria-selected", "false");
-    els.insightTabs.forEach((tab) => {
-      tab.classList.remove("active");
-      tab.setAttribute("aria-selected", "false");
-    });
-    els.insightPanes.forEach((pane) => pane.classList.remove("active"));
+    showView("timeline");
     rememberTimelineViewState();
   }
 
   function activateInsightTab(tabName) {
-    els.eventWorkspace.hidden = true;
-    els.timelinePanel.hidden = true;
-    els.statsRow.hidden = true;
-    els.timelineTab.classList.remove("active");
-    els.timelineTab.setAttribute("aria-selected", "false");
-    els.newEventBtn.classList.remove("active");
-    els.newEventBtn.setAttribute("aria-selected", "false");
-    els.insightsPanel.hidden = false;
-    els.insightTabs.forEach((tab) => {
-      const isActive = tab.dataset.insightTab === tabName;
-      tab.classList.toggle("active", isActive);
-      tab.setAttribute("aria-selected", isActive ? "true" : "false");
-    });
-    els.insightPanes.forEach((pane) => {
-      pane.classList.toggle("active", pane.id === `${tabName}Pane`);
-    });
+    rememberTimelineViewState();
+    showView(tabName);
   }
 
   function activateNewEventTab() {
-    clearToolbarSelection();
-    els.timelinePanel.hidden = true;
-    els.statsRow.hidden = true;
-    els.timelineTab.classList.remove("active");
-    els.timelineTab.setAttribute("aria-selected", "false");
-    els.eventWorkspace.hidden = false;
-    els.newEventBtn.classList.add("active");
-    els.newEventBtn.setAttribute("aria-selected", "true");
+    showView("edit");
   }
 
   function editEvent(id) {
     const event = events.find((item) => item.id === id);
     if (!event) return;
-    returnViewState = lastTimelineViewState || captureReturnViewState();
+    returnViewState = isTimelineViewActive() ? captureReturnViewState() : lastTimelineViewState || captureReturnViewState();
     fillForm(event);
     activateNewEventTab();
     els.eventFormPanel.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3502,12 +3280,19 @@ W03: Cornbread`],
     await returnAfterEventSave();
   });
 
-  els.cancelEditBtn.addEventListener("click", resetForm);
+  els.cancelEditBtn.addEventListener("click", () => {
+    resetForm();
+    if (returnViewState) restoreReturnViewState(returnViewState);
+    else clearToolbarSelection();
+    returnViewState = null;
+  });
   els.timelineTab.addEventListener("click", clearToolbarSelection);
   els.newEventBtn.addEventListener("click", () => {
-    returnViewState = lastTimelineViewState || captureReturnViewState();
+    returnViewState = isTimelineViewActive() ? captureReturnViewState() : lastTimelineViewState || captureReturnViewState();
     activateNewEventTab();
     resetForm(true);
+    els.eventArea.value = selectedAreaTab || AREAS[0];
+    updateEventSourceColumnOptions(selectedAreaOption);
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
   els.eventArea.addEventListener("change", () => {
@@ -3599,64 +3384,150 @@ W03: Cornbread`],
     document.querySelectorAll(".people-multiselect").forEach(closePeopleMenu);
   });
 
-  [els.filterColumn, els.filterImpact, els.filterTime, els.filterStartDate, els.filterEndDate, els.filterPattern].forEach((node) => {
+  function setFiltersOpen(open) {
+    els.filters.hidden = !open;
+    els.filterToggle.setAttribute("aria-expanded", String(open));
+    if (!open) closePeopleMenu(els.filterPeople);
+  }
+
+  function refreshTimeline() {
+    render();
+    if (els.tools.getBoundingClientRect().top <= 0) window.scrollTo(0, document.querySelector(".topbar").offsetHeight);
+    rememberTimelineViewState();
+  }
+
+  els.filterToggle.addEventListener("click", () => {
+    setFiltersOpen(els.filters.hidden);
+    if (!els.filters.hidden && els.filters.getBoundingClientRect().top < els.tools.offsetHeight) {
+      window.scrollTo(0, document.querySelector(".topbar").offsetHeight);
+    }
+  });
+
+  document.getElementById("clearFilters").addEventListener("click", () => {
+    for (const field of [els.filterImpact, els.filterTime, els.filterPattern]) field.value = "all";
+    els.filterStartDate.value = els.filterEndDate.value = "";
+    restoreFilterPeopleSelection(["all"]);
+    refreshTimeline();
+  });
+
+  [els.filterColumn, els.filterImpact, els.filterTime, els.filterStartDate, els.filterEndDate, els.filterPattern].forEach(node => {
     node.addEventListener("change", () => {
-      render();
-      rememberTimelineViewState();
+      if (node === els.filterTime) {
+        els.filterStartDate.value = els.filterEndDate.value = "";
+        yearMode = node.value === "all" ? "recent" : "all";
+      }
+      refreshTimeline();
     });
   });
 
-  els.insightTabs.forEach((tab) => {
+  els.insightTabs.forEach(tab => {
     tab.addEventListener("click", () => activateInsightTab(tab.dataset.insightTab));
   });
 
-  els.eventList.addEventListener("click", (event) => {
-    const areaTab = event.target.getAttribute("data-area-tab");
-    const moveTopic = event.target.getAttribute("data-move-topic");
-    const hideTopic = event.target.getAttribute("data-hide-topic");
-    const restoreTopic = event.target.getAttribute("data-restore-topic");
-    const editId = event.target.getAttribute("data-edit");
-    const deleteId = event.target.getAttribute("data-delete");
-    if (areaTab) {
-      selectedAreaTab = areaTab;
-      selectedAreaOption = "all";
-      render();
-      rememberTimelineViewState();
-      return;
-    }
-    if (moveTopic) {
-      moveTopicRow(
-        event.target.getAttribute("data-move-topic-area"),
-        moveTopic,
-        Number(event.target.getAttribute("data-move-direction"))
-      );
-      return;
-    }
-    if (hideTopic) {
-      hideTopicRow(event.target.getAttribute("data-hide-topic-area"), hideTopic);
-      return;
-    }
-    if (restoreTopic) {
-      restoreTopicRow(event.target.getAttribute("data-restore-topic-area"), restoreTopic);
-      return;
-    }
-    if (editId) editEvent(editId);
-    if (deleteId) deleteEvent(deleteId);
+  els.areaTabs.addEventListener("click", event => {
+    const button = event.target.closest("[data-area-tab]");
+    if (!button) return;
+    selectedAreaTab = button.dataset.areaTab;
+    selectedAreaOption = "all";
+    refreshTimeline();
+    const active = els.areaTabs.querySelector(".active");
+    active.focus({ preventScroll: true });
+    active.scrollIntoView({ block: "nearest", inline: "nearest" });
   });
 
-  els.eventList.addEventListener("change", (event) => {
-    if (!event.target.matches("[data-area-option-select]")) return;
-    selectedAreaOption = event.target.value || "all";
-    render();
-    rememberTimelineViewState();
+  els.topic.addEventListener("change", () => {
+    selectedAreaOption = els.topic.value;
+    refreshTimeline();
   });
+  els.modeSwitch.addEventListener("click", event => {
+    const button = event.target.closest("[data-mode]");
+    if (!button) return;
+    timelineMode = button.dataset.mode;
+    refreshTimeline();
+  });
+  document.querySelectorAll("[data-years]").forEach(button => {
+    button.addEventListener("click", () => {
+      yearMode = button.dataset.years;
+      button.closest("details").open = false;
+      refreshTimeline();
+    });
+  });
+  [els.yearFrom, els.yearTo].forEach(select => {
+    select.addEventListener("change", () => {
+      yearMode = "custom";
+      if (els.yearFrom.value > els.yearTo.value) {
+        if (select === els.yearFrom) els.yearTo.value = select.value;
+        else els.yearFrom.value = select.value;
+      }
+      refreshTimeline();
+    });
+  });
+
+  els.manager.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const { moveTopic, direction, hideTopic, restoreTopic } = button.dataset;
+    if (moveTopic) moveTopicRow(selectedAreaTab, moveTopic, Number(direction));
+    if (hideTopic) hideTopicRow(selectedAreaTab, hideTopic);
+    if (restoreTopic) restoreTopicRow(selectedAreaTab, restoreTopic);
+  });
+
+  let menuTrigger = null;
+  function closeEntryMenu(restoreFocus = false) {
+    if (!menuTrigger) return;
+    menuTrigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) menuTrigger.focus({ preventScroll: true });
+    els.entryMenu.hidden = true;
+    menuTrigger = null;
+  }
+
+  els.eventList.addEventListener("click", event => {
+    const trigger = event.target.closest("[data-entry]");
+    if (!trigger) return;
+    if (menuTrigger === trigger) return closeEntryMenu();
+    closeEntryMenu();
+    menuTrigger = trigger;
+    trigger.setAttribute("aria-expanded", "true");
+    const rect = trigger.getBoundingClientRect();
+    const menu = els.entryMenu;
+    menu.hidden = false;
+    menu.style.left = Math.max(8, rect.right - menu.offsetWidth) + "px";
+    menu.style.top = (rect.bottom + menu.offsetHeight + 8 > window.innerHeight
+      ? rect.top - menu.offsetHeight : rect.bottom) + "px";
+    menu.querySelector("button").focus({ preventScroll: true });
+  });
+  els.entryMenu.addEventListener("click", event => {
+    if (!menuTrigger || !event.target.closest("button")) return;
+    const id = menuTrigger.dataset.entry;
+    closeEntryMenu(true);
+    if (event.target.hasAttribute("data-edit")) editEvent(id);
+    if (event.target.hasAttribute("data-delete")) deleteEvent(id);
+  });
+  document.addEventListener("click", event => {
+    if (!event.target.closest("#entryMenu, [data-entry]")) closeEntryMenu();
+    document.querySelectorAll(".picker[open]").forEach(picker => {
+      if (!picker.contains(event.target)) picker.open = false;
+    });
+  }, true);
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    closeEntryMenu(true);
+    document.querySelectorAll(".picker[open]").forEach(picker => {
+      picker.open = false;
+      picker.querySelector("summary").focus();
+    });
+  });
+  document.addEventListener("scroll", () => closeEntryMenu(), true);
+  window.addEventListener("resize", () => closeEntryMenu());
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--tools-height", els.tools.offsetHeight + "px");
+  }).observe(els.tools);
 
   initSelects();
   resetForm();
   render();
   clearToolbarSelection();
   window.addEventListener("scroll", queueTimelineViewStateRemember, { passive: true });
-  window.addEventListener("pageshow", clearToolbarSelection);
   loadSharedLifeEvents();
 })();
 </script>
