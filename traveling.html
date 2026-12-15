@@ -35,15 +35,18 @@
   .date-nav button:hover { background:#f2f3f5; }
   .date-nav button.active { background:#fff; color:#23262a; box-shadow:0 0 0 2px #d6d7ff inset; }
   .itinerary-column { min-width:0; padding:18px 22px 46px; overflow:auto; scroll-behavior:smooth; }
-  .lodging-banner { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; margin-bottom:22px; padding:14px 16px; border-radius:18px; background:#eee2f7; color:#312641; }
-  .lodging-banner #lodgingNotesButton { grid-column:2; justify-self:start; font-size:.88rem; padding:7px 12px; white-space:normal; }
-  .lodging-banner .dismiss { grid-column:3; grid-row:1; }
-  .lodging-icon { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; border-radius:50%; background:var(--trip-purple); color:#fff; font-size:1.2rem; }
-  .lodging-banner p { flex:1; margin:0; }
-  .lodging-banner button { border:0; border-radius:999px; padding:11px 18px; background:var(--trip-purple); color:#fff; font-weight:700; white-space:nowrap; }
-  .lodging-banner .dismiss { padding:5px 9px; background:transparent; color:#697078; font-size:1.25rem; }
-  .lodging-banner #staySummary { display:grid; gap:10px; font-size:.9rem; }
-  .lodging-banner #staySummary p { display:grid; gap:3px; }
+  .lodging-banner { margin-bottom:22px; padding:10px 16px; border-radius:18px; background:var(--trip-lilac); color:#312641; }
+  .lodging-banner summary { display:flex; align-items:center; gap:6px; min-height:44px; list-style:none; cursor:pointer; font-weight:700; word-break:keep-all; }
+  .lodging-banner summary::-webkit-details-marker { display:none; }
+  .lodging-icon { flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--trip-purple); color:#fff; }
+  .lodging-toggle { margin-left:auto; display:flex; align-items:center; gap:6px; padding:7px 10px; border-radius:999px; background:#fff; color:#56328b; font-size:.85rem; white-space:nowrap; }
+  .lodging-banner summary:is(:hover,:focus-visible) .lodging-toggle { box-shadow:inset 0 0 0 1px var(--trip-purple); }
+  .lodging-toggle::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
+  .lodging-banner[open] .lodging-toggle::after { transform:translateY(2px) rotate(225deg); }
+  .lodging-banner[open] .show-lodging, .lodging-banner:not([open]) .hide-lodging { display:none; }
+  #lodgingNotesButton { margin:10px 0 4px; padding:7px 12px; border:0; border-radius:999px; background:var(--trip-purple); color:#fff; font-size:.88rem; font-weight:700; }
+  .lodging-banner #staySummary { display:grid; gap:10px; margin:8px 0 4px; font-size:.9rem; }
+  .lodging-banner #staySummary p { display:grid; gap:3px; margin:0; }
   .lodging-banner #staySummary p + p { border-top:1px solid #d6c4e7; padding-top:10px; }
   .lodging-banner #staySummary strong { font-size:1rem; }
   .stay-status { color:#56328b; font-size:.8rem; font-weight:700; }
@@ -172,7 +175,7 @@
   .day-note { display:grid; gap:8px; margin-top:12px; }
   .day-note textarea { min-height:72px; resize:vertical; border:1px solid var(--trip-line); border-radius:10px; padding:10px; }
   .day-note button { justify-self:end; border:0; border-radius:8px; padding:7px 12px; background:var(--trip-blue); color:#fff; }
-  .day-note[hidden],.lodging-banner[hidden] { display:none; }
+  .day-note[hidden] { display:none; }
   .map-column { position:relative; isolation:isolate; min-width:0; height:100%; min-height:0; border-left:1px solid var(--trip-line); background:white; display:grid; grid-template-rows:auto minmax(0,1fr) auto; scroll-margin-top:64px; }
   .map-topbar,.map-legend { display:flex; align-items:center; gap:8px; padding:10px 12px; flex-wrap:wrap; }
   .map-topbar { justify-content:space-between; border-bottom:1px solid var(--trip-line); }
@@ -280,7 +283,7 @@
   .toast[hidden] { display:none; }
   @media(max-width:1150px) { .trip-layout { grid-template-columns:156px minmax(335px,1fr) minmax(340px,41vw); } .day-summary-actions { grid-column:2/4; justify-content:flex-start; } }
   @media(max-width:860px) { .trip-header { align-items:flex-start; flex-direction:column; padding:14px 16px; } .trip-layout { display:flex; flex-direction:column; height:auto; min-height:0; } .trip-sidebar { height:auto; border-right:0; border-bottom:1px solid var(--trip-line); padding:10px 14px; } .sidebar-tabs { display:flex; gap:6px; } .sidebar-tab { width:auto; white-space:nowrap; } .sidebar-section-label { margin:12px 4px 6px; } .date-nav { display:flex; overflow:auto; gap:4px; } .date-nav button { white-space:nowrap; } .map-column { position:relative; order:-1; height:auto; min-height:max(440px,68dvh); grid-template-rows:auto minmax(320px,1fr) auto; border-left:0; border-bottom:1px solid var(--trip-line); } .map-topbar,.map-legend { padding:7px 9px; } .map-legend button { padding:4px 7px; } .map-topbar select { font-size:.82rem; } .itinerary-column { height:auto; overflow:visible; padding:16px; } }
-  @media(max-width:540px) { .trip-title-row { align-items:flex-start; flex-direction:column; gap:4px; } .trip-header-actions { width:100%; } .trip-header-actions button { flex:1; } .lodging-banner { align-items:flex-start; gap:9px; padding:12px; } .lodging-icon { width:36px; height:36px; flex-basis:36px; } .lodging-banner button:not(.dismiss) { display:none; } .day-summary { grid-template-columns:20px minmax(0,1fr); gap:8px; } .day-summary-actions { grid-column:2; justify-content:flex-start; } .day-heading { font-size:1.15rem; } .day-content { padding-left:28px; } .add-place-form { grid-template-columns:1fr; } .map-legend { font-size:.76rem; } }
+  @media(max-width:540px) { .trip-title-row { align-items:flex-start; flex-direction:column; gap:4px; } .trip-header-actions { width:100%; } .trip-header-actions button { flex:1; } .lodging-banner { padding:8px 12px; } #lodgingNotesButton { display:none; } .day-summary { grid-template-columns:20px minmax(0,1fr); gap:8px; } .day-summary-actions { grid-column:2; justify-content:flex-start; } .day-heading { font-size:1.15rem; } .day-content { padding-left:28px; } .add-place-form { grid-template-columns:1fr; } .map-legend { font-size:.76rem; } }
   .walking-links { display:flex; align-items:center; flex-wrap:wrap; gap:6px; grid-column:2/-1; margin:6px 0; }
   .walking-links a { display:inline-flex; align-items:center; min-height:40px; padding:0 10px; background:#edf3fa; border-radius:10px; color:#214976; font:600 13px system-ui; text-decoration:none; }
   .walking-links a:first-child { background:#214976; color:white; }
@@ -390,12 +393,18 @@
     <nav class="date-nav" id="dateNavigation" aria-label="Choose an itinerary date"></nav>
   </aside>
   <main class="itinerary-column" id="itineraryColumn">
-    <div class="lodging-banner" id="lodgingBanner">
-      <span class="lodging-icon" aria-hidden="true">⌂</span>
+    <details class="lodging-banner" id="lodgingBanner" open>
+      <summary>
+        <span class="lodging-icon" aria-hidden="true"><svg class="place-icon"><use href="#place-icon-hotel"/></svg></span>
+        Lodging
+        <span class="lodging-toggle">
+          <span class="hide-lodging">Hide</span>
+          <span class="show-lodging">Show</span>
+        </span>
+      </summary>
       <div id="staySummary"></div>
       <button type="button" id="lodgingNotesButton">Add lodging note · 添加住宿备注</button>
-      <button class="dismiss" type="button" id="dismissLodging" aria-label="Dismiss lodging reminder">×</button>
-    </div>
+    </details>
     <div class="itinerary-heading">
       <h2>Itinerary</h2>
       <span class="trip-length">12 days · 12天</span>
@@ -1294,7 +1303,6 @@ function syncActiveDay() {
 
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
-document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
 <script src="assets/traveling-map.js?v=20261215-tap" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
