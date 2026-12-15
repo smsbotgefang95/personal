@@ -224,12 +224,12 @@ function revealStop(visit, marker) {
   } else scroll();
 }
 function locateStop(day, stop) {
-  if (!travelMap) return;
+  if (!travelMap) return showToast("Map unavailable. Check your connection and reload the page.");
   if (selectedDay !== day.id || displayMode !== day.id) selectDay(day);
   const pin = visiblePins.find(pin => pin.visit.stop === stop) ||
     (stop.routeStay && visiblePins.find(pin => pin.visit.stop?.stay === stop.routeStay)) ||
     transportPin(stop);
-  if (!pin) return;
+  if (!pin) return showToast("No map marker is available for this stop.");
   highlightStop(stop, pin.marker);
   travelMap.setView(pin.visit.point, Math.max(16,travelMap.getZoom()), {animate:false});
   if (stop.point && sightDetails[pin.visit.en]?.photo) openPlaceCard(pin.visit, pin.marker);

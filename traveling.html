@@ -73,7 +73,9 @@
   .stop-list { display:grid; margin:0; padding:0; list-style:none; container-type:inline-size; }
   .stop-item { display:grid; grid-template-columns:40px minmax(0,1fr); column-gap:8px; align-items:start; overflow-wrap:anywhere; position:relative; }
   .stop-item.is-linked { background:#e8efff; border-radius:10px; box-shadow:0 0 0 3px #e8efff, 0 0 0 5px #3659c2; }
-  .stop-icon[data-locator] { cursor:pointer; }
+  button.stop-icon { border:0; padding:0; cursor:pointer; touch-action:manipulation; }
+  button.stop-icon::after { content:""; position:absolute; inset:-9px; }
+  button.stop-icon:focus-visible { outline:3px solid #3659c2; outline-offset:3px; }
   .site-marker.is-linked .pin { outline:3px solid #233d99; outline-offset:3px; box-shadow:0 0 0 4px white,0 0 0 10px #5376ff55; }
   .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) clamp(90px,27cqw,168px); }
   .stop-photo { grid-column:3; grid-row:1 / span 2; padding:0; border:0; border-radius:9px; overflow:hidden; background:transparent; }
@@ -1108,23 +1110,29 @@ function renderDays() {
       const li = document.createElement("li");
       timelineRows.set(stop, li);
       li.className = stop.transfer ? "stop-item transfer" : "stop-item";
-      const badge = document.createElement("span");
+      const point = stop.planKey ? stop.point || stop.routeStay?.point : routePoint(stop);
+      const badge = document.createElement(point ? "button" : "span");
       badge.className = "stop-icon";
       if (placeTypes.has(stop.placeType)) {
         addPlaceIcon(badge, stop.placeType);
       } else {
         badge.append(createTravelIcon(stop.transfer ? "transfer" : "sight"));
-        badge.setAttribute("aria-hidden", "true");
+        if (!point) badge.setAttribute("aria-hidden", "true");
       }
-      const point = stop.planKey ? stop.point || stop.routeStay?.point : routePoint(stop);
       const name = document.createElement(point ? "button" : "span");
       name.className = "stop-name";
       if (point) {
         name.type = "button";
         name.title = "Show on map";
-        badge.dataset.locator = "";
-        badge.addEventListener("click", () => name.click());
-        name.addEventListener("click", () => locateStop(day, stop));
+        badge.type = "button";
+        badge.title = "Show on map";
+        badge.setAttribute("aria-label", "Show " + (stop.en || stop.labelEn) + " on map");
+        const showStop = () => {
+          if (typeof locateStop !== "function") return showToast("Map is still loading. Try again or reload the page.");
+          locateStop(day, stop);
+        };
+        badge.addEventListener("click", showStop);
+        name.addEventListener("click", showStop);
       }
       const en = document.createElement("strong");
       en.textContent = stop.entry ? stop.labelEn : stop.en;
@@ -1288,7 +1296,7 @@ renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 document.getElementById("dismissLodging").addEventListener("click",()=>{document.getElementById("lodgingBanner").hidden=true});
 </script>
-<script src="assets/traveling-map.js?v=20261215-highlight" defer></script>
+<script src="assets/traveling-map.js?v=20261215-tap" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>
