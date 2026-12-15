@@ -1,4 +1,3 @@
-// Number the final destination even when it is a return transfer.
 const areaPicker = document.getElementById("mapArea");
 const transportToggle = document.getElementById("transportToggle");
 const mapPanel = document.querySelector(".map-column");
@@ -13,13 +12,23 @@ const areas = new Map(Array.from(areaPicker.options, option => [option.value, op
 let travelMap, pins, routes, leaders;
 let visits = [], sights = [];
 function refreshMapItinerary() {
-  visits = tripDays.flatMap((day, i) => itineraryStops(day).filter(({stop}, index, rows) => !stop.transfer || index === rows.length - 1).flatMap(({stop}, j) => {
-    const point = stop.planKey ? stop.point || stop.routeStay?.point : routePoint(stop);
-    return point ? [{
-      day, stop, point, region:stop.region || (stop.routeStay ? "stay" : undefined), color:dayColors[i], number:j+1,
-      en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
-    }] : [];
-  }));
+  visits = tripDays.flatMap((day, i) => {
+    const rows = [];
+    let nextNumber = 1;
+    for (const {stop} of itineraryStops(day)) {
+      for (const place of [...(stop.mapBefore || []), stop, ...(stop.mapAfter || [])]) {
+        const point = place.planKey ? place.point || place.routeStay?.point : routePoint(place);
+        if (!point) continue;
+        const departure = !rows.length && place.routeStay && place.transfer;
+        rows.push({
+          day, stop:place, point, region:place.region || (place.routeStay ? "stay" : undefined),
+          color:dayColors[i], number:departure ? 0 : nextNumber++,
+          en:place.labelEn || place.en, zh:place.labelZh || place.zh
+        });
+      }
+    }
+    return rows;
+  });
   sights = visits.filter(v => areas.has(v.region));
   if (travelMap) showMap(displayMode);
 }
@@ -370,7 +379,7 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
   const icon = L.divIcon({className:"site-marker " + kind, html:contents, iconSize:[size,size], iconAnchor:[size/2,size/2]});
   const title = visit.en;
   const marker = L.marker(visit.point, {icon, title, riseOnHover:true, zIndexOffset:hub ? -2000 : 0}).addTo(pins);
-  marker.getElement().setAttribute("aria-label",[hub ? "" : visit.day?.nav, number, title, type?.label].filter(Boolean).join(" · "));
+  marker.getElement().setAttribute("aria-label",[hub ? "" : visit.day?.nav, number === 0 ? "0 · Departure" : number, title, type?.label].filter(Boolean).join(" · "));
   if (kind === "area") {
     marker.on("click", () => showMap(visit.region));
   } else if (visit.stop?.point && sightDetails[visit.en]?.photo) {
@@ -401,6 +410,7 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
       const stationCalls = visit.stop.point && dailyTransport.get(visit.day?.id)?.get(visit.en)?.calls;
       const calls = shared ? pinVisits.map(v => v.stop) : stationCalls || (Object.keys(plannedTime(visit.stop)).length ? [visit.stop] : []);
       for (const [index,stop] of (hub ? [] : calls).entries()) {
+        if (!Object.keys(plannedTime(stop)).length) continue;
         const clocks = document.createElement("small");
         const times = stopClocks(plannedTime(stop)).map(([label, value]) => label + " " + displayPlanClocks(value)).join(" · ");
         clocks.textContent = shared ? "Stop " + pinVisits[index].number + " · " + times : visit.stop.stay ? visit.day.nav + " · " + times : times;
@@ -551,8 +561,9 @@ function updateLegend(rows,day) {
   legend.replaceChildren();
   const count = document.createElement("span");
   count.className="map-count";
-  const n = uniquePlaces(rows).length;
-  count.textContent = n + (n===1 ? " stop" : " stops");
+  const departure = day && rows[0]?.number === 0;
+  const n = day ? rows.length - Number(departure) : uniquePlaces(rows).length;
+  count.textContent = (departure ? "0 = Departure · " : "") + n + (n===1 ? " stop" : " stops");
   legend.append(count);
   const regions = new Set(rows.filter(v=>areas.has(v.region)).map(v=>v.region));
   if (day && regions.size === 0) regions.add("rome");
@@ -594,19 +605,14 @@ function drawPins(rows, day) {
   } else {
     const shown = day ? rows : uniquePlaces(rows);
     // Group only the markers. The route still visits every stop in order.
-    const hotelVisits = new Map();
-    if (day) {
-      for (const visit of shown) {
-        const stay = visitStay(visit);
-        if (!stay) continue;
-        if (!hotelVisits.has(stay)) hotelVisits.set(stay, []);
-        hotelVisits.get(stay).push(visit);
-      }
-    }
+    const groupKey = visit => visitStay(visit) || (visit.region === "transit" ? visit.point.join(",") : visit);
+    const groups = new Map();
     for (const visit of shown) {
-      const group = hotelVisits.get(visitStay(visit));
-      if (!group || group[0] === visit) addPin(visit, "sight", group);
+      const key = groupKey(visit);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(visit);
     }
+    for (const group of groups.values()) addPin(group[0], "sight", group);
     // A scheduled check-in or bag pickup already has a numbered pin.
     for (const stay of hotelsOnMap(day)) {
       if (!stay.point || shown.some(visit => visitStay(visit) === stay)) continue;
