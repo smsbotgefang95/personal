@@ -25,7 +25,12 @@ choices[0].apply(result);
 assert.deepEqual(result.map(v=>v.id),["0","1","2","3"]);
 assert.equal(result[1].depart,"09:19");
 assert.equal(result[3].arrive,"≈10:45");
-for (const lock of [{ticketURL:"ticket"},{entry:"09:15"},{arrive:"09:10"},
+assert.equal(context.routeSuggestions([hotel,{...route[1],ticketURL:"ticket"},...route.slice(2)]).length,1);
+assert.equal(context.routeSuggestions(route,undefined,new Set(["2"])).length,0);
+assert.equal(context.routeSuggestions(route,()=>null).length,0);
+const noSavings = (a,b) => ({minutes:1,distance:1});
+assert.equal(context.routeSuggestions(route,noSavings).length,0);
+for (const lock of [{entry:"09:15"},{arrive:"09:10"},
   {inboundMode:"Taxi"},{coordinate:null},{indoor:true}]) {
   assert.equal(context.routeSuggestions([hotel,{...route[1],...lock},...route.slice(2)]).length,0);
 }
@@ -46,3 +51,19 @@ assert.equal(context.fillSuggestions({...day,flight:"FCO"},evening).length,0);
 assert.equal(context.fillSuggestions(day,[hotel,stop(1,{arrive:"09:10"})]).length,0);
 assert.equal(context.fillSuggestions(day,[hotel,stop(1,{arrive:"10:00"})]).length,1);
 console.log("Planner checks passed for walking order, fixed stops, time limits and independent selections.");
+
+const eveningWalk = [{...hotel,depart:"≈20:20"},
+  stop(2,{arrive:"≈20:40",depart:"≈21:00",inboundMode:"Walk",ticketURL:"ticket"}),
+  {...hotel,depart:null,arrive:"≈21:20",inboundMode:"Walk"}];
+const pathTime = () => ({distance:1.8,minutes:24});
+const timing = context.walkTimingChange(eveningWalk,1,pathTime,new Set());
+const preview = eveningWalk.slice();
+timing.apply(preview);
+assert.equal(preview[1].arrive,"20:44");
+assert.equal(preview[1].depart,"21:04");
+assert.equal(preview[2].arrive,"21:28");
+assert.equal(eveningWalk[1].arrive,"≈20:40");
+assert.equal(context.walkTimingChange(eveningWalk,1,pathTime,new Set(["2"])),null);
+assert.equal(context.walkTimingChange([...eveningWalk.slice(0,2),{...hotel,arrive:"21:20"}],1,pathTime,new Set()),null);
+assert.equal(context.walkTimingChange(eveningWalk,1,()=>null,new Set()),null);
+console.log("Walking time checks preserve visit length, locked stops and exact deadlines.");

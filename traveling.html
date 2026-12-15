@@ -345,6 +345,14 @@
   #dayPlanner label { display:flex; gap:12px; align-items:flex-start; padding:14px 12px; margin:9px 0; border:1px solid var(--trip-line); border-radius:12px; cursor:pointer; }
   #dayPlanner label:has(:checked) { background:var(--trip-blue-soft); border-color:var(--trip-blue); }
   #dayPlanner input { accent-color:var(--trip-blue); flex:none; width:18px; height:18px; margin:3px 0; }
+  #plannerOptions select, #plannerOptions input[type=number] { width:100%; min-width:0; height:42px; margin:8px 0; padding:7px; border:1px solid #bdc6d4; border-radius:9px; background:white; color:var(--trip-ink); font-size:1rem; }
+  #plannerOptions a, #plannerOptions summary { display:block; font-weight:600; color:var(--trip-blue); cursor:pointer; padding:8px 0; }
+  #plannerOptions summary::before { content:"＋ "; }
+  #plannerOptions details[open] summary::before { content:"− "; }
+  #plannerOptions button { margin:8px 0; }
+  #plannerOptions > div { padding:12px 0; border-top:1px solid var(--trip-line); }
+  #plannerOptions strong { display:block; overflow-wrap:anywhere; }
+  #plannerOptions small { margin:4px 0; }
   #dayPlanner footer { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
   #plannerApply { color:white; background:var(--trip-blue); }
   #plannerApply:disabled { opacity:.5; cursor:default; }
@@ -1351,7 +1359,7 @@ document.getElementById("lodgingNotesButton").addEventListener("click",()=>{cons
 <script src="assets/traveling-map.js?v=20261215-compact-numbers" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
-<script src="assets/traveling-planner.js?v=20261215" defer></script>
+<script src="assets/traveling-planner.js?v=20261215-routes" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>
 <script src="assets/traveling-sync.js?v=20261214-private" defer></script>
 <script>
