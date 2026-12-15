@@ -82,8 +82,10 @@
   .site-marker.is-linked .pin { outline:3px solid #233d99; outline-offset:3px; box-shadow:0 0 0 4px white,0 0 0 10px #5376ff55; }
   .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) clamp(90px,27cqw,168px); }
   /* Keep the title, time and ticket link together beside the photo. */
-  @container (width > 380px) {
+  @container (width >= 330px) {
     .stop-item.has-photo { grid-template-rows:auto 1fr; }
+  }
+  @container (width > 380px) {
     .stop-item.has-photo:has(> .stop-links) { grid-template-rows:auto auto 1fr; }
     .has-photo:has(> .stop-links) > .stop-photo { grid-row:1 / span 3; }
     .has-photo > .stop-links { grid-column:2; }
@@ -159,15 +161,18 @@
   .travel-leg .route-location-form button { justify-self:start; }
   .route-credit { display:block; padding:0 12px 4px; font-size:.65rem; color:#536276; }
   .route-credit a { color:inherit; }
+  .stop-item > .travel-leg { margin:6px 0 10px; }
   .place-card .travel-leg,.leaflet-popup-content .travel-leg { margin:4px 0; }
   .travel-leg [hidden] { display:none; }
   @container (max-width:380px) {
     .stop-item { column-gap:7px; }
     .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) 80px; }
-    .stop-photo { grid-row:1; }
-    .has-photo > .stop-time { grid-column:2 / -1; }
     .stop-time { font-size:.8rem; }
     .stop-name { font-size:.91rem; }
+  }
+  @container (width < 330px) {
+    .stop-photo { grid-row:1; }
+    .has-photo > .stop-time { grid-column:2 / -1; }
   }
   .stop-name strong { display:block; font-weight:650; text-wrap:balance; }
   .day-footer-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px; }
