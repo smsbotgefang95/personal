@@ -687,6 +687,7 @@ const florenceStay = {
 const veniceStay = {
   city: "venice", heading: "Venice · 威尼斯 · Confirmed · 已预订",
   name: "Abbazia De Luxe", labelEn: "Abbazia De Luxe", labelZh: "Abbazia De Luxe 酒店",
+  breakfast: "Breakfast available",
   checkIn: "2027-04-17", checkOut: "2027-04-19",
   address: "Calle Priuli dei Cavalletti 61, Cannaregio, 30121 Venezia",
   point: [45.44125, 12.32235], // Approximate, opposite Ponte degli Scalzi
@@ -737,6 +738,7 @@ for (const stay of stays) {
   name.textContent = stay.name;
   const dates = document.createElement("span");
   dates.textContent = formatStayDates(stay);
+  if (stay.breakfast) dates.textContent += " · " + stay.breakfast;
   const address = document.createElement("span");
   address.textContent = summaryLabel(stay.address);
   summary.append(heading, name, dates);
@@ -1118,6 +1120,9 @@ function renderDays() {
       hotel.textContent = stay.name;
       const detail = document.createElement("small");
       detail.textContent = summaryLabel(stayEvent[1]);
+      if (stay.breakfast && day.isoDate > stay.checkIn) {
+        detail.textContent = [stay.breakfast, detail.textContent].filter(Boolean).join(" · ");
+      }
       entry.append(status, hotel);
       if (detail.textContent) entry.append(detail);
       titleGroup.append(entry);
