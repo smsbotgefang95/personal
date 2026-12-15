@@ -47,7 +47,20 @@ function routePoint(stop) {
   const point = stop.point || stop.routeStay?.point || preference(locationKey(stop));
   return validPoint(point) ? point : null;
 }
-function placeName(stop) { return stop.labelEn || stop.en; }
+function placeName(stop) {
+  return stop.labelEn || stop.routeStay?.labelEn || stop.stay?.labelEn || stop.en;
+}
+function destinationZh(stop, mode, modeId) {
+  const name = stop.labelZh || stop.routeStay?.labelZh || stop.stay?.labelZh || stop.zh;
+  if (stop.transfer && !stop.placeType) return "下一站 · " + name;
+  const actions = {
+    walk:"步行前往", taxi:"乘出租车前往", bike:"骑行前往", transit:"乘公共交通前往",
+    coach:"乘旅游巴士前往", airport:"乘飞机前往", rail:"乘火车前往",
+    "rail+walk":"乘地铁并步行前往", "ferry+walk":"乘水上巴士或步行前往"
+  };
+  const action = modeId === "plan" ? mode.icons.join("+") : modeId;
+  return (actions[action] || "前往") + name;
+}
 function routeMinutes(minutes) {
   return minutes >= 60 ? Math.floor(minutes / 60) + "h" + (minutes % 60 ? " " + minutes % 60 + "m" : "") : minutes + " min";
 }
@@ -262,18 +275,20 @@ class TravelConnection extends HTMLElement {
     this.queryKey = this.query && [mode.costing, a.join(","), b.join(",")].join("|");
     this.result = this.queryKey && cachedRoute(this.queryKey);
     this.failed = false;
-    const group = document.createElement("span");
-    group.className = "route-mode";
+    const icons = document.createElement("span");
+    icons.className = "leg-icons";
+    for (const icon of mode.icons || [mode.icon]) icons.append(createTravelIcon(icon));
+    const heading = document.createElement("div");
+    heading.className = "leg-heading";
     let routeDetail;
-    if (choices.size === 1) group.append(renderTravelMode(mode));
+    if (choices.size === 1) heading.append(mode.label);
     else {
-      for (const icon of mode.icons || [mode.icon]) group.append(createTravelIcon(icon));
       const select = document.createElement("select");
       select.setAttribute("aria-label", "Transport from " + placeName(from) + " to " + placeName(to));
       for (const [id, option] of choices) {
         // Let station names wrap outside the single-line transport picker.
         const [label, ...details] = option.label.split(" · ");
-        select.add(new Option(label, id));
+        select.add(new Option(option.icon === "transfer" ? "Transfer" : label, id));
         if (id === this.modeId) routeDetail = details.join(" · ");
       }
       select.value = this.modeId;
@@ -281,24 +296,32 @@ class TravelConnection extends HTMLElement {
         savePreferences([[key, select.value]]);
         this.querySelector("select")?.focus({preventScroll:true});
       });
-      group.append(select);
+      heading.append(select);
     }
+    const destination = document.createElement("span");
+    destination.className = "leg-destination";
+    destination.textContent = placeName(to);
+    heading.append(to.transfer && !to.placeType ? " → " : " to ", destination);
+    const chinese = document.createElement("div");
+    chinese.className = "leg-destination-zh";
+    chinese.lang = "zh-Hans";
+    chinese.textContent = destinationZh(to, mode, this.modeId);
     this.estimate = document.createElement("strong");
     this.estimate.setAttribute("role","status");
     const summary = document.createElement("div");
     summary.className = "leg-summary";
-    summary.append(group, this.estimate);
-    if (routeDetail) summary.append(routeDetail);
-    const schedule = document.createElement("div");
-    schedule.className = "leg-schedule";
-    this.range = document.createElement("span");
-    this.range.className = "leg-times";
-    schedule.append(this.range);
+    summary.append(this.estimate);
     this.warning = document.createElement("span");
     this.warning.className = "short";
     this.warning.setAttribute("role", "status");
     this.accessNote = document.createElement("small");
-    this.replaceChildren(summary, schedule, this.warning);
+    this.replaceChildren(icons, heading, chinese);
+    if (routeDetail) {
+      const detail = document.createElement("span");
+      detail.textContent = routeDetail;
+      this.append(detail);
+    }
+    this.append(summary, this.warning);
     if (a && b && mode.directions && !this.flight && !to.indoor) {
       const link = document.createElement("a");
       link.textContent = "Directions";
@@ -306,7 +329,7 @@ class TravelConnection extends HTMLElement {
       link.href = directionsUrl(a, b, mode.directions);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      schedule.append(link);
+      summary.append(link);
     }
     this.retry = document.createElement("button");
     this.retry.type = "button";
@@ -349,7 +372,6 @@ class TravelConnection extends HTMLElement {
     }
     this.retry.hidden = !(this.failed || this.result?.roadOnly);
     this.retry.textContent = this.result?.roadOnly ? "Retry access walk" : "Retry";
-    this.range.textContent = [start, end].map(clock => displayClock(clock) || "TBD").join(" → ");
     const gap = !this.flight && departure !== null && arrival !== null ? arrival - departure : null;
     let needed = this.result?.minutes;
     if (this.modeId === "plan" && to.time.duration) {

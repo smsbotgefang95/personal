@@ -40,10 +40,10 @@ function closePlaceCard(restoreFocus = false) {
   cardMarker = null;
   noteKey = null;
 }
-function appendInboundLeg(row, day, stop) {
+function appendNextLeg(row, day, stop) {
   const entries = itineraryStops(day);
   const index = entries.findIndex(entry => entry.stop === stop);
-  if (index > 0) row.append(itineraryLeg(entries[index - 1].stop, stop));
+  if (index >= 0 && entries[index + 1]) row.append(itineraryLeg(stop, entries[index + 1].stop));
 }
 placeCard.querySelector(".place-card-close").addEventListener("click", () => closePlaceCard(true));
 document.addEventListener("keydown", event => {
@@ -97,7 +97,7 @@ function openPlaceCard(visit, marker) {
       note.textContent = detail;
       row.append(note);
     }
-    appendInboundLeg(row, day, stop);
+    appendNextLeg(row, day, stop);
     times.append(row);
   }
   const tickets = document.getElementById("placeTickets");
@@ -399,7 +399,7 @@ function addPin(visit, kind = "sight") {
         const times = stopClocks(plannedTime(stop)).map(([label, value]) => label + " " + displayPlanClocks(value)).join(" · ");
         clocks.textContent = visit.stop.stay ? visit.day.nav + " · " + times : times;
         info.append(clocks);
-        appendInboundLeg(info, visit.day, stop);
+        appendNextLeg(info, visit.day, stop);
       }
       info.append(walkingLinks(visit.point, visit.en));
       return info;

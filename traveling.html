@@ -98,8 +98,7 @@
   .stop-order-actions button { width:27px; height:27px; padding:0; border:1px solid #d4dce5; border-radius:7px; background:#fff; color:#45566b; font:700 .9rem/1 system-ui,sans-serif; }
   .stop-order-actions button:disabled { color:#b9c1cb; background:#f4f6f8; }
   .stop-order-actions button:focus-visible { outline:2px solid #5650b8; outline-offset:2px; }
-  .stop-time { grid-column:2; display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px; margin-top:4px; color:#526172; font-size:.82rem; font-variant-numeric:tabular-nums; }
-  .stop-time small { font-size:.95em; white-space:nowrap; }
+  .stop-time { grid-column:2; display:flex; margin-top:4px; font-size:.82rem; font-variant-numeric:tabular-nums; }
   .time-chip { display:inline-flex; align-items:center; gap:7px; padding:5px 10px; border:0; border-radius:16px; background:#ececfd; color:#393586; font:inherit; font-weight:650; }
   .time-chip::after { content:"✎"; }
   .time-chip:hover,.time-chip:focus-visible { background:#dddcfa; }
@@ -125,15 +124,16 @@
   #restoreVisitTime { padding:5px; background:transparent; color:#526172; text-decoration:underline; font-size:.75rem; }
   #visitTimeError,#noTimeOptions { margin:0; font-size:.82rem; }
   #visitTimeError { color:#a32424; }
-  .travel-leg { grid-column:2 / -1; display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:3px; min-width:0; margin:7px 0 15px; padding-top:7px; border-top:1px solid #dce2ea; color:#455569; font-size:.8rem; }
-  .leg-summary,.leg-schedule { display:flex; flex-wrap:wrap; align-items:center; gap:3px 10px; max-width:100%; }
+  .travel-leg { grid-column:2 / -1; display:grid; grid-template-columns:auto minmax(0,1fr); justify-items:start; gap:2px 7px; min-width:0; margin:7px 0 16px; padding-top:7px; border-top:1px solid #dce2ea; color:#455569; font-size:.82rem; overflow-wrap:anywhere; }
+  .travel-leg > * { grid-column:2; max-width:100%; }
+  .travel-leg .leg-icons { grid-column:1; display:flex; gap:2px; padding-top:5px; }
+  .leg-heading { color:#26384d; font-size:.89rem; font-weight:600; line-height:1.6; }
+  .travel-leg .leg-destination-zh { color:#566577; font-size:.82rem; }
+  .leg-summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 12px; margin-top:2px; }
   :root { --bus-amber:#946100; }
-  .travel-mode { display:inline-flex; align-items:center; gap:4px; max-width:100%; vertical-align:middle; }
-  .travel-mode .icon-bus { color:white; background:var(--bus-amber); border-radius:3px; padding:1px; }
-  .travel-leg strong, .leg-times { font-variant-numeric:tabular-nums; }
-  .travel-leg strong { color:#26384d; font-weight:600; }
-  .travel-leg select { font:inherit; font-weight:650; max-width:100%; min-width:0; padding:4px; border:1px solid #c8d2dc; border-radius:6px; background:#fff; color:#283c54; }
-  .travel-leg .route-mode { display:inline-flex; align-items:center; gap:4px; max-width:100%; }
+  .leg-icons .icon-bus { color:white; background:var(--bus-amber); border-radius:3px; padding:1px; }
+  .leg-summary strong { color:#26384d; font-weight:600; font-variant-numeric:tabular-nums; }
+  .travel-leg select { font:inherit; field-sizing:content; max-width:100%; padding:3px 4px; border:1px solid #c8d2dc; border-radius:6px; background:#fff; color:#283c54; cursor:pointer; }
   .travel-leg a,.travel-leg .route-retry { color:#2d527f; text-decoration:underline; text-underline-offset:2px; }
   .travel-leg .route-retry { padding:0; border:0; font:inherit; background:transparent; }
   .travel-leg .short { color:#983c28; font-weight:650; }
@@ -560,8 +560,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="assets/traveling-places.js?v=20261209-map-controls"></script>
-<script src="assets/traveling-times.js?v=20261215-cards"></script>
-<script src="assets/traveling-routes.js?v=20261215-cards"></script>
+<script src="assets/traveling-times.js?v=20261215-next-stop"></script>
+<script src="assets/traveling-routes.js?v=20261215-next-stop"></script>
 <script>
 const placeTypes = new Map([
   ["restaurant", {label:"Restaurant", color:"#a33d32", ink:"#fff"}],
@@ -917,19 +917,6 @@ const tripDays = [
   }
 ];
 
-// Derive each local leg from the two clocks. Flights cross time zones, so
-// their approximate durations are supplied separately from the ticket totals.
-function localDuration(from, to) {
-  if (!from || !to || from === "TBD" || to === "TBD") return "TBD";
-  function minutes(clock) {
-    const [h, m] = clock.replace("≈", "").split(":").map(Number);
-    return h * 60 + m;
-  }
-  const elapsed = minutes(to) - minutes(from);
-  if (!(elapsed > 0)) return "TBD";
-  const hours = Math.floor(elapsed / 60), mins = elapsed % 60;
-  return hours ? hours + "h" + (mins ? " " + mins + "m" : "") : mins + " min";
-}
 function insertByTime(items, item, getStop) {
   function clock(stop) {
     const {arrive, depart} = plannedTime(stop);
@@ -976,15 +963,6 @@ function scheduleHotelStops(days) {
 function stopClocks(time) {
   if (!time) return [["Arrive", "TBD"], ["Depart", "TBD"]];
   return [["Arrive", time.arrive], ["Depart", time.depart]].filter(([, value]) => value);
-}
-function renderTravelMode(mode = pendingTransfer) {
-  const group = document.createElement("span");
-  group.className = "travel-mode";
-  for (const id of mode.icons || pendingTransfer.icons) group.append(createTravelIcon(id));
-  const text = document.createElement("span");
-  text.textContent = mode.label || mode;
-  group.append(text);
-  return group;
 }
 const dayColors = ["#4f46e5","#ea580c","#16a34a","#9333ea","#0891b2","#db2777","#a16207","#2563eb","#be123c","#0f766e","#00558c","#475569"];
 const stateKey = "personal.traveling.italy-2027.v1";
@@ -1112,7 +1090,7 @@ function renderDays() {
     content.append(dayMap);
     const key = document.createElement("p");
     key.className = "time-key";
-    key.textContent = "Local time 当地时间 · Arrive 到达 / Depart 离开 / Stay 停留 · Estimated 预估 · TBD 待定";
+    key.textContent = "Local time 当地时间 · Arrive 到达 / Depart 离开 · Estimated 预估 · TBD 待定";
     content.append(key);
     if (day.flight) {
       const flight = document.createElement("p");
@@ -1321,7 +1299,7 @@ function syncActiveDay() {
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 </script>
-<script src="assets/traveling-map.js?v=20261215-scheduled-hotels-number-first" defer></script>
+<script src="assets/traveling-map.js?v=20261215-next-stop-number-first" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>

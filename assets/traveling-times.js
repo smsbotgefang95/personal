@@ -57,7 +57,7 @@ function renderVisitTime(day, stop) {
   button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-controls", visitTimeDialog.id);
   button.addEventListener("click", () => openTimeEditor(day, stop, button));
-  control.append(button, document.createElement("small"));
+  control.append(button);
   updateVisitTime(control, stop);
   return control;
 }
@@ -71,10 +71,6 @@ function updateVisitTime(control, stop) {
   const button = control.firstElementChild;
   button.textContent = range;
   button.setAttribute("aria-label", (stop.labelEn || stop.en) + " · " + range + " · Edit time");
-  const duration = localDuration(arrive, depart);
-  const stay = control.lastElementChild;
-  stay.hidden = duration === "TBD";
-  stay.textContent = stay.hidden ? "" : "· " + duration;
 }
 function clockInput(value) {
   return (value || "").replace("≈", "").replace("TBD", "");
