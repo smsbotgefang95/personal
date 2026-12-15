@@ -81,9 +81,12 @@
   button.stop-icon:focus-visible { outline:3px solid #3659c2; outline-offset:3px; }
   .site-marker.is-linked .pin { outline:3px solid #233d99; outline-offset:3px; box-shadow:0 0 0 4px white,0 0 0 10px #5376ff55; }
   .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) clamp(90px,27cqw,168px); }
-  /* Let the photo's extra height fall below the time, not between the two rows. */
+  /* Keep the title, time and ticket link together beside the photo. */
   @container (width > 380px) {
     .stop-item.has-photo { grid-template-rows:auto 1fr; }
+    .stop-item.has-photo:has(> .stop-links) { grid-template-rows:auto auto 1fr; }
+    .has-photo:has(> .stop-links) > .stop-photo { grid-row:1 / span 3; }
+    .has-photo > .stop-links { grid-column:2; }
   }
   .stop-photo { grid-column:3; grid-row:1 / span 2; padding:0; border:0; border-radius:9px; overflow:hidden; background:transparent; }
   .stop-photo img { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
