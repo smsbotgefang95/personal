@@ -384,7 +384,7 @@
 <header class="trip-header">
   <div class="trip-title-row">
     <h1>Trip to Italy</h1>
-    <p>Rome · 罗马 → Venice · 威尼斯 → Florence · 佛罗伦萨 → Rome · 罗马</p>
+    <p>Rome → Venice → Florence → Rome</p>
     <span class="trip-date-pill">Apr 12–23, 2027</span>
   </div>
   <div class="trip-header-actions" aria-label="Trip views">
@@ -415,11 +415,11 @@
         </span>
       </summary>
       <div id="staySummary"></div>
-      <button type="button" id="lodgingNotesButton">Add lodging note · 添加住宿备注</button>
+      <button type="button" id="lodgingNotesButton">Add lodging note</button>
     </details>
     <div class="itinerary-heading">
       <h2>Itinerary</h2>
-      <span class="trip-length">12 days · 12天</span>
+      <span class="trip-length">12 days</span>
       <button type="button" class="text-action" id="allDaysButton" hidden>All days</button>
     </div>
     <div id="dayList"></div>
@@ -668,6 +668,11 @@ function daysBetween(start, end) {
   return (Date.parse(end) - Date.parse(start)) / 86400000;
 }
 
+// Keep bilingual trip data for sync, but omit translated segments in summaries.
+function summaryLabel(text) {
+  return text.split(" · ").filter(part => !/\p{Script=Han}/u.test(part)).join(" · ");
+}
+
 function stayEventForDate(stay, date) {
   const {checkIn, checkOut} = stay;
   if (date < checkIn || date > checkOut) return null;
@@ -675,7 +680,7 @@ function stayEventForDate(stay, date) {
   const night = daysBetween(checkIn, date) + 1;
   const total = daysBetween(checkIn, checkOut);
   const status = date === checkIn ? "Check-in" : stay.notes?.[date] || "Stay";
-  return [status, `Night ${night} of ${total} · 第 ${night} 晚`];
+  return [status, `Night ${night} of ${total}`];
 }
 
 function formatStayDates({checkIn, checkOut}) {
@@ -690,13 +695,13 @@ for (const stay of stays) {
   const summary = document.createElement("p");
   const heading = document.createElement("span");
   heading.className = "stay-status";
-  heading.textContent = stay.heading;
+  heading.textContent = summaryLabel(stay.heading);
   const name = document.createElement("strong");
   name.textContent = stay.name;
   const dates = document.createElement("span");
   dates.textContent = formatStayDates(stay);
   const address = document.createElement("span");
-  address.textContent = stay.address;
+  address.textContent = summaryLabel(stay.address);
   summary.append(heading, name, dates);
   if (stay.returnDates) {
     const tentative = document.createElement("span");
@@ -912,7 +917,7 @@ const tripDays = [
   {id: "apr23", isoDate: "2027-04-23", nav: "Fri 4/23", date: "Friday, April 23rd", city: "Rome → United States · 罗马 → 美国", area: "Fiumicino Airport (FCO) · 菲乌米奇诺机场",
     flight: "FCO → LIS → IAD · TP833 + TP233 · 13h 35m",
     timeline: [
-      onStayDay("checkOut", via(at(null, "≈08:45"), "Michelangelo Suite Roma Termini", "Michelangelo Suite Roma Termini", "hotel", michelangeloReturnStay)),
+      onStayDay("checkOut", via(at(null, "≈08:45"), michelangeloReturnStay.labelEn, michelangeloReturnStay.labelZh, "hotel", michelangeloReturnStay)),
       transferStop(at("≈09:00", "≈09:20", walk), transit.termini),
       {time: at("≈09:52", "13:00", express, "≈32 min"), en: "Rome Fiumicino (FCO) · Check-in", zh: "罗马菲乌米奇诺机场办理值机", ...transit.fco, mapBefore: [transit.fcoRail]},
       {time: at("TBD", "TBD", travelMode("TP833 · Flight", "airport"), "≈3h 10m"), en: "Lisbon (LIS) · Schengen exit & connection", zh: "里斯本机场转机并办理申根出境边检", ...transit.lis},
@@ -1062,7 +1067,7 @@ function renderDays() {
     const chevron = document.createElement("span"); chevron.className = "day-chevron"; chevron.textContent = "›"; chevron.setAttribute("aria-hidden","true");
     const titleGroup = document.createElement("span");
     const h = document.createElement("h3"); h.className = "day-heading"; h.textContent = day.nav.replace(" ", ", ");
-    const sub = document.createElement("p"); sub.className = `day-subheading${saved[day.id]?.subheading ? " has-value" : ""}`; sub.textContent = saved[day.id]?.subheading || `${day.city} · ${day.area}`;
+    const sub = document.createElement("p"); sub.className = `day-subheading${saved[day.id]?.subheading ? " has-value" : ""}`; sub.textContent = saved[day.id]?.subheading || summaryLabel(`${day.city} · ${day.area}`);
     titleGroup.append(h,sub);
     for (const stay of stays) {
       const stayEvent = stayEventForDate(stay, day.isoDate);
@@ -1071,19 +1076,19 @@ function renderDays() {
       entry.className = "stay-entry";
       const status = document.createElement("span");
       status.className = "stay-status";
-      status.textContent = stayEvent[0];
+      status.textContent = summaryLabel(stayEvent[0]);
       const hotel = document.createElement("strong");
       hotel.textContent = stay.name;
       const detail = document.createElement("small");
-      detail.textContent = stayEvent[1];
+      detail.textContent = summaryLabel(stayEvent[1]);
       entry.append(status, hotel);
       if (detail.textContent) entry.append(detail);
       titleGroup.append(entry);
     }
     const actions = document.createElement("span"); actions.className = "day-summary-actions";
-    const autofill = document.createElement("button"); autofill.className = "text-action"; autofill.type = "button"; autofill.textContent = "✦ Auto-fill day"; autofill.addEventListener("click", e => {e.preventDefault();e.stopPropagation();showToast("This day already has planned stops. · 这一天已有行程安排。")});
-    const optimize = document.createElement("button"); optimize.className = "text-action"; optimize.type = "button"; optimize.textContent = "⌘ Optimize route"; optimize.addEventListener("click", e => {e.preventDefault();e.stopPropagation();showToast("Timed entries and the saved visit order are preserved. · 已保留预约时段与当前游览顺序。")});
-    const more = document.createElement("button"); more.className = "day-more"; more.type = "button"; more.textContent = "···"; more.setAttribute("aria-label",`More options for ${day.nav}`); more.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();const value=window.prompt("Add a short bilingual subheading / 添加中英双语小标题",saved[day.id]?.subheading||"");if(value!==null){saved[day.id] ||= {};saved[day.id].subheading=value;saveState();renderDays();document.getElementById(day.id).open=true;}});
+    const autofill = document.createElement("button"); autofill.className = "text-action"; autofill.type = "button"; autofill.textContent = "✦ Auto-fill day"; autofill.addEventListener("click", e => {e.preventDefault();e.stopPropagation();showToast("This day already has planned stops.")});
+    const optimize = document.createElement("button"); optimize.className = "text-action"; optimize.type = "button"; optimize.textContent = "⌘ Optimize route"; optimize.addEventListener("click", e => {e.preventDefault();e.stopPropagation();showToast("Timed entries and the saved visit order are preserved.")});
+    const more = document.createElement("button"); more.className = "day-more"; more.type = "button"; more.textContent = "···"; more.setAttribute("aria-label",`More options for ${day.nav}`); more.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();const value=window.prompt("Add a short subheading",saved[day.id]?.subheading||"");if(value!==null){saved[day.id] ||= {};saved[day.id].subheading=value;saveState();renderDays();document.getElementById(day.id).open=true;}});
     actions.append(autofill,optimize,more); summary.append(chevron,titleGroup,actions); details.append(summary);
     const content=document.createElement("div");content.className="day-content";
 
@@ -1101,7 +1106,7 @@ function renderDays() {
       const flight = document.createElement("p");
       flight.className = "flight-total";
       const detail = document.createElement("small");
-      detail.textContent = "Total including Lisbon connection · 含里斯本转机";
+      detail.textContent = "Total including Lisbon connection";
       flight.append(day.flight, detail);
       content.append(flight);
     }
@@ -1173,7 +1178,7 @@ function renderDays() {
         entry.className = "entry-target";
         const target = document.createElement("span");
         target.textContent = displayPlanClocks(stop.entry);
-        entry.append("Entry target · 入场目标", target);
+        entry.append("Entry target", target);
         titleRow.append(entry);
       }
       li.append(badge, titleRow, renderVisitTime(day, stop));
@@ -1302,7 +1307,7 @@ function syncActiveDay() {
 }
 
 renderDays();
-document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
+document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved.")}});
 </script>
 <script src="assets/traveling-map.js?v=20261215-single-translation" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
