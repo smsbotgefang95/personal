@@ -303,20 +303,8 @@ function renderTransport(day) {
     mapTransport.append(group);
   }
 }
-const hotelOptions = [{
-  city: "rome",
-  labelEn: "La Terrazza di Evelina Guest House", labelZh: "埃韦利娜露台旅馆",
-  address: "Via Emanuele Filiberto, 66, Central Station, 00185 Rome, Italy",
-  // Turismo Roma's address pin for Via Emanuele Filiberto 66.
-  point: [41.8888487, 12.5075126],
-  status: "Hotel option · 备选住宿"
-}];
 function hotelsOnMap(day) {
-  const scheduled = stays.filter(stay => day ? stayEventForDate(stay, day.isoDate) : stay.city === displayMode);
-  const options = hotelOptions.filter(option => day
-    ? scheduled.some(stay => stay.city === option.city)
-    : displayMode === "italy" || displayMode === option.city);
-  return [...scheduled, ...options];
+  return stays.filter(stay => day ? stayEventForDate(stay, day.isoDate) : stay.city === displayMode);
 }
 function renderDayHotels(day) {
   mapStays.replaceChildren();
