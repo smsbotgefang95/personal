@@ -28,6 +28,7 @@ final class TrackerStore {
     private var favoriteIDs: [String] = []
     private var revision: String?
     private var confirmedRevision: String?
+    private var sampleEntries: [HistoryEntry] = []
     private var etag: String?
     private var key: String?
     private var generation = 0
@@ -51,6 +52,7 @@ final class TrackerStore {
     }
 
     var connected: Bool { key != nil || isDemo }
+    var historyRevision: String? { confirmedRevision }
     var canTrack: Bool { connected && revision != nil && !isSaving }
     var favorites: [TrackerTask] {
         favoriteIDs.compactMap { id in tasks.first { $0.id == id } }
@@ -95,6 +97,11 @@ final class TrackerStore {
         isDemo = true
         let demo = TrackerSnapshot.demo
         favoriteIDs = demo.tasks.prefix(3).map(\.id)
+        let now = HistoryClock.calendar.dateInterval(of: .minute, for: Date())!.start
+        sampleEntries = zip(demo.recentTasks, [(-45, -15), (-120, -60), (-195, -120), (-1515, -1455)]).map { task, times in
+            HistoryEntry(id: UUID().uuidString, version: "demo", task: task,
+                         start: now.addingTimeInterval(Double(times.0 * 60)), stop: now.addingTimeInterval(Double(times.1 * 60)))
+        }
         accept(demo, etag: nil)
     }
 
@@ -125,6 +132,7 @@ final class TrackerStore {
         isRefreshing = false
         key = nil
         isDemo = false
+        sampleEntries = []
         tasks = []
         recents = []
         active = nil
@@ -171,6 +179,61 @@ final class TrackerStore {
         change(to: nil)
     }
 
+    func loadHistory(for date: Date) async throws -> HistoryDay {
+        if isDemo { return HistoryDay(date: date, entries: sampleEntries, activeStart: active?.start) }
+        guard let key else { throw TrackerError.invalidKey }
+        let result = try await transport.history(key: key, date: date, command: nil)
+        guard self.key == key else { throw CancellationError() }
+        return result
+    }
+
+    func saveHistory(_ draft: HistoryDraft, for date: Date) async throws -> HistoryDay {
+        guard !isSaving else { throw HistoryError.invalid("Another change is saving. Try again in a moment.") }
+        if isDemo { return try saveSample(draft, for: date) }
+        guard let key else { throw TrackerError.invalidKey }
+        let command = try HistoryCommand(draft, day: date)
+        // As with timer commands, discard a GET that started before this save.
+        generation += 1
+        isRefreshing = false
+        isSaving = true
+        let outcome: Result<HistoryDay, Error>
+        do {
+            outcome = .success(try await transport.history(key: key, date: date, command: command))
+        } catch let error as HistoryError {
+            outcome = .failure(error)
+        } catch TrackerError.invalidKey {
+            outcome = .failure(TrackerError.invalidKey)
+        } catch {
+            // A dropped reply can hide a committed change. Never replay the write.
+            outcome = .failure(HistoryError.unconfirmed)
+        }
+        // The website and widgets now need the new revision and recent tasks.
+        // A failed refresh must not turn a confirmed save into a second write.
+        isSaving = false
+        await refresh()
+        guard self.key == key else { throw CancellationError() }
+        return try outcome.get()
+    }
+
+    private func saveSample(_ draft: HistoryDraft, for date: Date) throws -> HistoryDay {
+        guard let task = draft.task, tasks.contains(task) else { throw HistoryError.invalid("Choose an activity.") }
+        let current = sampleEntries.first { $0.id == draft.id }
+        guard current == draft.original else { throw HistoryError.conflict }
+        if let issue = draft.validation(entries: sampleEntries, activeStart: active?.start) {
+            throw HistoryError.invalid(issue)
+        }
+        sampleEntries.removeAll { $0.id == draft.id }
+        sampleEntries.append(HistoryEntry(id: draft.id, version: UUID().uuidString, task: task,
+                                          start: draft.start, stop: draft.stop))
+        sampleEntries.sort { $0.start > $1.start }
+        var seen = Set<String>()
+        recents = sampleEntries.map(\.task).filter { $0.id != active?.key && seen.insert($0.id).inserted }
+        revision = "demo-" + UUID().uuidString
+        confirmedRevision = revision
+        onDisplayChange?(display)
+        return HistoryDay(date: date, entries: sampleEntries, activeStart: active?.start)
+    }
+
     // A widget can launch the app in the background with an empty in-memory
     // store. Resolve its target against a real catalog and the displayed
     // revision. Never retry an old command against a newly observed timer.
@@ -202,12 +265,15 @@ final class TrackerStore {
     @discardableResult private func change(to task: TrackerTask?) -> Task<Void, Never>? {
         guard canTrack, let revision else { return nil }
         if isDemo {
-            if let previous = active?.task {
-                recents.removeAll { $0.id == previous.id }
-                recents.insert(previous, at: 0)
+            let now = Date()
+            if let previous = active {
+                sampleEntries.insert(HistoryEntry(id: UUID().uuidString, version: "demo", task: previous.task,
+                                                  start: previous.start, stop: now), at: 0)
+                recents.removeAll { $0.id == previous.key }
+                recents.insert(previous.task, at: 0)
             }
             recents.removeAll { $0.id == task?.id }
-            active = task.map { RunningTimer(task: $0, start: Date()) }
+            active = task.map { RunningTimer(task: $0, start: now) }
             self.revision = "demo-" + UUID().uuidString
             confirmedRevision = self.revision
             onDisplayChange?(display)

@@ -23,6 +23,7 @@ enum TrackerReply {
 
 protocol TrackerTransporting: Sendable {
     func send(key: String, etag: String?, command: TrackerCommand?) async throws -> TrackerReply
+    func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay
 }
 
 // Never forward the private header to a redirect destination.
@@ -48,16 +49,17 @@ struct TrackerTransport: TrackerTransporting {
         self.session = session ?? URLSession(configuration: configuration)
     }
 
-    func send(key: String, etag: String?, command: TrackerCommand?) async throws -> TrackerReply {
+    private func request(_ url: URL, key: String, etag: String? = nil,
+                         body: Data?) async throws -> (Data, HTTPURLResponse) {
         try Task.checkCancellation()
         guard !key.isEmpty, key.utf8.allSatisfy({ (32...126).contains($0) }) else { throw TrackerError.invalidKey }
-        var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue(key, forHTTPHeaderField: "X-Time-Tracking-Admin-Key")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        if let command {
+        if let body {
             request.httpMethod = "POST"
-            request.httpBody = try JSONEncoder().encode(command)
+            request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         } else if let etag {
             request.setValue(etag, forHTTPHeaderField: "If-None-Match")
@@ -72,14 +74,38 @@ struct TrackerTransport: TrackerTransporting {
             throw TrackerError.unavailable
         }
         try Task.checkCancellation()
-        guard let http = response as? HTTPURLResponse, http.url == endpoint else { throw TrackerError.invalidResponse }
+        guard let http = response as? HTTPURLResponse, http.url == url else { throw TrackerError.invalidResponse }
+        if [401, 403].contains(http.statusCode) { throw TrackerError.invalidKey }
+        return (data, http)
+    }
+
+    func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay {
+        var url = endpoint.appending(path: "history")
+        if command == nil { url.append(queryItems: [URLQueryItem(name: "day", value: HistoryClock.key(date))]) }
+        let (data, response) = try await request(url, key: key, body: command.map { try JSONEncoder().encode($0) })
+        switch response.statusCode {
+        case 200:
+            return try HistoryDay.decode(data, for: date)
+        case 409:
+            throw HistoryError.conflict
+        case 400, 422:
+            struct Rejection: Decodable { let message: String }
+            let reason = try? JSONDecoder().decode(Rejection.self, from: data)
+            throw HistoryError.invalid(reason?.message ?? "Check the selected activity and times.")
+        case 404, 405: throw HistoryError.invalid("History isn’t available on the server yet.")
+        default: throw TrackerError.unavailable
+        }
+    }
+
+    func send(key: String, etag: String?, command: TrackerCommand?) async throws -> TrackerReply {
+        let (data, http) = try await request(endpoint, key: key, etag: etag,
+                                             body: command.map { try JSONEncoder().encode($0) })
         switch http.statusCode {
         case 200, 409:
             guard command != nil || http.statusCode == 200 else { throw TrackerError.invalidResponse }
             let snapshot = try TrackerSnapshot.decode(data, conflict: http.statusCode == 409)
             return .snapshot(snapshot, etag: http.value(forHTTPHeaderField: "ETag"))
         case 304 where command == nil && etag != nil: return .unchanged
-        case 401, 403: throw TrackerError.invalidKey
         case 404 where command == nil: throw TrackerError.missingAPI
         case 400, 404, 422: throw TrackerError.invalidTask
         case 500...599: throw TrackerError.unavailable

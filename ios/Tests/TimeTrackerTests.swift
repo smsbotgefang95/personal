@@ -19,6 +19,15 @@ private actor TestTransport: TrackerTransporting {
     func pauseNextRead() { pause = true }
     func resume() { pending?.resume(); pending = nil }
 
+    func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay {
+        let day = try await api.history(key: key, date: date, command: command)
+        if lost, command != nil {
+            lost = false
+            throw TrackerError.unavailable
+        }
+        return day
+    }
+
     func send(key: String, etag: String?, command: TrackerCommand?) async throws -> TrackerReply {
         let result = try await api.send(key: key, etag: etag, command: command)
         if command == nil && pause {
@@ -34,6 +43,91 @@ private actor TestTransport: TrackerTransporting {
 
 @main
 struct TimeTrackerTests {
+    static func testHistoryCalendar() throws {
+        let sample = TrackerSnapshot.demo.tasks[0]
+        let spring = try Date("2024-03-10T12:00:00Z", strategy: .iso8601)
+        let fall = try Date("2024-11-03T12:00:00Z", strategy: .iso8601)
+        precondition(HistoryClock.bounds(spring).duration == 23 * 3600)
+        precondition(HistoryClock.bounds(fall).duration == 25 * 3600)
+        let midnight = HistoryClock.bounds(spring).start
+        let overnight = HistoryEntry(id: "overnight", version: "1", task: sample,
+                                     start: midnight.addingTimeInterval(-3600), stop: midnight.addingTimeInterval(1800))
+        let day = HistoryDay(date: spring, entries: [overnight], activeStart: midnight.addingTimeInterval(3600))
+        precondition(day.day == "2024-03-10" && day.total == 1800 && day.entries[0].start == overnight.start)
+        let prior = HistoryDay(date: overnight.start, entries: [overnight], activeStart: nil)
+        precondition(prior.day == "2024-03-09" && prior.total == 3600)
+        var draft = HistoryDraft(day: spring, history: day)
+        draft.task = sample
+        precondition(draft.start == midnight.addingTimeInterval(2700) && draft.stop == day.activeStart)
+        precondition(draft.validation(in: day) == nil)
+        draft.stop.addTimeInterval(1)
+        precondition(draft.validation(in: day) != nil)
+        precondition(day.nearbyTimes(for: draft).stop == day.activeStart)
+        draft.stop = day.activeStart!
+        draft.start = overnight.stop.addingTimeInterval(-1)
+        precondition(draft.validation(in: day) != nil)
+        precondition(day.nearbyTimes(for: draft).start == overnight.stop)
+        draft.start = overnight.stop
+        precondition(draft.validation(in: day) == nil)
+        precondition(day.nearbyTimes(for: draft).start == nil)
+        draft.start = draft.stop
+        precondition(draft.validation(in: day) != nil)
+        draft.stop = Date().addingTimeInterval(86400)
+        precondition(draft.validation(in: day) != nil)
+    }
+
+    @MainActor private static func testHistory(_ phone: TrackerStore, transport: TestTransport,
+                                       first: TrackerTask, second: TrackerTask) async throws {
+        let originalDate = try Date("2024-11-03T05:30:27.123Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        let empty = try await phone.loadHistory(for: originalDate)
+        precondition(empty.day == "2024-11-03" && empty.entries.isEmpty)
+        var add = HistoryDraft(day: originalDate, history: empty)
+        add.task = first
+        add.start = originalDate
+        add.stop = originalDate.addingTimeInterval(3600)
+        let previous = phone.historyRevision
+        await transport.dropNextReply()
+        do {
+            _ = try await phone.saveHistory(add, for: originalDate)
+            fatalError("Lost reply was reported as a confirmed save")
+        } catch HistoryError.unconfirmed {}
+        let recovered = try await phone.loadHistory(for: originalDate)
+        precondition(recovered.entries.count == 1 && recovered.total == 3600 && previous != phone.historyRevision)
+        precondition(recovered.entries[0].task == first && recovered.entries[0].id == add.id)
+        let retry = try await phone.saveHistory(add, for: originalDate)
+        precondition(retry == recovered)
+        let unchanged = HistoryDraft(entry: recovered.entries[0])
+        precondition(!unchanged.hasChanges)
+        var edit = unchanged
+        edit.stop.addTimeInterval(-600)
+        let timeOnly = try HistoryCommand(edit, day: originalDate)
+        precondition(timeOnly.taskId == nil && timeOnly.listId == nil && timeOnly.start == "2024-11-03T05:30:27.123Z")
+        let edited = try await phone.saveHistory(edit, for: originalDate)
+        precondition(edited.total == 3000 && edited.entries[0].version != unchanged.original!.version)
+        do {
+            _ = try await phone.saveHistory(edit, for: originalDate)
+            fatalError("Stale draft was accepted")
+        } catch HistoryError.conflict {}
+        var move = HistoryDraft(entry: edited.entries[0])
+        move.task = second
+        move.start.addTimeInterval(86400)
+        move.stop.addTimeInterval(86400)
+        let after = try await phone.saveHistory(move, for: originalDate)
+        let destination = try await phone.loadHistory(for: move.start)
+        precondition(after.entries.isEmpty && destination.entries.count == 1)
+        precondition(destination.entries[0].id == add.id && destination.entries[0].task == second)
+        var duplicate = HistoryDraft(day: move.start, history: destination)
+        duplicate.task = first
+        duplicate.start = move.start
+        duplicate.stop = move.stop
+        do {
+            _ = try await phone.saveHistory(duplicate, for: move.start)
+            fatalError("Overlap was accepted")
+        } catch HistoryError.invalid(let message) { precondition(message.contains("overlap")) }
+        precondition(phone.canTrack && phone.active == nil)
+        print("History passed Eastern day boundaries, lost replies, retries, stale edits, reassignment, moves and overlap checks")
+    }
+
     @MainActor static func finish(_ store: TrackerStore) async throws {
         for _ in 0..<500 {
             if !store.isSaving { return }
@@ -43,6 +137,7 @@ struct TimeTrackerTests {
     }
 
     @MainActor static func main() async throws {
+        try testHistoryCalendar()
         let port = UInt16(CommandLine.arguments[1])!
         let api = TrackerTransport(endpoint: URL(string: "http://127.0.0.1:\(port)/api/time-entries/tracker")!)
         let transport = TestTransport(api)
@@ -54,6 +149,11 @@ struct TimeTrackerTests {
         var widget: TrackerSurface?
         phone.onDisplayChange = { widget = $0 }
         phone.preview()
+        let sampleDay = try await phone.loadHistory(for: Date().addingTimeInterval(-1800))
+        var practice = HistoryDraft(entry: sampleDay.entries[0])
+        practice.task = phone.favorites[0]
+        let practiceDay = try await phone.saveHistory(practice, for: practice.start)
+        precondition(practiceDay.entries.first { $0.id == practice.id }?.task == practice.task && keys.value == nil)
         let sample = phone.favorites[0]
         let demo = widget!
         precondition(demo.isDemo && demo.start == nil && demo.shortcuts.count == 4)
@@ -152,6 +252,7 @@ struct TimeTrackerTests {
         precondition(cold.active == nil && cold.canTrack && cold.display?.notice == nil)
         await cold.performControl(revision: fresh.revision, taskID: target.id)
         precondition(cold.active == nil)
+        try await testHistory(phone, transport: transport, first: first, second: second)
         try phone.disconnect()
         precondition(keys.value == nil && !phone.connected && phone.favorites.isEmpty && widget == nil)
         print("Time Tracker passed demo, credentials, shortcuts, cold start, stale controls and recovery")

@@ -5,11 +5,15 @@ plutil -lint ios/TimeTracker.xcodeproj/project.pbxproj
 plutil -lint ios/TimeTracker/Info.plist ios/TimeTrackerWidgets/Info.plist ios/TimeTrackerShared/TimeTracker.entitlements
 bash -n deploy.sh
 python3 scripts/test-time-tracker.py
+python3 scripts/test-time-history.py
+node scripts/test-time-analysis-day-audit.js
+node scripts/test-time-analysis-past-entries.js
 node scripts/test-time-analysis-tracker-sync.js
 work="$(mktemp -d "${TMPDIR:-/tmp}/time-tracker.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
-    ios/TimeTrackerShared/TrackerSurface.swift ios/TimeTracker/Tracker{Model,Transport,Store}.swift \
+    ios/TimeTrackerShared/TrackerSurface.swift ios/TimeTracker/HistoryModel.swift \
+    ios/TimeTracker/Tracker{Model,Transport,Store}.swift \
     ios/Tests/TimeTrackerTests.swift -o "$work/tracker-tests"
 python3 - "$work" <<'PY'
 from pathlib import Path
@@ -37,7 +41,9 @@ with api.ThreadingHTTPServer(("127.0.0.1", 0), TestHandler) as httpd:
         httpd.shutdown()
 saved = json.loads(api.TIME_ENTRIES_DATA_PATH.read_text())
 assert saved["activeEntry"] is None
-last, latest, first = saved["entries"]
+manual = [row for row in saved["entries"] if row["id"].startswith("manual-")]
+assert len(manual) == 1 and manual[0]["listId"] == "Personal" and manual[0]["durationMs"] == 3000000
+last, latest, first = [row for row in saved["entries"] if not row["id"].startswith("manual-")]
 assert last["listId"] == "Business" and last["stop"]
 assert latest["listId"] == "Personal" and first["listId"] == "Business"
 assert latest["start"] == first["stop"]

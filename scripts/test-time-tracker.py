@@ -18,6 +18,8 @@ API = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(API)
 WEB = "/api/time-entries"
 PHONE = WEB + "/tracker"
+HISTORY = PHONE + "/history"
+DAY = "2026-12-14"
 KEY = "test-key"
 
 
@@ -36,7 +38,7 @@ class Handler(API.Handler):
         pass
 
 
-class TrackerTests(unittest.TestCase):
+class TrackerCase(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -70,10 +72,12 @@ class TrackerTests(unittest.TestCase):
         response = http.client.HTTPResponse(SimpleNamespace(makefile=lambda mode: output))
         response.begin()
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
-        self.assertEqual(response.status, status)
+        self.assertIn(response.status, status if isinstance(status, tuple) else (status,))
         self.etag = response.getheader("ETag")
-        return json.loads(response.read()) if status != 304 else None
+        return json.loads(response.read()) if response.status != 304 else None
 
+
+class TrackerTests(TrackerCase):
     def test_auth_validation_and_corrupt_store(self):
         for body in (None, switch("initial")):
             self.request(body, key=None, status=401)
@@ -220,6 +224,192 @@ class TrackerTests(unittest.TestCase):
             self.request({"action": "stop", "revision": started["revision"]}, status=503)
         self.assertEqual(self.store.read_bytes(), before)
         self.assertEqual(self.request(), started)
+
+
+def manual(**changes):
+    return {"action": "add", "id": "manual-" + "a" * 32, "day": DAY, "taskId": "read", "listId": "home",
+            "start": DAY + "T14:00:00.000Z", "stop": DAY + "T15:00:00.000Z", **changes}
+
+
+def edit(row, **changes):
+    return {"action": "edit", "day": DAY, **{k: row[k] for k in ("id", "version", "start", "stop")}, **changes}
+
+
+class HistoryTests(TrackerCase):
+    def history(self, day=DAY):
+        result = self.request(path=HISTORY + "?day=" + day)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["day"], day)
+        return result
+
+    def save(self, command, status=200):
+        return self.request(command, path=HISTORY, status=status)
+
+    def test_history_authorization_and_strict_input(self):
+        for body, path in ((None, HISTORY + "?day=" + DAY), (manual(), HISTORY)):
+            self.request(body, path=path, key=None, status=401)
+            self.request(body, path=path, key="wrong", status=401)
+            self.request(body, path=path, headers=["X-Time-Tracking-Admin-Key: " + KEY], status=401)
+            with patch.object(API, "TIME_ENTRIES_ADMIN_KEY", ""):
+                self.request(body, path=path, status=503)
+        for query in ("", "?day=2026-02-30", "?day=2026-12-1", "?day=" + DAY + "&day=" + DAY,
+                      "?day=" + DAY + "&includeNotes=1"):
+            self.request(path=HISTORY + query, status=400)
+        self.request(manual(), path=HISTORY + "?day=" + DAY, status=400)
+        self.request(manual(), path=HISTORY, content_type="text/plain", status=415)
+        for command in (manual(action="delete"), manual(notes="replace"), manual(taskId=[]),
+                        manual(action="edit"), manual(version="unexpected"), manual(id="running"),
+                        b'{"action":"edit",' + json.dumps(manual()).encode()[1:]):
+            self.save(command, 400)
+        self.save(manual(taskId="missing"), 409)
+        self.assertFalse(self.store.exists())
+        self.store.write_bytes(b"broken")
+        self.request(path=HISTORY + "?day=" + DAY, status=503)
+        self.save(manual(), 503)
+        self.assertEqual(self.store.read_bytes(), b"broken")
+
+    def test_add_retry_and_website_readback(self):
+        before = self.request(path=WEB)
+        added = self.save(manual())
+        self.assertEqual(added, self.history())
+        self.assertIsNone(added["activeStart"])
+        row, = added["entries"]
+        self.assertEqual(set(row), {"id", "version", "listId", "listName", "taskId", "taskName", "start", "stop"})
+        self.assertNotIn("secret", json.dumps(added))
+        self.assertEqual(row["id"], manual()["id"])
+        self.assertTrue(row["version"])
+        saved = self.store.read_bytes()
+        self.assertEqual(self.save(manual()), added)  # Lost acknowledgement.
+        self.save(manual(stop=DAY + "T15:30:00.000Z"), 409)
+        self.save(manual(id="manual-" + "b" * 32), 422)
+        self.assertEqual(self.store.read_bytes(), saved)
+        web = self.request(path=WEB)
+        entry, = web["entries"]
+        self.assertEqual((entry["durationMs"], entry["notes"]), (3600000, ""))
+        self.assertNotEqual(web["trackerRevision"], before["trackerRevision"])
+        self.assertEqual(self.request(path=PHONE + "?revisionOnly=1")["revision"], web["trackerRevision"])
+        self.request(before, path=WEB, status=409)
+
+    def test_edit_preserves_metadata_and_running_timer(self):
+        prior = {"id": "other", "start": "2025-10-01T11:00:00Z", "stop": "2025-10-01T11:01:00Z",
+                 "durationMs": 60000, "taskName": "Earlier", "listId": "home", "extra": "secret"}
+        target = {**prior, "id": "original", "taskName": "Read", "taskId": "read", "notes": "secret",
+                  "start": manual()["start"], "stop": manual()["stop"], "durationMs": 3600000}
+        running = {**target, "id": "live", "start": DAY + "T16:00:00.000Z", "stop": "", "durationMs": 0}
+        untouched = {"activeEntry": running, "deletedEntryKeys": ["id:old"], "extra": "secret",
+                     "taskOverrides": {"work|||read": {"taskName": "Reports", "notes": "secret"}}}
+        self.store.write_text(json.dumps({"entries": [prior, target], **untouched}))
+        day = self.history()
+        self.assertEqual(day["activeStart"], running["start"])
+        self.assertNotIn("secret", json.dumps(day))
+        row, = day["entries"]
+        before = self.request(path=WEB)
+        request = edit(row, start=DAY + "T14:30:00.125Z")
+        with patch.object(API, "atomic_write", side_effect=OSError):
+            self.save(request, 503)
+        self.assertEqual(self.history(), day)
+        updated, = self.save(request)["entries"]
+        self.assertNotEqual(row["version"], updated["version"])
+        self.assertEqual(updated["id"], row["id"])
+        self.assertEqual(updated["taskId"], row["taskId"])
+        self.assertNotEqual(self.request(path=PHONE + "?revisionOnly=1")["revision"], before["trackerRevision"])
+        # Exact boundary with the live timer is valid. The new task is resolved from server metadata.
+        moved = self.save(edit(updated, stop=running["start"], listId="work", taskId="read"))
+        self.assertEqual(moved["entries"][0]["taskName"], "Reports")
+        saved = json.loads(self.store.read_text())
+        for key, value in untouched.items():
+            self.assertEqual(saved[key], value)
+        self.assertIn(prior, saved["entries"])
+        changed = next(e for e in saved["entries"] if e["id"] == target["id"])
+        self.assertEqual((changed["notes"], changed["extra"]), ("secret", "secret"))
+        self.assertEqual(changed["durationMs"], 5400000 - 125)
+        browser_row = next(e for e in self.request(path=WEB)["entries"] if e["id"] == row["id"])
+        self.assertEqual(browser_row["listId"], "work")
+        self.save(edit(moved["entries"][0], stop=DAY + "T16:00:00.001Z"), 422)
+        self.assertEqual(self.history(), moved)
+
+    def test_conflicting_writers_and_deletion(self):
+        row, = self.save(manual())["entries"]
+        drafts = [edit(row, stop=DAY + f"T15:{minute}:00.000Z") for minute in ("10", "20")]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            replies = list(pool.map(lambda cmd: self.save(cmd, (200, 409)), drafts))
+        winner, = [draft for draft, reply in zip(drafts, replies) if reply["ok"]]
+        current, = self.history()["entries"]
+        self.assertEqual(current["stop"], winner["stop"])
+        stale = edit(current, stop=DAY + "T15:40:00.000Z")
+        web = self.request(path=WEB)
+        web["entries"][0].update(notes="web change", updatedAt="2026-12-15T12:01:00Z")
+        self.request(web, path=WEB)
+        self.save(stale, 409)
+        self.assertEqual(self.request(path=WEB)["entries"][0]["notes"], "web change")
+        self.request({**self.request(path=WEB), "deletedEntryKeys": ["id:" + row["id"]]}, path=WEB)
+        self.save(stale, 409)
+        self.save(manual(), 409)
+        self.assertEqual(self.history()["entries"], [])
+
+    def test_stale_browser_append_cannot_reverse_phone_edit(self):
+        # A quick edit and the earlier save can share the same clock tick.
+        row, = self.save(manual())["entries"]
+        before = self.request(path=WEB)
+        changed, = self.save(edit(row, stop=DAY + "T14:55:00.000Z"))["entries"]
+        self.request({**before, "appendEntriesOnly": True}, path=WEB)
+        self.assertEqual(self.history()["entries"][0]["stop"], changed["stop"])
+
+    def test_moving_an_entry_across_days_while_a_timer_starts(self):
+        row, = self.save(manual())["entries"]
+        live = self.request(switch(self.request()["revision"], "rest"))["activeEntry"]
+        moved = edit(row, start="2026-12-15T09:00:00Z", stop="2026-12-15T10:00:00Z")
+        self.assertEqual(self.save(moved)["entries"], [])
+        updated, = self.history("2026-12-15")["entries"]
+        self.assertEqual(updated["id"], row["id"])
+        self.assertEqual(self.request()["activeEntry"], live)
+
+    def test_legacy_entries_can_be_corrected_without_expanding_an_overlap(self):
+        entry = {"id": "legacy", "taskName": "Study", "listId": "home", "start": manual()["start"],
+                 "stop": manual()["stop"], "durationMs": 3600000}
+        other = {**entry, "id": "second", "start": DAY + "T14:45:00Z", "stop": DAY + "T15:45:00Z"}
+        self.store.write_text(json.dumps({"entries": [entry, other]}))
+        _, row = self.history()["entries"]
+        self.assertEqual(row["taskName"], "Study")
+        self.save(edit(row, stop=DAY + "T15:01:00Z"), 422)
+        _, shorter = self.save(edit(row, stop=DAY + "T14:50:00Z"))["entries"]
+        self.assertEqual(shorter["stop"], DAY + "T14:50:00.000Z")
+        damaged = json.loads(self.store.read_text())
+        damaged["entries"].append(entry)
+        self.store.write_text(json.dumps(damaged))
+        unchanged = self.store.read_bytes()
+        self.save(edit(shorter, stop=DAY + "T14:45:00Z"), 409)
+        self.assertEqual(self.store.read_bytes(), unchanged)
+
+    def test_interval_validation_and_boundaries(self):
+        for bad in (manual(stop=manual()["start"]), manual(stop=DAY + "T10:00:00Z"),
+                    manual(stop="2026-12-15T12:00:01Z"), manual(start=DAY + "T14:00:00")):
+            self.save(bad, 422)
+        self.save(manual())
+        adjacent = manual(id="manual-" + "b" * 32, start=manual()["stop"], stop=DAY + "T16:00:00Z")
+        self.save({**adjacent, "start": DAY + "T14:59:59.999Z"}, 422)
+        latest, first = self.save(adjacent)["entries"]
+        self.assertEqual(latest["id"], adjacent["id"])
+        self.save(edit(first, stop=DAY + "T15:00:00.001Z"), 422)
+        self.assertEqual(len(self.history()["entries"]), 2)
+
+    def test_eastern_days_and_sleep_across_dst(self):
+        sleep = manual(day="2026-03-08", taskId="sleep", start="2026-03-08T04:45:00.000Z",
+                       stop="2026-03-08T11:00:00.000Z")
+        day = self.save(sleep)
+        self.assertEqual(self.save(sleep), day)
+        morning, = day["entries"]
+        night, = self.history("2026-03-07")["entries"]
+        self.assertEqual(night["stop"], "2026-03-08T05:00:00.000Z")
+        self.assertEqual(morning["start"], night["stop"])
+        self.assertEqual(sorted(e["durationMs"] for e in self.request(path=WEB)["entries"]),
+                         [15 * 60000, 6 * 3600000])
+        # The autumn clock change gives November 1 a 25th hour. A non-sleep
+        # entry crossing midnight must appear in both days with the same ID.
+        late = manual(id="manual-" + "c" * 32, day="2026-11-01",
+                      start="2026-11-02T04:45:00.000Z", stop="2026-11-02T05:15:00.000Z")
+        self.assertEqual(self.save(late)["entries"][0]["id"], late["id"])
+        self.assertEqual(self.history("2026-11-02")["entries"], self.history(late["day"])["entries"])
 
 
 if __name__ == "__main__":

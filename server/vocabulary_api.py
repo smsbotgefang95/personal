@@ -55,6 +55,7 @@ WORD_STATUSES = QUESTION_STATUSES | {"auto"}
 STUDY_DECK_PATH = Path(__file__).resolve().parents[1] / "ios/Citizenship/Resources/citizenship.json"
 TIME_ENTRIES_LOCK = threading.Lock()
 TIME_TRACKER_PATH = "/api/time-entries/tracker"
+TIME_HISTORY_PATH = TIME_TRACKER_PATH + "/history"
 URINE_LOG_LOCK = threading.Lock()
 WATER_LOG_LOCK = threading.Lock()
 
@@ -1061,17 +1062,18 @@ def completed_time_entry(active, stopped_at):
     return clean_time_entry(completed, require_stop=True)
 
 
+TIME_ENTRY_TASK_FIELDS = (
+    "listId", "listName", "taskId", "taskName", "department", "priority", "section",
+    "taskCategory", "taskType", "dueDate", "dueDateText", "dueTime", "startDate",
+    "startDateText", "recurring", "recurringText", "taskOrder",
+)
+
+
 def running_time_entry(source, started_at, *, from_phone=False):
-    entry = {
-        field: source.get(field, "")
-        for field in (
-            "listId", "listName", "taskId", "taskName", "department", "priority", "section",
-            "taskCategory", "taskType", "dueDate", "dueDateText", "dueTime", "startDate",
-            "startDateText", "recurring", "recurringText", "taskOrder", "notes"
-        )
-    }
+    entry = {field: source.get(field, "") for field in TIME_ENTRY_TASK_FIELDS}
     entry.update({
         "id": ("phone-" if from_phone else "voice-") + uuid.uuid4().hex,
+        "notes": source.get("notes", ""),
         "sourceType": "native",
         "start": started_at,
         "deskSessionStart": started_at,
@@ -1305,6 +1307,177 @@ def tracker_request(incoming=None):
         result = tracker_view(payload)[0]
         write_time_entries(raw)
         return 200, result
+
+
+def history_instant(value):
+    # Compare actual instants, including across the two different 1 AMs in November.
+    parts = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,6}))?(Z|[+-]\d\d:[0-5]\d)",
+                         value if isinstance(value, str) else "", re.ASCII)
+    if not parts:
+        raise ValueError("Expected a timestamp with a time zone")
+    base, fraction, offset = parts.groups()
+    # Python 3.9's ISO parser requires exactly three or six fractional digits.
+    ms = ((fraction or "") + "000")[:3]
+    return datetime.fromisoformat(base + "." + ms + offset.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def history_iso(stamp):
+    return stamp.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def history_intervals(raw, deleted):
+    # Iterate the original rows, not the sanitized/deduplicated browser payload.
+    # A legacy row can lack a task ID or a cached duration.
+    for entry in raw["entries"]:
+        if not isinstance(entry, dict) or f"id:{entry.get('id')}" in deleted:
+            continue
+        try:
+            start, stop = history_instant(entry.get("start")), history_instant(entry.get("stop"))
+        except (ValueError, OverflowError):
+            continue
+        if stop > start:
+            yield entry, start, stop
+
+
+def history_row(entry, payload, list_names):
+    normalized = {**entry, **(clean_time_entry(entry) or {})}
+    task = tracker_task(normalized, payload, list_names) or normalized
+    fields = {name: clean_time_text(task.get(name)) for name in ("taskId", "taskName", "listId", "listName")}
+    fields["listName"] = fields["listName"] or fields["listId"]
+    # Include fields the phone doesn't see, plus the resolved activity after
+    # web overrides and merges. An unrelated timer switch doesn't invalidate an edit.
+    version = hashlib.sha256(json.dumps([normalized, fields], sort_keys=True).encode()).hexdigest()
+    return {"id": entry["id"], "version": version, **fields}
+
+
+def history_error(status, code, message):
+    return status, {"ok": False, "error": code, "message": message}
+
+
+def save_history_interval(raw, payload, deleted, list_names, incoming):
+    now = utc_iso_now()
+    try:
+        start, stop = history_instant(incoming["start"]), history_instant(incoming["stop"])
+    except (ValueError, OverflowError):
+        return history_error(422, "invalid_interval", "Enter valid start and end times.")
+    if stop <= start or stop > history_instant(now):
+        return history_error(422, "invalid_interval", "End after the start time and no later than now.")
+
+    adding = incoming["action"] == "add"
+    entry_id = incoming["id"]
+    conflict = history_error(409, "history_conflict", "This entry changed or was removed. Refresh history and check it.")
+    matches = [row for row in raw["entries"] if isinstance(row, dict) and row.get("id") == entry_id]
+    active = payload["activeEntry"]
+    if len(matches) > 1 or f"id:{entry_id}" in deleted or (active and active["id"] == entry_id):
+        return conflict
+    original = matches[0] if matches else None
+    original_task = None
+    if not adding:
+        if not original:
+            return conflict
+        displayed = history_row(original, payload, list_names)
+        if incoming["version"] != displayed["version"]:
+            return conflict
+        original_task = (displayed["listId"], displayed["taskId"])
+
+    task = None
+    requested_task = (incoming.get("listId"), incoming.get("taskId"))
+    if "taskId" in incoming and requested_task != original_task:
+        task = tracker_view(payload)[1].get(requested_task)
+        if not task:
+            return history_error(409, "unknown_task", "That activity changed. Refresh and choose another activity.")
+    start_text, stop_text = history_iso(start), history_iso(stop)
+    if adding:
+        manual = running_time_entry(task, start_text, from_phone=True)
+        manual["id"] = entry_id
+        # Mirror manual Sleep on the website. Stable IDs let us recognize a
+        # retry of both halves after a lost response without writing either again.
+        additions = tracker_completed_entries(manual, stop_text)
+        if len(additions) == 2:
+            additions[0]["id"] = entry_id + "-morning"
+            additions[0]["deskSessionStart"] = additions[0]["start"]
+        for row in additions:
+            row["updatedAt"] = now
+            duration = history_instant(row["stop"]) - history_instant(row["start"])
+            row["durationMs"] = duration // timedelta(milliseconds=1)
+        ids = (entry_id, entry_id + "-morning")
+        saved = [row for row in raw["entries"] if isinstance(row, dict) and row.get("id") in ids]
+        if any(f"id:{key}" in deleted for key in ids) or (active and active["id"] in ids):
+            return conflict
+        if saved:
+            def identity(row):
+                return tuple(row.get(key) for key in ("id", "listId", "taskId", "start", "stop"))
+            if len(saved) == len(additions) and all(identity(row) in map(identity, saved) for row in additions):
+                return None
+            return conflict
+
+    old_start = history_instant(original["start"]) if original else None
+    old_stop = history_instant(original["stop"]) if original else None
+
+    def new_overlap(other_start, other_stop):
+        overlap = min(stop, other_stop) - max(start, other_start)
+        if overlap <= timedelta(0):
+            return False
+        return not original or overlap > min(old_stop, other_stop) - max(old_start, other_start)
+
+    if active and new_overlap(history_instant(active["start"]), max(stop, old_stop or stop)):
+        return history_error(422, "overlap", "This time overlaps the running timer. Adjust the end time.")
+    for row, left, right in history_intervals(raw, deleted):
+        if row is not original and new_overlap(left, right):
+            return history_error(422, "overlap", "This time overlaps a saved entry. Check the start and end times.")
+
+    if adding:
+        raw["entries"] = additions + raw["entries"]
+    else:
+        # Only the selected row changes. In particular keep notes, the
+        # original ID and any extra metadata not understood by this client.
+        if task:
+            selected = running_time_entry(task, start_text, from_phone=True)
+            for field in TIME_ENTRY_TASK_FIELDS:
+                original[field] = selected[field]
+        # Web append retries merge by updatedAt, even when a timer changed.
+        # Ensure an edit made in the same millisecond wins that comparison.
+        previous = iso_timestamp_ms(original.get("updatedAt"))
+        if previous >= iso_timestamp_ms(now):
+            now = history_iso(datetime.fromtimestamp((previous + 1) / 1000, timezone.utc))
+        original.update(start=start_text, stop=stop_text, durationMs=(stop - start) // timedelta(milliseconds=1),
+                        updatedAt=now)
+    # Prompt web revision polling to reload and reject any stale full save.
+    rotate_tracker_revision(payload, from_phone=True)
+    raw.update(updatedAt=now, trackerRevision=payload["trackerRevision"])
+    write_time_entries(raw)
+    return None
+
+
+def history_request(day, incoming=None):
+    try:
+        midnight = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=PERSONAL_TIME_ZONE)
+        if midnight.date().isoformat() != day:
+            raise ValueError
+        lower = midnight.astimezone(timezone.utc)
+        upper = (midnight + timedelta(days=1)).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return history_error(400, "invalid_day", "Select a valid date.")
+    with TIME_ENTRIES_LOCK:
+        raw, payload = read_tracker_store()
+        deleted = set(payload["deletedEntryKeys"])
+        list_names = {item["listId"]: item.get("listName") for item in load_time_task_catalog()}
+        if incoming is not None:
+            error = save_history_interval(raw, payload, deleted, list_names, incoming)
+            if error:
+                return error
+        entries = {}
+        for row, start, stop in history_intervals(raw, deleted):
+            key = row.get("id")
+            if not isinstance(key, str) or not key or key in entries or start >= upper or stop <= lower:
+                continue
+            entries[key] = {**history_row(row, payload, list_names), "start": history_iso(start), "stop": history_iso(stop)}
+        active = payload["activeEntry"]
+        return 200, {
+            "ok": True, "day": day,
+            "activeStart": history_iso(history_instant(active["start"])) if active else None,
+            "entries": sorted(entries.values(), key=lambda e: (e["start"], e["id"]), reverse=True),
+        }
 
 
 def clean_question_index(value):
@@ -2277,16 +2450,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def time_tracker_request(self):
         revision_only = self.command == "GET" and self.path == TIME_TRACKER_PATH + "?revisionOnly=1"
+        history = self.path.split("?", 1)[0] == TIME_HISTORY_PATH
 
         def error(status, reason):
-            self.send_json(status, {"ok": False, "error": reason}, cors=revision_only)
+            body = {"ok": False, "error": reason}
+            if history:
+                body["message"] = {
+                    401: "Check your Time Analysis key and reconnect.",
+                    503: "History is unavailable. Refresh and try again."
+                }.get(status, "Check the history request and try again.")
+            self.send_json(status, body, cors=revision_only)
 
         if not TIME_ENTRIES_ADMIN_KEY:
             return error(503, "sync_unavailable")
         keys = self.headers.get_all("X-Time-Tracking-Admin-Key", [])
         if len(keys) != 1 or not hmac.compare_digest(keys[0].encode(), TIME_ENTRIES_ADMIN_KEY.encode()):
             return error(401, "admin_key_required")
-        if not revision_only and self.path != TIME_TRACKER_PATH:
+        if history and self.command == "GET":
+            prefix = TIME_HISTORY_PATH + "?day="
+            if not self.path.startswith(prefix):
+                return error(400, "invalid_query")
+            day = self.path[len(prefix):]
+        elif not revision_only and self.path not in (TIME_TRACKER_PATH, TIME_HISTORY_PATH):
             return error(400, "invalid_query")
         incoming = None
         if self.command == "POST":
@@ -2303,22 +2488,37 @@ class Handler(BaseHTTPRequestHandler):
                 if len(raw) != length:
                     raise ValueError
                 incoming = parse_unique_json(raw)
-                if not isinstance(incoming, dict) or incoming.get("action") not in ("stop", "switch"):
+                if not isinstance(incoming, dict) or not all(isinstance(v, str) and v.strip() for v in incoming.values()):
                     raise ValueError
-                fields = {"action", "revision"}
-                if incoming["action"] == "switch":
-                    fields.update(("listId", "taskId"))
-                if set(incoming) != fields or not all(isinstance(v, str) and v.strip() for v in incoming.values()):
+                action = incoming.get("action")
+                if history:
+                    if action not in ("add", "edit"):
+                        raise ValueError
+                    day = incoming.get("day", "")
+                    fields = {"action", "id", "day", "start", "stop"}
+                    if action == "edit":
+                        fields.add("version")
+                    elif not re.fullmatch(r"manual-[0-9a-f]{32}", incoming.get("id", "")):
+                        raise ValueError
+                    if action == "add" or "listId" in incoming or "taskId" in incoming:
+                        fields.update(("listId", "taskId"))
+                else:
+                    if action not in ("stop", "switch"):
+                        raise ValueError
+                    fields = {"action", "revision"}
+                    if action == "switch":
+                        fields.update(("listId", "taskId"))
+                if set(incoming) != fields:
                     raise ValueError
             except (ValueError, RecursionError):
                 return error(400, "invalid_command")
         try:
-            status, result = tracker_request(incoming)
+            status, result = history_request(day, incoming) if history else tracker_request(incoming)
         except (OSError, ValueError, OverflowError, RecursionError):
             return error(503, "sync_unavailable")
         if revision_only:
             return self.send_json(200, {"ok": True, "revision": result["revision"]})
-        self.send_json(status, result, cors=False, conditional=self.command == "GET")
+        self.send_json(status, result, cors=False, conditional=self.command == "GET" and status == 200)
 
     def travel_request(self):
         def reply(status, payload):
@@ -2493,7 +2693,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
-        if path == TIME_TRACKER_PATH:
+        if path in (TIME_TRACKER_PATH, TIME_HISTORY_PATH):
             return self.time_tracker_request()
         if path == WORD_PROGRESS_PATH:
             return self.word_progress_request()
@@ -2669,7 +2869,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        if path == TIME_TRACKER_PATH:
+        if path in (TIME_TRACKER_PATH, TIME_HISTORY_PATH):
             return self.time_tracker_request()
         if path == WORD_PROGRESS_PATH:
             return self.word_progress_request()

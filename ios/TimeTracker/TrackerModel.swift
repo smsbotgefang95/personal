@@ -29,7 +29,7 @@ struct RunningTimer: Decodable {
         task = try TrackerTask(from: decoder)
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let text = try values.decode(String.self, forKey: .start)
-        guard let date = (try? Date(text, strategy: .iso8601.time(includingFractionalSeconds: true)))
+        guard let date = (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
                 ?? (try? Date(text, strategy: .iso8601)) else {
             throw TrackerError.invalidResponse
         }

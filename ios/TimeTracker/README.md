@@ -1,6 +1,6 @@
 # Time Tracker for iPhone
 
-Time Tracker 1.1 for iOS 17 and later shares one online timer with Time Analysis. You can use the app, a Home Screen widget, or a Live Activity on the Lock Screen and Dynamic Island. Detailed history, task management and reporting stay on the website.
+Time Tracker 1.2 for iOS 17 and later shares a timer and completed time entries with Time Analysis. Use **Track** for the live timer and **History** to review and correct earlier entries. Task management and reporting stay on the website.
 
 ## Try the app
 
@@ -11,6 +11,14 @@ Time Tracker 1.1 for iOS 17 and later shares one online timer with Time Analysis
 5. Pull down to refresh. Both screens check for timer changes about every 15 seconds while active. The website pauses checks while you edit. If a change is unconfirmed, refresh and review the current activity before retrying. A timer keeps running on the server when the app closes.
 
 Use **Settings → Disconnect** to remove the key, local favorites and widget data and end the Live Activity. Disconnecting leaves a running timer on the server. Real changes require internet. The app never queues an offline command.
+
+## Review a day
+
+- Open **History** and use the arrows, date picker or **Today**. Pull down to refresh after a website edit. The total counts completed time within the selected Eastern day. A running timer is excluded. An entry crossing midnight appears on both days, with its original times available for editing.
+- Tap a row to correct its start or end time, or choose another activity. Changing the activity only reassigns this entry. It leaves the activity catalog and historical notes intact. Unchanged endpoints retain their original seconds and milliseconds. When you pick a time less than a minute from a neighboring boundary, tap **Use previous end** or **Use next start** to match it exactly.
+- Tap **+** to record a missed activity. The form suggests a recent gap. Choose an activity from favorites, recents or search, adjust the times and tap **Save**. Adding an overnight Sleep interval follows the website’s midnight split.
+- Saves require a connection. The server checks for overlap with saved entries and the running timer. If another device changed the same entry, refresh and review its current times before making a new edit. If a save cannot be confirmed, check the day before retrying.
+- To practice without affecting records, use sample activities on the connection screen. On a simulator, a Debug build launched with `--demo --history` opens directly to the sample day.
 
 ## Quick controls
 
@@ -30,10 +38,12 @@ The widget reads an atomic App Group file containing only the display state, up 
 
 POST accepts a switch with list and task IDs or a stop, plus the last observed revision. The server checks and writes under the same lock as web and voice changes. A conflict returns the current snapshot with HTTP 409. The app shows that state and leaves the decision to retry with you. Overnight sleep uses the Eastern time midnight boundary. The website continues to handle automatic task completion and recurrence when it syncs.
 
-The deployment script installs the exact nginx route. The service requires a configured Time Analysis key. The static development server alone cannot serve the API.
+History uses a separate authenticated route. GET `/api/time-entries/tracker/history?day=YYYY-MM-DD` returns one Eastern day of intervals, a version per entry and the current timer’s start. POST `/api/time-entries/tracker/history` accepts one edit with that entry’s version or one addition with a stable manual ID. The site and iPhone use the same write lock. A successful change updates the revision so open browser tabs can refresh. No history is copied to the widget.
+
+The deployment script installs both nginx routes. The service requires a configured Time Analysis key. The static development server alone cannot serve the API. Deploy the API before updating a physical iPhone.
 
 ## Verification
 
-Run `ios/tools/check-time-tracker.sh` from the repository root with Xcode, Python 3 and Node installed. Use `--models-only` to skip the simulator build. The Swift client connects to a temporary loopback HTTP server with test credentials, a two-task catalog and a temporary history. Its checks include duplicate names, widget ordering, cold starts, simultaneous taps, old Stop actions, conflicts, stale reads, disconnected state and a lost stop response.
+Run `ios/tools/check-time-tracker.sh` from the repository root with Xcode, Python 3 and Node installed. Use `--models-only` to skip the simulator build. The Swift client connects to a temporary loopback HTTP server with test credentials, a two-task catalog and a temporary history. Checks cover duplicate names, widget controls, conflicts, lost replies, stale reads, interval moves, reassignment, history retention, overlaps, and daylight saving transitions.
 
 For an interactive check, use sample activities. Add the widget, start a timer from it, expand the Live Activity and switch tasks. Verify that one timer remains. Stop it, confirm the widget returns to idle, then exit demo and confirm that the widget clears.
