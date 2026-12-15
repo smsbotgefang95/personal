@@ -177,7 +177,7 @@ struct TripHeader: View {
                     Picker("Travel day", selection: $index) {
                         ForEach(trip.days.indices, id: \.self) { i in
                             let day = trip.days[i]
-                            Text("\(day.dateLabel) · \(day.city)").tag(i)
+                            Text("\(day.dateLabel) · \(day.city.itineraryLabel)").tag(i)
                         }
                     }
                 } label: {
@@ -223,7 +223,7 @@ struct TripHeader: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Day \(i + 1), \(day.dateLabel), \(day.city)")
+                            .accessibilityLabel("Day \(i + 1), \(day.dateLabel), \(day.city.itineraryLabel)")
                             .accessibilityAddTraits(i == index ? .isSelected : [])
                             .id(i)
                         }

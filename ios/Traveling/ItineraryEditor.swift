@@ -45,9 +45,9 @@ private struct DayForm: View {
     var body: some View {
         Form {
             Section {
-                Text(day.city).font(.headline)
-                TextField("Subheading · 小标题", text: $day.subheading.text, axis: .vertical)
-                TextField("Shared day note · 当天备注", text: $day.note.text, axis: .vertical)
+                Text(day.city.itineraryLabel).font(.headline)
+                TextField("Subheading", text: $day.subheading.text, axis: .vertical)
+                TextField("Shared day note", text: $day.note.text, axis: .vertical)
                     .lineLimit(2...8)
             } footer: {
                 Text("Anyone with access to the plan can see these changes. For a private note, use the lock button in the itinerary.")
@@ -61,7 +61,6 @@ private struct DayForm: View {
                                 Text(visit.displayTime).font(.caption.weight(.semibold))
                                     .monospacedDigit().foregroundStyle(TripStyle.timeText)
                                 Text(verbatim: visit.en).foregroundStyle(.primary)
-                                Text(verbatim: visit.zh).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if !mode.isEditing {
@@ -148,8 +147,7 @@ struct VisitForm: View {
             Form {
                 if visit.isAdded {
                     Section("Place") {
-                        TextField("Name in English", text: $visit.en)
-                        TextField("Chinese name · 中文名称", text: $visit.zh)
+                        TextField("Place name", text: $visit.en)
                         Picker("Type", selection: $visit.kind) {
                             Text("Sight").tag("sight")
                             Text("Restaurant").tag("restaurant")
@@ -167,7 +165,6 @@ struct VisitForm: View {
                 } else {
                     Section {
                         Text(verbatim: visit.en).font(.headline)
-                        Text(verbatim: visit.zh).foregroundStyle(.secondary)
                         if let entry = visit.entry { LabeledContent("Entry target", value: entry) }
                     }
                 }
@@ -181,7 +178,7 @@ struct VisitForm: View {
                 }
                 if visit.sightName != nil {
                     Section {
-                        TextField("Shared place note · 地点备注", text: $visit.placeNote.text, axis: .vertical)
+                        TextField("Shared place note", text: $visit.placeNote.text, axis: .vertical)
                             .lineLimit(3...8)
                     } footer: {
                         Text("This note appears on every visit to this sight.")

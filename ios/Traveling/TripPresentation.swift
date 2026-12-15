@@ -1,5 +1,13 @@
 import Foundation
 
+// Older synced trips include translations separated by middle dots.
+extension String {
+    var itineraryLabel: String {
+        components(separatedBy: " · ").filter { $0.range(of: #"\p{Han}"#, options: .regularExpression) == nil }
+            .joined(separator: " · ")
+    }
+}
+
 // The website uses civil dates and the local clock at each stop. Neither
 // should move when the phone crosses a time zone.
 extension TripCalendar {
@@ -76,12 +84,12 @@ extension Stay {
     func event(on date: String) -> StayEvent? {
         guard checkIn <= date, date <= checkOut else { return nil }
         if date == checkOut {
-            return StayEvent(title: "Check-out", detail: checkoutNotes?[date] ?? "")
+            return StayEvent(title: "Check-out", detail: checkoutNotes?[date]?.itineraryLabel ?? "")
         }
         let night = TripCalendar.nights(checkIn, date) + 1
         let total = TripCalendar.nights(checkIn, checkOut)
-        return StayEvent(title: date == checkIn ? "Check-in" : notes?[date] ?? "Stay",
-                         detail: "Night \(night) of \(total) · 第 \(night) 晚")
+        return StayEvent(title: date == checkIn ? "Check-in" : notes?[date]?.itineraryLabel ?? "Stay",
+                         detail: "Night \(night) of \(total)")
     }
 }
 

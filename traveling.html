@@ -191,7 +191,7 @@
   .private-note-button svg { vertical-align:-3px; margin-right:6px; }
   .private-note-button[data-state="pending"] { background:#fff1d4; color:#854410; }
   .private-note-button[data-state="saved"] { background:#dcf5eb; color:#096649; }
-  .add-place-form { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(120px,.62fr) auto; gap:9px; margin-top:13px; padding:12px; border:1px solid #e3e6ec; border-radius:14px; background:#f4f5f7; }
+  .add-place-form { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px,.62fr) auto; gap:9px; margin-top:13px; padding:12px; border:1px solid #e3e6ec; border-radius:14px; background:#f4f5f7; }
   .add-place-form input { min-width:0; width:100%; min-height:44px; padding:0 12px; border:1px solid #d8dee8; border-radius:9px; outline:0; background:#fff; color:var(--trip-ink); font-size:.8rem; transition:border-color .15s,box-shadow .15s; }
   .add-place-form input::placeholder { color:#737b85; opacity:1; }
   .add-place-form input:focus-visible,.add-place-form select:focus-visible { border-color:#5279e7; box-shadow:0 0 0 3px #5279e733; }
@@ -201,7 +201,7 @@
   .add-place-form button:active { transform:translateY(1px); }
   .add-place-form button:focus-visible { outline:3px solid #5279e780; outline-offset:2px; }
   .day-note-preview { width:100%; margin-top:12px; padding:12px 14px; text-align:left; border:0; border-left:3px solid var(--day-color); border-radius:6px; color:var(--trip-ink); background:#f4f7fb; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }
-  .day-note-preview::before { display:block; content:"Shared day note · 共享备注"; color:var(--trip-muted,#54647a); font-size:.82rem; font-weight:700; margin-bottom:4px; }
+  .day-note-preview::before { display:block; content:"Shared day note"; color:var(--trip-muted,#54647a); font-size:.82rem; font-weight:700; margin-bottom:4px; }
   .day-note { display:grid; gap:8px; margin-top:12px; }
   .day-note textarea { min-height:72px; resize:vertical; border:1px solid var(--trip-line); border-radius:10px; padding:10px; }
   .day-note button { justify-self:end; border:0; border-radius:8px; padding:7px 12px; background:var(--trip-blue); color:#fff; }
@@ -471,12 +471,12 @@
   <section class="map-column" aria-label="Italy route map">
     <div class="map-topbar">
       <select id="mapArea" aria-label="Map area">
-        <option value="rome">Rome · 罗马</option>
-        <option value="venice">Venice · 威尼斯</option>
-        <option value="florence">Florence · 佛罗伦萨</option>
-        <option value="tuscany">Tuscany · 托斯卡纳</option>
-        <option value="pompeii">Pompeii · 庞贝古城</option>
-        <option value="italy">All Italy · 意大利全境</option>
+        <option value="rome">Rome</option>
+        <option value="venice">Venice</option>
+        <option value="florence">Florence</option>
+        <option value="tuscany">Tuscany</option>
+        <option value="pompeii">Pompeii</option>
+        <option value="italy">All Italy</option>
       </select>
       <label class="map-toggle"><input type="checkbox" id="transportToggle" checked>Other transport pins</label>
       <div id="mapStays" class="map-stays" role="group" aria-label="Day’s lodging"></div>
@@ -578,8 +578,7 @@
 <dialog id="editPlaceDialog" aria-labelledby="editPlaceTitle">
   <form id="editPlaceForm">
     <h2 id="editPlaceTitle">Edit place</h2>
-    <label>English name<input name="english" required></label>
-    <label>Chinese name<input name="chinese" required></label>
+    <label>Place name<input name="english" required></label>
     <label>Place type<select name="kind"><option value="sight">Sight</option></select></label>
     <div class="pair">
       <label>Latitude<input name="lat" type="number" step="any" min="-90" max="90"></label>
@@ -619,8 +618,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="assets/traveling-places.js?v=20261209-map-controls"></script>
-<script src="assets/traveling-times.js?v=20261215-next-stop"></script>
-<script src="assets/traveling-routes.js?v=20261215-single-translation"></script>
+<script src="assets/traveling-times.js?v=20261215-english"></script>
+<script src="assets/traveling-routes.js?v=20261215-english"></script>
 <script>
 const placeTypes = new Map([
   ["restaurant", {label:"Restaurant", color:"#ff573c", ink:"#fff"}],
@@ -1362,7 +1361,7 @@ function renderDays() {
         tickets.href = sight.ticket;
         tickets.target = "_blank";
         tickets.rel = "noopener noreferrer";
-        tickets.textContent = sight.ticketLabel || "Official tickets";
+        tickets.textContent = summaryLabel(sight.ticketLabel || "") || "Official tickets";
         tickets.setAttribute("aria-label", tickets.textContent + " — " + placeName);
         links.append(tickets);
       }
@@ -1373,20 +1372,19 @@ function renderDays() {
     });
     content.append(list);
     const form=document.createElement("form");form.className="add-place-form";form.setAttribute("aria-label",`Add a place to ${day.nav}`);
-    const enInput=document.createElement("input");enInput.placeholder="Add a place · English";enInput.setAttribute("aria-label","Place name in English");enInput.required=true;
-    const zhInput=document.createElement("input");zhInput.placeholder="Chinese place name";zhInput.setAttribute("aria-label","Place name in Chinese");zhInput.required=true;
+    const enInput=document.createElement("input");enInput.placeholder="Add a place";enInput.setAttribute("aria-label","Place name");enInput.required=true;
     const add=document.createElement("button");add.type="submit";add.textContent="Add";
     const typeSelect = document.createElement("select");
     typeSelect.setAttribute("aria-label", "Place type");
     typeSelect.add(new Option("Sight", "sight"));
     for (const [id, type] of placeTypes) typeSelect.add(new Option(type.label, id));
-    form.append(enInput, zhInput, typeSelect, add);
+    form.append(enInput, typeSelect, add);
     form.addEventListener("submit", event => {
       event.preventDefault();
-      if (!enInput.value.trim() || !zhInput.value.trim()) return showToast("Enter both place names.");
+      if (!enInput.value.trim()) return showToast("Enter a place name.");
       saved[day.id] ||= {};
       saved[day.id].places ||= [];
-      saved[day.id].places.push({id:"place-" + Date.now() + "-" + Math.random().toString(36).slice(2), useVisitID:true, en:enInput.value.trim(), zh:zhInput.value.trim(), placeType:typeSelect.value});
+      saved[day.id].places.push({id:"place-" + Date.now() + "-" + Math.random().toString(36).slice(2), useVisitID:true, en:enInput.value.trim(), zh:enInput.value.trim(), placeType:typeSelect.value});
       saveState();
       renderDays();
       document.getElementById(day.id).open = true;
@@ -1395,9 +1393,9 @@ function renderDays() {
     });
     content.append(form);
     const footer=document.createElement("div");footer.className="day-footer-actions";
-    const noteButton=document.createElement("button");noteButton.className="round-action";noteButton.type="button";noteButton.textContent="▱";noteButton.setAttribute("aria-label","Shared day note / 共享备注");
+    const noteButton=document.createElement("button");noteButton.className="round-action";noteButton.type="button";noteButton.textContent="▱";noteButton.setAttribute("aria-label","Shared day note");
     noteButton.title = "Shared day note";
-    const checklistButton=document.createElement("button");checklistButton.className="round-action";checklistButton.type="button";checklistButton.textContent="☷";checklistButton.setAttribute("aria-label","Day checklist / 当日清单");
+    const checklistButton=document.createElement("button");checklistButton.className="round-action";checklistButton.type="button";checklistButton.textContent="☷";checklistButton.setAttribute("aria-label","Day checklist");
     const privateButton = document.createElement("button");
     privateButton.type = "button";
     privateButton.className = "private-note-button";
@@ -1413,11 +1411,11 @@ function renderDays() {
     note.className = "day-note";
     note.hidden = true;
     const textarea = document.createElement("textarea");
-    textarea.placeholder = "Visible to everyone with the trip · 共享备注";
+    textarea.placeholder = "Visible to everyone with the trip";
     textarea.value = saved[day.id]?.note || "";
     const saveNote = document.createElement("button");
     saveNote.type = "button";
-    saveNote.textContent = "Save shared note · 保存共享备注";
+    saveNote.textContent = "Save shared note";
     function showNote(editing) {
       note.hidden = !editing;
       preview.textContent = saved[day.id]?.note || "";
@@ -1430,14 +1428,14 @@ function renderDays() {
       saved[day.id].note = textarea.value;
       saveState();
       showNote(false);
-      showToast("Note saved. · 备注已保存。");
+      showToast("Note saved.");
     });
     note.append(textarea, saveNote);
     content.append(preview, note);
     noteButton.addEventListener("click", () => showNote(note.hidden));
     preview.addEventListener("click", () => showNote(true));
     showNote(false);
-    checklistButton.addEventListener("click",()=>showToast("Checklist: tickets · hotel address · transit · 门票 · 酒店地址 · 交通"));
+    checklistButton.addEventListener("click",()=>showToast("Checklist: tickets · hotel address · transit"));
     details.append(content);dayList.append(details);
   }
   syncActiveDay();
@@ -1460,9 +1458,9 @@ function syncActiveDay() {
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved.")}});
 </script>
-<script src="assets/traveling-map.js?v=20261215-meals" defer></script>
+<script src="assets/traveling-map.js?v=20261215-english" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
-<script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
+<script src="assets/traveling-import.js?v=20261215-english" defer></script>
 <script src="assets/traveling-planner.js?v=20261215-meals" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>
 <script src="assets/traveling-sync.js?v=20261214-private" defer></script>

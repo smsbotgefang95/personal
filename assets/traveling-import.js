@@ -177,7 +177,7 @@ function editAddedPlace(day, stopKey) {
   const dialog = document.getElementById("editPlaceDialog");
   const form = document.getElementById("editPlaceForm");
   const status = document.getElementById("placeEditStatus");
-  const {english, chinese, kind, lat, lon} = form.elements;
+  const {english, kind, lat, lon} = form.elements;
   const trip = buildTravelSnapshot();
   const visits = trip.days.find(d => d.date === day.isoDate).visits;
   const index = visits.findIndex(visit => visit.id === day.id + ":" + stopKey);
@@ -187,7 +187,6 @@ function editAddedPlace(day, stopKey) {
     for (const [id, type] of placeTypes) kind.add(new Option(type.label, id));
   }
   english.value = visit.en;
-  chinese.value = visit.zh;
   kind.value = visit.kind;
   lat.value = visit.coordinate?.latitude ?? "";
   lon.value = visit.coordinate?.longitude ?? "";
@@ -198,16 +197,17 @@ function editAddedPlace(day, stopKey) {
   };
   form.onsubmit = event => {
     event.preventDefault();
-    if (!english.value.trim() || !chinese.value.trim()) {
-      status.textContent = "Enter both place names.";
+    if (!english.value.trim()) {
+      status.textContent = "Enter a place name.";
       return;
     }
     if (Boolean(lat.value) !== Boolean(lon.value)) {
       status.textContent = "Enter both coordinates or leave both blank.";
       return;
     }
+    // Version 1 sync requires both fields, even for single-name places.
+    if (visit.en !== english.value.trim()) visit.zh = english.value.trim();
     visit.en = english.value.trim();
-    visit.zh = chinese.value.trim();
     visit.kind = kind.value;
     visit.coordinate = lat.value ? {latitude:Number(lat.value), longitude:Number(lon.value)} : undefined;
     commit(false);

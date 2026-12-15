@@ -44,11 +44,11 @@ enum TravelEditingTests {
         }
         added.coordinate = try Coordinate.parse(latitude: " 41.89 ", longitude: "-12.49")
         added.en = " Lunch "
-        added.zh = "午餐"
         added.kind = "restaurant"
         added.arrive = "12:15 PM"
         try rome.updateVisit(added)
         precondition(rome.visits.last?.coordinate == Coordinate(latitude: 41.89, longitude: -12.49))
+        precondition(rome.visits.last?.zh == "Lunch")
         precondition(rome.visits.last?.en == "Lunch" && rome.visits.last?.arrive == "12:15")
         added.coordinate = try Coordinate.parse(latitude: "", longitude: "")
         added.en = "Late lunch"

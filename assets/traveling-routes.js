@@ -270,13 +270,13 @@ class TravelConnection extends HTMLElement {
     const heading = document.createElement("div");
     heading.className = "leg-heading";
     let routeDetail;
-    if (choices.size === 1) heading.append(mode.label);
+    if (choices.size === 1) heading.append(summaryLabel(mode.label));
     else {
       const select = document.createElement("select");
       select.setAttribute("aria-label", "Transport from " + placeName(from) + " to " + placeName(to));
       for (const [id, option] of choices) {
         // Let station names wrap outside the single-line transport picker.
-        const [label, ...details] = option.label.split(" · ");
+        const [label, ...details] = summaryLabel(option.label).split(" · ");
         select.add(new Option(option.icon === "transfer" ? "Transfer" : label, id));
         if (id === this.modeId) routeDetail = details.join(" · ");
       }

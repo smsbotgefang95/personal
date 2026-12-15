@@ -222,7 +222,7 @@ function openTimeEditor(day, stop, opener) {
   const time = plannedTime(stop);
   editingVisit = {day, stop, opener, initial:time};
   document.getElementById("visitTimePlace").textContent =
-    [day.nav, stop.labelEn || stop.en, stop.labelZh || stop.zh].join(" · ");
+    [day.nav, stop.labelEn || stop.en].join(" · ");
   for (const field of timeFields) visitTimeForm.elements[field].value = displayClock(time[field]);
   document.getElementById("restoreVisitTime").hidden = !Object.keys(visitTimes.get(stop).overrides).length;
   visitTimeError.hidden = true;

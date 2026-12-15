@@ -15,7 +15,7 @@ struct ItineraryView: View {
 
     private var heading: String {
         if let heading = day.subheading, !heading.isEmpty { return heading }
-        return [day.city, day.area].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [day.city.itineraryLabel, day.area.itineraryLabel].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -72,7 +72,7 @@ struct ItineraryView: View {
                     .background(TripStyle.mapTint, in: RoundedRectangle(cornerRadius: 10))
                     .padding(.bottom, 12)
             }
-            Text("Local time 当地时间 · ≈ Estimated 预估 · TBD 待定")
+            Text("Local time · ≈ Estimated · TBD To be determined")
                 .font(.caption).foregroundStyle(TripStyle.muted).padding(.bottom, 12)
             ForEach(Array(day.visits.enumerated()), id: \.element.id) { index, visit in
                 TimelineStop(visit: visit, next: index + 1 < day.visits.count ? day.visits[index + 1] : nil,
@@ -92,7 +92,7 @@ struct ItineraryView: View {
                 Label("Shared day note", systemImage: "person.2").font(.headline)
                 Text(verbatim: note).textSelection(.enabled).padding(.vertical, 8)
             }
-            Text(day.tip).font(.subheadline).foregroundStyle(TripStyle.muted)
+            Text(day.tip.itineraryLabel).font(.subheadline).foregroundStyle(TripStyle.muted)
             privateNote.padding(.top, 6)
         }
         .buttonStyle(.plain)
@@ -156,10 +156,8 @@ private struct TimelineStop: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(verbatim: name).font(.subheadline.bold())
                                 .foregroundStyle(visit.transfer ? TripStyle.muted : TripStyle.ink)
-                            Text(verbatim: visit.entry == nil ? visit.zh : visit.labelZh ?? visit.zh)
-                                .font(.footnote).foregroundStyle(TripStyle.muted)
                             if let entry = visit.entry {
-                                Text("Entry target · 入场目标 \(entry)")
+                                Text("Entry target \(entry)")
                                     .font(.caption).foregroundStyle(TripStyle.muted)
                             }
                         }
@@ -179,7 +177,7 @@ private struct TimelineStop: View {
 
                 if let url = visit.ticketURL {
                     Link(destination: url) {
-                        Text(visit.ticketLabel ?? "Official tickets")
+                        Text(visit.ticketLabel?.itineraryLabel ?? "Official tickets")
                             .font(.subheadline.bold()).underline().foregroundStyle(TripStyle.navy)
                             .frame(minHeight: 44)
                     }
@@ -190,7 +188,7 @@ private struct TimelineStop: View {
                 }
                 if let next {
                     if let mode = next.inboundMode {
-                        TravelLeg(mode: mode, duration: next.duration,
+                        TravelLeg(mode: mode.itineraryLabel, duration: next.duration,
                                   available: TripCalendar.interval(visit.depart, next.arrive))
                             .padding(.top, 10)
                     }
@@ -314,8 +312,7 @@ struct VisitDetail: View {
                     .padding(.vertical, 5)
                 }
                 Text(visit.en).font(.title2.bold())
-                Text(visit.zh).foregroundStyle(.secondary)
-                if let note = visit.visitNote { Text(note) }
+                if let note = visit.visitNote { Text(note.itineraryLabel) }
             }
             if let note = visit.placeNote, !note.isEmpty {
                 Section("Shared place note") { Text(verbatim: note).textSelection(.enabled) }
@@ -324,7 +321,7 @@ struct VisitDetail: View {
                 if let arrival = visit.arrive { LabeledContent("Arrive", value: TripCalendar.clockLabel(arrival)) }
                 if let departure = visit.depart { LabeledContent("Depart", value: TripCalendar.clockLabel(departure)) }
                 if let entry = visit.entry { LabeledContent("Entry target", value: entry) }
-                if let mode = visit.inboundMode { LabeledContent("Getting here", value: mode) }
+                if let mode = visit.inboundMode { LabeledContent("Getting here", value: mode.itineraryLabel) }
                 if let duration = visit.duration { LabeledContent("Planned travel", value: duration) }
                 if !visit.before.isEmpty {
                     LabeledContent("Via", value: visit.before.map(\.en).joined(separator: " → "))
@@ -346,7 +343,7 @@ struct VisitDetail: View {
             }
             if let url = visit.ticketURL {
                 Section("Tickets") {
-                    Link(visit.ticketLabel ?? "Official ticket website", destination: url)
+                    Link(visit.ticketLabel?.itineraryLabel ?? "Official ticket website", destination: url)
                 }
             }
         }
@@ -374,14 +371,14 @@ struct StaysView: View {
                 }
                 ForEach(stays) { stay in
                     VStack(alignment: .leading, spacing: 10) {
-                        Label(stay.heading, systemImage: "bed.double.fill")
+                        Label(stay.heading.itineraryLabel, systemImage: "bed.double.fill")
                             .font(.footnote.bold()).foregroundStyle(TripStyle.purple)
                         Text(stay.name).font(.headline).foregroundStyle(TripStyle.plum)
                         let nights = TripCalendar.nights(stay.checkIn, stay.checkOut)
                         Text(TripCalendar.range(stay.checkIn, stay.checkOut) + " · " +
                              (nights == 1 ? "1 night" : "\(nights) nights"))
                             .font(.subheadline.weight(.medium))
-                        Text(stay.address).textSelection(.enabled).font(.subheadline)
+                        Text(stay.address.itineraryLabel).textSelection(.enabled).font(.subheadline)
                         if let note = stay.checkoutNotes?[stay.checkOut] {
                             Text("Check-out · \(note)").font(.footnote).foregroundStyle(TripStyle.muted)
                         }

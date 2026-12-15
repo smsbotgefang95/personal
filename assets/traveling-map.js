@@ -103,7 +103,7 @@ function openPlaceCard(visit, marker) {
     if (detail) {
       const note = document.createElement("span");
       note.className = "visit-detail";
-      note.textContent = detail;
+      note.textContent = summaryLabel(detail);
       row.append(note);
     }
     appendNextLeg(row, day, stop);
@@ -113,7 +113,7 @@ function openPlaceCard(visit, marker) {
   tickets.hidden = !details.ticket;
   if (details.ticket) {
     tickets.href = details.ticket;
-    tickets.textContent = details.ticketLabel || "Official tickets";
+    tickets.textContent = summaryLabel(details.ticketLabel || "") || "Official tickets";
   } else {
     tickets.removeAttribute("href");
     tickets.textContent = "";
@@ -588,7 +588,7 @@ function updateLegend(rows,day) {
     const button = document.createElement("button");
     button.type="button";
     button.textContent=d.nav.split(" ")[1];
-    button.title=d.date+" · "+d.city;
+    button.title=d.date+" · "+summaryLabel(d.city);
     button.style.setProperty("--day-color",dayColors[i]);
     button.setAttribute("aria-pressed",String(d===day));
     button.addEventListener("click",()=>selectDay(d,"map"));

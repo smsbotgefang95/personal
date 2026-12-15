@@ -20,12 +20,13 @@ enum PresentationTests {
         precondition(clock.displayTime == "12:05 AM – 12:00 PM")
         precondition(clock.stayLength == "11h 55m")
 
+        precondition("Tickets for Vatican Museums · 梵蒂冈博物馆".itineraryLabel == "Tickets for Vatican Museums")
         let hotel = trip.stays[0]
         precondition(hotel.event(on: "2027-04-12") == nil)
         precondition(hotel.event(on: "2027-04-13")?.title == "Check-in")
-        precondition(hotel.event(on: "2027-04-14")?.detail == "Night 2 of 3 · 第 2 晚")
+        precondition(hotel.event(on: "2027-04-14")?.detail == "Night 2 of 3")
         precondition(hotel.event(on: "2027-04-16")?.title == "Check-out")
-        precondition(hotel.event(on: "2027-04-16")?.detail == hotel.checkoutNotes?["2027-04-16"])
+        precondition(hotel.event(on: "2027-04-16")?.detail == "After Pompeii")
         precondition(hotel.event(on: "2027-04-17") == nil)
         precondition(trip.stays.compactMap { $0.event(on: "2027-04-16")?.title } == ["Check-out", "Check-in"])
 

@@ -172,9 +172,10 @@ extension TripDay {
         var visit = old ?? draft
         if draft.isAdded {
             visit.en = draft.en.trimmingCharacters(in: .whitespacesAndNewlines)
-            visit.zh = draft.zh.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !visit.en.isEmpty, !visit.zh.isEmpty else {
-                throw ItineraryEditError("Enter both place names. You can use the same name in both fields.")
+            // Keep the required legacy name field populated for version 1 sync.
+            if old?.en != visit.en { visit.zh = visit.en }
+            guard !visit.en.isEmpty else {
+                throw ItineraryEditError("Enter a place name.")
             }
             visit.kind = draft.kind
             visit.coordinate = draft.coordinate

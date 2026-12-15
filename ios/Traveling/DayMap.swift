@@ -84,7 +84,7 @@ struct DayMap: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text("\(stop.en) · \(stop.zh) · \(stop.displayTime)"))
+                    .accessibilityLabel(Text("\(stop.en) · \(stop.displayTime)"))
                     .accessibilityValue(pin.visits.count > 1 ? "\(pin.visits.count) visits" : "")
                     .accessibilityAddTraits(active ? .isSelected : [])
                     .accessibilityHint("Show stop details and walking directions")
@@ -103,7 +103,7 @@ struct DayMap: View {
                             if visit.id == selected?.id { center(on: visit) }
                             else { focusedVisit = visit }
                         } label: {
-                            Text("\(visit.displayTime) · \(visit.en) · \(visit.zh)")
+                            Text("\(visit.displayTime) · \(visit.en)")
                             if visit.id == selected?.id { Image(systemName: "checkmark") }
                         }
                     }
@@ -139,7 +139,6 @@ struct DayMap: View {
                         if !typeSize.isAccessibilitySize { PlaceThumbnail(visit: visit, width: 82) }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(visit.labelEn ?? visit.en).font(.headline).foregroundStyle(TripStyle.navy)
-                            Text(visit.labelZh ?? visit.zh).font(.subheadline).foregroundStyle(TripStyle.muted)
                             Text(visit.displayTime).font(.subheadline.bold()).monospacedDigit()
                                 .foregroundStyle(TripStyle.indigo)
                         }
