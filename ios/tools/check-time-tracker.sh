@@ -2,13 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 plutil -lint ios/TimeTracker.xcodeproj/project.pbxproj
+plutil -lint ios/TimeTracker/Info.plist ios/TimeTrackerWidgets/Info.plist ios/TimeTrackerShared/TimeTracker.entitlements
 bash -n deploy.sh
 python3 scripts/test-time-tracker.py
 node scripts/test-time-analysis-tracker-sync.js
 work="$(mktemp -d "${TMPDIR:-/tmp}/time-tracker.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
-    ios/TimeTracker/Tracker{Model,Transport,Store}.swift ios/Tests/TimeTrackerTests.swift -o "$work/tracker-tests"
+    ios/TimeTrackerShared/TrackerSurface.swift ios/TimeTracker/Tracker{Model,Transport,Store}.swift \
+    ios/Tests/TimeTrackerTests.swift -o "$work/tracker-tests"
 python3 - "$work" <<'PY'
 from pathlib import Path
 import json, subprocess, sys, threading
@@ -35,10 +37,11 @@ with api.ThreadingHTTPServer(("127.0.0.1", 0), TestHandler) as httpd:
         httpd.shutdown()
 saved = json.loads(api.TIME_ENTRIES_DATA_PATH.read_text())
 assert saved["activeEntry"] is None
-latest, first = saved["entries"]
+last, latest, first = saved["entries"]
+assert last["listId"] == "Business" and last["stop"]
 assert latest["listId"] == "Personal" and first["listId"] == "Business"
 assert latest["start"] == first["stop"]
-print("Verified two contiguous records in the temporary website store.")
+print("Verified the contiguous switch and the cold-start interval in the temporary website store.")
 PY
 
 if [[ "${1:-}" != "--models-only" ]]; then
@@ -47,5 +50,9 @@ if [[ "${1:-}" != "--models-only" ]]; then
     bundle="$work/build/Build/Products/Debug-iphonesimulator/TimeTracker.app"
     test -x "$bundle/TimeTracker"
     test -s "$bundle/Assets.car"
-    echo "Time Tracker simulator build passed"
+    extension="$bundle/PlugIns/TimeTrackerWidgets.appex"
+    test -x "$extension/TimeTrackerWidgets"
+    test "$(plutil -extract NSSupportsLiveActivities raw "$bundle/Info.plist")" = true
+    test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$extension/Info.plist")" = com.apple.widgetkit-extension
+    echo "Time Tracker app and embedded widget simulator build passed"
 fi

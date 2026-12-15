@@ -84,6 +84,7 @@ struct TrackerSettings: View {
     @State private var error: String?
 
     var body: some View {
+        @Bindable var presentation = TrackerPresentation.shared
         NavigationStack {
             Form {
                 Section {
@@ -100,6 +101,15 @@ struct TrackerSettings: View {
                     Text(store.isDemo
                          ? "Demo changes disappear when you leave. Your Time Analysis data stays untouched."
                          : "Tracking requires an internet connection. Time Tracker checks for changes every 15 seconds while open.")
+                }
+                Section {
+                    Toggle("Show timer on Lock Screen", isOn: $presentation.showLiveTimer)
+                    if let error = presentation.activityError { Text(error).foregroundStyle(.secondary) }
+                    if let error = presentation.widgetError { Text(error).foregroundStyle(.secondary) }
+                } header: {
+                    Text("Live Activity and widget")
+                } footer: {
+                    Text("The Lock Screen and Dynamic Island can show activity names. Add the Time Tracker widget from your Home Screen for quick access to favorites. Open the app to sync changes made on the web.")
                 }
                 Section("Using the tracker") {
                     Label("Tap an activity to start it. Switching saves the previous timer.", systemImage: "play.fill")

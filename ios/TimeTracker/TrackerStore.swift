@@ -1,5 +1,19 @@
 import Foundation
 import Observation
+import CryptoKit
+
+private extension TrackerTask {
+    // A fixed-size ID keeps long activity names and private server IDs out of intent parameters.
+    var controlID: String { Data(SHA256.hash(data: Data(id.utf8))).base64EncodedString() }
+
+    func shortcut(favorite: Bool) -> TrackerShortcut {
+        func label(_ value: String) -> String {
+            guard value.utf8.count > 128 else { return value }
+            return String(decoding: value.utf8.prefix(125), as: UTF8.self) + "…"
+        }
+        return TrackerShortcut(id: controlID, taskName: label(taskName), listName: label(listName), isFavorite: favorite)
+    }
+}
 
 @MainActor @Observable
 final class TrackerStore {
@@ -13,6 +27,7 @@ final class TrackerStore {
     private(set) var lastSync: Date?
     private var favoriteIDs: [String] = []
     private var revision: String?
+    private var confirmedRevision: String?
     private var etag: String?
     private var key: String?
     private var generation = 0
@@ -20,6 +35,20 @@ final class TrackerStore {
     private let credentials: any TrackerCredentials
     private let defaults: UserDefaults
     private static let favoritesKey = "tracker.favoriteIDs.v1"
+    @ObservationIgnored var onDisplayChange: ((TrackerSurface?) -> Void)?
+
+    var display: TrackerSurface? {
+        guard connected, let confirmedRevision else { return nil }
+        var seen = Set<String>()
+        if let active { seen.insert(active.key) }
+        let choices = (favorites + recents).filter { seen.insert($0.id).inserted }.prefix(4)
+        let notice: String? = revision == nil ? "Sync failed. Open the app to refresh." : nil
+        return TrackerSurface(
+            updatedAt: lastSync ?? .now, revision: confirmedRevision,
+            active: active.map { $0.task.shortcut(favorite: isFavorite($0.task)) }, start: active?.start,
+            shortcuts: choices.map { $0.shortcut(favorite: isFavorite($0)) },
+            notice: notice, isDemo: isDemo)
+    }
 
     var connected: Bool { key != nil || isDemo }
     var canTrack: Bool { connected && revision != nil && !isSaving }
@@ -48,6 +77,7 @@ final class TrackerStore {
         if isFavorite(task) { favoriteIDs.removeAll { $0 == task.id } }
         else { favoriteIDs.append(task.id) }
         if !isDemo { defaults.set(favoriteIDs, forKey: Self.favoritesKey) }
+        onDisplayChange?(display)
     }
 
     func search(_ query: String) -> [TrackerTask] {
@@ -101,8 +131,10 @@ final class TrackerStore {
         favoriteIDs = []
         lastSync = nil
         revision = nil
+        confirmedRevision = nil
         etag = nil
         message = nil
+        onDisplayChange?(nil)
     }
 
     func refresh() async {
@@ -117,6 +149,7 @@ final class TrackerStore {
             case .unchanged:
                 lastSync = Date()
                 message = nil
+                onDisplayChange?(display)
             case let .snapshot(snapshot, tag):
                 accept(snapshot, etag: tag)
             }
@@ -138,8 +171,36 @@ final class TrackerStore {
         change(to: nil)
     }
 
-    private func change(to task: TrackerTask?) {
-        guard canTrack, let revision else { return }
+    // A widget can launch the app in the background with an empty in-memory
+    // store. Resolve its target against a real catalog and the displayed
+    // revision. Never retry an old command against a newly observed timer.
+    func performControl(revision expected: String, taskID: String?) async {
+        guard !isSaving else { return }
+        guard connected else {
+            if message == nil { onDisplayChange?(nil) }
+            return
+        }
+        if revision == nil { await refresh() }
+        guard canTrack, revision == expected else {
+            if canTrack { onDisplayChange?(display) }
+            return
+        }
+        let task: TrackerTask?
+        if let taskID {
+            guard display?.shortcuts.contains(where: { $0.id == taskID }) == true,
+                  let selected = tasks.first(where: { $0.controlID == taskID }),
+                  selected.id != active?.key else { return }
+            task = selected
+        } else {
+            guard active != nil else { return }
+            task = nil
+        }
+        await change(to: task)?.value
+        if revision == nil, key != nil { await refresh() }
+    }
+
+    @discardableResult private func change(to task: TrackerTask?) -> Task<Void, Never>? {
+        guard canTrack, let revision else { return nil }
         if isDemo {
             if let previous = active?.task {
                 recents.removeAll { $0.id == previous.id }
@@ -147,16 +208,19 @@ final class TrackerStore {
             }
             recents.removeAll { $0.id == task?.id }
             active = task.map { RunningTimer(task: $0, start: Date()) }
-            return
+            self.revision = "demo-" + UUID().uuidString
+            confirmedRevision = self.revision
+            onDisplayChange?(display)
+            return nil
         }
-        guard let key else { return }
+        guard let key else { return nil }
         // Allow a tap during a background refresh. Its older GET must never undo the POST.
         generation += 1
         isRefreshing = false
         isSaving = true
         message = nil
         let command = TrackerCommand(switchTo: task, revision: revision)
-        Task {
+        return Task {
             defer { isSaving = false }
             do {
                 guard case let .snapshot(snapshot, tag) = try await transport.send(key: key, etag: nil, command: command)
@@ -176,10 +240,12 @@ final class TrackerStore {
         revision = nil
         etag = nil
         message = error.localizedDescription
+        if confirmedRevision != nil { onDisplayChange?(display) }
     }
 
     private func accept(_ snapshot: TrackerSnapshot, etag: String?) {
         revision = snapshot.revision
+        confirmedRevision = snapshot.revision
         self.etag = etag
         active = snapshot.activeEntry
         tasks = snapshot.tasks.sorted {
@@ -189,5 +255,6 @@ final class TrackerStore {
         recents = snapshot.recentTasks
         lastSync = isDemo ? nil : Date()
         message = snapshot.ok ? nil : (snapshot.message ?? "Timer changed elsewhere. Check the current activity.")
+        onDisplayChange?(display)
     }
 }
