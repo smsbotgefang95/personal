@@ -50,17 +50,6 @@ function routePoint(stop) {
 function placeName(stop) {
   return stop.labelEn || stop.routeStay?.labelEn || stop.stay?.labelEn || stop.en;
 }
-function destinationZh(stop, mode, modeId) {
-  const name = stop.labelZh || stop.routeStay?.labelZh || stop.stay?.labelZh || stop.zh;
-  if (stop.transfer && !stop.placeType) return "下一站 · " + name;
-  const actions = {
-    walk:"步行前往", taxi:"乘出租车前往", bike:"骑行前往", transit:"乘公共交通前往",
-    coach:"乘旅游巴士前往", airport:"乘飞机前往", rail:"乘火车前往",
-    "rail+walk":"乘地铁并步行前往", "ferry+walk":"乘水上巴士或步行前往"
-  };
-  const action = modeId === "plan" ? mode.icons.join("+") : modeId;
-  return (actions[action] || "前往") + name;
-}
 function routeMinutes(minutes) {
   return minutes >= 60 ? Math.floor(minutes / 60) + "h" + (minutes % 60 ? " " + minutes % 60 + "m" : "") : minutes + " min";
 }
@@ -302,10 +291,6 @@ class TravelConnection extends HTMLElement {
     destination.className = "leg-destination";
     destination.textContent = placeName(to);
     heading.append(to.transfer && !to.placeType ? " → " : " to ", destination);
-    const chinese = document.createElement("div");
-    chinese.className = "leg-destination-zh";
-    chinese.lang = "zh-Hans";
-    chinese.textContent = destinationZh(to, mode, this.modeId);
     this.estimate = document.createElement("strong");
     this.estimate.setAttribute("role","status");
     const summary = document.createElement("div");
@@ -315,7 +300,7 @@ class TravelConnection extends HTMLElement {
     this.warning.className = "short";
     this.warning.setAttribute("role", "status");
     this.accessNote = document.createElement("small");
-    this.replaceChildren(icons, heading, chinese);
+    this.replaceChildren(icons, heading);
     if (routeDetail) {
       const detail = document.createElement("span");
       detail.textContent = routeDetail;

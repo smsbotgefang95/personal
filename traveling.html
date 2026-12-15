@@ -258,7 +258,6 @@
   .pin-number { position:absolute; left:-9px; top:-9px; width:17px; height:17px; display:grid; place-items:center; border-radius:50%; background:white; color:#16283b; font:800 11px/1 system-ui; box-shadow:0 0 0 1.5px var(--place-color),0 1px 4px #13253e55; }
   .pin-number.shared { left:-1px; transform:translateX(-50%); width:max-content; min-width:33px; height:18px; padding:0 4px; white-space:nowrap; border-radius:12px; font-size:11.5px; }
   .site-marker .site-label { position:absolute; display:grid; grid-template-columns:max-content; justify-items:center; width:max-content; white-space:nowrap; padding:3px 6px; row-gap:1px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; }
-  .site-label [lang] { font-size:11.5px; color:#3e4b5b; font-weight:500; }
   .site-marker:focus-visible .pin, .site-marker:hover .pin { outline:3px solid #182339; }
   .site-marker:hover .site-label, .site-marker:focus-visible .site-label { background:rgba(255,255,255,.88); border-color:var(--pin-color); }
   .site-marker .site-label[hidden] { display:none; }
@@ -567,7 +566,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="assets/traveling-places.js?v=20261209-map-controls"></script>
 <script src="assets/traveling-times.js?v=20261215-next-stop"></script>
-<script src="assets/traveling-routes.js?v=20261215-next-stop"></script>
+<script src="assets/traveling-routes.js?v=20261215-single-translation"></script>
 <script>
 const placeTypes = new Map([
   ["restaurant", {label:"Restaurant", color:"#a33d32", ink:"#fff"}],
@@ -1096,7 +1095,7 @@ function renderDays() {
     content.append(dayMap);
     const key = document.createElement("p");
     key.className = "time-key";
-    key.textContent = "Local time 当地时间 · Arrive 到达 / Depart 离开 · Estimated 预估 · TBD 待定";
+    key.textContent = "Local time · Arrive / Depart · Estimated · TBD";
     content.append(key);
     if (day.flight) {
       const flight = document.createElement("p");
@@ -1189,7 +1188,7 @@ function renderDays() {
         photoButton.title = "Photo: " + sight.author + " · " + sight.license;
         photoButton.addEventListener("click", () => locateStop(day, stop));
         const image = document.createElement("img");
-        image.alt = placeName + " · " + (stop.labelZh || stop.zh);
+        image.alt = placeName;
         image.loading = "lazy";
         image.decoding = "async";
         image.width = 168;
@@ -1305,7 +1304,7 @@ function syncActiveDay() {
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 </script>
-<script src="assets/traveling-map.js?v=20261215-uniform-pins" defer></script>
+<script src="assets/traveling-map.js?v=20261215-single-translation" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>

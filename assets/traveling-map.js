@@ -76,7 +76,7 @@ function openPlaceCard(visit, marker) {
   document.getElementById("placeWalking").replaceChildren(walkingLinks(visit.point, visit.en));
   heading.replaceChildren(...nameBlock(visit).children);
   const photo = document.getElementById("placePhoto");
-  photo.alt = visit.en + " · " + visit.zh;
+  photo.alt = visit.en;
   photo.src = "assets/travel-places/" + details.photo + ".webp";
   const credit = document.getElementById("placePhotoCredit");
   credit.href = "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(details.file.replaceAll(" ", "_"));
@@ -264,7 +264,7 @@ function transportLinks(places) {
   for (const place of places) {
     const link = document.createElement(place.point ? "button" : "span");
     addPlaceIcon(link, place.placeType);
-    link.append(place.labelEn + " · " + place.labelZh);
+    link.append(place.labelEn);
     if (place.point) {
       link.type = "button";
       link.addEventListener("click", () => locateTransport(place));
@@ -316,7 +316,8 @@ function renderDayHotels(day) {
     if (stay.point) {
       item.type = "button";
       item.title = "Locate hotel";
-      item.append(stay.labelEn + " · " + stay.labelZh + " · " + (stay.status || stayEventForDate(stay, day.isoDate)[0]));
+      const status = stay.status || stayEventForDate(stay, day.isoDate)[0];
+      item.append(stay.labelEn + " · " + status.split(" · ")[0]);
       item.addEventListener("click", () => {
         const pin = visiblePins.find(pin => visitStay(pin.visit) === stay);
         if (!pin) return;
@@ -324,7 +325,7 @@ function renderDayHotels(day) {
         pin.marker.openPopup();
       });
     } else {
-      item.append(stay.labelEn + " · " + stay.labelZh);
+      item.append(stay.labelEn);
     }
     mapStays.append(item);
   }
@@ -338,10 +339,7 @@ function nameBlock(v) {
   names.className = "site-label";
   const en = document.createElement("span");
   en.textContent = v.en;
-  const zh = document.createElement("span");
-  zh.lang = "zh-Hans";
-  zh.textContent = v.zh;
-  names.append(en,zh);
+  names.append(en);
   return names;
 }
 function addPin(visit, kind = "sight", pinVisits = [visit]) {
@@ -370,7 +368,7 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
   const label = nameBlock(visit);
   contents.append(circle, label);
   const icon = L.divIcon({className:"site-marker " + kind, html:contents, iconSize:[size,size], iconAnchor:[size/2,size/2]});
-  const title = visit.en + " · " + visit.zh;
+  const title = visit.en;
   const marker = L.marker(visit.point, {icon, title, riseOnHover:true, zIndexOffset:hub ? -2000 : 0}).addTo(pins);
   marker.getElement().setAttribute("aria-label",[hub ? "" : visit.day?.nav, number, title, type?.label].filter(Boolean).join(" · "));
   if (kind === "area") {
