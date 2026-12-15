@@ -9,9 +9,33 @@ struct VocabularyEdits: Codable {
     let meanings: [String: String]
 }
 
+// An absent key inherits the deck's preset. An explicit "auto" clears it.
+struct WordMark: Codable, Equatable {
+    let status: StudyStatus?
+
+    init(_ status: StudyStatus?) { self.status = status }
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        status = try value.decode(String.self) == "auto" ? nil : value.decode(StudyStatus.self)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        try value.encode(status?.rawValue ?? "auto")
+    }
+}
+
+struct WordChange: Codable, Equatable {
+    var base: WordMark?
+    var value: WordMark
+}
+
 protocol ProgressTransporting {
     func download() async throws -> [Int: StudyStatus]
     func save(_ id: Int, status: StudyStatus?) async throws -> [Int: StudyStatus]
+    func downloadWords() async throws -> [String: WordMark]
+    func saveWords(_ changes: [String: WordChange]) async throws -> [String: WordMark]
     func vocabulary() async throws -> VocabularyEdits
 }
 
@@ -33,8 +57,19 @@ struct ProgressTransport: ProgressTransporting {
         let payload: Snapshot
     }
 
+    private struct WordSnapshot: Decodable {
+        let progress: [String: WordMark]
+    }
+
+    private struct WordReceipt: Decodable {
+        let ok: Bool
+        let progress: [String: WordMark]
+        let conflicts: Set<String>
+    }
+
     private let root = URL(string: "https://personal.homehomehooray.com/api/")!
     private var questions: URL { root.appending(path: "citizenship/question-progress") }
+    private var words: URL { root.appending(path: "citizenship/word-progress") }
     private let session: URLSession
 
     init(session: URLSession = URLSession(configuration: .ephemeral)) {
@@ -63,6 +98,26 @@ struct ProgressTransport: ProgressTransporting {
 
     func vocabulary() async throws -> VocabularyEdits {
         try await send(URLRequest(url: root.appending(path: "vocabulary-overrides")), as: VocabularyEdits.self)
+    }
+
+    func downloadWords() async throws -> [String: WordMark] {
+        try await send(URLRequest(url: words), as: WordSnapshot.self).progress
+    }
+
+    func saveWords(_ changes: [String: WordChange]) async throws -> [String: WordMark] {
+        var request = URLRequest(url: words)
+        request.httpMethod = "POST"
+        request.httpBody = try JSONEncoder().encode(["changes": changes])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let reply = try await send(request, as: WordReceipt.self)
+        // Only accept a write receipt when every submitted key was acknowledged
+        // with the requested value or identified as a concurrent edit.
+        let rejected = changes.keys.filter { reply.progress[$0] != changes[$0]?.value }
+        guard reply.ok, reply.conflicts == Set(rejected),
+              rejected.allSatisfy({ reply.progress[$0] != changes[$0]?.base }) else {
+            throw URLError(.badServerResponse)
+        }
+        return reply.progress
     }
 
     private func send<T: Decodable>(_ original: URLRequest, as type: T.Type) async throws -> T {

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="assets/site-nav.css?v=20260809-smart-shopping" />
 <script src="assets/site-nav.js?v=20261214-grocery" defer></script>
 <script src="assets/openai-tts.js?v=20260523"></script>
+<script src="citizenship-word-sync.js?v=1"></script>
 <style>
   :root {
     --bg: #f5f7fb;
@@ -594,6 +595,8 @@
   .vocab-sync-status.saved { color: var(--learned); }
   .vocab-sync-status.saving { color: var(--learning); }
   .vocab-sync-status.error { color: #b91c1c; }
+  #word-conflicts { max-height: 22vh; overflow: auto; }
+  #word-conflicts div { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
   .vocab-loop-controls {
     margin-bottom: 14px;
   }
@@ -1560,8 +1563,11 @@
           循环播放单词
         </button>
         <span class="loop-progress" id="vocab-loop-progress">0 / 0</span>
-        <span class="vocab-sync-status" id="vocab-sync-status">仅本地</span>
+        <span class="vocab-sync-status">词义与拼写 · <span id="vocab-sync-status">仅本地</span></span>
+        <span class="vocab-sync-status" id="word-sync-status" role="status">学习进度同步中</span>
+        <button class="filter-btn" id="sync-words" type="button" title="学习进度与所有网站用户共享">同步进度</button>
       </div>
+      <div id="word-conflicts"></div>
       <div class="filter-group" id="word-filter-group">
         <input class="word-filter-search" type="text" id="word-search" placeholder="搜索词汇" aria-label="Search vocabulary" />
         <select class="word-theme-filter" id="word-theme-filter" aria-label="Filter vocabulary by theme">
@@ -4265,24 +4271,10 @@
   const DEFAULT_WORD_OVERRIDES = {"constitution":"mastered","president":"mastered","state":"mastered","unit":"mastered","law":"mastered","new":"mastered","day":"mastered","government":"mastered","american":"mastered","many":"mastered","now":"mastered","first":"mastered","people":"mastered","vice":"mastered","great":"mastered","year":"mastered","york":"mastered","washington":"mastered","make":"mastered","national":"mastered","give":"learned","tax":"review","america":"learned","star":"learned","self":"review","word":"learning","twenty":"review","look":"learned","more":"review","governor":"learned","don't":"learned","woman":"learned","man":"learned","only":"learned","war":"tolearn","right":"learning","citizen":"tolearn","house":"tolearn","because":"tolearn","citizenship":"tolearn"};
   function loadWordOverrides() {
     try {
-      const saved = localStorage.getItem(WORD_STATUS_KEY);
-      if (saved !== null) {
-        const parsed = JSON.parse(saved) || {};
-        let changed = false;
-        Object.keys(DEFAULT_WORD_OVERRIDES).forEach(key => {
-          if (!Object.prototype.hasOwnProperty.call(parsed, key)) {
-            parsed[key] = DEFAULT_WORD_OVERRIDES[key];
-            changed = true;
-          }
-        });
-        if (changed) localStorage.setItem(WORD_STATUS_KEY, JSON.stringify(parsed));
-        return parsed;
-      }
-      localStorage.setItem(WORD_STATUS_KEY, JSON.stringify(DEFAULT_WORD_OVERRIDES));
-    } catch (e) {}
-    return { ...DEFAULT_WORD_OVERRIDES };
+      const saved = JSON.parse(localStorage.getItem(WORD_STATUS_KEY) || "{}");
+      return { ...DEFAULT_WORD_OVERRIDES, ...saved };
+    } catch { return { ...DEFAULT_WORD_OVERRIDES }; }
   }
-  function saveWordOverrides(o) { localStorage.setItem(WORD_STATUS_KEY, JSON.stringify(o)); }
   let wordOverrides = loadWordOverrides();
 
   function getEffectiveWordStatus(w, qIndices) {
@@ -4306,6 +4298,74 @@
   let wordThemeFilter = "all";
   let wordSearchTerm = "";
   let wordLearningOrderRenderTimer = null;
+
+  let wordSync;
+  const syncVocabulary = computeFrequency();
+  const syncWordIds = Object.keys(syncVocabulary.counts);
+  function redrawWordProgress() {
+    // Rebuilding either list during an edit would discard the current input.
+    const active = document.activeElement;
+    if (active?.matches("input, textarea") && (listEl.contains(active) || active.closest("#freq-body"))) {
+      active.addEventListener("blur", () => window.setTimeout(redrawWordProgress, 0), { once: true });
+      return;
+    }
+    renderFrequency();
+    render();
+  }
+
+  function showWordSync({ marks, status, conflicts = [], pending }) {
+    const label = document.getElementById("word-sync-status");
+    const error = status === "offline" || status === "storage";
+    label.className = "vocab-sync-status " + (error || conflicts.length ? "error" : status === "saved" ? "saved" : "saving");
+    label.textContent = status === "storage" ? "无法保存学习进度，请检查浏览器存储" :
+      status === "offline" ? "学习进度仅保存在本机，稍后重试" :
+      conflicts.length ? conflicts.length + " 个单词需要确认" :
+      pending || status === "pending" ? "学习进度待同步" : "学习进度已同步";
+    if (!marks) return;
+    const panel = document.getElementById("word-conflicts");
+    panel.replaceChildren();
+    for (const {id, value, remote} of conflicts) {
+      const row = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = getDisplayWord(id, syncVocabulary.displayForm);
+      row.append(name);
+      for (const useRemote of [false, true]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "filter-btn";
+        button.textContent = useRemote ? "使用服务器 · " + STATUS_LABELS[remote] : "保留本机 · " + STATUS_LABELS[value];
+        button.addEventListener("click", () => wordSync.edit(id, value, { useRemote, remote }));
+        row.append(button);
+      }
+      panel.append(row);
+    }
+    updateStickyOffsets();
+    if (syncWordIds.some(id => getSelectedWordStatus(id) !== (marks[id] || "auto"))) {
+      wordOverrides = marks;
+      redrawWordProgress();
+    }
+  }
+
+  function startWordSync() {
+    try {
+      wordSync = createWordSync({
+        ids: syncWordIds, defaults: DEFAULT_WORD_OVERRIDES,
+        legacy: wordOverrides, storage: localStorage, locks: navigator.locks,
+        endpoint: "/api/citizenship/word-progress", onUpdate: showWordSync
+      });
+    } catch {
+      showWordSync({status: "storage"});
+      return;
+    }
+    document.getElementById("sync-words").addEventListener("click", wordSync.sync);
+    window.addEventListener("storage", event => {
+      if (event.key === wordSync.key) wordSync.refresh();
+    });
+    window.addEventListener("online", wordSync.sync);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) wordSync.sync(); });
+    window.setInterval(() => { if (!document.hidden) wordSync.sync(); }, 30000);
+    wordSync.sync();
+  }
 
   function populateWordThemeFilter() {
     const select = document.getElementById("word-theme-filter");
@@ -4382,15 +4442,6 @@
       });
     }
 
-    const STATUS_LABEL = {
-      auto:     "自动",
-      tolearn:  "待学",
-      learning: "学习中",
-      review:   "复习",
-      learned:  "已学会"
-    };
-    const STATUS_OPTIONS = ["auto", "tolearn", "learning", "review", "learned"];
-
     const body = document.getElementById("freq-body");
     const orderHeader = document.querySelector(".word-order-heading");
     if (orderHeader) orderHeader.hidden = !shouldShowWordOrder;
@@ -4402,10 +4453,10 @@
       const meaning = getMeaning(w);
       const theme = getWordTheme(w);
       const themeTag = theme ? `<span class="word-theme-tag">${escapeHtml(WORD_THEME_LABELS[theme])}</span>` : "";
-      const buttons = STATUS_OPTIONS.map(opt => {
+      const buttons = STATUSES.map(opt => {
         const active = opt === current ? " active" : "";
         const cls = opt === "auto" ? "auto" : opt;
-        return `<button class="word-status-btn ${cls}${active}" data-word="${wEsc}" data-status="${opt}">${STATUS_LABEL[opt]}</button>`;
+        return `<button class="word-status-btn ${cls}${active}" data-word="${wEsc}" data-status="${opt}">${STATUS_LABELS[opt]}</button>`;
       }).join("");
       const orderCell = shouldShowWordOrder
         ? `<td class="freq-word-order"><input class="word-learning-order" data-word-learning-order="${wEsc}" type="number" min="1" inputmode="numeric" placeholder="顺序" aria-label="Learning order for word ${escapeHtml(displayWord)}" value="${wordLearningOrder[w] || ""}" /></td>`
@@ -4433,10 +4484,8 @@
       el.addEventListener("click", () => {
         const w = el.dataset.word;
         const v = el.dataset.status;
-        if (v === "auto") delete wordOverrides[w];
-        else wordOverrides[w] = v;
-        saveWordOverrides(wordOverrides);
-        renderFrequency();
+        if (wordSync) wordSync.edit(w, v);
+        else showWordSync({status: "storage"});
       });
     });
     body.querySelectorAll(".word-audio-btn").forEach(el => {
@@ -5366,6 +5415,7 @@
     await loadQuestionProgressFromServer();
     render();
     renderFrequency();
+    startWordSync();
     loadSharedVocabularyOverrides();
     window.setTimeout(primeYouTubeAudioPlayer, 400);
   }

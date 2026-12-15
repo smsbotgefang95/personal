@@ -4,6 +4,7 @@ struct WordsView: View {
     @Environment(StudyProgress.self) private var progress
     @AppStorage("wordOrder") private var alphabetical = false
     @State private var search = ""
+    @State private var settings = false
     @State private var filter = StudyFilter.all
     let content: StudyContent
 
@@ -24,6 +25,12 @@ struct WordsView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     StatusFilters(selection: $filter, groups: groups)
+                    if !progress.wordConflicts.isEmpty {
+                        Button { settings = true } label: {
+                            Label("Review word changes on both devices", systemImage: "exclamationmark.triangle")
+                                .font(.subheadline)
+                        }
+                    }
                     HStack {
                         Text("\(selected.count) words").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                         Spacer()
@@ -76,6 +83,16 @@ struct WordsView: View {
             }
             .studyCanvas()
             .navigationTitle("Vocabulary")
+            .refreshable { await progress.sync() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { settings = true } label: {
+                        Image(systemName: !progress.wordConflicts.isEmpty || progress.errorMessage != nil
+                              ? "exclamationmark.icloud.fill" : progress.syncEnabled ? "icloud.fill" : "icloud")
+                    }.accessibilityLabel("Sync and study settings")
+                }
+            }
+            .sheet(isPresented: $settings) { SyncView(content: content) }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "English or Chinese")
         }
@@ -118,7 +135,9 @@ private struct WordDetail: View {
                 } else {
                     Text("Auto").font(.footnote.bold()).foregroundStyle(Color.ocean)
                 }
-                Text("Word progress stays on this iPhone and guides suggestions for Auto questions.")
+                Text(progress.syncEnabled
+                     ? "Word marks are shared with Personal and guide suggestions for Auto questions."
+                     : "Word marks stay on this iPhone and guide suggestions for Auto questions.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Text("In \(questions.count) \(questions.count == 1 ? "question" : "questions")")
                     .font(.title3.bold()).foregroundStyle(Color.ink)

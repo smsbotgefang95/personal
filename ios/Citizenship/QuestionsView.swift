@@ -32,7 +32,7 @@ struct QuestionsView: View {
     }
 
     private var needsAttention: Bool {
-        !progress.conflicts.isEmpty || progress.errorMessage != nil
+        !progress.conflicts.isEmpty || !progress.wordConflicts.isEmpty || progress.errorMessage != nil
     }
 
     var body: some View {
@@ -48,7 +48,7 @@ struct QuestionsView: View {
                     }
                     if needsAttention {
                         Button { settings = true } label: {
-                            Label(progress.errorMessage ?? "Review question changes on both devices",
+                            Label(progress.errorMessage ?? "Review study changes on both devices",
                                   systemImage: "exclamationmark.triangle.fill")
                                 .font(.subheadline).multilineTextAlignment(.leading)
                         }.padding(.horizontal)

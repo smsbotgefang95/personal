@@ -16,6 +16,7 @@ import unicodedata
 import uuid
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -45,6 +46,11 @@ DEFAULT_QUESTION_PROGRESS = {
 DEFAULT_QUESTION_PROGRESS_PAYLOAD = {"progress": DEFAULT_QUESTION_PROGRESS, "updatedAt": None}
 QUESTION_STATUSES = {"tolearn", "learning", "review", "learned"}
 QUESTION_PROGRESS_LOCK = threading.Lock()
+WORD_PROGRESS_PATH = "/api/citizenship/word-progress"
+WORD_PROGRESS_LOCK = threading.Lock()
+WORD_PROGRESS_MAX_BYTES = 64 * 1024
+WORD_STATUSES = QUESTION_STATUSES | {"auto"}
+STUDY_DECK_PATH = Path(__file__).resolve().parents[1] / "ios/Citizenship/Resources/citizenship.json"
 TIME_ENTRIES_LOCK = threading.Lock()
 URINE_LOG_LOCK = threading.Lock()
 WATER_LOG_LOCK = threading.Lock()
@@ -88,6 +94,7 @@ TIME_TASK_CATALOG_PATH = env_path("TIME_TASK_CATALOG_PATH", str(REPO_DIR / "data
 SMART_SHOPPING_DATA_PATH = env_path("SMART_SHOPPING_DATA_PATH", "~/personal-data/smart-shopping.json")
 SMART_SHOPPING_ADMIN_KEY = os.environ.get("SMART_SHOPPING_ADMIN_KEY", ADMIN_KEY)
 QUESTION_PROGRESS_DATA_PATH = env_path("QUESTION_PROGRESS_DATA_PATH", "~/personal-data/question-progress.json")
+WORD_PROGRESS_DATA_PATH = env_path("WORD_PROGRESS_DATA_PATH", "~/personal-data/word-progress.json")
 LEARNING_ENGLISH_CUSTOM_DATA_PATH = env_path("LEARNING_ENGLISH_CUSTOM_DATA_PATH", "~/personal-data/learning-english-custom.json")
 LEARNING_ENGLISH_CUSTOM_PUBLIC_PATH = os.environ.get("LEARNING_ENGLISH_CUSTOM_PUBLIC_PATH")
 LEARNING_ENGLISH_CUSTOM_PUBLIC_PATH = Path(LEARNING_ENGLISH_CUSTOM_PUBLIC_PATH).expanduser() if LEARNING_ENGLISH_CUSTOM_PUBLIC_PATH else None
@@ -1610,7 +1617,7 @@ def contains_travel_key(text):
     return any(key in text for key in (TRAVEL_ADMIN_KEY, *travel_keys(), travel_key("owner")))
 
 
-def travel_json(raw):
+def parse_unique_json(raw):
     def unique_fields(pairs):
         result = dict(pairs)
         if len(result) != len(pairs):
@@ -1618,6 +1625,97 @@ def travel_json(raw):
         return result
 
     return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+
+
+@lru_cache(maxsize=1)
+def study_word_ids(path):
+    # Read the trusted checkout on first use. A missing or broken deck must
+    # disable only word sync, never broaden the set of writable IDs.
+    with path.open("rb") as handle:
+        raw = handle.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError("oversized study deck")
+    deck = parse_unique_json(raw)
+    words = deck.get("words") if isinstance(deck, dict) else None
+    if not isinstance(words, list) or len(words) != 407:
+        raise ValueError("invalid study deck")
+    ids = set()
+    for word in words:
+        key = word.get("id") if isinstance(word, dict) else None
+        if (not isinstance(key, str) or key in ids or len(key) > 64 or not key.isascii()
+                or not key.islower() or not key.replace("'", "").isalpha()):
+            raise ValueError("invalid study word")
+        ids.add(key)
+    return frozenset(ids)
+
+
+def valid_word_status(value):
+    return isinstance(value, str) and value in WORD_STATUSES
+
+
+def validate_word_changes(incoming, ids):
+    if not isinstance(incoming, dict) or incoming.keys() != {"changes"}:
+        raise ValueError("expected changes")
+    changes = incoming["changes"]
+    if not isinstance(changes, dict) or not changes or not changes.keys() <= ids:
+        raise ValueError("invalid words")
+    for edit in changes.values():
+        if (not isinstance(edit, dict) or not edit.keys() <= {"base", "value"}
+                or not valid_word_status(edit.get("value"))
+                or (edit.get("base") is not None and not valid_word_status(edit["base"]))):
+            raise ValueError("invalid word edit")
+    return changes
+
+
+def load_word_progress(ids):
+    # Never turn an unreadable or unrecognized store into an empty snapshot.
+    path = WORD_PROGRESS_DATA_PATH
+    if path.is_symlink() or path in (QUESTION_PROGRESS_DATA_PATH, DATA_PATH):
+        raise ValueError("unexpected word progress path")
+    try:
+        with path.open("rb") as handle:
+            raw = handle.read(WORD_PROGRESS_MAX_BYTES + 1)
+    except FileNotFoundError:
+        return {"progress": {}, "updatedAt": None}
+    if len(raw) > WORD_PROGRESS_MAX_BYTES:
+        raise ValueError("oversized word progress")
+    payload = parse_unique_json(raw)
+    if not isinstance(payload, dict) or payload.keys() != {"progress", "updatedAt"}:
+        raise ValueError("invalid word progress")
+    progress = payload["progress"]
+    if (not isinstance(progress, dict) or not progress.keys() <= ids
+            or not all(valid_word_status(value) for value in progress.values())):
+        raise ValueError("invalid word marks")
+    timestamp = payload["updatedAt"]
+    if timestamp is not None:
+        if not isinstance(timestamp, str) or not timestamp.endswith("Z"):
+            raise ValueError("invalid word progress timestamp")
+        datetime.fromisoformat(timestamp[:-1] + "+00:00")
+    return payload
+
+
+def word_progress_snapshot(ids, changes=None):
+    with WORD_PROGRESS_LOCK:
+        payload = load_word_progress(ids)
+        if changes is None:
+            return payload
+        progress = payload["progress"]
+        conflicts = []
+        changed = False
+        for key, edit in changes.items():
+            current = progress.get(key)
+            if current == edit["value"]:
+                continue  # A retry after a lost reply is already satisfied.
+            if current != edit.get("base"):
+                conflicts.append(key)
+                continue
+            # Explicit "auto" clears a default. Missing means never edited.
+            progress[key] = edit["value"]
+            changed = True
+        if changed:
+            payload["updatedAt"] = utc_iso_now()
+            atomic_write(WORD_PROGRESS_DATA_PATH, payload)
+        return dict(payload, ok=True, conflicts=sorted(conflicts))
 
 
 def validate_travel_trip(trip):
@@ -1837,7 +1935,7 @@ def merge_travel_plans(base, local, remote, prefer_local=True):
 
 def load_travel_snapshot():
     try:
-        current = travel_json(TRAVEL_DATA_PATH.read_bytes())
+        current = parse_unique_json(TRAVEL_DATA_PATH.read_bytes())
     except FileNotFoundError:
         return None
     if not isinstance(current, dict) or current.keys() != {"revision", "updatedAt", "trip"}:
@@ -1860,7 +1958,7 @@ def travel_private_notes(incoming=None, *, publisher=False):
             return 404, {"error": "no_snapshot"}
         dates = TRAVEL_NOTE_DATES.intersection(day["date"] for day in current["trip"]["days"])
         try:
-            notes = travel_json(path.read_bytes())
+            notes = parse_unique_json(path.read_bytes())
         except FileNotFoundError:
             notes = {}
         if not isinstance(notes, dict) or not notes.keys() <= TRAVEL_NOTE_DATES:
@@ -2015,7 +2113,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = self.rfile.read(length)
                 if len(body) != length:
                     raise ValueError
-                incoming = travel_json(body)
+                incoming = parse_unique_json(body)
                 if not isinstance(incoming, dict):
                     raise ValueError
             except (ValueError, RecursionError):
@@ -2081,8 +2179,45 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(status, result, cors=False,
                        travel_access=access if status == 200 and (self.command == "GET" or access == "owner") else None)
 
+    def word_progress_request(self):
+        def error(status, reason):
+            self.send_json(status, {"ok": False, "error": reason}, cors=False)
+
+        try:
+            ids = study_word_ids(STUDY_DECK_PATH)
+        except (OSError, ValueError, RecursionError):
+            return error(503, "sync_unavailable")
+        changes = None
+        if self.command == "POST":
+            # Native requests have no Origin. Browsers must use same-origin
+            # JSON requests, with no permissive CORS preflight or form posts.
+            origin = self.headers.get("X-Forwarded-Proto", "http") + "://" + self.headers.get("Host", "")
+            if (self.headers.get_all("Origin", []) not in ([], [origin])
+                    or self.headers.get_all("Sec-Fetch-Site", []) not in ([], ["same-origin"])):
+                return error(403, "same_origin_required")
+            if len(self.headers.get_all("Content-Type", [])) != 1 or self.headers.get_content_type() != "application/json":
+                return error(415, "json_required")
+            try:
+                length, = self.headers.get_all("Content-Length", [])
+                if not length.isdecimal() or "Transfer-Encoding" in self.headers:
+                    raise ValueError
+                length = int(length)
+                if length > WORD_PROGRESS_MAX_BYTES:
+                    return error(413, "payload_too_large")
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise ValueError
+                changes = validate_word_changes(parse_unique_json(raw), ids)
+            except (ValueError, RecursionError):
+                return error(400, "invalid_changes")
+        try:
+            result = word_progress_snapshot(ids, changes)
+        except (OSError, ValueError, RecursionError):
+            return error(503, "sync_unavailable")
+        self.send_json(200, result, cors=False)
+
     def do_OPTIONS(self):
-        if self.path.split("?", 1)[0] in TRAVEL_PATHS:
+        if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, WORD_PROGRESS_PATH):
             return self.send_json(405, {"error": "method_not_allowed"}, cors=False)
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -2118,6 +2253,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        if path == WORD_PROGRESS_PATH:
+            return self.word_progress_request()
         if path in TRAVEL_PATHS:
             return self.travel_request()
         if path == "/api/water-entries":
@@ -2290,6 +2427,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
+        if path == WORD_PROGRESS_PATH:
+            return self.word_progress_request()
         if path in TRAVEL_PATHS:
             return self.travel_request()
         if path == "/api/water-entries":

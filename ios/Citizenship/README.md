@@ -13,11 +13,11 @@ The [Personal study page](https://personal.homehomehooray.com/citizenship-interv
 
 ## Optional sync
 
-Open the cloud in **Study** and enable **Sync with Personal**. The Personal website has a single shared set of question marks. Anyone using that site can see and change them. Enabling sync downloads existing marks and vocabulary corrections and uploads pending phone marks. The app checks after edits, on return to the foreground, about every 30 seconds while open and on pull-to-refresh. Select **Sync now** to retry.
+Open the cloud in **Study** or **Words** and enable **Sync with Personal**. Anyone using the Personal website can see and change the shared question and word marks. The app downloads marks and vocabulary corrections and uploads pending marks. It checks after edits, on return to the foreground, about every 30 seconds while open and on pull-to-refresh. Select **Sync now** to retry.
 
-Offline edits are saved to a protected file on the phone. If the same mark changed on both devices, choose which to keep in **Study settings**. The existing API has no revision check, so simultaneous edits between a download and an upload can overwrite each other. Let one device finish syncing before editing on the other. Refresh the website to see new marks.
+Offline edits are saved to a protected file on the phone. On first sync, the website imports local word marks that differ from its built-in defaults. The phone imports its saved edits, including explicit returns to Auto. Both use stable word IDs independent of spelling and translation edits. The server checks each edited word against its previous mark. If the same word changed differently on both devices, choose which to keep in **Study settings** or on the vocabulary page. The page checks for new word marks while visible, on return and when you select **同步进度**.
 
-Word study status, automatic marks based on those words, game scores and reading position are device-specific. Turning sync off keeps local data. Removing the app can erase local progress and unsent changes.
+Question updates still use the original API. Simultaneous question edits can overwrite each other, so let one device finish syncing before editing the same question on another. Refresh the website to see new question marks. Automatic question suggestions are calculated from word progress. Game scores and reading position stay local. Turning sync off keeps local data. Removing the app can erase local progress and unsent changes.
 
 ## Checks
 

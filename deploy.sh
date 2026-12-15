@@ -132,6 +132,7 @@ WATER_LOG_ADMIN_KEY=$VOCAB_ADMIN_KEY
 SMART_SHOPPING_DATA_PATH=$DATA_DIR/smart-shopping.json
 SMART_SHOPPING_ADMIN_KEY=$VOCAB_ADMIN_KEY
 QUESTION_PROGRESS_DATA_PATH=$DATA_DIR/question-progress.json
+WORD_PROGRESS_DATA_PATH=$DATA_DIR/word-progress.json
 LEARNING_ENGLISH_CUSTOM_DATA_PATH=$DATA_DIR/learning-english-custom.json
 LEARNING_ENGLISH_CUSTOM_PUBLIC_PATH=$WEB_ROOT/data/learning-english-custom.json
 LEARNING_ENGLISH_CUSTOM_ADMIN_KEY=$VOCAB_ADMIN_KEY
@@ -191,6 +192,10 @@ if ! grep -q '^QUESTION_PROGRESS_DATA_PATH=' "$DATA_DIR/vocabulary-api.env"; the
 QUESTION_PROGRESS_DATA_PATH=$DATA_DIR/question-progress.json
 EOF
     echo "Added Citizenship Question Progress API settings to $DATA_DIR/vocabulary-api.env"
+fi
+
+if ! grep -q '^WORD_PROGRESS_DATA_PATH=' "$DATA_DIR/vocabulary-api.env"; then
+    echo "WORD_PROGRESS_DATA_PATH=$DATA_DIR/word-progress.json" >> "$DATA_DIR/vocabulary-api.env"
 fi
 
 if ! grep -q '^OPENAI_API_KEY=' "$DATA_DIR/vocabulary-api.env"; then
@@ -389,6 +394,16 @@ server {
         proxy_set_header X-Forwarded-Proto \$scheme;
     }
 
+    location = /api/citizenship/word-progress {
+        client_max_body_size 64k;
+        proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+
     location ^~ /api/citizenship/question-progress {
         proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
         proxy_http_version 1.1;
@@ -478,7 +493,7 @@ if "location ^~ /api/water-entries" not in text:
         raise SystemExit("missing nginx insertion point for /api/water-entries")
     text = text.replace(marker, water_location + marker, 1)
 
-for endpoint, limit in (("time-entries", "16m"), ("smart-shopping", "64m")):
+for endpoint, limit in (("time-entries", "16m"), ("smart-shopping", "64m"), ("citizenship/word-progress", "64k")):
     pattern = re.compile(r"(location = /api/" + re.escape(endpoint) + r" \{)([^}]*)(\})")
     if not pattern.search(text):
         raise SystemExit(f"missing /api/{endpoint} nginx location")

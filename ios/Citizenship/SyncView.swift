@@ -16,6 +16,9 @@ struct SyncView: View {
                         if let last = progress.lastSync {
                             LabeledContent("Last question sync", value: last.formatted(date: .abbreviated, time: .shortened))
                         }
+                        if let last = progress.lastWordSync {
+                            LabeledContent("Last word sync", value: last.formatted(date: .abbreviated, time: .shortened))
+                        }
                         Button {
                             Task { await progress.sync() }
                         } label: {
@@ -26,15 +29,18 @@ struct SyncView: View {
                     if progress.pendingCount > 0 {
                         LabeledContent("Local question changes", value: "\(progress.pendingCount)")
                     }
+                    if progress.pendingWordCount > 0 {
+                        LabeledContent("Local word changes", value: "\(progress.pendingWordCount)")
+                    }
                     if let message = progress.errorMessage { Text(message).foregroundStyle(.red) }
                 } header: {
-                    Text("Question progress")
+                    Text("Questions and words")
                 } footer: {
-                    Text("Turning this on shares your question marks with the website, including changes already made here. Everyone using the site shares one record. Sync runs after edits and while the app is open. Turning it off keeps the copy on this iPhone.")
+                    Text("Turning this on shares your question and word progress with the website, including changes already made here. Everyone using the site shares one record. Sync runs after edits and while the app is open. Turning it off keeps the copy on this iPhone.")
                 }
 
                 if progress.syncEnabled && !progress.conflicts.isEmpty {
-                    Section("Changed on both devices") {
+                    Section("Questions changed on both devices") {
                         ForEach(progress.conflicts, id: \.self) { id in
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("Q\(id + 1) · \(content.questions[id].q)").font(.headline)
@@ -49,8 +55,25 @@ struct SyncView: View {
                     }
                 }
 
+                if progress.syncEnabled && !progress.wordConflicts.isEmpty {
+                    Section("Words changed on both devices") {
+                        ForEach(progress.wordConflicts, id: \.self) { id in
+                            VStack(alignment: .leading, spacing: 10) {
+                                let word = content.words.first { $0.id == id }
+                                Text(word.map { progress.label(for: $0) } ?? id).font(.headline)
+                                Button("Keep iPhone · \(progress.wordOverride(for: id)?.name ?? "Auto")") {
+                                    progress.resolveWord(id, keepLocal: true)
+                                }
+                                Button("Keep website · \(progress.remoteWordStatus(id)?.name ?? "Auto")") {
+                                    progress.resolveWord(id, keepLocal: false)
+                                }
+                            }.buttonStyle(.bordered).disabled(progress.isSyncing)
+                        }
+                    }
+                }
+
                 Section("On this iPhone") {
-                    Text("Word progress, game scores and your reading position stay on this device. Automatic question marks depend on word progress and may differ between devices.")
+                    Text("Game scores and your reading position stay on this iPhone.")
                     Text("With sync on, shared vocabulary corrections download from Personal.")
                 }
                 Section {

@@ -23,6 +23,29 @@ struct StudyGroups<Item> {
     }
 }
 
+private struct WordSync: Codable {
+    var remote: [String: WordMark] = [:]
+    var pending: [String: WordChange] = [:]
+    var lastSync: Date?
+
+    func hasConflict(_ id: String) -> Bool {
+        guard let edit = pending[id] else { return false }
+        return edit.base != remote[id] && edit.value != remote[id]
+    }
+
+    mutating func merge(_ snapshot: [String: WordMark], sent: [String: WordChange] = [:]) {
+        remote = snapshot
+        for (id, edit) in pending {
+            if snapshot[id] == edit.value {
+                pending[id] = nil
+            } else if let uploaded = sent[id], snapshot[id] == uploaded.value {
+                // The user changed this word again before the upload completed.
+                pending[id]?.base = uploaded.value
+            }
+        }
+    }
+}
+
 private struct ProgressFile: Codable {
     struct Edit: Codable {
         var base: StudyStatus?
@@ -36,6 +59,25 @@ private struct ProgressFile: Codable {
     var words: [String: StudyStatus] = [:]
     var automaticWords: Set<String> = []
     var vocabulary = VocabularyEdits(labels: [:], meanings: [:])
+    private var wordSync: WordSync?
+
+    var wordState: WordSync {
+        get {
+            if let wordSync { return wordSync }
+            // Pre-sync files stored only explicit edits. Never publish deck presets.
+            var state = WordSync()
+            state.pending = words.mapValues { WordChange(base: nil, value: WordMark($0)) }
+            for id in automaticWords { state.pending[id] = WordChange(base: nil, value: WordMark(nil)) }
+            return state
+        }
+        set {
+            wordSync = newValue
+            // Keep the v1 local view, including unsent edits, readable across upgrades.
+            let local = newValue.remote.merging(newValue.pending.mapValues(\.value)) { _, edit in edit }
+            words = local.compactMapValues(\.status)
+            automaticWords = Set(local.keys.filter { local[$0]?.status == nil })
+        }
+    }
 
     func hasConflict(_ id: Int) -> Bool {
         guard let edit = pending[id] else { return false }
@@ -53,13 +95,27 @@ final class StudyProgress {
     private var debounce: Task<Void, Never>?
     private var active: Task<Void, Never>?
     private var syncAgain = false
-    private(set) var errorMessage: String?
+    private var storageError: String?
+    private var questionError: String?
+    private var wordError: String?
+    private var vocabularyError: String?
+
+    var errorMessage: String? {
+        let messages = [storageError, questionError, wordError, vocabularyError].compactMap { $0 }
+        return messages.isEmpty ? nil : messages.joined(separator: "\n")
+    }
 
     var syncEnabled: Bool { file.syncEnabled }
     var isSyncing: Bool { active != nil }
     var lastSync: Date? { file.lastSync }
     var pendingCount: Int { file.pending.count }
     var conflicts: [Int] { file.pending.keys.filter(file.hasConflict).sorted() }
+    var lastWordSync: Date? { file.wordState.lastSync }
+    var pendingWordCount: Int { file.wordState.pending.count }
+    var wordConflicts: [String] {
+        let state = file.wordState
+        return state.pending.keys.filter(state.hasConflict).sorted()
+    }
 
     init(url: URL = URL.applicationSupportDirectory.appending(path: "citizenship-progress-v1.json"),
          transport: ProgressTransporting = ProgressTransport()) {
@@ -71,7 +127,7 @@ final class StudyProgress {
             // First launch. Do not connect until the user chooses to share progress.
         } catch {
             unreadable = true
-            errorMessage = "Cannot open saved progress. Unlock your iPhone and reopen the app. Changes are disabled to protect your data."
+            storageError = "Cannot open saved progress. Unlock your iPhone and reopen the app. Changes are disabled to protect your data."
         }
     }
 
@@ -88,6 +144,11 @@ final class StudyProgress {
 
     func wordOverride(for id: String) -> StudyStatus? {
         file.automaticWords.contains(id) ? nil : file.words[id] ?? defaultWords[id]
+    }
+
+    func remoteWordStatus(_ id: String) -> StudyStatus? {
+        if let mark = file.wordState.remote[id] { return mark.status }
+        return defaultWords[id]
     }
 
     func wordStatus(_ id: String) -> StudyStatus { wordOverride(for: id) ?? .tolearn }
@@ -118,18 +179,26 @@ final class StudyProgress {
         return statuses.contains(.learning) || statuses.contains(.learned) ? .learning : .tolearn
     }
 
-    func setWord(_ id: String, _ status: StudyStatus) {
-        commit {
-            $0.words[id] = status
-            $0.automaticWords.remove(id)
+    func setWord(_ id: String, _ status: StudyStatus) { updateWord(id, WordMark(status)) }
+    func clearWord(_ id: String) { updateWord(id, WordMark(nil)) }
+
+    private func updateWord(_ id: String, _ mark: WordMark) {
+        var state = file.wordState
+        guard (state.pending[id]?.value ?? state.remote[id]) != mark else { return }
+        if state.pending[id] == nil {
+            state.pending[id] = WordChange(base: state.remote[id], value: mark)
+        } else {
+            state.pending[id]?.value = mark
         }
+        if commit({ $0.wordState = state }) { scheduleSync() }
     }
 
-    func clearWord(_ id: String) {
-        commit {
-            $0.words[id] = nil
-            $0.automaticWords.insert(id)
-        }
+    func resolveWord(_ id: String, keepLocal: Bool) {
+        var state = file.wordState
+        guard state.hasConflict(id) else { return }
+        if keepLocal { state.pending[id]?.base = state.remote[id] }
+        else { state.pending[id] = nil }
+        if commit({ $0.wordState = state }) { scheduleSync() }
     }
 
     func setQuestion(_ id: Int, _ status: StudyStatus?) {
@@ -160,10 +229,12 @@ final class StudyProgress {
             active?.cancel()
             syncAgain = false
             if commit({ $0.syncEnabled = false }) {
-                errorMessage = nil
+                questionError = nil
+                wordError = nil
+                vocabularyError = nil
             } else {
                 file.syncEnabled = false
-                errorMessage = "Sync paused. Couldn’t save this setting. Check free storage and turn sync off again before restarting."
+                storageError = "Sync paused. Couldn’t save this setting. Check free storage and turn sync off again before restarting."
             }
         }
     }
@@ -179,7 +250,7 @@ final class StudyProgress {
             file = next
             return true
         } catch {
-            errorMessage = "Couldn’t save progress on this device. Check free storage and try again."
+            storageError = "Couldn’t save progress on this device. Check free storage and try again."
             return false
         }
     }
@@ -218,6 +289,13 @@ final class StudyProgress {
     }
 
     private func exchange() async {
+        async let questions: Void = exchangeQuestions()
+        async let words: Void = exchangeWords()
+        async let vocabulary: Void = exchangeVocabulary()
+        _ = await (questions, words, vocabulary)
+    }
+
+    private func exchangeQuestions() async {
         do {
             var snapshot = try await transport.download()
             try Task.checkCancellation()
@@ -245,18 +323,40 @@ final class StudyProgress {
                     else { next.pending[id]?.base = edit.value } // A new tap arrived during upload.
                 }) else { return }
             }
-            guard commit({ $0.lastSync = Date() }) else { return }
+            if commit({ $0.lastSync = Date() }) { questionError = nil }
         } catch {
-            if !Task.isCancelled { errorMessage = "Couldn’t sync questions. Your changes are saved on this device. Try again when connected." }
-            return
+            if !Task.isCancelled { questionError = "Couldn’t sync questions. Your changes are saved on this device." }
         }
+    }
 
+    private func exchangeWords() async {
+        do {
+            let snapshot = try await transport.downloadWords()
+            try Task.checkCancellation()
+            var state = file.wordState
+            state.merge(snapshot)
+            let changes = state.pending.filter { !state.hasConflict($0.key) }
+            if !changes.isEmpty {
+                guard commit({ $0.wordState = state }) else { return }
+                let saved = try await transport.saveWords(changes)
+                try Task.checkCancellation()
+                state = file.wordState
+                state.merge(saved, sent: changes)
+            }
+            state.lastSync = Date()
+            if commit({ $0.wordState = state }) { wordError = nil }
+        } catch {
+            if !Task.isCancelled { wordError = "Couldn’t sync words. Your changes are saved on this device." }
+        }
+    }
+
+    private func exchangeVocabulary() async {
         do {
             let vocabulary = try await transport.vocabulary()
             try Task.checkCancellation()
-            if commit({ $0.vocabulary = vocabulary }) { errorMessage = nil }
+            if commit({ $0.vocabulary = vocabulary }) { vocabularyError = nil }
         } catch {
-            if !Task.isCancelled { errorMessage = "Couldn’t update vocabulary. Using the saved words and translations." }
+            if !Task.isCancelled { vocabularyError = "Couldn’t update vocabulary. Using the saved words and translations." }
         }
     }
 }
