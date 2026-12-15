@@ -21,7 +21,7 @@ struct ItineraryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(day.dateLabel).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(day.dateLabel).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: editDay) {
                     Label(canEdit ? "Edit day" : "Enable editing", systemImage: canEdit ? "square.and.pencil" : "lock")
@@ -31,7 +31,7 @@ struct ItineraryView: View {
                 .font(.subheadline.bold()).foregroundStyle(TripStyle.indigo)
             }
             Text(verbatim: heading)
-                .font(.headline).foregroundStyle(TripStyle.muted)
+                .font(.subheadline.weight(.medium)).foregroundStyle(TripStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
 
             ForEach(trip.stays) { stay in
@@ -54,7 +54,7 @@ struct ItineraryView: View {
                     .padding(.top, 10)
                 }
             }
-            if let lodging = day.lodgingNote, trip.night(on: day.date) == nil {
+            if let lodging = day.lodgingNote, day.flight == nil, trip.night(on: day.date) == nil {
                 Label(lodging, systemImage: "moon.stars.fill").font(.subheadline.bold())
                     .foregroundStyle(TripStyle.purple).padding(.top, 10)
             }
@@ -65,18 +65,25 @@ struct ItineraryView: View {
             }
             .font(.subheadline.bold()).padding(.vertical, 4)
 
+            Divider()
+            Text("Local time · Arrive / Depart · Estimated · TBD")
+                .font(.caption).foregroundStyle(TripStyle.muted).padding(.vertical, 10)
             if let flight = day.flight {
-                Label(flight, systemImage: "airplane").font(.subheadline.bold())
-                    .foregroundStyle(TripStyle.navy)
-                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(TripStyle.mapTint, in: RoundedRectangle(cornerRadius: 10))
-                    .padding(.bottom, 12)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(flight).font(.footnote.bold())
+                    if trip.id == "italy-2027" {
+                        Text("TAP Portugal · Economy · 1 stop in Lisbon included in travel time")
+                        Text("Round-trip total for 2 travelers · US$1,180.26")
+                    }
+                }
+                .font(.caption).foregroundStyle(TripStyle.navy)
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(TripStyle.mapTint, in: RoundedRectangle(cornerRadius: 10))
+                .padding(.bottom, 12)
             }
-            Text("Local time · ≈ Estimated · TBD To be determined")
-                .font(.caption).foregroundStyle(TripStyle.muted).padding(.bottom, 12)
             ForEach(Array(day.visits.enumerated()), id: \.element.id) { index, visit in
                 TimelineStop(visit: visit, next: index + 1 < day.visits.count ? day.visits[index + 1] : nil,
-                             number: day.number(for: visit), dayColor: TripStyle.day(dayIndex),
+                             dayColor: TripStyle.day(dayIndex),
                              canEdit: canEdit, busy: busy, edit: { editVisit(visit) }, locate: { showMap(visit) })
             }
 
@@ -97,9 +104,11 @@ struct ItineraryView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(TripStyle.ink)
-        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 24)
+        .padding(.horizontal, 10).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(TripStyle.canvas)
+        .background(TripStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(TripStyle.line) }
+        .padding(10)
     }
 
     @ViewBuilder private var dayActions: some View {
@@ -126,7 +135,6 @@ struct ItineraryView: View {
 private struct TimelineStop: View {
     let visit: Visit
     let next: Visit?
-    let number: Int?
     let dayColor: Color
     let canEdit: Bool
     let busy: Bool
@@ -138,7 +146,7 @@ private struct TimelineStop: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
-            let badge = StopBadge(visit: visit, number: number, dayColor: dayColor)
+            let badge = StopBadge(visit: visit, number: nil, dayColor: dayColor)
             if visit.coordinate != nil {
                 Button(action: locate) {
                     badge.frame(width: 44, height: 44, alignment: .top).contentShape(Rectangle())
@@ -164,27 +172,19 @@ private struct TimelineStop: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if !typeSize.isAccessibilitySize { PlaceThumbnail(visit: visit, width: 82) }
                     }
-                    .frame(minHeight: 44, alignment: .top)
+                    .frame(minHeight: 26, alignment: .top)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Open stop details")
 
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { timeAndStay }
-                    VStack(alignment: .leading, spacing: 0) { timeAndStay }
-                }
-
+                timeControl
                 if let url = visit.ticketURL {
                     Link(destination: url) {
                         Text(visit.ticketLabel?.itineraryLabel ?? "Official tickets")
                             .font(.subheadline.bold()).underline().foregroundStyle(TripStyle.navy)
                             .frame(minHeight: 44)
                     }
-                }
-                if let point = visit.coordinate, visit.arrive != nil || !visit.transfer {
-                    MapButtons(coordinate: point)
-                        .padding(.top, 2)
                 }
                 if let next {
                     if let mode = next.inboundMode {
@@ -194,7 +194,7 @@ private struct TimelineStop: View {
                     }
                 }
             }
-            .padding(.bottom, 15)
+            .padding(.bottom, 10)
         }
         .background(alignment: .topLeading) {
             if next != nil {
@@ -209,23 +209,21 @@ private struct TimelineStop: View {
         }
     }
 
-    @ViewBuilder private var timeAndStay: some View {
+    @ViewBuilder private var timeControl: some View {
         let time = HStack(spacing: 5) {
-            Text(visit.displayTime).monospacedDigit()
+            Text(visit.displayTime.replacingOccurrences(of: "≈", with: "")).monospacedDigit()
             if canEdit { Image(systemName: "pencil") }
         }
         .font(.footnote.bold()).foregroundStyle(TripStyle.timeText)
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(TripStyle.timeFill, in: Capsule())
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(TripStyle.timeFill, in: RoundedRectangle(cornerRadius: 6))
         if canEdit {
             Button(action: edit) { time.frame(minHeight: 44).contentShape(Rectangle()) }
                 .disabled(busy).accessibilityHint("Edit this stop and its local times")
         } else {
             time.padding(.vertical, 5)
         }
-        if let length = visit.stayLength {
-            Text("Stay \(length)").font(.caption).foregroundStyle(TripStyle.muted)
-        }
+
     }
 }
 
@@ -318,6 +316,7 @@ struct VisitDetail: View {
                 Section("Shared place note") { Text(verbatim: note).textSelection(.enabled) }
             }
             Section("Local schedule") {
+                if let length = visit.stayLength { LabeledContent("Stay", value: length) }
                 if let arrival = visit.arrive { LabeledContent("Arrive", value: TripCalendar.clockLabel(arrival)) }
                 if let departure = visit.depart { LabeledContent("Depart", value: TripCalendar.clockLabel(departure)) }
                 if let entry = visit.entry { LabeledContent("Entry target", value: entry) }
@@ -348,7 +347,9 @@ struct VisitDetail: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(TripStyle.canvas)
+        .background(TripStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(TripStyle.line) }
+        .padding(10)
         .navigationTitle("Stop details")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -394,7 +395,9 @@ struct StaysView: View {
             .padding()
         }
         .scrollPosition(id: $selectedID, anchor: .top)
-        .background(TripStyle.canvas)
+        .background(TripStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(TripStyle.line) }
+        .padding(10)
     }
 }
 

@@ -45,7 +45,13 @@ enum PresentationTests {
         precondition(credit?.sourceURL.absoluteString == "https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg")
         precondition(credit?.author == "FeaturedPics" && credit?.license == "CC BY-SA 4.0")
         var custom = day.newPlace()
+        precondition(trip.days[0].visits.map(\.iconKind) == ["airport", "airport"])
+        precondition(colosseum.iconKind == "sight")
+        custom.kind = "hotel"
+        custom.en = "Breakfast at the hotel"
+        precondition(custom.iconKind == "restaurant")
         custom.en = "Colosseum"
+        precondition(custom.iconKind == "hotel")
         precondition(PlacePhoto.forVisit(custom) == nil)
         print("Date, schedule, stop numbering, lodging and credited offline photo tests passed.")
     }

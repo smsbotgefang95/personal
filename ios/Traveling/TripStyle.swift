@@ -19,21 +19,21 @@ enum TripStyle {
         #endif
     }
 
-    static let canvas = adaptive(0xf7f8fa, 0x12151c)
+    static let canvas = adaptive(0xf5f8fa, 0x12151c)
     static let surface = adaptive(0xffffff, 0x202530)
-    static let ink = adaptive(0x202124, 0xf6f7fc)
-    static let muted = adaptive(0x536175, 0xb9c5da)
-    static let indigo = adaptive(0x4f46e5, 0xafaaff)
+    static let ink = adaptive(0x182d40, 0xf6f7fc)
+    static let muted = adaptive(0x58697a, 0xb9c5da)
+    static let indigo = adaptive(0x096b66, 0x86e2d1)
     static let navy = adaptive(0x214976, 0xbcd9ff)
     static let mapFill = rgb(0x214976)
     static let mapTint = adaptive(0xedf3fa, 0x26354d)
     static let lavender = adaptive(0xf2eafa, 0x322841)
     static let plum = adaptive(0x382754, 0xf0e4ff)
     static let purple = adaptive(0x633799, 0xceb3ff)
-    static let timeText = adaptive(0x393586, 0xdad9ff)
-    static let timeFill = adaptive(0xececfd, 0x312f59)
-    static let legFill = adaptive(0xedf1f5, 0x202935)
-    static let line = adaptive(0xccd4df, 0x495567)
+    static let timeText = adaptive(0x0a615c, 0xa3f2e9)
+    static let timeFill = adaptive(0xe6f5f2, 0x153e39)
+    static let legFill = adaptive(0xf4f7fa, 0x202935)
+    static let line = adaptive(0xdce4ea, 0x495567)
     static let header = LinearGradient(colors: [rgb(0x173a88), rgb(0x0f766e), rgb(0xa85512)],
                                        startPoint: .leading, endPoint: .trailing)
 
@@ -43,36 +43,17 @@ enum TripStyle {
 
     static func day(_ index: Int) -> Color { rgb(palette[index % palette.count]) }
 
-    static func marker(_ kind: String) -> (symbol: String?, color: Color)? {
+    static func marker(_ kind: String, dayColor: Color) -> Color {
         switch kind {
-        case "hotel": return ("bed.double.fill", rgb(0x80482e))
-        case "airport": return ("airplane", rgb(0x08786b))
-        case "rail": return ("tram.fill", rgb(0x172f50))
-        case "restaurant": return (nil, rgb(0xa33d32))
-        case "ferry": return ("ferry.fill", rgb(0x176379))
-        case "bus": return ("bus.fill", rgb(0x946100))
-        default: return nil
+        case "hotel": return rgb(0xf53d93)
+        case "airport": return rgb(0x1695ff)
+        case "rail": return rgb(0x5655fa)
+        case "restaurant": return rgb(0xff573c)
+        case "ferry": return rgb(0x00bcaf)
+        case "bus": return rgb(0x009fc4)
+        case "sight": return rgb(0xffa000)
+        default: return dayColor
         }
-    }
-}
-
-// The same apple outline used by the website's restaurant pins.
-private struct RestaurantIcon: Shape {
-    func path(in rect: CGRect) -> Path {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: rect.minX + x * rect.width / 24, y: rect.minY + y * rect.height / 24)
-        }
-        var path = Path()
-        path.move(to: point(12, 7))
-        path.addCurve(to: point(4.9, 7.1), control1: point(10, 5.4), control2: point(6.8, 5.2))
-        path.addCurve(to: point(9, 20), control1: point(1.8, 10.3), control2: point(5.2, 20))
-        path.addCurve(to: point(12, 18.6), control1: point(10.2, 20), control2: point(11, 19.2))
-        path.addCurve(to: point(15, 20), control1: point(13, 19.2), control2: point(13.8, 20))
-        path.addCurve(to: point(19.1, 7.1), control1: point(18.8, 20), control2: point(22.2, 10.3))
-        path.addCurve(to: point(12, 7), control1: point(17.2, 5.2), control2: point(14, 5.4))
-        path.addCurve(to: point(16, 2), control1: point(12, 4.4), control2: point(13.5, 2.8))
-        path.addCurve(to: point(12, 7), control1: point(15.9, 4.5), control2: point(14.5, 6.3))
-        return path
     }
 }
 
@@ -82,31 +63,14 @@ struct StopBadge: View {
     let dayColor: Color
 
     var body: some View {
-        Group {
-            if let marker = TripStyle.marker(visit.kind) {
-                HStack(spacing: 2) {
-                    if let symbol = marker.symbol {
-                        Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                    } else {
-                        RestaurantIcon().stroke(lineWidth: 1.45).frame(width: 17, height: 17)
-                    }
-                    if let number { Text("\(number)") }
-                }
-                .padding(.horizontal, 2)
-                .frame(width: number == nil ? 26 : 40, height: 26)
-                .background(marker.color, in: RoundedRectangle(cornerRadius: 7))
-            } else if let number {
-                Text("\(number)").frame(width: 26, height: 26).background(dayColor, in: Circle())
-            } else {
-                Circle().strokeBorder(dayColor, lineWidth: 2).frame(width: 12, height: 12)
-                    .frame(width: 26, height: 26).background(TripStyle.surface, in: Circle())
-            }
+        let kind = visit.iconKind
+        HStack(spacing: 2) {
+            Image("trip-" + kind).resizable().frame(width: 17, height: 17)
+            if let number { Text(String(number)).font(.caption.bold()).minimumScaleFactor(0.7) }
         }
-        .font(.system(size: 14, weight: .bold))
-        .monospacedDigit()
-        .minimumScaleFactor(0.7)
         .foregroundStyle(.white)
-        .frame(width: 40, height: 28)
+        .frame(width: number == nil ? 26 : 40, height: 26)
+        .background(TripStyle.marker(kind, dayColor: dayColor), in: RoundedRectangle(cornerRadius: 7))
         .accessibilityHidden(true)
     }
 }
@@ -147,21 +111,35 @@ struct PlaceThumbnail: View {
 
 struct TripBanner<Accessory: View>: View {
     let title: String
-    let symbol: String
+    let symbol: String?
     @ViewBuilder let accessory: () -> Accessory
 
     var body: some View {
         HStack(spacing: 8) {
-            Label(title, systemImage: symbol)
+            Group {
+                if let symbol {
+                    Label(title, systemImage: symbol)
+                } else {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 0) {
+                            Color(red: 0.07, green: 0.51, blue: 0.39)
+                            Color.white
+                            Color(red: 0.83, green: 0.27, blue: 0.27)
+                        }
+                        .frame(width: 27, height: 18).clipShape(RoundedRectangle(cornerRadius: 3))
+                        Text(title)
+                    }
+                }
+            }
                 .font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             accessory()
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(TripStyle.ink)
         .padding(.horizontal, 16).padding(.vertical, 5)
         .frame(minHeight: 54)
-        .background { TripStyle.header }
+        .background(TripStyle.surface)
     }
 }
 
@@ -172,7 +150,7 @@ struct TripHeader: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TripBanner(title: trip.id == "italy-2027" ? "Trip to Italy" : trip.title, symbol: "airplane") {
+            TripBanner(title: trip.id == "italy-2027" ? "Trip to Italy" : trip.title, symbol: nil) {
                 Menu {
                     Picker("Travel day", selection: $index) {
                         ForEach(trip.days.indices, id: \.self) { i in
@@ -190,13 +168,12 @@ struct TripHeader: View {
                     }
                     .font(.footnote.bold())
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(.white.opacity(0.18), in: Capsule())
-                    .overlay { Capsule().strokeBorder(.white.opacity(0.34)) }
+                    .background(TripStyle.legFill, in: RoundedRectangle(cornerRadius: 6))
                     .frame(minHeight: 44)
                     .contentShape(Capsule())
                 }
                 .menuIndicator(.hidden)
-                .tint(.white)
+                .tint(TripStyle.ink)
                 .accessibilityLabel("All days, \(trip.dateRange)")
                 .accessibilityValue(trip.days[index].dateLabel)
             }
@@ -211,12 +188,12 @@ struct TripHeader: View {
                                     Circle().fill(TripStyle.day(i)).frame(width: 8, height: 8)
                                     Text(day.dateLabel).font(.subheadline.weight(i == index ? .bold : .medium))
                                 }
-                                .foregroundStyle(i == index ? TripStyle.ink : TripStyle.muted)
+                                .foregroundStyle(i == index ? TripStyle.timeText : TripStyle.muted)
                                 .padding(.horizontal, 11).padding(.vertical, 9)
                                 .background(i == index ? TripStyle.timeFill : .clear, in: RoundedRectangle(cornerRadius: 10))
                                 .overlay {
                                     if i == index {
-                                        RoundedRectangle(cornerRadius: 10).strokeBorder(TripStyle.indigo.opacity(0.4))
+                                        HStack { TripStyle.indigo.frame(width: 3); Spacer() }.allowsHitTesting(false)
                                     }
                                 }
                                 .frame(minHeight: 44)

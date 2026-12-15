@@ -105,3 +105,16 @@ extension Visit {
 
     var stayLength: String? { TripCalendar.interval(arrive, depart) }
 }
+
+extension Visit {
+    // A meal at a hotel keeps its lodging reference and gets the meal icon.
+    var iconKind: String {
+        if (en + " " + zh).range(of: #"(?i)\b(breakfast|brunch|lunch|dinner)\b|[早午晚][餐饭飯]"#, options: .regularExpression) != nil {
+            return "restaurant"
+        }
+        switch kind {
+        case "airport", "hotel", "restaurant", "rail", "bus", "ferry": return kind
+        default: return transfer ? "transfer" : "sight"
+        }
+    }
+}
