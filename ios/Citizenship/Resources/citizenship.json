@@ -1,0 +1,6515 @@
+{
+  "questions": [
+    {
+      "id": 0,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What is the supreme law of the land?",
+      "qZh": "美国的最高法律是什么？",
+      "a": "The Constitution",
+      "aZh": "《宪法》",
+      "wordIDs": [
+        "supreme",
+        "law",
+        "land",
+        "constitution"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=26s"
+    },
+    {
+      "id": 1,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What does the Constitution do?",
+      "qZh": "《宪法》的作用是什么？",
+      "a": "• Sets up the government\n• Defines the government\n• Protects basic rights of Americans",
+      "aZh": "• 建立政府\n• 规定政府职能\n• 保护美国人的基本权利",
+      "wordIDs": [
+        "constitution",
+        "set",
+        "government",
+        "define",
+        "protect",
+        "basic",
+        "right",
+        "american"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=65s"
+    },
+    {
+      "id": 2,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "The idea of self-government is in the first three words of the Constitution. What are these words?",
+      "qZh": "自治的理念体现在《宪法》的前三个词中，这三个词是什么？",
+      "a": "We the People",
+      "aZh": "我们人民（We the People）",
+      "wordIDs": [
+        "idea",
+        "self",
+        "government",
+        "first",
+        "word",
+        "constitution",
+        "people"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=113s"
+    },
+    {
+      "id": 3,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What is an amendment?",
+      "qZh": "什么是修正案？",
+      "a": "• A change (to the Constitution)\n• An addition (to the Constitution)",
+      "aZh": "• 对宪法的修改\n• 对宪法的补充",
+      "wordIDs": [
+        "amendment",
+        "change",
+        "constitution",
+        "addition"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=150s"
+    },
+    {
+      "id": 4,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What do we call the first ten amendments to the Constitution?",
+      "qZh": "《宪法》的前十条修正案被称作什么？",
+      "a": "The Bill of Rights",
+      "aZh": "《权利法案》",
+      "wordIDs": [
+        "call",
+        "first",
+        "amendment",
+        "constitution",
+        "bill",
+        "right"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=194s"
+    },
+    {
+      "id": 5,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What is one right or freedom from the First Amendment?",
+      "qZh": "第一修正案规定的权利或自由之一是什么？",
+      "a": "• Speech\n• Religion\n• Assembly\n• Press\n• Petition the government",
+      "aZh": "• 言论自由\n• 宗教自由\n• 集会自由\n• 新闻自由\n• 向政府请愿的权利",
+      "wordIDs": [
+        "right",
+        "freedom",
+        "first",
+        "amendment",
+        "speech",
+        "religion",
+        "assembly",
+        "press",
+        "petition",
+        "government"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=238s"
+    },
+    {
+      "id": 6,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "How many amendments does the Constitution have?",
+      "qZh": "《宪法》共有多少条修正案？",
+      "a": "Twenty-seven (27)",
+      "aZh": "二十七（27）条",
+      "wordIDs": [
+        "many",
+        "amendment",
+        "constitution",
+        "twenty"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=275s"
+    },
+    {
+      "id": 7,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What did the Declaration of Independence do?",
+      "qZh": "《独立宣言》的作用是什么？",
+      "a": "• Announced our independence (from Great Britain)\n• Declared our independence (from Great Britain)\n• Said that the United States is free (from Great Britain)",
+      "aZh": "• 宣布美国（脱离英国）独立\n• 声明美国自由",
+      "wordIDs": [
+        "declaration",
+        "independence",
+        "announce",
+        "great",
+        "britain",
+        "declare",
+        "said",
+        "unit",
+        "state",
+        "free"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=312s"
+    },
+    {
+      "id": 8,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What are two rights in the Declaration of Independence?",
+      "qZh": "《独立宣言》中提到的两项权利是什么？",
+      "a": "• Life\n• Liberty\n• Pursuit of happiness",
+      "aZh": "• 生命\n• 自由\n• 追求幸福",
+      "wordIDs": [
+        "right",
+        "declaration",
+        "independence",
+        "life",
+        "liberty",
+        "pursuit",
+        "happiness"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=363s"
+    },
+    {
+      "id": 9,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What is freedom of religion?",
+      "qZh": "什么是宗教自由？",
+      "a": "You can practice any religion, or not practice a religion.",
+      "aZh": "你可以信仰任何宗教，也可以不信仰任何宗教。",
+      "wordIDs": [
+        "freedom",
+        "religion",
+        "practice"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=409s"
+    },
+    {
+      "id": 10,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What is the economic system in the United States?",
+      "qZh": "美国的经济体制是什么？",
+      "a": "• Capitalist economy\n• Market economy",
+      "aZh": "• 资本主义经济\n• 市场经济",
+      "wordIDs": [
+        "economic",
+        "system",
+        "unit",
+        "state",
+        "capitalist",
+        "economy",
+        "market"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=464s"
+    },
+    {
+      "id": 11,
+      "c": "Principles of American Democracy",
+      "cZh": "美国民主原则",
+      "q": "What is the \"rule of law\"?",
+      "qZh": "什么是「法治」？",
+      "a": "• Everyone must follow the law.\n• Leaders must obey the law.\n• Government must obey the law.\n• No one is above the law.",
+      "aZh": "• 每个人都必须遵守法律\n• 领导人必须遵守法律\n• 政府必须遵守法律\n• 任何人都不能凌驾于法律之上",
+      "wordIDs": [
+        "rule",
+        "law",
+        "everyone",
+        "follow",
+        "leader",
+        "obey",
+        "government",
+        "above"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=501s"
+    },
+    {
+      "id": 12,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Name one branch or part of the government.",
+      "qZh": "说出政府的一个分支。",
+      "a": "• Congress / Legislative\n• President / Executive\n• The courts / Judicial",
+      "aZh": "• 国会 / 立法\n• 总统 / 行政\n• 法院 / 司法",
+      "wordIDs": [
+        "branch",
+        "part",
+        "government",
+        "congress",
+        "legislative",
+        "president",
+        "executive",
+        "court",
+        "judicial"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=548s"
+    },
+    {
+      "id": 13,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What stops one branch of government from becoming too powerful?",
+      "qZh": "是什么阻止政府中的一个分支权力过大？",
+      "a": "• Checks and balances\n• Separation of powers",
+      "aZh": "• 制衡（Checks and balances）\n• 三权分立",
+      "wordIDs": [
+        "stop",
+        "branch",
+        "government",
+        "become",
+        "powerful",
+        "check",
+        "balance",
+        "separation",
+        "power"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=585s"
+    },
+    {
+      "id": 14,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who is in charge of the executive branch?",
+      "qZh": "谁是行政部门的最高负责人？",
+      "a": "The President",
+      "aZh": "总统",
+      "wordIDs": [
+        "charge",
+        "executive",
+        "branch",
+        "president"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=627s"
+    },
+    {
+      "id": 15,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who makes federal laws?",
+      "qZh": "谁制定联邦法律？",
+      "a": "• Congress\n• Senate and House (of Representatives)\n• (U.S. or national) legislature",
+      "aZh": "• 国会\n• 参议院和众议院\n• 美国立法机构",
+      "wordIDs": [
+        "make",
+        "federal",
+        "law",
+        "congress",
+        "senate",
+        "house",
+        "representative",
+        "national",
+        "legislature"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=659s"
+    },
+    {
+      "id": 16,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What are the two parts of the U.S. Congress?",
+      "qZh": "美国国会由哪两部分组成？",
+      "a": "The Senate and House (of Representatives)",
+      "aZh": "参议院和众议院",
+      "wordIDs": [
+        "part",
+        "congress",
+        "senate",
+        "house",
+        "representative"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=696s"
+    },
+    {
+      "id": 17,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "How many U.S. Senators are there?",
+      "qZh": "美国共有多少名参议员？",
+      "a": "One hundred (100)",
+      "aZh": "一百（100）名",
+      "wordIDs": [
+        "many",
+        "senator",
+        "hundr"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=735s"
+    },
+    {
+      "id": 18,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "We elect a U.S. Senator for how many years?",
+      "qZh": "美国参议员每届任期多少年？",
+      "a": "Six (6)",
+      "aZh": "六（6）年",
+      "wordIDs": [
+        "elect",
+        "senator",
+        "many",
+        "year"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=767s"
+    },
+    {
+      "id": 19,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who is one of your state's U.S. Senators now?",
+      "qZh": "你所在州现任的一位联邦参议员是谁？",
+      "a": "Answers will vary. [Look up your state's senators at senate.gov]",
+      "aZh": "答案因州而异。请在 senate.gov 查询本州参议员。",
+      "wordIDs": [
+        "state",
+        "senator",
+        "now",
+        "answer",
+        "vary",
+        "look",
+        "senate"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=804s"
+    },
+    {
+      "id": 20,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "The House of Representatives has how many voting members?",
+      "qZh": "众议院共有多少名有表决权的议员？",
+      "a": "Four hundred thirty-five (435)",
+      "aZh": "四百三十五（435）名",
+      "wordIDs": [
+        "house",
+        "representative",
+        "many",
+        "vote",
+        "member",
+        "hundr",
+        "thirty"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=838s"
+    },
+    {
+      "id": 21,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "We elect a U.S. Representative for how many years?",
+      "qZh": "美国众议员每届任期多少年？",
+      "a": "Two (2)",
+      "aZh": "两（2）年",
+      "wordIDs": [
+        "elect",
+        "representative",
+        "many",
+        "year"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=882s"
+    },
+    {
+      "id": 22,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Name your U.S. Representative.",
+      "qZh": "说出你所在选区的联邦众议员姓名。",
+      "a": "Answers will vary. [Look up at house.gov]",
+      "aZh": "答案因选区而异。请在 house.gov 查询。",
+      "wordIDs": [
+        "representative",
+        "answer",
+        "vary",
+        "look",
+        "house"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=915s"
+    },
+    {
+      "id": 23,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who does a U.S. Senator represent?",
+      "qZh": "参议员代表谁？",
+      "a": "All people of the state",
+      "aZh": "该州的全体人民",
+      "wordIDs": [
+        "senator",
+        "represent",
+        "people",
+        "state"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=942s"
+    },
+    {
+      "id": 24,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Why do some states have more Representatives than other states?",
+      "qZh": "为什么有些州的众议员比其他州多？",
+      "a": "• (Because of) the state's population\n• (Because) they have more people",
+      "aZh": "• 因为该州的人口\n• 因为该州人口更多",
+      "wordIDs": [
+        "state",
+        "more",
+        "representative",
+        "because",
+        "population",
+        "people"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=983s"
+    },
+    {
+      "id": 25,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "We elect a President for how many years?",
+      "qZh": "总统每届任期多少年？",
+      "a": "Four (4)",
+      "aZh": "四（4）年",
+      "wordIDs": [
+        "elect",
+        "president",
+        "many",
+        "year"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1028s"
+    },
+    {
+      "id": 26,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "In what month do we vote for President?",
+      "qZh": "我们在哪个月份选举总统？",
+      "a": "November",
+      "aZh": "十一月",
+      "wordIDs": [
+        "month",
+        "vote",
+        "president",
+        "november"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1070s"
+    },
+    {
+      "id": 27,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What is the name of the President of the United States now?",
+      "qZh": "现任美国总统叫什么名字？",
+      "a": "Visit uscis.gov/citizenship/testupdates for the current President.",
+      "aZh": "请访问 uscis.gov/citizenship/testupdates 查询现任总统。",
+      "wordIDs": [
+        "president",
+        "unit",
+        "state",
+        "now",
+        "visit",
+        "citizenship",
+        "current"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1107s"
+    },
+    {
+      "id": 28,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What is the name of the Vice President of the United States now?",
+      "qZh": "现任美国副总统叫什么名字？",
+      "a": "Visit uscis.gov/citizenship/testupdates for the current Vice President.",
+      "aZh": "请访问 uscis.gov/citizenship/testupdates 查询现任副总统。",
+      "wordIDs": [
+        "vice",
+        "president",
+        "unit",
+        "state",
+        "now",
+        "visit",
+        "citizenship",
+        "current"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1136s"
+    },
+    {
+      "id": 29,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "If the President can no longer serve, who becomes President?",
+      "qZh": "如果总统无法继续任职，谁将担任总统？",
+      "a": "The Vice President",
+      "aZh": "副总统",
+      "wordIDs": [
+        "president",
+        "longer",
+        "serve",
+        "become",
+        "vice"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1176s"
+    },
+    {
+      "id": 30,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "If both the President and the Vice President can no longer serve, who becomes President?",
+      "qZh": "如果总统和副总统都无法继续任职，谁将担任总统？",
+      "a": "The Speaker of the House",
+      "aZh": "众议院议长",
+      "wordIDs": [
+        "both",
+        "president",
+        "vice",
+        "longer",
+        "serve",
+        "become",
+        "speaker",
+        "house"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1237s"
+    },
+    {
+      "id": 31,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who is the Commander in Chief of the military?",
+      "qZh": "谁是军队的总司令？",
+      "a": "The President",
+      "aZh": "总统",
+      "wordIDs": [
+        "commander",
+        "chief",
+        "military",
+        "president"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1283s"
+    },
+    {
+      "id": 32,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who signs bills to become laws?",
+      "qZh": "谁签署法案使其成为法律？",
+      "a": "The President",
+      "aZh": "总统",
+      "wordIDs": [
+        "sign",
+        "bill",
+        "become",
+        "law",
+        "president"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1316s"
+    },
+    {
+      "id": 33,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who vetoes bills?",
+      "qZh": "谁有权否决法案？",
+      "a": "The President",
+      "aZh": "总统",
+      "wordIDs": [
+        "veto",
+        "bill",
+        "president"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1344s"
+    },
+    {
+      "id": 34,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What does the President's Cabinet do?",
+      "qZh": "总统内阁的职责是什么？",
+      "a": "Advises the President",
+      "aZh": "为总统提供咨询建议",
+      "wordIDs": [
+        "president",
+        "cabinet",
+        "advis"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1369s"
+    },
+    {
+      "id": 35,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What are two Cabinet-level positions?",
+      "qZh": "两个内阁级别的职位是什么？",
+      "a": "• Secretary of State\n• Secretary of Defense\n• Secretary of the Treasury\n• Attorney General\n• Secretary of Labor\n• Secretary of Education\n• (and other Cabinet Secretaries)\n• Vice President",
+      "aZh": "• 国务卿\n• 国防部长\n• 财政部长\n• 司法部长\n• 劳工部长\n• 教育部长\n• （及其他内阁部长）\n• 副总统",
+      "wordIDs": [
+        "cabinet",
+        "level",
+        "position",
+        "secretary",
+        "state",
+        "defense",
+        "treasury",
+        "attorney",
+        "general",
+        "labor",
+        "education",
+        "vice",
+        "president"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1412s"
+    },
+    {
+      "id": 36,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What does the judicial branch do?",
+      "qZh": "司法部门的职责是什么？",
+      "a": "• Reviews laws\n• Explains laws\n• Resolves disputes (disagreements)\n• Decides if a law goes against the Constitution",
+      "aZh": "• 审查法律\n• 解释法律\n• 裁决争端\n• 判定法律是否违宪",
+      "wordIDs": [
+        "judicial",
+        "branch",
+        "review",
+        "law",
+        "explain",
+        "resolve",
+        "dispute",
+        "disagreement",
+        "decide",
+        "go",
+        "against",
+        "constitution"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1462s"
+    },
+    {
+      "id": 37,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What is the highest court in the United States?",
+      "qZh": "美国级别最高的法院是哪一个？",
+      "a": "The Supreme Court",
+      "aZh": "联邦最高法院",
+      "wordIDs": [
+        "highest",
+        "court",
+        "unit",
+        "state",
+        "supreme"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1501s"
+    },
+    {
+      "id": 38,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "How many justices are on the Supreme Court?",
+      "qZh": "最高法院有多少位大法官？",
+      "a": "Nine (9)",
+      "aZh": "九（9）位",
+      "wordIDs": [
+        "many",
+        "justice",
+        "supreme",
+        "court"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1539s"
+    },
+    {
+      "id": 39,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who is the Chief Justice of the United States now?",
+      "qZh": "现任美国首席大法官是谁？",
+      "a": "Visit uscis.gov/citizenship/testupdates for the current Chief Justice.",
+      "aZh": "请访问 uscis.gov/citizenship/testupdates 查询现任首席大法官。",
+      "wordIDs": [
+        "chief",
+        "justice",
+        "unit",
+        "state",
+        "now",
+        "visit",
+        "citizenship",
+        "current"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1574s"
+    },
+    {
+      "id": 40,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Under our Constitution, some powers belong to the federal government. What is one power of the federal government?",
+      "qZh": "根据《宪法》，某些权力属于联邦政府。联邦政府的一项权力是什么？",
+      "a": "• To print money\n• To declare war\n• To create an army\n• To make treaties",
+      "aZh": "• 印制货币\n• 宣战\n• 建立军队\n• 签订条约",
+      "wordIDs": [
+        "under",
+        "constitution",
+        "power",
+        "belong",
+        "federal",
+        "government",
+        "print",
+        "money",
+        "declare",
+        "war",
+        "create",
+        "army",
+        "make",
+        "treaty"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1617s"
+    },
+    {
+      "id": 41,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Under our Constitution, some powers belong to the states. What is one power of the states?",
+      "qZh": "根据《宪法》，某些权力属于各州。各州的一项权力是什么？",
+      "a": "• Provide schooling and education\n• Provide protection (police)\n• Provide safety (fire departments)\n• Give a driver's license\n• Approve zoning and land use",
+      "aZh": "• 提供教育\n• 提供治安保护（警察）\n• 提供安全（消防）\n• 颁发驾照\n• 批准土地使用与分区",
+      "wordIDs": [
+        "under",
+        "constitution",
+        "power",
+        "belong",
+        "state",
+        "provide",
+        "school",
+        "education",
+        "protection",
+        "police",
+        "safety",
+        "fire",
+        "department",
+        "give",
+        "driver",
+        "license",
+        "approve",
+        "zon",
+        "land",
+        "use"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1676s"
+    },
+    {
+      "id": 42,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "Who is the Governor of your state now?",
+      "qZh": "你所在州的现任州长是谁？",
+      "a": "Answers will vary. [D.C. residents: \"We don't have a Governor.\"]",
+      "aZh": "答案因州而异。[华盛顿特区居民回答：「我们没有州长。」]",
+      "wordIDs": [
+        "governor",
+        "state",
+        "now",
+        "answer",
+        "vary",
+        "resident",
+        "don't"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1730s"
+    },
+    {
+      "id": 43,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What is the capital of your state?",
+      "qZh": "你所在州的首府是哪里？",
+      "a": "Answers will vary. [D.C.: \"D.C. is not a state and does not have a capital.\"]",
+      "aZh": "答案因州而异。[华盛顿特区：「特区不是州，没有州首府。」]",
+      "wordIDs": [
+        "capital",
+        "state",
+        "answer",
+        "vary"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1757s"
+    },
+    {
+      "id": 44,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What are the two major political parties in the United States?",
+      "qZh": "美国的两大主要政党是哪两个？",
+      "a": "Democratic and Republican",
+      "aZh": "民主党和共和党",
+      "wordIDs": [
+        "major",
+        "political",
+        "party",
+        "unit",
+        "state",
+        "democratic",
+        "republican"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1780s"
+    },
+    {
+      "id": 45,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What is the political party of the President now?",
+      "qZh": "现任总统所属的政党是哪一个？",
+      "a": "Visit uscis.gov/citizenship/testupdates for current info.",
+      "aZh": "请访问 uscis.gov/citizenship/testupdates 查询最新信息。",
+      "wordIDs": [
+        "political",
+        "party",
+        "president",
+        "now",
+        "visit",
+        "citizenship",
+        "current",
+        "info"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1827s"
+    },
+    {
+      "id": 46,
+      "c": "System of Government",
+      "cZh": "政府体制",
+      "q": "What is the name of the Speaker of the House of Representatives now?",
+      "qZh": "现任众议院议长叫什么名字？",
+      "a": "Visit uscis.gov/citizenship/testupdates for the current Speaker.",
+      "aZh": "请访问 uscis.gov/citizenship/testupdates 查询现任议长。",
+      "wordIDs": [
+        "speaker",
+        "house",
+        "representative",
+        "now",
+        "visit",
+        "citizenship",
+        "current"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1861s"
+    },
+    {
+      "id": 47,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "There are four amendments to the Constitution about who can vote. Describe one of them.",
+      "qZh": "《宪法》有四条关于谁可以投票的修正案。描述其中一条。",
+      "a": "• Citizens eighteen (18) and older (can vote).\n• You don't have to pay (a poll tax) to vote.\n• Any citizen can vote. (Women and men can vote.)\n• A male citizen of any race (can vote).",
+      "aZh": "• 年满 18 岁的公民可以投票\n• 投票不必缴纳人头税\n• 任何公民都可以投票（男女均可）\n• 任何种族的男性公民可以投票",
+      "wordIDs": [
+        "amendment",
+        "constitution",
+        "about",
+        "vote",
+        "describe",
+        "citizen",
+        "eighteen",
+        "older",
+        "don't",
+        "pay",
+        "poll",
+        "tax",
+        "woman",
+        "man",
+        "male",
+        "race"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1908s"
+    },
+    {
+      "id": 48,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "What is one responsibility that is only for United States citizens?",
+      "qZh": "只属于美国公民的一项责任是什么？",
+      "a": "• Serve on a jury\n• Vote in a federal election",
+      "aZh": "• 担任陪审员\n• 在联邦选举中投票",
+      "wordIDs": [
+        "responsibility",
+        "only",
+        "unit",
+        "state",
+        "citizen",
+        "serve",
+        "jury",
+        "vote",
+        "federal",
+        "election"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1965s"
+    },
+    {
+      "id": 49,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "Name one right only for United States citizens.",
+      "qZh": "只属于美国公民的一项权利是什么？",
+      "a": "• Vote in a federal election\n• Run for federal office",
+      "aZh": "• 在联邦选举中投票\n• 竞选联邦公职",
+      "wordIDs": [
+        "right",
+        "only",
+        "unit",
+        "state",
+        "citizen",
+        "vote",
+        "federal",
+        "election",
+        "run",
+        "office"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2018s"
+    },
+    {
+      "id": 50,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "What are two rights of everyone living in the United States?",
+      "qZh": "居住在美国的每个人享有的两项权利是什么？",
+      "a": "• Freedom of expression / speech\n• Freedom of assembly\n• Freedom to petition the government\n• Freedom of religion\n• The right to bear arms",
+      "aZh": "• 言论自由\n• 集会自由\n• 向政府请愿的自由\n• 宗教自由\n• 持有武器的权利",
+      "wordIDs": [
+        "right",
+        "everyone",
+        "live",
+        "unit",
+        "state",
+        "freedom",
+        "expression",
+        "speech",
+        "assembly",
+        "petition",
+        "government",
+        "religion",
+        "bear",
+        "arm"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2067s"
+    },
+    {
+      "id": 51,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "What do we show loyalty to when we say the Pledge of Allegiance?",
+      "qZh": "宣读效忠誓词时，我们是在向什么表达忠诚？",
+      "a": "• The United States\n• The flag",
+      "aZh": "• 美国\n• 美国国旗",
+      "wordIDs": [
+        "show",
+        "loyalty",
+        "say",
+        "pledge",
+        "allegiance",
+        "unit",
+        "state",
+        "flag"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2128s"
+    },
+    {
+      "id": 52,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "What is one promise you make when you become a United States citizen?",
+      "qZh": "成为美国公民时你要做出的一项承诺是什么？",
+      "a": "• Give up loyalty to other countries\n• Defend the Constitution and laws of the United States\n• Obey the laws of the United States\n• Serve in the U.S. military (if needed)\n• Serve (do important work for) the nation (if needed)\n• Be loyal to the United States",
+      "aZh": "• 放弃对其他国家的忠诚\n• 捍卫美国宪法和法律\n• 遵守美国法律\n• 必要时在美军服役\n• 必要时为国家服务\n• 忠于美国",
+      "wordIDs": [
+        "promise",
+        "make",
+        "become",
+        "unit",
+        "state",
+        "citizen",
+        "give",
+        "loyalty",
+        "country",
+        "defend",
+        "constitution",
+        "law",
+        "obey",
+        "serve",
+        "military",
+        "need",
+        "important",
+        "work",
+        "nation",
+        "loyal"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2172s"
+    },
+    {
+      "id": 53,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "How old do citizens have to be to vote for President?",
+      "qZh": "公民多少岁才可以投票选总统？",
+      "a": "Eighteen (18) and older",
+      "aZh": "年满 18 岁",
+      "wordIDs": [
+        "old",
+        "citizen",
+        "vote",
+        "president",
+        "eighteen",
+        "older"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2222s"
+    },
+    {
+      "id": 54,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "What are two ways that Americans can participate in their democracy?",
+      "qZh": "美国人参与民主的两种方式是什么？",
+      "a": "• Vote\n• Join a political party\n• Help with a campaign\n• Join a civic / community group\n• Give an elected official your opinion\n• Call Senators and Representatives\n• Publicly support or oppose an issue\n• Run for office\n• Write to a newspaper",
+      "aZh": "• 投票\n• 加入政党\n• 参与竞选活动\n• 加入公民或社区团体\n• 向民选官员表达意见\n• 致电参议员和众议员\n• 公开表态支持或反对某议题\n• 竞选公职\n• 给报纸投稿",
+      "wordIDs": [
+        "way",
+        "american",
+        "participate",
+        "democracy",
+        "vote",
+        "join",
+        "political",
+        "party",
+        "help",
+        "campaign",
+        "civic",
+        "community",
+        "group",
+        "give",
+        "elect",
+        "official",
+        "opinion",
+        "call",
+        "senator",
+        "representative",
+        "publicly",
+        "support",
+        "oppose",
+        "issue",
+        "run",
+        "office",
+        "write",
+        "newspaper"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2264s"
+    },
+    {
+      "id": 55,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "When is the last day you can send in federal income tax forms?",
+      "qZh": "联邦所得税申报的最后期限是哪一天？",
+      "a": "April 15",
+      "aZh": "4 月 15 日",
+      "wordIDs": [
+        "last",
+        "day",
+        "send",
+        "federal",
+        "income",
+        "tax",
+        "form",
+        "april"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2327s"
+    },
+    {
+      "id": 56,
+      "c": "Rights and Responsibilities",
+      "cZh": "权利与责任",
+      "q": "When must all men register for the Selective Service?",
+      "qZh": "所有男性必须在什么时候进行兵役登记？",
+      "a": "• At age eighteen (18)\n• Between eighteen (18) and twenty-six (26)",
+      "aZh": "• 年满 18 岁时\n• 18 至 26 岁之间",
+      "wordIDs": [
+        "man",
+        "register",
+        "selective",
+        "service",
+        "age",
+        "eighteen",
+        "between",
+        "twenty"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2373s"
+    },
+    {
+      "id": 57,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "What is one reason colonists came to America?",
+      "qZh": "殖民者来到美洲的原因之一是什么？",
+      "a": "• Freedom\n• Political liberty\n• Religious freedom\n• Economic opportunity\n• Practice their religion\n• Escape persecution",
+      "aZh": "• 追求自由\n• 政治自由\n• 宗教自由\n• 经济机会\n• 实践自己的宗教\n• 逃离迫害",
+      "wordIDs": [
+        "reason",
+        "colonist",
+        "came",
+        "america",
+        "freedom",
+        "political",
+        "liberty",
+        "religious",
+        "economic",
+        "opportunity",
+        "practice",
+        "religion",
+        "escape",
+        "persecution"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2417s"
+    },
+    {
+      "id": 58,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "Who lived in America before the Europeans arrived?",
+      "qZh": "欧洲人到来之前，是谁住在美洲？",
+      "a": "• American Indians\n• Native Americans",
+      "aZh": "• 美洲印第安人\n• 美洲原住民",
+      "wordIDs": [
+        "live",
+        "america",
+        "before",
+        "european",
+        "arrive",
+        "american",
+        "indian",
+        "native"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2455s"
+    },
+    {
+      "id": 59,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "What group of people was taken to America and sold as slaves?",
+      "qZh": "哪一群人被带到美洲并作为奴隶出售？",
+      "a": "• Africans\n• People from Africa",
+      "aZh": "• 非洲人\n• 来自非洲的人",
+      "wordIDs": [
+        "group",
+        "people",
+        "take",
+        "america",
+        "sold",
+        "slave",
+        "african",
+        "africa"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2495s"
+    },
+    {
+      "id": 60,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "Why did the colonists fight the British?",
+      "qZh": "殖民者为什么与英国人作战？",
+      "a": "• Because of high taxes (taxation without representation)\n• Because the British army stayed in their houses (boarding, quartering)\n• Because they didn't have self-government",
+      "aZh": "• 因为税负过重（没有代议权却要纳税）\n• 因为英军强行住在他们的房子里\n• 因为他们没有自治权",
+      "wordIDs": [
+        "colonist",
+        "fight",
+        "british",
+        "because",
+        "high",
+        "tax",
+        "taxation",
+        "without",
+        "representation",
+        "army",
+        "stay",
+        "house",
+        "board",
+        "quarter",
+        "didn't",
+        "self",
+        "government"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2534s"
+    },
+    {
+      "id": 61,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "Who wrote the Declaration of Independence?",
+      "qZh": "《独立宣言》是谁写的？",
+      "a": "(Thomas) Jefferson",
+      "aZh": "（托马斯·）杰斐逊",
+      "wordIDs": [
+        "write",
+        "declaration",
+        "independence",
+        "thoma",
+        "jefferson"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2577s"
+    },
+    {
+      "id": 62,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "When was the Declaration of Independence adopted?",
+      "qZh": "《独立宣言》是何时通过的？",
+      "a": "July 4, 1776",
+      "aZh": "1776 年 7 月 4 日",
+      "wordIDs": [
+        "declaration",
+        "independence",
+        "adopt",
+        "july"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2611s"
+    },
+    {
+      "id": 63,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "There were 13 original states. Name three.",
+      "qZh": "美国最初有 13 个州。说出其中三个。",
+      "a": "New Hampshire, Massachusetts, Rhode Island, Connecticut, New York, New Jersey, Pennsylvania, Delaware, Maryland, Virginia, North Carolina, South Carolina, Georgia",
+      "aZh": "新罕布什尔、马萨诸塞、罗得岛、康涅狄格、纽约、新泽西、宾夕法尼亚、特拉华、马里兰、弗吉尼亚、北卡罗来纳、南卡罗来纳、佐治亚",
+      "wordIDs": [
+        "original",
+        "state",
+        "new",
+        "hampshire",
+        "massachusett",
+        "rhode",
+        "island",
+        "connecticut",
+        "york",
+        "jersey",
+        "pennsylvania",
+        "delaware",
+        "maryland",
+        "virginia",
+        "north",
+        "carolina",
+        "south",
+        "georgia"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2663s"
+    },
+    {
+      "id": 64,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "What happened at the Constitutional Convention?",
+      "qZh": "制宪会议上发生了什么？",
+      "a": "• The Constitution was written.\n• The Founding Fathers wrote the Constitution.",
+      "aZh": "• 宪法被撰写出来\n• 开国元勋撰写了宪法",
+      "wordIDs": [
+        "happen",
+        "constitutional",
+        "convention",
+        "constitution",
+        "write",
+        "found",
+        "father"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2727s"
+    },
+    {
+      "id": 65,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "When was the Constitution written?",
+      "qZh": "《宪法》是何时撰写的？",
+      "a": "1787",
+      "aZh": "1787 年",
+      "wordIDs": [
+        "constitution",
+        "write"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2769s"
+    },
+    {
+      "id": 66,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "The Federalist Papers supported the passage of the U.S. Constitution. Name one of the writers.",
+      "qZh": "《联邦党人文集》支持通过《美国宪法》。说出其作者之一。",
+      "a": "• (James) Madison\n• (Alexander) Hamilton\n• (John) Jay\n• Publius",
+      "aZh": "• 麦迪逊\n• 汉密尔顿\n• 杰伊\n• 普布利乌斯（笔名）",
+      "wordIDs": [
+        "federalist",
+        "paper",
+        "support",
+        "passage",
+        "constitution",
+        "writer",
+        "jame",
+        "madison",
+        "alexander",
+        "hamilton",
+        "john",
+        "jay",
+        "publius"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2809s"
+    },
+    {
+      "id": 67,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "What is one thing Benjamin Franklin is famous for?",
+      "qZh": "本杰明·富兰克林以什么闻名？",
+      "a": "• U.S. diplomat\n• Oldest member of the Constitutional Convention\n• First Postmaster General of the United States\n• Writer of \"Poor Richard's Almanac\"\n• Started the first free libraries",
+      "aZh": "• 美国外交家\n• 制宪会议中年纪最长的成员\n• 美国首任邮政总长\n• 《穷理查年鉴》的作者\n• 创办了第一批免费图书馆",
+      "wordIDs": [
+        "th",
+        "benjamin",
+        "franklin",
+        "famous",
+        "diplomat",
+        "oldest",
+        "member",
+        "constitutional",
+        "convention",
+        "first",
+        "postmaster",
+        "general",
+        "unit",
+        "state",
+        "writer",
+        "poor",
+        "richard",
+        "almanac",
+        "start",
+        "free",
+        "library"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2861s"
+    },
+    {
+      "id": 68,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "Who is the \"Father of Our Country\"?",
+      "qZh": "谁被称为「国父」？",
+      "a": "(George) Washington",
+      "aZh": "（乔治·）华盛顿",
+      "wordIDs": [
+        "father",
+        "country",
+        "george",
+        "washington"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2904s"
+    },
+    {
+      "id": 69,
+      "c": "Colonial Period and Independence",
+      "cZh": "殖民时期与独立",
+      "q": "Who was the first President?",
+      "qZh": "谁是美国第一任总统？",
+      "a": "(George) Washington",
+      "aZh": "（乔治·）华盛顿",
+      "wordIDs": [
+        "first",
+        "president",
+        "george",
+        "washington"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2936s"
+    },
+    {
+      "id": 70,
+      "c": "1800s",
+      "cZh": "19 世纪",
+      "q": "What territory did the United States buy from France in 1803?",
+      "qZh": "美国在 1803 年从法国购买了哪块领土？",
+      "a": "• The Louisiana Territory\n• Louisiana",
+      "aZh": "• 路易斯安那领地\n• 路易斯安那",
+      "wordIDs": [
+        "territory",
+        "unit",
+        "state",
+        "buy",
+        "france",
+        "louisiana"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2969s"
+    },
+    {
+      "id": 71,
+      "c": "1800s",
+      "cZh": "19 世纪",
+      "q": "Name one war fought by the United States in the 1800s.",
+      "qZh": "说出美国在 19 世纪参与的一场战争。",
+      "a": "• War of 1812\n• Mexican-American War\n• Civil War\n• Spanish-American War",
+      "aZh": "• 1812 年战争\n• 美墨战争\n• 南北战争（内战）\n• 美西战争",
+      "wordIDs": [
+        "war",
+        "fight",
+        "unit",
+        "state",
+        "mexican",
+        "american",
+        "civil",
+        "spanish"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3015s"
+    },
+    {
+      "id": 72,
+      "c": "1800s",
+      "cZh": "19 世纪",
+      "q": "Name the U.S. war between the North and the South.",
+      "qZh": "美国南北之间的战争叫什么？",
+      "a": "• The Civil War\n• The War between the States",
+      "aZh": "• 南北战争\n• 内战",
+      "wordIDs": [
+        "war",
+        "between",
+        "north",
+        "south",
+        "civil",
+        "state"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3057s"
+    },
+    {
+      "id": 73,
+      "c": "1800s",
+      "cZh": "19 世纪",
+      "q": "Name one problem that led to the Civil War.",
+      "qZh": "导致南北战争的一个问题是什么？",
+      "a": "• Slavery\n• Economic reasons\n• States' rights",
+      "aZh": "• 奴隶制\n• 经济原因\n• 州权之争",
+      "wordIDs": [
+        "problem",
+        "lead",
+        "civil",
+        "war",
+        "slavery",
+        "economic",
+        "reason",
+        "state",
+        "right"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3096s"
+    },
+    {
+      "id": 74,
+      "c": "1800s",
+      "cZh": "19 世纪",
+      "q": "What was one important thing that Abraham Lincoln did?",
+      "qZh": "亚伯拉罕·林肯所做的一件重要的事是什么？",
+      "a": "• Freed the slaves (Emancipation Proclamation)\n• Saved (or preserved) the Union\n• Led the United States during the Civil War",
+      "aZh": "• 解放了奴隶（《解放奴隶宣言》）\n• 维护了联邦的统一\n• 在南北战争期间领导美国",
+      "wordIDs": [
+        "important",
+        "th",
+        "abraham",
+        "lincoln",
+        "free",
+        "slave",
+        "emancipation",
+        "proclamation",
+        "save",
+        "preserve",
+        "union",
+        "lead",
+        "unit",
+        "state",
+        "dur",
+        "civil",
+        "war"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3132s"
+    },
+    {
+      "id": 75,
+      "c": "1800s",
+      "cZh": "19 世纪",
+      "q": "What did the Emancipation Proclamation do?",
+      "qZh": "《解放奴隶宣言》有什么作用？",
+      "a": "• Freed the slaves\n• Freed slaves in the Confederacy",
+      "aZh": "• 解放了奴隶\n• 解放了邦联各州的奴隶",
+      "wordIDs": [
+        "emancipation",
+        "proclamation",
+        "free",
+        "slave",
+        "confederacy"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3180s"
+    },
+    {
+      "id": 76,
+      "c": "1800s",
+      "cZh": "19 世纪",
+      "q": "What did Susan B. Anthony do?",
+      "qZh": "苏珊·B·安东尼做了什么？",
+      "a": "• Fought for women's rights\n• Fought for civil rights",
+      "aZh": "• 为女性权利而奋斗\n• 为民权而奋斗",
+      "wordIDs": [
+        "susan",
+        "anthony",
+        "fight",
+        "woman",
+        "right",
+        "civil"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3222s"
+    },
+    {
+      "id": 77,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "Name one war fought by the United States in the 1900s.",
+      "qZh": "说出美国在 20 世纪参与的一场战争。",
+      "a": "• World War I\n• World War II\n• Korean War\n• Vietnam War\n• (Persian) Gulf War",
+      "aZh": "• 第一次世界大战\n• 第二次世界大战\n• 朝鲜战争\n• 越南战争\n• 海湾战争",
+      "wordIDs": [
+        "war",
+        "fight",
+        "unit",
+        "state",
+        "world",
+        "korean",
+        "vietnam",
+        "persian",
+        "gulf"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3263s"
+    },
+    {
+      "id": 78,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "Who was President during World War I?",
+      "qZh": "第一次世界大战期间的美国总统是谁？",
+      "a": "(Woodrow) Wilson",
+      "aZh": "（伍德罗·）威尔逊",
+      "wordIDs": [
+        "president",
+        "dur",
+        "world",
+        "war",
+        "woodrow",
+        "wilson"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3307s"
+    },
+    {
+      "id": 79,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "Who was President during the Great Depression and World War II?",
+      "qZh": "大萧条和二战期间的美国总统是谁？",
+      "a": "(Franklin) Roosevelt",
+      "aZh": "（富兰克林·）罗斯福",
+      "wordIDs": [
+        "president",
+        "dur",
+        "great",
+        "depression",
+        "world",
+        "war",
+        "franklin",
+        "roosevelt"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3345s"
+    },
+    {
+      "id": 80,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "Who did the United States fight in World War II?",
+      "qZh": "美国在二战中与谁作战？",
+      "a": "Japan, Germany, and Italy",
+      "aZh": "日本、德国和意大利",
+      "wordIDs": [
+        "unit",
+        "state",
+        "fight",
+        "world",
+        "war",
+        "japan",
+        "germany",
+        "italy"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3389s"
+    },
+    {
+      "id": 81,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "Before he was President, Eisenhower was a general. What war was he in?",
+      "qZh": "艾森豪威尔当选总统前是一名将军。他参加了哪场战争？",
+      "a": "World War II",
+      "aZh": "第二次世界大战",
+      "wordIDs": [
+        "before",
+        "president",
+        "eisenhower",
+        "general",
+        "war",
+        "world"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3447s"
+    },
+    {
+      "id": 82,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "During the Cold War, what was the main concern of the United States?",
+      "qZh": "冷战期间美国主要担忧的是什么？",
+      "a": "Communism",
+      "aZh": "共产主义",
+      "wordIDs": [
+        "dur",
+        "cold",
+        "war",
+        "main",
+        "concern",
+        "unit",
+        "state",
+        "communism"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3490s"
+    },
+    {
+      "id": 83,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "What movement tried to end racial discrimination?",
+      "qZh": "什么运动致力于终结种族歧视？",
+      "a": "Civil rights (movement)",
+      "aZh": "民权运动",
+      "wordIDs": [
+        "movement",
+        "try",
+        "end",
+        "racial",
+        "discrimination",
+        "civil",
+        "right"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3528s"
+    },
+    {
+      "id": 84,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "What did Martin Luther King, Jr. do?",
+      "qZh": "小马丁·路德·金做了什么？",
+      "a": "• Fought for civil rights\n• Worked for equality for all Americans",
+      "aZh": "• 为民权而奋斗\n• 为所有美国人的平等而努力",
+      "wordIDs": [
+        "martin",
+        "luther",
+        "king",
+        "fight",
+        "civil",
+        "right",
+        "work",
+        "equality",
+        "american"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3571s"
+    },
+    {
+      "id": 85,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "What major event happened on September 11, 2001, in the United States?",
+      "qZh": "2001 年 9 月 11 日美国发生了什么重大事件？",
+      "a": "Terrorists attacked the United States.",
+      "aZh": "恐怖分子袭击了美国。",
+      "wordIDs": [
+        "major",
+        "event",
+        "happen",
+        "september",
+        "unit",
+        "state",
+        "terrorist",
+        "attack"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3614s"
+    },
+    {
+      "id": 86,
+      "c": "Recent American History",
+      "cZh": "近代美国历史",
+      "q": "Name one American Indian tribe in the United States.",
+      "qZh": "说出美国的一个印第安部落。",
+      "a": "Cherokee, Navajo, Sioux, Chippewa, Choctaw, Pueblo, Apache, Iroquois, Creek, Blackfeet, Seminole, Cheyenne, Arawak, Shawnee, Mohegan, Huron, Oneida, Lakota, Crow, Teton, Hopi, Inuit",
+      "aZh": "切罗基、纳瓦霍、苏族、奇珀瓦、乔克托、普韦布洛、阿帕奇、易洛魁、克里克、黑脚、塞米诺尔、夏延、阿拉瓦克、肖尼、莫西干、休伦、奥奈达、拉科塔、克罗、特顿、霍皮、因纽特等",
+      "wordIDs": [
+        "american",
+        "indian",
+        "tribe",
+        "unit",
+        "state"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3668s"
+    },
+    {
+      "id": 87,
+      "c": "Geography",
+      "cZh": "地理",
+      "q": "Name one of the two longest rivers in the United States.",
+      "qZh": "说出美国两条最长河流之一。",
+      "a": "• Missouri (River)\n• Mississippi (River)",
+      "aZh": "• 密苏里河\n• 密西西比河",
+      "wordIDs": [
+        "longest",
+        "river",
+        "unit",
+        "state",
+        "missouri",
+        "mississippi"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3702s"
+    },
+    {
+      "id": 88,
+      "c": "Geography",
+      "cZh": "地理",
+      "q": "What ocean is on the West Coast of the United States?",
+      "qZh": "美国西海岸临哪个大洋？",
+      "a": "Pacific (Ocean)",
+      "aZh": "太平洋",
+      "wordIDs": [
+        "ocean",
+        "west",
+        "coast",
+        "unit",
+        "state",
+        "pacific"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3744s"
+    },
+    {
+      "id": 89,
+      "c": "Geography",
+      "cZh": "地理",
+      "q": "What ocean is on the East Coast of the United States?",
+      "qZh": "美国东海岸临哪个大洋？",
+      "a": "Atlantic (Ocean)",
+      "aZh": "大西洋",
+      "wordIDs": [
+        "ocean",
+        "east",
+        "coast",
+        "unit",
+        "state",
+        "atlantic"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3778s"
+    },
+    {
+      "id": 90,
+      "c": "Geography",
+      "cZh": "地理",
+      "q": "Name one U.S. territory.",
+      "qZh": "说出一个美国属地。",
+      "a": "• Puerto Rico\n• U.S. Virgin Islands\n• American Samoa\n• Northern Mariana Islands\n• Guam",
+      "aZh": "• 波多黎各\n• 美属维尔京群岛\n• 美属萨摩亚\n• 北马里亚纳群岛\n• 关岛",
+      "wordIDs": [
+        "territory",
+        "puerto",
+        "rico",
+        "virgin",
+        "island",
+        "american",
+        "samoa",
+        "northern",
+        "mariana",
+        "guam"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3816s"
+    },
+    {
+      "id": 91,
+      "c": "Geography",
+      "cZh": "地理",
+      "q": "Name one state that borders Canada.",
+      "qZh": "说出一个与加拿大接壤的州。",
+      "a": "Maine, New Hampshire, Vermont, New York, Pennsylvania, Ohio, Michigan, Minnesota, North Dakota, Montana, Idaho, Washington, Alaska",
+      "aZh": "缅因、新罕布什尔、佛蒙特、纽约、宾夕法尼亚、俄亥俄、密歇根、明尼苏达、北达科他、蒙大拿、爱达荷、华盛顿、阿拉斯加",
+      "wordIDs": [
+        "state",
+        "border",
+        "canada",
+        "maine",
+        "new",
+        "hampshire",
+        "vermont",
+        "york",
+        "pennsylvania",
+        "ohio",
+        "michigan",
+        "minnesota",
+        "north",
+        "dakota",
+        "montana",
+        "idaho",
+        "washington",
+        "alaska"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3846s"
+    },
+    {
+      "id": 92,
+      "c": "Geography",
+      "cZh": "地理",
+      "q": "Name one state that borders Mexico.",
+      "qZh": "说出一个与墨西哥接壤的州。",
+      "a": "California, Arizona, New Mexico, Texas",
+      "aZh": "加利福尼亚、亚利桑那、新墨西哥、得克萨斯",
+      "wordIDs": [
+        "state",
+        "border",
+        "mexico",
+        "california",
+        "arizona",
+        "new",
+        "texa"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3879s"
+    },
+    {
+      "id": 93,
+      "c": "Geography",
+      "cZh": "地理",
+      "q": "What is the capital of the United States?",
+      "qZh": "美国的首都是哪里？",
+      "a": "Washington, D.C.",
+      "aZh": "华盛顿特区（Washington, D.C.）",
+      "wordIDs": [
+        "capital",
+        "unit",
+        "state",
+        "washington"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3913s"
+    },
+    {
+      "id": 94,
+      "c": "Geography",
+      "cZh": "地理",
+      "q": "Where is the Statue of Liberty?",
+      "qZh": "自由女神像位于何处？",
+      "a": "• New York (Harbor)\n• Liberty Island\n• (Also acceptable: New Jersey, near New York City, and on the Hudson River.)",
+      "aZh": "• 纽约港\n• 自由岛\n• （也可接受：新泽西、临近纽约市、哈德逊河上）",
+      "wordIDs": [
+        "statue",
+        "liberty",
+        "new",
+        "york",
+        "harbor",
+        "island",
+        "acceptable",
+        "jersey",
+        "near",
+        "city",
+        "hudson",
+        "river"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3950s"
+    },
+    {
+      "id": 95,
+      "c": "Symbols",
+      "cZh": "国家象征",
+      "q": "Why does the flag have 13 stripes?",
+      "qZh": "为什么美国国旗有 13 条横纹？",
+      "a": "• Because there were 13 original colonies\n• Because the stripes represent the original colonies",
+      "aZh": "• 因为最初有 13 个殖民地\n• 横纹代表最初的殖民地",
+      "wordIDs": [
+        "flag",
+        "stripe",
+        "because",
+        "original",
+        "colony",
+        "represent"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3987s"
+    },
+    {
+      "id": 96,
+      "c": "Symbols",
+      "cZh": "国家象征",
+      "q": "Why does the flag have 50 stars?",
+      "qZh": "为什么美国国旗有 50 颗星？",
+      "a": "• Because there is one star for each state\n• Because there are 50 states",
+      "aZh": "• 每颗星代表一个州\n• 美国有 50 个州",
+      "wordIDs": [
+        "flag",
+        "star",
+        "because",
+        "state"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4033s"
+    },
+    {
+      "id": 97,
+      "c": "Symbols",
+      "cZh": "国家象征",
+      "q": "What is the name of the national anthem?",
+      "qZh": "美国国歌叫什么名字？",
+      "a": "The Star-Spangled Banner",
+      "aZh": "《星条旗》（The Star-Spangled Banner）",
+      "wordIDs": [
+        "national",
+        "anthem",
+        "star",
+        "spangl",
+        "banner"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4075s"
+    },
+    {
+      "id": 98,
+      "c": "Holidays",
+      "cZh": "节日",
+      "q": "When do we celebrate Independence Day?",
+      "qZh": "我们在哪一天庆祝独立日？",
+      "a": "July 4",
+      "aZh": "7 月 4 日",
+      "wordIDs": [
+        "celebrate",
+        "independence",
+        "day",
+        "july"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4115s"
+    },
+    {
+      "id": 99,
+      "c": "Holidays",
+      "cZh": "节日",
+      "q": "Name two national U.S. holidays.",
+      "qZh": "说出两个美国法定节日。",
+      "a": "New Year's Day, Martin Luther King Jr. Day, Presidents' Day, Memorial Day, Independence Day, Labor Day, Columbus Day, Veterans Day, Thanksgiving, Christmas",
+      "aZh": "元旦、马丁·路德·金日、总统日、阵亡将士纪念日、独立日、劳动节、哥伦布日、退伍军人节、感恩节、圣诞节",
+      "wordIDs": [
+        "national",
+        "holiday",
+        "new",
+        "year",
+        "day",
+        "martin",
+        "luther",
+        "king",
+        "president",
+        "memorial",
+        "independence",
+        "labor",
+        "columbus",
+        "veteran",
+        "thanksgiv",
+        "christma"
+      ],
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4150s"
+    }
+  ],
+  "words": [
+    {
+      "id": "state",
+      "display": "state",
+      "meaning": "州",
+      "label": "政府 / 法律",
+      "count": 48,
+      "questionIDs": [
+        7,
+        10,
+        19,
+        23,
+        24,
+        27,
+        28,
+        35,
+        37,
+        39,
+        41,
+        42,
+        43,
+        44,
+        48,
+        49,
+        50,
+        51,
+        52,
+        63,
+        67,
+        70,
+        71,
+        72,
+        73,
+        74,
+        77,
+        80,
+        82,
+        85,
+        86,
+        87,
+        88,
+        89,
+        91,
+        92,
+        93,
+        96
+      ]
+    },
+    {
+      "id": "unit",
+      "display": "United",
+      "meaning": "联合的（United States 指美国）",
+      "label": "",
+      "count": 29,
+      "questionIDs": [
+        7,
+        10,
+        27,
+        28,
+        37,
+        39,
+        44,
+        48,
+        49,
+        50,
+        51,
+        52,
+        67,
+        70,
+        71,
+        74,
+        77,
+        80,
+        82,
+        85,
+        86,
+        87,
+        88,
+        89,
+        93
+      ]
+    },
+    {
+      "id": "president",
+      "display": "President",
+      "meaning": "总统",
+      "label": "政府 / 法律",
+      "count": 27,
+      "questionIDs": [
+        12,
+        14,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        45,
+        53,
+        69,
+        78,
+        79,
+        81,
+        99
+      ]
+    },
+    {
+      "id": "war",
+      "display": "war",
+      "meaning": "战争",
+      "label": "历史 / 战争",
+      "count": 23,
+      "questionIDs": [
+        40,
+        71,
+        72,
+        73,
+        74,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82
+      ]
+    },
+    {
+      "id": "constitution",
+      "display": "Constitution",
+      "meaning": "宪法",
+      "label": "政府 / 法律",
+      "count": 16,
+      "questionIDs": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        36,
+        40,
+        41,
+        47,
+        52,
+        64,
+        65,
+        66
+      ]
+    },
+    {
+      "id": "law",
+      "display": "law",
+      "meaning": "法律",
+      "label": "政府 / 法律",
+      "count": 13,
+      "questionIDs": [
+        0,
+        11,
+        15,
+        32,
+        36,
+        52
+      ]
+    },
+    {
+      "id": "right",
+      "display": "right",
+      "meaning": "权利",
+      "label": "权利 / 自由",
+      "count": 12,
+      "questionIDs": [
+        1,
+        4,
+        5,
+        8,
+        49,
+        50,
+        73,
+        76,
+        83,
+        84
+      ]
+    },
+    {
+      "id": "vote",
+      "display": "vote",
+      "meaning": "投票",
+      "label": "政府 / 法律",
+      "count": 12,
+      "questionIDs": [
+        20,
+        26,
+        47,
+        48,
+        49,
+        53,
+        54
+      ]
+    },
+    {
+      "id": "government",
+      "display": "government",
+      "meaning": "政府",
+      "label": "政府 / 法律",
+      "count": 11,
+      "questionIDs": [
+        1,
+        2,
+        5,
+        11,
+        12,
+        13,
+        40,
+        50,
+        60
+      ]
+    },
+    {
+      "id": "day",
+      "display": "day",
+      "meaning": "日／节日",
+      "label": "时间 / 日期",
+      "count": 10,
+      "questionIDs": [
+        55,
+        98,
+        99
+      ]
+    },
+    {
+      "id": "new",
+      "display": "New",
+      "meaning": "新的",
+      "label": "",
+      "count": 10,
+      "questionIDs": [
+        63,
+        91,
+        92,
+        94,
+        99
+      ]
+    },
+    {
+      "id": "american",
+      "display": "American",
+      "meaning": "美国的",
+      "label": "人物 / 公民",
+      "count": 9,
+      "questionIDs": [
+        1,
+        54,
+        58,
+        71,
+        84,
+        86,
+        90
+      ]
+    },
+    {
+      "id": "because",
+      "display": "because",
+      "meaning": "因为",
+      "label": "",
+      "count": 9,
+      "questionIDs": [
+        24,
+        60,
+        95,
+        96
+      ]
+    },
+    {
+      "id": "freedom",
+      "display": "freedom",
+      "meaning": "自由",
+      "label": "权利 / 自由",
+      "count": 8,
+      "questionIDs": [
+        5,
+        9,
+        50,
+        57
+      ]
+    },
+    {
+      "id": "independence",
+      "display": "independence",
+      "meaning": "独立",
+      "label": "历史 / 战争",
+      "count": 8,
+      "questionIDs": [
+        7,
+        8,
+        61,
+        62,
+        98,
+        99
+      ]
+    },
+    {
+      "id": "representative",
+      "display": "representative",
+      "meaning": "众议员",
+      "label": "政府 / 法律",
+      "count": 8,
+      "questionIDs": [
+        15,
+        16,
+        20,
+        21,
+        22,
+        24,
+        46,
+        54
+      ]
+    },
+    {
+      "id": "many",
+      "display": "many",
+      "meaning": "许多",
+      "label": "",
+      "count": 7,
+      "questionIDs": [
+        6,
+        17,
+        18,
+        20,
+        21,
+        25,
+        38
+      ]
+    },
+    {
+      "id": "federal",
+      "display": "federal",
+      "meaning": "联邦的",
+      "label": "政府 / 法律",
+      "count": 7,
+      "questionIDs": [
+        15,
+        40,
+        48,
+        49,
+        55
+      ]
+    },
+    {
+      "id": "house",
+      "display": "house",
+      "meaning": "众议院",
+      "label": "政府 / 法律",
+      "count": 7,
+      "questionIDs": [
+        15,
+        16,
+        20,
+        22,
+        30,
+        46,
+        60
+      ]
+    },
+    {
+      "id": "now",
+      "display": "now",
+      "meaning": "现在／目前",
+      "label": "",
+      "count": 7,
+      "questionIDs": [
+        19,
+        27,
+        28,
+        39,
+        42,
+        45,
+        46
+      ]
+    },
+    {
+      "id": "citizen",
+      "display": "citizen",
+      "meaning": "公民",
+      "label": "人物 / 公民",
+      "count": 7,
+      "questionIDs": [
+        47,
+        48,
+        49,
+        52,
+        53
+      ]
+    },
+    {
+      "id": "fight",
+      "display": "fight",
+      "meaning": "作战",
+      "label": "动作",
+      "count": 7,
+      "questionIDs": [
+        60,
+        71,
+        76,
+        77,
+        80,
+        84
+      ]
+    },
+    {
+      "id": "civil",
+      "display": "civil",
+      "meaning": "民事的／民权的",
+      "label": "历史 / 战争",
+      "count": 7,
+      "questionIDs": [
+        71,
+        72,
+        73,
+        74,
+        76,
+        83,
+        84
+      ]
+    },
+    {
+      "id": "first",
+      "display": "first",
+      "meaning": "第一",
+      "label": "时间 / 日期",
+      "count": 6,
+      "questionIDs": [
+        2,
+        4,
+        5,
+        67,
+        69
+      ]
+    },
+    {
+      "id": "religion",
+      "display": "religion",
+      "meaning": "宗教",
+      "label": "权利 / 自由",
+      "count": 6,
+      "questionIDs": [
+        5,
+        9,
+        50,
+        57
+      ]
+    },
+    {
+      "id": "senator",
+      "display": "senator",
+      "meaning": "参议员",
+      "label": "政府 / 法律",
+      "count": 6,
+      "questionIDs": [
+        17,
+        18,
+        19,
+        23,
+        54
+      ]
+    },
+    {
+      "id": "secretary",
+      "display": "secretary",
+      "meaning": "部长（Secretary of State 指国务卿）",
+      "label": "",
+      "count": 6,
+      "questionIDs": [
+        35
+      ]
+    },
+    {
+      "id": "world",
+      "display": "World",
+      "meaning": "世界",
+      "label": "地理 / 地点",
+      "count": 6,
+      "questionIDs": [
+        77,
+        78,
+        79,
+        80,
+        81
+      ]
+    },
+    {
+      "id": "people",
+      "display": "people",
+      "meaning": "人民",
+      "label": "人物 / 公民",
+      "count": 5,
+      "questionIDs": [
+        2,
+        23,
+        24,
+        59
+      ]
+    },
+    {
+      "id": "amendment",
+      "display": "amendment",
+      "meaning": "修正案",
+      "label": "政府 / 法律",
+      "count": 5,
+      "questionIDs": [
+        3,
+        4,
+        5,
+        6,
+        47
+      ]
+    },
+    {
+      "id": "free",
+      "display": "free",
+      "meaning": "自由的／免费的",
+      "label": "",
+      "count": 5,
+      "questionIDs": [
+        7,
+        67,
+        74,
+        75
+      ]
+    },
+    {
+      "id": "become",
+      "display": "become",
+      "meaning": "成为",
+      "label": "动作",
+      "count": 5,
+      "questionIDs": [
+        13,
+        29,
+        30,
+        32,
+        52
+      ]
+    },
+    {
+      "id": "power",
+      "display": "power",
+      "meaning": "权力",
+      "label": "",
+      "count": 5,
+      "questionIDs": [
+        13,
+        40,
+        41
+      ]
+    },
+    {
+      "id": "visit",
+      "display": "visit",
+      "meaning": "访问",
+      "label": "动作",
+      "count": 5,
+      "questionIDs": [
+        27,
+        28,
+        39,
+        45,
+        46
+      ]
+    },
+    {
+      "id": "citizenship",
+      "display": "citizenship",
+      "meaning": "公民身份／公民资格",
+      "label": "",
+      "count": 5,
+      "questionIDs": [
+        27,
+        28,
+        39,
+        45,
+        46
+      ]
+    },
+    {
+      "id": "current",
+      "display": "current",
+      "meaning": "现任的",
+      "label": "时间 / 日期",
+      "count": 5,
+      "questionIDs": [
+        27,
+        28,
+        39,
+        45,
+        46
+      ]
+    },
+    {
+      "id": "vice",
+      "display": "Vice",
+      "meaning": "副的",
+      "label": "政府 / 法律",
+      "count": 5,
+      "questionIDs": [
+        28,
+        29,
+        30,
+        35
+      ]
+    },
+    {
+      "id": "serve",
+      "display": "serve",
+      "meaning": "服务／服役",
+      "label": "动作",
+      "count": 5,
+      "questionIDs": [
+        29,
+        30,
+        48,
+        52
+      ]
+    },
+    {
+      "id": "write",
+      "display": "write",
+      "meaning": "写",
+      "label": "动作",
+      "count": 5,
+      "questionIDs": [
+        54,
+        61,
+        64,
+        65
+      ]
+    },
+    {
+      "id": "declaration",
+      "display": "Declaration",
+      "meaning": "宣言",
+      "label": "历史 / 战争",
+      "count": 4,
+      "questionIDs": [
+        7,
+        8,
+        61,
+        62
+      ]
+    },
+    {
+      "id": "great",
+      "display": "Great",
+      "meaning": "大的／伟大的",
+      "label": "",
+      "count": 4,
+      "questionIDs": [
+        7,
+        79
+      ]
+    },
+    {
+      "id": "liberty",
+      "display": "liberty",
+      "meaning": "自由",
+      "label": "权利 / 自由",
+      "count": 4,
+      "questionIDs": [
+        8,
+        57,
+        94
+      ]
+    },
+    {
+      "id": "branch",
+      "display": "branch",
+      "meaning": "分支",
+      "label": "政府 / 法律",
+      "count": 4,
+      "questionIDs": [
+        12,
+        13,
+        14,
+        36
+      ]
+    },
+    {
+      "id": "court",
+      "display": "court",
+      "meaning": "法院",
+      "label": "政府 / 法律",
+      "count": 4,
+      "questionIDs": [
+        12,
+        37,
+        38
+      ]
+    },
+    {
+      "id": "elect",
+      "display": "elect",
+      "meaning": "选举",
+      "label": "政府 / 法律",
+      "count": 4,
+      "questionIDs": [
+        18,
+        21,
+        25,
+        54
+      ]
+    },
+    {
+      "id": "year",
+      "display": "Year",
+      "meaning": "年",
+      "label": "时间 / 日期",
+      "count": 4,
+      "questionIDs": [
+        18,
+        21,
+        25,
+        99
+      ]
+    },
+    {
+      "id": "answer",
+      "display": "answer",
+      "meaning": "答案／回答",
+      "label": "",
+      "count": 4,
+      "questionIDs": [
+        19,
+        22,
+        42,
+        43
+      ]
+    },
+    {
+      "id": "vary",
+      "display": "vary",
+      "meaning": "不同",
+      "label": "",
+      "count": 4,
+      "questionIDs": [
+        19,
+        22,
+        42,
+        43
+      ]
+    },
+    {
+      "id": "political",
+      "display": "political",
+      "meaning": "政治的",
+      "label": "政府 / 法律",
+      "count": 4,
+      "questionIDs": [
+        44,
+        45,
+        54,
+        57
+      ]
+    },
+    {
+      "id": "eighteen",
+      "display": "eighteen",
+      "meaning": "十八",
+      "label": "",
+      "count": 4,
+      "questionIDs": [
+        47,
+        53,
+        56
+      ]
+    },
+    {
+      "id": "slave",
+      "display": "slave",
+      "meaning": "奴隶",
+      "label": "",
+      "count": 4,
+      "questionIDs": [
+        59,
+        74,
+        75
+      ]
+    },
+    {
+      "id": "island",
+      "display": "Island",
+      "meaning": "岛屿",
+      "label": "",
+      "count": 4,
+      "questionIDs": [
+        63,
+        90,
+        94
+      ]
+    },
+    {
+      "id": "york",
+      "display": "York",
+      "meaning": "约克（New York 指纽约）",
+      "label": "地理 / 地点",
+      "count": 4,
+      "questionIDs": [
+        63,
+        91,
+        94
+      ]
+    },
+    {
+      "id": "washington",
+      "display": "Washington",
+      "meaning": "华盛顿",
+      "label": "人物 / 公民",
+      "count": 4,
+      "questionIDs": [
+        68,
+        69,
+        91,
+        93
+      ]
+    },
+    {
+      "id": "dur",
+      "display": "during",
+      "meaning": "在……期间",
+      "label": "",
+      "count": 4,
+      "questionIDs": [
+        74,
+        78,
+        79,
+        82
+      ]
+    },
+    {
+      "id": "river",
+      "display": "River",
+      "meaning": "河流",
+      "label": "地理 / 地点",
+      "count": 4,
+      "questionIDs": [
+        87,
+        94
+      ]
+    },
+    {
+      "id": "ocean",
+      "display": "ocean",
+      "meaning": "海洋",
+      "label": "地理 / 地点",
+      "count": 4,
+      "questionIDs": [
+        88,
+        89
+      ]
+    },
+    {
+      "id": "supreme",
+      "display": "supreme",
+      "meaning": "最高的",
+      "label": "政府 / 法律",
+      "count": 3,
+      "questionIDs": [
+        0,
+        37,
+        38
+      ]
+    },
+    {
+      "id": "bill",
+      "display": "Bill",
+      "meaning": "法案",
+      "label": "政府 / 法律",
+      "count": 3,
+      "questionIDs": [
+        4,
+        32,
+        33
+      ]
+    },
+    {
+      "id": "britain",
+      "display": "Britain",
+      "meaning": "英国／不列颠",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        7
+      ]
+    },
+    {
+      "id": "practice",
+      "display": "practice",
+      "meaning": "实践",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        9,
+        57
+      ]
+    },
+    {
+      "id": "economic",
+      "display": "economic",
+      "meaning": "经济的",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        10,
+        57,
+        73
+      ]
+    },
+    {
+      "id": "obey",
+      "display": "obey",
+      "meaning": "遵守",
+      "label": "动作",
+      "count": 3,
+      "questionIDs": [
+        11,
+        52
+      ]
+    },
+    {
+      "id": "congress",
+      "display": "Congress",
+      "meaning": "国会",
+      "label": "政府 / 法律",
+      "count": 3,
+      "questionIDs": [
+        12,
+        15,
+        16
+      ]
+    },
+    {
+      "id": "make",
+      "display": "make",
+      "meaning": "制定／做",
+      "label": "动作",
+      "count": 3,
+      "questionIDs": [
+        15,
+        40,
+        52
+      ]
+    },
+    {
+      "id": "senate",
+      "display": "Senate",
+      "meaning": "参议院",
+      "label": "政府 / 法律",
+      "count": 3,
+      "questionIDs": [
+        15,
+        16,
+        19
+      ]
+    },
+    {
+      "id": "national",
+      "display": "national",
+      "meaning": "全国的／国家的",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        15,
+        97,
+        99
+      ]
+    },
+    {
+      "id": "speaker",
+      "display": "Speaker",
+      "meaning": "议长",
+      "label": "政府 / 法律",
+      "count": 3,
+      "questionIDs": [
+        30,
+        46
+      ]
+    },
+    {
+      "id": "chief",
+      "display": "Chief",
+      "meaning": "首席",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        31,
+        39
+      ]
+    },
+    {
+      "id": "cabinet",
+      "display": "Cabinet",
+      "meaning": "内阁",
+      "label": "政府 / 法律",
+      "count": 3,
+      "questionIDs": [
+        34,
+        35
+      ]
+    },
+    {
+      "id": "general",
+      "display": "general",
+      "meaning": "将军",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        35,
+        67,
+        81
+      ]
+    },
+    {
+      "id": "justice",
+      "display": "Justice",
+      "meaning": "大法官",
+      "label": "政府 / 法律",
+      "count": 3,
+      "questionIDs": [
+        38,
+        39
+      ]
+    },
+    {
+      "id": "provide",
+      "display": "provide",
+      "meaning": "提供",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "give",
+      "display": "give",
+      "meaning": "给予／授予",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        41,
+        52,
+        54
+      ]
+    },
+    {
+      "id": "capital",
+      "display": "capital",
+      "meaning": "首都／首府",
+      "label": "地理 / 地点",
+      "count": 3,
+      "questionIDs": [
+        43,
+        93
+      ]
+    },
+    {
+      "id": "party",
+      "display": "party",
+      "meaning": "政党",
+      "label": "政府 / 法律",
+      "count": 3,
+      "questionIDs": [
+        44,
+        45,
+        54
+      ]
+    },
+    {
+      "id": "tax",
+      "display": "tax",
+      "meaning": "税",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        47,
+        55,
+        60
+      ]
+    },
+    {
+      "id": "flag",
+      "display": "flag",
+      "meaning": "国旗",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        51,
+        95,
+        96
+      ]
+    },
+    {
+      "id": "between",
+      "display": "between",
+      "meaning": "在……之间",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        56,
+        72
+      ]
+    },
+    {
+      "id": "america",
+      "display": "America",
+      "meaning": "美国",
+      "label": "地理 / 地点",
+      "count": 3,
+      "questionIDs": [
+        57,
+        58,
+        59
+      ]
+    },
+    {
+      "id": "original",
+      "display": "original",
+      "meaning": "最初的／原来的",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        63,
+        95
+      ]
+    },
+    {
+      "id": "north",
+      "display": "North",
+      "meaning": "北方",
+      "label": "地理 / 地点",
+      "count": 3,
+      "questionIDs": [
+        63,
+        72,
+        91
+      ]
+    },
+    {
+      "id": "territory",
+      "display": "territory",
+      "meaning": "领地",
+      "label": "地理 / 地点",
+      "count": 3,
+      "questionIDs": [
+        70,
+        90
+      ]
+    },
+    {
+      "id": "star",
+      "display": "star",
+      "meaning": "星",
+      "label": "",
+      "count": 3,
+      "questionIDs": [
+        96,
+        97
+      ]
+    },
+    {
+      "id": "land",
+      "display": "land",
+      "meaning": "土地",
+      "label": "地理 / 地点",
+      "count": 2,
+      "questionIDs": [
+        0,
+        41
+      ]
+    },
+    {
+      "id": "self",
+      "display": "self",
+      "meaning": "自身（self-government 指自治）",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        2,
+        60
+      ]
+    },
+    {
+      "id": "word",
+      "display": "word",
+      "meaning": "单词／词语",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        2
+      ]
+    },
+    {
+      "id": "call",
+      "display": "call",
+      "meaning": "致电",
+      "label": "动作",
+      "count": 2,
+      "questionIDs": [
+        4,
+        54
+      ]
+    },
+    {
+      "id": "speech",
+      "display": "speech",
+      "meaning": "言论",
+      "label": "权利 / 自由",
+      "count": 2,
+      "questionIDs": [
+        5,
+        50
+      ]
+    },
+    {
+      "id": "assembly",
+      "display": "assembly",
+      "meaning": "集会",
+      "label": "权利 / 自由",
+      "count": 2,
+      "questionIDs": [
+        5,
+        50
+      ]
+    },
+    {
+      "id": "petition",
+      "display": "petition",
+      "meaning": "请愿／向……提出请求",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        5,
+        50
+      ]
+    },
+    {
+      "id": "twenty",
+      "display": "twenty",
+      "meaning": "二十",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        6,
+        56
+      ]
+    },
+    {
+      "id": "declare",
+      "display": "declare",
+      "meaning": "宣告",
+      "label": "动作",
+      "count": 2,
+      "questionIDs": [
+        7,
+        40
+      ]
+    },
+    {
+      "id": "economy",
+      "display": "economy",
+      "meaning": "经济",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        10
+      ]
+    },
+    {
+      "id": "everyone",
+      "display": "everyone",
+      "meaning": "每个人",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        11,
+        50
+      ]
+    },
+    {
+      "id": "part",
+      "display": "part",
+      "meaning": "部分／组成部分",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        12,
+        16
+      ]
+    },
+    {
+      "id": "executive",
+      "display": "executive",
+      "meaning": "行政的／行政部门",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        12,
+        14
+      ]
+    },
+    {
+      "id": "judicial",
+      "display": "judicial",
+      "meaning": "司法的／司法部门",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        12,
+        36
+      ]
+    },
+    {
+      "id": "hundr",
+      "display": "hundred",
+      "meaning": "百／一百",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        17,
+        20
+      ]
+    },
+    {
+      "id": "look",
+      "display": "look",
+      "meaning": "看（look up 指查阅）",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        19,
+        22
+      ]
+    },
+    {
+      "id": "member",
+      "display": "member",
+      "meaning": "成员",
+      "label": "人物 / 公民",
+      "count": 2,
+      "questionIDs": [
+        20,
+        67
+      ]
+    },
+    {
+      "id": "represent",
+      "display": "represent",
+      "meaning": "代表／象征",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        23,
+        95
+      ]
+    },
+    {
+      "id": "more",
+      "display": "more",
+      "meaning": "更多的",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        24
+      ]
+    },
+    {
+      "id": "longer",
+      "display": "longer",
+      "meaning": "更久（no longer 指不再）",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        29,
+        30
+      ]
+    },
+    {
+      "id": "military",
+      "display": "military",
+      "meaning": "军队",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        31,
+        52
+      ]
+    },
+    {
+      "id": "labor",
+      "display": "Labor",
+      "meaning": "劳动／劳工",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        35,
+        99
+      ]
+    },
+    {
+      "id": "education",
+      "display": "education",
+      "meaning": "教育",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        35,
+        41
+      ]
+    },
+    {
+      "id": "under",
+      "display": "under",
+      "meaning": "根据／在……之下",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        40,
+        41
+      ]
+    },
+    {
+      "id": "belong",
+      "display": "belong",
+      "meaning": "属于",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        40,
+        41
+      ]
+    },
+    {
+      "id": "army",
+      "display": "army",
+      "meaning": "军队",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        40,
+        60
+      ]
+    },
+    {
+      "id": "governor",
+      "display": "Governor",
+      "meaning": "州长",
+      "label": "政府 / 法律",
+      "count": 2,
+      "questionIDs": [
+        42
+      ]
+    },
+    {
+      "id": "don't",
+      "display": "don't",
+      "meaning": "不／没有（do not 的缩写）",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        42,
+        47
+      ]
+    },
+    {
+      "id": "major",
+      "display": "major",
+      "meaning": "重要的",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        44,
+        85
+      ]
+    },
+    {
+      "id": "older",
+      "display": "older",
+      "meaning": "年龄更大的／以上的",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        47,
+        53
+      ]
+    },
+    {
+      "id": "woman",
+      "display": "woman",
+      "meaning": "女性／妇女",
+      "label": "人物 / 公民",
+      "count": 2,
+      "questionIDs": [
+        47,
+        76
+      ]
+    },
+    {
+      "id": "man",
+      "display": "man",
+      "meaning": "男性／男人",
+      "label": "人物 / 公民",
+      "count": 2,
+      "questionIDs": [
+        47,
+        56
+      ]
+    },
+    {
+      "id": "only",
+      "display": "only",
+      "meaning": "仅仅／只有",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        48,
+        49
+      ]
+    },
+    {
+      "id": "election",
+      "display": "election",
+      "meaning": "选举",
+      "label": "政府 / 法律",
+      "count": 2,
+      "questionIDs": [
+        48,
+        49
+      ]
+    },
+    {
+      "id": "run",
+      "display": "run",
+      "meaning": "竞选",
+      "label": "动作",
+      "count": 2,
+      "questionIDs": [
+        49,
+        54
+      ]
+    },
+    {
+      "id": "office",
+      "display": "office",
+      "meaning": "公职",
+      "label": "政府 / 法律",
+      "count": 2,
+      "questionIDs": [
+        49,
+        54
+      ]
+    },
+    {
+      "id": "live",
+      "display": "live",
+      "meaning": "居住／生活",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        50,
+        58
+      ]
+    },
+    {
+      "id": "loyalty",
+      "display": "loyalty",
+      "meaning": "忠诚",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        51,
+        52
+      ]
+    },
+    {
+      "id": "country",
+      "display": "Country",
+      "meaning": "国家",
+      "label": "地理 / 地点",
+      "count": 2,
+      "questionIDs": [
+        52,
+        68
+      ]
+    },
+    {
+      "id": "need",
+      "display": "need",
+      "meaning": "需要",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        52
+      ]
+    },
+    {
+      "id": "important",
+      "display": "important",
+      "meaning": "重要的",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        52,
+        74
+      ]
+    },
+    {
+      "id": "work",
+      "display": "work",
+      "meaning": "工作／努力",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        52,
+        84
+      ]
+    },
+    {
+      "id": "join",
+      "display": "join",
+      "meaning": "加入",
+      "label": "动作",
+      "count": 2,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "group",
+      "display": "group",
+      "meaning": "团体",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        54,
+        59
+      ]
+    },
+    {
+      "id": "support",
+      "display": "support",
+      "meaning": "支持",
+      "label": "动作",
+      "count": 2,
+      "questionIDs": [
+        54,
+        66
+      ]
+    },
+    {
+      "id": "reason",
+      "display": "reason",
+      "meaning": "原因／理由",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        57,
+        73
+      ]
+    },
+    {
+      "id": "colonist",
+      "display": "colonist",
+      "meaning": "殖民地居民",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        57,
+        60
+      ]
+    },
+    {
+      "id": "before",
+      "display": "before",
+      "meaning": "之前",
+      "label": "时间 / 日期",
+      "count": 2,
+      "questionIDs": [
+        58,
+        81
+      ]
+    },
+    {
+      "id": "indian",
+      "display": "Indian",
+      "meaning": "印第安的",
+      "label": "地理 / 地点",
+      "count": 2,
+      "questionIDs": [
+        58,
+        86
+      ]
+    },
+    {
+      "id": "british",
+      "display": "British",
+      "meaning": "英国的",
+      "label": "历史 / 战争",
+      "count": 2,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "july",
+      "display": "July",
+      "meaning": "七月",
+      "label": "时间 / 日期",
+      "count": 2,
+      "questionIDs": [
+        62,
+        98
+      ]
+    },
+    {
+      "id": "hampshire",
+      "display": "Hampshire",
+      "meaning": "汉普郡（New Hampshire 指新罕布什尔州）",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        63,
+        91
+      ]
+    },
+    {
+      "id": "jersey",
+      "display": "Jersey",
+      "meaning": "泽西（New Jersey 指新泽西州）",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        63,
+        94
+      ]
+    },
+    {
+      "id": "pennsylvania",
+      "display": "Pennsylvania",
+      "meaning": "宾夕法尼亚州",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        63,
+        91
+      ]
+    },
+    {
+      "id": "carolina",
+      "display": "Carolina",
+      "meaning": "卡罗来纳（南、北卡罗来纳州）",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        63
+      ]
+    },
+    {
+      "id": "south",
+      "display": "South",
+      "meaning": "南方",
+      "label": "地理 / 地点",
+      "count": 2,
+      "questionIDs": [
+        63,
+        72
+      ]
+    },
+    {
+      "id": "happen",
+      "display": "happen",
+      "meaning": "发生",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        64,
+        85
+      ]
+    },
+    {
+      "id": "constitutional",
+      "display": "Constitutional",
+      "meaning": "宪法的",
+      "label": "政府 / 法律",
+      "count": 2,
+      "questionIDs": [
+        64,
+        67
+      ]
+    },
+    {
+      "id": "convention",
+      "display": "Convention",
+      "meaning": "大会",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        64,
+        67
+      ]
+    },
+    {
+      "id": "father",
+      "display": "Father",
+      "meaning": "父亲／国父",
+      "label": "人物 / 公民",
+      "count": 2,
+      "questionIDs": [
+        64,
+        68
+      ]
+    },
+    {
+      "id": "writer",
+      "display": "writer",
+      "meaning": "作者／作家",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        66,
+        67
+      ]
+    },
+    {
+      "id": "th",
+      "display": "thing",
+      "meaning": "事情／事物",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        67,
+        74
+      ]
+    },
+    {
+      "id": "franklin",
+      "display": "Franklin",
+      "meaning": "富兰克林",
+      "label": "人物 / 公民",
+      "count": 2,
+      "questionIDs": [
+        67,
+        79
+      ]
+    },
+    {
+      "id": "george",
+      "display": "George",
+      "meaning": "乔治（人名）",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        68,
+        69
+      ]
+    },
+    {
+      "id": "louisiana",
+      "display": "Louisiana",
+      "meaning": "路易斯安那",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        70
+      ]
+    },
+    {
+      "id": "lead",
+      "display": "lead",
+      "meaning": "领导／导致",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        73,
+        74
+      ]
+    },
+    {
+      "id": "emancipation",
+      "display": "Emancipation",
+      "meaning": "解放",
+      "label": "历史 / 战争",
+      "count": 2,
+      "questionIDs": [
+        74,
+        75
+      ]
+    },
+    {
+      "id": "proclamation",
+      "display": "Proclamation",
+      "meaning": "宣告／宣言",
+      "label": "历史 / 战争",
+      "count": 2,
+      "questionIDs": [
+        74,
+        75
+      ]
+    },
+    {
+      "id": "movement",
+      "display": "movement",
+      "meaning": "运动",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        83
+      ]
+    },
+    {
+      "id": "martin",
+      "display": "Martin",
+      "meaning": "马丁",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        84,
+        99
+      ]
+    },
+    {
+      "id": "luther",
+      "display": "Luther",
+      "meaning": "路德",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        84,
+        99
+      ]
+    },
+    {
+      "id": "king",
+      "display": "King",
+      "meaning": "金／国王",
+      "label": "人物 / 公民",
+      "count": 2,
+      "questionIDs": [
+        84,
+        99
+      ]
+    },
+    {
+      "id": "coast",
+      "display": "Coast",
+      "meaning": "海岸",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        88,
+        89
+      ]
+    },
+    {
+      "id": "border",
+      "display": "border",
+      "meaning": "与……接壤／边界",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        91,
+        92
+      ]
+    },
+    {
+      "id": "mexico",
+      "display": "Mexico",
+      "meaning": "墨西哥",
+      "label": "地理 / 地点",
+      "count": 2,
+      "questionIDs": [
+        92
+      ]
+    },
+    {
+      "id": "stripe",
+      "display": "stripe",
+      "meaning": "条纹",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        95
+      ]
+    },
+    {
+      "id": "colony",
+      "display": "colony",
+      "meaning": "殖民地",
+      "label": "",
+      "count": 2,
+      "questionIDs": [
+        95
+      ]
+    },
+    {
+      "id": "set",
+      "display": "set",
+      "meaning": "设置（set up 指建立）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        1
+      ]
+    },
+    {
+      "id": "define",
+      "display": "define",
+      "meaning": "界定／规定",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        1
+      ]
+    },
+    {
+      "id": "protect",
+      "display": "protect",
+      "meaning": "保护",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        1
+      ]
+    },
+    {
+      "id": "basic",
+      "display": "basic",
+      "meaning": "基本的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        1
+      ]
+    },
+    {
+      "id": "idea",
+      "display": "idea",
+      "meaning": "理念／想法",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        2
+      ]
+    },
+    {
+      "id": "change",
+      "display": "change",
+      "meaning": "改变／修改",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        3
+      ]
+    },
+    {
+      "id": "addition",
+      "display": "addition",
+      "meaning": "增补／新增内容",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        3
+      ]
+    },
+    {
+      "id": "press",
+      "display": "press",
+      "meaning": "新闻",
+      "label": "权利 / 自由",
+      "count": 1,
+      "questionIDs": [
+        5
+      ]
+    },
+    {
+      "id": "announce",
+      "display": "announce",
+      "meaning": "宣布",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        7
+      ]
+    },
+    {
+      "id": "said",
+      "display": "said",
+      "meaning": "说过／声明（say 的过去式）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        7
+      ]
+    },
+    {
+      "id": "life",
+      "display": "life",
+      "meaning": "生命",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        8
+      ]
+    },
+    {
+      "id": "pursuit",
+      "display": "pursuit",
+      "meaning": "追求",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        8
+      ]
+    },
+    {
+      "id": "happiness",
+      "display": "happiness",
+      "meaning": "幸福",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        8
+      ]
+    },
+    {
+      "id": "system",
+      "display": "system",
+      "meaning": "制度／体系",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        10
+      ]
+    },
+    {
+      "id": "capitalist",
+      "display": "capitalist",
+      "meaning": "资本主义的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        10
+      ]
+    },
+    {
+      "id": "market",
+      "display": "market",
+      "meaning": "市场",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        10
+      ]
+    },
+    {
+      "id": "rule",
+      "display": "rule",
+      "meaning": "统治／规则（rule of law 指法治）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        11
+      ]
+    },
+    {
+      "id": "follow",
+      "display": "follow",
+      "meaning": "遵循",
+      "label": "动作",
+      "count": 1,
+      "questionIDs": [
+        11
+      ]
+    },
+    {
+      "id": "leader",
+      "display": "leader",
+      "meaning": "领导人",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        11
+      ]
+    },
+    {
+      "id": "above",
+      "display": "above",
+      "meaning": "在…之上",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        11
+      ]
+    },
+    {
+      "id": "legislative",
+      "display": "Legislative",
+      "meaning": "立法的／立法部门",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        12
+      ]
+    },
+    {
+      "id": "stop",
+      "display": "stop",
+      "meaning": "阻止／停止",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        13
+      ]
+    },
+    {
+      "id": "powerful",
+      "display": "powerful",
+      "meaning": "强大的／有权力的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        13
+      ]
+    },
+    {
+      "id": "check",
+      "display": "check",
+      "meaning": "制约／限制",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        13
+      ]
+    },
+    {
+      "id": "balance",
+      "display": "balance",
+      "meaning": "平衡／制衡",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        13
+      ]
+    },
+    {
+      "id": "separation",
+      "display": "separation",
+      "meaning": "分立",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        13
+      ]
+    },
+    {
+      "id": "charge",
+      "display": "charge",
+      "meaning": "主管（in charge of 指负责）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        14
+      ]
+    },
+    {
+      "id": "legislature",
+      "display": "legislature",
+      "meaning": "立法机关",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        15
+      ]
+    },
+    {
+      "id": "thirty",
+      "display": "thirty",
+      "meaning": "三十",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        20
+      ]
+    },
+    {
+      "id": "population",
+      "display": "population",
+      "meaning": "人口／人口数量",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        24
+      ]
+    },
+    {
+      "id": "month",
+      "display": "month",
+      "meaning": "月份",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        26
+      ]
+    },
+    {
+      "id": "november",
+      "display": "November",
+      "meaning": "十一月",
+      "label": "时间 / 日期",
+      "count": 1,
+      "questionIDs": [
+        26
+      ]
+    },
+    {
+      "id": "both",
+      "display": "both",
+      "meaning": "两者都",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        30
+      ]
+    },
+    {
+      "id": "commander",
+      "display": "Commander",
+      "meaning": "司令",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        31
+      ]
+    },
+    {
+      "id": "sign",
+      "display": "sign",
+      "meaning": "签署",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        32
+      ]
+    },
+    {
+      "id": "veto",
+      "display": "veto",
+      "meaning": "否决／否决权",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        33
+      ]
+    },
+    {
+      "id": "advis",
+      "display": "advise",
+      "meaning": "向……提供建议",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        34
+      ]
+    },
+    {
+      "id": "level",
+      "display": "level",
+      "meaning": "级别／层级",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        35
+      ]
+    },
+    {
+      "id": "position",
+      "display": "position",
+      "meaning": "职位／职务",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        35
+      ]
+    },
+    {
+      "id": "defense",
+      "display": "Defense",
+      "meaning": "国防／防卫",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        35
+      ]
+    },
+    {
+      "id": "treasury",
+      "display": "Treasury",
+      "meaning": "财政部／国库",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        35
+      ]
+    },
+    {
+      "id": "attorney",
+      "display": "attorney",
+      "meaning": "律师（Attorney General 指司法部长）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        35
+      ]
+    },
+    {
+      "id": "review",
+      "display": "review",
+      "meaning": "审查",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        36
+      ]
+    },
+    {
+      "id": "explain",
+      "display": "explain",
+      "meaning": "解释／说明",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        36
+      ]
+    },
+    {
+      "id": "resolve",
+      "display": "resolve",
+      "meaning": "解决",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        36
+      ]
+    },
+    {
+      "id": "dispute",
+      "display": "dispute",
+      "meaning": "争端／纠纷",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        36
+      ]
+    },
+    {
+      "id": "disagreement",
+      "display": "disagreement",
+      "meaning": "分歧／意见不合",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        36
+      ]
+    },
+    {
+      "id": "decide",
+      "display": "decide",
+      "meaning": "决定／裁定",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        36
+      ]
+    },
+    {
+      "id": "go",
+      "display": "go",
+      "meaning": "去（go against 指违反）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        36
+      ]
+    },
+    {
+      "id": "against",
+      "display": "against",
+      "meaning": "反对／违背",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        36
+      ]
+    },
+    {
+      "id": "highest",
+      "display": "highest",
+      "meaning": "最高级别的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        37
+      ]
+    },
+    {
+      "id": "print",
+      "display": "print",
+      "meaning": "印刷",
+      "label": "动作",
+      "count": 1,
+      "questionIDs": [
+        40
+      ]
+    },
+    {
+      "id": "money",
+      "display": "money",
+      "meaning": "货币",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        40
+      ]
+    },
+    {
+      "id": "create",
+      "display": "create",
+      "meaning": "创建／组建",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        40
+      ]
+    },
+    {
+      "id": "treaty",
+      "display": "treaty",
+      "meaning": "条约",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        40
+      ]
+    },
+    {
+      "id": "school",
+      "display": "school",
+      "meaning": "学校（schooling 指学校教育）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "protection",
+      "display": "protection",
+      "meaning": "保护",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "police",
+      "display": "police",
+      "meaning": "警察",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "safety",
+      "display": "safety",
+      "meaning": "安全",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "fire",
+      "display": "fire",
+      "meaning": "火灾／消防",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "department",
+      "display": "department",
+      "meaning": "部门／机构",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "driver",
+      "display": "driver",
+      "meaning": "驾驶员／司机",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "license",
+      "display": "license",
+      "meaning": "执照",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "approve",
+      "display": "approve",
+      "meaning": "批准",
+      "label": "动作",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "zon",
+      "display": "zoning",
+      "meaning": "土地使用分区规划",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "use",
+      "display": "use",
+      "meaning": "使用",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        41
+      ]
+    },
+    {
+      "id": "resident",
+      "display": "resident",
+      "meaning": "居民",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        42
+      ]
+    },
+    {
+      "id": "democratic",
+      "display": "Democratic",
+      "meaning": "民主党的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        44
+      ]
+    },
+    {
+      "id": "republican",
+      "display": "Republican",
+      "meaning": "共和党的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        44
+      ]
+    },
+    {
+      "id": "info",
+      "display": "info",
+      "meaning": "信息／资料",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        45
+      ]
+    },
+    {
+      "id": "about",
+      "display": "about",
+      "meaning": "关于",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        47
+      ]
+    },
+    {
+      "id": "describe",
+      "display": "describe",
+      "meaning": "描述／说明",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        47
+      ]
+    },
+    {
+      "id": "pay",
+      "display": "pay",
+      "meaning": "支付",
+      "label": "动作",
+      "count": 1,
+      "questionIDs": [
+        47
+      ]
+    },
+    {
+      "id": "poll",
+      "display": "poll",
+      "meaning": "投票（poll tax 指人头税）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        47
+      ]
+    },
+    {
+      "id": "male",
+      "display": "male",
+      "meaning": "男性的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        47
+      ]
+    },
+    {
+      "id": "race",
+      "display": "race",
+      "meaning": "种族",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        47
+      ]
+    },
+    {
+      "id": "responsibility",
+      "display": "responsibility",
+      "meaning": "责任／义务",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        48
+      ]
+    },
+    {
+      "id": "jury",
+      "display": "jury",
+      "meaning": "陪审团",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        48
+      ]
+    },
+    {
+      "id": "expression",
+      "display": "expression",
+      "meaning": "表达／表达意见",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        50
+      ]
+    },
+    {
+      "id": "bear",
+      "display": "bear",
+      "meaning": "持有",
+      "label": "权利 / 自由",
+      "count": 1,
+      "questionIDs": [
+        50
+      ]
+    },
+    {
+      "id": "arm",
+      "display": "arms",
+      "meaning": "武器",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        50
+      ]
+    },
+    {
+      "id": "show",
+      "display": "show",
+      "meaning": "表明／展示",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        51
+      ]
+    },
+    {
+      "id": "say",
+      "display": "say",
+      "meaning": "说／宣读",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        51
+      ]
+    },
+    {
+      "id": "pledge",
+      "display": "Pledge",
+      "meaning": "效忠誓词",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        51
+      ]
+    },
+    {
+      "id": "allegiance",
+      "display": "Allegiance",
+      "meaning": "忠诚",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        51
+      ]
+    },
+    {
+      "id": "promise",
+      "display": "promise",
+      "meaning": "承诺",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        52
+      ]
+    },
+    {
+      "id": "defend",
+      "display": "defend",
+      "meaning": "捍卫",
+      "label": "权利 / 自由",
+      "count": 1,
+      "questionIDs": [
+        52
+      ]
+    },
+    {
+      "id": "nation",
+      "display": "nation",
+      "meaning": "国家",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        52
+      ]
+    },
+    {
+      "id": "loyal",
+      "display": "loyal",
+      "meaning": "忠诚的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        52
+      ]
+    },
+    {
+      "id": "old",
+      "display": "old",
+      "meaning": "年龄／旧的",
+      "label": "时间 / 日期",
+      "count": 1,
+      "questionIDs": [
+        53
+      ]
+    },
+    {
+      "id": "way",
+      "display": "way",
+      "meaning": "方式／方法",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "participate",
+      "display": "participate",
+      "meaning": "参与",
+      "label": "动作",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "democracy",
+      "display": "democracy",
+      "meaning": "民主",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "help",
+      "display": "help",
+      "meaning": "帮助／协助",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "campaign",
+      "display": "campaign",
+      "meaning": "竞选活动",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "civic",
+      "display": "civic",
+      "meaning": "公民的／市民的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "community",
+      "display": "community",
+      "meaning": "社区",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "official",
+      "display": "official",
+      "meaning": "官员",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "opinion",
+      "display": "opinion",
+      "meaning": "意见",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "publicly",
+      "display": "publicly",
+      "meaning": "公开地",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "oppose",
+      "display": "oppose",
+      "meaning": "反对",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "issue",
+      "display": "issue",
+      "meaning": "议题",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "newspaper",
+      "display": "newspaper",
+      "meaning": "报纸",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        54
+      ]
+    },
+    {
+      "id": "last",
+      "display": "last",
+      "meaning": "最后的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        55
+      ]
+    },
+    {
+      "id": "send",
+      "display": "send",
+      "meaning": "寄送（send in 指提交）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        55
+      ]
+    },
+    {
+      "id": "income",
+      "display": "income",
+      "meaning": "收入／所得",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        55
+      ]
+    },
+    {
+      "id": "form",
+      "display": "form",
+      "meaning": "表格",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        55
+      ]
+    },
+    {
+      "id": "april",
+      "display": "April",
+      "meaning": "四月",
+      "label": "时间 / 日期",
+      "count": 1,
+      "questionIDs": [
+        55
+      ]
+    },
+    {
+      "id": "register",
+      "display": "register",
+      "meaning": "登记",
+      "label": "动作",
+      "count": 1,
+      "questionIDs": [
+        56
+      ]
+    },
+    {
+      "id": "selective",
+      "display": "Selective",
+      "meaning": "选择性的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        56
+      ]
+    },
+    {
+      "id": "service",
+      "display": "Service",
+      "meaning": "服务",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        56
+      ]
+    },
+    {
+      "id": "age",
+      "display": "age",
+      "meaning": "年龄",
+      "label": "时间 / 日期",
+      "count": 1,
+      "questionIDs": [
+        56
+      ]
+    },
+    {
+      "id": "came",
+      "display": "came",
+      "meaning": "来到（come 的过去式）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        57
+      ]
+    },
+    {
+      "id": "religious",
+      "display": "religious",
+      "meaning": "宗教的",
+      "label": "权利 / 自由",
+      "count": 1,
+      "questionIDs": [
+        57
+      ]
+    },
+    {
+      "id": "opportunity",
+      "display": "opportunity",
+      "meaning": "机会",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        57
+      ]
+    },
+    {
+      "id": "escape",
+      "display": "escape",
+      "meaning": "逃离",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        57
+      ]
+    },
+    {
+      "id": "persecution",
+      "display": "persecution",
+      "meaning": "迫害",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        57
+      ]
+    },
+    {
+      "id": "european",
+      "display": "European",
+      "meaning": "欧洲人／欧洲的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        58
+      ]
+    },
+    {
+      "id": "arrive",
+      "display": "arrive",
+      "meaning": "到达",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        58
+      ]
+    },
+    {
+      "id": "native",
+      "display": "native",
+      "meaning": "原住民的／本土的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        58
+      ]
+    },
+    {
+      "id": "take",
+      "display": "take",
+      "meaning": "带走／带到",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        59
+      ]
+    },
+    {
+      "id": "sold",
+      "display": "sold",
+      "meaning": "出售",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        59
+      ]
+    },
+    {
+      "id": "african",
+      "display": "African",
+      "meaning": "非洲人／非洲的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        59
+      ]
+    },
+    {
+      "id": "africa",
+      "display": "Africa",
+      "meaning": "非洲",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        59
+      ]
+    },
+    {
+      "id": "high",
+      "display": "high",
+      "meaning": "高",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "taxation",
+      "display": "taxation",
+      "meaning": "征税",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "without",
+      "display": "without",
+      "meaning": "没有／缺少",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "representation",
+      "display": "representation",
+      "meaning": "代表权",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "stay",
+      "display": "stay",
+      "meaning": "停留／居住",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "board",
+      "display": "board",
+      "meaning": "寄宿／提供食宿",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "quarter",
+      "display": "quarter",
+      "meaning": "为军队安排住宿",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "didn't",
+      "display": "didn't",
+      "meaning": "没有（did not 的缩写）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        60
+      ]
+    },
+    {
+      "id": "thoma",
+      "display": "Thomas",
+      "meaning": "托马斯（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        61
+      ]
+    },
+    {
+      "id": "jefferson",
+      "display": "Jefferson",
+      "meaning": "杰斐逊",
+      "label": "人物 / 公民",
+      "count": 1,
+      "questionIDs": [
+        61
+      ]
+    },
+    {
+      "id": "adopt",
+      "display": "adopt",
+      "meaning": "通过／采纳",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        62
+      ]
+    },
+    {
+      "id": "massachusett",
+      "display": "Massachusetts",
+      "meaning": "马萨诸塞州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        63
+      ]
+    },
+    {
+      "id": "rhode",
+      "display": "Rhode",
+      "meaning": "罗得（Rhode Island 指罗得岛州）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        63
+      ]
+    },
+    {
+      "id": "connecticut",
+      "display": "Connecticut",
+      "meaning": "康涅狄格州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        63
+      ]
+    },
+    {
+      "id": "delaware",
+      "display": "Delaware",
+      "meaning": "特拉华州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        63
+      ]
+    },
+    {
+      "id": "maryland",
+      "display": "Maryland",
+      "meaning": "马里兰州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        63
+      ]
+    },
+    {
+      "id": "virginia",
+      "display": "Virginia",
+      "meaning": "弗吉尼亚州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        63
+      ]
+    },
+    {
+      "id": "georgia",
+      "display": "Georgia",
+      "meaning": "佐治亚州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        63
+      ]
+    },
+    {
+      "id": "found",
+      "display": "found",
+      "meaning": "创建（Founding Fathers 指开国元勋）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        64
+      ]
+    },
+    {
+      "id": "federalist",
+      "display": "Federalist",
+      "meaning": "联邦党人",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "paper",
+      "display": "paper",
+      "meaning": "文件",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "passage",
+      "display": "passage",
+      "meaning": "通过（法律或宪法）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "jame",
+      "display": "James",
+      "meaning": "詹姆斯（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "madison",
+      "display": "Madison",
+      "meaning": "麦迪逊（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "alexander",
+      "display": "Alexander",
+      "meaning": "亚历山大（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "hamilton",
+      "display": "Hamilton",
+      "meaning": "汉密尔顿（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "john",
+      "display": "John",
+      "meaning": "约翰（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "jay",
+      "display": "Jay",
+      "meaning": "杰伊（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "publius",
+      "display": "Publius",
+      "meaning": "普布利乌斯（《联邦党人文集》的共同笔名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        66
+      ]
+    },
+    {
+      "id": "benjamin",
+      "display": "Benjamin",
+      "meaning": "本杰明（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "famous",
+      "display": "famous",
+      "meaning": "著名的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "diplomat",
+      "display": "diplomat",
+      "meaning": "外交家",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "oldest",
+      "display": "oldest",
+      "meaning": "最年长的",
+      "label": "时间 / 日期",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "postmaster",
+      "display": "Postmaster",
+      "meaning": "邮政局长",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "poor",
+      "display": "Poor",
+      "meaning": "贫穷的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "richard",
+      "display": "Richard",
+      "meaning": "理查德（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "almanac",
+      "display": "Almanac",
+      "meaning": "年鉴",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "start",
+      "display": "start",
+      "meaning": "开始／创办",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "library",
+      "display": "library",
+      "meaning": "图书馆",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        67
+      ]
+    },
+    {
+      "id": "buy",
+      "display": "buy",
+      "meaning": "购买",
+      "label": "动作",
+      "count": 1,
+      "questionIDs": [
+        70
+      ]
+    },
+    {
+      "id": "france",
+      "display": "France",
+      "meaning": "法国",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        70
+      ]
+    },
+    {
+      "id": "mexican",
+      "display": "Mexican",
+      "meaning": "墨西哥的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        71
+      ]
+    },
+    {
+      "id": "spanish",
+      "display": "Spanish",
+      "meaning": "西班牙的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        71
+      ]
+    },
+    {
+      "id": "problem",
+      "display": "problem",
+      "meaning": "问题",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        73
+      ]
+    },
+    {
+      "id": "slavery",
+      "display": "slavery",
+      "meaning": "奴隶制",
+      "label": "历史 / 战争",
+      "count": 1,
+      "questionIDs": [
+        73
+      ]
+    },
+    {
+      "id": "abraham",
+      "display": "Abraham",
+      "meaning": "亚伯拉罕（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        74
+      ]
+    },
+    {
+      "id": "lincoln",
+      "display": "Lincoln",
+      "meaning": "林肯",
+      "label": "人物 / 公民",
+      "count": 1,
+      "questionIDs": [
+        74
+      ]
+    },
+    {
+      "id": "save",
+      "display": "save",
+      "meaning": "挽救",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        74
+      ]
+    },
+    {
+      "id": "preserve",
+      "display": "preserve",
+      "meaning": "维护／保全",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        74
+      ]
+    },
+    {
+      "id": "union",
+      "display": "Union",
+      "meaning": "联邦（美国内战时期的北方）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        74
+      ]
+    },
+    {
+      "id": "confederacy",
+      "display": "Confederacy",
+      "meaning": "南部邦联",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        75
+      ]
+    },
+    {
+      "id": "susan",
+      "display": "Susan",
+      "meaning": "苏珊（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        76
+      ]
+    },
+    {
+      "id": "anthony",
+      "display": "Anthony",
+      "meaning": "安东尼（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        76
+      ]
+    },
+    {
+      "id": "korean",
+      "display": "Korean",
+      "meaning": "朝鲜的（Korean War 指朝鲜战争）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        77
+      ]
+    },
+    {
+      "id": "vietnam",
+      "display": "Vietnam",
+      "meaning": "越南",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        77
+      ]
+    },
+    {
+      "id": "persian",
+      "display": "Persian",
+      "meaning": "波斯的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        77
+      ]
+    },
+    {
+      "id": "gulf",
+      "display": "Gulf",
+      "meaning": "海湾",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        77
+      ]
+    },
+    {
+      "id": "woodrow",
+      "display": "Woodrow",
+      "meaning": "伍德罗（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        78
+      ]
+    },
+    {
+      "id": "wilson",
+      "display": "Wilson",
+      "meaning": "威尔逊",
+      "label": "人物 / 公民",
+      "count": 1,
+      "questionIDs": [
+        78
+      ]
+    },
+    {
+      "id": "depression",
+      "display": "Depression",
+      "meaning": "经济萧条（Great Depression 指大萧条）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        79
+      ]
+    },
+    {
+      "id": "roosevelt",
+      "display": "Roosevelt",
+      "meaning": "罗斯福",
+      "label": "人物 / 公民",
+      "count": 1,
+      "questionIDs": [
+        79
+      ]
+    },
+    {
+      "id": "japan",
+      "display": "Japan",
+      "meaning": "日本",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        80
+      ]
+    },
+    {
+      "id": "germany",
+      "display": "Germany",
+      "meaning": "德国",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        80
+      ]
+    },
+    {
+      "id": "italy",
+      "display": "Italy",
+      "meaning": "意大利",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        80
+      ]
+    },
+    {
+      "id": "eisenhower",
+      "display": "Eisenhower",
+      "meaning": "艾森豪威尔",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        81
+      ]
+    },
+    {
+      "id": "cold",
+      "display": "Cold",
+      "meaning": "冷的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        82
+      ]
+    },
+    {
+      "id": "main",
+      "display": "main",
+      "meaning": "主要的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        82
+      ]
+    },
+    {
+      "id": "concern",
+      "display": "concern",
+      "meaning": "关切／担忧",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        82
+      ]
+    },
+    {
+      "id": "communism",
+      "display": "communism",
+      "meaning": "共产主义",
+      "label": "历史 / 战争",
+      "count": 1,
+      "questionIDs": [
+        82
+      ]
+    },
+    {
+      "id": "try",
+      "display": "try",
+      "meaning": "尝试／努力",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        83
+      ]
+    },
+    {
+      "id": "end",
+      "display": "end",
+      "meaning": "结束",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        83
+      ]
+    },
+    {
+      "id": "racial",
+      "display": "racial",
+      "meaning": "种族的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        83
+      ]
+    },
+    {
+      "id": "discrimination",
+      "display": "discrimination",
+      "meaning": "歧视",
+      "label": "权利 / 自由",
+      "count": 1,
+      "questionIDs": [
+        83
+      ]
+    },
+    {
+      "id": "equality",
+      "display": "equality",
+      "meaning": "平等",
+      "label": "权利 / 自由",
+      "count": 1,
+      "questionIDs": [
+        84
+      ]
+    },
+    {
+      "id": "event",
+      "display": "event",
+      "meaning": "事件",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        85
+      ]
+    },
+    {
+      "id": "september",
+      "display": "September",
+      "meaning": "九月",
+      "label": "时间 / 日期",
+      "count": 1,
+      "questionIDs": [
+        85
+      ]
+    },
+    {
+      "id": "terrorist",
+      "display": "terrorist",
+      "meaning": "恐怖分子",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        85
+      ]
+    },
+    {
+      "id": "attack",
+      "display": "attack",
+      "meaning": "袭击",
+      "label": "历史 / 战争",
+      "count": 1,
+      "questionIDs": [
+        85
+      ]
+    },
+    {
+      "id": "tribe",
+      "display": "tribe",
+      "meaning": "部落",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        86
+      ]
+    },
+    {
+      "id": "longest",
+      "display": "longest",
+      "meaning": "最长的",
+      "label": "时间 / 日期",
+      "count": 1,
+      "questionIDs": [
+        87
+      ]
+    },
+    {
+      "id": "missouri",
+      "display": "Missouri",
+      "meaning": "密苏里（河）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        87
+      ]
+    },
+    {
+      "id": "mississippi",
+      "display": "Mississippi",
+      "meaning": "密西西比（河）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        87
+      ]
+    },
+    {
+      "id": "west",
+      "display": "West",
+      "meaning": "西方",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        88
+      ]
+    },
+    {
+      "id": "pacific",
+      "display": "Pacific",
+      "meaning": "太平洋的",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        88
+      ]
+    },
+    {
+      "id": "east",
+      "display": "East",
+      "meaning": "东方",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        89
+      ]
+    },
+    {
+      "id": "atlantic",
+      "display": "Atlantic",
+      "meaning": "大西洋的",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        89
+      ]
+    },
+    {
+      "id": "puerto",
+      "display": "Puerto",
+      "meaning": "波多（Puerto Rico 指波多黎各）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        90
+      ]
+    },
+    {
+      "id": "rico",
+      "display": "Rico",
+      "meaning": "黎各（Puerto Rico 指波多黎各）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        90
+      ]
+    },
+    {
+      "id": "virgin",
+      "display": "Virgin",
+      "meaning": "维尔京（Virgin Islands 指维尔京群岛）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        90
+      ]
+    },
+    {
+      "id": "samoa",
+      "display": "Samoa",
+      "meaning": "萨摩亚",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        90
+      ]
+    },
+    {
+      "id": "northern",
+      "display": "Northern",
+      "meaning": "北部的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        90
+      ]
+    },
+    {
+      "id": "mariana",
+      "display": "Mariana",
+      "meaning": "马里亚纳",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        90
+      ]
+    },
+    {
+      "id": "guam",
+      "display": "guam",
+      "meaning": "关岛",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        90
+      ]
+    },
+    {
+      "id": "canada",
+      "display": "Canada",
+      "meaning": "加拿大",
+      "label": "地理 / 地点",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "maine",
+      "display": "Maine",
+      "meaning": "缅因州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "vermont",
+      "display": "Vermont",
+      "meaning": "佛蒙特州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "ohio",
+      "display": "Ohio",
+      "meaning": "俄亥俄州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "michigan",
+      "display": "Michigan",
+      "meaning": "密歇根州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "minnesota",
+      "display": "Minnesota",
+      "meaning": "明尼苏达州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "dakota",
+      "display": "Dakota",
+      "meaning": "达科他（南、北达科他州）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "montana",
+      "display": "Montana",
+      "meaning": "蒙大拿州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "idaho",
+      "display": "Idaho",
+      "meaning": "爱达荷州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "alaska",
+      "display": "Alaska",
+      "meaning": "阿拉斯加州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        91
+      ]
+    },
+    {
+      "id": "california",
+      "display": "California",
+      "meaning": "加利福尼亚州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        92
+      ]
+    },
+    {
+      "id": "arizona",
+      "display": "Arizona",
+      "meaning": "亚利桑那州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        92
+      ]
+    },
+    {
+      "id": "texa",
+      "display": "Texas",
+      "meaning": "得克萨斯州",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        92
+      ]
+    },
+    {
+      "id": "statue",
+      "display": "Statue",
+      "meaning": "雕像",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        94
+      ]
+    },
+    {
+      "id": "harbor",
+      "display": "Harbor",
+      "meaning": "港口／港湾",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        94
+      ]
+    },
+    {
+      "id": "acceptable",
+      "display": "acceptable",
+      "meaning": "可接受的",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        94
+      ]
+    },
+    {
+      "id": "near",
+      "display": "near",
+      "meaning": "在……附近",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        94
+      ]
+    },
+    {
+      "id": "city",
+      "display": "City",
+      "meaning": "城市",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        94
+      ]
+    },
+    {
+      "id": "hudson",
+      "display": "Hudson",
+      "meaning": "哈德逊（河）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        94
+      ]
+    },
+    {
+      "id": "anthem",
+      "display": "anthem",
+      "meaning": "国歌",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        97
+      ]
+    },
+    {
+      "id": "spangl",
+      "display": "spangled",
+      "meaning": "点缀着亮片的（star-spangled 指星星点缀的）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        97
+      ]
+    },
+    {
+      "id": "banner",
+      "display": "Banner",
+      "meaning": "旗帜",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        97
+      ]
+    },
+    {
+      "id": "celebrate",
+      "display": "celebrate",
+      "meaning": "庆祝",
+      "label": "动作",
+      "count": 1,
+      "questionIDs": [
+        98
+      ]
+    },
+    {
+      "id": "holiday",
+      "display": "holiday",
+      "meaning": "节日",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        99
+      ]
+    },
+    {
+      "id": "memorial",
+      "display": "Memorial",
+      "meaning": "纪念的（Memorial Day 指阵亡将士纪念日）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        99
+      ]
+    },
+    {
+      "id": "columbus",
+      "display": "Columbus",
+      "meaning": "哥伦布（人名）",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        99
+      ]
+    },
+    {
+      "id": "veteran",
+      "display": "veteran",
+      "meaning": "退伍军人",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        99
+      ]
+    },
+    {
+      "id": "thanksgiv",
+      "display": "Thanksgiving",
+      "meaning": "感恩节",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        99
+      ]
+    },
+    {
+      "id": "christma",
+      "display": "Christmas",
+      "meaning": "圣诞节",
+      "label": "",
+      "count": 1,
+      "questionIDs": [
+        99
+      ]
+    }
+  ],
+  "defaultWordStatuses": {
+    "constitution": "learned",
+    "president": "learned",
+    "state": "learned",
+    "unit": "learned",
+    "law": "learned",
+    "new": "learned",
+    "day": "learned",
+    "government": "learned",
+    "american": "learned",
+    "many": "learned",
+    "now": "learned",
+    "first": "learned",
+    "people": "learned",
+    "vice": "learned",
+    "great": "learned",
+    "year": "learned",
+    "york": "learned",
+    "washington": "learned",
+    "make": "learned",
+    "national": "learned",
+    "give": "learned",
+    "tax": "review",
+    "america": "learned",
+    "star": "learned",
+    "self": "review",
+    "word": "learning",
+    "twenty": "review",
+    "look": "learned",
+    "more": "review",
+    "governor": "learned",
+    "don't": "learned",
+    "woman": "learned",
+    "man": "learned",
+    "only": "learned",
+    "war": "tolearn",
+    "right": "learning",
+    "citizen": "tolearn",
+    "house": "tolearn",
+    "because": "tolearn",
+    "citizenship": "tolearn"
+  }
+}

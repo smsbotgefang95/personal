@@ -1,0 +1,232 @@
+import Foundation
+import Observation
+
+private struct ProgressFile: Codable {
+    struct Edit: Codable {
+        var base: StudyStatus?
+        var value: StudyStatus?
+    }
+
+    var syncEnabled = false
+    var lastSync: Date?
+    var remote: [Int: StudyStatus] = [:]
+    var pending: [Int: Edit] = [:]
+    var words: [String: StudyStatus] = [:]
+    var automaticWords: Set<String> = []
+    var vocabulary = VocabularyEdits(labels: [:], meanings: [:])
+
+    func hasConflict(_ id: Int) -> Bool {
+        guard let edit = pending[id] else { return false }
+        return edit.base != remote[id] && edit.value != remote[id]
+    }
+}
+
+@MainActor @Observable
+final class StudyProgress {
+    private let url: URL
+    private let transport: ProgressTransporting
+    private var file = ProgressFile()
+    private var defaultWords: [String: StudyStatus] = [:]
+    private var unreadable = false
+    private var debounce: Task<Void, Never>?
+    private var active: Task<Void, Never>?
+    private var syncAgain = false
+    private(set) var errorMessage: String?
+
+    var syncEnabled: Bool { file.syncEnabled }
+    var isSyncing: Bool { active != nil }
+    var lastSync: Date? { file.lastSync }
+    var pendingCount: Int { file.pending.count }
+    var conflicts: [Int] { file.pending.keys.filter(file.hasConflict).sorted() }
+
+    init(url: URL = URL.applicationSupportDirectory.appending(path: "citizenship-progress-v1.json"),
+         transport: ProgressTransporting = ProgressTransport()) {
+        self.url = url
+        self.transport = transport
+        do {
+            file = try JSONDecoder().decode(ProgressFile.self, from: Data(contentsOf: url))
+        } catch CocoaError.fileReadNoSuchFile {
+            // First launch. Do not connect until the user chooses to share progress.
+        } catch {
+            unreadable = true
+            errorMessage = "Cannot open saved progress. Unlock your iPhone and reopen the app. Changes are disabled to protect your data."
+        }
+    }
+
+    func configure(defaultWords: [String: String]) {
+        self.defaultWords = defaultWords.compactMapValues { raw in
+            switch raw {
+            case "mastered": return .learned
+            case "partial": return .learning
+            case "notstarted": return .tolearn
+            default: return StudyStatus(rawValue: raw)
+            }
+        }
+    }
+
+    func wordOverride(for id: String) -> StudyStatus? {
+        file.automaticWords.contains(id) ? nil : file.words[id] ?? defaultWords[id]
+    }
+
+    func wordStatus(_ id: String) -> StudyStatus { wordOverride(for: id) ?? .tolearn }
+    func label(for word: StudyWord) -> String { file.vocabulary.labels[word.id] ?? word.display }
+    func meaning(for word: StudyWord) -> String { file.vocabulary.meanings[word.id] ?? word.meaning }
+    func remoteStatus(_ id: Int) -> StudyStatus? { file.remote[id] }
+
+    func override(for id: Int) -> StudyStatus? {
+        // An edit containing nil actively restores Auto, masking the old remote value.
+        if let edit = file.pending[id] { return edit.value }
+        return file.remote[id]
+    }
+
+    func status(for question: StudyQuestion) -> StudyStatus {
+        if let status = override(for: question.id) { return status }
+        let statuses = question.wordIDs.map(wordStatus)
+        if statuses.isEmpty { return .tolearn }
+        if statuses.allSatisfy({ $0 == .learned }) { return .learned }
+        if statuses.contains(.review) { return .review }
+        return statuses.contains(.learning) || statuses.contains(.learned) ? .learning : .tolearn
+    }
+
+    func setWord(_ id: String, _ status: StudyStatus) {
+        commit {
+            $0.words[id] = status
+            $0.automaticWords.remove(id)
+        }
+    }
+
+    func clearWord(_ id: String) {
+        commit {
+            $0.words[id] = nil
+            $0.automaticWords.insert(id)
+        }
+    }
+
+    func setQuestion(_ id: Int, _ status: StudyStatus?) {
+        guard (0..<100).contains(id), override(for: id) != status else { return }
+        if commit({ next in
+            if next.pending[id] == nil {
+                next.pending[id] = .init(base: next.remote[id], value: status)
+            } else {
+                next.pending[id]?.value = status
+            }
+        }) { scheduleSync() }
+    }
+
+    func resolve(_ id: Int, keepLocal: Bool) {
+        guard file.hasConflict(id) else { return }
+        if commit({ next in
+            if keepLocal { next.pending[id]?.base = next.remote[id] }
+            else { next.pending[id] = nil }
+        }) { scheduleSync() }
+    }
+
+    func setSyncEnabled(_ enabled: Bool) {
+        guard enabled != syncEnabled else { return }
+        if enabled {
+            if commit({ $0.syncEnabled = true }) { scheduleSync() }
+        } else {
+            debounce?.cancel()
+            active?.cancel()
+            syncAgain = false
+            if commit({ $0.syncEnabled = false }) {
+                errorMessage = nil
+            } else {
+                file.syncEnabled = false
+                errorMessage = "Sync paused. Couldn’t save this setting. Check free storage and turn sync off again before restarting."
+            }
+        }
+    }
+
+    @discardableResult
+    private func commit(_ edit: (inout ProgressFile) -> Void) -> Bool {
+        guard !unreadable else { return false }
+        var next = file
+        edit(&next)
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(next).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            file = next
+            return true
+        } catch {
+            errorMessage = "Couldn’t save progress on this device. Check free storage and try again."
+            return false
+        }
+    }
+
+    private func scheduleSync() {
+        guard syncEnabled else { return }
+        if isSyncing { syncAgain = true; return }
+        debounce?.cancel()
+        debounce = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            self?.debounce = nil
+            await self?.sync()
+        }
+    }
+
+    func sync() async {
+        guard syncEnabled, !isSyncing, !Task.isCancelled else { return }
+        debounce?.cancel()
+        let task = Task { await exchange() }
+        active = task
+        await task.value
+        active = nil
+        if syncAgain {
+            syncAgain = false
+            scheduleSync()
+        }
+    }
+
+    private func merge(_ snapshot: [Int: StudyStatus]) -> Bool {
+        commit { next in
+            next.remote = snapshot
+            // A matching edit can be the result of a previous upload whose reply was lost.
+            next.pending = next.pending.filter { snapshot[$0.key] != $0.value.value }
+        }
+    }
+
+    private func exchange() async {
+        do {
+            var snapshot = try await transport.download()
+            try Task.checkCancellation()
+            guard merge(snapshot) else { return }
+
+            for id in file.pending.keys.sorted() {
+                try Task.checkCancellation()
+                // A receipt may be partial or another device may have edited this question.
+                // Check a fresh snapshot before relying on a change to an unrelated ID.
+                if snapshot[id] != file.remote[id] {
+                    snapshot = try await transport.download()
+                    try Task.checkCancellation()
+                    guard merge(snapshot) else { return }
+                }
+                guard let edit = file.pending[id], !file.hasConflict(id) else { continue }
+                if edit.value == file.remote[id] {
+                    guard commit({ $0.pending[id] = nil }) else { return }
+                    continue
+                }
+                snapshot = try await transport.save(id, status: edit.value)
+                try Task.checkCancellation()
+                guard commit({ next in
+                    next.remote[id] = edit.value
+                    if next.pending[id]?.value == edit.value { next.pending[id] = nil }
+                    else { next.pending[id]?.base = edit.value } // A new tap arrived during upload.
+                }) else { return }
+            }
+            guard commit({ $0.lastSync = Date() }) else { return }
+        } catch {
+            if !Task.isCancelled { errorMessage = "Couldn’t sync questions. Your changes are saved on this device. Try again when connected." }
+            return
+        }
+
+        do {
+            let vocabulary = try await transport.vocabulary()
+            try Task.checkCancellation()
+            if commit({ $0.vocabulary = vocabulary }) { errorMessage = nil }
+        } catch {
+            if !Task.isCancelled { errorMessage = "Couldn’t update vocabulary. Using the saved words and translations." }
+        }
+    }
+}

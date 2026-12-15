@@ -1,0 +1,362 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B20100000000000000000001 /* CitizenshipApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000001 /* CitizenshipApp.swift */; };
+		B20100000000000000000002 /* StudyStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000002 /* StudyStyle.swift */; };
+		B20100000000000000000003 /* QuestionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000003 /* QuestionsView.swift */; };
+		B20100000000000000000004 /* WordsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000004 /* WordsView.swift */; };
+		B20100000000000000000005 /* StudyContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000005 /* StudyContent.swift */; };
+		B20100000000000000000006 /* StudyProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000006 /* StudyProgress.swift */; };
+		B20100000000000000000007 /* ProgressTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000007 /* ProgressTransport.swift */; };
+		B20100000000000000000008 /* ListeningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000008 /* ListeningView.swift */; };
+		B20100000000000000000009 /* StudyPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000009 /* StudyPlayer.swift */; };
+		B2010000000000000000000A /* StudyPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000A /* StudyPlaylist.swift */; };
+		B2010000000000000000000B /* PracticeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000B /* PracticeSession.swift */; };
+		B2010000000000000000000C /* PracticeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000C /* PracticeView.swift */; };
+		B2010000000000000000000D /* SyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000D /* SyncView.swift */; };
+		B10100000000000000000006 /* citizenship.json in Resources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000006 /* citizenship.json */; };
+		B1010000000000000000000F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1010000000000000000000F /* Assets.xcassets */; };
+		B30100000000000000000001 /* CitizenshipUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30100000000000000000001 /* CitizenshipUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		F20100000000000000000001 /* CitizenshipApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitizenshipApp.swift; sourceTree = "<group>"; };
+		F20100000000000000000002 /* StudyStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyStyle.swift; sourceTree = "<group>"; };
+		F20100000000000000000003 /* QuestionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionsView.swift; sourceTree = "<group>"; };
+		F20100000000000000000004 /* WordsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordsView.swift; sourceTree = "<group>"; };
+		F20100000000000000000005 /* StudyContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyContent.swift; sourceTree = "<group>"; };
+		F20100000000000000000006 /* StudyProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyProgress.swift; sourceTree = "<group>"; };
+		F20100000000000000000007 /* ProgressTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressTransport.swift; sourceTree = "<group>"; };
+		F20100000000000000000008 /* ListeningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningView.swift; sourceTree = "<group>"; };
+		F20100000000000000000009 /* StudyPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyPlayer.swift; sourceTree = "<group>"; };
+		F2010000000000000000000A /* StudyPlaylist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyPlaylist.swift; sourceTree = "<group>"; };
+		F2010000000000000000000B /* PracticeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeSession.swift; sourceTree = "<group>"; };
+		F2010000000000000000000C /* PracticeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeView.swift; sourceTree = "<group>"; };
+		F2010000000000000000000D /* SyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncView.swift; sourceTree = "<group>"; };
+		F10100000000000000000006 /* citizenship.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "citizenship.json"; sourceTree = "<group>"; };
+		F2010000000000000000000E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F1010000000000000000000F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F10100000000000000000007 /* Citizenship.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Citizenship.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F30100000000000000000001 /* CitizenshipUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CitizenshipUITests.swift; path = Tests/CitizenshipUITests.swift; sourceTree = "<group>"; };
+		F30100000000000000000002 /* CitizenshipUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = CitizenshipUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B10200000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10100000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A10100000000000000000002 /* Citizenship */,
+				F30100000000000000000001 /* CitizenshipUITests.swift */,
+				A10100000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10100000000000000000002 /* Citizenship */ = {
+			isa = PBXGroup;
+			children = (
+				F20100000000000000000001 /* CitizenshipApp.swift */,
+				F20100000000000000000002 /* StudyStyle.swift */,
+				F20100000000000000000003 /* QuestionsView.swift */,
+				F20100000000000000000004 /* WordsView.swift */,
+				F20100000000000000000005 /* StudyContent.swift */,
+				F20100000000000000000006 /* StudyProgress.swift */,
+				F20100000000000000000007 /* ProgressTransport.swift */,
+				F20100000000000000000008 /* ListeningView.swift */,
+				F20100000000000000000009 /* StudyPlayer.swift */,
+				F2010000000000000000000A /* StudyPlaylist.swift */,
+				F2010000000000000000000B /* PracticeSession.swift */,
+				F2010000000000000000000C /* PracticeView.swift */,
+				F2010000000000000000000D /* SyncView.swift */,
+				A10100000000000000000003 /* Resources */,
+				F2010000000000000000000E /* Info.plist */,
+				F1010000000000000000000F /* Assets.xcassets */,
+			);
+			path = Citizenship;
+			sourceTree = "<group>";
+		};
+		A10100000000000000000003 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F10100000000000000000006 /* citizenship.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A10100000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F10100000000000000000007 /* Citizenship.app */,
+				F30100000000000000000002 /* CitizenshipUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10200000000000000000001 /* Citizenship */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C10200000000000000000002 /* Build configuration list for PBXNativeTarget "Citizenship" */;
+			buildPhases = (
+				B10200000000000000000001 /* Sources */,
+				B10200000000000000000002 /* Frameworks */,
+				B10200000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Citizenship;
+			productName = Citizenship;
+			productReference = F10100000000000000000007 /* Citizenship.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A30200000000000000000001 /* CitizenshipUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C30200000000000000000001 /* CitizenshipUITests */;
+			buildPhases = (B30200000000000000000001 /* Sources */,);
+			buildRules = ();
+			dependencies = (D30100000000000000000001 /* Citizenship */,);
+			name = CitizenshipUITests;
+			productName = CitizenshipUITests;
+			productReference = F30100000000000000000002 /* CitizenshipUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXContainerItemProxy section */
+		D30100000000000000000002 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10300000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10200000000000000000001;
+			remoteInfo = Citizenship;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		D30100000000000000000001 /* Citizenship */ = {
+			isa = PBXTargetDependency;
+			target = A10200000000000000000001 /* Citizenship */;
+			targetProxy = D30100000000000000000002;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXProject section */
+		A10300000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					A10200000000000000000001 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = C10200000000000000000001 /* Build configuration list for PBXProject "Citizenship" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A10100000000000000000001;
+			productRefGroup = A10100000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10200000000000000000001 /* Citizenship */,
+				A30200000000000000000001 /* CitizenshipUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B10200000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10100000000000000000006 /* citizenship.json in Resources */,
+				B1010000000000000000000F /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B10200000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20100000000000000000001 /* CitizenshipApp.swift in Sources */,
+				B20100000000000000000002 /* StudyStyle.swift in Sources */,
+				B20100000000000000000003 /* QuestionsView.swift in Sources */,
+				B20100000000000000000004 /* WordsView.swift in Sources */,
+				B20100000000000000000005 /* StudyContent.swift in Sources */,
+				B20100000000000000000006 /* StudyProgress.swift in Sources */,
+				B20100000000000000000007 /* ProgressTransport.swift in Sources */,
+				B20100000000000000000008 /* ListeningView.swift in Sources */,
+				B20100000000000000000009 /* StudyPlayer.swift in Sources */,
+				B2010000000000000000000A /* StudyPlaylist.swift in Sources */,
+				B2010000000000000000000B /* PracticeSession.swift in Sources */,
+				B2010000000000000000000C /* PracticeView.swift in Sources */,
+				B2010000000000000000000D /* SyncView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B30200000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (B30100000000000000000001 /* CitizenshipUITests.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C10100000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C10100000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C10100000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Citizenship/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Citizenship Prep";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Citizenship;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C10100000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Citizenship/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Citizenship Prep";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Citizenship;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		C30100000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.CitizenshipUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Citizenship;
+			};
+			name = Debug;
+		};
+		C30100000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.CitizenshipUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Citizenship;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C10200000000000000000001 /* Build configuration list for PBXProject "Citizenship" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10100000000000000000001 /* Debug */,
+				C10100000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C10200000000000000000002 /* Build configuration list for PBXNativeTarget "Citizenship" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10100000000000000000003 /* Debug */,
+				C10100000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C30200000000000000000001 /* CitizenshipUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C30100000000000000000001 /* Debug */,
+				C30100000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A10300000000000000000001 /* Project object */;
+}

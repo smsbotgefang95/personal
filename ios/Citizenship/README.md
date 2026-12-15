@@ -1,0 +1,28 @@
+# Citizenship Prep for iPhone
+
+Open [Citizenship.xcodeproj](../Citizenship.xcodeproj) in Xcode. Select the **Citizenship** scheme and an iPhone running iOS 17 or later. For a physical iPhone, select your team under **Signing & Capabilities** and press **Run**. Keep the team and bundle ID the same when installing updates. The website deployment excludes `ios/` and won’t install the app.
+
+## Study offline
+
+The [Personal study page](https://personal.homehomehooray.com/citizenship-interview-prep.html) supplies the 100-question 2008 civics set. The app clarifies the Chinese wording of questions 38 and 57 and the translation of answer 61. Check [USCIS test versions and updates](https://www.uscis.gov/citizenship/testupdates) before relying on this deck. The 2025 test uses a different set. This app is an independent study aid.
+
+- **Study** opens bilingual flashcards. Search by number, English or Chinese text. Filter by topic or status. Tap **Show answer**, choose a status, then tap **Next**. Tap **中文** to hide or show translations. The main button resumes the last question. Question marks initially follow word progress, including the study page’s built-in vocabulary presets. Choosing a mark overrides that calculation. **Use vocabulary progress instead** restores it.
+- **Words** lists 407 terms by frequency or alphabetically. Tap a word to hear either language, change its status or open questions containing it. The app includes Chinese meanings for the 213 entries missing a translation in the source.
+- **Listen** uses iPhone speech, including when the screen locks. Choose a group, open **Queue** to start at a particular question, and set the language mode, speed and thinking time. Shuffle and repeat apply to the queue. Install English and Mandarin voices on the iPhone before relying on offline speech. The original YouTube links in Study require internet access.
+- **Practice** includes a spoken, self-graded mock interview and a multiple-choice quiz. Each round draws 10 questions at random. Interview practice uses 91 prompts, excluding nine that need local or current answers. The quiz uses 35 questions with unambiguous alternatives. Missed questions can be retried or explicitly marked for review. **Word Drop** asks you to match the spoken English word to a Chinese meaning. Your best score stays on this iPhone.
+
+## Optional sync
+
+Open the cloud in **Study** and enable **Sync with Personal**. The Personal website has a single shared set of question marks. Anyone using that site can see and change them. Enabling sync downloads existing marks and vocabulary corrections and uploads pending phone marks. The app checks after edits, on return to the foreground, about every 30 seconds while open and on pull-to-refresh. Select **Sync now** to retry.
+
+Offline edits are saved to a protected file on the phone. If the same mark changed on both devices, choose which to keep in **Study settings**. The existing API has no revision check, so simultaneous edits between a download and an upload can overwrite each other. Let one device finish syncing before editing on the other. Refresh the website to see new marks.
+
+Word study status, automatic marks based on those words, game scores and reading position are device-specific. Turning sync off keeps local data. Removing the app can erase local progress and unsent changes.
+
+## Checks
+
+From the repository root on a Mac with Xcode and Node, run `bash ios/tools/check-citizenship.sh`. The script checks the exported content, four offline Swift test programs and the simulator build, including bundled resources and the audio background mode. Pass `--models-only` to skip Xcode. The sync tests use mock responses. Run **Product → Test** in Xcode with an iPhone simulator to exercise navigation across all four tabs with temporary progress and sync off.
+
+After changing the website’s built-in content, run `node ios/tools/export-citizenship.mjs` and review the generated JSON. The exporter uses Node’s VM to run selected trusted local site functions. Keep the website’s zero-based question IDs stable for sync. Review quiz answers whenever the source deck changes.
+
+For a device check, play a queue in **Listen**, lock the iPhone, and verify the next question and answer, pause, resume and skip controls. Repeat with airplane mode on and both voices installed.
