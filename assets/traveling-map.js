@@ -90,7 +90,7 @@ function openPlaceCard(visit, marker) {
   for (const {day, stop} of scheduled) {
     const row = document.createElement("li");
     row.append(day.nav, renderVisitTime(day, stop));
-    const detail = stop.entry ? "Entry target " + stop.entry : stop.visitNote;
+    const detail = stop.entry ? "Entry target " + displayPlanClocks(stop.entry) : stop.visitNote;
     if (detail) {
       const note = document.createElement("span");
       note.className = "visit-detail";
@@ -405,7 +405,7 @@ function addPin(visit, kind = "sight") {
       const calls = stationCalls || (Object.keys(plannedTime(visit.stop)).length ? [visit.stop] : []);
       for (const stop of hub ? [] : calls) {
         const clocks = document.createElement("small");
-        const times = stopClocks(plannedTime(stop)).map(pair => pair.join(" ")).join(" · ");
+        const times = stopClocks(plannedTime(stop)).map(([label, value]) => label + " " + displayPlanClocks(value)).join(" · ");
         clocks.textContent = visit.stop.stay ? visit.day.nav + " · " + times : times;
         info.append(clocks);
         appendInboundLeg(info, visit.day, stop);

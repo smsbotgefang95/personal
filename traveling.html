@@ -83,21 +83,23 @@
   .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) clamp(90px,27cqw,168px); }
   .stop-photo { grid-column:3; grid-row:1 / span 2; padding:0; border:0; border-radius:9px; overflow:hidden; background:transparent; }
   .stop-photo img { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
-  .stop-tickets { grid-column:2 / -1; justify-self:start; padding:4px 0; color:#254f83; font-size:.86rem; font-weight:650; text-decoration:underline; text-underline-offset:2px; }
-  .has-photo > .travel-leg { grid-column:2 / -1; }
+  .stop-links { grid-column:2 / -1; display:flex; align-items:flex-start; gap:4px 12px; flex-wrap:wrap; margin-top:4px; }
+  .stop-tickets { padding:6px 0; color:#254f83; font-size:.84rem; font-weight:600; text-underline-offset:2px; }
   .stop-item:not(:last-child)::before { content:""; position:absolute; top:22px; bottom:-6px; left:19px; border-left:2px dotted #ccd4df; }
   .stop-icon { position:relative; justify-self:center; display:grid; place-items:center; width:26px; height:26px; border-radius:7px; background:var(--day-color,#4f46e5); color:white; }
   .stop-icon[data-place-type], .site-marker .pin[data-place-type] { display:flex; align-items:center; justify-content:center; gap:2px; border-radius:7px; background:var(--place-color); color:var(--place-ink); }
   .place-icon { display:block; width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   .transfer .stop-name { color:#48596b; font-size:.9rem; }
-  .stop-name { grid-column:2; justify-self:start; max-width:100%; }
-  .stop-title-row { grid-column:2; display:flex; align-items:flex-start; gap:8px; min-width:0; }
+  .stop-name { grid-column:2; justify-self:start; max-width:100%; overflow-wrap:anywhere; }
+  .stop-title-row { grid-column:2; display:flex; flex-wrap:wrap; align-items:flex-start; gap:1px 8px; min-width:0; }
   .stop-title-row .stop-name { flex:1; min-width:0; }
+  .entry-target { flex-basis:100%; display:flex; flex-wrap:wrap; column-gap:5px; color:#586577; font-size:.8rem; }
   .stop-order-actions { display:flex; flex:none; gap:2px; }
   .stop-order-actions button { width:27px; height:27px; padding:0; border:1px solid #d4dce5; border-radius:7px; background:#fff; color:#45566b; font:700 .9rem/1 system-ui,sans-serif; }
   .stop-order-actions button:disabled { color:#b9c1cb; background:#f4f6f8; }
   .stop-order-actions button:focus-visible { outline:2px solid #5650b8; outline-offset:2px; }
-  .stop-time { grid-column:2; display:flex; align-items:center; flex-wrap:wrap; gap:4px 9px; margin-top:4px; color:#526172; font-size:.82rem; font-variant-numeric:tabular-nums; }
+  .stop-time { grid-column:2; display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px; margin-top:4px; color:#526172; font-size:.82rem; font-variant-numeric:tabular-nums; }
+  .stop-time small { font-size:.95em; white-space:nowrap; }
   .time-chip { display:inline-flex; align-items:center; gap:7px; padding:5px 10px; border:0; border-radius:16px; background:#ececfd; color:#393586; font:inherit; font-weight:650; }
   .time-chip::after { content:"✎"; }
   .time-chip:hover,.time-chip:focus-visible { background:#dddcfa; }
@@ -123,19 +125,20 @@
   #restoreVisitTime { padding:5px; background:transparent; color:#526172; text-decoration:underline; font-size:.75rem; }
   #visitTimeError,#noTimeOptions { margin:0; font-size:.82rem; }
   #visitTimeError { color:#a32424; }
-  .travel-leg { grid-column:2; justify-self:start; max-width:100%; box-sizing:border-box; display:flex; align-items:center; flex-wrap:wrap; gap:3px 10px; margin:9px 0 14px; padding:5px 9px; border-left:2px solid #bfcedd; border-radius:0 6px 6px 0; background:#eef2f6; color:#455569; font-size:.79rem; }
+  .travel-leg { grid-column:2 / -1; display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:3px; min-width:0; margin:7px 0 15px; padding-top:7px; border-top:1px solid #dce2ea; color:#455569; font-size:.8rem; }
+  .leg-summary,.leg-schedule { display:flex; flex-wrap:wrap; align-items:center; gap:3px 10px; max-width:100%; }
   :root { --bus-amber:#946100; }
   .travel-mode { display:inline-flex; align-items:center; gap:4px; max-width:100%; vertical-align:middle; }
   .travel-mode .icon-bus { color:white; background:var(--bus-amber); border-radius:3px; padding:1px; }
-  .travel-leg strong, .leg-times { font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .travel-leg strong { color:#26384d; }
-  .travel-leg select { font:inherit; font-weight:650; max-width:100%; min-width:0; padding:2px 4px; border:1px solid #c8d2dc; border-radius:6px; background:#fff; color:#283c54; }
+  .travel-leg strong, .leg-times { font-variant-numeric:tabular-nums; }
+  .travel-leg strong { color:#26384d; font-weight:600; }
+  .travel-leg select { font:inherit; font-weight:650; max-width:100%; min-width:0; padding:4px; border:1px solid #c8d2dc; border-radius:6px; background:#fff; color:#283c54; }
   .travel-leg .route-mode { display:inline-flex; align-items:center; gap:4px; max-width:100%; }
-  .travel-leg a,.travel-leg .route-retry { color:#2d527f; text-decoration:underline; }
+  .travel-leg a,.travel-leg .route-retry { color:#2d527f; text-decoration:underline; text-underline-offset:2px; }
   .travel-leg .route-retry { padding:0; border:0; font:inherit; background:transparent; }
-  .travel-leg .leg-times { flex-basis:100%; white-space:normal; }
-  .travel-leg .short { color:#983c28; }
-  .travel-leg details { flex-basis:100%; }
+  .travel-leg .short { color:#983c28; font-weight:650; }
+  .travel-leg .short:empty { display:none; }
+  .travel-leg details { max-width:100%; }
   .travel-leg summary { cursor:pointer; }
   .travel-leg .route-location-form { display:grid; gap:4px; padding:4px 0; }
   .travel-leg .route-location-form input { width:100%; font:inherit; }
@@ -152,8 +155,8 @@
     .stop-time { font-size:.8rem; }
     .stop-name { font-size:.91rem; }
   }
-  .stop-name strong { display:block; font-weight:650; }
-  .stop-name small { display:block; margin-top:1px; color:#68717a; }
+  .stop-name strong { display:block; font-weight:650; text-wrap:balance; }
+  .stop-name small { display:block; margin-top:1px; padding-inline-end:.5em; text-wrap:balance; color:#68717a; }
   .day-footer-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px; }
   .round-action { min-width:42px; min-height:42px; border:0; border-radius:50%; background:#f0f1f3; color:#33383e; font-size:1.1rem; }
   .round-action:hover,.action-button:hover { background:#e5e7eb; }
@@ -284,10 +287,13 @@
   @media(max-width:1150px) { .trip-layout { grid-template-columns:156px minmax(335px,1fr) minmax(340px,41vw); } .day-summary-actions { grid-column:2/4; justify-content:flex-start; } }
   @media(max-width:860px) { .trip-header { align-items:flex-start; flex-direction:column; padding:14px 16px; } .trip-layout { display:flex; flex-direction:column; height:auto; min-height:0; } .trip-sidebar { height:auto; border-right:0; border-bottom:1px solid var(--trip-line); padding:10px 14px; } .sidebar-tabs { display:flex; gap:6px; } .sidebar-tab { width:auto; white-space:nowrap; } .sidebar-section-label { margin:12px 4px 6px; } .date-nav { display:flex; overflow:auto; gap:4px; } .date-nav button { white-space:nowrap; } .map-column { position:relative; order:-1; height:auto; min-height:max(440px,68dvh); grid-template-rows:auto minmax(320px,1fr) auto; border-left:0; border-bottom:1px solid var(--trip-line); } .map-topbar,.map-legend { padding:7px 9px; } .map-legend button { padding:4px 7px; } .map-topbar select { font-size:.82rem; } .itinerary-column { height:auto; overflow:visible; padding:16px; } }
   @media(max-width:540px) { .trip-title-row { align-items:flex-start; flex-direction:column; gap:4px; } .trip-header-actions { width:100%; } .trip-header-actions button { flex:1; } .lodging-banner { padding:8px 12px; } #lodgingNotesButton { display:none; } .day-summary { grid-template-columns:20px minmax(0,1fr); gap:8px; } .day-summary-actions { grid-column:2; justify-content:flex-start; } .day-heading { font-size:1.15rem; } .day-content { padding-left:28px; } .add-place-form { grid-template-columns:1fr; } .map-legend { font-size:.76rem; } }
-  .walking-links { display:flex; align-items:center; flex-wrap:wrap; gap:6px; grid-column:2/-1; margin:6px 0; }
-  .walking-links a { display:inline-flex; align-items:center; min-height:40px; padding:0 10px; background:#edf3fa; border-radius:10px; color:#214976; font:600 13px system-ui; text-decoration:none; }
-  .walking-links a:first-child { background:#214976; color:white; }
-  .walking-links a:hover { text-decoration:underline; }
+  .walking-links { color:#214976; font-size:.83rem; font-weight:600; }
+  .walking-links summary { display:flex; align-items:center; gap:5px; width:fit-content; min-height:32px; padding:4px 9px; border-radius:8px; background:#edf3fa; cursor:pointer; list-style:none; }
+  .walking-links summary::-webkit-details-marker { display:none; }
+  .walking-links summary::after { content:""; width:5px; height:5px; margin:-3px 2px 0 3px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+  .walking-links[open] summary::after { transform:rotate(225deg); margin-top:3px; }
+  .walking-links summary:hover,.walking-links summary:focus-visible { background:#dfeaf8; }
+  .walking-links a { display:inline-flex; align-items:center; min-height:36px; padding:0 8px; color:inherit; text-underline-offset:2px; }
   .trip-header-actions { flex-wrap:wrap; }
   #phoneSyncButton[data-state="ready"] { color:#096649; background:#dcf5eb; }
   #phoneSyncButton[data-state="pending"] { color:#854410; background:#fff1d4; }
@@ -537,9 +543,9 @@
       <button type="button" id="cancelVisitTime" aria-label="Cancel">×</button>
     </div>
     <div class="time-fields">
-      <label>Start time<input type="text" name="arrive" placeholder="HH:MM" autocomplete="off" spellcheck="false" aria-controls="visitTimeOptions"></label>
+      <label>Start time<input type="text" name="arrive" placeholder="9:00 AM" autocomplete="off" spellcheck="false" aria-controls="visitTimeOptions"></label>
       <span aria-hidden="true">–</span>
-      <label>End time<input type="text" name="depart" placeholder="HH:MM" autocomplete="off" spellcheck="false" aria-controls="visitTimeOptions"></label>
+      <label>End time<input type="text" name="depart" placeholder="1:00 PM" autocomplete="off" spellcheck="false" aria-controls="visitTimeOptions"></label>
     </div>
     <button type="button" id="toggleTimeOptions" aria-controls="visitTimeOptions" aria-expanded="false">More times</button>
     <div class="time-options" id="visitTimeOptions" role="listbox" aria-label="Start time choices" tabindex="0"></div>
@@ -554,8 +560,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="assets/traveling-places.js?v=20261209-map-controls"></script>
-<script src="assets/traveling-times.js?v=20261214-twoway"></script>
-<script src="assets/traveling-routes.js?v=20261214-twoway"></script>
+<script src="assets/traveling-times.js?v=20261215-cards"></script>
+<script src="assets/traveling-routes.js?v=20261215-cards"></script>
 <script>
 const placeTypes = new Map([
   ["restaurant", {label:"Restaurant", color:"#a33d32", ink:"#fff"}],
@@ -1032,8 +1038,12 @@ function moveItineraryStop(day, key, direction) {
   showToast("Itinerary order saved.");
 }
 function walkingLinks(point, name) {
-  const links = document.createElement("div");
+  const links = document.createElement("details");
   links.className = "walking-links";
+  const summary = document.createElement("summary");
+  summary.append(createTravelIcon("sight"), "Maps");
+  summary.setAttribute("aria-label", "Maps for " + name);
+  links.append(summary);
   const destination = point.join(",");
   for (const [provider, url] of [
     ["Apple Maps", "https://maps.apple.com/?dirflg=w&daddr=" + destination],
@@ -1143,17 +1153,13 @@ function renderDays() {
         badge.addEventListener("click", showStop);
         name.addEventListener("click", showStop);
       }
+      const formatDescription = stop.planKey ? displayPlanClocks : text => text;
       const en = document.createElement("strong");
-      en.textContent = stop.entry ? stop.labelEn : stop.en;
+      en.textContent = stop.entry ? stop.labelEn : formatDescription(stop.en);
       const zh = document.createElement("small");
       zh.lang = "zh-Hans";
-      zh.textContent = stop.entry ? stop.labelZh : stop.zh;
+      zh.textContent = stop.entry ? stop.labelZh : formatDescription(stop.zh);
       name.append(en, zh);
-      if (stop.entry) {
-        const entry = document.createElement("small");
-        entry.textContent = "Entry target · 入场目标 " + stop.entry;
-        name.append(entry);
-      }
       const titleRow = document.createElement("div");
       titleRow.className = "stop-title-row";
       const orderActions = document.createElement("span");
@@ -1179,6 +1185,14 @@ function renderDays() {
         orderActions.append(move);
       }
       titleRow.append(name, orderActions);
+      if (stop.entry) {
+        const entry = document.createElement("small");
+        entry.className = "entry-target";
+        const target = document.createElement("span");
+        target.textContent = displayPlanClocks(stop.entry);
+        entry.append("Entry target · 入场目标", target);
+        titleRow.append(entry);
+      }
       li.append(badge, titleRow, renderVisitTime(day, stop));
       const placeName = stop.labelEn || stop.en;
       const sight = stop.point && typeof sightDetails !== "undefined" && sightDetails[placeName];
@@ -1200,6 +1214,9 @@ function renderDays() {
         photoButton.append(image);
         li.append(photoButton);
       }
+      const links = document.createElement("div");
+      links.className = "stop-links";
+      if (point) links.append(walkingLinks(point, placeName));
       if (sight?.ticket) {
         const tickets = document.createElement("a");
         tickets.className = "stop-tickets";
@@ -1208,9 +1225,9 @@ function renderDays() {
         tickets.rel = "noopener noreferrer";
         tickets.textContent = sight.ticketLabel || "Official tickets";
         tickets.setAttribute("aria-label", tickets.textContent + " — " + placeName);
-        li.append(tickets);
+        links.append(tickets);
       }
-      if (point) li.append(walkingLinks(point, placeName));
+      if (links.childElementCount) li.append(links);
       const next = stops[index + 1]?.stop;
       if (next) li.append(itineraryLeg(stop, next));
       list.append(li);
@@ -1304,7 +1321,7 @@ function syncActiveDay() {
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 </script>
-<script src="assets/traveling-map.js?v=20261215-tap" defer></script>
+<script src="assets/traveling-map.js?v=20261215-cards" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>

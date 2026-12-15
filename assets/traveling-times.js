@@ -63,26 +63,31 @@ function renderVisitTime(day, stop) {
 }
 function updateVisitTime(control, stop) {
   const {arrive, depart} = plannedTime(stop);
-  const start = arrive && arrive !== "TBD" ? arrive : "";
-  const end = depart && depart !== "TBD" ? depart : "";
+  const start = displayClock(arrive), end = displayClock(depart);
   let range = "Add time";
-  if (start && end) range = displayClock(start) + " – " + displayClock(end);
-  else if (start) range = "Arrive " + displayClock(start);
-  else if (end) range = "Depart " + displayClock(end);
+  if (start && end) range = start + " – " + end;
+  else if (start) range = "Arrive " + start;
+  else if (end) range = "Depart " + end;
   const button = control.firstElementChild;
   button.textContent = range;
   button.setAttribute("aria-label", (stop.labelEn || stop.en) + " · " + range + " · Edit time");
-  const duration = localDuration(start, end);
+  const duration = localDuration(arrive, depart);
   const stay = control.lastElementChild;
   stay.hidden = duration === "TBD";
-  stay.textContent = stay.hidden ? "" : "Stay " + duration;
+  stay.textContent = stay.hidden ? "" : "· " + duration;
 }
 function clockInput(value) {
   return (value || "").replace("≈", "").replace("TBD", "");
 }
 function displayClock(value) {
-  const [hour, minute] = clockInput(value).split(":");
+  const clock = clockInput(value);
+  if (!clock) return "";
+  const [hour, minute] = clock.split(":");
   return (Number(hour) % 12 || 12) + ":" + minute + (Number(hour) < 12 ? " AM" : " PM");
+}
+// Keep the original bilingual plan and its synced visit identifiers unchanged.
+function displayPlanClocks(text) {
+  return text.replace(/\b(?:[01]\d|2[0-3]):[0-5]\d\b(?!\s*[AP]M\b)/gi, displayClock);
 }
 // Return null for an invalid entry so it can't be mistaken for a cleared field.
 function parseClock(text) {
@@ -153,7 +158,7 @@ toggleTimeOptions.addEventListener("click", () => {
 });
 function chooseTime(option) {
   if (!option) return;
-  activeTimeField.value = option.dataset.time;
+  activeTimeField.value = displayClock(option.dataset.time);
   visitTimeError.hidden = true;
   // Keep the list available for both picks without opening a phone keyboard.
   showTimeOptions(visitTimeForm.elements.depart);
@@ -183,6 +188,10 @@ for (const name of timeFields) {
   const field = visitTimeForm.elements[name];
   field.addEventListener("focus", () => showTimeOptions(field));
   field.addEventListener("input", () => showTimeOptions(field));
+  field.addEventListener("blur", () => {
+    const value = parseClock(field.value);
+    if (value) field.value = displayClock(value);
+  });
   field.addEventListener("keydown", event => {
     if (event.key === "ArrowDown" && !timeOptions.hidden) {
       event.preventDefault();
@@ -218,7 +227,7 @@ function openTimeEditor(day, stop, opener) {
   editingVisit = {day, stop, opener, initial:time};
   document.getElementById("visitTimePlace").textContent =
     [day.nav, stop.labelEn || stop.en, stop.labelZh || stop.zh].join(" · ");
-  for (const field of timeFields) visitTimeForm.elements[field].value = clockInput(time[field]);
+  for (const field of timeFields) visitTimeForm.elements[field].value = displayClock(time[field]);
   document.getElementById("restoreVisitTime").hidden = !Object.keys(visitTimes.get(stop).overrides).length;
   visitTimeError.hidden = true;
   showAllTimeOptions = false;
@@ -274,7 +283,7 @@ visitTimeForm.addEventListener("submit", event => {
     const input = visitTimeForm.elements[field];
     const value = parseClock(input.value);
     if (value === null) {
-      showTimeError("Enter a time such as 13:10 or 1:10 PM.");
+      showTimeError("Enter a time such as 1:10 PM.");
       input.focus();
       return;
     }

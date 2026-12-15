@@ -264,12 +264,18 @@ class TravelConnection extends HTMLElement {
     this.failed = false;
     const group = document.createElement("span");
     group.className = "route-mode";
+    let routeDetail;
     if (choices.size === 1) group.append(renderTravelMode(mode));
     else {
       for (const icon of mode.icons || [mode.icon]) group.append(createTravelIcon(icon));
       const select = document.createElement("select");
       select.setAttribute("aria-label", "Transport from " + placeName(from) + " to " + placeName(to));
-      for (const [id, option] of choices) select.add(new Option(option.label, id));
+      for (const [id, option] of choices) {
+        // Let station names wrap outside the single-line transport picker.
+        const [label, ...details] = option.label.split(" · ");
+        select.add(new Option(label, id));
+        if (id === this.modeId) routeDetail = details.join(" · ");
+      }
       select.value = this.modeId;
       select.addEventListener("change", () => {
         savePreferences([[key, select.value]]);
@@ -279,18 +285,28 @@ class TravelConnection extends HTMLElement {
     }
     this.estimate = document.createElement("strong");
     this.estimate.setAttribute("role","status");
+    const summary = document.createElement("div");
+    summary.className = "leg-summary";
+    summary.append(group, this.estimate);
+    if (routeDetail) summary.append(routeDetail);
+    const schedule = document.createElement("div");
+    schedule.className = "leg-schedule";
     this.range = document.createElement("span");
     this.range.className = "leg-times";
+    schedule.append(this.range);
+    this.warning = document.createElement("span");
+    this.warning.className = "short";
+    this.warning.setAttribute("role", "status");
     this.accessNote = document.createElement("small");
-    this.accessNote.className = "leg-times";
-    this.replaceChildren(group, this.estimate);
+    this.replaceChildren(summary, schedule, this.warning);
     if (a && b && mode.directions && !this.flight && !to.indoor) {
       const link = document.createElement("a");
       link.textContent = "Directions";
+      link.setAttribute("aria-label", "Directions to " + placeName(to));
       link.href = directionsUrl(a, b, mode.directions);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      this.append(link);
+      schedule.append(link);
     }
     this.retry = document.createElement("button");
     this.retry.type = "button";
@@ -301,7 +317,7 @@ class TravelConnection extends HTMLElement {
       this.showEstimate();
       loadVisibleRoutes();
     };
-    this.append(this.retry, this.accessNote, this.range);
+    this.append(this.retry, this.accessNote);
     if ((!from.point && !from.routeStay?.point) || (!to.point && !to.routeStay?.point)) {
       this.append(locationEditor(from, to));
     }
@@ -320,7 +336,7 @@ class TravelConnection extends HTMLElement {
     } else if (this.failed) text = "Route unavailable";
     else if (this.query) text = "Calculating";
     else if (this.modeId === "unplanned") text = "Choose transport";
-    else if (this.modeId === "plan" && to.time.duration) text = "Plan " + to.time.duration.replace(/^≈/, "");
+    else if (this.modeId === "plan" && to.time.duration) text = to.time.duration.replace(/^≈/, "");
     else if (!routePoint(from) || !routePoint(to)) text = "Location needed";
     else text = "Check timetable";
     this.estimate.textContent = text;
@@ -333,20 +349,17 @@ class TravelConnection extends HTMLElement {
     }
     this.retry.hidden = !(this.failed || this.result?.roadOnly);
     this.retry.textContent = this.result?.roadOnly ? "Retry access walk" : "Retry";
-    const clocks = [start || "TBD", end || "TBD"].map(clock => clock.replace(/^≈/, "")).join(" → ");
+    this.range.textContent = [start, end].map(clock => displayClock(clock) || "TBD").join(" → ");
     const gap = !this.flight && departure !== null && arrival !== null ? arrival - departure : null;
     let needed = this.result?.minutes;
     if (this.modeId === "plan" && to.time.duration) {
       const match = /^≈?(?:(\d+)h\s*)?(?:(\d+)\s*(?:min|m))?$/.exec(to.time.duration);
       if (match) needed = Number(match[1] || 0) * 60 + Number(match[2] || 0);
     }
-    const short = gap !== null && needed > gap;
-    this.range.textContent = clocks;
-    if (gap !== null) {
-      this.range.textContent += gap < 0 ? " · Overlap" : " · " + gap + " min available";
-      if (short && gap >= 0) this.range.textContent += " · " + (needed - gap) + " min short";
-    }
-    this.range.classList.toggle("short", Boolean(short || (gap !== null && gap < 0)));
+    let warning = "";
+    if (gap !== null && gap < 0) warning = "⚠ " + -gap + " min overlap";
+    else if (gap !== null && needed > gap) warning = "⚠ " + (needed - gap) + " min short";
+    this.warning.textContent = warning;
   }
 }
 customElements.define("travel-connection", TravelConnection);
