@@ -1,0 +1,252 @@
+import SwiftUI
+
+struct TrackerView: View {
+    let store: TrackerStore
+    let showSettings: () -> Void
+    @State private var query = ""
+    @FocusState private var searching: Bool
+    @Environment(\.verticalSizeClass) private var height
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private var compact: Bool { height == .compact || searching }
+    private var filter: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                if !compact { header }
+                searchBar
+                if let message = store.message { notice(message) }
+                activities
+                if let active = store.active {
+                    TimerDock(timer: active, compact: compact || textSize.isAccessibilitySize,
+                              saving: store.isSaving, canTrack: store.canTrack, stop: store.stop)
+                } else if store.isSaving {
+                    ProgressView("Starting…").padding()
+                }
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Time Tracker").font(.system(.title, design: .rounded, weight: .bold))
+                    .lineLimit(1).minimumScaleFactor(0.65).accessibilityAddTraits(.isHeader)
+                if !store.tasks.isEmpty && !textSize.isAccessibilitySize {
+                    Text(store.active == nil ? "Tap an activity to start" : "Tap another activity to switch")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .opacity(store.canTrack ? 1 : 0)
+                }
+            }
+            Spacer(minLength: 0)
+            if store.isDemo {
+                Button(action: showSettings) {
+                    Text("Demo").font(.subheadline.bold())
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.indigo.opacity(0.12), in: Capsule())
+                        .frame(minHeight: 44)
+                }
+                .accessibilityLabel("Demo mode, open settings")
+            }
+            settings
+        }
+        .padding(.horizontal, 18).padding(.vertical, 8)
+    }
+
+    private var settings: some View {
+        Button(action: showSettings) {
+            Group {
+                if store.isRefreshing { ProgressView() }
+                else { Image(systemName: "gearshape").font(.title3) }
+            }
+            .frame(width: 44, height: 44)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: Circle())
+        }
+        .accessibilityLabel("Tracker settings")
+        .accessibilityIdentifier("tracker.settings")
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search activities", text: $query)
+                    .focused($searching).textInputAutocapitalization(.never)
+                    .autocorrectionDisabled().submitLabel(.search)
+                    .accessibilityIdentifier("tracker.search")
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                    }.accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.leading, 14).frame(minHeight: 46)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 15))
+            if searching {
+                Button("Cancel") { resetSearch() }.frame(minHeight: 44)
+            } else if compact { settings }
+        }
+        .padding(.horizontal, 18).padding(.top, compact ? 6 : 0).padding(.bottom, 4)
+    }
+
+    private func resetSearch() {
+        searching = false
+        query = ""
+    }
+
+    private func notice(_ message: String) -> some View {
+        HStack {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text(message).font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+            Button("Refresh") { Task { await store.refresh() } }
+                .font(.subheadline.bold()).frame(minHeight: 44)
+                .disabled(store.isRefreshing || store.isSaving)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 4)
+    }
+
+    @ViewBuilder private var activities: some View {
+        let results = store.search(filter)
+        if results.isEmpty {
+            if store.tasks.isEmpty && store.isRefreshing {
+                ProgressView("Loading activities…").frame(maxHeight: .infinity)
+            } else if !filter.isEmpty {
+                ContentUnavailableView.search(text: filter)
+            } else {
+                ContentUnavailableView {
+                    Label("No activities", systemImage: "timer")
+                } actions: {
+                    Button("Refresh activities") { Task { await store.refresh() } }
+                }
+            }
+        } else {
+            List {
+                if filter.isEmpty {
+                    let favorites = store.favorites
+                    let recents = store.recents.filter { !store.isFavorite($0) }
+                    let shortcuts = Set((favorites + recents).map(\.id))
+                    section("Favorites", favorites)
+                    section("Recent", recents)
+                    section(shortcuts.isEmpty ? "All activities" : "More activities",
+                            results.filter { !shortcuts.contains($0.id) })
+                } else {
+                    section("Search results", results)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 4, for: .scrollContent)
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable { await store.refresh() }
+            .id(filter)
+        }
+    }
+
+    @ViewBuilder private func section(_ title: String, _ tasks: [TrackerTask]) -> some View {
+        if !tasks.isEmpty {
+            Section {
+                ForEach(tasks) { task in
+                    row(task)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 6))
+                }
+            } header: {
+                Text(title)
+                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .foregroundStyle(.primary).textCase(nil)
+                    .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 8, trailing: 0))
+            }
+        }
+    }
+
+    private func row(_ task: TrackerTask) -> some View {
+        let favorite = store.isFavorite(task)
+        let current = store.active?.key == task.id
+        let action = current ? "Tracking" : store.active == nil ? "Start" : "Switch to"
+        return HStack(spacing: 6) {
+            Button {
+                store.start(task)
+                resetSearch()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: current ? "waveform" : "play.fill")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(current ? .white : Color.indigo)
+                        .frame(width: 34, height: 34)
+                        .background(current ? Color.indigo : .indigo.opacity(0.11), in: Circle())
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(task.taskName).font(.headline)
+                        Text(task.listName).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(current || !store.canTrack)
+            .accessibilityLabel("\(action) \(task.taskName), \(task.listName)")
+            .accessibilityIdentifier("tracker.start.\(task.id)")
+            Button { store.toggleFavorite(task) } label: {
+                Image(systemName: favorite ? "star.fill" : "star")
+                    .font(.title3).foregroundStyle(favorite ? Color.orange : .secondary)
+                    .frame(width: 44, height: 48).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(favorite ? "Remove \(task.taskName) from favorites" : "Add \(task.taskName) to favorites")
+            .accessibilityIdentifier("tracker.favorite.\(task.id)")
+            .sensoryFeedback(.selection, trigger: favorite)
+        }
+    }
+}
+
+private struct TimerDock: View {
+    let timer: RunningTimer
+    let compact: Bool
+    let saving: Bool
+    let canTrack: Bool
+    let stop: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                if !compact {
+                    HStack(spacing: 6) {
+                        Circle().frame(width: 7, height: 7)
+                        Text("Tracking").font(.subheadline.bold())
+                        Text(timer.listName).font(.subheadline).lineLimit(1)
+                    }
+                    .foregroundStyle(.mint)
+                }
+                Text(timer.taskName).font(.headline).lineLimit(compact ? 1 : 2)
+                TimelineView(.periodic(from: timer.start, by: 1)) { tick in
+                    let elapsed = Duration.seconds(max(0, tick.date.timeIntervalSince(timer.start)).rounded(.down))
+                    Text(elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2))))
+                        .font(.system(compact ? .title3 : .largeTitle, design: .rounded, weight: .semibold))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        .accessibilityLabel(elapsed.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
+                        .accessibilityIdentifier("tracker.elapsed")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if saving {
+                ProgressView("Saving…").tint(.white)
+            } else {
+                Button(action: stop) {
+                    Label("Stop", systemImage: "stop.fill")
+                        .font(.headline).padding(.horizontal, 16).frame(minHeight: 48)
+                        .background(Color(red: 0.79, green: 0.13, blue: 0.24), in: Capsule())
+                }
+                .buttonStyle(.plain).disabled(!canTrack)
+                .accessibilityIdentifier("tracker.stop")
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, compact ? 8 : 14)
+        .foregroundStyle(.white)
+        .background(Color(red: 0.09, green: 0.12, blue: 0.23), in: RoundedRectangle(cornerRadius: 24))
+        .padding(.horizontal, 12).padding(.vertical, 6)
+    }
+}

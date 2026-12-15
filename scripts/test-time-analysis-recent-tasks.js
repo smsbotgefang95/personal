@@ -897,7 +897,6 @@ console.log("Legacy week-only date audit checks passed.");
 dateAuditSandbox.cleanLabel = sandbox.cleanLabel;
 dateAuditSandbox.escapeHtml = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 vm.runInContext([
-  extractConst(html, "DAY_TOTAL_TARGET_MS"),
   extractConst(html, "DAY_TOTAL_AUDIT_ENTRY_LIMIT"),
   ...["entryDateFilterMs", "dayAuditTimeLabel", "dayAuditRangeLabel", "dayAuditSourceLabel", "dayAuditEntryTitle", "addDayAuditIssue", "countLabel", "buildDayTotalAudit", "formatDuration", "dayTotalAuditHtml"].map((name) => extractFunction(html, name))
 ].join("\n\n"), dateAuditSandbox);

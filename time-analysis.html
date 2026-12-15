@@ -4139,6 +4139,8 @@
   let timeAnalysisAudioMuted = Boolean(aiAgentBreakAlarmMutedKey);
   let timeAnalysisAudioGeneration = 0;
   let timePayloadSyncQueue = Promise.resolve();
+  const queuedTimeWrites = new Set();
+  let privateTimeLoadId = 0;
   let autoDoneSyncing = false;
   const taskTableSort = {
     business: { key: "total", direction: "desc" },
@@ -5383,6 +5385,7 @@
     return {
       entries: cleanEntries,
       activeEntry,
+      trackerRevision: cleanLabel(payload?.trackerRevision, "initial"),
       taskOverrides: cleanTaskOverrides(payload?.taskOverrides),
       taskMerges: cleanTaskMerges(payload?.taskMerges),
       deletedEntryKeys: cleanDeletedEntryKeys(payload?.deletedEntryKeys),
@@ -5511,10 +5514,21 @@
   function mergeTimePayloads(serverPayload, localPayload, { preferServer = false } = {}) {
     const serverClean = cleanClientPayload(serverPayload);
     const localClean = cleanClientPayload(localPayload);
-    const activeEntry = mergedActiveEntry(serverClean, localClean, { preferServer });
+    // A recently edited task (or a fast client clock) must never resurrect
+    // a stopped timer or replace a timer another device has started.
+    const changed = serverClean.trackerRevision !== localClean.trackerRevision;
+    if (changed) {
+      const serverIds = new Set(serverClean.entries.map((entry) => entry.id));
+      if (serverClean.activeEntry) serverIds.add(serverClean.activeEntry.id);
+      // A rejected switch may have optimistically closed the same interval,
+      // including a second, independently numbered half of overnight sleep.
+      localClean.entries = localClean.entries.filter((entry) =>
+        !entry.pendingTimerId || !serverIds.has(entry.pendingTimerId));
+    }
     return cleanClientPayload({
       entries: mergeTimePayloadEntries(serverClean.entries, localClean.entries, { preferServer }),
-      activeEntry,
+      activeEntry: changed ? serverClean.activeEntry : mergedActiveEntry(serverClean, localClean, { preferServer }),
+      trackerRevision: serverClean.trackerRevision,
       taskOverrides: mergePayloadRecordMaps(serverClean.taskOverrides || {}, localClean.taskOverrides || {}, { preferServer }),
       taskMerges: mergePayloadRecordMaps(serverClean.taskMerges || {}, localClean.taskMerges || {}, { preferServer }),
       deletedEntryKeys: mergeDeletedEntryKeys(serverClean.deletedEntryKeys, localClean.deletedEntryKeys),
@@ -5639,16 +5653,25 @@
     return dates.length ? Math.max(...dates) : 0;
   }
 
-  function shouldUploadLocalTimePayload(localPayload, serverPayload) {
+  function shouldUploadLocalTimePayload(localPayload, serverPayload, merged) {
     const serverClean = cleanClientPayload(serverPayload);
     const localClean = cleanClientPayload(localPayload);
-    const localHasData = timePayloadHasPrivateData(localPayload);
-    if (!localHasData) return false;
-    if (!timePayloadHasPrivateData(serverPayload)) return true;
-    if (serverClean.activeEntry && localClean.activeEntry && serverClean.activeEntry.id !== localClean.activeEntry.id) {
-      return latestTimePayloadDate(localClean) > latestTimePayloadDate(serverClean);
+    if (!timePayloadHasPrivateData(localClean)) return false;
+    if (localClean.trackerRevision === serverClean.trackerRevision) {
+      if (!timePayloadHasPrivateData(serverClean) || latestTimePayloadDate(localClean) > latestTimePayloadDate(serverClean)) return true;
+      if (readPrivateTimeSyncState().mode !== "local-only") return false;
     }
-    return latestTimePayloadDate(localPayload) > latestTimePayloadDate(serverPayload);
+    // After a conflict the phone can have the newest overall timestamp while
+    // this browser still has an unrelated edit. Compare the remaining records.
+    for (const field of ["taskOverrides", "taskMerges"]) {
+      if (Object.entries(merged[field]).some(([key, item]) => !serverClean[field][key] ||
+          timestampMs(item.updatedAt) > timestampMs(serverClean[field][key].updatedAt))) return true;
+    }
+    const deleted = new Set(serverClean.deletedEntryKeys);
+    if (merged.deletedEntryKeys.some((key) => !deleted.has(key))) return true;
+    const saved = new Map(serverClean.entries.map((entry) => [entry.id, entry]));
+    return merged.entries.some((entry) => !deleted.has(`id:${entry.id}`) &&
+      (!saved.has(entry.id) || timePayloadEntryTimestamp(entry) > timePayloadEntryTimestamp(saved.get(entry.id))));
   }
 
   async function ensureTimeAdminKey() {
@@ -5713,7 +5736,7 @@
     return entered;
   }
 
-  async function timeApi(method = "GET", payload = null) {
+  async function timeApi(method = "GET", payload = null, path = "") {
     const key = await ensureTimeAdminKey();
     const headers = key ? { "X-Time-Tracking-Admin-Key": key } : {};
     const options = { method, headers, cache: "no-store" };
@@ -5725,7 +5748,7 @@
     options.signal = controller.signal;
     const timeout = window.setTimeout(() => controller.abort(), 30000);
     try {
-      const response = await fetch(TIME_ENTRIES_API, options);
+      const response = await fetch(TIME_ENTRIES_API + path, options);
       if (response.status === 401) {
         clearTimeAdminKey();
         const error = new Error("Time Analysis sync needs the admin key again.");
@@ -5733,7 +5756,9 @@
         throw error;
       }
       if (!response.ok) {
-        const error = new Error(`Time API returned HTTP ${response.status}`);
+        const error = new Error(response.status === 409
+          ? "The timer changed on another device. Check the running task and try again."
+          : `Time API returned HTTP ${response.status}`);
         error.status = response.status;
         throw error;
       }
@@ -5755,11 +5780,63 @@
   }
 
   function postTimePayload(pendingPayload) {
-    return enqueueTimePayloadSync(() => timeApi("POST", pendingPayload));
+    const write = { payload: { ...pendingPayload } };
+    queuedTimeWrites.add(write);
+    return enqueueTimePayloadSync(async () => {
+      try {
+        if (write.conflict) throw write.conflict;
+        const response = await timeApi("POST", write.payload);
+        const revision = response.payload?.trackerRevision;
+        if (!write.payload.appendEntriesOnly && revision && revision !== write.payload.trackerRevision) {
+          // Rapid switches can be queued before the first one is acknowledged.
+          // Only an accepted full save advances its own queued successors.
+          // A compact save can report an unrelated iPhone revision.
+          for (const next of queuedTimeWrites) {
+            if (next !== write && next.payload.trackerRevision === write.payload.trackerRevision) {
+              next.payload.trackerRevision = revision;
+            }
+          }
+          if (timePayload.trackerRevision === write.payload.trackerRevision) timePayload.trackerRevision = revision;
+        }
+        return response;
+      } catch (error) {
+        if (error.status === 409 && !write.conflict) await resolveTimerConflict(write, error);
+        throw error;
+      } finally {
+        queuedTimeWrites.delete(write);
+      }
+    });
+  }
+
+  async function resolveTimerConflict(write, error) {
+    // Re-read once, never retry a stale switch. Keep unrelated local edits
+    // (including bulk changes not yet rendered) for the next normal sync.
+    let server;
+    try { server = await timeApi("GET"); } catch (_) {}
+    let local = timePayload;
+    const rejectedTimers = new Set();
+    for (const next of queuedTimeWrites) {
+      if (next.payload.appendEntriesOnly || next.payload.trackerRevision !== write.payload.trackerRevision) continue;
+      next.conflict = error;
+      if (next.payload.activeEntry) rejectedTimers.add(next.payload.activeEntry.id);
+      local = mergeTimePayloads(local, next.payload);
+    }
+    local.entries = local.entries.filter((entry) => !rejectedTimers.has(entry.pendingTimerId));
+    timePayload = server ? mergeTimePayloads(server, local, { preferServer: true }) : local;
+    writeLocalTimePayload(timePayload);
+    showPrivateTimeLoadButton(true);
+    if (server) {
+      stopAiAgentBreakAlarm();
+      renderTimePayloadState();
+    } else {
+      error.message = "The timer changed on another device. Refresh private data to check it before tracking again.";
+    }
+    setPrivateTimeSyncState("local-only", { message: error.message });
   }
 
   function shouldFallbackToLocalTimeSave(error) {
     if (!error) return false;
+    if (error.status === 409) return false;
     if (error.status === 401) return true;
     if (privateTimeSyncState.mode === "error" || privateTimeSyncState.mode === "local-only") return true;
     if (Number.isFinite(error.status)) return error.status >= 500;
@@ -5779,12 +5856,12 @@
   }
 
   function renderTimePayloadState({ syncState = "", renderScope = "full" } = {}) {
+    renderTimerState();
     if (renderScope !== "activityRows" && trackerTaskSearchFocused()) {
       trackerSearchDeferredRenderPending = true;
       if (syncState) setTrackerStatus(syncState, "saved");
       return;
     }
-    if (timePayload.activeEntry) renderTimerState();
     if (renderScope === "activityRows") {
       scheduleDeferredActivityRowsRender();
       if (syncState) setTrackerStatus(syncState, "saved");
@@ -5845,6 +5922,7 @@
     // Keep the full payload when earlier local changes still need syncing.
     const requestPayload = appendEntries && privateTimeSyncState.mode === "synced" ? {
       appendEntriesOnly: true,
+      trackerRevision: pendingPayload.trackerRevision,
       entries: appendEntries,
       taskOverrides: taskOverrideUpdates
     } : pendingPayload;
@@ -11704,29 +11782,49 @@
     return fullDashboardLoadPromise;
   }
 
+  function timeEditorBusy() {
+    return Boolean(editingEntryId || pastEntryTaskKey || pendingTaskNameSave || pendingTaskNameInput()
+      || mergeTaskDialogResolve || document.activeElement?.closest("[data-edit-key]"));
+  }
+
   async function loadPrivateTimeData({ promptForKey = false } = {}) {
+    if (queuedTimeWrites.size || (!promptForKey && timeEditorBusy())) return false;
+    const loadId = ++privateTimeLoadId;
+    const queueAtStart = timePayloadSyncQueue;
+    const previousState = privateTimeSyncState;
     setPrivateTimeSyncState(
       promptForKey ? "loading" : (timePayloadHasPrivateData(timePayload) ? "checking" : "loading"),
       { persist: false }
     );
     const key = await resolveTimeAdminKey({ promptForKey, intent: "load" });
     const response = await timeApi("GET");
+    // A GET begun before a switch can finish after its acknowledgement.
+    if (loadId !== privateTimeLoadId || queueAtStart !== timePayloadSyncQueue) return false;
+    if (!promptForKey && timeEditorBusy()) {
+      privateTimeSyncState = previousState;
+      renderPrivateTimeSyncState();
+      return false;
+    }
     const localPayload = readLocalTimePayload();
-    if (shouldUploadLocalTimePayload(localPayload, response)) {
+    if (response.trackerRevision && response.trackerRevision !== timePayload.trackerRevision) {
+      stopAiAgentBreakAlarm();
+    }
+    const merged = mergeTimePayloads(response, localPayload, { preferServer: timePayloadHasPrivateData(response) });
+    if (shouldUploadLocalTimePayload(localPayload, response, merged)) {
       timePayload = cleanClientPayload({
-        ...mergeTimePayloads(response, localPayload),
+        ...merged,
         updatedAt: localPayload.updatedAt || isoNow()
       });
       await saveTimePayload(timePayload);
-      setPrivateTimeSyncState("synced");
+      if (privateTimeSyncState.mode !== "synced") return false;
       setTrackerStatus("Synced private tracker data from this device.", "saved");
       scheduleAutoDoneTaskSync();
       return true;
     }
-    timePayload = mergeTimePayloads(response, localPayload, { preferServer: timePayloadHasPrivateData(response) });
+    timePayload = merged;
     writeLocalTimePayload(timePayload);
     showPrivateTimeLoadButton(Boolean(key));
-    if (timePayload.activeEntry) renderTimerState();
+    renderTimerState();
     setPrivateTimeSyncState("synced");
     if (timePayloadHasPrivateData(timePayload)) {
       renderTimePayloadState();
@@ -11745,16 +11843,20 @@
     return true;
   }
 
-  function schedulePrivateTimeRefresh({ delay = 0, force = false } = {}) {
+  function schedulePrivateTimeRefresh({ delay = 0, force = false, checkRevision = false } = {}) {
     if (privateTimeRefreshTimer) window.clearTimeout(privateTimeRefreshTimer);
     privateTimeRefreshTimer = window.setTimeout(async () => {
       privateTimeRefreshTimer = null;
       const now = Date.now();
       if (!force && now - lastPrivateTimeRefreshAt < 5000) return;
-      if (privateTimeRefreshInFlight) return;
+      if (privateTimeRefreshInFlight || queuedTimeWrites.size || timeEditorBusy()) return;
       privateTimeRefreshInFlight = true;
       try {
         if (await ensureTimeAdminKey()) {
+          if (checkRevision && timePayload.trackerRevision) {
+            const result = await timeApi("GET", null, "/tracker?revisionOnly=1");
+            if (result.revision === timePayload.trackerRevision && privateTimeSyncState.mode !== "error") return;
+          }
           await loadPrivateTimeData();
           lastPrivateTimeRefreshAt = Date.now();
         }
@@ -11897,7 +11999,7 @@
     }
     unlockBusinessMustReminderSound(entry).catch(() => {});
     if (active) {
-      const completed = completedTimerEntries(active, startIso);
+      const completed = completedTimerEntries(active, startIso).map((entry) => ({ ...entry, pendingTimerId: active.id }));
       const nextPayload = cleanClientPayload({
         ...timePayload,
         entries: [...completed, ...(timePayload.entries || [])],
@@ -11943,7 +12045,7 @@
     if (!active) return;
     stopAiAgentBreakAlarm();
     timeAnalysisAudioMuted = false;
-    const completed = completedTimerEntries(active, stopIso);
+    const completed = completedTimerEntries(active, stopIso).map((entry) => ({ ...entry, pendingTimerId: active.id }));
     timePayload.entries = [...completed, ...(timePayload.entries || [])];
     timePayload.activeEntry = null;
     await saveTimePayload(timePayload);
@@ -12279,6 +12381,11 @@
   window.addEventListener("resize", scheduleStickyLayoutMetricsUpdate);
   window.addEventListener("resize", () => scheduleAfterPaint(() => fitRecentTasksToSingleRow(document.getElementById("recentTaskList"))));
   window.addEventListener("focus", () => schedulePrivateTimeRefresh({ delay: 250 }));
+  window.setInterval(() => {
+    if (document.visibilityState === "visible" && timePayload.trackerRevision && !privateTimeRefreshTimer) {
+      schedulePrivateTimeRefresh({ checkRevision: true });
+    }
+  }, 15000);
   window.addEventListener("pagehide", silenceAiAgentBreakAlarmSound);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") schedulePrivateTimeRefresh({ delay: 250 });

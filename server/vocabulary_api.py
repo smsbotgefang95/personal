@@ -2,9 +2,11 @@
 """Small same-origin API for shared personal site data."""
 
 import base64
+import hashlib
 import hmac
 import json
 import os
+import re
 import subprocess
 import tempfile
 import threading
@@ -14,7 +16,7 @@ import urllib.parse
 import urllib.request
 import unicodedata
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -52,6 +54,7 @@ WORD_PROGRESS_MAX_BYTES = 64 * 1024
 WORD_STATUSES = QUESTION_STATUSES | {"auto"}
 STUDY_DECK_PATH = Path(__file__).resolve().parents[1] / "ios/Citizenship/Resources/citizenship.json"
 TIME_ENTRIES_LOCK = threading.Lock()
+TIME_TRACKER_PATH = "/api/time-entries/tracker"
 URINE_LOG_LOCK = threading.Lock()
 WATER_LOG_LOCK = threading.Lock()
 
@@ -895,6 +898,7 @@ def clean_time_entries_payload(value):
         "taskOverrides": clean_task_overrides(value.get("taskOverrides")),
         "taskMerges": clean_task_merges(value.get("taskMerges")),
         "deletedEntryKeys": clean_deleted_time_entry_keys(value.get("deletedEntryKeys")),
+        "trackerRevision": clean_time_text(value.get("trackerRevision"), 80) or "initial",
         "updatedAt": value.get("updatedAt"),
     }
 
@@ -1049,7 +1053,7 @@ def iso_timestamp_ms(value):
         return 0
 
 
-def completed_voice_entry(active, stopped_at):
+def completed_time_entry(active, stopped_at):
     completed = dict(active)
     completed["stop"] = stopped_at
     completed["durationMs"] = max(1000, iso_timestamp_ms(stopped_at) - iso_timestamp_ms(active.get("start")))
@@ -1057,7 +1061,7 @@ def completed_voice_entry(active, stopped_at):
     return clean_time_entry(completed, require_stop=True)
 
 
-def running_voice_entry(source, started_at):
+def running_time_entry(source, started_at, *, from_phone=False):
     entry = {
         field: source.get(field, "")
         for field in (
@@ -1067,17 +1071,29 @@ def running_voice_entry(source, started_at):
         )
     }
     entry.update({
-        "id": f"voice-{uuid.uuid4().hex}",
+        "id": ("phone-" if from_phone else "voice-") + uuid.uuid4().hex,
         "sourceType": "native",
         "start": started_at,
         "deskSessionStart": started_at,
         "stop": "",
         "durationMs": 0,
-        "alarmMuted": True,
+        "alarmMuted": not from_phone,
         "createdAt": started_at,
         "updatedAt": started_at,
     })
+    if from_phone:
+        entry["notes"] = ""
+        if entry["taskType"] == "Other":
+            entry["taskType"] = ""
     return clean_time_entry(entry, require_stop=False)
+
+
+def rotate_tracker_revision(payload, *, from_phone=False):
+    # Once the phone has changed the timer, even older browser tabs without
+    # a revision must refresh before their next full save. Persist this across
+    # restarts and idle -> running -> idle transitions.
+    shared = from_phone or payload["trackerRevision"].startswith("shared-")
+    payload["trackerRevision"] = ("shared-" if shared else "web-") + uuid.uuid4().hex
 
 
 def apply_time_voice_command(incoming, now=None):
@@ -1091,11 +1107,12 @@ def apply_time_voice_command(incoming, now=None):
         if action == "stop":
             if not active:
                 return 200, {"ok": True, "message": "No timer is running.", "activeTask": None}
-            completed = completed_voice_entry(active, now)
+            completed = completed_time_entry(active, now)
             if completed:
                 payload["entries"] = [completed, *payload.get("entries", [])]
             payload["activeEntry"] = None
             payload["updatedAt"] = now
+            rotate_tracker_revision(payload)
             write_time_entries(clean_time_entries_payload(payload))
             return 200, {"ok": True, "message": f"Stopped {active['taskName']}.", "activeTask": None}
         if action != "switch":
@@ -1111,15 +1128,183 @@ def apply_time_voice_command(incoming, now=None):
         if active and active.get("listId") == match.get("listId") and active.get("taskId") == match.get("taskId"):
             return 200, {"ok": True, "message": f"Already tracking {active['taskName']}.", "activeTask": active["taskName"]}
         if active:
-            completed = completed_voice_entry(active, now)
+            completed = completed_time_entry(active, now)
             if completed:
                 payload["entries"] = [completed, *payload.get("entries", [])]
-        new_active = running_voice_entry(match, now)
+        new_active = running_time_entry(match, now)
         payload["activeEntry"] = new_active
         payload["updatedAt"] = now
+        rotate_tracker_revision(payload)
         saved = clean_time_entries_payload(payload)
         write_time_entries(saved)
         return 200, {"ok": True, "message": f"Now tracking {new_active['taskName']}.", "activeTask": new_active["taskName"]}
+
+
+def read_tracker_store():
+    # Never replace a damaged history with an empty one on a phone command.
+    # Preserve the original metadata and all unrelated records when writing.
+    try:
+        raw = parse_unique_json(TIME_ENTRIES_DATA_PATH.read_bytes())
+    except FileNotFoundError:
+        raw = DEFAULT_TIME_ENTRIES_PAYLOAD.copy()
+    if not isinstance(raw, dict) or not isinstance(raw.get("entries"), list):
+        raise ValueError("Invalid time store")
+    payload = clean_time_entries_payload(raw)
+    active = payload["activeEntry"]
+    if raw.get("activeEntry") is not None and (not active or not iso_timestamp_ms(active["start"])):
+        raise ValueError("Invalid running timer")
+    return raw, payload
+
+
+def tracker_task(source, payload, list_names):
+    """Resolve the website's legacy IDs, task merges and private overrides."""
+    list_id = clean_time_text(source.get("listId"), 80)
+    task_id = clean_time_text(source.get("taskId"), 160)
+    if not list_id or not task_id:
+        return None
+    task = dict(source)
+    alias = f"{list_id}|||{task_id}"
+    if task_id.startswith("native-") and not task_id.startswith("native-task:"):
+        task_id = "native-task:" + task_id[7:]
+    key = f"{list_id}|||{task_id}"
+    seen = set()
+    while key in payload["taskMerges"] and key not in seen and len(seen) < 20:
+        seen.add(key)
+        merge = payload["taskMerges"][key]
+        key = alias = merge["targetKey"]
+        task_id, list_id = merge["targetTaskId"], merge["targetListId"]
+        if merge["taskName"]:
+            task["taskName"] = merge["taskName"]
+    overrides = payload["taskOverrides"]
+    override = max((overrides[k] for k in (key, alias) if k in overrides), default={},
+                   key=lambda row: (iso_timestamp_ms(row["updatedAt"]), iso_timestamp_ms(row["dueDateEditedAt"])))
+    list_id = override.get("listId") or list_id
+    fallback = task.get("listName") if list_id == task.get("listId") else None
+    task.update(listId=list_id, taskId=task_id, listName=list_names.get(list_id) or fallback or list_id,
+                taskName=override.get("taskName") or task.get("taskName"))
+    for field in ("department", "priority", "section", "taskCategory", "taskType", "dueDate", "dueTime", "taskOrder"):
+        if field in override:
+            task[field] = override[field]
+    if override:
+        task["dueDateText"] = override["dueDate"]
+        task["recurring"] = override["recurrence"] != "none"
+        task["recurringText"] = override["recurringText"] or (override["recurrence"].title() if task["recurring"] else "")
+    return task if task.get("taskName") and task_id and list_id else None
+
+
+def tracker_view(payload):
+    catalog = load_time_task_catalog()
+    list_names = {item["listId"]: item.get("listName") for item in catalog}
+    tasks = {}
+    resolved = {}
+
+    def register(source):
+        identity = (source.get("listId"), source.get("taskId"))
+        if identity not in resolved:
+            task = tracker_task(source, payload, list_names)
+            if not task:
+                return None
+            key = (task["listId"], task["taskId"])
+            tasks.setdefault(key, task)
+            resolved[identity] = key
+        return resolved[identity]
+
+    for task in catalog:
+        register(task)
+    for key, override in payload["taskOverrides"].items():
+        if override["privateTask"] and override.get("taskName"):
+            list_id, task_id = key.split("|||", 1)
+            register({**override, "listId": list_id, "taskId": task_id})
+    active = payload["activeEntry"]
+    running = register(active) if active else None
+    recent = {}
+    for entry in sorted(payload["entries"], key=lambda row: iso_timestamp_ms(row["start"]), reverse=True):
+        key = register(entry)
+        if key and key != running and len(recent) < 12:
+            recent[key] = None
+    public = {key: {field: task[field] for field in ("listId", "taskId", "listName", "taskName")}
+              for key, task in tasks.items()}
+    snapshot = {
+        "ok": True,
+        "revision": payload["trackerRevision"],
+        "activeEntry": {**public[running], "id": active["id"], "start": active["start"]} if running else None,
+        "tasks": list(public.values()),
+        "recentTasks": [public[key] for key in recent],
+    }
+    return snapshot, tasks
+
+
+def tracker_file_version(path):
+    try:
+        info = path.stat()
+        return path, info.st_ino, info.st_mtime_ns, info.st_size
+    except FileNotFoundError:
+        return path, None
+
+
+@lru_cache(maxsize=1)
+def cached_tracker_snapshot(store_version, catalog_version):
+    # All server writes use atomic file replacement. Avoid reparsing years
+    # of history on every foreground poll when neither file has changed.
+    _, payload = read_tracker_store()
+    return tracker_view(payload)[0]
+
+
+def tracker_completed_entries(active, now):
+    # Mirror isSleepTimerEntry without treating similar names as sleep.
+    if re.sub(r"^[^A-Za-z0-9]+", "", active["taskName"]).strip().lower() == "sleep":
+        start = datetime.fromisoformat(active["start"].replace("Z", "+00:00")).astimezone(PERSONAL_TIME_ZONE)
+        midnight = (start + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        boundary = midnight.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        if iso_timestamp_ms(boundary) < iso_timestamp_ms(now):
+            morning = {**active, "start": boundary, "id": "phone-" + uuid.uuid4().hex}
+            return [completed_time_entry(morning, now), completed_time_entry(active, boundary)]
+    return [completed_time_entry(active, now)]
+
+
+def tracker_request(incoming=None):
+    with TIME_ENTRIES_LOCK:
+        if incoming is None:
+            return 200, cached_tracker_snapshot(tracker_file_version(TIME_ENTRIES_DATA_PATH),
+                                                tracker_file_version(TIME_TASK_CATALOG_PATH))
+        raw, payload = read_tracker_store()
+        snapshot, tasks = tracker_view(payload)
+        if incoming["revision"] != snapshot["revision"]:
+            return 409, {**snapshot, "ok": False, "error": "tracker_conflict",
+                         "message": "The timer changed on another device. Check the current timer and try again."}
+        active = payload["activeEntry"]
+        now = utc_iso_now()
+        next_timer = None
+        if incoming["action"] == "switch":
+            key = incoming["listId"], incoming["taskId"]
+            if key not in tasks:
+                return 409, {**snapshot, "ok": False, "error": "tracker_conflict",
+                             "message": "That task is no longer available. Choose another activity."}
+            current = snapshot["activeEntry"]
+            if current and key == (current["listId"], current["taskId"]):
+                return 200, snapshot
+            next_timer = running_time_entry(tasks[key], now, from_phone=True)
+            if active and not active["alarmMuted"]:
+                desk = active["deskSessionStart"] or active["start"]
+                if (0 <= iso_timestamp_ms(now) - iso_timestamp_ms(desk) < 30 * 60 * 1000
+                        and all(normalize_voice_task_name(item["taskName"]) != "take a break"
+                                for item in (active, next_timer))):
+                    next_timer["deskSessionStart"] = desk
+        elif not active:
+            return 200, snapshot
+        if active:
+            if iso_timestamp_ms(active["start"]) > iso_timestamp_ms(now):
+                return 409, {**snapshot, "ok": False, "error": "tracker_conflict",
+                             "message": "This timer starts in the future. Correct it in Time Analysis."}
+            completed = tracker_completed_entries(active, now)
+            raw["entries"] = completed + raw["entries"]
+            payload["entries"] = completed + payload["entries"]
+        payload["activeEntry"] = next_timer
+        rotate_tracker_revision(payload, from_phone=True)
+        raw.update(activeEntry=next_timer, updatedAt=now, trackerRevision=payload["trackerRevision"])
+        result = tracker_view(payload)[0]
+        write_time_entries(raw)
+        return 200, result
 
 
 def clean_question_index(value):
@@ -2065,12 +2250,22 @@ def travel_snapshot(incoming=None, *, editor=False):
 class Handler(BaseHTTPRequestHandler):
     server_version = "VocabularyAPI/1.0"
 
-    def send_json(self, status, payload, *, cors=True, travel_access=None):
+    def send_json(self, status, payload, *, cors=True, travel_access=None, conditional=False):
         body = json.dumps(payload, ensure_ascii=False, separators=None if cors else (",", ":")).encode("utf-8")
+        if conditional:
+            etag = '"' + hashlib.sha256(body).hexdigest() + '"'
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if conditional:
+            self.send_header("ETag", etag)
         if travel_access:
             self.send_header("X-Travel-Access", travel_access)
         if cors:
@@ -2079,6 +2274,51 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Vocab-Admin-Key, X-Life-Events-Admin-Key, X-Time-Tracking-Admin-Key, X-Urine-Log-Admin-Key, X-Water-Log-Admin-Key, X-Learning-English-Admin-Key, X-Smart-Shopping-Admin-Key")
         self.end_headers()
         self.wfile.write(body)
+
+    def time_tracker_request(self):
+        revision_only = self.command == "GET" and self.path == TIME_TRACKER_PATH + "?revisionOnly=1"
+
+        def error(status, reason):
+            self.send_json(status, {"ok": False, "error": reason}, cors=revision_only)
+
+        if not TIME_ENTRIES_ADMIN_KEY:
+            return error(503, "sync_unavailable")
+        keys = self.headers.get_all("X-Time-Tracking-Admin-Key", [])
+        if len(keys) != 1 or not hmac.compare_digest(keys[0].encode(), TIME_ENTRIES_ADMIN_KEY.encode()):
+            return error(401, "admin_key_required")
+        if not revision_only and self.path != TIME_TRACKER_PATH:
+            return error(400, "invalid_query")
+        incoming = None
+        if self.command == "POST":
+            if len(self.headers.get_all("Content-Type", [])) != 1 or self.headers.get_content_type() != "application/json":
+                return error(415, "json_required")
+            try:
+                length, = self.headers.get_all("Content-Length", [])
+                if not length.isdecimal() or "Transfer-Encoding" in self.headers:
+                    raise ValueError
+                length = int(length)
+                if length > 4096:
+                    return error(413, "payload_too_large")
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise ValueError
+                incoming = parse_unique_json(raw)
+                if not isinstance(incoming, dict) or incoming.get("action") not in ("stop", "switch"):
+                    raise ValueError
+                fields = {"action", "revision"}
+                if incoming["action"] == "switch":
+                    fields.update(("listId", "taskId"))
+                if set(incoming) != fields or not all(isinstance(v, str) and v.strip() for v in incoming.values()):
+                    raise ValueError
+            except (ValueError, RecursionError):
+                return error(400, "invalid_command")
+        try:
+            status, result = tracker_request(incoming)
+        except (OSError, ValueError, OverflowError, RecursionError):
+            return error(503, "sync_unavailable")
+        if revision_only:
+            return self.send_json(200, {"ok": True, "revision": result["revision"]})
+        self.send_json(status, result, cors=False, conditional=self.command == "GET")
 
     def travel_request(self):
         def reply(status, payload):
@@ -2253,6 +2493,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        if path == TIME_TRACKER_PATH:
+            return self.time_tracker_request()
         if path == WORD_PROGRESS_PATH:
             return self.word_progress_request()
         if path in TRAVEL_PATHS:
@@ -2427,6 +2669,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
+        if path == TIME_TRACKER_PATH:
+            return self.time_tracker_request()
         if path == WORD_PROGRESS_PATH:
             return self.word_progress_request()
         if path in TRAVEL_PATHS:
@@ -2509,6 +2753,9 @@ class Handler(BaseHTTPRequestHandler):
             payload["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             with TIME_ENTRIES_LOCK:
                 current = load_time_entries_payload()
+                revision = current["trackerRevision"]
+                payload["trackerRevision"] = revision
+                stale = "trackerRevision" in incoming and incoming["trackerRevision"] != revision
                 if append_only:
                     # A small interval save must preserve the current timer and
                     # all metadata not explicitly updated by this operation.
@@ -2531,9 +2778,18 @@ class Handler(BaseHTTPRequestHandler):
                         "entries": [entry for entry in payload["entries"] if entry["id"] not in existing_ids],
                         "updatedAt": payload["updatedAt"],
                     }
+                elif stale or (revision.startswith("shared-") and "trackerRevision" not in incoming):
+                    return self.send_json(409, {
+                        "ok": False, "error": "tracker_conflict",
+                        "message": "The timer changed on another device. Refresh Time Analysis before trying again.",
+                    })
+                elif payload["activeEntry"] != current["activeEntry"]:
+                    rotate_tracker_revision(payload)
                 payload = merge_saved_time_history(current, payload)
                 write_result = write_time_entries(payload)
-            if append_only:
+            # A partial reply cannot supply missing completions from the phone.
+            partial = append_only and not stale
+            if partial:
                 submitted_ids = {entry["id"] for entry in submitted_entries}
                 def interval(entry):
                     return (entry.get("listId"), entry.get("taskId"),
@@ -2544,7 +2800,7 @@ class Handler(BaseHTTPRequestHandler):
                 payload = {**payload, "entries": [entry for entry in payload["entries"]
                     if entry["id"] in submitted_ids or (
                         entry["id"].startswith("manual-") and interval(entry) in submitted_intervals)]}
-            self.send_json(200, {"ok": True, "payload": payload, "git": write_result, "partialEntries": append_only})
+            self.send_json(200, {"ok": True, "payload": payload, "git": write_result, "partialEntries": partial})
             return
         if path == "/api/smart-shopping":
             if SMART_SHOPPING_ADMIN_KEY and self.headers.get("X-Smart-Shopping-Admin-Key") != SMART_SHOPPING_ADMIN_KEY:
