@@ -659,6 +659,22 @@ function initMap() {
   }
   travelMap=L.map("travel-map",{scrollWheelZoom:!isMobile(),zoomControl:false,zoomSnap:0.25,zoomAnimation:false});
   travelMap.on("click popupopen", () => closePlaceCard());
+  const zoomControl = L.control({position:"topleft"});
+  zoomControl.onAdd = map => {
+    const controls = map.getContainer().querySelector(".map-zoom-controls");
+    const zoomIn = controls.querySelector("#mapZoomIn");
+    const zoomOut = controls.querySelector("#mapZoomOut");
+    L.DomEvent.disableClickPropagation(controls);
+    L.DomEvent.disableScrollPropagation(controls);
+    zoomIn.addEventListener("click", () => map.zoomIn());
+    zoomOut.addEventListener("click", () => map.zoomOut());
+    map.on("zoomend", () => {
+      zoomIn.disabled = map.getZoom() >= map.getMaxZoom();
+      zoomOut.disabled = map.getZoom() <= map.getMinZoom();
+    });
+    return controls;
+  };
+  zoomControl.addTo(travelMap);
   const expandControl = L.control({position:"topright"});
   expandControl.onAdd = () => {
     expandButton = document.createElement("button");
@@ -692,8 +708,6 @@ areaPicker.addEventListener("change",()=>{
   if (day) selectDay(day,"map");
   else showMap(areaPicker.value);
 });
-document.getElementById("mapZoomIn").addEventListener("click",()=>travelMap?.zoomIn());
-document.getElementById("mapZoomOut").addEventListener("click",()=>travelMap?.zoomOut());
 document.addEventListener("visit-times-changed", () => {
   visiblePins.find(pin => pin.marker.isPopupOpen())?.marker.getPopup().update();
 });
