@@ -78,14 +78,8 @@
   .stop-tickets { grid-column:2 / -1; justify-self:start; padding:4px 0; color:#254f83; font-size:.86rem; font-weight:650; text-decoration:underline; text-underline-offset:2px; }
   .has-photo > .travel-leg { grid-column:2 / -1; }
   .stop-item:not(:last-child)::before { content:""; position:absolute; top:22px; bottom:-6px; left:19px; border-left:2px dotted #ccd4df; }
-  .stop-number { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--day-color,#4f46e5); color:#fff; font-size:.82rem; font-weight:800; font-variant-numeric:tabular-nums; }
-  .stop-number { position:relative; justify-self:center; }
-  .transfer .stop-number { background:white; color:var(--day-color); }
-  .transfer .stop-number::after { content:""; width:8px; height:8px; border:2px solid currentColor; border-radius:50%; }
-  .stop-number[data-place-type], .site-marker .pin[data-place-type] { display:flex; align-items:center; justify-content:center; gap:2px; border-radius:7px; background:var(--place-color); color:var(--place-ink); }
-  .stop-number[data-place-type] { width:40px; }
-  .transfer .stop-number[data-place-type] { width:24px; height:24px; margin-block:1px; box-shadow:0 0 0 2px white; }
-  .transfer .stop-number[data-place-type]::after { content:none; }
+  .stop-icon { position:relative; justify-self:center; display:grid; place-items:center; width:26px; height:26px; border-radius:7px; background:var(--day-color,#4f46e5); color:white; }
+  .stop-icon[data-place-type], .site-marker .pin[data-place-type] { display:flex; align-items:center; justify-content:center; gap:2px; border-radius:7px; background:var(--place-color); color:var(--place-ink); }
   .place-icon { display:block; width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   .transfer .stop-name { color:#48596b; font-size:.9rem; }
   .stop-name { grid-column:2; justify-self:start; max-width:100%; }
@@ -324,6 +318,10 @@
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="place-icon-sight" viewBox="0 0 24 24">
+    <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
+    <circle cx="12" cy="10" r="3"/>
+  </symbol>
   <symbol id="place-icon-restaurant" viewBox="0 0 24 24">
     <path d="M12 7C10 5.4 6.8 5.2 4.9 7.1 1.8 10.3 5.2 20 9 20c1.2 0 2-.8 3-1.4 1 .6 1.8 1.4 3 1.4 3.8 0 7.2-9.7 4.1-12.9C17.2 5.2 14 5.4 12 7z"/>
     <path d="M12 6.8c0-2.4 1.5-4 4-4.8-.1 2.5-1.5 4.3-4 4.8z"/>
@@ -1102,18 +1100,16 @@ function renderDays() {
     const list=document.createElement("ol");list.className="stop-list";
     const stops = itineraryStops(day);
     registerVisitTimes(day, stops.map(entry => entry.stop));
-    let stopNumber = 0;
     stops.forEach(({stop, key:stopKey}, index) => {
       const li = document.createElement("li");
       li.className = stop.transfer ? "stop-item transfer" : "stop-item";
-      const number = document.createElement("span");
-      number.className = "stop-number";
-      addPlaceIcon(number, stop.placeType);
-      if (stop.transfer) {
-        number.setAttribute("aria-hidden","true");
+      const badge = document.createElement("span");
+      badge.className = "stop-icon";
+      if (placeTypes.has(stop.placeType)) {
+        addPlaceIcon(badge, stop.placeType);
       } else {
-        number.append(String(++stopNumber));
-        number.setAttribute("aria-label", ["Stop " + stopNumber, number.title].filter(Boolean).join(" · "));
+        badge.append(createTravelIcon(stop.transfer ? "transfer" : "sight"));
+        badge.setAttribute("aria-hidden", "true");
       }
       const point = stop.planKey ? stop.point : routePoint(stop);
       const name = document.createElement(point ? "button" : "span");
@@ -1159,7 +1155,7 @@ function renderDays() {
         orderActions.append(move);
       }
       titleRow.append(name, orderActions);
-      li.append(number, titleRow, renderVisitTime(day, stop));
+      li.append(badge, titleRow, renderVisitTime(day, stop));
       const placeName = stop.labelEn || stop.en;
       const sight = stop.point && typeof sightDetails !== "undefined" && sightDetails[placeName];
       if (sight?.photo) {
