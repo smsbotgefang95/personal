@@ -35,7 +35,7 @@
   .date-nav button:hover { background:#f2f3f5; }
   .date-nav button.active { background:#fff; color:#23262a; box-shadow:0 0 0 2px #d6d7ff inset; }
   .itinerary-column { min-width:0; padding:18px 22px 46px; overflow:auto; scroll-behavior:smooth; }
-  .lodging-banner { margin-bottom:22px; padding:10px 16px; border-radius:18px; background:var(--trip-lilac); color:#312641; }
+  .lodging-banner { margin-bottom:12px; padding:6px 14px; border-radius:12px; background:#f2edf9; color:#312641; }
   .lodging-banner summary { display:flex; align-items:center; gap:6px; min-height:44px; list-style:none; cursor:pointer; font-weight:700; word-break:keep-all; }
   .lodging-banner summary::-webkit-details-marker { display:none; }
   .lodging-icon { flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--trip-purple); color:#fff; }
@@ -185,7 +185,7 @@
   }
   .stop-name strong { display:block; font-weight:650; text-wrap:balance; }
   .day-footer-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px; }
-  .round-action { min-width:42px; min-height:42px; border:0; border-radius:50%; background:#f0f1f3; color:#33383e; font-size:1.1rem; }
+  .round-action { min-height:42px; padding:7px 12px; border:0; border-radius:8px; background:#eef3f6; color:#364e60; font-size:.85rem; font-weight:600; }
   .round-action:hover,.action-button:hover { background:#e5e7eb; }
   .private-note-button { margin-left:auto; border:0; border-radius:22px; background:#edf3fa; color:#214976; font-size:.9rem; font-weight:650; padding:9px 13px; }
   .private-note-button svg { vertical-align:-3px; margin-right:6px; }
@@ -379,6 +379,89 @@
   #plannerApply { color:white; background:var(--trip-blue); }
   #plannerApply:disabled { opacity:.5; cursor:default; }
   .planner-undo { margin-left:12px; }
+  /* Keep the shared navigation compact on the trip workspace. */
+  :root { --trip-ink:#182d40; --trip-muted:#58697a; --trip-blue:#096b66; --trip-blue-soft:#e2f4f0; --trip-line:#dce4ea; }
+  site-nav .site-nav { background:#172f42; box-shadow:none; }
+  site-nav .site-nav-inner { padding:4px 18px; }
+  site-nav .site-brand { font-size:.9rem; }
+  site-nav .site-links { gap:3px; }
+  site-nav .site-links a[href] { background:transparent; color:#dce6ed; font-size:.8rem; font-weight:500; padding:5px 10px; min-height:32px; border:0; border-radius:6px; box-shadow:none; }
+  site-nav .site-links a:is(:hover,.active) { background:#ffffff25; color:white; }
+  .trip-title-row h1 { letter-spacing:-.03em; }
+  .trip-title-row h1::before { content:""; display:inline-block; width:27px; height:18px; margin-right:10px; border-radius:3px; background:linear-gradient(90deg,#128364 33.33%,white 33.33% 66.66%,#d34545 66.66%); box-shadow:0 0 0 1px #182d401a; }
+  .trip-date-pill { background:#edf2f6; border-radius:6px; }
+  .trip-header-actions button { background:white; border:1px solid var(--trip-line); border-radius:8px; font-size:.86rem; padding:7px 12px; }
+  .trip-header-actions .share-button { background:var(--trip-blue); border-color:var(--trip-blue); }
+  .trip-header-actions button:hover,.add-place-form button:hover { filter:brightness(.94); }
+  .add-place-form button:hover { background:var(--trip-blue); }
+  .sidebar-tab,.date-nav button { font-size:.87rem; padding:8px 10px; border-radius:7px; color:#45586a; }
+  .sidebar-tab { gap:8px; }
+  .sidebar-tab.active { background:#18394b; }
+  .sidebar-tab:not(.active):hover,.text-action:hover,.stop-order-actions button:enabled:hover { background:#edf4f6; }
+  .sidebar-section-label { margin:16px 10px 8px; color:var(--trip-muted); font-size:.69rem; letter-spacing:.12em; }
+  .date-nav { gap:2px; }
+  .date-nav button { display:flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums; }
+  .date-nav button::before { width:8px; height:8px; margin:0; }
+  .date-nav button span { width:2em; font-size:.76rem; font-weight:650; }
+  .date-nav button.active { background:var(--trip-blue-soft); color:#105852; box-shadow:inset 3px 0 var(--trip-blue); font-weight:700; }
+  .itinerary-column { background:#f5f8fa; container-type:inline-size; }
+  .itinerary-heading { margin-bottom:6px; }
+  .itinerary-heading h2 { font-size:1rem; }
+  .day-card { background:white; border:1px solid var(--trip-line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .day-card[open] { box-shadow:0 3px 10px #182d4006; }
+  .day-summary { grid-template-columns:16px minmax(0,1fr); gap:8px; }
+  .day-chevron { justify-self:center; font:1.4rem/1 sans-serif; padding:0; }
+  .day-heading { font-size:1.2rem; }
+  .day-subheading { color:#4b6072; font-size:.93rem; font-weight:500; margin-top:3px; }
+  .stay-entry { display:flex; align-items:center; flex-wrap:wrap; gap:3px 10px; padding:7px 10px; border-radius:7px; background:#f5f1fb; overflow-wrap:anywhere; }
+  .stay-entry small { margin-left:auto; }
+  .text-action { font-size:.84rem; border-radius:6px; }
+  .day-summary-actions { align-items:center; gap:2px 10px; grid-column:2; }
+  .day-more { margin-left:auto; }
+  .day-card .day-content { padding:10px 0 0; margin-top:6px; border-top:1px solid var(--trip-line); }
+  .time-key { margin:0 0 12px 8px; }
+  a.stop-name strong { text-decoration:none; }
+  a.stop-name:is(:hover,:focus-visible) strong { color:var(--trip-blue); text-decoration:underline; }
+  .time-chip { background:#e6f5f2; color:#0a615c; border-radius:6px; padding:4px 8px; }
+  .time-chip:is(:hover,:focus-visible) { background:#ccebe5; }
+  .stop-order-actions button { border-color:#e0e7ec; }
+  .stop-item > .travel-leg { margin:9px 0 16px; border-color:#c2d4df; background:#f4f7fa; }
+  .add-place-form { background:#f5f8fa; padding:9px; gap:7px; }
+  @container (max-width:450px) {
+    .add-place-form { grid-template-columns:minmax(0,1fr) auto; }
+    .add-place-form input { grid-column:1/-1; }
+  }
+  @container (max-width:385px) {
+    .day-card { padding:10px 8px; }
+    .day-summary-actions { grid-column:1/-1; }
+  }
+  .map-topbar { gap:4px 10px; padding:9px 14px; }
+  .map-toggle input { accent-color:var(--trip-blue); }
+  .map-stays button { text-decoration:none; }
+  .map-stays button:hover { text-decoration:underline; }
+  .map-legend { padding:7px 12px; gap:5px; }
+  .map-legend button { padding:5px 8px; }
+  .map-symbols { color:#44586a; font-size:.8rem; }
+  .map-symbols summary { cursor:pointer; padding:4px 12px 7px; width:fit-content; font-weight:600; }
+  @media(min-width:861px) {
+    .trip-layout { grid-template-columns:clamp(154px,13vw,190px) minmax(0,1fr) minmax(340px,43vw); }
+    .trip-sidebar { padding:12px 9px; scrollbar-width:thin; }
+    .itinerary-column { padding:12px clamp(10px,1.2vw,22px) 32px; }
+    .map-column .map-topbar { max-height:28vh; overflow:auto; }
+    .transport-links:not(:empty) { display:flex; justify-content:space-between; align-items:baseline; }
+    .map-column > footer { max-height:25vh; overflow:auto; }
+  }
+  @media(max-width:860px) {
+    .trip-header { padding:12px; gap:10px; }
+    .trip-title-row { flex-direction:row; align-items:center; gap:5px 10px; }
+    .trip-title-row h1 { font-size:1.2rem; }
+    .trip-title-row p { order:3; font-size:.84rem; }
+    .trip-date-pill { padding:4px 7px; font-size:.78rem; }
+    .trip-header-actions { gap:5px; }
+    .trip-header-actions button { padding:9px 6px; font-size:.8rem; white-space:nowrap; }
+    .itinerary-column { padding:10px; }
+    .date-nav button { min-height:42px; }
+  }
 </style>
 </head>
 <body>
@@ -442,14 +525,14 @@
 <div class="trip-layout">
   <aside class="trip-sidebar" aria-label="Trip navigation">
     <div class="sidebar-tabs">
-      <button class="sidebar-tab" type="button" id="placesTab">📍 Places to visit</button>
-      <button class="sidebar-tab active" id="itineraryTab" type="button" aria-current="page">☷ Itinerary</button>
+      <button class="sidebar-tab" type="button" id="placesTab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Places to visit</button>
+      <button class="sidebar-tab active" id="itineraryTab" type="button" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h3m3 0h12M3 12h3m3 0h12M3 19h3m3 0h12"/></svg>Itinerary</button>
     </div>
     <p class="sidebar-section-label">Trip dates</p>
     <nav class="date-nav" id="dateNavigation" aria-label="Choose an itinerary date"></nav>
   </aside>
   <main class="itinerary-column" id="itineraryColumn">
-    <details class="lodging-banner" id="lodgingBanner" open>
+    <details class="lodging-banner" id="lodgingBanner">
       <summary>
         <span class="lodging-icon" aria-hidden="true"><svg class="place-icon"><use href="#place-icon-hotel"/></svg></span>
         Lodging
@@ -508,7 +591,10 @@
     </div>
     <footer>
       <div class="map-legend" id="dayLegend" aria-label="Map dates"></div>
-      <div class="place-key" id="placeKey" role="group" aria-label="Map symbols"><span class="sight-key">Sights</span></div>
+      <details class="map-symbols">
+        <summary>Map symbols</summary>
+        <div class="place-key" id="placeKey" role="group" aria-label="Map symbols"><span class="sight-key">Sights</span></div>
+      </details>
       <small class="route-credit">Routing <a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noreferrer">Valhalla</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a></small>
     </footer>
   </section>
@@ -1176,7 +1262,14 @@ function renderDays() {
   dateNav.replaceChildren(); dayList.replaceChildren();
   for (const [dayIndex, day] of tripDays.entries()) {
     const dayColor = dayColors[dayIndex % dayColors.length];
-    const nav = document.createElement("button"); nav.type = "button"; nav.textContent = `D${dayIndex + 1} · ${day.nav}`; nav.dataset.day = day.id; nav.style.setProperty("--day-color", dayColor);
+    const nav = document.createElement("button");
+    nav.type = "button";
+    const dayNumber = document.createElement("span");
+    dayNumber.textContent = `D${dayIndex + 1}`;
+    nav.append(dayNumber, day.nav);
+    nav.title = summaryLabel(day.city);
+    nav.dataset.day = day.id;
+    nav.style.setProperty("--day-color", dayColor);
     nav.addEventListener("click", () => selectDay(day, "itinerary"));
     dateNav.append(nav);
     const details = document.createElement("details"); details.className = "day-card"; details.style.setProperty("--day-color", dayColor); details.id = day.id; details.open = day.id === (selectedDay || "apr14");
@@ -1233,8 +1326,12 @@ function renderDays() {
     dayMap.type = "button";
     dayMap.className = "text-action";
     dayMap.textContent = "Show on map";
-    dayMap.addEventListener("click", () => selectDay(day, "map"));
-    content.append(dayMap);
+    dayMap.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      selectDay(day, "map");
+    });
+    actions.insertBefore(dayMap, more);
     const undo = document.createElement("button");
     undo.type = "button";
     undo.className = "text-action planner-undo";
@@ -1393,9 +1490,9 @@ function renderDays() {
     });
     content.append(form);
     const footer=document.createElement("div");footer.className="day-footer-actions";
-    const noteButton=document.createElement("button");noteButton.className="round-action";noteButton.type="button";noteButton.textContent="▱";noteButton.setAttribute("aria-label","Shared day note");
+    const noteButton=document.createElement("button");noteButton.className="round-action";noteButton.type="button";noteButton.textContent="Shared note";noteButton.setAttribute("aria-label","Shared day note");
     noteButton.title = "Shared day note";
-    const checklistButton=document.createElement("button");checklistButton.className="round-action";checklistButton.type="button";checklistButton.textContent="☷";checklistButton.setAttribute("aria-label","Day checklist");
+    const checklistButton=document.createElement("button");checklistButton.className="round-action";checklistButton.type="button";checklistButton.textContent="Checklist";checklistButton.setAttribute("aria-label","Day checklist");
     const privateButton = document.createElement("button");
     privateButton.type = "button";
     privateButton.className = "private-note-button";
