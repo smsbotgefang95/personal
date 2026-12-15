@@ -817,15 +817,15 @@ const tripDays = [
     flight: outbound,
     timeline: [
       {time: at("≈19:00", "22:05"), en: "Depart Washington Dulles (IAD) · TP234", zh: "华盛顿杜勒斯机场起飞，搭乘 TP234", ...transit.iad},
-      {time: at("TBD", null, travelMode("TP234 · Overnight", "airport"), "≈7h 10m"), en: "Lisbon Airport (LIS) · Apr 13", zh: "里斯本机场（4月13日抵达）", ...transit.lis}
+      {time: at("10:25", null, travelMode("TP234 · Overnight", "airport"), "7h 20m"), en: "Lisbon Airport (LIS) · Apr 13", zh: "里斯本机场（4月13日抵达）", ...transit.lis}
     ],
     tip: "Arrive at IAD around 19:00 for check-in and baggage drop. · 建议约19:00抵达IAD办理值机和托运。"
   },
   {id: "apr13", isoDate: "2027-04-13", nav: "Tue 4/13", date: "Tuesday, April 13th", city: "Rome · 罗马", area: "Arrival day · 抵达日",
     flight: outbound,
     timeline: [
-      {time: at("TBD", "TBD"), en: "Lisbon (LIS) · Schengen entry & connection", zh: "里斯本机场转机并办理申根入境边检", ...transit.lis},
-      {time: at("16:45", "≈18:00", travelMode("TP834 · Flight", "airport"), "≈3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", ...transit.fco, mapAfter: [transit.fcoRail]},
+      {time: at("10:25", "12:45"), en: "Lisbon (LIS) · Schengen entry & connection", zh: "里斯本机场转机并办理申根入境边检", ...transit.lis},
+      {time: at("16:45", "≈18:00", travelMode("TP834 · Flight", "airport"), "3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", ...transit.fco, mapAfter: [transit.fcoRail]},
       {time: at("≈18:32", "≈18:40", express, "≈32 min"), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
       onStayDay("checkIn", hotelStop(michelangeloStay, at("≈18:55", "≈20:20", walk), "Michelangelo Suite Roma Termini · Dinner nearby", "Michelangelo Suite Roma Termini 附近晚餐")),
       {time: at("≈20:40", "≈21:00", walk), visitNote: "Optional evening walk · 可选夜游", en: "Trevi Fountain · Optional", zh: "特雷维喷泉夜景（可选）", region: "rome", point: [41.90087, 12.48336], labelEn: "Trevi Fountain", labelZh: "特雷维喷泉"},
@@ -959,8 +959,8 @@ const tripDays = [
       onStayDay("checkOut", via(at(null, "≈08:45"), michelangeloReturnStay.labelEn, michelangeloReturnStay.labelZh, "hotel", michelangeloReturnStay)),
       transferStop(at("≈09:00", "≈09:20", walk), transit.termini),
       {time: at("≈09:52", "13:00", express, "≈32 min"), en: "Rome Fiumicino (FCO) · Check-in", zh: "罗马菲乌米奇诺机场办理值机", ...transit.fco, mapBefore: [transit.fcoRail]},
-      {time: at("TBD", "TBD", travelMode("TP833 · Flight", "airport"), "≈3h 10m"), en: "Lisbon (LIS) · Schengen exit & connection", zh: "里斯本机场转机并办理申根出境边检", ...transit.lis},
-      {time: at("20:35", null, travelMode("TP233 · Flight", "airport"), "≈8h 20m"), en: "Arrive at Washington Dulles (IAD)", zh: "约20:35抵达华盛顿", ...transit.iad}
+      {time: at("15:10", "17:15", travelMode("TP833 · Flight", "airport"), "3h 10m"), en: "Lisbon (LIS) · Schengen exit & connection", zh: "里斯本机场转机并办理申根出境边检", ...transit.lis},
+      {time: at("20:35", null, travelMode("TP233 · Flight", "airport"), "8h 20m"), en: "Arrive at Washington Dulles (IAD)", zh: "20:35抵达华盛顿", ...transit.iad}
     ],
     tip: "Complete the Schengen exit check in Lisbon. Keep tax-refund goods accessible for customs at FCO. · 在里斯本办理申根出境边检；退税物品放在FCO便于查验。"
   }
