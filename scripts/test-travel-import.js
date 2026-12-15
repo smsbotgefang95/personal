@@ -73,8 +73,11 @@ for (const meal of meals) {
   assert.notEqual(meal.kind, "hotel");
   assert(!initial.stays.some(stay => JSON.stringify(stay.coordinate) === JSON.stringify(meal.coordinate)));
 }
-assert.equal(page.run("timelineIcon(tripDays[1].timeline[3])"), "hotel");
-assert.equal(page.run("timelineIcon(tripDays[1].timeline[4])"), "dinner");
+assert.equal(page.run("stopIconType(tripDays[1].timeline[3])"), "hotel");
+for (const meal of meals) {
+  assert.equal(page.run("stopIconType(" + JSON.stringify({en:meal.en, zh:meal.zh}) + ")"), "restaurant", meal.en);
+}
+assert.equal(page.run('stopIconType({placeType:"restaurant"})'), "restaurant");
 const unrelated = new Map([
   [stateKey + ".publisher", "private connection"],
   [routePrefix + "result.saved", "{}"],

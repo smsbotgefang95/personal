@@ -355,7 +355,7 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
   const shared = pinVisits.length > 1;
   const hub = kind === "hub";
   const contents = document.createElement("span");
-  const placeType = visit.stop?.placeType || (kind === "sight" ? "sight" : undefined);
+  const placeType = (visit.stop && stopIconType(visit.stop)) || (kind === "sight" ? "sight" : undefined);
   const type = placeType === "sight"
     ? {label:"Sight", color:displayMode === visit.day.id ? sightColor : visit.color, ink:"#fff"}
     : placeTypes.get(placeType);
