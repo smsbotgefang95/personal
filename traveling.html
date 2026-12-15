@@ -80,13 +80,17 @@
   button.stop-icon::after { content:""; position:absolute; inset:-9px; }
   button.stop-icon:focus-visible { outline:3px solid #3659c2; outline-offset:3px; }
   .site-marker.is-linked .pin { outline:3px solid #233d99; outline-offset:3px; box-shadow:0 0 0 4px white,0 0 0 10px #5376ff55; }
-  .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) clamp(90px,27cqw,168px); }
+  /* Match the 3:2 thumbnail to the height of the title and time. */
+  .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) 90px; }
   /* Keep the title, time and ticket link together beside the photo. */
   @container (width >= 330px) {
     .stop-item.has-photo { grid-template-rows:auto 1fr; }
   }
   @container (width > 380px) {
-    .stop-item.has-photo:has(> .stop-links) { grid-template-rows:auto auto 1fr; }
+    .stop-item.has-photo:has(> .stop-links) {
+      grid-template-columns:40px minmax(0,1fr) min(27cqw,135px);
+      grid-template-rows:auto auto 1fr;
+    }
     .has-photo:has(> .stop-links) > .stop-photo { grid-row:1 / span 3; }
     .has-photo > .stop-links { grid-column:2; }
   }
