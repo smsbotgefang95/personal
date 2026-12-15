@@ -666,6 +666,7 @@ for (const [id, type] of placeTypes) {
 const michelangeloStay = {
   city: "rome", heading: "Rome · 罗马 · Confirmed · 已预订",
   name: "Michelangelo Suite Roma Termini",
+  breakfast: false,
   address: "7 Via Volturno, Central Station, 00185 Rome, Italy",
   checkIn: "2027-04-13", checkOut: "2027-04-16",
   point: [41.90494629, 12.4989484],
@@ -679,6 +680,7 @@ const michelangeloStay = {
 const michelangeloReturnStay = {
   city: "rome", heading: "Rome · 罗马 · Confirmed · 已预订",
   name: "Michelangelo Suite Roma Termini",
+  breakfast: false,
   address: "7 Via Volturno, Central Station, 00185 Rome, Italy",
   checkIn: "2027-04-22", checkOut: "2027-04-23",
   point: [41.90494629, 12.4989484],
@@ -688,6 +690,7 @@ const michelangeloReturnStay = {
 const mapiStay = {
   city: "rome", heading: "Rome · 罗马 · Confirmed · 已预订",
   name: "MaPi Suites",
+  breakfast: false,
   address: "Via Volturno, Central Station, 00185 Rome, Italy",
   checkIn: "2027-04-16", checkOut: "2027-04-17",
   point: [41.9048, 12.49929],
@@ -697,6 +700,7 @@ const mapiStay = {
 const florenceStay = {
   city: "florence", heading: "Florence · 佛罗伦萨 · Confirmed · 已预订",
   name: "La Dimora del Mercante - Residenza d'Epoca",
+  breakfast: false,
   address: "Piazza della Repubblica · 共和广场",
   point: [43.77136, 11.25425],
   labelEn: "La Dimora del Mercante", labelZh: "商人府邸",
@@ -747,7 +751,7 @@ function breakfastIcon(available) {
     <path fill="currentColor" d="M2 8h26v10q0 8-8 8H10q-8 0-8-8Z"/>` +
     (available
       ? '<path d="m9 17 4 4 8-9" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
-      : '<text x="15" y="21" text-anchor="middle" fill="white" style="font:bold 11px Arial">N/A</text>');
+      : '<path d="M10 13l10 8M20 13l-10 8" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>');
   return icon;
 }
 
