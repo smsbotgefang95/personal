@@ -138,8 +138,8 @@
   .travel-leg .leg-icons { grid-column:1; display:flex; gap:2px; align-self:start; padding-top:4px; }
   .leg-heading { color:#465465; font-size:.86rem; line-height:1.6; text-wrap:balance; }
   .leg-summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 12px; margin-top:2px; }
-  :root { --bus-amber:#ffa000; }
-  .leg-icons .icon-bus { color:white; background:var(--bus-amber); border-radius:3px; padding:1px; }
+  :root { --bus-color:#009fc4; }
+  .leg-icons .icon-bus { color:white; background:var(--bus-color); border-radius:3px; padding:1px; }
   .leg-summary strong { font-weight:500; font-variant-numeric:tabular-nums; }
   .travel-leg select { font:inherit; font-weight:500; field-sizing:content; max-width:100%; padding:3px 4px; border:1px solid #cbd3dd; border-radius:6px; background:#fff; color:inherit; cursor:pointer; }
   .travel-leg a,.travel-leg .route-retry { color:#2d527f; text-decoration:underline; text-underline-offset:2px; }
@@ -255,7 +255,7 @@
   .place-key .icon-bus use { transform:scale(1.02); }
   .place-key .icon-airport use { transform:scale(.88); }
   .place-key .sight-key .place-icon { color:white; background:var(--sight-color); }
-  .place-key .sight-key.by-day .place-icon { background:conic-gradient(#ff5089 0 33%,#00bfa7 33% 66%,#377dff 66%); }
+  .place-key .sight-key.by-day .place-icon { background:conic-gradient(#ffa000 0 33%,#00bfa7 33% 66%,#377dff 66%); }
   .site-marker { color:#192634; font:600 12px/1.22 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; background:var(--pin-color); color:white; border:2px solid white; border-radius:50%; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
   .site-marker .pin[data-place-type] { border-radius:9px; }
@@ -607,7 +607,7 @@ const placeTypes = new Map([
   ["hotel",   {label:"Hotel", color:"#f53d93", ink:"#fff"}],
   ["rail",    {label:"Train / metro", color:"#5655fa", ink:"#fff"}],
   ["ferry",   {label:"Water bus", color:"#00bcaf", ink:"#fff"}],
-  ["bus",     {label:"Bus / tour pickup", color:"var(--bus-amber)", ink:"#fff"}],
+  ["bus",     {label:"Bus / tour pickup", color:"var(--bus-color)", ink:"#fff"}],
   ["airport", {label:"Airport", color:"#1695ff", ink:"#fff"}]
 ]);
 function addPlaceIcon(element, placeType, type = placeTypes.get(placeType)) {
@@ -629,7 +629,7 @@ function createTravelIcon(id) {
   icon.append(symbol);
   return icon;
 }
-const sightColor = "#ff5089";
+const sightColor = "#ffa000";
 document.documentElement.style.setProperty("--sight-color", sightColor);
 const sightKey = document.querySelector(".sight-key");
 sightKey.prepend(createTravelIcon("sight"));
@@ -1011,7 +1011,7 @@ function stopClocks(time) {
   if (!time) return [["Arrive", "TBD"], ["Depart", "TBD"]];
   return [["Arrive", time.arrive], ["Depart", time.depart]].filter(([, value]) => value);
 }
-const dayColors = ["#4f46e5","#ea580c","#00bfa7","#ff5089","#0891b2","#db2777","#a16207","#377dff","#be123c","#0f766e","#00558c","#475569"];
+const dayColors = ["#4f46e5","#ea580c","#00bfa7","#ffa000","#0891b2","#db2777","#a16207","#377dff","#be123c","#0f766e","#00558c","#475569"];
 const stateKey = "personal.traveling.italy-2027.v1";
 scheduleHotelStops(tripDays);
 let saved = {};
