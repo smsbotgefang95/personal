@@ -90,7 +90,8 @@
   .stop-links { grid-column:2 / -1; display:flex; align-items:flex-start; gap:4px 12px; flex-wrap:wrap; margin-top:4px; }
   .stop-tickets { padding:6px 0; color:#254f83; font-size:.84rem; font-weight:600; text-underline-offset:2px; }
   .stop-item:not(:last-child)::before { content:""; position:absolute; top:22px; bottom:-6px; left:19px; border-left:2px dotted #ccd4df; }
-  .stop-icon { position:relative; justify-self:center; display:grid; place-items:center; width:26px; height:26px; border-radius:7px; background:var(--day-color,#4f46e5); color:white; }
+  .stop-icon, .breakfast-icon { width:26px; height:26px; }
+  .stop-icon { position:relative; justify-self:center; display:grid; place-items:center; border-radius:7px; background:var(--day-color,#4f46e5); color:white; }
   .stop-item:not(.transfer) .stop-icon:not([data-place-type]) { background:var(--sight-color); }
   .stop-icon[data-place-type], .site-marker .pin[data-place-type] { display:flex; align-items:center; justify-content:center; gap:2px; border-radius:7px; background:var(--place-color); color:var(--place-ink); }
   .place-icon { display:block; width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
@@ -98,7 +99,7 @@
   .stop-name { grid-column:2; justify-self:start; max-width:100%; overflow-wrap:anywhere; }
   .stop-title-row { grid-column:2; display:flex; flex-wrap:wrap; align-items:flex-start; gap:1px 8px; min-width:0; }
   .stop-title-row .stop-name { flex:1; min-width:0; }
-  .breakfast-icon { display:inline-block; width:38px; height:30px; vertical-align:middle; margin-left:6px; color:#087953; }
+  .breakfast-icon { display:inline-block; vertical-align:middle; margin-left:6px; color:#087953; }
   .breakfast-icon.unavailable { color:#646978; }
   .entry-target { flex-basis:100%; display:flex; flex-wrap:wrap; column-gap:5px; color:#586577; font-size:.8rem; }
   .stop-order-actions { display:flex; flex:none; gap:2px; }
@@ -733,6 +734,7 @@ function summaryLabel(text) {
 function breakfastIcon(available) {
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   icon.setAttribute("viewBox", "0 0 38 30");
+  icon.setAttribute("preserveAspectRatio", "none");
   icon.setAttribute("class", available ? "breakfast-icon" : "breakfast-icon unavailable");
   icon.setAttribute("role", "img");
   icon.setAttribute("aria-label", available ? "Breakfast available" : "Breakfast unavailable");
