@@ -356,9 +356,9 @@ function addPin(visit, kind = "sight") {
   contents.style.setProperty("--pin-color",color);
   const circle = document.createElement("span");
   circle.className = "pin";
+  if (number !== undefined) circle.append(String(number));
   addPlaceIcon(circle, placeType);
   circle.removeAttribute("title");
-  if (number !== undefined) circle.append(String(number));
   const label = nameBlock(visit);
   contents.append(circle, label);
   const icon = L.divIcon({className:"site-marker " + kind, html:contents, iconSize:[size,size], iconAnchor:[size/2,size/2]});
@@ -406,7 +406,7 @@ function addPin(visit, kind = "sight") {
     },{offset:[0,-12],autoPanPadding:[25,35]});
   }
   if (visit.day) marker.on("click", () => revealStop(visit, marker));
-  visiblePins.push({marker,visit,kind,size,circle,label,color});
+  visiblePins.push({marker,visit,kind,size,circle,label,color,number});
 }
 
 // Work in map-container pixels. Reserve every visible icon, including unnamed
@@ -433,10 +433,11 @@ function axisSlots(ideal, length, low, high, obstacles, start, end) {
 }
 function placeMarker(pin, obstacles, width, height, withLabel) {
   const w = pin.size, h = pin.iconHeight, lw = pin.labelWidth, lh = pin.labelHeight;
-  // Offsets for a label to the right, left, below or above the icon. Keeping
-  // the icon at its geographic position takes precedence over label direction.
-  const offsets = withLabel ? [[w+markerGap,(h-lh)/2],[-lw-markerGap,(h-lh)/2],
-    [(w-lw)/2,h+markerGap],[(w-lw)/2,-lh-markerGap]] : [[0,0]];
+  // Move a numbered pin and its name together so the number always reads first.
+  const offsets = withLabel ? [[w+markerGap,(h-lh)/2]] : [[0,0]];
+  if (withLabel && pin.number === undefined) {
+    offsets.push([-lw-markerGap,(h-lh)/2],[(w-lw)/2,h+markerGap],[(w-lw)/2,-lh-markerGap]);
+  }
   let best, shortest = Infinity;
   for (const [lx,ly] of offsets) {
     const left = Math.min(0,lx), top = Math.min(0,ly);
