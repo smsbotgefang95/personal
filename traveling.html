@@ -124,16 +124,19 @@
   #restoreVisitTime { padding:5px; background:transparent; color:#526172; text-decoration:underline; font-size:.75rem; }
   #visitTimeError,#noTimeOptions { margin:0; font-size:.82rem; }
   #visitTimeError { color:#a32424; }
-  .travel-leg { grid-column:2 / -1; display:grid; grid-template-columns:auto minmax(0,1fr); justify-items:start; gap:2px 7px; min-width:0; margin:7px 0 16px; padding-top:7px; border-top:1px solid #dce2ea; color:#455569; font-size:.82rem; overflow-wrap:anywhere; }
+  .travel-leg {
+    grid-column:2 / -1; display:grid; grid-template-columns:auto minmax(0,1fr); justify-items:start; gap:2px 8px; min-width:0;
+    margin:10px 0 14px; padding:7px 10px; border-left:2px solid #ccd4df; border-radius:4px 8px 8px 4px;
+    background:#f0f2f5; color:#596575; font-size:.82rem; overflow-wrap:anywhere;
+  }
   .travel-leg > * { grid-column:2; max-width:100%; }
-  .travel-leg .leg-icons { grid-column:1; display:flex; gap:2px; padding-top:5px; }
-  .leg-heading { color:#26384d; font-size:.89rem; font-weight:600; line-height:1.6; }
-  .travel-leg .leg-destination-zh { color:#566577; font-size:.82rem; }
+  .travel-leg .leg-icons { grid-column:1; display:flex; gap:2px; align-self:start; padding-top:4px; }
+  .leg-heading { color:#465465; font-size:.86rem; line-height:1.6; text-wrap:balance; }
   .leg-summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 12px; margin-top:2px; }
   :root { --bus-amber:#946100; }
   .leg-icons .icon-bus { color:white; background:var(--bus-amber); border-radius:3px; padding:1px; }
-  .leg-summary strong { color:#26384d; font-weight:600; font-variant-numeric:tabular-nums; }
-  .travel-leg select { font:inherit; field-sizing:content; max-width:100%; padding:3px 4px; border:1px solid #c8d2dc; border-radius:6px; background:#fff; color:#283c54; cursor:pointer; }
+  .leg-summary strong { font-weight:500; font-variant-numeric:tabular-nums; }
+  .travel-leg select { font:inherit; font-weight:500; field-sizing:content; max-width:100%; padding:3px 4px; border:1px solid #cbd3dd; border-radius:6px; background:#fff; color:inherit; cursor:pointer; }
   .travel-leg a,.travel-leg .route-retry { color:#2d527f; text-decoration:underline; text-underline-offset:2px; }
   .travel-leg .route-retry { padding:0; border:0; font:inherit; background:transparent; }
   .travel-leg .short { color:#983c28; font-weight:650; }
