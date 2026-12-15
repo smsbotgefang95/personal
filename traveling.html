@@ -81,6 +81,10 @@
   button.stop-icon:focus-visible { outline:3px solid #3659c2; outline-offset:3px; }
   .site-marker.is-linked .pin { outline:3px solid #233d99; outline-offset:3px; box-shadow:0 0 0 4px white,0 0 0 10px #5376ff55; }
   .stop-item.has-photo { grid-template-columns:40px minmax(0,1fr) clamp(90px,27cqw,168px); }
+  /* Let the photo's extra height fall below the time, not between the two rows. */
+  @container (width > 380px) {
+    .stop-item.has-photo { grid-template-rows:auto 1fr; }
+  }
   .stop-photo { grid-column:3; grid-row:1 / span 2; padding:0; border:0; border-radius:9px; overflow:hidden; background:transparent; }
   .stop-photo img { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
   .stop-links { grid-column:2 / -1; display:flex; align-items:flex-start; gap:4px 12px; flex-wrap:wrap; margin-top:4px; }
@@ -98,7 +102,7 @@
   .stop-order-actions button { width:27px; height:27px; padding:0; border:1px solid #d4dce5; border-radius:7px; background:#fff; color:#45566b; font:700 .9rem/1 system-ui,sans-serif; }
   .stop-order-actions button:disabled { color:#b9c1cb; background:#f4f6f8; }
   .stop-order-actions button:focus-visible { outline:2px solid #5650b8; outline-offset:2px; }
-  .stop-time { grid-column:2; display:flex; margin-top:4px; font-size:.82rem; font-variant-numeric:tabular-nums; }
+  .stop-time { grid-column:2; display:flex; font-size:.82rem; font-variant-numeric:tabular-nums; }
   .time-chip { display:inline-flex; align-items:center; gap:7px; padding:5px 10px; border:0; border-radius:16px; background:#ececfd; color:#393586; font:inherit; font-weight:650; }
   .time-chip::after { content:"✎"; }
   .time-chip:hover,.time-chip:focus-visible { background:#dddcfa; }
