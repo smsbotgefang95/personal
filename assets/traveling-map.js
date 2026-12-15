@@ -1,4 +1,4 @@
-// Stop numbers come from itinerary order, including intervening luggage and transfer stops.
+// Number the final destination even when it is a return transfer.
 const areaPicker = document.getElementById("mapArea");
 const transportToggle = document.getElementById("transportToggle");
 const mapPanel = document.querySelector(".map-column");
@@ -13,10 +13,10 @@ const areas = new Map(Array.from(areaPicker.options, option => [option.value, op
 let travelMap, pins, routes, leaders;
 let visits = [], sights = [];
 function refreshMapItinerary() {
-  visits = tripDays.flatMap((day, i) => itineraryStops(day).filter(({stop}) => !stop.transfer).flatMap(({stop}, j) => {
-    const point = stop.planKey ? stop.point : routePoint(stop);
+  visits = tripDays.flatMap((day, i) => itineraryStops(day).filter(({stop}, index, rows) => !stop.transfer || index === rows.length - 1).flatMap(({stop}, j) => {
+    const point = stop.planKey ? stop.point || stop.routeStay?.point : routePoint(stop);
     return point ? [{
-      day, stop, point, region:stop.region, color:dayColors[i], number:j+1,
+      day, stop, point, region:stop.region || (stop.routeStay ? "stay" : undefined), color:dayColors[i], number:j+1,
       en:stop.labelEn || stop.en, zh:stop.labelZh || stop.zh
     }] : [];
   }));
@@ -227,7 +227,7 @@ function locateStop(day, stop) {
   if (!travelMap) return showToast("Map unavailable. Check your connection and reload the page.");
   if (selectedDay !== day.id || displayMode !== day.id) selectDay(day);
   const pin = visiblePins.find(pin => pin.visit.stop === stop) ||
-    (stop.routeStay && visiblePins.find(pin => pin.visit.stop?.stay === stop.routeStay)) ||
+    (stop.routeStay && visiblePins.find(pin => visitStay(pin.visit) === stop.routeStay)) ||
     transportPin(stop);
   if (!pin) return showToast("No map marker is available for this stop.");
   highlightStop(stop, pin.marker);
@@ -235,6 +235,9 @@ function locateStop(day, stop) {
   if (stop.point && sightDetails[pin.visit.en]?.photo) openPlaceCard(pin.visit, pin.marker);
   else pin.marker.openPopup();
   revealMap();
+}
+function visitStay(visit) {
+  return visit.stop?.stay || visit.stop?.routeStay;
 }
 function transportPin(place) {
   return visiblePins.find(pin => pin.visit.region === "transit" && pin.visit.en === place.labelEn);
@@ -327,7 +330,7 @@ function renderDayHotels(day) {
       item.title = "Locate hotel";
       item.append(stay.labelEn + " · " + stay.labelZh + " · " + (stay.status || stayEventForDate(stay, day.isoDate)[0]));
       item.addEventListener("click", () => {
-        const pin = visiblePins.find(pin => pin.visit.stop?.stay === stay);
+        const pin = visiblePins.find(pin => visitStay(pin.visit) === stay);
         if (!pin) return;
         travelMap.setView(stay.point, 16, {animate:false});
         pin.marker.openPopup();
@@ -391,7 +394,7 @@ function addPin(visit, kind = "sight") {
       const info = nameBlock(visit);
       const when = document.createElement("small");
       if (visit.region === "stay") {
-        const stay = visit.stop.stay;
+        const stay = visitStay(visit);
         info.firstElementChild.textContent = stay.name || visit.en;
         const address = document.createElement("small");
         address.textContent = stay.address;
@@ -593,7 +596,7 @@ function drawPins(rows, day) {
     shown.forEach(v=>addPin(v));
     // A scheduled check-in or bag pickup already has a numbered pin.
     for (const stay of hotelsOnMap(day)) {
-      if (!stay.point || shown.some(visit => visit.stop.stay === stay)) continue;
+      if (!stay.point || shown.some(visit => visitStay(visit) === stay)) continue;
       addPin({region:"stay", stop:{stay,placeType:"hotel"}, day, point:stay.point, en:stay.labelEn,
         zh:stay.labelZh}, "hotel");
     }
