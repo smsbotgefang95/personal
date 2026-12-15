@@ -4,7 +4,7 @@ struct WordsView: View {
     @Environment(StudyProgress.self) private var progress
     @AppStorage("wordOrder") private var alphabetical = false
     @State private var search = ""
-    @State private var filter: StudyStatus?
+    @State private var filter = StudyFilter.all
     let content: StudyContent
 
     private var results: [StudyWord] {
@@ -18,12 +18,12 @@ struct WordsView: View {
     }
 
     var body: some View {
-        let matches = results
-        let selected = matches.filter { filter == nil || progress.wordStatus($0.id) == filter }
+        let groups = progress.wordGroups(results)
+        let selected = groups[filter]
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    StatusFilters(selection: $filter, values: matches.map { progress.wordStatus($0.id) })
+                    StatusFilters(selection: $filter, groups: groups)
                     HStack {
                         Text("\(selected.count) words").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                         Spacer()
@@ -40,7 +40,7 @@ struct WordsView: View {
                     LazyVStack(spacing: 9) {
                         ForEach(selected) { word in
                             let english = progress.label(for: word)
-                            let status = progress.wordStatus(word.id)
+                            let status = progress.wordOverride(for: word.id)
                             HStack {
                                 SpeakButton(text: english)
                                 NavigationLink {
@@ -54,8 +54,9 @@ struct WordsView: View {
                                         Spacer()
                                         Text("×\(word.count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                                             .accessibilityLabel("\(word.count) mentions")
-                                        Image(systemName: status.icon).foregroundStyle(status.tint)
-                                            .accessibilityLabel(status.name)
+                                        Image(systemName: status?.icon ?? "wand.and.stars")
+                                            .foregroundStyle(status?.tint ?? Color.secondary)
+                                            .accessibilityLabel(status?.name ?? "Auto")
                                         Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
                                     }
                                     .contentShape(Rectangle()).multilineTextAlignment(.leading)
@@ -68,7 +69,7 @@ struct WordsView: View {
                         ContentUnavailableView {
                             Label("No matching words", systemImage: "text.magnifyingglass")
                         } actions: {
-                            Button("Show all words") { search = ""; filter = nil }
+                            Button("Show all words") { search = ""; filter = .all }
                         }
                     }
                 }.padding(.vertical, 10)
@@ -111,8 +112,13 @@ private struct WordDetail: View {
                         Text("Mentions · \(word.count)")
                     }.font(.subheadline).foregroundStyle(.secondary)
                 }.studyCard()
-                StatusChoices(current: progress.wordStatus(word.id)) { progress.setWord(word.id, $0) }
-                Text("Word progress stays on this iPhone and updates questions set to Auto.")
+                StatusChoices(current: progress.wordOverride(for: word.id)) { progress.setWord(word.id, $0) }
+                if progress.wordOverride(for: word.id) != nil {
+                    Button("Return to Auto") { progress.clearWord(word.id) }.font(.footnote)
+                } else {
+                    Text("Auto").font(.footnote.bold()).foregroundStyle(Color.ocean)
+                }
+                Text("Word progress stays on this iPhone and guides suggestions for Auto questions.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Text("In \(questions.count) \(questions.count == 1 ? "question" : "questions")")
                     .font(.title3.bold()).foregroundStyle(Color.ink)

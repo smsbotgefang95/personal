@@ -5,7 +5,7 @@ struct QuestionsView: View {
     @Environment(StudyPlayer.self) private var player
     @AppStorage("lastQuestion") private var lastQuestion = -1
     @AppStorage("showChinese") private var showChinese = true
-    @State private var filter: StudyStatus?
+    @State private var filter = StudyFilter.all
     @State private var topic = ""
     @State private var search = ""
     @State private var searching = false
@@ -36,8 +36,8 @@ struct QuestionsView: View {
     }
 
     var body: some View {
-        let results = matches
-        let selected = results.filter { filter == nil || progress.status(for: $0) == filter }
+        let groups = progress.questionGroups(matches)
+        let selected = groups[filter]
         NavigationStack {
             ScrollView {
                 VStack(spacing: 17) {
@@ -68,7 +68,7 @@ struct QuestionsView: View {
                             }.font(.subheadline.weight(.medium))
                         }
                     }.padding(.horizontal)
-                    StatusFilters(selection: $filter, values: results.map { progress.status(for: $0) })
+                    StatusFilters(selection: $filter, groups: groups)
                         .padding(.top, -6)
                     LazyVStack(spacing: 10) {
                         ForEach(selected) { question in
@@ -85,7 +85,7 @@ struct QuestionsView: View {
                             ContentUnavailableView {
                                 Label("No questions found", systemImage: "book.closed")
                             } actions: {
-                                Button("Show all questions") { search = ""; topic = ""; filter = nil }
+                                Button("Show all questions") { search = ""; topic = ""; filter = .all }
                             }
                         }
                         Link("Check the test version and updates on USCIS", destination: StudyLinks.updates)
@@ -118,7 +118,7 @@ struct QuestionsView: View {
 
     private var overview: some View {
         let total = content.questions.count
-        let learned = content.questions.filter { progress.status(for: $0) == .learned }.count
+        let learned = progress.questionGroups(content.questions)[.marked(.learned)].count
         let resume = content.questions.first { $0.id == lastQuestion }
         return VStack(alignment: .leading, spacing: 15) {
             HStack {
@@ -181,12 +181,12 @@ struct QuestionSummary: View {
     let chinese: Bool
 
     var body: some View {
-        let status = progress.status(for: question)
+        let status = progress.override(for: question.id)
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 7) {
                 Text("Q\(question.id + 1)").foregroundStyle(Color.ocean)
-                Image(systemName: status.icon).foregroundStyle(status.tint)
-                Text(status.name).foregroundStyle(.secondary)
+                Image(systemName: status?.icon ?? "wand.and.stars").foregroundStyle(status?.tint ?? Color.secondary)
+                Text(status?.name ?? "Auto").foregroundStyle(.secondary)
             }.font(.caption.weight(.semibold))
             Text(question.q).font(.headline).foregroundStyle(Color.ink)
             if chinese { Text(question.qZh).font(.subheadline).foregroundStyle(.secondary) }
@@ -237,11 +237,12 @@ struct QuestionReader: View {
                     }.buttonStyle(.borderedProminent)
                 }.studyCard()
                 Text("My progress").font(.headline).foregroundStyle(Color.ink)
-                StatusChoices(current: progress.status(for: item)) { progress.setQuestion(item.id, $0) }
+                StatusChoices(current: progress.override(for: item.id)) { progress.setQuestion(item.id, $0) }
                 if progress.override(for: item.id) == nil {
-                    Text("Set automatically from your vocabulary.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Auto · Vocabulary suggests \(progress.status(for: item).name). Choose a status to count this question there.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 } else {
-                    Button("Use vocabulary progress instead") { progress.setQuestion(item.id, nil) }.font(.footnote)
+                    Button("Return to Auto") { progress.setQuestion(item.id, nil) }.font(.footnote)
                 }
                 if let url = item.clipURL {
                     Link(destination: url) {

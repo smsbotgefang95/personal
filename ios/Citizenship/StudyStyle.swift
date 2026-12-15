@@ -61,34 +61,43 @@ extension StudyStatus {
     }
 }
 
-struct StatusFilters: View {
-    @Binding var selection: StudyStatus?
-    let values: [StudyStatus]
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip(nil, values.count)
-                ForEach(StudyStatus.allCases, id: \.self) { status in
-                    chip(status, values.filter { $0 == status }.count)
-                }
-            }
-            .padding(.horizontal)
+extension StudyFilter {
+    var name: String {
+        switch self {
+        case .all: return "All"
+        case .automatic: return "Auto"
+        case .marked(let status): return status.name
         }
     }
+}
 
-    private func chip(_ status: StudyStatus?, _ count: Int) -> some View {
+struct StatusFilters<Item>: View {
+    @Binding var selection: StudyFilter
+    let groups: StudyGroups<Item>
+    @ScaledMetric(relativeTo: .subheadline) private var minimumWidth: CGFloat = 101
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumWidth), spacing: 8)], spacing: 8) {
+            ForEach(StudyFilter.allCases, id: \.self) { filter in
+                chip(filter, groups[filter].count)
+            }
+        }.padding(.horizontal)
+    }
+
+    private func chip(_ status: StudyFilter, _ count: Int) -> some View {
         let selected = selection == status
         return Button { selection = status } label: {
             HStack(spacing: 6) {
-                Text(status?.name ?? "All").fontWeight(.semibold)
+                Text(status.name).fontWeight(.semibold)
                 Text("\(count)").monospacedDigit().opacity(0.8)
             }
             .font(.subheadline)
             .foregroundStyle(selected ? Color.card : Color.ink)
-            .padding(.horizontal, 13).padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .background(selected ? Color.ocean : Color.card, in: Capsule())
         }
+        .accessibilityLabel(status.name)
+        .accessibilityValue("\(count)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -114,7 +123,7 @@ struct SpeakButton: View {
 }
 
 struct StatusChoices: View {
-    let current: StudyStatus
+    let current: StudyStatus?
     let select: (StudyStatus) -> Void
 
     var body: some View {

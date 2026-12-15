@@ -79,6 +79,7 @@ enum StudyProgressTests {
         try await checkTransport()
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
+        try await checkFilterCounts(url: directory.appending(path: "counts.json"))
         let url = directory.appending(path: "progress.json")
         let server = MockProgressServer()
         let question = StudyQuestion(id: 0, c: "", cZh: "", q: "", qZh: "", a: "", aZh: "",
@@ -176,7 +177,59 @@ enum StudyProgressTests {
         progress.setQuestion(0, .learned)
         let preserved = try Data(contentsOf: url)
         precondition(progress.errorMessage != nil && preserved == damaged)
-        print("Study progress passed offline persistence, automatic status, sync, conflict, retry and HTTP checks.")
+        print("Study progress passed filter counts, offline persistence, automatic status, sync, conflict, retry and HTTP checks.")
+    }
+
+    static func checkFilterCounts(url: URL) async throws {
+        let deck = try StudyContent.load(from: URL(fileURLWithPath: "ios/Citizenship/Resources/citizenship.json"))
+        let server = MockProgressServer()
+        server.questions = [:]
+        for id in 74..<95 { server.questions[id] = .learned }
+        for id in 95..<97 { server.questions[id] = .review }
+        for id in 97..<100 { server.questions[id] = .tolearn }
+        func launch() -> StudyProgress {
+            let progress = StudyProgress(url: url, transport: server)
+            progress.configure(defaultWords: deck.defaultWordStatuses)
+            return progress
+        }
+        var progress = launch()
+        func check(learning: Int) {
+            let groups = progress.questionGroups(deck.questions)
+            precondition(groups[.all] == deck.questions && groups[.automatic].count == 74 - learning)
+            precondition(groups[.marked(.learned)].count == 21 && groups[.marked(.tolearn)].count == 3)
+            precondition(groups[.marked(.review)].map(\.id) == [95, 96])
+            precondition(groups[.marked(.learning)].count == learning)
+            let ids = StudyFilter.allCases.filter { $0 != .all }.flatMap { groups[$0].map(\.id) }
+            precondition(ids.sorted() == Array(0..<100))
+        }
+
+        progress.setSyncEnabled(true)
+        await progress.sync()
+        progress.setSyncEnabled(false)
+        check(learning: 0)
+        let words = progress.wordGroups(deck.words)
+        precondition(words[.automatic].count == 367 && words[.marked(.tolearn)].count == 5)
+
+        // Q1 already derives Learning from words. Only a manual mark adds it to the filter.
+        precondition(progress.status(for: deck.questions[0]) == .learning)
+        progress.setQuestion(0, .learning)
+        check(learning: 1)
+        progress = launch()
+        precondition(progress.pendingCount == 1 && progress.questionGroups(deck.questions)[.marked(.learning)].first?.id == 0)
+        progress.setSyncEnabled(true)
+        await progress.sync()
+        progress.setSyncEnabled(false)
+        precondition(server.questions[0] == .learning && progress.pendingCount == 0)
+
+        progress.setQuestion(0, nil)
+        progress.setWord("law", .review)
+        progress = launch()
+        precondition(progress.pendingCount == 1 && progress.status(for: deck.questions[0]) == .review)
+        check(learning: 0)
+        progress.setSyncEnabled(true)
+        await progress.sync()
+        precondition(server.questions[0] == nil && progress.pendingCount == 0 && server.uploads == [0, 0])
+        check(learning: 0)
     }
 
     static func checkTransport() async throws {

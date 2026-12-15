@@ -10,6 +10,9 @@ final class CitizenshipUITests: XCTestCase {
 
         let deck = app.buttons["openDeck"]
         XCTAssertTrue(deck.waitForExistence(timeout: 30))
+        XCTAssertEqual(app.buttons["Auto"].value as? String, "100")
+        XCTAssertEqual(app.buttons["Review"].value as? String, "0")
+        XCTAssertEqual(app.buttons["Learning"].value as? String, "0")
         deck.tap()
         let reveal = app.buttons["Show answer"]
         XCTAssertTrue(reveal.waitForExistence(timeout: 10))

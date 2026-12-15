@@ -3,31 +3,28 @@ import SwiftUI
 struct ListeningView: View {
     @Environment(StudyPlayer.self) private var player
     @Environment(StudyProgress.self) private var progress
-    @State private var filter: StudyStatus?
+    @State private var filter = StudyFilter.all
     @State private var shuffle = false
     @State private var queueOpen = false
     let content: StudyContent
 
-    private var matches: [StudyQuestion] {
-        content.questions.filter { filter == nil || progress.status(for: $0) == filter }
-    }
-
     var body: some View {
         @Bindable var player = player
+        let groups = progress.questionGroups(content.questions)
+        let matches = groups[filter]
         NavigationStack {
             ScrollView {
                 VStack(spacing: 17) {
                     HStack {
                         Menu {
                             Picker("Listen to", selection: $filter) {
-                                Text("All questions").tag(StudyStatus?.none)
-                                ForEach(StudyStatus.allCases, id: \.self) { status in
-                                    Text(status.name).tag(Optional(status))
+                                ForEach(StudyFilter.allCases, id: \.self) { option in
+                                    Text("\(option.name) · \(groups[option].count)").tag(option)
                                 }
                             }
                         } label: {
                             HStack {
-                                Text(filter?.name ?? "All questions")
+                                Text(filter == .all ? "All questions" : filter.name)
                                 Image(systemName: "chevron.down").font(.caption.bold())
                             }.font(.headline)
                         }
@@ -80,18 +77,18 @@ struct ListeningView: View {
                     ToolbarItem(placement: .topBarTrailing) { Button("Stop") { player.stop() } }
                 }
             }
-            .onChange(of: filter) { reload() }
-            .onChange(of: shuffle) { reload() }
-            .onChange(of: matches.map(\.id), initial: true) {
-                if !player.playing && !player.paused && Set(matches.map(\.id)) != Set(player.list.items.map(\.id)) {
-                    reload()
+            .onChange(of: filter) { reload(matches) }
+            .onChange(of: shuffle) { reload(matches) }
+            .onChange(of: player.playing || player.paused ? nil : matches.map(\.id), initial: true) { _, ids in
+                if let ids, Set(ids) != Set(player.list.items.map(\.id)) {
+                    reload(matches)
                 }
             }
             .sheet(isPresented: $queueOpen) { queue }
         }
     }
 
-    private func reload() {
+    private func reload(_ matches: [StudyQuestion]) {
         player.select(shuffle ? matches.shuffled() : matches)
     }
 

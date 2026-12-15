@@ -1,6 +1,28 @@
 import Foundation
 import Observation
 
+// Auto means there is no explicit mark. A vocabulary estimate must never
+// move an Auto question into a manually selected study or listening group.
+enum StudyFilter: Hashable, CaseIterable {
+    case all, automatic, marked(StudyStatus)
+
+    static let allCases: [StudyFilter] = [.all, .automatic] + StudyStatus.allCases.map(StudyFilter.marked)
+}
+
+struct StudyGroups<Item> {
+    private let items: [Item]
+    private let groups: [StudyFilter: [Item]]
+
+    init(_ items: [Item], mark: (Item) -> StudyStatus?) {
+        self.items = items
+        groups = Dictionary(grouping: items) { mark($0).map(StudyFilter.marked) ?? .automatic }
+    }
+
+    subscript(filter: StudyFilter) -> [Item] {
+        filter == .all ? items : groups[filter, default: []]
+    }
+}
+
 private struct ProgressFile: Codable {
     struct Edit: Codable {
         var base: StudyStatus?
@@ -77,6 +99,14 @@ final class StudyProgress {
         // An edit containing nil actively restores Auto, masking the old remote value.
         if let edit = file.pending[id] { return edit.value }
         return file.remote[id]
+    }
+
+    func questionGroups(_ questions: [StudyQuestion]) -> StudyGroups<StudyQuestion> {
+        StudyGroups(questions) { override(for: $0.id) }
+    }
+
+    func wordGroups(_ words: [StudyWord]) -> StudyGroups<StudyWord> {
+        StudyGroups(words) { wordOverride(for: $0.id) }
     }
 
     func status(for question: StudyQuestion) -> StudyStatus {
