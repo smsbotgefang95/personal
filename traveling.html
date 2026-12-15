@@ -87,10 +87,7 @@
     .stop-item.has-photo { grid-template-rows:auto 1fr; }
   }
   @container (width > 380px) {
-    .stop-item.has-photo:has(> .stop-links) {
-      grid-template-columns:40px minmax(0,1fr) min(27cqw,135px);
-      grid-template-rows:auto auto 1fr;
-    }
+    .stop-item.has-photo:has(> .stop-links) { grid-template-rows:auto auto 1fr; }
     .has-photo:has(> .stop-links) > .stop-photo { grid-row:1 / span 3; }
     .has-photo > .stop-links { grid-column:2; }
   }
