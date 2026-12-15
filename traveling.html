@@ -1161,8 +1161,10 @@ function renderDays() {
       const flight = document.createElement("p");
       flight.className = "flight-total";
       const detail = document.createElement("small");
-      detail.textContent = "Total including Lisbon connection";
-      flight.append(day.flight, detail);
+      detail.textContent = "TAP Portugal · Economy · 1 stop in Lisbon included in travel time";
+      const fare = document.createElement("small");
+      fare.textContent = "Round-trip total for 2 travelers · US$1,180.26";
+      flight.append(day.flight, detail, fare);
       content.append(flight);
     }
     const list=document.createElement("ol");list.className="stop-list";
