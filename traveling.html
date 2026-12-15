@@ -627,8 +627,8 @@ function timelineIcon(stop) {
   return stop.placeType;
 }
 const mealIcons = new Map([
-  ["lunch", {label:"Lunch", color:"#c65a0b", ink:"#fff"}],
-  ["dinner", {label:"Dinner", color:"#6244b5", ink:"#fff"}]
+  ["lunch", {...placeTypes.get("restaurant"), label:"Lunch"}],
+  ["dinner", {...placeTypes.get("restaurant"), label:"Dinner"}]
 ]);
 function addPlaceIcon(element, placeType, type = placeTypes.get(placeType)) {
   if (!type) return;
