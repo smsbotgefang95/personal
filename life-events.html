@@ -509,7 +509,8 @@
   }
   .area-tabs {
     display: flex;
-    gap: clamp(18px, 2.3vw, 40px);
+    gap: clamp(4px, calc(2.3vw - 22px), 18px);
+    padding-block: 8px;
     overflow-x: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
@@ -517,14 +518,32 @@
   }
   .area-tab {
     color: var(--muted);
-    padding: 16px 1px 13px;
+    padding: 7px 12px;
     font-weight: 500;
     white-space: nowrap;
-    border-bottom: 2px solid transparent;
-    outline-offset: -3px;
+    border-radius: 7px;
+    outline-offset: -2px;
   }
   .area-tab:hover { color: var(--text); }
-  .area-tab.active { border-color: var(--accent); color: var(--accent); font-weight: 650; }
+  .area-tab.active {
+    background: var(--area-color, var(--accent));
+    color: var(--area-ink, #030712);
+    font-weight: 650;
+    outline-color: currentColor;
+  }
+  .area-tab[data-area-tab="Health"] { --area-color: #22c55e; }
+  .area-tab[data-area-tab="Intellectual"] { --area-color: #f97316; }
+  .area-tab[data-area-tab="Career"] { --area-color: #3b82f6; }
+  .area-tab[data-area-tab="Financial"] { --area-color: #eab308; }
+  .area-tab[data-area-tab="Family"],
+  .area-tab[data-area-tab="Life Vision"] { --area-color: #6366f1; --area-ink: #000; }
+  .area-tab[data-area-tab="Love"] { --area-color: #ef4444; }
+  .area-tab[data-area-tab="Parent"] { --area-color: #ec4899; }
+  .area-tab[data-area-tab="Social"] { --area-color: #db2777; --area-ink: #fff; }
+  .area-tab[data-area-tab="Emotional"] { --area-color: #14b8a6; }
+  .area-tab[data-area-tab="Character"] { --area-color: #94a3b8; }
+  .area-tab[data-area-tab="Spiritual"] { --area-color: #9333ea; --area-ink: #fff; }
+  .area-tab[data-area-tab="Quality of Life"] { --area-color: #64748b; --area-ink: #fff; }
   .area-option-bar { padding: 15px 0; color: var(--muted); flex-wrap: wrap; }
   .area-option-bar, .tool-group { gap: 20px; }
   .tool-group { color: var(--text); }
@@ -785,8 +804,8 @@
     .insight-tabs { order: 3; width: 100%; gap: 24px; }
     .insight-tab { font-size: .88rem; }
     #reviewTools { position: static; }
-    .area-tabs { gap: 22px; }
-    .area-tab { padding-block: 13px 11px; }
+    .area-tabs { padding-block: 5px; }
+    .area-tab { padding-inline: 9px; min-height: 44px; }
     .area-option-bar { gap: 8px 16px; padding: 12px 0; position: relative; }
     .area-option-bar .picker { position: static; }
     .area-option-bar .popup { top: 50px; }
