@@ -337,6 +337,17 @@
   #privateNoteDialog #noteMessage, #privateNoteStatus[data-state="pending"] { color:#854410; }
   @media print { #privateNoteDialog, .private-note-button, #phoneSyncDialog { display:none; } }
   #offlineNotice { padding:10px; background:#fff4cf; text-align:center; }
+  #dayPlanner { width:min(520px,94vw); max-height:90dvh; border:none; border-radius:20px; padding:22px; color:var(--trip-ink); box-shadow:0 12px 50px #0003; }
+  #dayPlanner::backdrop { background:#11182766; }
+  #dayPlanner h2 { margin:0; font-size:1.25rem; }
+  #dayPlanner p, #dayPlanner small { display:block; color:#505969; font-size:.9rem; }
+  #dayPlanner label { display:flex; gap:12px; align-items:flex-start; padding:14px 12px; margin:9px 0; border:1px solid var(--trip-line); border-radius:12px; cursor:pointer; }
+  #dayPlanner label:has(:checked) { background:var(--trip-blue-soft); border-color:var(--trip-blue); }
+  #dayPlanner input { accent-color:var(--trip-blue); flex:none; width:18px; height:18px; margin:3px 0; }
+  #dayPlanner footer { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
+  #plannerApply { color:white; background:var(--trip-blue); }
+  #plannerApply:disabled { opacity:.5; cursor:default; }
+  .planner-undo { margin-left:12px; }
 </style>
 </head>
 <body>
@@ -471,6 +482,16 @@
     </footer>
   </section>
 </div>
+<dialog id="dayPlanner" aria-labelledby="plannerTitle">
+  <h2 id="plannerTitle"></h2>
+  <p id="plannerIntro"></p>
+  <div id="plannerOptions"></div>
+  <small id="plannerHint"></small>
+  <footer>
+    <button class="action-button" onclick="this.closest('dialog').close()">Cancel</button>
+    <button class="action-button" id="plannerApply">Apply selected</button>
+  </footer>
+</dialog>
 <dialog id="phoneSyncDialog" aria-labelledby="syncHeading">
   <h2 id="syncHeading">iPhone sync</h2>
   <p>Keep this browser open until your edits sync. Your iPhone can check for updates in the background when iOS allows. Choose Owner for your own phone to include private day notes.</p>
@@ -1088,10 +1109,21 @@ function renderDays() {
       titleGroup.append(entry);
     }
     const actions = document.createElement("span"); actions.className = "day-summary-actions";
-    const autofill = document.createElement("button"); autofill.className = "text-action"; autofill.type = "button"; autofill.textContent = "✦ Auto-fill day"; autofill.addEventListener("click", e => {e.preventDefault();e.stopPropagation();showToast("This day already has planned stops.")});
-    const optimize = document.createElement("button"); optimize.className = "text-action"; optimize.type = "button"; optimize.textContent = "⌘ Optimize route"; optimize.addEventListener("click", e => {e.preventDefault();e.stopPropagation();showToast("Timed entries and the saved visit order are preserved.")});
+    for (const [mode, label] of [["fill","✦ Auto-fill day"], ["route","⌘ Optimize route"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "text-action";
+      button.textContent = label;
+      button.setAttribute("aria-haspopup","dialog");
+      button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openDayPlanner(day, mode);
+      });
+      actions.append(button);
+    }
     const more = document.createElement("button"); more.className = "day-more"; more.type = "button"; more.textContent = "···"; more.setAttribute("aria-label",`More options for ${day.nav}`); more.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();const value=window.prompt("Add a short subheading",saved[day.id]?.subheading||"");if(value!==null){saved[day.id] ||= {};saved[day.id].subheading=value;saveState();renderDays();document.getElementById(day.id).open=true;}});
-    actions.append(autofill,optimize,more); summary.append(chevron,titleGroup,actions); details.append(summary);
+    actions.append(more); summary.append(chevron,titleGroup,actions); details.append(summary);
     const content=document.createElement("div");content.className="day-content";
 
     const dayMap = document.createElement("button");
@@ -1100,6 +1132,13 @@ function renderDays() {
     dayMap.textContent = "Show on map";
     dayMap.addEventListener("click", () => selectDay(day, "map"));
     content.append(dayMap);
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.className = "text-action planner-undo";
+    undo.textContent = "Undo planning change";
+    undo.hidden = true;
+    undo.addEventListener("click", () => undoDayPlan(day));
+    content.append(undo);
     const key = document.createElement("p");
     key.className = "time-key";
     key.textContent = "Local time · Arrive / Depart · Estimated · TBD";
@@ -1311,6 +1350,7 @@ document.getElementById("lodgingNotesButton").addEventListener("click",()=>{cons
 <script src="assets/traveling-map.js?v=20261215-stop-numbers" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
+<script src="assets/traveling-planner.js?v=20261215" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>
 <script src="assets/traveling-sync.js?v=20261214-private" defer></script>
 <script>
