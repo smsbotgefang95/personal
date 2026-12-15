@@ -370,6 +370,11 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
     const badge = document.createElement("span");
     badge.className = shared ? "pin-number shared" : "pin-number";
     badge.textContent = number;
+    if (pinVisits.length === 2) {
+      badge.classList.add("pair");
+      badge.textContent = number.replace(", ", ",");
+      if (badge.textContent.length > 3) badge.style.fontSize = (26 / badge.textContent.length) + "px";
+    }
     circle.append(badge);
   } else if (number !== undefined) circle.append(String(number));
   addPlaceIcon(circle, placeType, type);
@@ -526,7 +531,7 @@ function layoutPins() {
     p.labelWidth = Math.ceil(p.label.getBoundingClientRect().width);
     p.labelHeight = Math.ceil(p.label.getBoundingClientRect().height);
     p.iconHeight = p.circle.offsetHeight;
-    const sharedBadge = p.circle.querySelector(".pin-number.shared");
+    const sharedBadge = p.circle.querySelector(".pin-number.shared:not(.pair)");
     p.leftInset = sharedBadge ? Math.ceil(sharedBadge.offsetWidth/2)+2 : p.overhang;
     p.anchorBox = boxAt(p.x-p.size/2-p.leftInset,p.y-p.iconHeight/2-p.overhang,
       p.size+p.leftInset,p.iconHeight+p.overhang);
