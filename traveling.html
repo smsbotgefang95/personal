@@ -108,7 +108,10 @@
   .stop-name { grid-column:2; justify-self:start; max-width:100%; overflow-wrap:anywhere; }
   .stop-title-row { grid-column:2; display:flex; flex-wrap:wrap; align-items:flex-start; gap:1px 8px; min-width:0; }
   .stop-title-row .stop-name { flex:1; min-width:0; }
-  .breakfast-icon { display:inline-block; vertical-align:middle; margin-left:6px; color:#087953; }
+  .breakfast-toggle { display:inline-grid; vertical-align:middle; place-items:center; padding:4px; margin:-4px 0 -4px 2px; border:0; border-radius:7px; background:transparent; cursor:pointer; }
+  .breakfast-toggle:hover { background:#e7edf4; }
+  .breakfast-toggle:focus-visible { outline:2px solid #5650b8; }
+  .breakfast-icon { color:#087953; }
   .breakfast-icon.unavailable { color:#646978; }
   .entry-target { flex-basis:100%; display:flex; flex-wrap:wrap; column-gap:5px; color:#586577; font-size:.8rem; }
   .stop-order-actions { display:flex; flex:none; gap:2px; }
@@ -735,21 +738,51 @@ function summaryLabel(text) {
   return text.split(" · ").filter(part => !/\p{Script=Han}/u.test(part)).join(" · ");
 }
 
-function breakfastIcon(available) {
+function breakfastToggle(stay) {
+  const id = stay.city + "-" + stay.checkIn;
+  const key = "personal.traveling.italy-2027.v1.breakfast." + id;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "breakfast-toggle";
+  button.dataset.breakfastStay = id;
+  button.setAttribute("aria-label", `Breakfast included at ${stay.name}, ${formatStayDates(stay)}`);
+  let included = stay.breakfast;
+  try {
+    const value = localStorage.getItem(key);
+    if (value !== null) included = value === "true";
+  } catch (_) {}
+  updateBreakfastButton(button, included);
+  button.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const next = button.getAttribute("aria-pressed") !== "true";
+    try {
+      localStorage.setItem(key, String(next));
+    } catch (_) {
+      showToast("Could not save breakfast. Check browser storage.");
+      return;
+    }
+    for (const other of document.querySelectorAll(".breakfast-toggle")) {
+      if (other.dataset.breakfastStay === id) updateBreakfastButton(other, next);
+    }
+    showToast("Breakfast included for this stay: " + (next ? "Yes" : "No"));
+  });
+  return button;
+}
+
+function updateBreakfastButton(button, available) {
+  button.setAttribute("aria-pressed", String(available));
+  button.title = "Breakfast included: " + (available ? "Yes" : "No") + ". Click to change for this stay.";
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   icon.setAttribute("viewBox", "0 0 38 30");
   icon.setAttribute("preserveAspectRatio", "none");
   icon.setAttribute("class", available ? "breakfast-icon" : "breakfast-icon unavailable");
-  icon.setAttribute("role", "img");
-  icon.setAttribute("aria-label", available ? "Breakfast available" : "Breakfast unavailable");
+  icon.setAttribute("aria-hidden", "true");
   icon.innerHTML = `
     <path d="M9 6q-3-2 0-5m6 5q-3-2 0-5m6 5q-3-2 0-5M27 11h4a5 5 0 0 1 0 10h-5"
       fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    <path fill="currentColor" d="M2 8h26v10q0 8-8 8H10q-8 0-8-8Z"/>` +
-    (available
-      ? '<path d="m9 17 4 4 8-9" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
-      : '<path d="M10 13l10 8M20 13l-10 8" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>');
-  return icon;
+    <path fill="currentColor" d="M2 8h26v10q0 8-8 8H10q-8 0-8-8Z"/>`;
+  button.replaceChildren(icon);
 }
 
 function stayEventForDate(stay, date) {
@@ -779,7 +812,7 @@ for (const stay of stays) {
   name.textContent = stay.name;
   const dates = document.createElement("span");
   dates.textContent = formatStayDates(stay);
-  if (stay.breakfast != null) name.append(breakfastIcon(stay.breakfast));
+  if (stay.breakfast != null) name.append(breakfastToggle(stay));
   const address = document.createElement("span");
   address.textContent = summaryLabel(stay.address);
   summary.append(heading, name, dates);
@@ -1173,7 +1206,7 @@ function renderDays() {
       const detail = document.createElement("small");
       detail.textContent = summaryLabel(stayEvent[1]);
       if (stay.breakfast != null && day.isoDate > stay.checkIn) {
-        hotel.append(breakfastIcon(stay.breakfast));
+        hotel.append(breakfastToggle(stay));
       }
       entry.append(status, hotel);
       if (detail.textContent) entry.append(detail);
@@ -1290,7 +1323,7 @@ function renderDays() {
       const lodging = stop.stay || stop.routeStay;
       if (lodging?.breakfast != null && day.isoDate > lodging.checkIn && day.isoDate <= lodging.checkOut &&
           stop.time?.depart && !stop.time.arrive) {
-        en.append(breakfastIcon(lodging.breakfast));
+        titleRow.insertBefore(breakfastToggle(lodging), orderActions);
       }
       if (stop.entry) {
         const entry = document.createElement("small");
