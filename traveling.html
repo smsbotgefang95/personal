@@ -366,6 +366,13 @@
   <symbol id="place-icon-sight" viewBox="0 0 24 24">
     <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
   </symbol>
+  <symbol id="place-icon-lunch" viewBox="0 0 24 24">
+    <path d="M2 10h20C21 0 3 0 2 10ZM2 14h5l3 2 4-2h8M3 18q0 3 3 3h12q3 0 3-3"/>
+    <path d="M8 7h.2M12 5h.2M16 7h.2"/>
+  </symbol>
+  <symbol id="place-icon-dinner" viewBox="0 0 24 24">
+    <path d="M3 17a9 9 0 0 1 18 0ZM1.5 20.5h21M12 8V4M10 4h4"/>
+  </symbol>
   <symbol id="place-icon-restaurant" viewBox="0 0 24 24">
     <path d="M12 7C10 5.4 6.8 5.2 4.9 7.1 1.8 10.3 5.2 20 9 20c1.2 0 2-.8 3-1.4 1 .6 1.8 1.4 3 1.4 3.8 0 7.2-9.7 4.1-12.9C17.2 5.2 14 5.4 12 7z"/>
     <path d="M12 6.8c0-2.4 1.5-4 4-4.8-.1 2.5-1.5 4.3-4 4.8z"/>
@@ -610,6 +617,16 @@ const placeTypes = new Map([
   ["bus",     {label:"Bus / tour pickup", color:"var(--bus-color)", ink:"#fff"}],
   ["airport", {label:"Airport", color:"#1695ff", ink:"#fff"}]
 ]);
+function timelineIcon(stop) {
+  const text = [stop.en, stop.zh].join(" ");
+  if (/\blunch\b|午餐|午饭|午飯/i.test(text)) return "lunch";
+  if (/\bdinner\b|晚餐|晚饭|晚飯/i.test(text)) return "dinner";
+  return stop.placeType;
+}
+const mealIcons = new Map([
+  ["lunch", {label:"Lunch", color:"#c65a0b", ink:"#fff"}],
+  ["dinner", {label:"Dinner", color:"#6244b5", ink:"#fff"}]
+]);
 function addPlaceIcon(element, placeType, type = placeTypes.get(placeType)) {
   if (!type) return;
   element.dataset.placeType = placeType;
@@ -827,7 +844,8 @@ const tripDays = [
       {time: at("10:25", "12:45"), en: "Lisbon (LIS) · Schengen entry & connection", zh: "里斯本机场转机并办理申根入境边检", ...transit.lis},
       {time: at("16:45", "≈18:00", travelMode("TP834 · Flight", "airport"), "3h"), en: "Rome Fiumicino (FCO) · Bags & train", zh: "罗马菲乌米奇诺机场取行李，前往火车站", ...transit.fco, mapAfter: [transit.fcoRail]},
       {time: at("≈18:32", "≈18:40", express, "≈32 min"), en: "Roma Termini", zh: "罗马特米尼站", ...transit.termini},
-      onStayDay("checkIn", hotelStop(michelangeloStay, at("≈18:55", "≈20:20", walk), "Michelangelo Suite Roma Termini · Dinner nearby", "Michelangelo Suite Roma Termini 附近晚餐")),
+      onStayDay("checkIn", hotelStop(michelangeloStay, at("≈18:55", "≈19:10", walk), "Michelangelo Suite Roma Termini · Check-in", "入住米开朗基罗套房罗马特米尼")),
+      {...via(at("≈19:15", "≈20:20", walk), "Dinner near Roma Termini", "罗马特米尼站附近晚餐", "restaurant"), planKey:"plan:dinner"},
       {time: at("≈20:40", "≈21:00", walk), visitNote: "Optional evening walk · 可选夜游", en: "Trevi Fountain · Optional", zh: "特雷维喷泉夜景（可选）", region: "rome", point: [41.90087, 12.48336], labelEn: "Trevi Fountain", labelZh: "特雷维喷泉"},
       onStayDay("checkIn", via(at("≈21:20", null, walk), ...michelangeloHotel))
     ],
@@ -878,7 +896,8 @@ const tripDays = [
     timeline: [
       onStayDay("checkOut", via(at(null, "≈08:00"), "MaPi Suites · Leave bags", "MaPi Suites 寄存行李", "hotel", mapiStay)),
       {time: at("≈08:30", "≈11:00", walk), entry: "09:00", en: "Galleria Borghese · 09:00–11:00 visit", zh: "博尔盖塞美术馆（计划 09:00–11:00 参观）", region: "rome", point: [41.9141133, 12.4921053], labelEn: "Borghese Gallery", labelZh: "博尔盖塞美术馆"},
-      onStayDay("checkOut", hotelStop(mapiStay, at("≈11:30", "≈12:35", walk), "Pick up bags at MaPi Suites and have a quick lunch", "回MaPi Suites取行李并吃简餐")),
+      onStayDay("checkOut", hotelStop(mapiStay, at("≈11:30", "≈11:40", walk), "MaPi Suites · Pick up bags", "回MaPi套房取行李")),
+      {...via(at("≈11:45", "≈12:35", walk), "Quick lunch near Roma Termini", "罗马特米尼站附近午餐", "restaurant"), planKey:"plan:lunch"},
       {time: at("≈12:50", "≈13:30", walk), en: "Roma Termini · Train to Venice", zh: "罗马特米尼站，乘车前往威尼斯", ...transit.termini},
       {time: at("≈17:30", "≈17:50", rail, "≈4h"), en: "Venezia Santa Lucia", zh: "威尼斯圣露西亚站", ...transit.santaLucia},
       onStayDay("checkIn", via(at("≈18:00", "≈18:50", walk, "≈10m"), ...veniceHotel)),
@@ -904,7 +923,8 @@ const tripDays = [
       onStayDay("checkOut", via(at(null, "≈07:20"), ...veniceHotel)),
       transferStop(at("≈07:30", "≈08:00", walk, "≈10m"), transit.santaLucia),
       {time: at("≈10:15", "≈10:25", rail, "≈2h 15m"), en: "Firenze Santa Maria Novella", zh: "佛罗伦萨新圣母玛利亚站", ...transit.smn},
-      onStayDay("checkIn", hotelStop(florenceStay, at("≈10:40", "≈12:55", walk), "La Dimora del Mercante · Bags & lunch nearby", "酒店寄存行李，在共和广场附近午餐")),
+      onStayDay("checkIn", hotelStop(florenceStay, at("≈10:40", "≈11:00", walk), "La Dimora del Mercante · Leave bags", "在商人府邸寄存行李")),
+      {...via(at("≈11:10", "≈12:55", walk), "Lunch near Piazza della Repubblica", "共和广场附近午餐", "restaurant"), planKey:"plan:lunch"},
       {time: at("≈13:05", "≈14:30", walk), entry: "13:30", en: "Brunelleschi’s Dome · Aim for 13:30 entry", zh: "圣母百花大教堂穹顶（计划 13:30 入场）", region: "florence", point: [43.77308, 11.25695], labelEn: "Brunelleschi’s Dome", labelZh: "圣母百花大教堂穹顶"},
       {time: at("≈14:35", "≈16:45", walk), en: "Florence Cathedral Museum", zh: "圣母百花大教堂博物馆", region: "florence", point: [43.77334, 11.25807]},
       {time: at("≈17:00", "≈18:00", walk), en: "Ponte Vecchio", zh: "老桥", region: "florence", point: [43.76795, 11.25305]},
@@ -916,7 +936,7 @@ const tripDays = [
     timeline: [
       onStayDay(1, via(at(null, "≈07:50"), ...dimora)),
       {time: at("≈08:00", "≈11:30", walk), en: "Uffizi Gallery", zh: "上午参观乌菲齐美术馆", region: "florence", point: [43.7683, 11.2553], labelZh: "乌菲齐美术馆"},
-      onStayDay(1, via(at("≈11:40", "≈13:05", walk), "La Dimora del Mercante · Lunch & rest", "回酒店附近午餐、休息", "hotel", florenceStay)),
+      via(at("≈11:40", "≈13:05", walk), "Lunch & rest near Piazza della Repubblica", "共和广场附近午餐、休息", "restaurant"),
       {time: at("≈13:15", "≈14:30", walk), en: "Medici Chapels", zh: "中午参观美第奇礼拜堂", region: "florence", point: [43.77528, 11.25361], labelZh: "美第奇礼拜堂"},
       {time: at("≈14:45", "≈16:15", walk), en: "Accademia Gallery (David)", zh: "下午参观学院美术馆看《大卫》", region: "florence", point: [43.7767, 11.2589], labelEn: "Accademia Gallery", labelZh: "佛罗伦萨学院美术馆"},
       onStayDay(1, via(at("≈16:30", "≈19:00", walk), ...dimora)),
@@ -982,7 +1002,11 @@ function scheduleHotelStops(days) {
   for (const day of days) {
     // Capture original identities before moving stops so local edits follow them.
     registerVisitTimes(day, day.timeline);
-    day.timeline = day.timeline.filter((stop, index) => {
+    // New meal rows have named keys so existing visit IDs and saved orders stay stable.
+    let originalIndex = 0;
+    day.timeline = day.timeline.filter(stop => {
+      if (stop.planKey) return true;
+      const index = originalIndex++;
       stop.planKey = "plan:" + index;
       if (stop.stayDay === undefined) return true;
       const stay = stop.stay || stop.routeStay;
@@ -1045,7 +1069,11 @@ function itineraryStops(day) {
   ordered.sort((a, b) => rank.get(a.key) - rank.get(b.key));
   for (const entry of entries) {
     if (rank.has(entry.key)) continue;
-    if (entry.stop.stayDay !== undefined) insertByTime(ordered, entry, row => row.stop);
+    if (entry.key === "plan:lunch" || entry.key === "plan:dinner") {
+      // Older saved orders only know the hotel portion of the combined stop.
+      const previous = entries[entries.indexOf(entry) - 1];
+      ordered.splice(ordered.indexOf(previous) + 1, 0, entry);
+    } else if (entry.stop.stayDay !== undefined) insertByTime(ordered, entry, row => row.stop);
     else ordered.push(entry);
   }
   return ordered;
@@ -1182,8 +1210,10 @@ function renderDays() {
       const point = stop.planKey ? stop.point || stop.routeStay?.point : routePoint(stop);
       const badge = document.createElement(point ? "button" : "span");
       badge.className = "stop-icon";
-      if (placeTypes.has(stop.placeType)) {
-        addPlaceIcon(badge, stop.placeType);
+      const iconId = timelineIcon(stop);
+      const iconType = mealIcons.get(iconId) || placeTypes.get(iconId);
+      if (iconType) {
+        addPlaceIcon(badge, iconId, iconType);
       } else {
         badge.append(createTravelIcon(stop.transfer ? "transfer" : "sight"));
         if (!point) badge.setAttribute("aria-hidden", "true");
@@ -1371,7 +1401,7 @@ document.getElementById("lodgingNotesButton").addEventListener("click",()=>{cons
 <script src="assets/traveling-map.js?v=20261215-sight-colors" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
-<script src="assets/traveling-planner.js?v=20261215-routes" defer></script>
+<script src="assets/traveling-planner.js?v=20261215-meals" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>
 <script src="assets/traveling-sync.js?v=20261214-private" defer></script>
 <script>

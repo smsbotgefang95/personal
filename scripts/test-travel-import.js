@@ -66,6 +66,15 @@ function openBrowser() {
 let page = openBrowser();
 const stateKey = page.run("stateKey"), routePrefix = page.run("routePrefix");
 const initial = page.snapshot();
+const meals = initial.days.flatMap(day => day.visits).filter(v => /lunch|dinner|晚餐|午餐/i.test(v.en + v.zh));
+assert.equal(meals.length, 9);
+for (const meal of meals) {
+  assert.equal(meal.stayID, undefined);
+  assert.notEqual(meal.kind, "hotel");
+  assert(!initial.stays.some(stay => JSON.stringify(stay.coordinate) === JSON.stringify(meal.coordinate)));
+}
+assert.equal(page.run("timelineIcon(tripDays[1].timeline[3])"), "hotel");
+assert.equal(page.run("timelineIcon(tripDays[1].timeline[4])"), "dinner");
 const unrelated = new Map([
   [stateKey + ".publisher", "private connection"],
   [routePrefix + "result.saved", "{}"],

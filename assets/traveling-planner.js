@@ -409,6 +409,8 @@ function fillSuggestions(day, visits) {
     const returnID = day.id + ":added:return-" + crypto.randomUUID();
     for (const visit of additions) {
       const backAt = plannerClock(minuteOfDay(visit.depart) + plannerWalk(visit,a).minutes + 5);
+      // The starting point estimates walking time only. A nearby restaurant has no confirmed pin.
+      if (visit.kind === "restaurant" && a.kind === "hotel") delete visit.coordinate;
       suggestions.push({
         title:visit.en,
         lines:[plannerRange(visit), loop ? "From " + plannerName(a) + " · Back by " + displayClock(backAt) +

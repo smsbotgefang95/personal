@@ -130,10 +130,10 @@
             "latitude": 38.7742,
             "longitude": -9.1342
           },
-          "arrive": "TBD",
+          "arrive": "10:25",
           "depart": null,
           "inboundMode": "TP234 · Overnight",
-          "duration": "≈7h 10m",
+          "duration": "7h 20m",
           "before": [],
           "after": []
         }
@@ -159,8 +159,8 @@
             "latitude": 38.7742,
             "longitude": -9.1342
           },
-          "arrive": "TBD",
-          "depart": "TBD",
+          "arrive": "10:25",
+          "depart": "12:45",
           "before": [],
           "after": []
         },
@@ -180,7 +180,7 @@
           "arrive": "16:45",
           "depart": "≈18:00",
           "inboundMode": "TP834 · Flight",
-          "duration": "≈3h",
+          "duration": "3h",
           "before": [],
           "after": [
             {
@@ -215,8 +215,8 @@
         },
         {
           "id": "apr13:plan:3",
-          "en": "Michelangelo Suite Roma Termini · Dinner nearby",
-          "zh": "Michelangelo Suite Roma Termini 附近晚餐",
+          "en": "Michelangelo Suite Roma Termini · Check-in",
+          "zh": "入住米开朗基罗套房罗马特米尼",
           "labelEn": "Michelangelo Suite Roma Termini",
           "labelZh": "米开朗基罗套房罗马特米尼",
           "kind": "hotel",
@@ -228,6 +228,19 @@
             "longitude": 12.4989484
           },
           "arrive": "≈18:55",
+          "depart": "≈19:10",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr13:plan:dinner",
+          "en": "Dinner near Roma Termini",
+          "zh": "罗马特米尼站附近晚餐",
+          "kind": "restaurant",
+          "transfer": true,
+          "indoor": false,
+          "arrive": "≈19:15",
           "depart": "≈20:20",
           "inboundMode": "Walk",
           "before": [],
@@ -864,8 +877,8 @@
         },
         {
           "id": "apr17:plan:2",
-          "en": "Pick up bags at MaPi Suites and have a quick lunch",
-          "zh": "回MaPi Suites取行李并吃简餐",
+          "en": "MaPi Suites · Pick up bags",
+          "zh": "回MaPi套房取行李",
           "labelEn": "MaPi Suites",
           "labelZh": "MaPi套房",
           "kind": "hotel",
@@ -877,6 +890,19 @@
             "longitude": 12.49929
           },
           "arrive": "≈11:30",
+          "depart": "≈11:40",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr17:plan:lunch",
+          "en": "Quick lunch near Roma Termini",
+          "zh": "罗马特米尼站附近午餐",
+          "kind": "restaurant",
+          "transfer": true,
+          "indoor": false,
+          "arrive": "≈11:45",
           "depart": "≈12:35",
           "inboundMode": "Walk",
           "before": [],
@@ -1188,8 +1214,8 @@
         },
         {
           "id": "apr19:plan:3",
-          "en": "La Dimora del Mercante · Bags & lunch nearby",
-          "zh": "酒店寄存行李，在共和广场附近午餐",
+          "en": "La Dimora del Mercante · Leave bags",
+          "zh": "在商人府邸寄存行李",
           "labelEn": "La Dimora del Mercante",
           "labelZh": "商人府邸",
           "kind": "hotel",
@@ -1201,6 +1227,19 @@
             "longitude": 11.25425
           },
           "arrive": "≈10:40",
+          "depart": "≈11:00",
+          "inboundMode": "Walk",
+          "before": [],
+          "after": []
+        },
+        {
+          "id": "apr19:plan:lunch",
+          "en": "Lunch near Piazza della Repubblica",
+          "zh": "共和广场附近午餐",
+          "kind": "restaurant",
+          "transfer": true,
+          "indoor": false,
+          "arrive": "≈11:10",
           "depart": "≈12:55",
           "inboundMode": "Walk",
           "before": [],
@@ -1326,16 +1365,11 @@
         },
         {
           "id": "apr20:plan:2",
-          "en": "La Dimora del Mercante · Lunch & rest",
-          "zh": "回酒店附近午餐、休息",
-          "kind": "hotel",
+          "en": "Lunch & rest near Piazza della Repubblica",
+          "zh": "共和广场附近午餐、休息",
+          "kind": "restaurant",
           "transfer": true,
           "indoor": false,
-          "stayID": "florence-2027-04-19",
-          "coordinate": {
-            "latitude": 43.77136,
-            "longitude": 11.25425
-          },
           "arrive": "≈11:40",
           "depart": "≈13:05",
           "inboundMode": "Walk",
@@ -1809,7 +1843,7 @@
         {
           "id": "apr23:plan:0",
           "en": "Michelangelo Suite Roma Termini",
-          "zh": "Michelangelo Suite Roma Termini",
+          "zh": "米开朗基罗套房罗马特米尼",
           "kind": "hotel",
           "transfer": true,
           "indoor": false,
@@ -1884,17 +1918,17 @@
             "latitude": 38.7742,
             "longitude": -9.1342
           },
-          "arrive": "TBD",
-          "depart": "TBD",
+          "arrive": "15:10",
+          "depart": "17:15",
           "inboundMode": "TP833 · Flight",
-          "duration": "≈3h 10m",
+          "duration": "3h 10m",
           "before": [],
           "after": []
         },
         {
           "id": "apr23:plan:4",
           "en": "Arrive at Washington Dulles (IAD)",
-          "zh": "约20:35抵达华盛顿",
+          "zh": "20:35抵达华盛顿",
           "labelEn": "Washington Dulles (IAD)",
           "labelZh": "华盛顿杜勒斯机场",
           "kind": "airport",
@@ -1907,7 +1941,7 @@
           "arrive": "20:35",
           "depart": null,
           "inboundMode": "TP233 · Flight",
-          "duration": "≈8h 20m",
+          "duration": "8h 20m",
           "before": [],
           "after": []
         }
