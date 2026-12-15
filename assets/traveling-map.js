@@ -353,7 +353,7 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
     ? {label:"Sight", color:visit.color, ink:"#fff"}
     : placeTypes.get(placeType);
   const number = hub ? undefined : shared ? pinVisits.map(v => v.number).join(", ") : visit.number;
-  const size = type ? 40 : 27;
+  const size = type ? 34 : 27;
   const color = type?.color || visit.color;
   contents.style.setProperty("--pin-color",color);
   const circle = document.createElement("span");

@@ -248,6 +248,7 @@
   .pin-number { font-family:system-ui,sans-serif; font-weight:750; fill:white; text-anchor:middle; }
   .site-marker { color:#192634; font:600 12px/1.22 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   .site-marker .pin { display:grid; place-items:center; position:absolute; inset:0; border-radius:50%; color:var(--pin-color); }
+  .site-marker .pin[data-place-type]::before { content:""; position:absolute; inset:-3px; }
   .site-marker .pin:not([data-place-type]) { background:var(--pin-color); color:white; border:2px solid white; font-weight:800; font-size:13px; box-shadow:0 1px 5px #13253e65; }
   .site-marker .site-label { position:absolute; display:grid; grid-template-columns:max-content; justify-items:center; width:max-content; white-space:nowrap; padding:3px 6px; row-gap:1px; background:rgba(255,255,255,.72); border-radius:6px; border:1px solid #26324724; box-shadow:0 1px 4px #13253e30; }
   .site-label [lang] { font-size:11.5px; color:#3e4b5b; font-weight:500; }
@@ -341,7 +342,8 @@
     <path transform="translate(32 4) scale(1 0.98246) translate(-32 -4)" d="M32 4C37 4 40 10 41 17L59 28Q62 30 62 33V39Q62 41 60 40L43 36L38 49L46 56V61L32 58L18 61V56L26 49L21 36L4 40Q2 41 2 39V33Q2 30 5 28L23 17C24 10 27 4 32 4Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
   </symbol>
   <symbol id="map-icon-rail" viewBox="0 0 64 64" data-center="25">
-    <path d="M11 16Q11 4 32 4Q53 4 53 16V36Q53 44 46 45L55 58Q56 60 54 60H49Q47 60 46 58L44 55H20L18 58Q17 60 15 60H10Q8 60 9 58L18 45Q11 44 11 36Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/><path fill="white" d="M25 45L22 50H42L39 45Z"/>
+    <path d="M7 16Q7 4 32 4Q57 4 57 16V36Q57 44 49 45L60 58Q61 60 59 60H53Q51 60 49 58L47 55H17L15 58Q13 60 11 60H5Q3 60 4 58L15 45Q7 44 7 36Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
+    <path fill="white" d="M23 45L20 50H44L41 45Z"/>
   </symbol>
   <symbol id="map-icon-restaurant" viewBox="0 0 64 64" data-center="34.8571">
     <path transform="translate(32 4) scale(0.98 1.14286) translate(-32 -7)" d="M7 46Q7 21 28 17V15A5 5 0 1 1 36 15V17Q57 21 57 46ZM3 50H61Q60 56 54 56H10Q4 56 3 50Z" fill="currentColor" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill"/>
@@ -1346,7 +1348,7 @@ function syncActiveDay() {
 renderDays();
 document.getElementById("lodgingNotesButton").addEventListener("click",()=>{const value=window.prompt("Add lodging details or a hotel search note / 添加住宿信息或酒店搜索备注",saved.lodgingNote||"");if(value!==null){saved.lodgingNote=value;saveState();showToast("Lodging note saved. · 住宿备注已保存。")}});
 </script>
-<script src="assets/traveling-map.js?v=20261215-map-silhouettes" defer></script>
+<script src="assets/traveling-map.js?v=20261215-compact-markers" defer></script>
 <script src="assets/traveling-snapshot.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-import.js?v=20261214-twoway" defer></script>
 <script src="assets/traveling-notes.js?v=20261214-private" defer></script>
