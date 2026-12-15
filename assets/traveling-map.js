@@ -350,13 +350,19 @@ function addPin(visit, kind = "sight") {
   const placeType = visit.stop?.placeType;
   const type = placeTypes.get(placeType);
   const number = hub ? undefined : visit.number;
-  // Reserve space for the pictogram and digits together when placing bilingual labels.
-  const size = type ? (number ? 40 : 24) : 27;
+  const numberedIcon = type && number !== undefined;
+  const size = type ? (numberedIcon ? 31 : 24) : 27;
   const color = type?.color || visit.color;
   contents.style.setProperty("--pin-color",color);
   const circle = document.createElement("span");
   circle.className = "pin";
-  if (number !== undefined) circle.append(String(number));
+  if (numberedIcon) {
+    circle.classList.add("numbered-icon");
+    const badge = document.createElement("span");
+    badge.className = "pin-number";
+    badge.textContent = number;
+    circle.append(badge);
+  } else if (number !== undefined) circle.append(String(number));
   addPlaceIcon(circle, placeType);
   circle.removeAttribute("title");
   const label = nameBlock(visit);
@@ -406,7 +412,8 @@ function addPin(visit, kind = "sight") {
     },{offset:[0,-12],autoPanPadding:[25,35]});
   }
   if (visit.day) marker.on("click", () => revealStop(visit, marker));
-  visiblePins.push({marker,visit,kind,size,circle,label,color,number});
+  // Include the upper-left badge in collision checks without moving the map anchor.
+  visiblePins.push({marker,visit,kind,size,circle,label,color,number,overhang:numberedIcon ? 10 : 0});
 }
 
 // Work in map-container pixels. Reserve every visible icon, including unnamed
@@ -432,9 +439,10 @@ function axisSlots(ideal, length, low, high, obstacles, start, end) {
   return [...positions].sort((a,b) => Math.abs(a-ideal) - Math.abs(b-ideal));
 }
 function placeMarker(pin, obstacles, width, height, withLabel) {
-  const w = pin.size, h = pin.iconHeight, lw = pin.labelWidth, lh = pin.labelHeight;
+  const w = pin.size+pin.overhang, h = pin.iconHeight+pin.overhang, lw = pin.labelWidth, lh = pin.labelHeight;
   // Move a numbered pin and its name together so the number always reads first.
-  const offsets = withLabel ? [[w+markerGap,(h-lh)/2]] : [[0,0]];
+  const gap = pin.overhang && width >= 360 ? 8 : markerGap;
+  const offsets = withLabel ? [[w+gap,(h+pin.overhang-lh)/2]] : [[0,0]];
   if (withLabel && pin.number === undefined) {
     offsets.push([-lw-markerGap,(h-lh)/2],[(w-lw)/2,h+markerGap],[(w-lw)/2,-lh-markerGap]);
   }
@@ -443,7 +451,7 @@ function placeMarker(pin, obstacles, width, height, withLabel) {
     const left = Math.min(0,lx), top = Math.min(0,ly);
     const bw = Math.max(w,lx+(withLabel ? lw : 0))-left;
     const bh = Math.max(h,ly+(withLabel ? lh : 0))-top;
-    const idealX = pin.x-w/2+left, idealY = pin.y-h/2+top;
+    const idealX = pin.anchorBox.left+left, idealY = pin.anchorBox.top+top;
     const xs = axisSlots(idealX,bw,markerGap,width-markerGap,obstacles,"left","right");
     const ys = axisSlots(idealY,bh,markerGap,height-markerGap,obstacles,"top","bottom");
     for (const y of ys) {
@@ -503,12 +511,13 @@ function layoutPins() {
     pin.label.hidden = false;
     return {...pin,x,y,onScreen};
   }).filter(p => p.onScreen);
-  mapPanel.classList.toggle("dense", items.length>10);
+  mapPanel.classList.toggle("dense", items.length>10 || width<360);
   for (const p of items) {
     p.labelWidth = Math.ceil(p.label.getBoundingClientRect().width);
     p.labelHeight = Math.ceil(p.label.getBoundingClientRect().height);
     p.iconHeight = p.circle.offsetHeight;
-    p.anchorBox = boxAt(p.x-p.size/2,p.y-p.iconHeight/2,p.size,p.iconHeight);
+    p.anchorBox = boxAt(p.x-p.size/2-p.overhang,p.y-p.iconHeight/2-p.overhang,
+      p.size+p.overhang,p.iconHeight+p.overhang);
   }
   const priority = p => p.kind === "hub" ? 2 : Number(p.visit.region === "transit");
   items.sort((a,b) => priority(a)-priority(b) || a.y-b.y);
@@ -528,8 +537,8 @@ function layoutPins() {
       L.circleMarker(p.visit.point,{radius:3,weight:1,color:"white",fillColor:p.color,fillOpacity:1,interactive:false}).addTo(leaders);
     }
     p.circle.style.transform = "translate("+dx+"px,"+dy+"px)";
-    p.label.style.left = (dx+lx)+"px";
-    p.label.style.top = (dy+(p.size-p.iconHeight)/2+ly)+"px";
+    p.label.style.left = (dx+lx-p.overhang)+"px";
+    p.label.style.top = (dy+(p.size-p.iconHeight)/2+ly-p.overhang)+"px";
   }
 }
 function queueLabels() {
