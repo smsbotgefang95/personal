@@ -348,8 +348,10 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
   const shared = pinVisits.length > 1;
   const hub = kind === "hub";
   const contents = document.createElement("span");
-  const placeType = visit.stop?.placeType;
-  const type = placeTypes.get(placeType);
+  const placeType = visit.stop?.placeType || (kind === "sight" ? "sight" : undefined);
+  const type = placeType === "sight"
+    ? {label:"Sight", color:visit.color, ink:"#fff"}
+    : placeTypes.get(placeType);
   const number = hub ? undefined : shared ? pinVisits.map(v => v.number).join(", ") : visit.number;
   const numberedIcon = type && number !== undefined;
   const size = type ? (numberedIcon ? 31 : 24) : 27;
@@ -364,7 +366,7 @@ function addPin(visit, kind = "sight", pinVisits = [visit]) {
     badge.textContent = number;
     circle.append(badge);
   } else if (number !== undefined) circle.append(String(number));
-  addPlaceIcon(circle, placeType);
+  addPlaceIcon(circle, placeType, type);
   circle.removeAttribute("title");
   const label = nameBlock(visit);
   contents.append(circle, label);
@@ -679,6 +681,8 @@ function initMap() {
     const zoomIn = controls.querySelector("#mapZoomIn");
     const zoomOut = controls.querySelector("#mapZoomOut");
     L.DomEvent.disableClickPropagation(controls);
+    // Keep rapid taps on controls out of Leaflet's touch double-click handler.
+    controls.addEventListener("click", event => event.stopPropagation());
     L.DomEvent.disableScrollPropagation(controls);
     zoomIn.addEventListener("click", () => map.zoomIn());
     zoomOut.addEventListener("click", () => map.zoomOut());
@@ -698,6 +702,7 @@ function initMap() {
     expandButton.setAttribute("aria-controls",mapDialog.id);
     L.DomEvent.disableClickPropagation(expandButton);
     expandButton.addEventListener("click", event => {
+      event.stopPropagation();
       if (mapDialog.open) mapDialog.close();
       else openFullMap(event);
     });
