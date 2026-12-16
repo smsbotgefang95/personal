@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import threading
 import time
 import uuid
@@ -22,6 +23,16 @@ MAX_BODY = 24 * 1024
 MAX_REPORTS = 60
 CASE_FILE = Path(__file__).resolve().parents[1] / "assets" / "logic-open-cases.js"
 PARTS = ("conclusion", "premises", "assumptions", "flaw", "rewrite")
+_PART_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "rating": {"type": "integer", "enum": [0, 1, 2]},
+        "comment": {"type": "string"},
+        "reference": {"type": "string"},
+    },
+    "required": ["rating", "comment", "reference"],
+    "additionalProperties": False,
+}
 
 # The Personal service uses a single ThreadingHTTPServer process. Keep remote
 # calls outside the file lock, so a slow review never blocks another device.
@@ -124,6 +135,23 @@ def available():
     return bool(os.environ.get("OPENAI_API_KEY", "").strip())
 
 
+class ProviderError(Exception):
+    """Only retain a status and an allowlisted code. Never log the response."""
+
+    def __init__(self, status, raw):
+        self.status = status
+        self.code = "other"
+        try:
+            code = json.loads(raw)["error"]["code"]
+            if code in ("insufficient_quota", "rate_limit_exceeded", "invalid_api_key",
+                        "model_not_found", "unsupported_parameter", "unsupported_value",
+                        "invalid_json_schema", "billing_hard_limit_reached", "account_deactivated"):
+                self.code = code
+        except (ValueError, TypeError, KeyError, RecursionError):
+            pass
+        super().__init__(self.code)
+
+
 def evaluate(case, answers):
     """Send only this exercise and its answers, without IDs, credentials or history."""
     exercise = {
@@ -136,7 +164,11 @@ def evaluate(case, answers):
             {"role": "system", "content": _PROMPT},
             {"role": "user", "content": json.dumps(exercise, ensure_ascii=False)},
         ],
-        "response_format": {"type": "json_object"},
+        "response_format": {"type": "json_schema", "json_schema": {
+            "name": "reasoning_feedback", "strict": True,
+            "schema": {"type": "object", "properties": dict.fromkeys(PARTS, _PART_SCHEMA),
+                       "required": list(PARTS), "additionalProperties": False},
+        }},
         "store": False,
         "max_completion_tokens": 2000,
     }
@@ -148,8 +180,9 @@ def evaluate(case, answers):
             "Content-Type": "application/json",
         })
         response = connection.getresponse()
-        _require(response.status == 200)
         raw = response.read(128 * 1024 + 1)
+        if response.status != 200:
+            raise ProviderError(response.status, raw)
         _require(len(raw) <= 128 * 1024)
     finally:
         connection.close()
@@ -184,8 +217,18 @@ def _review(path, submission, sample, atomic_write):
     try:
         try:
             feedback = evaluate(load_cases()[submission["caseId"]], submission["answers"])
-        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError,
-                AttributeError, IndexError, RecursionError):
+        except ProviderError as exc:
+            print("logic-open provider", exc.status, exc.code, file=sys.stderr, flush=True)
+            if exc.status == 429 and exc.code == "rate_limit_exceeded":
+                return 429, {"error": "rate_limited"}
+            if exc.code in ("insufficient_quota", "billing_hard_limit_reached"):
+                return 503, {"error": "ai_quota"}
+            return 502, {"error": "ai_failed"}
+        except (OSError, http.client.HTTPException):
+            print("logic-open provider transport", file=sys.stderr, flush=True)
+            return 502, {"error": "ai_failed"}
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
+            print("logic-open provider invalid_review", file=sys.stderr, flush=True)
             # No upstream body, network exception or user text in error messages.
             return 502, {"error": "ai_failed"}
         report = {**submission, "at": time.time_ns() // 1_000_000, "feedback": feedback}

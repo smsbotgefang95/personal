@@ -133,6 +133,9 @@ class Review(unittest.TestCase):
         self.assertEqual((method, url, headers["Authorization"]), ("POST", "/v1/chat/completions", "Bearer dummy-ai"))
         request = json.loads(raw)
         self.assertEqual(request["model"], "fake-model")
+        schema = request["response_format"]["json_schema"]
+        self.assertTrue(schema["strict"])
+        self.assertEqual(schema["schema"]["required"], list(api.PARTS))
         self.assertIs(request["store"], False)
         self.assertNotIn(data["id"].encode(), raw)
         self.assertNotIn(AUTH.encode(), raw)
@@ -158,6 +161,17 @@ class Review(unittest.TestCase):
         self.assertNotEqual(report["answers"][2], CASE["reference"][2])
         self.assertEqual(self.history.read_bytes(), before)
         self.assertNotIn("先看房", json.loads(self.mock.request.call_args.args[2])["messages"][1]["content"])
+
+    def test_provider_status_does_not_leak_response_body(self):
+        self.response.status = 429
+        for code, status in [("insufficient_quota", 503), ("rate_limit_exceeded", 429), ("not safe", 502)]:
+            self.response.read.return_value = json.dumps({"error": {"message": "private", "code": code}}).encode()
+            with patch("builtins.print") as log:
+                result, data = self.request({"sample": True})
+            self.assertEqual(result, status)
+            self.assertNotIn("private", repr((data, log.call_args)))
+            self.assertNotIn("not safe", repr((data, log.call_args)))
+        self.assertFalse(self.history.exists())
 
     def test_not_configured_and_malformed_reviews_are_never_saved(self):
         with patch.dict(os.environ, OPENAI_API_KEY=""):
