@@ -13,8 +13,9 @@ MAX_BODY = 512 * 1024
 LESSONS = {str(n) for n in range(1, 29)}
 CHOICES = {f"{n}.{i}": 3 for n in LESSONS for i in range(3)}
 CHOICES.update({f"c{i}": 2 for i in range(16)})
-NEW_CHECKS = {f"c{i}" for i in range(16, 42)}
-CHOICES.update(dict.fromkeys(NEW_CHECKS, 2))
+DRILL_CHECKS = {f"c{i}" for i in range(16, 42)}
+MIXED_CHECKS = {f"c{i}" for i in range(42, 76)}
+CHOICES.update(dict.fromkeys(DRILL_CHECKS | MIXED_CHECKS, 2))
 TITLES = set("""
     今日五题 随机练习 推理判断 找漏洞 学追问 改说法 判断推理 错题复习 再试一次
     否定前件 肯定后件 中项不周延 偷换概念 窃取论题 虚假假设 稻草人谬误 误用传统
@@ -179,15 +180,21 @@ def handle(handler, path, secret, lock, atomic_write):
         return error(401, "authorization_required")
     supports_drills = headers.get_all("X-Logic-Drills", []) == ["1"]
     supports_mistakes = supports_drills and headers.get_all("X-Logic-Mistakes", []) == ["1"]
+    supports_checks = supports_mistakes and headers.get_all("X-Logic-Checks", []) == ["2"]
+
+    def uses_mixed_checks(run):
+        return any(item["key"] in MIXED_CHECKS for item in run["items"])
 
     def supports_run(slot, run):
-        # Older apps round-trip unknown progress rows, but try to look up every
-        # question in a resumed run. Never return a partial or renumbered run.
+        # A resumed run looks up every question. Never return a partial or
+        # renumbered run, even for a slot the client already knows.
+        if not supports_checks and uses_mixed_checks(run):
+            return False
         if slot in MISTAKE_TITLES:
             return supports_mistakes
         if supports_drills:
             return True
-        return slot not in DRILL_TITLES and all(item["key"] not in NEW_CHECKS for item in run["items"])
+        return slot not in DRILL_TITLES and all(item["key"] not in DRILL_CHECKS for item in run["items"])
 
     incoming = None
     if handler.command == "POST":
@@ -206,6 +213,9 @@ def handle(handler, path, secret, lock, atomic_write):
             if incoming["baseRevision"] is not None:
                 _identifier(incoming["baseRevision"])
             _validate(incoming["data"])
+            if not supports_checks:
+                _check(MIXED_CHECKS.isdisjoint(incoming["data"]["progress"]))
+                _check(not any(uses_mixed_checks(run) for run in incoming["data"]["runs"].values()))
         except (ValueError, RecursionError, OSError):
             return error(400, "invalid_payload")
 
@@ -219,7 +229,10 @@ def handle(handler, path, secret, lock, atomic_write):
                 data = incoming["data"]
                 if "learned" in current["data"]:
                     data["learned"] = {**current["data"]["learned"], **data.get("learned", {})}
-                if not supports_mistakes:
+                if not supports_checks:
+                    for key, row in current["data"]["progress"].items():
+                        if key in MIXED_CHECKS:
+                            data["progress"][key] = row
                     for slot, run in current["data"]["runs"].items():
                         if not supports_run(slot, run):
                             data["runs"].setdefault(slot, run)
@@ -232,8 +245,9 @@ def handle(handler, path, secret, lock, atomic_write):
     except (OSError, ValueError, RecursionError):
         return error(503, "sync_unavailable")
     # GET, successful POST, and revision conflicts use the same projection.
-    if not supports_mistakes and current["data"]:
+    if not supports_checks and current["data"]:
         data = current["data"]
         visible = {k: v for k, v in data["runs"].items() if supports_run(k, v)}
-        current = {**current, "data": {**data, "runs": visible}}
+        progress = {k: v for k, v in data["progress"].items() if k not in MIXED_CHECKS}
+        current = {**current, "data": {**data, "runs": visible, "progress": progress}}
     return handler.send_json(status, current, cors=False)

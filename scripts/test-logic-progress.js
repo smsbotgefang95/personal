@@ -29,7 +29,7 @@ function attempt(state,key,...results) {
 test('the empty report includes every rule with its question count and no fabricated accuracy',()=>{
   const groups=progress(C.empty());
   assert.deepEqual(Array.from(groups,g=>g.index),[0,1,2]);
-  assert.deepEqual(Array.from(groups,g=>g.size),[23,25,78]);
+  assert.deepEqual(Array.from(groups,g=>g.size),[25,33,102]);
   assert.deepEqual(Array.from(groups,g=>g.entries.length),[4,4,9]);
   const entries=groups.flatMap(g=>g.entries);
   assert.deepEqual(Array.from(entries,e=>e.rule.key),Array.from(rules,r=>r.key));
@@ -169,7 +169,7 @@ test('the progress screen links all 17 rules to their explanations and drills, w
   assert.ok(refreshed.includes('href="#review/contradiction"'));
   const quiz=view.click('drill/identity');
   const {items}=state.runs['drill-identity'];
-  assert.equal(items.length,5);
+  assert.equal(items.length,7);
   assert.ok(items.every(i=>C.bank.get(i.key).rule==='identity'));
   assert.ok(quiz.includes(C.bank.get(items[0].key).text));
 });

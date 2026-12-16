@@ -110,12 +110,12 @@
   }
   // Group by the rule used to justify each answer. It can differ from the
   // diagnosis of the associated fallacy, especially in valid arguments.
-  function drillSets(catalog) {
+  function drillSets(catalog, source=questions) {
     const sets = new Map();
     for (const {title,index,entries} of catalog) {
       const all = [];
       for (const {rule,number} of entries) {
-        const pool = questions.filter(q=>q.rule===rule.key);
+        const pool = source.filter(q=>q.rule===rule.key);
         sets.set('drill-'+rule.key, {key:rule.key, name:rule.name, pool, number, section:index});
         all.push(...pool);
       }

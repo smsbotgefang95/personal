@@ -75,7 +75,7 @@ function openApp(storage) {
   return {html,saved,run,visit,click,review,answer};
 }
 
-test('all 126 mistakes appear once in rule order, using the question diagnosis even for comparison lessons',()=>{
+test('all 160 mistakes appear once in rule order, using the question diagnosis even for comparison lessons',()=>{
   const view=openApp(journal(keys(C.questions)));
   const displayed=ids(view.html());
   assert.deepEqual(displayed.slice().sort(),keys(C.questions));

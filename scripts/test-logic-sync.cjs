@@ -40,10 +40,12 @@ function device(base, migrate = false, clockOffset = 0) {
     item.note = state.progress.c0.note = note;
     storage.setItem('personal.logic.v1', JSON.stringify(state));
   }
-  const network = { loseReply: false, offline: false, leaked: false };
+  const network = { loseReply: false, offline: false, leaked: false, checkVersions: new Set() };
   async function fetcher(url, opts = {}) {
     if (network.offline) throw new TypeError('offline');
-    const request = JSON.stringify([url, opts.body, [...new Headers(opts.headers)]]);
+    const headers = new Headers(opts.headers);
+    network.checkVersions.add(opts.method + ' ' + headers.get('X-Logic-Checks'));
+    const request = JSON.stringify([url, opts.body, [...headers]]);
     network.leaked ||= request.includes(note) || request.includes(secret);
     const response = await fetch(base + url, { ...opts, redirect: 'error' });
     if (network.loseReply && opts.method === 'POST' && response.ok) {
@@ -235,7 +237,7 @@ test('custom mixed practice resumes across devices and supports a full-bank sess
   const slot = 'practice';
   assert.ok(await a.connect(secret));
 
-  // Mix a binary-only rule, a rule with both formats and a scenario-only rule.
+  // Mix one rule from each category, including a binary-only rule.
   const rules = new Set(['contradiction','conditional','value']);
   const pool = C.mixedPool(a.state,rules,7,sets);
   assert.equal(pool.length,7);
@@ -266,8 +268,8 @@ test('custom mixed practice resumes across devices and supports a full-bank sess
   assert.equal(C.stats(a.state).correct,6);
   assert.deepEqual(Array.from(C.wrong(a.state),q=>q.key),[pool[0].key]);
 
-  const all = C.mixedPool(a.state,first.catalog.rules.map(r=>r.key),126,sets);
-  assert.equal(all.length,126);
+  const all = C.mixedPool(a.state,first.catalog.rules.map(r=>r.key),C.questions.length,sets);
+  assert.equal(all.length,C.questions.length);
   assert.deepEqual(new Set(all.map(q=>q.key)),new Set(C.bank.keys()));
   const full = a.state.runs[slot] = C.makeRun('随机练习',all);
   a.save({kind:'run',slot});
@@ -275,6 +277,61 @@ test('custom mixed practice resumes across devices and supports a full-bank sess
   assert.ok(await b.flush());
   assert.deepEqual(structuredClone(b.state.runs[slot]),structuredClone(full));
   assert.equal(second.C.stats(b.state).total,7);
+});
+
+test('custom 推理判断 resumes across devices and syncs new judgments and mistakes both ways', async t => {
+  const {base, clients} = await startApi(t);
+  const first = device(base), second = device(base);
+  const a = first.open(), b = second.open();
+  clients.push(a,b);
+  const {C, guide:{catalog}} = first;
+  const sets = C.drillSets(catalog, C.questions.filter(q => q.type === 3));
+  const rules = new Set(['identity','alternatives','value']);
+  const slot = 'practice';
+  assert.ok(await a.connect(secret));
+  const pool = C.mixedPool(a.state,rules,11,sets);
+  assert.equal(pool.length,11);
+  assert.equal(new Set(pool.map(q => q.key)).size,11);
+  assert.deepEqual(new Set(pool.map(q => q.rule)),rules);
+  const run = a.state.runs[slot] = C.makeRun('推理判断',pool);
+  a.save({kind:'run',slot});
+  for (const item of run.items) assert.deepEqual([...item.order],[0,1]);
+
+  // Value judgments are all new. Miss one in the first round, then resume on B.
+  const missed = pool.find(q => q.rule === 'value');
+  assert.ok(Number(missed.key.slice(1)) >= 42);
+  for (; run.index < rules.size; run.index++) {
+    const q = pool[run.index];
+    assert.ok(C.record(a.state,run.items[run.index],q === missed ? 1-q.answer : q.answer));
+    a.save({kind:'answer',slot});
+  }
+  a.save({kind:'run',slot});
+  const expected = structuredClone(run);
+  assert.ok(await a.flush());
+  assert.ok(await b.connect(a.pairingCode()));
+  const resumed = b.state.runs[slot];
+  assert.deepEqual(structuredClone(resumed),expected);
+  assert.deepEqual(Array.from(second.C.wrong(b.state),q => q.key),[missed.key]);
+
+  const secondMiss = pool.slice(resumed.index).find(q => q.rule === 'value');
+  assert.ok(secondMiss);
+  for (; resumed.index < resumed.items.length; resumed.index++) {
+    const item = resumed.items[resumed.index];
+    const q = second.C.bank.get(item.key);
+    assert.ok(second.C.record(b.state,item,q.key === secondMiss.key ? 1-q.answer : q.answer));
+    b.save({kind:'answer',slot});
+  }
+  b.save({kind:'run',slot});
+  const completed = structuredClone(resumed);
+  assert.ok(await b.flush());
+  assert.ok(await a.flush());
+  for (const client of [a,b]) {
+    assert.deepEqual(structuredClone(client.state.runs[slot]),completed);
+    assert.equal(C.stats(client.state).total,11);
+    assert.equal(C.stats(client.state).correct,9);
+    assert.deepEqual(new Set(C.wrong(client.state).map(q => q.key)),new Set([missed.key,secondMiss.key]));
+  }
+  for (const d of [first,second]) assert.deepEqual(d.network.checkVersions,new Set(['GET 2','POST 2']));
 });
 
 test('17 rule and three category sessions sync independently, including new mistakes and offline retries', async t => {

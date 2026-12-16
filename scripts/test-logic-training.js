@@ -18,6 +18,8 @@ const { logicCore: core, logicChecks: checks } = context.window;
 const { bank, lessons, questions, normal, dateKey } = core;
 const {catalog} = context.window.logicGuide({lessons});
 const sets = core.drillSets(catalog);
+const judgments = questions.filter(q => q.type === 3);
+const judgmentSets = core.drillSets(catalog, judgments);
 const chapter = [
   '否定前件', '肯定后件', '中项不周延', '偷换概念', '窃取论题', '虚假假设', '稻草人谬误',
   '误用传统', '以暴易暴', '民主谬误', '对人不对事', '压制理性', '滥用专家意见', '质的量化',
@@ -69,8 +71,8 @@ test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced 
     }
   }
   assert.equal(normal.length, 84);
-  assert.equal(checks.length, 42);
-  assert.equal(checks.filter(q => q.valid).length, 21);
+  assert.equal(checks.length, 76);
+  assert.equal(checks.filter(q => q.valid).length, 38);
   for (const [i, check] of checks.entries()) {
     const q = bank.get('c' + i);
     assert.equal(q.type, 3);
@@ -80,7 +82,7 @@ test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced 
     assert.equal(q.choices.length, 2);
     assert.equal(q.choices[q.answer], check.valid ? '推理成立' : '推理有漏洞');
   }
-  assert.equal(questions.length, 126);
+  assert.equal(questions.length, 160);
   assert.equal(bank.size, questions.length);
   const seen = new Set();
   for (const q of questions) {
@@ -91,6 +93,22 @@ test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced 
     seen.add(q.text.trim());
     q.choices.forEach(choice => requireText(choice, q.key));
     assert.equal(new Set(q.choices.map(s => s.trim())).size, q.choices.length, q.key);
+  }
+});
+
+test('All 17 rules have at least two valid and two flawed judgments, grouped by the rule in the explanation', () => {
+  const {rules} = context.window.logicRules;
+  assert.equal(rules.length, 17);
+  const sizes = groups => [0, 1, 2].map(i => groups.get('drill-' + i).pool.length);
+  assert.deepEqual(sizes(sets), [25, 33, 102]);
+  assert.deepEqual(sizes(judgmentSets), [22, 18, 36]);
+  for (const {key, section} of rules) {
+    const {pool} = judgmentSets.get('drill-' + key);
+    assert.deepEqual(new Set(pool), new Set(judgments.filter(q => q.rule === key)), key);
+    assert.ok(pool.every(q => judgmentSets.get('drill-' + section).pool.includes(q)), key);
+    for (const valid of [true, false]) {
+      assert.ok(pool.filter(q => q.valid === valid).length >= 2, key + ' valid=' + valid);
+    }
   }
 });
 
@@ -115,8 +133,9 @@ test('All answer orders survive saving, score once and reject invalid choices', 
     assert.equal(core.record(state, item, 1 - q.answer, date(0)), false);
     assert.equal(item.selected, q.answer);
   }
-  assert.deepEqual({ ...core.stats(state) }, { total: 126, correct: 126, seen: 126, solved: 126, rate: '100%' });
-  assert.equal(state.days['2026-12-31'], 126);
+  const n = questions.length;
+  assert.deepEqual({ ...core.stats(state) }, { total: n, correct: n, seen: n, solved: n, rate: '100%' });
+  assert.equal(state.days['2026-12-31'], n);
   assert.equal(core.wrong(state).length, 0);
 });
 
@@ -208,7 +227,7 @@ test('Accuracy includes corrected attempts, and coverage breaks ties independent
   answer(state,bank.get('1.0'),0,0);
   const set=daily(state,0);
   assert.equal(set[0].rule,'conditional');
-  assert.equal(set[2].rule,'relevance'); // 1 of 24 seen vs. 1 of 5.
+  assert.equal(set[2].rule,'relevance'); // One question seen in each rule. Relevance has the larger pool.
   assert.ok(set.every(q=>!state.progress[q.key]));
 });
 
@@ -259,7 +278,7 @@ test('A partial question bank cannot hang the scheduler', () => {
   assert.equal(new Set(set.map(q => q.lessonId)).size, 2);
 });
 
-test('60 daily sessions rotate all 17 rules and 126 questions without premature reviews', () => {
+test('60 daily sessions rotate all 17 rules and the full bank without premature reviews', () => {
   const state = core.empty();
   const practiced = new Set();
   for (let i = 0; i < 60; i++) {
@@ -276,7 +295,7 @@ test('60 daily sessions rotate all 17 rules and 126 questions without premature 
     if(i===3) assert.equal(practiced.size,17);
   }
   assert.equal(core.stats(state).total, 300);
-  assert.equal(core.stats(state).seen, 126);
+  assert.equal(core.stats(state).seen, questions.length);
   assert.equal(core.streak(state, date(59)), 60);
 });
 
@@ -284,9 +303,10 @@ test('Mixed practice rejects empty, invalid and oversized requests and counts ea
   const draw=(keys,n)=>core.mixedPool(core.empty(),keys,n,sets);
   for(const keys of [[],['unknown'],['0']]) assert.equal(draw(keys,1).length,0);
   const keys=['identity','identity'];
-  for(const n of [0,-1,1.5,NaN,Infinity,6]) assert.equal(draw(keys,n).length,0);
+  const identity=questions.filter(q=>q.rule==='identity');
+  for(const n of [0,-1,1.5,NaN,Infinity,identity.length+1]) assert.equal(draw(keys,n).length,0);
   assert.equal(draw(keys,1).length,1);
-  assert.deepEqual(new Set(draw(keys,5)),new Set(questions.filter(q=>q.rule==='identity')));
+  assert.deepEqual(new Set(draw(keys,identity.length)),new Set(identity));
 });
 
 test('Short mixed sets span the selected categories whenever the count permits',()=>{
@@ -300,19 +320,36 @@ test('Short mixed sets span the selected categories whenever the count permits',
   }
 });
 
-test('Full mixed practice rotates every available rule per round until all 126 questions are used',()=>{
-  const keys=new Set(context.window.logicRules.rules.map(r=>r.key));
-  const pool=core.mixedPool(core.empty(),keys,126,sets);
-  assert.equal(pool.length,126);
-  assert.deepEqual(new Set(pool),new Set(questions));
-  let offset=0;
-  for(let round=0;offset<pool.length;round++){
-    const active=Array.from(keys).filter(key=>sets.get('drill-'+key).pool.length>round);
-    assert.ok(active.length);
-    assert.deepEqual(new Set(pool.slice(offset,offset+active.length).map(q=>q.rule)),new Set(active));
-    offset+=active.length;
+test('Custom judgments draw only from the selected rules, with no scenarios or repeated items',()=>{
+  const keys=['identity','alternatives','support','value'];
+  const available=judgments.filter(q=>keys.includes(q.rule));
+  const draw=n=>core.mixedPool(core.empty(),keys,n,judgmentSets);
+  for(let n=1;n<=available.length;n++) {
+    const pool=draw(n);
+    assert.equal(pool.length,n);
+    assert.equal(new Set(pool).size,n);
+    assert.ok(pool.every(q=>available.includes(q)));
+    assert.equal(new Set(pool.map(q=>q.rule)).size,Math.min(n,keys.length));
+    assert.equal(new Set(pool.map(q=>judgmentSets.get('drill-'+q.rule).section)).size,Math.min(n,3));
   }
+  for(const n of [0,-1,1.5,NaN,Infinity,available.length+1]) assert.equal(draw(n).length,0);
 });
+
+for(const [mode,source,groups] of [['随机练习',questions,sets],['推理判断',judgments,judgmentSets]]) {
+  test(mode+' rotates every available rule per round until all questions are used',()=>{
+    const keys=new Set(context.window.logicRules.rules.map(r=>r.key));
+    const pool=core.mixedPool(core.empty(),keys,source.length,groups);
+    assert.equal(pool.length,source.length);
+    assert.deepEqual(new Set(pool),new Set(source));
+    let offset=0;
+    for(let round=0;offset<pool.length;round++){
+      const active=Array.from(keys).filter(key=>groups.get('drill-'+key).pool.length>round);
+      assert.ok(active.length);
+      assert.deepEqual(new Set(pool.slice(offset,offset+active.length).map(q=>q.rule)),new Set(active));
+      offset+=active.length;
+    }
+  });
+}
 
 test('Mixed practice favors less-practiced questions within each rule without changing history',()=>{
   const state=core.empty(), keys=['contradiction','conditional','value'];
