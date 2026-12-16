@@ -1,0 +1,136 @@
+import Foundation
+
+struct LabRow: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var name = ""
+    var value = ""
+    var unit = ""
+    var reference = ""
+    var flag = ""
+    var page = 0
+    var evidence = ""
+
+    var seriesID: String {
+        let key = LabParser.canonicalName(name).lowercased()
+        return "\(key.utf8.count):\(key):\(LabParser.unitKey(unit))"
+    }
+
+    var validationMessage: String? {
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Add a test name." }
+        if LabParser.numericValue(value)?.isFinite != true { return "Check the number. Keep any < or > sign." }
+        if unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Enter the printed unit or choose Unitless."
+        }
+        return nil
+    }
+
+    func cleaned() -> LabRow {
+        var row = self
+        for field in [\LabRow.name, \.value, \.unit, \.reference, \.flag] {
+            row[keyPath: field] = self[keyPath: field].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        row.name = LabParser.canonicalName(row.name)
+        return row
+    }
+}
+
+enum LabAttachment: String, Codable, Sendable { case pdf, image }
+
+struct LabReport: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var lab = ""
+    var collectionDay: DateComponents?
+    var rows: [LabRow] = []
+    var attachment: LabAttachment?
+    var fingerprint: String?
+
+    static var calendar: Calendar { Calendar(identifier: .gregorian) }
+
+    var date: Date? {
+        get {
+            guard let day = collectionDay, day.isValidDate(in: Self.calendar) else { return nil }
+            return Self.calendar.date(from: day)
+        }
+        set {
+            collectionDay = newValue.map { Self.calendar.dateComponents([.year, .month, .day], from: $0) }
+        }
+    }
+
+    var title: String { lab.isEmpty ? "Blood test" : lab }
+
+    func checked(against reports: [LabReport], now: Date = .now) throws -> LabReport {
+        guard let date, date <= now else { throw LabIssue("Confirm the collection date. It can’t be in the future.") }
+        guard !rows.isEmpty else { throw LabIssue("Include at least one result.") }
+        var copy = self
+        copy.lab = lab.trimmingCharacters(in: .whitespacesAndNewlines)
+        copy.rows = rows.map { $0.cleaned() }
+        var seen = Set<String>()
+        for row in copy.rows {
+            if let issue = row.validationMessage {
+                throw LabIssue((row.name.isEmpty ? "Untitled test" : row.name) + " — " + issue)
+            }
+            guard seen.insert(row.seriesID).inserted else {
+                throw LabIssue("There are two results for \(row.name) in the same unit. Check for a previous result or exclude one.")
+            }
+        }
+        let others = reports.filter { $0.id != id }
+        if let fingerprint, others.contains(where: { $0.fingerprint == fingerprint }) {
+            throw LabIssue("This file was already imported. Open it under Reports to make changes.")
+        }
+        for other in others where other.collectionDay == collectionDay {
+            if let row = other.rows.first(where: { seen.contains($0.seriesID) }) {
+                throw LabIssue("\(row.name) is already recorded for this date in \(other.title). Edit that report or exclude the duplicate.")
+            }
+        }
+        return copy
+    }
+}
+
+struct LabIssue: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+struct LabPoint: Identifiable {
+    let reportID: UUID
+    let date: Date
+    let lab: String
+    let row: LabRow
+    var id: UUID { row.id }
+
+    var exactValue: Double? {
+        guard row.value.rangeOfCharacter(from: CharacterSet(charactersIn: "<>≤≥≈~")) == nil else { return nil }
+        return LabParser.numericValue(row.value)
+    }
+}
+
+struct LabSeries: Identifiable {
+    let id: String
+    let name: String
+    let unit: String
+    let points: [LabPoint]
+
+    static func grouped(_ reports: [LabReport]) -> [LabSeries] {
+        var grouped = [String: [LabPoint]]()
+        for report in reports {
+            guard let date = report.date else { continue }
+            for row in report.rows {
+                grouped[row.seriesID, default: []].append(
+                    LabPoint(reportID: report.id, date: date, lab: report.title, row: row))
+            }
+        }
+        let priority = ["HbA1c", "Total cholesterol", "LDL cholesterol", "HDL cholesterol", "Triglycerides"]
+        func rank(_ name: String) -> Int { priority.firstIndex(where: { name.hasPrefix($0) }) ?? priority.count }
+        return grouped.compactMap { key, points -> LabSeries? in
+            let sorted = points.sorted { $0.date > $1.date }
+            guard let latest = sorted.first else { return nil }
+            return LabSeries(id: key, name: latest.row.name, unit: latest.row.unit, points: sorted)
+        }.sorted {
+            let a = rank($0.name), b = rank($1.name)
+            if a != b { return a < b }
+            if $0.name != $1.name { return $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            return $0.unit < $1.unit
+        }
+    }
+}

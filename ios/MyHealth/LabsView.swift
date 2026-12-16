@@ -1,0 +1,250 @@
+import SwiftUI
+
+private enum LabRoute: Hashable {
+    case series(String)
+    case report(UUID)
+}
+
+struct LabsView: View {
+    @Environment(HealthModel.self) private var model
+    @State private var reportsMode = false
+    @State private var query = ""
+    @State private var adding = false
+    @State private var path = [LabRoute]()
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Group {
+                if model.labReports.isEmpty { introduction }
+                else { library }
+            }
+            .navigationTitle("Labs")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { adding = true } label: {
+                        Label("Add report", systemImage: "plus")
+                    }.accessibilityIdentifier("addReport")
+                }
+            }
+            .sheet(isPresented: $adding) {
+                LabReview(existing: nil) { id in
+                    query = ""
+                    path = [.report(id)]
+                }
+            }
+            .navigationDestination(for: LabRoute.self) { route in
+                switch route {
+                case .series(let key):
+                    if let series = model.labSeries.first(where: { $0.id == key }) {
+                        LabTrend(series: series) { id in path.append(.report(id)) }
+                    } else {
+                        ContentUnavailableView("No results left", systemImage: "chart.xyaxis.line")
+                            .onAppear { path = [] }
+                    }
+                case .report(let id):
+                    LabReportView(id: id) { action in
+                        if let key = action { path.append(.series(key)) }
+                        else { path = [] }
+                    }
+                }
+            }
+        }
+    }
+
+    private var introduction: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Image(systemName: "chart.xyaxis.line").font(.largeTitle).foregroundStyle(Color.seaGlass)
+                    Text("Your blood work over time").font(.title2.bold())
+                    Text("Start with a lab report. Compare HbA1c, cholesterol and other test results as you add new dates.")
+                        .lineSpacing(3)
+                    Button { adding = true } label: {
+                        Label("Import report", systemImage: "doc.badge.plus")
+                            .font(.headline).padding(14).frame(maxWidth: .infinity)
+                            .foregroundStyle(Color(red: 0, green: 0.29, blue: 0.27))
+                            .background(Color.seaGlass, in: Capsule())
+                    }.accessibilityIdentifier("importReport")
+                }
+                .padding(22).foregroundStyle(.white).background(.tide, in: .rect(cornerRadius: 26))
+                feature("doc.viewfinder", "Choose a PDF or photo", "Read a digital report or scan, or type results by hand.")
+                feature("checklist", "Check the original", "Review the collection date, numbers and units before saving.")
+                feature("lock.shield", "Keep your results private", "My Health processes reports on this iPhone and keeps them out of Apple Health and cloud backups.")
+            }.padding(18)
+        }.background(Color(uiColor: .systemGroupedBackground))
+    }
+
+    private func feature(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
+                .frame(width: 42, height: 42).background(.tint.opacity(0.1), in: Circle())
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var library: some View {
+        let filtered = model.labSeries.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+        let reports = model.labReports.filter {
+            query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
+            $0.rows.contains { $0.name.localizedCaseInsensitiveContains(query) }
+        }
+        return List {
+            Picker("Lab history", selection: $reportsMode) {
+                Text("Results").tag(false)
+                Text("Reports").tag(true)
+            }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            if reportsMode {
+                Section("By collection date") {
+                    ForEach(reports) { report in
+                        NavigationLink(value: LabRoute.report(report.id)) {
+                            HStack(spacing: 14) {
+                                Image(systemName: report.attachment == nil ? "list.bullet.clipboard" : "doc.text.fill")
+                                    .font(.title3).foregroundStyle(.tint)
+                                VStack(alignment: .leading, spacing: 5) {
+                                    if let date = report.date { Text(date, style: .date).font(.headline) }
+                                    Text("\(report.title) · \(report.rows.count) results").font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }.padding(.vertical, 6)
+                        }
+                    }
+                }
+            } else {
+                Section {
+                    ForEach(filtered) { series in
+                        NavigationLink(value: LabRoute.series(series.id)) {
+                            seriesRow(series)
+                        }.accessibilityIdentifier("series-\(series.name)")
+                    }
+                } header: { Text("Most recent values") }
+                footer: { Text("Tap a test to see its history. Separate units and methods have separate charts. Flags and reference ranges come from each report.") }
+            }
+            if reportsMode ? reports.isEmpty : filtered.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
+        .searchable(text: $query, prompt: reportsMode ? "Search lab or test" : "Search results")
+        .onChange(of: reportsMode) { query = "" }
+    }
+
+    private func seriesRow(_ series: LabSeries) -> some View {
+        let exact = series.points.reversed().compactMap(\.exactValue)
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(series.name).font(.headline)
+                if let latest = series.points.first {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(latest.row.value).font(.title2.bold()).monospacedDigit()
+                        Text(latest.row.unit).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Text(latest.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if exact.count > 1 && exact.count == series.points.count {
+                let minY = exact.min() ?? 0
+                let span = (exact.max() ?? 0) - minY
+                let dates = series.points.reversed().map { $0.date.timeIntervalSinceReferenceDate }
+                let first = dates.first ?? 0
+                let width = max((dates.last ?? first) - first, 1)
+                let color = scheme == .dark ? Color.seaGlass : Color.lagoon
+                Canvas { context, size in
+                    var line = Path()
+                    for (i, value) in exact.enumerated() {
+                        let x = (dates[i] - first) / width
+                        let y = span > 0 ? (value - minY) / span : 0.5
+                        let point = CGPoint(x: 3 + x * (size.width - 6), y: 3 + (1 - y) * (size.height - 6))
+                        if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
+                        context.fill(Path(ellipseIn: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6)), with: .color(color))
+                    }
+                    context.stroke(line, with: .color(color), lineWidth: 2)
+                }.frame(width: 80, height: 34).accessibilityHidden(true)
+            }
+        }.padding(.vertical, 6)
+    }
+}
+
+private struct LabReportView: View {
+    let id: UUID
+    let navigate: (String?) -> Void
+    @Environment(HealthModel.self) private var model
+    @State private var edit = false
+    @State private var confirmDelete = false
+    @State private var issue: String?
+
+    var body: some View {
+        if let report = model.labReports.first(where: { $0.id == id }) {
+            List {
+                Section {
+                    if let date = report.date {
+                        LabeledContent("Collected") { Text(date, style: .date) }
+                    }
+                    if let format = report.attachment {
+                        NavigationLink {
+                            StoredDocument(id: report.id, format: format)
+                        } label: { Label("View original", systemImage: "doc.text.magnifyingglass") }
+                    }
+                }
+                Section("Tap a result for its trend") {
+                    ForEach(report.rows) { row in
+                        Button { navigate(row.seriesID) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(row.name).font(.headline)
+                                Text("\(row.value) \(row.unit)").monospacedDigit()
+                                LabReference(row: row)
+                            }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                }
+                Section {
+                    if let issue { Text(issue).foregroundStyle(.red) }
+                    Button("Delete report", role: .destructive) { confirmDelete = true }
+                        .confirmationDialog("Delete the report, its results and any saved original from this iPhone?",
+                                            isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button("Delete report", role: .destructive) {
+                                do { try model.deleteReport(id); navigate(nil) }
+                                catch { issue = "Couldn’t delete this report. Please try again." }
+                            }
+                        }
+                }
+            }
+            .navigationTitle(report.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Edit") { edit = true } } }
+            .sheet(isPresented: $edit) { LabReview(existing: report) { _ in } }
+        }
+    }
+}
+
+struct LabReference: View {
+    let row: LabRow
+    var body: some View {
+        if !row.flag.isEmpty || !row.reference.isEmpty {
+            Text([row.flag.isEmpty ? "" : "Flag \(row.flag)", row.reference.isEmpty ? "" : "Reference \(row.reference)"]
+                .filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct StoredDocument: View {
+    let id: UUID
+    let format: LabAttachment
+    var page = 1
+    @Environment(HealthModel.self) private var model
+    @State private var data: Data?
+    @State private var failed = false
+    var body: some View {
+        Group {
+            if let data { LabDocumentPreview(data: data, isPDF: format == .pdf, page: page) }
+            else if failed { ContentUnavailableView("Couldn’t open the original", systemImage: "doc") }
+            else { ProgressView() }
+        }.navigationTitle("Original").navigationBarTitleDisplayMode(.inline)
+            .task {
+                do { data = try model.reportFile(id) } catch { failed = true }
+            }
+    }
+}

@@ -51,6 +51,40 @@ final class MyHealthUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No entries yet"].waitForExistence(timeout: 5))
     }
 
+    func testManualLabReviewAndRelaunch() {
+        let app = launch()
+        let labs = app.tabBars.buttons["Labs"]
+        XCTAssertTrue(labs.waitForExistence(timeout: 20))
+        labs.tap()
+        app.buttons["importReport"].tap()
+        app.buttons["manualLab"].tap()
+        for (identifier, value) in [("labName", "A1c"), ("labResult", "5.4"), ("labUnit", "%")] {
+            let field = app.textFields[identifier]
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.tap()
+            field.typeText(value)
+        }
+        app.buttons["includeLabRow"].tap()
+        let save = app.buttons["saveLabReport"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        let confirmation = app.switches["confirmLab"].firstMatch
+        if !confirmation.isHittable { app.swipeUp() }
+        confirmation.switches.firstMatch.exists ? confirmation.switches.firstMatch.tap() : confirmation.tap()
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Blood test"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(labs.waitForExistence(timeout: 20))
+        labs.tap()
+        let result = app.buttons["series-HbA1c"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        result.tap()
+        XCTAssertTrue(app.staticTexts["Result history"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["labTrendReport"].firstMatch.label.contains("5.4"))
+    }
+
     func testDemoAndTrends() {
         let app = launch(demo: true)
         let sleep = app.buttons["card-sleep"]

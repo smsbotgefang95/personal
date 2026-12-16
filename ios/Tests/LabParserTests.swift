@@ -1,0 +1,154 @@
+import Foundation
+
+@main
+struct LabParserTests {
+    static func main() {
+        testLabcorp()
+        testQuest()
+        testAmbiguousRows()
+        testUnitsAndValues()
+        testCollectionDates()
+        print("Lab parser tests passed")
+    }
+
+    static func testLabcorp() {
+        let rows = LabParser.rows(in: ["Cover page", """
+        Test Current Result and Flag Previous Result and Date Units Reference Interval
+        Glucose 01 109 High 97 07/15/2024 mg/dL 70-99
+        WBC01 5.6 6.4 12/03/2023 x10E3/uL 3.4-10.8
+        RBC 01 4.51 x10E6/uL 4.14-5.80
+        Hemoglobin 01 13.2 g/dL 13.0–17.7
+        Hemoglobin A1c 01 5.9 High 5.6 12/03/2023 % 4.8-5.6
+        LDL Chol Calc (NIH) 02 112 High mg/dL 0-99
+        AST (SGOT) 01 20 IU/L 0-40
+        ALT (SGPT) 01 21 IU/L 0-44
+        eGFR 103 mL/min/1.73 >59
+        Creatinine 0.79 mg/dL 0.76-1.27
+        BUN/Creatinine Ratio 14 9-20
+        Lymphs (Absolute) 01 2.5 x10E3/uL 0.7-3.1
+        Platelets 01 254 x10E3/uL 150-450
+        TSH 01 2.15 uIU/mL 0.450-4.500
+        Vitamin B12 01 602 pg/mL 232-1245
+        """])
+        let expected = ["Glucose", "WBC", "RBC", "Hemoglobin", "HbA1c", "LDL cholesterol (calculated)",
+                        "AST", "ALT", "eGFR", "Creatinine", "BUN/creatinine ratio", "Absolute lymphocytes",
+                        "Platelets", "TSH", "Vitamin B12"]
+        precondition(rows.map(\.name) == expected, "Labcorp: \(rows.map(\.name))")
+        precondition(rows.allSatisfy { $0.page == 2 && $0.validationMessage == nil })
+        precondition(rows[0].value == "109" && rows[0].flag == "High" && rows[0].reference == "70-99")
+        precondition(rows[0].evidence == "Glucose 01 109 High 97 07/15/2024 mg/dL 70-99")
+        precondition(rows[3].reference == "13.0–17.7")
+        precondition(rows[4].value == "5.9" && rows[5].unit == "mg/dL")
+        precondition(rows[8].unit == "mL/min/1.73" && rows[8].reference == ">59")
+        precondition(rows[10].unit == "Unitless" && rows[10].reference == "9-20")
+        precondition(rows.allSatisfy { LabParser.canonicalName($0.name) == $0.name })
+        for value in ["0.1", "0.2", "<0.1", "≤ 0.2"] {
+            let rows = LabParser.rows(in: ["Bilirubin, Direct \(value) 0.3 12/15/2025 mg/dL 0.0-0.4"])
+            precondition(rows.count == 1 && rows[0].value == value)
+        }
+    }
+
+    static func testQuest() {
+        let rows = LabParser.rows(in: ["""
+        CHOLESTEROL, TOTAL 204 H <200 mg/dL
+        HDL CHOLESTEROL 50 > OR = 40 mg/dL
+        TRIGLYCERIDES 90 <150 mg/dL
+        LDL-CHOLESTEROL 136 H mg/dL (calc)
+        LDL DIRECT 132 H Reference Range: <100 mg/dL
+        CHOL/HDLC RATIO 4.1 <5.0 (calc)
+        NON HDL CHOLESTEROL 154 H <130 mg/dL (calc)
+        HEMOGLOBIN A1c 5.7 H <5.7 %
+        WHITE BLOOD CELL COUNT 5.1 3.8-10.8 Thousand/uL
+        RED BLOOD CELL COUNT 4.23 3.80-5.10 Million/uL
+        ABSOLUTE NEUTROPHILS 2100 1500-7800 cells/uL
+        EGFR ≥ 90 > OR = 60 mL/min/1.73m2
+        VITAMIN D, 25-OH, TOTAL <10 L 30-100 ng/mL
+        VITAMIN B12 > 2000 H 200-1100 pg/mL
+        HbA1c: < 4.2 % (L)
+        """])
+        let expected = ["Total cholesterol", "HDL cholesterol", "Triglycerides", "LDL cholesterol (calculated)",
+                        "LDL cholesterol (direct)", "Total cholesterol/HDL ratio", "Non-HDL cholesterol",
+                        "HbA1c", "WBC", "RBC", "Absolute neutrophils", "eGFR", "Vitamin D, 25-hydroxy",
+                        "Vitamin B12", "HbA1c"]
+        precondition(rows.map(\.name) == expected, "Quest: \(rows.map(\.name))")
+        precondition(rows[0].value == "204" && rows[0].flag == "H" && rows[0].reference == "<200")
+        precondition(rows[1].reference == "> OR = 40" && rows[1].unit == "mg/dL")
+        precondition(rows[4].reference == "<100")
+        precondition(rows[11].value == "≥ 90" && rows[11].unit == "mL/min/1.73m2")
+        precondition(rows[12].value == "<10" && rows[12].flag == "L")
+        precondition(rows[13].value == "> 2000" && rows[14].value == "< 4.2")
+        precondition(rows.allSatisfy { LabParser.canonicalName($0.name) == $0.name })
+    }
+
+    static func testAmbiguousRows() {
+        let text = """
+        Patient ID 0123456789
+        Phone 555-555-0123
+        HbA1c   Reference Range <5.7 %
+        Hemoglobin A1c 01 4.8-5.6 %
+        Glucose 01 07/10/2026 mg/dL
+        Glucose 01 87 04/03/2026 mg/dL 70-99
+        GLUCOSE 2026-02-20 98 mg/dL
+        GLUCOSE 98 94 mg/dL
+        GLUCOSE • 65-99 mg/dL
+        GLUCOSE 999-000-1234 mg/dL
+        GLUCOSE 98.5.3 mg/dL
+        GLUCOSE 98.5 mg/dL 70-99 DOB 01/02/1970
+        WBC 01 x10E3/uL 3.4-10.8
+        Glucose 01 Canceled mg/dL
+        Glucose 01 1,234 mg/dL
+        Glucose 12:30 mg/dL
+        LDL DIRECT 120 mg/dL (calc)
+        LDL< 100 mg/dL
+        Cholesterol 70 - 100 mg/dL
+        HbA1c
+        6.1 %
+        LDL-CHOLESTEROL SEE NOTE mg/dL (calc)
+        Normal HbA1c is <5.7 %
+        Not a real test 100 mg/dL
+        \(String(repeating: "A", count: 4096)) 5 mg/dL
+        """
+        let unexpected = LabParser.rows(in: [text])
+        precondition(unexpected.isEmpty, "Unexpected rows: \(unexpected.map(\.evidence))")
+        precondition(LabParser.canonicalName("  Other 1, test  ") == "Other 1, test")
+        precondition(LabParser.canonicalName("Hgb A1C") == "HbA1c")
+        precondition(LabParser.canonicalName("Hemoglobin A1c 01") == "HbA1c")
+        precondition(LabParser.canonicalName("Glucose 0.1") == "Glucose 0.1")
+        precondition(LabParser.canonicalName("Hgb") == "Hemoglobin")
+        precondition(LabParser.canonicalName("LDL-C") == "LDL cholesterol")
+    }
+
+    static func testUnitsAndValues() {
+        let key = LabParser.unitKey
+        precondition(key("mg / dl") == key("mg/dL"))
+        precondition(key("µg/mL") == key("μg/ml") && key("ug/mL") == key("µg/mL"))
+        precondition(key("mg/dL") != key("mg/L") && key("g/dL") != key("mg/dL"))
+        precondition(key("mIU/mL") != key("µIU/mL") && key("mIU/L") != key("MIU/L"))
+        precondition(key("x10E3/uL") == key("10³/µL") && key("x10E3/uL") != key("x10E6/uL"))
+        precondition(key("mL/min/1.73m²") == key("mL/min/1.73m2"))
+        precondition(key("10¹²/L") == key("x10^12/L"))
+        for (source, expected) in [("5.30", 5.3), ("< 0.5", 0.5), ("≤.25", 0.25),
+                                   (" ≥ 90 ", 90.0), (">=100", 100.0), ("−1.7", -1.7)] {
+            precondition(LabParser.numericValue(source) == expected, "Invalid decimal: \(source)")
+        }
+        for source in ["5.1%", ".1.0", "<", "", "1.2.3", "4-7", "1/2", "5,4", "1,234", "5 1", "1e99",
+                       "NaN", "Infinity", "0x12", "≥≥3", "1.", "1\n2", String(repeating: "3", count: 200)] {
+            precondition(LabParser.numericValue(source) == nil, "Unexpected decimal: \(source)")
+        }
+    }
+
+    static func testCollectionDates() {
+        let calendar = Calendar(identifier: .gregorian)
+        let date = calendar.date(from: DateComponents(year: 2024, month: 2, day: 29))
+        let pages = ["Date Reported: 03/01/2024 Date Collected: 02/29/2024 09:15",
+                     "Collected on February 29, 2024", "Specimen collection date/time: 2024-02-29"]
+        for text in pages { precondition(LabParser.collectionDate(in: [text]) == date, "\(text)") }
+        precondition(LabParser.collectionDate(in: pages) == date)
+        precondition(LabParser.collectionDate(in: pages + ["Date of collection: 03/12/2024"]) == nil)
+        for text in ["DOB: 02/05/1950", "Reported 3/1/2024", "Date Collected: 02/29/2023", "Collected 2/2/23",
+                     "Collected 20/10/2024", "Received: 7/12/2024", "07/15/2024 mg/dL",
+                     "Collected: 01/02/2024, 01/03/2024", "Date collected: Market 15, 2024"] {
+            precondition(LabParser.collectionDate(in: [text]) == nil, "\(text)")
+        }
+    }
+}

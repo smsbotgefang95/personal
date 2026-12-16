@@ -1,0 +1,180 @@
+import Charts
+import SwiftUI
+
+struct LabTrend: View {
+    let series: LabSeries
+    let openReport: (UUID) -> Void
+    @Environment(\.colorScheme) private var scheme
+    @State private var selection: Date?
+
+    private var accent: Color { scheme == .dark ? .seaGlass : .lagoon }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                if let latest = series.points.first {
+                    overview(latest)
+                    Text("Result history")
+                        .font(.title3.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.top, 6)
+                    ForEach(series.points) { point in
+                        Button { openReport(point.reportID) } label: {
+                            historyRow(point)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Open this lab report")
+                        .accessibilityIdentifier("labTrendReport")
+                    }
+                } else {
+                    ContentUnavailableView("No results", systemImage: "testtube.2")
+                }
+            }
+            .padding()
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(series.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func overview(_ latest: LabPoint) -> some View {
+        let samples = series.points.reversed().compactMap { Sample($0) }
+        let selected = selection.flatMap { date in
+            samples.min { abs($0.day.timeIntervalSince(date)) < abs($1.day.timeIntervalSince(date)) }
+        }
+        let date = selected?.day ?? latest.date
+        let results = series.points.filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                let heading = selected == nil ? "Latest" : "Selected"
+                Text("\(heading) · \(date.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
+                Spacer()
+                if selected != nil {
+                    Button("Reset") { selection = nil }.font(.subheadline)
+                }
+            }
+            Text(results.map(resultText).joined(separator: "  ·  "))
+                .font(.title.bold()).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+            if let first = samples.first, let last = samples.last {
+                graph(samples, first: first.day, last: last.day, selected: selected?.day)
+            }
+            if samples.isEmpty {
+                Text("No exact numbers to chart. See the reported values below.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if samples.count < series.points.count {
+                Text("Only exact numbers appear on the chart. The history includes every result.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+    }
+
+    private func graph(_ samples: [Sample], first: Date, last: Date, selected: Date?) -> some View {
+        let days = Set(samples.map(\.day))
+        // No connecting lines through qualified results or between unordered same-day samples.
+        let connect = days.count > 1 && days.count == series.points.count
+        let margin = max(3600, last.timeIntervalSince(first) * 0.06)
+        let dates = first.addingTimeInterval(-margin)...last.addingTimeInterval(margin)
+        return Chart {
+            if let selected {
+                RuleMark(x: .value("Selected date", selected))
+                    .foregroundStyle(.secondary.opacity(0.4))
+            }
+            ForEach(samples) { sample in
+                let x = PlottableValue.value("Date", sample.day)
+                let y = PlottableValue.value(series.name, sample.value)
+                if connect {
+                    LineMark(x: x, y: y)
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
+                        .foregroundStyle(accent.opacity(0.55))
+                        .accessibilityHidden(true)
+                }
+                PointMark(x: x, y: y)
+                    .foregroundStyle(accent)
+                    .symbolSize(sample.day == selected ? 95 : 44)
+                    .accessibilityLabel(sample.day.formatted(date: .abbreviated, time: .omitted))
+                    .accessibilityValue(resultText(sample.point))
+            }
+        }
+        .chartXScale(domain: dates)
+        .chartYScale(domain: verticalRange(samples))
+        .chartXAxis {
+            if days.count == 1 {
+                AxisMarks(values: [first]) {
+                    AxisValueLabel { Text(first.formatted(date: .abbreviated, time: .omitted)) }
+                }
+            } else if last.timeIntervalSince(first) < 7 * 86_400 {
+                AxisMarks(values: [first, last]) { mark in
+                    AxisValueLabel {
+                        if let day = mark.as(Date.self) { Text(day.formatted(.dateTime.month().day())) }
+                    }
+                }
+            } else {
+                AxisMarks(values: .automatic(desiredCount: 4))
+            }
+        }
+        .chartYAxis {
+            AxisMarks(values: .automatic(desiredCount: 4))
+        }
+        .chartXSelection(value: $selection)
+        .frame(height: 175)
+    }
+
+    private func verticalRange(_ samples: [Sample]) -> ClosedRange<Double> {
+        let values = samples.map(\.value)
+        guard let low = values.min(), let high = values.max() else { return 0...1 }
+        // Give even a single result, including zero, some room above and below the point.
+        let margin = high == low ? (low == 0 ? 1 : abs(low) * 0.1) : (high - low) * 0.2
+        return (low - margin)...(high + margin)
+    }
+
+    private func resultText(_ point: LabPoint) -> String {
+        let row = point.row
+        return row.unit.isEmpty ? row.value : "\(row.value) \(row.unit)"
+    }
+
+    private func historyRow(_ point: LabPoint) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(point.date.formatted(date: .abbreviated, time: .omitted))
+                    .font(.subheadline.weight(.medium))
+                Text(resultText(point)).font(.headline).monospacedDigit()
+                if !point.row.reference.isEmpty {
+                    Text("Reference  \(point.row.reference)").font(.subheadline)
+                }
+                if !point.row.flag.isEmpty {
+                    Label("Lab flag  \(point.row.flag)", systemImage: "flag.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(accent)
+                }
+                if !point.lab.isEmpty {
+                    Text(point.lab).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.caption.bold()).foregroundStyle(.tertiary).accessibilityHidden(true)
+        }
+        .padding()
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private struct Sample: Identifiable {
+        let point: LabPoint
+        let day: Date
+        let value: Double
+        var id: UUID { point.id }
+
+        init?(_ point: LabPoint) {
+            guard let value = point.exactValue, value.isFinite else { return nil }
+            self.point = point
+            self.day = Calendar.current.startOfDay(for: point.date)
+            self.value = value
+        }
+    }
+}

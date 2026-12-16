@@ -21,6 +21,14 @@
 		B2010000000000000000000B /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000B /* ProfileView.swift */; };
 		B2010000000000000000000C /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000C /* Journal.swift */; };
 		B2010000000000000000000D /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000D /* SampleData.swift */; };
+		B40100000000000000000001 /* LabData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000001 /* LabData.swift */; };
+		B40100000000000000000002 /* LabParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000002 /* LabParser.swift */; };
+		B40100000000000000000003 /* LabExtraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000003 /* LabExtraction.swift */; };
+		B40100000000000000000004 /* LabIntelligence.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000004 /* LabIntelligence.swift */; };
+		B40100000000000000000005 /* LabDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000005 /* LabDocument.swift */; };
+		B40100000000000000000006 /* LabReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000006 /* LabReview.swift */; };
+		B40100000000000000000007 /* LabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000007 /* LabsView.swift */; };
+		B40100000000000000000008 /* LabTrend.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000008 /* LabTrend.swift */; };
 		B1010000000000000000000F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1010000000000000000000F /* Assets.xcassets */; };
 		B30100000000000000000001 /* MyHealthUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30100000000000000000001 /* MyHealthUITests.swift */; };
 /* End PBXBuildFile section */
@@ -40,6 +48,14 @@
 		F2010000000000000000000B /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		F2010000000000000000000C /* Journal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Journal.swift; sourceTree = "<group>"; };
 		F2010000000000000000000D /* SampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleData.swift; sourceTree = "<group>"; };
+		F40100000000000000000001 /* LabData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabData.swift; sourceTree = "<group>"; };
+		F40100000000000000000002 /* LabParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabParser.swift; sourceTree = "<group>"; };
+		F40100000000000000000003 /* LabExtraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabExtraction.swift; sourceTree = "<group>"; };
+		F40100000000000000000004 /* LabIntelligence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabIntelligence.swift; sourceTree = "<group>"; };
+		F40100000000000000000005 /* LabDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabDocument.swift; sourceTree = "<group>"; };
+		F40100000000000000000006 /* LabReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabReview.swift; sourceTree = "<group>"; };
+		F40100000000000000000007 /* LabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabsView.swift; sourceTree = "<group>"; };
+		F40100000000000000000008 /* LabTrend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabTrend.swift; sourceTree = "<group>"; };
 		F2010000000000000000000E /* MyHealth.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MyHealth.entitlements; sourceTree = "<group>"; };
 		F1010000000000000000000F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F10100000000000000000007 /* MyHealth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyHealth.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -84,6 +100,14 @@
 				F2010000000000000000000B /* ProfileView.swift */,
 				F2010000000000000000000C /* Journal.swift */,
 				F2010000000000000000000D /* SampleData.swift */,
+				F40100000000000000000001 /* LabData.swift */,
+				F40100000000000000000002 /* LabParser.swift */,
+				F40100000000000000000003 /* LabExtraction.swift */,
+				F40100000000000000000004 /* LabIntelligence.swift */,
+				F40100000000000000000005 /* LabDocument.swift */,
+				F40100000000000000000006 /* LabReview.swift */,
+				F40100000000000000000007 /* LabsView.swift */,
+				F40100000000000000000008 /* LabTrend.swift */,
 				F2010000000000000000000E /* MyHealth.entitlements */,
 				F1010000000000000000000F /* Assets.xcassets */,
 			);
@@ -213,6 +237,14 @@
 				B2010000000000000000000B /* ProfileView.swift in Sources */,
 				B2010000000000000000000C /* Journal.swift in Sources */,
 				B2010000000000000000000D /* SampleData.swift in Sources */,
+				B40100000000000000000001 /* LabData.swift in Sources */,
+				B40100000000000000000002 /* LabParser.swift in Sources */,
+				B40100000000000000000003 /* LabExtraction.swift in Sources */,
+				B40100000000000000000004 /* LabIntelligence.swift in Sources */,
+				B40100000000000000000005 /* LabDocument.swift in Sources */,
+				B40100000000000000000006 /* LabReview.swift in Sources */,
+				B40100000000000000000007 /* LabsView.swift in Sources */,
+				B40100000000000000000008 /* LabTrend.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -256,7 +288,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				CODE_SIGN_ENTITLEMENTS = MyHealth/MyHealth.entitlements;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, blood pressure, sleep, steps, exercise and resting heart rate. You can also review your birth date, sex and height before adding them to your profile.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private profile and health readings.";
@@ -265,7 +297,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.MyHealth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -280,7 +312,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				CODE_SIGN_ENTITLEMENTS = MyHealth/MyHealth.entitlements;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, blood pressure, sleep, steps, exercise and resting heart rate. You can also review your birth date, sex and height before adding them to your profile.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private profile and health readings.";
@@ -289,7 +321,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.MyHealth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

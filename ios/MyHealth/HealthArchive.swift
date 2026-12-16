@@ -1,11 +1,12 @@
 import Foundation
 
-/// Only the profile and user-entered readings live here. HealthKit results stay in memory.
+/// HealthKit readings stay in memory. Optional reports keep the build 2 archive readable.
 struct HealthArchive: Codable, Equatable {
     var profile = HealthProfile()
     var manual: [Reading] = []
     var useHealth = false
     var lockEnabled = false
+    var labReports: [LabReport]?
 
     enum EntryError: String, Error {
         case invalidDate = "Choose a date and time that has already passed."
@@ -66,7 +67,7 @@ struct HealthFile {
         }
     }
 
-    func write(_ archive: HealthArchive) throws {
+    private func prepareDirectory() throws {
         var folder = directory
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         #if os(iOS)
@@ -74,8 +75,41 @@ struct HealthFile {
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
         #endif
+    }
+
+    func write(_ archive: HealthArchive) throws {
+        try prepareDirectory()
         let data = try JSONEncoder().encode(archive)
         try data.write(to: file, options: [.atomic, .completeFileProtection])
+    }
+
+    private func original(_ id: UUID) -> URL {
+        directory.appending(path: "lab-\(id.uuidString).original")
+    }
+
+    func saveOriginal(_ data: Data, for id: UUID) throws {
+        try prepareDirectory()
+        try data.write(to: original(id), options: [.atomic, .completeFileProtection])
+    }
+
+    func loadOriginal(_ id: UUID) throws -> Data {
+        try Data(contentsOf: original(id))
+    }
+
+    // Originals are immutable. Prune only files owned by this app after the index commits.
+    // Retrying at launch also handles interruption between saving a file and its report.
+    func pruneOriginals(keeping reports: [LabReport]) throws {
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        } catch CocoaError.fileReadNoSuchFile { return }
+        let retained = Set(reports.filter { $0.attachment != nil }.map { original($0.id).lastPathComponent })
+        for url in files where url.lastPathComponent.hasPrefix("lab-") && url.pathExtension == "original" {
+            let identifier = url.deletingPathExtension().lastPathComponent.dropFirst(4)
+            if UUID(uuidString: String(identifier)) != nil && !retained.contains(url.lastPathComponent) {
+                try FileManager.default.removeItem(at: url)
+            }
+        }
     }
 }
 

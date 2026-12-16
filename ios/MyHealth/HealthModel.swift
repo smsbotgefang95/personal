@@ -37,6 +37,8 @@ final class HealthModel {
     var errorMessage: String?
 
     var profile: HealthProfile { archive.profile }
+    var labReports: [LabReport] { archive.labReports ?? [] }
+    private(set) var labSeries: [LabSeries] = []
     var useHealth: Bool { archive.useHealth }
     var lockEnabled: Bool { archive.lockEnabled }
     var available: Bool { reader.isAvailable }
@@ -63,6 +65,7 @@ final class HealthModel {
             loadFailed = false
             locked = archive.lockEnabled
             rebuild()
+            pruneReportFiles()
         } catch {
             loadFailed = true
         }
@@ -71,6 +74,7 @@ final class HealthModel {
     private func rebuild() {
         manualIDs = Set(archive.manual.map(\.id))
         readings = archive.combined(with: snapshot)
+        labSeries = LabSeries.grouped(labReports)
     }
 
     func readings(for metric: Metric) -> [Reading] {
@@ -108,6 +112,57 @@ final class HealthModel {
         try commit(next)
     }
 
+    private func pruneReportFiles() {
+        guard !demo, !loadFailed else { return }
+        do { try file.pruneOriginals(keeping: labReports) }
+        catch { errorMessage = "Some unused lab files couldn’t be removed. Unlock your iPhone and reopen My Health to retry." }
+    }
+
+    func saveReport(_ draft: LabReport, original: Data? = nil) throws {
+        guard !locked, !loadFailed else { throw LabIssue("Unlock My Health to save this report.") }
+        var report = try draft.checked(against: labReports)
+        // Original text belongs only in the temporary review or an explicitly kept file.
+        for index in report.rows.indices { report.rows[index].evidence = "" }
+        var reports = labReports
+        if let index = reports.firstIndex(where: { $0.id == report.id }) {
+            guard original == nil, report.attachment == reports[index].attachment,
+                  report.fingerprint == reports[index].fingerprint else {
+                throw LabIssue("The original report changed. Reopen it and try again.")
+            }
+            reports[index] = report
+        } else {
+            guard (original != nil) == (report.attachment != nil) else { throw LabIssue("Select the report again.") }
+            if let original {
+                guard !demo, !original.isEmpty, original.count <= 20 * 1024 * 1024 else {
+                    throw LabIssue("Choose a file up to 20 MB outside sample mode.")
+                }
+                try file.saveOriginal(original, for: report.id)
+            }
+            reports.append(report)
+        }
+        var next = archive
+        next.labReports = reports.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        do { try commit(next) }
+        catch {
+            if original != nil { pruneReportFiles() }
+            throw error
+        }
+    }
+
+    func reportFile(_ id: UUID) throws -> Data {
+        guard !locked, !demo, !loadFailed, labReports.contains(where: { $0.id == id && $0.attachment != nil })
+        else { throw LabIssue("The original report isn’t available.") }
+        return try file.loadOriginal(id)
+    }
+
+    func deleteReport(_ id: UUID) throws {
+        var next = archive
+        let retained = labReports.filter { $0.id != id }
+        next.labReports = retained.isEmpty ? nil : retained
+        try commit(next)
+        pruneReportFiles()
+    }
+
     func preview() {
         guard canPreview else { return }
         demo = true
@@ -134,6 +189,7 @@ final class HealthModel {
         do {
             try commit(HealthArchive())
             clearSnapshot()
+            pruneReportFiles()
         } catch { errorMessage = "Couldn’t clear local data. Please try again." }
     }
 

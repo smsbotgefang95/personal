@@ -4,14 +4,18 @@ cd "$(dirname "$0")/../.."
 plutil -lint ios/MyHealth.xcodeproj/project.pbxproj ios/MyHealth/MyHealth.entitlements
 work="$(mktemp -d "${TMPDIR:-/tmp}/my-health-check.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
-for test in HealthData HealthProfile HealthArchive; do
+for test in HealthData HealthProfile HealthArchive LabParser LabData; do
     swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
-        ios/MyHealth/{HealthData,HealthProfile,HealthArchive}.swift "ios/Tests/$test"Tests.swift -o "$work/$test"
+        ios/MyHealth/{HealthData,HealthProfile,HealthArchive,LabData,LabParser,LabExtraction}.swift "ios/Tests/$test"Tests.swift -o "$work/$test"
     "$work/$test"
 done
 
 swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
-    ios/MyHealth/{HealthData,HealthProfile,HealthArchive,HealthModel,SampleData}.swift \
+    ios/MyHealth/{LabDocument,LabData,LabParser,LabExtraction}.swift ios/Tests/LabDocumentTests.swift -o "$work/LabDocument"
+"$work/LabDocument"
+
+swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
+    ios/MyHealth/{HealthData,HealthProfile,HealthArchive,LabData,LabParser,LabExtraction,HealthModel,SampleData}.swift \
     ios/Tests/HealthModelTests.swift -o "$work/HealthModel"
 "$work/HealthModel"
 

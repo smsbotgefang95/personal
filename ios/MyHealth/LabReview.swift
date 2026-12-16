@@ -1,0 +1,366 @@
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+import CryptoKit
+
+struct LabReview: View {
+    let existing: LabReport?
+    let onSaved: (UUID) -> Void
+    @Environment(HealthModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var report: LabReport
+    @State private var reviewing: Bool
+    @State private var document: LabDocument?
+    @State private var notes: [String] = []
+    @State private var checking = false
+    @State private var excluded = Set<UUID>()
+    @State private var editRow: LabRow?
+    @State private var keepOriginal = true
+    @State private var useAI = true
+    @State private var chooseFile = false
+    @State private var photo: PhotosPickerItem?
+    @State private var progress = ""
+    @State private var task: Task<Void, Never>?
+    @State private var issue: String?
+    @State private var discard = false
+    @State private var choosingDate = false
+    @State private var proposedDate = Date()
+
+    init(existing: LabReport?, onSaved: @escaping (UUID) -> Void) {
+        self.existing = existing
+        self.onSaved = onSaved
+        _report = State(initialValue: existing ?? LabReport())
+        _reviewing = State(initialValue: existing != nil)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if task != nil {
+                    VStack(spacing: 18) {
+                        ProgressView()
+                        Text(progress).multilineTextAlignment(.center).font(.headline)
+                        Text("Processing on this iPhone").font(.subheadline).foregroundStyle(.secondary)
+                    }.padding()
+                } else if reviewing { review }
+                else { sources }
+            }
+            .navigationTitle(existing != nil ? "Edit report" : (reviewing ? "Check results" : "Add report"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        if reviewing { discard = true }
+                        else { task?.cancel(); dismiss() }
+                    }
+                }
+                if reviewing {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save", action: save)
+                            .disabled(!checking || report.date == nil || included.isEmpty)
+                            .accessibilityIdentifier("saveLabReport")
+                    }
+                }
+            }
+            .confirmationDialog("Discard this draft?", isPresented: $discard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { dismiss() }
+            }
+            .sheet(isPresented: $choosingDate) {
+                NavigationStack {
+                    DatePicker("Collected", selection: $proposedDate, in: ...Date(), displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                        .padding()
+                        .navigationTitle("Collection date")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cancel") { choosingDate = false }
+                            }
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Use date") {
+                                    report.date = proposedDate
+                                    checking = false
+                                    choosingDate = false
+                                }
+                            }
+                        }
+                }.presentationDetents([.medium, .large])
+            }
+            .sheet(item: $editRow) { item in
+                LabRowEditor(row: item, report: report, document: document) { newRow in
+                    if let index = report.rows.firstIndex(where: { $0.id == newRow.id }) {
+                        report.rows[index] = newRow
+                    } else { report.rows.append(newRow) }
+                    excluded.remove(newRow.id)
+                    checking = false
+                }
+            }
+            .alert("Lab report", isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })) {
+                Button("OK") { issue = nil }
+            } message: { Text(issue ?? "") }
+        }
+        .overlay { if phase != .active { Rectangle().fill(.tide).ignoresSafeArea() } }
+        .interactiveDismissDisabled(reviewing || task != nil)
+        .onDisappear { task?.cancel() }
+    }
+
+    private var sources: some View {
+        Form {
+            if !model.demo {
+                Section {
+                    Button { chooseFile = true } label: {
+                        Label("Choose PDF or image", systemImage: "folder.fill")
+                    }.accessibilityIdentifier("pickLabFile")
+                    PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .automatic) {
+                        Label("Choose from Photos", systemImage: "photo.on.rectangle")
+                    }
+                } header: { Text("One collection date per report") }
+                footer: { Text("Choose a PDF of up to 25 pages or a JPEG, PNG or HEIC photo. Maximum file size is 20 MB.") }
+                Section {
+                    Toggle(isOn: $useAI) { Label("On-device AI", systemImage: "sparkles") }
+                } footer: {
+                    Text("Apple Intelligence can extract additional results when available. Local text recognition and lab rules work without it. My Health doesn’t send your report to a server.")
+                }
+            }
+            Section {
+                Button {
+                    report.date = .now
+                    reviewing = true
+                    editRow = LabRow()
+                } label: {
+                    Label("Enter results manually", systemImage: "square.and.pencil")
+                }.accessibilityIdentifier("manualLab")
+                if model.demo {
+                    Text("Exit sample mode before importing a personal report.")
+                }
+            }
+        }
+        .fileImporter(isPresented: $chooseFile, allowedContentTypes: [.pdf, .jpeg, .png, .heic, .heif]) { result in
+            switch result {
+            case .success(let url): start { try await LabDocument.read(url: url) }
+            case .failure(let error):
+                if (error as NSError).code != NSUserCancelledError { issue = "Couldn’t open the file. Try choosing it again." }
+            }
+        }
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            start {
+                let data: Data
+                do {
+                    guard let bytes = try await item.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadUnknown) }
+                    data = bytes
+                } catch { throw LabIssue("Couldn’t load this photo. Try a downloaded image from Files.") }
+                return try await LabDocument.read(imageData: data)
+            }
+        }
+    }
+
+    private func start(_ load: @escaping () async throws -> LabDocument) {
+        guard task == nil, !model.demo else { return }
+        progress = "Reading your report…"
+        let ai = useAI
+        task = Task { @MainActor in
+            defer { task = nil; photo = nil }
+            do {
+                let input = try await load()
+                try Task.checkCancellation()
+                let hash = SHA256.hash(data: input.data).map { String(format: "%02x", $0) }.joined()
+                guard !model.labReports.contains(where: { $0.fingerprint == hash }) else {
+                    throw LabIssue("Already imported. Open the saved report under Reports to review or edit it.")
+                }
+                let output = try await LabIntelligence.extract(input.pages, useAI: ai) { stage in
+                    await MainActor.run { progress = stage }
+                }
+                try Task.checkCancellation()
+                document = input
+                report.fingerprint = hash
+                report.rows = output.rows
+                if let date = output.date, date <= Date() { report.date = date }
+                notes = input.warnings + output.notes
+                if output.aiChecked > 0 {
+                    notes.insert("On-device AI matched \(output.aiChecked) results to printed lines.", at: 0)
+                }
+                reviewing = true
+            } catch {
+                if !Task.isCancelled { issue = error.localizedDescription }
+            }
+        }
+    }
+
+    private var included: [LabRow] {
+        report.rows.filter { !excluded.contains($0.id) }
+    }
+
+    private var review: some View {
+        Form {
+            Section {
+                if let document {
+                    NavigationLink {
+                        LabDocumentPreview(data: document.data, isPDF: document.isPDF, page: 1)
+                            .navigationTitle("Original").navigationBarTitleDisplayMode(.inline)
+                    } label: { Label("Compare with original", systemImage: "doc.text.magnifyingglass") }
+                } else if let format = report.attachment {
+                    NavigationLink {
+                        StoredDocument(id: report.id, format: format)
+                    } label: { Label("Compare with original", systemImage: "doc.text.magnifyingglass") }
+                }
+                if report.date != nil {
+                    DatePicker("Collected", selection: Binding(get: { report.date ?? .now },
+                               set: { report.date = $0; checking = false }), in: ...Date(), displayedComponents: .date)
+                } else {
+                    Button("Set collection date") { choosingDate = true }
+                    Text("No unique collection date found. Select the date blood was collected.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                TextField("Laboratory (optional)", text: $report.lab)
+                    .onChange(of: report.lab) { checking = false }
+                ForEach(notes.indices, id: \.self) { index in
+                    Text(notes[index]).font(.footnote).foregroundStyle(.secondary)
+                }
+            } footer: {
+                Text("Check that the report is yours and that only current results from one collection date are included.")
+            }
+
+            Section {
+                if report.rows.isEmpty {
+                    Text("No results yet. Add each test with the value and unit shown on the report.").foregroundStyle(.secondary)
+                }
+                ForEach(report.rows) { row in
+                    rowReview(row)
+                }
+                Button { editRow = LabRow() } label: {
+                    Label("Add a missing test", systemImage: "plus.circle.fill")
+                }.accessibilityIdentifier("addLabRow")
+            } header: { Text("\(included.count) of \(report.rows.count) results included") }
+            footer: { Text("Tap a result to edit it. Uncheck any row to leave it out. A previous result or a reference limit can be mistaken for a current value.") }
+
+            if document != nil {
+                Section {
+                    Toggle("Keep a copy of the original", isOn: $keepOriginal)
+                } footer: {
+                    Text("The full file, including excluded rows, stays on this iPhone and is excluded from backup. Turn this off to keep only reviewed results and a file fingerprint to prevent duplicates.")
+                }
+            }
+            Section {
+                Toggle("I checked the collection date, included values and units.", isOn: $checking)
+                    .accessibilityIdentifier("confirmLab")
+                    .disabled(report.date == nil || included.isEmpty)
+                Button("Save report", action: save)
+                    .disabled(!checking || report.date == nil || included.isEmpty)
+            } footer: {
+                if model.demo { Text("Sample changes disappear when you exit.") }
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func rowReview(_ row: LabRow) -> some View {
+        let selected = !excluded.contains(row.id)
+        return HStack(spacing: 10) {
+            Button {
+                if selected { excluded.insert(row.id) } else { excluded.remove(row.id) }
+                checking = false
+            } label: {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2).frame(width: 34, height: 44)
+            }.buttonStyle(.borderless)
+                .accessibilityLabel((selected ? "Exclude " : "Include ") + row.name)
+            Button { editRow = row } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(row.name).font(.headline)
+                        Text("\(row.value) \(row.unit)").monospacedDigit()
+                        LabReference(row: row)
+                        if !row.evidence.isEmpty {
+                            Text("Page \(row.page) · \(row.evidence)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.opacity(selected ? 1 : 0.5)
+                    Spacer(minLength: 4)
+                    Image(systemName: "pencil").foregroundStyle(.tint)
+                }.padding(.vertical, 5).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private func save() {
+        guard checking, !included.isEmpty, report.date != nil else { return }
+        var saved = report
+        saved.rows = included
+        if let document {
+            saved.attachment = keepOriginal ? (document.isPDF ? .pdf : .image) : nil
+        }
+        do {
+            try model.saveReport(saved, original: keepOriginal ? document?.data : nil)
+            dismiss()
+            onSaved(saved.id)
+        } catch let error as LabIssue { issue = error.message }
+        catch { issue = "Couldn’t save this report. Check free space and try again." }
+    }
+}
+
+private struct LabRowEditor: View {
+    @State var row: LabRow
+    let report: LabReport
+    let document: LabDocument?
+    let done: (LabRow) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Test name", text: $row.name).accessibilityIdentifier("labName")
+                    Menu("Common tests") {
+                        ForEach(["HbA1c", "Total cholesterol", "HDL cholesterol", "LDL cholesterol",
+                                 "LDL cholesterol (calculated)", "LDL cholesterol (direct)", "Triglycerides",
+                                 "Glucose", "Creatinine", "eGFR", "TSH", "Hemoglobin"], id: \.self) { name in
+                            Button(name) { row.name = name }
+                        }
+                    }
+                    TextField("Result, including any < or > sign", text: $row.value)
+                        .keyboardType(.numbersAndPunctuation).accessibilityIdentifier("labResult")
+                    TextField("Unit", text: $row.unit).accessibilityIdentifier("labUnit")
+                    Menu("Common units") {
+                        ForEach(["%", "mg/dL", "mmol/L", "mmol/mol", "g/dL", "ng/mL",
+                                 "U/L", "mIU/L", "mL/min/1.73m²", "Unitless"], id: \.self) { unit in
+                            Button(unit) { row.unit = unit }
+                        }
+                    }
+                } footer: {
+                    Text("Use a decimal point and the exact unit from the report. Include the test method in the name when it matters.")
+                }
+                Section("As printed on the report") {
+                    TextField("Reference interval (optional)", text: $row.reference)
+                    TextField("Flag (optional)", text: $row.flag)
+                    if !row.evidence.isEmpty {
+                        Text(row.evidence).font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let document {
+                        NavigationLink("Check original") {
+                            LabDocumentPreview(data: document.data, isPDF: document.isPDF, page: max(1, row.page))
+                        }
+                    } else if let format = report.attachment {
+                        NavigationLink("Check original") {
+                            StoredDocument(id: report.id, format: format, page: max(1, row.page))
+                        }
+                    }
+                }
+                if let message = row.validationMessage { Text(message).foregroundStyle(.secondary) }
+            }
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .navigationTitle("Test result")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Include") { done(row.cleaned()); dismiss() }
+                        .accessibilityIdentifier("includeLabRow").disabled(row.validationMessage != nil)
+                }
+            }
+        }
+        .overlay { if phase != .active { Rectangle().fill(.tide).ignoresSafeArea() } }
+    }
+}

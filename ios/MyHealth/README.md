@@ -1,19 +1,29 @@
 # My Health for iPhone
 
-My Health 1.0 is a standalone iOS 17+ app for one person. It works without an account or a server. Nothing is sent to the Personal site, analytics or an AI service.
+My Health 1.1 adds **Labs** for reviewing blood tests and tracking results over time. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
 
 ## Run it
 
-1. Open [MyHealth.xcodeproj](../MyHealth.xcodeproj) in Xcode and select the **MyHealth** scheme.
+1. Open [MyHealth.xcodeproj](../MyHealth.xcodeproj) in Xcode with the iOS 26 SDK or later and select the **MyHealth** scheme.
 2. Choose an iPhone simulator and press Run. On a fresh profile, scroll down on Today and tap **Explore sample data**. Those examples stay in memory. Tap **Exit demo** to start with an empty dashboard.
 3. For a phone, choose your iPhone as the run destination. In the MyHealth target’s **Signing & Capabilities** tab, choose your signing team and check that HealthKit is present. Keep the same bundle identifier and team on later builds to retain your local entries. Run from Xcode. The website’s deploy script does not install an iPhone app.
 
-## Use your information
+## Labs
+
+1. Tap **Labs → Import report** or **+**. Choose an unlocked PDF that permits text extraction (up to 25 pages), a JPEG, PNG or HEIC image from Files or Photos (20 MB per file), or **Enter results manually**. Use one collection date per report. Exit demo mode before importing personal files.
+2. For an import, tap **Compare with original**. Check the patient, collection date and each current result against the source. Previous values and reference limits can appear in the wrong column. Tap a row to correct its name, method, value, unit, reference interval or flag. Preserve signs such as `<` and `>`. Uncheck unwanted rows and use **Add a missing test** for omissions.
+3. For imports, decide whether to **Keep a copy of the original** (on by default). Confirm the date, included values and units, then tap **Save report**. The app blocks repeat files and duplicate tests in the same unit on the same date.
+4. Search **Results** for a test such as HbA1c. Tap it for the chart and history. Different units and named methods such as direct and calculated LDL stay separate. Only exact numbers appear on charts. History retains qualified results and the reference intervals and flags from each report.
+5. Tap a history row or open **Reports** to find the collection date, **View original** if retained, **Edit** or **Delete report**. Deletion removes the report, its results and the app’s copy of the original. The source in Files or Photos stays untouched.
+
+**How extraction works.** The app reads PDF text or uses on-device text recognition, then applies rules for common lab tests. Optional **On-device AI** uses Apple Intelligence when available on iOS 26 or later. It checks up to 120 candidate lines and accepts suggestions only when they match recognized text on the same line. If AI is off, unavailable or incomplete, local matches remain available. Scans and unusual layouts can produce mistakes or missing rows. Review every result before saving.
+
+## Today, Journal and Profile
 
 - **Today** shows the latest reading for each measurement, with its date. The seven sleep bars end on the most recent recorded wake date. An empty bar means no reading. Tap a tile for 7-day, 30-day, 90-day and 365-day charts. Drag across a chart to inspect a date. The chart averages each recorded day once. Unrecorded days do not count as zero. Below the chart, all available individual readings remain accessible.
 - **Connect Apple Health** is optional. Choose which categories to share. My Health reads up to 365 days of weight, paired blood pressure, sleep, steps, exercise minutes and resting heart rate. Allow both blood pressure components for paired measurements. Apple Health supplies combined daily activity totals. Sleep merges overlapping sources and subtracts awake intervals. A gap of two hours starts a separate sleep session. Each session counts toward its wake day, including naps. Sleep scores are entered separately by hand.
 - **Profile → Edit health profile** lets you choose your preferred name, birthday, biological sex, gender, height and units. Review each optional Apple Health suggestion before copying it into your draft. Set your own goals for weight, steps and sleep. Add optional notes under Medical history and Background and habits. Tap Save.
-- **+** records a weight, a blood pressure pair, sleep duration or a sleep score. Manual readings stay in this app. One sleep duration and one score are allowed per day. A manual duration replaces that day’s imported duration in the display. Deleting it reveals the imported duration again. Weight and blood pressure retain distinct measurements. Avoid logging the same measurement both here and in Apple Health.
+- **Today → +** records a weight, a blood pressure pair, sleep duration or a sleep score. Manual readings stay in this app. One sleep duration and one score are allowed per day. A manual duration replaces that day’s imported duration in the display. Deleting it reveals the imported duration again. Weight and blood pressure retain distinct measurements. Avoid logging the same measurement both here and in Apple Health.
 - **Journal** lists readings by date. Filter to Manual entries to edit or delete a reading. To correct an imported reading, edit it at the source, then pull down on Today to refresh.
 
 ## Connecting on the phone
@@ -27,8 +37,9 @@ Tap **Connect Apple Health → Continue to Apple Health**. Wait for the setup sc
 ## Privacy and recovery
 
 - Apple Health data is queried again on foreground entry and on refresh. Sharing a subset or no categories is supported. An empty result cannot distinguish missing data from restricted access. Manage permissions in Apple Health under your profile and the apps list. Disconnect in My Health to clear the in-memory readings and stop queries. Disconnecting leaves your saved profile and manual entries in place.
-- The app writes the local profile, connection preference, app lock setting and manual entries to a private file with complete iOS file protection and excludes the folder from backups. Set a device passcode. Optional **Profile → App lock** requires device authentication after backgrounding. Save edits before leaving the app when this option is on.
-- There is no sync or recovery copy of manual data. Keep your original records. Erasing local data or deleting the app removes these entries. Neither operation deletes Apple Health measurements.
+- Labs saves the collection date, optional lab name and included rows. Imported reports retain a file fingerprint for duplicate detection and source page numbers when available. The app discards extracted text snippets after review. A retained original includes the **entire file**, including patient details and any results excluded from the chart. Lab records stay separate from Apple Health.
+- The profile, settings, manual entries, lab records and optional originals use complete iOS file protection and are excluded from backups. Set a device passcode. Optional **Profile → App lock** requires device authentication after backgrounding. Save edits before leaving the app when this option is on.
+- There is no sync or recovery copy of local data. Keep your original records elsewhere. Erasing local data or deleting the app removes these entries. Neither operation deletes Apple Health measurements.
 - The charts describe observations. The app does not diagnose, monitor for emergencies, send clinical alerts or recommend treatment.
 
 ## Checks

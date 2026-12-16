@@ -47,6 +47,7 @@ private struct RootView: View {
             } else {
                 TabView {
                     Dashboard().tabItem { Label("Today", systemImage: "square.grid.2x2.fill") }
+                    LabsView().tabItem { Label("Labs", systemImage: "testtube.2") }
                     Journal().tabItem { Label("Journal", systemImage: "book.closed.fill") }
                     ProfileView().tabItem { Label("Profile", systemImage: "person.crop.circle") }
                 }

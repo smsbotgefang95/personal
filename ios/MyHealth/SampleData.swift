@@ -10,6 +10,17 @@ enum SampleData {
         sample.profile.heightCM = 172
         var snapshot = HealthSnapshot()
         let calendar = Calendar.current
+        sample.labReports = (0..<4).map { i in
+            var report = LabReport(lab: "Sample laboratory", rows: [
+                LabRow(name: "HbA1c", value: ["5.5", "5.6", "5.4", "5.7"][i], unit: "%"),
+                LabRow(name: "Total cholesterol", value: ["176", "181", "173", "189"][i], unit: "mg/dL"),
+                LabRow(name: "HDL cholesterol", value: ["58", "57", "55", "55"][i], unit: "mg/dL"),
+                LabRow(name: "LDL cholesterol (calculated)", value: ["98", "103", "99", "112"][i], unit: "mg/dL"),
+                LabRow(name: "Triglycerides", value: ["100", "105", "95", "110"][i], unit: "mg/dL")
+            ])
+            report.date = calendar.date(byAdding: .month, value: -i * 3, to: now)
+            return report
+        }
         for i in 0..<42 {
             let date = calendar.date(byAdding: .day, value: -i, to: now)!
             let minutes = [458, 389, 487, 432, 402, 477, 373][i % 7] + i / 2

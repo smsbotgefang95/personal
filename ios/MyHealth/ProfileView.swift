@@ -71,14 +71,14 @@ struct ProfileView: View {
                     }
                     Section {
                         Button("Erase local data", role: .destructive) { confirmErase = true }
-                            .confirmationDialog("Erase your profile and all manual entries?", isPresented: $confirmErase,
+                            .confirmationDialog("Erase your profile, manual entries, lab results and saved reports?", isPresented: $confirmErase,
                                                 titleVisibility: .visible) {
                                 Button("Erase local data", role: .destructive) { model.reset() }
                             } message: {
                                 Text("This also resets app lock and disconnects Apple Health. Apple Health records and permissions stay unchanged. This can’t be undone.")
                             }
                     } footer: {
-                        Text("Your profile and manual entries stay on this phone and are excluded from backup. Deleting the app removes them. Apple Health readings are only held in memory.")
+                        Text("Your profile, manual entries and lab reports stay on this phone and are excluded from backup. Deleting the app removes them. Apple Health readings are only held in memory.")
                     }
                 } else {
                     Text("In sample mode, changes disappear when you exit. Apple Health is off.")

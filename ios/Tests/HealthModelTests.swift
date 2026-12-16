@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import CryptoKit
 
 // The host test build substitutes this deterministic source for the iPhone-only reader.
 @MainActor
@@ -36,7 +37,104 @@ struct HealthModelTests {
         await app.sheetDidDismiss()
     }
 
+    @MainActor static func reportLifecycle() throws {
+        let file = HealthFile(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: file.directory) }
+        let bytes = Data("synthetic report A".utf8)
+        let otherBytes = Data("synthetic report B".utf8)
+        func fingerprint(_ data: Data) -> String {
+            SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        }
+        func rejected(_ action: () throws -> Void) {
+            do { try action(); preconditionFailure("Expected the report operation to fail") }
+            catch { precondition(!error.localizedDescription.isEmpty) }
+        }
+        func missing(_ id: UUID) throws {
+            do { _ = try file.loadOriginal(id); preconditionFailure("Unexpected original on disk") }
+            catch CocoaError.fileReadNoSuchFile {}
+        }
+
+        let row = LabRow(name: "HbA1c", value: "5.3", unit: "%", page: 1, evidence: "Transient review text")
+        var report = LabReport(lab: "Test lab", rows: [row], attachment: .pdf, fingerprint: fingerprint(bytes))
+        report.date = Date(timeIntervalSince1970: 1_600_000_000)
+        let demo = HealthModel(file: file)
+        demo.preview()
+        precondition(demo.demo && !demo.labReports.isEmpty && !demo.labSeries.isEmpty)
+        rejected { try demo.saveReport(report, original: bytes) }
+        try missing(report.id)
+        demo.reset()
+        let empty = try file.load()
+        precondition(empty == HealthArchive() && demo.labReports.isEmpty && demo.labSeries.isEmpty)
+
+        // The pre-labs archive has no reports key. Retain every older field through edits.
+        let profile = HealthProfile(name: "Test", usePounds: false)
+        let reading = Reading(metric: .weight, date: .now, value: 75)
+        let baseline = HealthArchive(profile: profile, manual: [reading], useHealth: true)
+        try file.write(baseline)
+        let app = HealthModel(file: file)
+        try app.saveReport(report, original: bytes)
+        precondition(app.labReports[0].rows[0].evidence.isEmpty)
+        var edit = app.labReports[0]
+        edit.rows[0].value = "5.4"
+        rejected { try app.saveReport(edit, original: otherBytes) }
+        try app.saveReport(edit)
+
+        // Different date and report ID isolate the file fingerprint check.
+        var duplicate = report
+        duplicate.id = UUID()
+        duplicate.date = Date(timeIntervalSince1970: 1_610_000_000)
+        rejected { try app.saveReport(duplicate, original: bytes) }
+        try missing(duplicate.id)
+
+        // Simulate a crash between writing an original and committing its index.
+        let orphan = UUID()
+        try file.saveOriginal(otherBytes, for: orphan)
+        let reopened = HealthModel(file: file)
+        try missing(orphan)
+        let original = try reopened.reportFile(report.id)
+        precondition(original == bytes && reopened.labReports == [edit])
+        precondition(reopened.profile == profile && reopened.readings == [reading] && reopened.useHealth)
+        precondition(reopened.labSeries.first?.points.first?.row.value == "5.4")
+
+        var optedOut = duplicate
+        optedOut.attachment = nil
+        optedOut.fingerprint = fingerprint(otherBytes)
+        try reopened.saveReport(optedOut)
+        try missing(optedOut.id)
+        rejected { _ = try reopened.reportFile(optedOut.id) }
+        var saved = try file.load()
+        let reviewed = saved.labReports?.first { $0.id == optedOut.id }
+        precondition(reviewed?.fingerprint == optedOut.fingerprint && reviewed?.rows.first?.evidence == "")
+        precondition(saved.labReports?.count == 2 && reopened.labSeries.first?.points.count == 2)
+
+        saved.lockEnabled = true
+        try file.write(saved)
+        let locked = HealthModel(file: file)
+        rejected { _ = try locked.reportFile(report.id) }
+        rejected { try locked.saveReport(edit) }
+        rejected { try locked.deleteReport(report.id) }
+        locked.reset()
+        let afterLock = try file.load()
+        let afterLockOriginal = try file.loadOriginal(report.id)
+        precondition(locked.locked && afterLock == saved && afterLockOriginal == bytes)
+
+        saved.lockEnabled = false
+        try file.write(saved)
+        let unlocked = HealthModel(file: file)
+        try unlocked.deleteReport(report.id)
+        try missing(report.id)
+        let afterDeletion = try file.load()
+        precondition(afterDeletion.labReports?.map(\.id) == [optedOut.id])
+        precondition(unlocked.labSeries.first?.points.count == 1)
+        try unlocked.saveReport(report, original: bytes)
+        unlocked.reset()
+        try missing(report.id)
+        let cleared = try file.load()
+        precondition(cleared == HealthArchive() && unlocked.labReports.isEmpty && unlocked.labSeries.isEmpty)
+    }
+
     @MainActor static func main() async throws {
+        try reportLifecycle()
         let file = HealthFile(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
         defer { try? FileManager.default.removeItem(at: file.directory) }
         let source = HealthReader()

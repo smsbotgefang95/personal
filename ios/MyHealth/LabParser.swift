@@ -1,0 +1,269 @@
+import Foundation
+
+/// Extract candidates from a single printed line. Never search subsequent lines
+/// for a missing result, or infer a patient's result from a reference interval.
+enum LabParser {
+    private static func nameKey(_ name: String) -> String {
+        name.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+
+    private static let aliases: [String: String] = {
+        var names: [String: String] = [:]
+        func add(_ canonical: String, _ alternatives: String...) {
+            for name in [canonical] + alternatives { names[nameKey(name)] = canonical }
+        }
+
+        add("HbA1c", "Hemoglobin A1c", "Hemoglobin A1c (HbA1c)", "Hemoglobin A1c (Hgb A1c)",
+            "Hgb A1c", "A1c", "Glycated hemoglobin")
+        add("Glucose", "Glucose, serum", "Glucose, blood", "Glucose, plasma")
+        add("Fasting glucose", "Glucose fasting", "Fasting blood glucose", "Fasting plasma glucose", "FBS")
+        add("Estimated average glucose", "eAG", "Average estimated glucose", "Est. Avg. Glucose")
+        add("Total cholesterol", "Cholesterol, total", "Cholesterol", "Cholesterol, serum")
+        add("Triglycerides", "Triglyceride", "Triglycerides, serum", "Trig")
+        add("HDL cholesterol", "HDL", "HDL-C", "HDL Chol", "Cholesterol HDL")
+        add("Non-HDL cholesterol", "Non HDL", "Non-HDL-C", "Non HDL Chol", "Cholesterol non HDL")
+        add("LDL cholesterol", "LDL", "LDL-C", "LDL Chol", "Cholesterol LDL")
+        add("LDL cholesterol (calculated)", "LDL Chol Calc (NIH)", "LDL Cholesterol Calc", "LDL Calc",
+            "LDL Chol Calc", "LDL Calculated", "Calculated LDL", "LDL-C (calc)", "LDL-C Calculated",
+            "LDL Cholesterol Calc (NIH)", "LDL Cholesterol, Calculated NIH")
+        add("LDL cholesterol (direct)", "LDL direct", "Direct LDL", "LDL Chol Direct",
+            "LDL-C Direct", "Direct LDL cholesterol", "LDL D")
+        add("VLDL cholesterol", "VLDL", "VLDL-C")
+        add("VLDL cholesterol (calculated)", "VLDL Cholesterol Cal", "VLDL Cholesterol Calc", "VLDL Calc")
+        add("Total cholesterol/HDL ratio", "Chol/HDLC Ratio", "Chol/HDL Ratio", "Cholesterol/HDL Ratio",
+            "T. Chol/HDL Ratio", "Chol/HDL", "Total Chol/HDL Ratio", "Cholesterol, Total/HDL Ratio",
+            "Total cholesterol/HDL", "Cholesterol/HDL", "Cholesterol/HDLC Ratio", "Chol/HDLC")
+        add("LDL/HDL ratio", "LDL/HDL", "LDL-C/HDL-C Ratio", "LDL-C/HDL ratio", "LDL cholesterol/HDL ratio")
+        add("Apolipoprotein B", "ApoB")
+        add("Lipoprotein (a)", "Lp(a)")
+
+        add("BUN", "Urea nitrogen (BUN)", "Urea nitrogen", "Blood urea nitrogen")
+        add("Creatinine", "Creatinine, serum", "Creatinine, blood", "Creatinine, ser")
+        add("BUN/creatinine ratio", "BUN/Creat ratio", "BUN/Cr ratio")
+        add("eGFR", "eGFR (CKD-EPI)", "eGFR CKD-EPI 2021", "eGFR (2021 CKD-EPI)", "Estimated GFR")
+        add("Sodium", "Sodium, serum")
+        add("Potassium", "Potassium, serum")
+        add("Chloride", "Chloride, serum")
+        add("Carbon dioxide", "Carbon dioxide, total", "CO2", "CO2, total", "Bicarbonate")
+        add("Calcium", "Calcium, serum")
+        add("Total protein", "Protein, total", "Protein, total, serum")
+        add("Albumin", "Albumin, serum")
+        add("Globulin", "Globulin, total")
+        add("Albumin/globulin ratio", "A/G ratio")
+        add("Total bilirubin", "Bilirubin, total")
+        add("Direct bilirubin", "Bilirubin, direct")
+        add("Alkaline phosphatase", "Alkaline Phos", "Alk Phos", "ALP")
+        add("AST", "AST (SGOT)", "SGOT")
+        add("ALT", "ALT (SGPT)", "SGPT")
+        add("GGT", "Gamma GT")
+        add("Uric acid", "Uric acid, serum")
+        add("Magnesium")
+        add("Phosphorus")
+        add("TSH", "TSH, 3rd generation")
+        add("Free T4", "T4, free", "T4, free (direct)", "Thyroxine (T4) free, direct")
+        add("Vitamin D, 25-hydroxy", "Vitamin D, 25-OH, total", "25-Hydroxy Vitamin D", "Vitamin D 25OH")
+        add("Vitamin B12", "B12")
+        add("Ferritin")
+        add("Iron", "Iron, total")
+
+        add("WBC", "White blood cell count", "WBC count", "White blood cells")
+        add("RBC", "Red blood cell count", "RBC count", "Red blood cells")
+        add("Hemoglobin", "Hgb", "Hb")
+        add("Hematocrit", "HCT")
+        add("MCV")
+        add("MCH")
+        add("MCHC")
+        add("RDW", "RDW-CV")
+        add("Platelets", "Platelet count", "PLT")
+        add("MPV", "Mean platelet volume")
+        add("Neutrophils", "Neutrophils %")
+        add("Lymphocytes", "Lymphs")
+        add("Monocytes")
+        add("Eosinophils", "Eos")
+        add("Basophils", "Basos", "Baso")
+        add("Immature granulocytes", "Immature Grans")
+        for cell in ["Neutrophils", "Lymphocytes", "Monocytes", "Eosinophils", "Basophils", "Immature granulocytes"] {
+            add("Absolute " + cell.lowercased(), cell + " (absolute)", cell + " Abs")
+        }
+        add("Absolute lymphocytes", "Lymphs (absolute)")
+        add("Absolute eosinophils", "Eos (absolute)")
+        add("Absolute basophils", "Baso (absolute)", "Basos (absolute)")
+        add("Absolute immature granulocytes", "Immature Grans (Abs)")
+        return names
+    }()
+
+    static func canonicalName(_ name: String) -> String {
+        let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return recognizedName(label) ?? label
+    }
+
+    private static func recognizedName(_ label: String) -> String? {
+        // Never discard a comparator as punctuation in a label. Look for an
+        // attached or separated site marker *before* folding punctuation so
+        // a decimal value such as 0.1 or <0.2 cannot become a marker.
+        guard !label.contains(where: { "<>≤≥".contains($0) }) else { return nil }
+        if let name = aliases[nameKey(label)] { return name }
+        guard label.hasSuffix("01") || label.hasSuffix("02"),
+              let last = label.dropLast(2).last,
+              last.isLetter || last.isWhitespace || last == ")" else { return nil }
+        return aliases[nameKey(String(label.dropLast(2)))]
+    }
+
+    /// Keep case-sensitive prefixes and scales intact. In particular, mg, µg,
+    /// mIU and µIU must remain separate even if the analyte name is identical.
+    static func unitKey(_ unit: String) -> String {
+        let text = unit.filter { !$0.isWhitespace }
+            .replacingOccurrences(of: "μ", with: "u").replacingOccurrences(of: "µ", with: "u")
+            .replacingOccurrences(of: "¹²", with: "^12").replacingOccurrences(of: "²", with: "^2")
+            .replacingOccurrences(of: "³", with: "^3")
+            .replacingOccurrences(of: "⁶", with: "^6").replacingOccurrences(of: "⁹", with: "^9")
+            .replacingOccurrences(of: "×", with: "x")
+        let key = text.replacingOccurrences(of: #"(^|/)([dmunpfc]?)l(?=$|/)"#, with: "$1$2L",
+                                            options: .regularExpression)
+        switch key {
+        case "x10E3/uL", "x10^3/uL", "Thousand/uL", "thousand/uL", "K/uL": return "10^3/uL"
+        case "x10E6/uL", "x10^6/uL", "Million/uL", "million/uL", "M/uL": return "10^6/uL"
+        case "x10^9/L": return "10^9/L"
+        case "x10^12/L": return "10^12/L"
+        case "mcg/dL": return "ug/dL"
+        case "mcg/mL": return "ug/mL"
+        case "mL/min/1.73m2": return "mL/min/1.73m^2"
+        case "unitless", "Unitless": return "Unitless"
+        default: return key
+        }
+    }
+
+    // Only decimal results. A comma could mean a thousands separator or a
+    // decimal separator. Leave ambiguous values, fractions and exponents out.
+    private static let number = #"[+\-−]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"#
+    private static let comparator = #"(?:[<>]=?|[≤≥])"#
+    private static let result = #"(?:"# + comparator + #"\s*)?"# + number
+    private static let decimal = regex(#"^(?:"# + comparator + #"\s*)?("# + number + #")$"#)
+
+    static func numericValue(_ value: String) -> Double? {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.utf8.count <= 48,
+              let match = decimal.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text),
+              let number = Double(text[range].replacingOccurrences(of: "−", with: "-")),
+              number.isFinite else { return nil }
+        return number
+    }
+
+    private static func regex(_ pattern: String) -> NSRegularExpression {
+        // All patterns are constants. Report text is never interpolated into one.
+        try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+    }
+
+    private static let valueField = regex("^" + result + #"(?![0-9.,/:\-])"#)
+    private static let flagField = regex(#"^\(?(?:High(?: Panic)?|Low(?: Panic)?|Abnormal|HH?|LL?|A|↑|↓|\*{1,2})\)?(?=\s|$)"#)
+    private static let previousField = regex("^" + result
+        + #"\s+(?:[0-9]{1,2}/[0-9]{1,2}/(?:[0-9]{2}){1,2}|[0-9]{4}-[0-9]{2}-[0-9]{2})(?=\s|$)"#)
+    private static let marker = regex(#"^\(calc(?:ulated)?\)(?=\s|$)"#)
+    private static let refHeading = regex(#"^(?:reference (?:range|interval)|ref range|normal range)\s+"#)
+    private static let refField = regex("^(?:" + number + #"\s*(?:[-–—−]|to)\s*"# + number
+        + #"|(?:[<>]\s*or\s*=|"# + comparator + #")\s*"# + number + #"|not estab\.?)(?=\s|$)"#)
+    private static let unitField = regex(#"^(?:%|ratio|fL|pg|mL\s*/\s*min\s*/\s*1\.73(?:\s*m\^?[²2])?"#
+        + #"|(?:[munpµμ]?(?:g|mol|eq|IU|U)|mcg|cells|[KM]|thousand|million|[x×]?\s*10(?:E|\^|\*\*)?(?:12|¹²|[369³⁶⁹]))"#
+        + #"\s*/\s*(?:[dmuµμ]?L|mol|g))(?=\s|$|\()"#)
+
+    /// Read only the next field. Skipping ahead could turn a prior measurement,
+    /// footnote, or reference limit into the current result.
+    private struct Fields {
+        var text: String
+
+        mutating func take(_ pattern: NSRegularExpression) -> String? {
+            guard let match = pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  let range = Range(match.range, in: text) else { return nil }
+            let field = String(text[range])
+            text = String(text[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+            return field
+        }
+    }
+
+    static func rows(in pages: [String]) -> [LabRow] {
+        var output: [LabRow] = []
+        for (index, page) in pages.enumerated() {
+            for line in page.split(whereSeparator: \.isNewline) where line.utf8.count <= 512 {
+                let source = line.trimmingCharacters(in: .whitespaces)
+                if let row = parse(source, page: index + 1) { output.append(row) }
+            }
+        }
+        return output
+    }
+
+    private static func parse(_ source: String, page: Int) -> LabRow? {
+        let tokens = source.split { $0.isWhitespace || $0 == "|" || $0 == ":" }
+        guard tokens.count >= 2, tokens.first?.first?.isLetter == true || tokens.first == "25-Hydroxy" else { return nil }
+        // Recognize the longest exact label, including tests containing digits.
+        for count in (1...min(10, tokens.count - 1)).reversed() {
+            let last = tokens[count - 1]
+            guard last.contains(where: { $0.isLetter || $0.isNumber }) else { continue }
+            guard let name = recognizedName(tokens.prefix(count).joined(separator: " ")) else { continue }
+            var fields = Fields(text: tokens.dropFirst(count).joined(separator: " "))
+            return readFields(&fields, name: name, source: source, page: page)
+        }
+        return nil
+    }
+
+    private static func readFields(_ fields: inout Fields, name: String, source: String, page: Int) -> LabRow? {
+        let prefixFlag = fields.take(flagField)
+        guard let value = fields.take(valueField), numericValue(value) != nil else { return nil }
+        let flag = prefixFlag ?? fields.take(flagField)
+        _ = fields.take(previousField)
+        let firstUnit = fields.take(unitField)
+        let calc = fields.take(marker)
+        _ = fields.take(refHeading)
+        let reference = fields.take(refField)
+        let unit = firstUnit ?? fields.take(unitField)
+        let calculated = calc != nil || fields.take(marker) != nil
+        let finalFlag = flag ?? fields.take(flagField)
+
+        guard fields.text.isEmpty, unit != nil || name.hasSuffix("ratio"),
+              !(calculated && name == "LDL cholesterol (direct)") else { return nil }
+        let label = calculated && ["LDL cholesterol", "VLDL cholesterol"].contains(name)
+            ? name + " (calculated)" : name
+        return LabRow(name: label, value: value, unit: unit ?? "Unitless", reference: reference ?? "",
+                      flag: finalFlag ?? "", page: page, evidence: source)
+    }
+
+    private static let datePattern = #"[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}"#
+        + #"|[a-z]{3,9}\s+[0-9]{1,2},?\s+[0-9]{4}"#
+    private static let collection = regex(#"\b(?:date\s+(?:of\s+collection|collected)|collection\s+date|collected)"#
+        + #"(?:\s*(?:/|&|and)\s*time)?\s*:?\s*(?:on\s+)?("# + datePattern + #")(?![0-9])"#)
+    private static let dateList = regex(#"^\s*(?:,|;|and|or|to|[-–—])\s*(?:"# + datePattern + #")"#)
+
+    /// Use only explicitly labeled dates. US-style reports print month/day/year.
+    /// Multiple conflicting dates require user review rather than guessing a page.
+    static func collectionDate(in pages: [String]) -> Date? {
+        var found: Date?
+        let calendar = Calendar(identifier: .gregorian)
+        let months = ["january", "february", "march", "april", "may", "june",
+                      "july", "august", "september", "october", "november", "december"]
+        for page in pages {
+            for line in page.split(whereSeparator: \.isNewline) where line.utf8.count <= 512 {
+                let text = String(line)
+                for match in collection.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                    guard let range = Range(match.range(at: 1), in: text) else { return nil }
+                    var tail = Fields(text: String(text[range.upperBound...]))
+                    guard tail.take(dateList) == nil else { return nil }
+                    let tokens = text[range].split { !$0.isLetter && !$0.isNumber }
+                    guard tokens.count == 3 else { return nil }
+                    let parts: DateComponents
+                    if tokens[0].count == 4 && tokens[0].first?.isNumber == true {
+                        parts = DateComponents(year: Int(tokens[0]), month: Int(tokens[1]), day: Int(tokens[2]))
+                    } else {
+                        let token = tokens[0].lowercased()
+                        let month = Int(token) ?? months.firstIndex { $0 == token || $0.prefix(3) == token }.map { $0 + 1 }
+                        guard let month else { return nil }
+                        parts = DateComponents(year: Int(tokens[2]), month: month, day: Int(tokens[1]))
+                    }
+                    guard parts.isValidDate(in: calendar), let date = calendar.date(from: parts),
+                          found == nil || found == date else { return nil }
+                    found = date
+                }
+            }
+        }
+        return found
+    }
+}
