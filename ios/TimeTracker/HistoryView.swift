@@ -145,12 +145,6 @@ struct HistoryView: View {
     }
 }
 
-func durationLabel(_ duration: TimeInterval) -> String {
-    if duration > 0 && duration < 1 { return "<1 sec" }
-    return Duration.seconds(max(0, duration).rounded())
-        .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
-}
-
 private struct HistoryEditor: View {
     let store: TrackerStore
     let date: Date

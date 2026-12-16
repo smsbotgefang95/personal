@@ -7,7 +7,7 @@ enum TrackerError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidKey: "Check your Time Analysis admin key and reconnect."
-        case .keychain: "Couldn’t access Keychain. Unlock your iPhone and try again."
+        case .keychain: "Couldn’t access Keychain. Unlock your device and try again."
         case .invalidResponse: "Couldn’t read the timer from Time Analysis. Refresh to try again."
         case .unavailable: "Can’t reach Time Analysis. Check your connection and refresh."
         case .missingAPI: "The tracker service isn’t available on the website yet."
@@ -128,8 +128,13 @@ protocol TrackerCredentials {
 struct TrackerKeychain: TrackerCredentials {
     var pushOnly = false
     private var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "com.homehomehooray.personal.TimeTracker.sync",
+        #if os(macOS)
+        let service = "com.homehomehooray.personal.TimeTrackerMac.sync"
+        #else
+        let service = "com.homehomehooray.personal.TimeTracker.sync"
+        #endif
+        return [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
          kSecAttrAccount as String: pushOnly ? "push-only" : "time-tracker"]
     }
 

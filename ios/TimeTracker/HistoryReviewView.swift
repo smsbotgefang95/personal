@@ -1,5 +1,11 @@
 import SwiftUI
 
+func durationLabel(_ duration: TimeInterval) -> String {
+    if duration > 0 && duration < 1 { return "<1 sec" }
+    return Duration.seconds(max(0, duration).rounded())
+        .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+}
+
 struct HistoryReviewView: View {
     let day: HistoryDay
     let review: HistoryReview
@@ -23,7 +29,7 @@ struct HistoryReviewView: View {
                 Label("Overlapping entries", systemImage: "exclamationmark.triangle.fill")
                     .font(.headline).foregroundStyle(.red).textCase(nil)
             } footer: {
-                Text("Shared time counts once. Tap a completed entry to adjust its times.")
+                Text("Shared time counts once. Select a completed entry to adjust its times.")
             }
         }
         if !review.gaps.isEmpty {
@@ -41,7 +47,7 @@ struct HistoryReviewView: View {
                 Text("Untracked · \(review.gaps.count)")
                     .font(.headline).foregroundStyle(.primary).textCase(nil)
             } footer: {
-                Text("Tap a gap to add an activity. You can adjust both times before saving.")
+                Text("Select a gap to add an activity. You can adjust both times before saving.")
             }
         }
         if !completed.isEmpty {

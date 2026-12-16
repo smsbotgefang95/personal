@@ -1,0 +1,263 @@
+import AppKit
+import SwiftUI
+import Carbon.HIToolbox
+
+@main
+@MainActor
+final class TimeTrackerMac: NSObject, NSApplicationDelegate {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = TimeTrackerMac()
+        app.delegate = delegate
+        delegate.defaults.register(defaults: ["showInDock": true])
+        app.setActivationPolicy(delegate.defaults.bool(forKey: "showInDock") ? .regular : .accessory)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+
+    private let panel = NSPopover()
+    private var status: NSStatusItem!
+    private var history: NSWindow?
+    private var settings: NSWindow?
+    private var tick: Timer?
+    private var poll: Task<Void, Never>?
+    private let shortcutItem = NSMenuItem(title: "Show Time Tracker", action: #selector(toggleTracker), keyEquivalent: "")
+    private var shortcut: EventHotKeyRef?
+    private var handler: EventHandlerRef?
+    private let defaults = UserDefaults.standard
+    private let store = TrackerStore()
+    private var lastIcon = ""
+    private var hasLaunched = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        defaults.register(defaults: ["showActivity": true, "useShortcut": true])
+        makeMenus()
+        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let button = status.button!
+        button.imagePosition = .imageLeading
+        button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        button.target = self
+        button.action = #selector(toggle)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        defaults.set(!registerShortcut(), forKey: "shortcutUnavailable")
+        panel.behavior = .transient
+        panel.animates = false
+        store.onDisplayChange = { [weak self] _ in
+            guard let self else { return }
+            updateButton()
+            if !store.connected {
+                history?.close()
+                history = nil
+            }
+        }
+        updateButton()
+        let clock = Timer(timeInterval: 1, target: self, selector: #selector(tickClock), userInfo: nil, repeats: true)
+        clock.tolerance = 0.1
+        RunLoop.main.add(clock, forMode: .common)
+        tick = clock
+        let notifications = NSWorkspace.shared.notificationCenter
+        for event in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            notifications.addObserver(self, selector: #selector(wake), name: event, object: nil)
+        }
+        // Keep the server state current even with the popover closed.
+        poll = Task {
+            while !Task.isCancelled {
+                await store.refresh()
+                do { try await Task.sleep(for: .seconds(15)) } catch { break }
+            }
+        }
+        hasLaunched = true
+        // An explicit launch should open the tracker, while a login launch stays quiet.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let login = event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+        if !login && (!store.connected || NSApp.activationPolicy() == .regular) { showTracker() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard hasLaunched else { return true }
+        showTracker()
+        return false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if store.isSaving { NSSound.beep(); return .terminateCancel }
+        return .terminateNow
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        tick?.invalidate()
+        poll?.cancel()
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        if let shortcut { UnregisterEventHotKey(shortcut) }
+        if let handler { RemoveEventHandler(handler) }
+    }
+
+    @objc private func wake() {
+        updateButton()
+        Task { await store.refresh() }
+    }
+
+    @objc private func tickClock() {
+        if store.active != nil { updateButton() }
+    }
+
+    private func updateButton() {
+        guard let button = status?.button else { return }
+        let now = Date()
+        let delayed = store.lastSync.map { now.timeIntervalSince($0) > 60 } ?? false
+        let stale = store.connected && !store.isDemo && (delayed || (!store.canTrack && !store.isSaving && store.message != nil))
+        let icon = stale ? "exclamationmark.triangle" : (store.active == nil ? "timer" : "timer.circle.fill")
+        var title = ""
+        if let active = store.active {
+            let elapsed = Duration.seconds(max(0, now.timeIntervalSince(active.start)).rounded(.down))
+            let clock = elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2)))
+            let name = active.taskName
+            let short = name.count > 16 ? String(name.prefix(15)) + "…" : name
+            title = " " + (defaults.bool(forKey: "showActivity") ? short + "  " : "") + clock
+        }
+        if store.isDemo { title = " Demo" + title }
+        if lastIcon != icon {
+            lastIcon = icon
+            button.image = NSImage(systemSymbolName: icon, accessibilityDescription: "Time Tracker")
+        }
+        if button.title != title { button.title = title }
+        button.toolTip = stale ? "Time Tracker · Check sync before switching" : "Time Tracker" + title
+        button.setAccessibilityLabel(button.toolTip)
+    }
+
+    @objc private func toggle() {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            panel.close()
+            let menu = NSMenu()
+            menu.addItem(withTitle: "Open Time Tracker", action: #selector(showTracker), keyEquivalent: "").target = self
+            if store.connected { menu.addItem(withTitle: "History", action: #selector(showHistory), keyEquivalent: "").target = self }
+            menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "Quit Time Tracker", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            if let button = status.button {
+                menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY), in: button)
+            }
+        } else {
+            toggleTracker()
+        }
+    }
+
+    @objc fileprivate func toggleTracker() {
+        if panel.isShown { panel.close() } else { showTracker() }
+    }
+
+    @objc private func showTracker() {
+        guard let button = status.button else { return }
+        if panel.isShown {
+            NSApp.activate()
+            panel.contentViewController?.view.window?.makeKeyAndOrderFront(nil)
+            return
+        }
+        if let sheet = history?.attachedSheet {
+            NSApp.activate()
+            sheet.makeKeyAndOrderFront(nil)
+            return
+        }
+        settings?.close()
+        let content = TrackerPanel(store: store, showHistory: showHistory, showSettings: showSettings, openAnalysis: openAnalysis)
+        panel.contentViewController = NSHostingController(rootView: content)
+        panel.contentSize = NSSize(width: 390, height: 580)
+        NSApp.activate()
+        panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        panel.contentViewController?.view.window?.makeKey()
+        Task { await store.refresh() }
+    }
+
+    @objc private func showHistory() {
+        guard store.connected else { return }
+        panel.close()
+        settings?.close()
+        if history == nil {
+            let content = MacHistoryView(store: store).tint(.indigo)
+            history = window("History", size: NSSize(width: 710, height: 650), view: content, resizable: true)
+        }
+        NSApp.activate()
+        history?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func showSettings() {
+        if let sheet = history?.attachedSheet {
+            NSApp.activate()
+            sheet.makeKeyAndOrderFront(nil)
+            return
+        }
+        panel.close()
+        if settings == nil {
+            let content = MacPreferences(store: store, shortcutChanged: registerShortcut, done: { [weak self] in
+                self?.settings?.close()
+                self?.showTracker()
+            }).tint(.indigo)
+            settings = window("Settings", size: NSSize(width: 440, height: 470), view: content, resizable: false)
+        }
+        NSApp.activate()
+        settings?.makeKeyAndOrderFront(nil)
+    }
+
+    private func window<V: View>(_ title: String, size: NSSize, view: V, resizable: Bool) -> NSWindow {
+        let host = NSHostingController(rootView: view)
+        host.sizingOptions = [.minSize]
+        let window = NSWindow(contentViewController: host)
+        window.title = "Time Tracker · " + title
+        window.isReleasedWhenClosed = false
+        if !resizable { window.styleMask.remove(.resizable) }
+        window.setContentSize(size)
+        window.center()
+        if resizable { window.setFrameAutosaveName("TrackerHistory") }
+        return window
+    }
+
+    private func openAnalysis() {
+        panel.close()
+        NSWorkspace.shared.open(URL(string: "https://personal.homehomehooray.com/time-analysis.html")!)
+    }
+
+    private func makeMenus() {
+        let menu = NSMenu()
+        func add(_ title: String) -> NSMenu {
+            let sub = NSMenu(title: title)
+            menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = sub
+            return sub
+        }
+        let app = add("Time Tracker")
+        shortcutItem.target = self
+        shortcutItem.keyEquivalentModifierMask = [.control, .option]
+        app.addItem(shortcutItem)
+        app.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        app.addItem(withTitle: "Quit Time Tracker", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = add("Edit")
+        for (name, action, key) in [("Undo","undo:","z"), ("Cut","cut:","x"), ("Copy","copy:","c"),
+                                    ("Paste","paste:","v"), ("Select All","selectAll:","a")] {
+            edit.addItem(withTitle: name, action: Selector(action), keyEquivalent: key)
+        }
+        let windows = add("Window")
+        windows.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        NSApp.mainMenu = menu
+    }
+
+    // Carbon registers just this shortcut. No event tap or accessibility permission.
+    @discardableResult private func registerShortcut() -> Bool {
+        if let shortcut { UnregisterEventHotKey(shortcut); self.shortcut = nil }
+        // Direct key events in an app window can bypass the system hotkey handler.
+        shortcutItem.keyEquivalent = defaults.bool(forKey: "useShortcut") ? "t" : ""
+        guard !shortcutItem.keyEquivalent.isEmpty else { return true }
+        let target = GetApplicationEventTarget()
+        if handler == nil {
+            var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            let installed = InstallEventHandler(target, { _, event, _ in
+                var id = EventHotKeyID()
+                guard let event, GetEventParameter(event, EventParamName(kEventParamDirectObject),
+                      EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
+                      id.signature == 0x4854544D, id.id == 1 else { return OSStatus(eventNotHandledErr) }
+                Task { @MainActor in (NSApp.delegate as? TimeTrackerMac)?.toggleTracker() }
+                return noErr
+            }, 1, &type, nil, &handler)
+            guard installed == noErr else { return false }
+        }
+        return RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(controlKey | optionKey),
+                                   EventHotKeyID(signature: 0x4854544D, id: 1), target, 0, &shortcut) == noErr
+    }
+}

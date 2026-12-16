@@ -1,0 +1,86 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		CA0000000000000000000064 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TimeTrackerMac.swift"; path = "TimeTracker/TimeTrackerMac.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000C8 = {isa = PBXBuildFile; fileRef = CA0000000000000000000064 /* TimeTrackerMac.swift */; };
+		CA0000000000000000000065 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacPreferences.swift"; path = "TimeTracker/MacPreferences.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000C9 = {isa = PBXBuildFile; fileRef = CA0000000000000000000065 /* MacPreferences.swift */; };
+		CA0000000000000000000066 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacTrackerView.swift"; path = "TimeTracker/MacTrackerView.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000CA = {isa = PBXBuildFile; fileRef = CA0000000000000000000066 /* MacTrackerView.swift */; };
+		CA0000000000000000000067 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacHistoryView.swift"; path = "TimeTracker/MacHistoryView.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000CB = {isa = PBXBuildFile; fileRef = CA0000000000000000000067 /* MacHistoryView.swift */; };
+		CA0000000000000000000068 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackerModel.swift"; path = "../ios/TimeTracker/TrackerModel.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000CC = {isa = PBXBuildFile; fileRef = CA0000000000000000000068 /* TrackerModel.swift */; };
+		CA0000000000000000000069 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackerStore.swift"; path = "../ios/TimeTracker/TrackerStore.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000CD = {isa = PBXBuildFile; fileRef = CA0000000000000000000069 /* TrackerStore.swift */; };
+		CA000000000000000000006A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackerTransport.swift"; path = "../ios/TimeTracker/TrackerTransport.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000CE = {isa = PBXBuildFile; fileRef = CA000000000000000000006A /* TrackerTransport.swift */; };
+		CA000000000000000000006B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoryModel.swift"; path = "../ios/TimeTracker/HistoryModel.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000CF = {isa = PBXBuildFile; fileRef = CA000000000000000000006B /* HistoryModel.swift */; };
+		CA000000000000000000006C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoryReviewView.swift"; path = "../ios/TimeTracker/HistoryReviewView.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000D0 = {isa = PBXBuildFile; fileRef = CA000000000000000000006C /* HistoryReviewView.swift */; };
+		CA000000000000000000006D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackerSurface.swift"; path = "../ios/TimeTrackerShared/TrackerSurface.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000D1 = {isa = PBXBuildFile; fileRef = CA000000000000000000006D /* TrackerSurface.swift */; };
+		CA000000000000000000006E = {isa = PBXFileReference; lastKnownFileType = image.icns; name = "TimeTracker.icns"; path = "TimeTracker/TimeTracker.icns"; sourceTree = "<group>"; };
+		CA00000000000000000000D2 = {isa = PBXBuildFile; fileRef = CA000000000000000000006E /* TimeTracker.icns */; };
+		CA000000000000000000006F = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "TimeTracker/Info.plist"; sourceTree = "<group>"; };
+		CA0000000000000000000002 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Time Tracker.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		CA0000000000000000000003 = {isa = PBXGroup; children = (CA0000000000000000000004, CA0000000000000000000005, CA0000000000000000000006, ); sourceTree = "<group>"; };
+		CA0000000000000000000004 = {isa = PBXGroup; children = (CA0000000000000000000064, CA0000000000000000000065, CA0000000000000000000066, CA0000000000000000000067, CA000000000000000000006E, CA000000000000000000006F, ); name = "Mac"; sourceTree = "<group>"; };
+		CA0000000000000000000005 = {isa = PBXGroup; children = (CA0000000000000000000068, CA0000000000000000000069, CA000000000000000000006A, CA000000000000000000006B, CA000000000000000000006C, CA000000000000000000006D, ); name = "Shared with iPhone"; sourceTree = "<group>"; };
+		CA0000000000000000000006 = {isa = PBXGroup; children = (CA0000000000000000000002, ); name = "Products"; sourceTree = "<group>"; };
+		CA0000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (CA00000000000000000000C8, CA00000000000000000000C9, CA00000000000000000000CA, CA00000000000000000000CB, CA00000000000000000000CC, CA00000000000000000000CD, CA00000000000000000000CE, CA00000000000000000000CF, CA00000000000000000000D0, CA00000000000000000000D1, ); runOnlyForDeploymentPostprocessing = 0; };
+		CA0000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		CA0000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (CA00000000000000000000D2, ); runOnlyForDeploymentPostprocessing = 0; };
+		CA000000000000000000000A = {isa = PBXNativeTarget; buildConfigurationList = CA000000000000000000000C; buildPhases = (CA0000000000000000000007, CA0000000000000000000008, CA0000000000000000000009, ); buildRules = (); dependencies = ();
+            name = TimeTrackerMac; productName = "Time Tracker"; productReference = CA0000000000000000000002; productType = "com.apple.product-type.application"; };
+		CA0000000000000000000001 = {isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = YES; };
+            buildConfigurationList = CA000000000000000000000B; compatibilityVersion = "Xcode 14.0"; developmentRegion = en;
+            hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = CA0000000000000000000003; productRefGroup = CA0000000000000000000006;
+            projectDirPath = ""; projectRoot = ""; targets = (CA000000000000000000000A, ); };
+		CA000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (CA0000000000000000000016, CA0000000000000000000017, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CA000000000000000000000C = {isa = XCConfigurationList; buildConfigurations = (CA0000000000000000000018, CA0000000000000000000019, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CA0000000000000000000016 = {isa = XCBuildConfiguration; buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                MACOSX_DEPLOYMENT_TARGET = 14.0;
+                SDKROOT = macosx;
+                SWIFT_VERSION = 5.0;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+            }; name = Debug; };
+		CA0000000000000000000018 = {isa = XCBuildConfiguration; buildSettings = {
+                CODE_SIGN_IDENTITY = "-";
+                CODE_SIGN_STYLE = Manual;
+                CURRENT_PROJECT_VERSION = 2;
+                ENABLE_HARDENED_RUNTIME = YES;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = TimeTracker/Info.plist;
+                MARKETING_VERSION = 1.1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTrackerMac;
+                PRODUCT_NAME = "Time Tracker";
+                SUPPORTED_PLATFORMS = macosx;
+            }; name = Debug; };
+		CA0000000000000000000017 = {isa = XCBuildConfiguration; buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                MACOSX_DEPLOYMENT_TARGET = 14.0;
+                SDKROOT = macosx;
+                SWIFT_VERSION = 5.0;
+                SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O";
+            }; name = Release; };
+		CA0000000000000000000019 = {isa = XCBuildConfiguration; buildSettings = {
+                CODE_SIGN_IDENTITY = "-";
+                CODE_SIGN_STYLE = Manual;
+                CURRENT_PROJECT_VERSION = 2;
+                ENABLE_HARDENED_RUNTIME = YES;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = TimeTracker/Info.plist;
+                MARKETING_VERSION = 1.1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTrackerMac;
+                PRODUCT_NAME = "Time Tracker";
+                SUPPORTED_PLATFORMS = macosx;
+            }; name = Release; };
+	};
+	rootObject = CA0000000000000000000001;
+}
