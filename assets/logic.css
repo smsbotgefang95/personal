@@ -100,6 +100,68 @@ main.container{padding-top:32px;min-height:calc(100vh - 180px)}
 .reading p+p{margin-top:7px;color:#37584f}
 .reading .ask{align-items:flex-start}
 .reading .ask svg{margin-top:.2em}
+.guide-entry,.guide-icon,.rule-list a,.related-lessons a,.guide-back,.rule-try h2,.diagnosis h2,.rule-name,.rule-related{display:flex;align-items:center;gap:9px}
+.guide-entry{border:1px solid #cbded4;background:#f3f8f1;border-radius:16px;padding:13px 18px;gap:14px;margin:16px 0 20px}
+.guide-icon{justify-content:center;color:#1e6754;background:#dceee3;flex:none;width:44px;height:44px;border-radius:13px}
+.guide-entry small{display:block;font-size:14px;color:#526d64}
+.guide-entry>svg,.rule-list svg,.related-lessons svg,.rule-name svg{margin-left:auto}
+.guide-entry:hover,.rule-list a:hover,.related-lessons a:hover{background:#e9f4ec}
+.guide,.diagnosis{overflow-wrap:anywhere}
+.guide h1,.guide h2,.rule-name{line-height:1.4}
+.guide h1{margin:6px 0 14px;text-wrap:balance}
+.guide .reading-modes{margin:18px 0}
+.guide span+span[lang=en],.rule-name span+span[lang=en]{display:block;font-weight:500;font-size:15px;color:#49665b}
+.guide h1 span+span[lang=en]{font-size:20px;margin-top:4px}
+.guide p+p{margin-top:6px}
+.guide p[lang=en]{color:#37584f;line-height:1.6}
+.guide summary{font-size:15px;color:var(--green);font-weight:650;padding:10px 0}
+.guide-checklist,.guide-sources{padding:3px 16px;border-radius:12px;background:#e9f2ec;line-height:1.75}
+.guide-checklist ol{margin:0 0 12px;padding-left:22px}
+.guide-checklist li+li{margin-top:10px}
+.guide-sources{margin-top:24px;font-size:14px}
+.guide-sources a{display:block;text-decoration:underline;padding:8px 0}
+.rule-group{margin-top:26px;--tile:#e0f1e8;--text:#236552}
+.rule-group.group-1{--tile:#e5effb;--text:#365a89}
+.rule-group.group-2{--tile:#fdf0d9;--text:#835114}
+.rule-list{background:white;border:1px solid var(--line);border-radius:16px;margin-top:12px;overflow:hidden}
+.rule-list a,.related-lessons a{gap:14px;padding:14px 18px;font-weight:650}
+.rule-list a+a,.related-lessons a+a{border-top:1px solid var(--line)}
+.rule-list b,.related-lessons b{flex:none;white-space:nowrap;font-size:14px;background:var(--tile,#e4f1eb);color:var(--text,#226851);padding:3px 8px;border-radius:8px;font-variant-numeric:tabular-nums}
+.guide-back{justify-content:space-between;margin-bottom:14px;flex-wrap:wrap}
+.guide-back .back{margin:0}
+.rule-formula{color:#285484;background:#ecf4fc;padding:11px;text-align:center;font-size:23px;font-family:Georgia,serif;border-radius:12px;margin-bottom:14px}
+.inference-table{margin-top:16px;font-size:14px}
+.inference-table ul{margin:12px 0;padding:0;list-style:none}
+.inference-table li{display:grid;grid-template-columns:1fr auto 50px;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.inference-table li b{text-align:right;color:#226851}
+.inference-table li.invalid b{color:#984021}
+.inference-table strong{font:18px Georgia,serif}
+.rule-try{margin:18px 0 22px;padding:16px 20px 8px;background:#fff4df;border-radius:14px;line-height:1.75}
+.rule-try h2,.related-lessons h2{font-size:18px;margin-bottom:9px}
+.rule-try h2{color:#884b16}
+.rule-try details{border-top:1px solid #eedbbc;margin-top:12px}
+.rule-try details[open]{padding-bottom:10px}
+.related-lessons a{padding:10px 0;font-weight:500}
+.diagnosis{padding:2px 0 2px 16px;border-left:3px solid #72a0c6;line-height:1.75;margin:19px 0}
+.diagnosis h2{font-size:14px;color:#365f85;gap:6px}
+.rule-name{width:fit-content;color:#204f7d;gap:9px;padding:5px 0;min-height:44px;font-size:18px;font-weight:650}
+.rule-name:hover{text-decoration:underline}
+.rule-related{color:var(--muted);font-size:14px;margin-top:6px;flex-wrap:wrap;gap:0 10px}
+.rule-related a{min-height:38px}
+@media(max-width:640px){
+  .guide-entry{padding:12px;gap:10px}
+  .guide-icon{height:36px;width:36px;border-radius:10px}
+  .guide-entry small{font-size:12px}
+  .guide h1{font-size:23px}
+  .guide h1 span+span[lang=en]{font-size:17px}
+  .guide span+span[lang=en],.rule-name span+span[lang=en]{font-size:14px}
+  .rule-list a{padding:12px 14px;gap:10px}
+  .inference-table li{grid-template-columns:1fr auto auto;gap:7px}
+  .inference-table strong{font-size:16px}
+  .rule-try{padding-inline:14px}
+  .diagnosis{padding-left:12px}
+  .rule-name{font-size:17px}
+}
 @media(max-width:640px){
   .english{font-size:18px}
   .reading-credit{gap:0 9px;font-size:12px}

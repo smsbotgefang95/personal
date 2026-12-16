@@ -43,6 +43,7 @@
       const prior=state.runs[route], current=latest.runs[route];
       state=latest;
       renderHeader(route);
+      if(route==='rules') return; // Keep a self-check open across sync acknowledgements.
       // Do not interrupt a local draft, close its explanation or disturb IME input
       // on an acknowledgement or an unrelated change from the other device.
       if(prior && current && prior.id===current.id && prior.index===current.index &&
@@ -189,6 +190,13 @@
   const heading = (title, extra='') => `<div class="section"><h2>${title}</h2>${extra}</div>`;
   const link = (url, label) => `<a class="link" href="#${url}">${label}${icon('next',16)}</a>`;
   const back = (url, label) => `<a class="back" href="#${url}">${icon('back',17)}${label}</a>`;
+  const languageBar = () => `<div class="reading-modes" role="group" aria-label="讲解语言">
+    ${[...readingModes].map(([mode,name])=>`<button data-action="reading/${mode}" aria-pressed="${mode===reading}" lang="${mode==='en'?'en':'zh-Hans'}">${name}</button>`).join('')}
+  </div>`;
+  // An older offline cache may be missing the guide during the first update.
+  const guide = window.logicRules && window.logicGuide
+    ? window.logicGuide({lessons,language:()=>reading,languageBar,icon,back,link,pad})
+    : null;
   const btn = (act, label, cls='primary') => `<button class="${cls}" data-action="${act}">${label}</button>`;
   const meter = (n,max) => `<div class="meter"><i style="width:${100*n/max}%"></i></div>`;
   const dots = id => `<span class="dots" aria-label="三项训练">${poolOf(id).map(q=>{
@@ -235,6 +243,7 @@
       <img class="owl" src="assets/logic-owl.svg" alt="">
     </section>
     ${other && !completed(other)?`<a class="resume" href="#practice">${icon('reset')} 继续${escape(other.title)} · 已答 ${answered(other)} / ${other.items.length} 题 ${icon('next')}</a>`:''}
+    ${guide?.intro() || ''}
     ${heading('更多练习')}
     <div class="grid modes">${modes.map(([action,title,sub],i)=>btn(action,`${illustration(i)}<span><strong>${title}</strong><small>${sub}</small></span>${icon('next',17)}`,'mode')).join('')}</div>
     ${heading('谬误图鉴',link('library','查看全部 28 种'))}
@@ -244,7 +253,7 @@
     const row = groups.find(g=>g[0]===group);
     const list = lessons.filter(l=>(!row || row.includes(l.id)) && (group!=='收藏' || state.stars.includes(l.id))
       && (group!=='已学' || learned(l.id)) && (group!=='未学' || !learned(l.id))
-      && [l.title,l.en,l.alias,l.gist,l.lesson,...Object.values(l.english),pad(l.id)]
+      && [l.title,l.en,l.alias,l.gist,l.lesson,...Object.values(l.english),guide?.keywords(l.id),pad(l.id)]
         .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
     const empty = group==='已学' && !state.learned.length ? '读完一讲后，点「标记为已学」，就能在这里找到它。'
       : group==='未学' && state.learned.length===lessons.length ? '28 讲都已学完，随时可以回来复习。'
@@ -253,7 +262,8 @@
     return list.map(card).join('') || `<div class="empty">${empty}${btn('clear','查看全部','secondary')}</div>`;
   }
   function library() {
-    return `<div class="title-row"><h1>谬误图鉴 <small id="read-count">${readCount()}</small></h1><label class="search">${icon('search')}<input type="search" aria-label="搜索图鉴" value="${escape(search)}" placeholder="搜索名称、关键词或英文"></label></div>
+    return `<div class="title-row"><h1>谬误图鉴 <small id="read-count">${readCount()}</small></h1><label class="search">${icon('search')}<input type="search" aria-label="搜索图鉴" value="${escape(search)}" placeholder="搜索谬误、规律或英文"></label></div>
+    ${guide?.intro() || ''}
     <div class="filters">${['全部','未学','已学','收藏',...groups.map(g=>g[0])].map(g=>`<button data-action="filter/${g}" class="${g===group?'active':''}" aria-pressed="${g===group}">${g==='收藏'?icon('save',16):''}${g}</button>`).join('')}</div>
     <div class="grid" id="cards">${cards()}</div>`;
   }
@@ -264,6 +274,7 @@
     const label = (zh,en) => `<b>${reading==='en'?'':zh}${reading==='both'?' · ':''}${reading==='zh'?'':`<span lang="en">${en}</span>`}</b>`;
     return `<div class="reading-copy">${text('lesson')}</div>
       <div class="example">${label('容易说成','The mistake')}${text('example')}</div>
+      ${guide?.diagnosis(l.id) || ''}
       <div class="example corrected">${label('换个说法','A better way to put it')}${text('fix')}</div>
       <div class="ask">${icon('light',21)}<div>${text('ask')}</div></div>`;
   }
@@ -276,9 +287,7 @@
         <button data-action="edition/${l.id}" lang="en">${icon('book',16)}Being Logical · V.${l.id} · p. ${l.page}</button>
         <span>${reading==='en'?'Original study notes':'学习笔记 · 非原文'}</span>
       </div>
-      <div class="reading-modes" role="group" aria-label="讲解语言">
-        ${[...readingModes].map(([mode,name])=>`<button data-action="reading/${mode}" aria-pressed="${mode===reading}" lang="${mode==='en'?'en':'zh-Hans'}">${name}</button>`).join('')}
-      </div>
+      ${languageBar()}
       <div class="reading">${lessonBody(l)}</div>
       <div class="line lesson-actions">${learnButton(l.id)}
         <span class="hint">${dots(l.id)}答对 ${stats(state,poolOf(l.id)).solved} / 3</span>
@@ -356,7 +365,8 @@
     <p><b>${q.valid?'下次也可以这样想':'试试这样说'}　</b>${q.better}</p>
     <details class="expand"><summary>相关讲解 · ${l.title}</summary>
     ${reading==='en'?'':`<p>${l.lesson}</p><p>${l.ask}</p>`}
-    ${reading==='zh'?'':`<div lang="en"><p><b>${l.en}</b></p><p>${l.english.lesson}</p><p>${l.english.ask}</p></div>`}</details></div>
+    ${reading==='zh'?'':`<div lang="en"><p><b>${l.en}</b></p><p>${l.english.lesson}</p><p>${l.english.ask}</p></div>`}
+    ${guide?link('lesson/'+l.id,reading==='en'?'See the lesson and rule':'查看例子与对应规则'):''}</details></div>
     <div class="actions">${btn('next',(index===items.length-1?'查看结果':'下一题')+icon('arrow'))}</div>`:''}
     </section></div>`;
   }
@@ -368,16 +378,17 @@
     });
   }
   function renderHeader(route) {
-    const tab=route==='lesson'?'library':['daily','practice'].includes(route)?'home':route;
+    const tab=['lesson','rules'].includes(route)?'library':['daily','practice'].includes(route)?'home':route;
     $('nav').innerHTML=tabs.map(([url,title,symbol])=>`<a href="#${url}" ${tab===url?'aria-current="page"':''}>${icon(symbol)}${title}${url==='review'&&wrong(state).length?`<em>${wrong(state).length}</em>`:''}</a>`).join('');
     $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
     $('#about').innerHTML=icon('help',22);
   }
   function render(keep=false) {
-    const [route,id]=nav();
+    const [route,id,from]=nav();
     renderHeader(route);
     let html;
     if (route==='library') html=library();
+    else if(route==='rules') html=guide?guide.page(id,from):'<p>逻辑基础还未下载，请联网后刷新。其他练习仍可使用。</p>';
     else if(route==='lesson'&&topic(+id)) html=lesson(topic(+id));
     else if(route==='review') html=review();
     else if(route==='progress') html=progress();
@@ -410,7 +421,7 @@
       case 'sync': showSync();break;
       case 'disconnect': client.disconnect();break;
       case 'reading':
-        if (slot!=='lesson' || !readingModes.has(param) || reading===param) return;
+        if (!['lesson','rules'].includes(slot) || !readingModes.has(param) || reading===param) return;
         reading=param;
         try { storage?.setItem(readingKey,reading); } catch { /* Keep the selection for this session. */ }
         render(true);
@@ -430,6 +441,7 @@
       case 'about':
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
           <p>今日五题从 84 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 16 道推理判断题，所有错题都能随时重练。</p>
+          <p>在首页或图鉴打开「逻辑基本规律与推理规则」。每讲的「错在哪里？」会分析例子中的具体问题。点击规则名称即可查看详解。基础自测不计入练习成绩。</p>
           <p>讲解可选中文、中英对照或 English。这台设备会记住你的选择。点击书名可查看英文版出处和页码。</p>
           <p>读完一讲，点「标记为已学」。可在图鉴中筛选「已学」或「未学」，也可以回到讲解页撤销标记。标记不影响答题成绩。</p>
           <p>点击顶部云朵可以连接另一台设备，同步已学标记、练习进度、错题和收藏。填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
