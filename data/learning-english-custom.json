@@ -1306,11 +1306,11 @@
       "week": 50
     },
     {
-      "content": "Two times a week<div><div>Two times a month</div><div><span>Two times a year</span></div><div><br></div><div><div>Three times a week</div></div></div>",
+      "content": "Two times (one) <SPAN class=\"note-color-red\">a</SPAN> week<div><div>Two times a month</div><div><span>Two times a year</span></div><div><br></div><div><div>Three times a week</div></div></div>",
       "date": "2026-12-14",
       "id": "242bf39a-1b12-46df-a664-a31155df89f9",
       "title": "次数Time",
-      "updatedAt": "2026-12-14T20:34:20.894Z",
+      "updatedAt": "2026-12-16T20:16:48.603Z",
       "week": 51
     },
     {
@@ -1348,6 +1348,6 @@
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-16T20:15:23Z",
+  "updatedAt": "2026-12-16T20:16:48Z",
   "vocabulary": []
 }
