@@ -206,6 +206,12 @@ struct TimeTrackerTests {
     }
 
     @MainActor static func main() async throws {
+        let catalogBreak = TrackerTask(listId: "personal", taskId: "86a9tae9b", taskName: "🏖️ Take a break", listName: "Personal")
+        let nativeBreak = TrackerTask(listId: "personal", taskId: "native-task:take-a-break", taskName: "Take  A Break", listName: "Personal")
+        let workBreak = TrackerTask(listId: "work", taskId: nativeBreak.taskId, taskName: catalogBreak.taskName, listName: "Work")
+        precondition(TrackerStore.searchRows([nativeBreak, catalogBreak, workBreak]) == [catalogBreak, workBreak])
+        precondition(TrackerStore.searchRows([catalogBreak, nativeBreak]) == [catalogBreak])
+        precondition(TrackerStore.searchRows([nativeBreak]) == [nativeBreak])
         try testHistoryCalendar()
         try testDailyReview()
         let port = UInt16(CommandLine.arguments[1])!

@@ -82,14 +82,33 @@ final class TrackerStore {
         onDisplayChange?(display)
     }
 
+    // Keep the full task list for history, favorites and timer operations.
+    // Search prefers the catalog record when an older native alias also matches.
+    static func searchRows(_ matches: [TrackerTask]) -> [TrackerTask] {
+        struct Alias: Hashable {
+            let list: String
+            let name: String
+        }
+        func alias(_ task: TrackerTask) -> Alias {
+            let name = task.sortName.split(whereSeparator: \.isWhitespace)
+                .joined(separator: " ").lowercased()
+            return Alias(list: task.listId, name: name)
+        }
+        let catalog = Set(matches.lazy.filter { !$0.taskId.hasPrefix("native-task:") }.map(alias))
+        return matches.filter { task in
+            guard task.taskId.hasPrefix("native-task:") else { return true }
+            let key = alias(task)
+            return key.name.isEmpty || !catalog.contains(key)
+        }
+    }
+
     func search(_ query: String) -> [TrackerTask] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !words.isEmpty else { return tasks }
-        return tasks.filter { task in
+        return Self.searchRows(tasks.filter { task in
             words.allSatisfy { word in
                 task.taskName.localizedStandardContains(word) || task.listName.localizedStandardContains(word)
             }
-        }
+        })
     }
 
     func preview() {
