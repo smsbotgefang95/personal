@@ -127,7 +127,7 @@
         if(client.connected && syncInfo.pending) client.flush();
       } else {
         client.reload();
-        if(nav()[0]==='home') render(true);
+        if(nav()[0]==='home' || (nav()[0]==='daily' && !dayRun())) render(true);
         refreshSync();
       }
     });
@@ -177,7 +177,6 @@
   const edition = 'https://books.google.com/books/about/Being_Logical.html?id=Cj6FDwAAQBAJ';
   const topic = id => lessons[id-1];
   const poolOf = id => normal.filter(q => q.lessonId===id);
-  const dayRun = () => state.runs.daily?.day===dateKey() ? state.runs.daily : null;
   const completed = run => run?.index >= run?.items.length;
   const hit = item => item.selected === bank.get(item.key).answer;
   const answered = run => run.items.filter(t=>t.selected!==null).length;
@@ -230,8 +229,55 @@
       ${reading==='en' ? `<p lang="en">${l.english.gist}</p>` : `<p>${l.gist}</p>`}
       <div class="spread">${dots(l.id)}${icon('arrow')}</div></a>${star(l.id)}</article>`;
   }
+  const dailySet = q => drills.get('drill-'+q.rule);
+  function dayRun() {
+    const run=state.runs.daily;
+    if(run?.day!==dateKey()) return null;
+    // A legacy set may have been opened but never attempted. Only replace
+    // that set on Start, and never discard an answer or a local draft.
+    if(!catalog || run.index || run.items.some(i=>i.selected!==null || i.note)) return run;
+    const sets=run.items.map(i=>dailySet(bank.get(i.key)));
+    return new Set(sets).size===5 && new Set(sets.map(s=>s.section)).size===catalog.length ? run : null;
+  }
+  const dailyPool = () => C.daily(state,dateKey(),catalog,drills);
+  const dailyHelp = '每天从 17 条规律和规则中选 5 条，覆盖三大类。优先复习到期错题，巩固正确率较低的规则，同时练习还没接触或练得较少的内容。';
+  function dailyIntro(run,pool) {
+    if(completed(run)) return `本轮答对 ${run.items.filter(hit).length} / ${run.items.length} 题。`;
+    if(run) return `已答 ${answered(run)} / ${run.items.length} 题。`;
+    if(!catalog) return '根据练习记录，复习错题、尝试新题。';
+    const history=pool.map(q=>stats(state,dailySet(q).pool));
+    const fresh=history.filter(r=>!r.total).length;
+    const weak=history.filter(r=>r.correct<r.total).length;
+    if(fresh===pool.length) return '<span>覆盖三大类，</span><span>初练 5 条规则。</span>';
+    if(fresh) return `<span>巩固 ${pool.length-fresh} 条规则，</span><span>初练 ${fresh} 条新规则。</span>`;
+    return weak ? `重点巩固 ${weak} 条曾答错的规则。` : '按练习进度，穿插新题和复习题。';
+  }
+  function dailyMix(pool) {
+    if(!catalog) return '';
+    return `<div class="daily-mix" aria-label="今日题目分布">
+      ${catalog.map(({index,title})=>`<div class="group-${index}"><strong>${title[0]}</strong>
+        <span>${pool.filter(q=>dailySet(q).section===index).length} 题</span></div>`).join('')}
+    </div>`;
+  }
+  function dailyRecap(items) {
+    if(!catalog) return '';
+    return heading('本轮规则表现',link('progress','我的进度'))+`<section class="sheet daily-recap">
+      ${catalog.map(({index,title,entries})=>{
+        const attempts=items.filter(i=>dailySet(bank.get(i.key)).section===index);
+        if(!attempts.length) return '';
+        return `<div class="group-${index}"><h3 class="spread">${title[0]}<small>答对 ${attempts.filter(hit).length} / ${attempts.length} 题</small></h3>
+          ${entries.map(({rule,number})=>{
+            const part=attempts.filter(i=>bank.get(i.key).rule===rule.key);
+            if(!part.length) return '';
+            const correct=part.filter(hit).length;
+            return `<a href="#progress/${rule.key}"><span>${pad(number)}　${rule.name[0]}</span>
+              <strong class="${correct===part.length?'':'missed'}">${part.length>1?correct+' / '+part.length:correct?'答对':'答错'}</strong>${icon('next',15)}</a>`;
+          }).join('')}</div>`;
+      }).join('')}</section>`;
+  }
   function home() {
     const run=dayRun(), done=completed(run);
+    const pool=run?run.items.map(i=>bank.get(i.key)):dailyPool();
     const d=new Date();
     const modes=[
       ['mix','随机练习','10 道情境题，混合训练'],
@@ -244,14 +290,14 @@
     const recent = wrong(state).map(q=>q.lessonId);
     const suggestions = [...new Set([...recent,24,7,23,2,10,...lessons.map(l=>l.id)])]
       .sort((a,b)=>Number(stats(state,poolOf(a)).solved===3)-Number(stats(state,poolOf(b)).solved===3)).slice(0,3);
-    return `<section class="hero">
+    return `<div class="today"><section class="hero">
       <div class="date">${icon('calendar',17)}${d.getMonth()+1} 月 ${d.getDate()} 日 <span>·</span> 星期${'日一二三四五六'[d.getDay()]}</div>
       <h1>${done?'今日练习完成':'今日五题'}</h1>
-      <p>${done?`本轮答对 ${run.items.filter(hit).length} 题，看看每一步的理由。`:'<span>从日常对话里，练习</span>找漏洞、提问题、改说法。'}</p>
+      <p>${dailyIntro(run,pool)}</p>
       <div class="actions">${btn('daily',(done?'查看回顾':run?'继续练习':'开始练习')+icon('arrow',20))}
-        <span class="hint">${run?`已答 ${answered(run)} / 5 题`:icon('clock',16)+'约 5 分钟'}</span></div>
+        ${catalog?btn('daily-help','选题依据'+icon('help',16),'link'):''}</div>
       <img class="owl" src="assets/logic-owl.svg" alt="">
-    </section>
+    </section>${dailyMix(pool)}</div>
     ${other && !completed(other)?`<a class="resume" href="#practice">${icon('reset')} 继续${escape(other.title)} · 已答 ${answered(other)} / ${other.items.length} 题 ${icon('next')}</a>`:''}
     ${latest?`<a class="resume" href="#${latest[0]}">${icon('target')} 继续专项 · ${escape(latest[1].title)} · 已答 ${answered(latest[1])} / ${latest[1].items.length} 题 ${icon('next')}</a>`:''}
     ${catalog?`<div class="study-pair">${guide.intro()}
@@ -613,6 +659,7 @@
   }
   function quiz(run,set) {
     const {items,index}=run;
+    const isDaily=run===state.runs.daily;
     const reviewing=set?.review;
     const parent=reviewing?(set.key==='all'?'review':'review/'+set.key):set?'drills/'+set.key:'home';
     if (completed(run)) {
@@ -628,13 +675,14 @@
           errors.length?'答错的题已记入错题本。先回想哪里推得太快，再看解析。':'选一句今天听到的话，试着说出它的前提和结论。'}</p>
         <div class="actions">${nextAction}
           <a class="${nextAction?'secondary':'primary'}" href="#${parent}">${reviewing?'返回错题本':set?'返回规则专项':'回到首页'}</a></div>
-      </section>${heading('逐题回顾')}<div class="sheet review-list">${items.map(explain).join('')}</div></div>`;
+      </section>${isDaily?dailyRecap(items):''}${heading('逐题回顾')}<div class="sheet review-list">${items.map(explain).join('')}</div></div>`;
     }
     const item=items[index], q=bank.get(item.key), l=topic(q.lessonId);
+    const category=isDaily && catalog ? catalog[dailySet(q).section] : null;
     const answered=item.selected!==null, correct=hit(item);
     return `<div class="narrow">${back(parent,reviewing?'暂停并返回错题本':set?'暂停并返回规则专项':'暂停并返回')}
     <section class="quiz sheet"><div class="spread"><b>${escape(run.title)}</b><span class="hint">第 ${index+1} / ${items.length} 题</span></div>${meter(index+Number(answered),items.length)}
-    <div class="eyebrow">${skills[q.type]}　·　${q.scene}</div>
+    <div class="eyebrow">${category?`<span class="daily-category group-${category.index}">${category.title[0]}</span>`:''}${skills[q.type]}　·　${q.scene}</div>
     <blockquote>${q.text}</blockquote>
     <details class="note" ${item.note?'open':''}><summary>先写下你的判断和理由（选填）</summary><textarea maxlength="500" rows="3" aria-label="我的判断和理由" placeholder="结论是什么？依据够吗？有没有其他解释？">${escape(item.note)}</textarea></details>
     <h2>${prompts[q.type]}</h2><div class="choices">${item.order.map((choice,i)=>{
@@ -685,7 +733,8 @@
     else if(route==='review') html=review();
     else if(reviews.has(route)) html=state.runs[route]?quiz(reviewView(state.runs[route]),reviews.get(route)):review();
     else if(route==='progress') html=progress();
-    else if((route==='daily'||route==='practice') && state.runs[route]) html=quiz(state.runs[route]);
+    else if(route==='daily' && dayRun()) html=quiz(state.runs.daily);
+    else if(route==='practice' && state.runs.practice) html=quiz(state.runs.practice);
     else html=home();
     main.innerHTML=html;
     labelStars();
@@ -714,6 +763,7 @@
   function handle(action) {
     const [kind,param]=action.split('/'), id=Number(param);
     const slot=nav()[0], run=state.runs[slot], item=run?.items?.[run.index];
+    if(slot==='daily' && (kind==='answer' || kind==='next') && !dayRun()) { go('home'); return; }
     if(kind==='copy-pair') return copyPair();
     if(kind==='refresh-sync') {
       client.flush().then(()=>{
@@ -751,7 +801,7 @@
       case 'about':
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
           <p>答题后，点解析里的规则名称查看详解。规则说明针对题干中的推理，无论你选哪个答案，都可以对照学习。</p>
-          <p>今日五题从 ${normal.length} 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 ${questions.length-normal.length} 道推理判断题，所有错题都能随时重练。</p>
+          <p>「今日五题」${dailyHelp}题库包括 ${normal.length} 道情境题和 ${questions.length-normal.length} 道推理判断题。</p>
           <p>「规则专项」把 ${questions.length} 道练习题按解析中的主要规则归类。可以逐条练习，也可以选一大类混合练 5 题。各条规则、各类混合练习都能分别暂停和继续，答错的题会进入错题本。</p>
           <p>「错题本」沿用同样的分类。可以复习单条规则、整类或全部错题。复习进度单独保存，一道题在任意练习中答对后，就会从各处的错题列表移出。</p>
           <p>「我的进度」按同样的三大类、17 条规律和规则统计。重做同一道题不增加已练题数，但每次作答都计入正确率。按正确率从低到高排序后，可以直接复习错题或开始专项练习。</p>
@@ -762,9 +812,16 @@
           <p>点击顶部云朵可以连接另一台设备，同步已学标记、练习进度、错题和收藏。填写的想法只在当前浏览器保存。今日五题和规则专项单独保留，其他练习新开一组会替换上一组。</p>
           <p>在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”，即可从主屏幕打开。</p>
           <p class="line">分类参考 D.Q. 麦克伦尼<a href="https://www.dedao.cn/ebook/detail?id=ORa2P4NNLqmQPG2178z5gvkDndlOxWyYNblWajK6BEVXYRrJpA9M4oybeZpqAKQg">《简单的逻辑学》第五章</a>。练习方式参考<a href="https://www.righthere.co/tools/siwei-liqi">《思维的利器》</a>。讲解、情境和练习均为独立编写。</p>`); break;
+      case 'daily-help':
+        show('今日五题怎么选？',`<p>${dailyHelp}</p>
+          <p>进度按练过的不同题目计算，正确率包括每次作答。还没练过的规则单独安排，不算作答错。</p>
+          <p>答错的原题从次日起优先复习。连续答对后，复习间隔依次为 2、5、12 天。今天也可以换一道题练同一条规则。</p>
+          <p>开始后，今天的题目就固定了。作答前只显示大类，答题后可以查看具体规则和解析。</p>
+          ${link('progress','查看我的进度')}`);
+        break;
       case 'daily':
         if(dayRun()) go('daily');
-        else start('今日五题',C.daily(state,dateKey()),'daily');
+        else start('今日五题',dailyPool(),'daily');
         break;
       case 'mix': start('随机练习',C.practice(state,normal,10)); break;
       case 'check': start('推理判断',C.practice(state,questions.filter(q=>q.type===3),8)); break;

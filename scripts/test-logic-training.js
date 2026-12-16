@@ -10,12 +10,14 @@ let seed = 28;
 const math = Object.create(Math);
 math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 const context = vm.createContext({ window: { logicLessons: [] }, Math: math });
-for (const name of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core']) {
+for (const name of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core', 'rules', 'guide']) {
   const filename = path.join(__dirname, '..', 'assets', 'logic-' + name + '.js');
   vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
 }
 const { logicCore: core, logicChecks: checks } = context.window;
 const { bank, lessons, questions, normal, dateKey } = core;
+const {catalog} = context.window.logicGuide({lessons});
+const sets = core.drillSets(catalog);
 const chapter = [
   '否定前件', '肯定后件', '中项不周延', '偷换概念', '窃取论题', '虚假假设', '稻草人谬误',
   '误用传统', '以暴易暴', '民主谬误', '对人不对事', '压制理性', '滥用专家意见', '质的量化',
@@ -156,17 +158,70 @@ test('Reviews advance by 2, 5 and 12 days, cap at 12 and reset on a miss', () =>
   }
 });
 
-test('Daily sets prioritize an old mistake and a due review, excluding binary checks', () => {
+function daily(state,offset) {
+  const set=core.daily(state,dateKey(date(offset)),catalog,sets);
+  assert.equal(set.length,5);
+  assert.equal(new Set(set.map(q=>q.rule)).size,5);
+  assert.equal(new Set(set.map(q=>sets.get('drill-'+q.rule).section)).size,3);
+  return set;
+}
+
+test('Daily practice prioritizes due mistakes including checks, then covers untouched rules', () => {
   const state = core.empty();
   const missed = bank.get('10.1');
   const due = bank.get('28.2');
   answer(state, due, 0, 0);
   answer(state, missed, 1, 1);
   answer(state, bank.get('c0'), 1 - bank.get('c0').answer, 0);
-  const set = core.daily(state, dateKey(date(2)));
-  assert.ok(set.includes(missed) && set.includes(due));
-  assert.ok(set.every(q => q.type < 3));
-  assert.equal(new Set(set.map(q => q.type)).size, 3);
+  const initial=JSON.stringify(state);
+  const set = daily(state,2);
+  assert.ok(set.includes(missed) && set.includes(bank.get('c0')));
+  assert.equal(set.filter(q=>![missed.rule,'conditional',due.rule].includes(q.rule)).length,3);
+  assert.deepEqual(daily(state,2),set);
+  assert.equal(JSON.stringify(state),initial);
+});
+
+test('The weakest rule gets a different question today and the missed one when due',()=>{
+  const state=core.empty();
+  const missed=bank.get('7.0');
+  answer(state,missed,1,0);
+  answer(state,bank.get('7.1'),0,0);
+  answer(state,bank.get('7.2'),0,0);
+  for(const q of normal.filter(q=>[1,2,3].includes(q.lessonId))) answer(state,q,0,0);
+  const set=daily(state,0);
+  assert.equal(set[0].rule,'relevance');
+  assert.ok(set.every(q=>!state.progress[q.key]));
+  assert.equal(set.filter(q=>!['relevance','conditional','syllogism'].includes(q.rule)).length,4);
+  assert.equal(daily(state,1)[0],missed);
+});
+
+test('Accuracy includes corrected attempts, and coverage breaks ties independently of rule size',()=>{
+  const state=core.empty();
+  for (const q of [bank.get('4.0'),bank.get('1.0'),bank.get('7.0')]) {
+    answer(state,q,1,0);
+    answer(state,q,0,0);
+  }
+  // Each last answer is correct. Conditional is 1/3, the other two are 1/2.
+  answer(state,bank.get('1.0'),1,0);
+  answer(state,bank.get('1.0'),1,0);
+  answer(state,bank.get('1.0'),1,0);
+  answer(state,bank.get('1.0'),0,0);
+  const set=daily(state,0);
+  assert.equal(set[0].rule,'conditional');
+  assert.equal(set[2].rule,'relevance'); // 1 of 24 seen vs. 1 of 5.
+  assert.ok(set.every(q=>!state.progress[q.key]));
+});
+
+test('Due reviews rotate into a familiar bank, even when every rule has fresh material',()=>{
+  const state=core.empty();
+  for(const {key} of context.window.logicRules.rules) {
+    const q=sets.get('drill-'+key).pool[0];
+    answer(state,q,q.answer,0);
+  }
+  const set=daily(state,2);
+  assert.equal(set.filter(q=>state.progress[q.key]).length,1);
+  for(const q of questions) answer(state,q,q.answer,3);
+  assert.equal(daily(state,3).length,5); // All questions still in cooldown.
 });
 
 test('Skill rotation never forces an early review when other skills have unseen questions', () => {
@@ -174,9 +229,23 @@ test('Skill rotation never forces an early review when other skills have unseen 
   for (const q of normal.filter(q => q.type === 0)) {
     answer(state, q, q.lessonId === 1 ? 1 : 0, 0);
   }
-  const set = core.daily(state, dateKey(date(0)));
+  const set = daily(state,0);
   assert.equal(set.length, 5);
   assert.ok(set.every(q => !state.progress[q.key]), 'Neither a same-day mistake nor a future review is due');
+});
+
+test('Repeated misses keep review time without crowding out new rules',()=>{
+  const state=core.empty(), practiced=new Set();
+  for(let i=0;i<10;i++) {
+    const set=daily(state,i);
+    if(i) assert.ok(set.some(q=>state.progress[q.key]?.wrong));
+    if(practiced.size<17) assert.ok(set.some(q=>!practiced.has(q.rule)));
+    for(const q of set) {
+      practiced.add(q.rule);
+      answer(state,q,1-q.answer,i);
+    }
+  }
+  assert.equal(practiced.size,17);
 });
 
 test('A partial question bank cannot hang the scheduler', () => {
@@ -190,21 +259,23 @@ test('A partial question bank cannot hang the scheduler', () => {
   assert.equal(new Set(set.map(q => q.lessonId)).size, 2);
 });
 
-test('60 daily sessions rotate all scenarios without premature reviews or duplicate lessons', () => {
+test('60 daily sessions rotate all 17 rules and 126 questions without premature reviews', () => {
   const state = core.empty();
+  const practiced = new Set();
   for (let i = 0; i < 60; i++) {
     const day = dateKey(date(i));
-    const set = core.daily(state, day);
-    assert.equal(set.length, 5);
+    const set = daily(state,i);
     assert.equal(new Set(set.map(q => q.lessonId)).size, 5, day);
     for (const q of set) {
-      assert.ok(normal.includes(q), q.key);
+      assert.ok(questions.includes(q), q.key);
+      practiced.add(q.rule);
       const previous = state.progress[q.key];
       assert.ok(!previous || previous.due <= day, day + ': ' + q.key + ' due ' + previous?.due);
       answer(state, q, q.answer, i);
     }
+    if(i===3) assert.equal(practiced.size,17);
   }
   assert.equal(core.stats(state).total, 300);
-  assert.equal(core.stats(state).seen, 84);
+  assert.equal(core.stats(state).seen, 126);
   assert.equal(core.streak(state, date(59)), 60);
 });

@@ -56,6 +56,66 @@ function openApp(journal=new Map()) {
   };
 }
 
+test('the daily preview matches the saved session, resumes without reselecting and recaps all five rules',()=>{
+  const journal=new Map();
+  const first=openApp(journal);
+  const before=first.visit('#home');
+  const planned=C.daily(C.empty(),C.dateKey(),catalog);
+  for (const [i,title] of sections.entries()) {
+    const n=planned.filter(q=>sets.get('drill-'+q.rule).section===i).length;
+    assert.ok(before.includes(title[0]));
+    assert.ok(before.includes('<span>'+n+' 题</span>'));
+  }
+  assert.equal(journal.size,0);
+  const quiz=first.click('daily');
+  const initial=first.saved().runs.daily;
+  assert.deepEqual(initial.items.map(i=>i.key),Array.from(planned,q=>q.key));
+  assert.ok(quiz.includes(planned[0].text));
+  assert.match(quiz,/daily-category/);
+  assert.ok(!quiz.includes(planned[0].reasoning[0]));
+  first.click('answer/'+(1-planned[0].answer));
+  first.click('next');
+  const saved=first.saved().runs.daily;
+  const next=openApp(journal);
+  next.visit('#home');
+  assert.ok(next.click('daily').includes(planned[1].text));
+  assert.deepEqual(next.saved().runs.daily,saved);
+  for(const q of planned.slice(1)) {
+    next.click('answer/'+q.answer);
+    next.click('next');
+  }
+  assert.match(next.html(),/答对 4 \/ 5 题/);
+  for(const q of planned) assert.ok(next.html().includes('href="#progress/'+q.rule+'"'));
+  const completed=next.saved();
+  next.visit('#home');
+  assert.match(next.click('daily'),/本轮规则表现/);
+  assert.deepEqual(next.saved(),completed);
+});
+
+test('a saved legacy daily set is refreshed on Start only if untouched, and stale links show today’s plan',()=>{
+  for (const mode of ['untouched','draft','answered','yesterday']) {
+    const state=C.empty();
+    const run=state.runs.daily=C.makeRun('今日五题',C.normal.slice(0,5));
+    if(mode==='draft') run.items[0].note='Keep this draft';
+    if(mode==='answered') C.record(state,run.items[0],0);
+    if(mode==='yesterday') run.day=C.dateKey(new Date(),-1);
+    const raw=JSON.stringify(state);
+    const journal=new Map([[logicSync.storeKey,raw]]);
+    const view=openApp(journal);
+    const resume=mode==='draft'||mode==='answered';
+    assert.equal(view.visit('#daily').includes('class="quiz sheet"'),resume);
+    assert.equal(view.visit('#home').includes('继续练习'),resume);
+    assert.equal(journal.get(logicSync.storeKey),raw);
+    view.click('daily');
+    const actual=view.saved().runs.daily;
+    if(resume) assert.equal(JSON.stringify(actual),JSON.stringify(run));
+    else {
+      assert.equal(actual.day,C.dateKey());
+      assert.equal(new Set(actual.items.map(i=>C.bank.get(i.key).rule)).size,5);
+    }
+  }
+});
+
 test('the answer rule assigns every question exactly once across three categories and 17 drills',()=>{
   assert.equal(C.questions.length,126);
   assert.equal(C.bank.size,126);

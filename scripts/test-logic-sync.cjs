@@ -21,7 +21,7 @@ function device(base, migrate = false, clockOffset = 0) {
   const context = vm.createContext({
     window: { logicLessons: [] }, Date: DeviceClock, TextEncoder, atob, btoa, setTimeout, clearTimeout, AbortController, console
   });
-  for (const part of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core', 'merge', 'sync', 'rules']) {
+  for (const part of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core', 'merge', 'sync', 'rules', 'guide']) {
     const filename = path.join(root, 'assets', 'logic-' + part + '.js');
     vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
   }
@@ -55,7 +55,8 @@ function device(base, migrate = false, clockOffset = 0) {
     return response;
   }
   const open = () => logicSync.create({ storage, fetcher, crypto: webcrypto, onChange() {}, onStatus() {} });
-  return { C, catalog:context.window.logicRules, network, saved, open };
+  const guide = context.window.logicGuide({ lessons: C.lessons });
+  return { C, catalog:context.window.logicRules, guide, network, saved, open };
 }
 
 async function startApi(t) {
@@ -166,6 +167,61 @@ test('two devices migrate, resume, retry and recover a lost reply without sharin
   const written = fs.readFileSync(file, 'utf8');
   assert.ok(!written.includes(note) && !written.includes(secret) && !written.includes(pairingCode.slice(7)));
   assert.equal(JSON.parse(written).data.progress[item.key].total, 2);
+});
+
+test('adaptive daily questions retain order, answers and position across devices after another practice session', async t => {
+  const {base, clients} = await startApi(t);
+  const first = device(base), second = device(base);
+  const a = first.open(), b = second.open();
+  clients.push(a, b);
+  const {C, guide:{catalog}} = first;
+  const today = new Date(), day = C.dateKey(today);
+  const sections = new Map(first.catalog.rules.map(r => [r.key, r.section]));
+  function checkMix(pool) {
+    assert.equal(pool.length, 5);
+    assert.equal(new Set(pool.map(q => q.rule)).size, 5);
+    assert.deepEqual(new Set(pool.map(q => sections.get(q.rule))), new Set([0, 1, 2]));
+  }
+  checkMix(C.daily(a.state, day, catalog));
+
+  // A binary check missed yesterday is the only history on the first device.
+  const missed = C.bank.get('c16');
+  const yesterday = C.dateKey(today, -1);
+  const prior = a.state.runs.practice = C.makeRun('推理判断', [missed], yesterday);
+  assert.ok(C.record(a.state, prior.items[0], 1 - missed.answer, new Date(yesterday + 'T12:00:00')));
+  a.save({kind:'answer', slot:'practice'});
+  assert.ok(await a.connect(secret));
+  const pool = C.daily(a.state, day, catalog);
+  checkMix(pool);
+  assert.ok(pool.includes(missed));
+  const daily = a.state.runs.daily = C.makeRun('今日五题', pool, day);
+  a.save({kind:'run', slot:'daily'});
+  assert.ok(C.record(a.state, daily.items[0], pool[0].answer, today));
+  a.save({kind:'answer', slot:'daily'});
+  daily.index++;
+  a.save({kind:'run', slot:'daily'});
+  const expected = structuredClone(daily);
+  assert.ok(await a.flush());
+  assert.ok(await b.connect(a.pairingCode()));
+  assert.deepEqual(structuredClone(b.state.runs.daily), expected);
+  assert.deepEqual([...b.state.runs.daily.items.find(i => i.key === missed.key).order], [0, 1]);
+
+  // Another practice answer changes the ranking. A stale same-day start
+  // arriving with it must not displace the in-progress set.
+  const other = second.C.normal.find(q => !pool.some(item => item.key === q.key));
+  const practice = b.state.runs.practice = second.C.makeRun('随机练习', [other], day);
+  b.save({kind:'run', slot:'practice'});
+  assert.ok(second.C.record(b.state, practice.items[0], 1, today));
+  b.save({kind:'answer', slot:'practice'});
+  b.state.runs.daily = second.C.makeRun('今日五题', second.C.daily(b.state, day, second.guide.catalog), day);
+  b.save({kind:'run', slot:'daily'});
+  assert.ok(await b.flush());
+  assert.ok(await a.flush());
+  for (const client of [a, b]) {
+    assert.deepEqual(structuredClone(client.state.runs.daily), expected);
+    assert.equal(client.state.progress[other.key].wrong, true);
+    assert.equal(C.stats(client.state).total, 3);
+  }
 });
 
 test('17 rule and three category sessions sync independently, including new mistakes and offline retries', async t => {

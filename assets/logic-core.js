@@ -32,29 +32,76 @@
     return questions.filter(q => state.progress[q.key]?.wrong)
       .sort((a,b) => state.progress[a.key].last.localeCompare(state.progress[b.key].last));
   }
-  // Daily sets bring back one mistake and one due review when available.
-  // Rotate subjects and skills, giving unseen scenarios priority for other slots.
-  function daily(state, day) {
-    const result = [];
-    const skills = new Set();
-    const candidates = shuffle(normal);
-    function take(pool) {
-      const q = pool.find(item => !result.some(prev => prev.lessonId === item.lessonId));
-      if (q) { result.push(q); skills.add(q.type); }
+  // The preview and the saved set need the same tie breaks, even after a reload.
+  // Choice order is still randomized once, when makeRun saves the session.
+  function daily(state, day, catalog, sets) {
+    if (!catalog) {
+      // Older offline pages can still practice if the guide is unavailable.
+      const rules = window.logicRules?.rules ||
+        Array.from(new Set(questions.map(q => q.rule)), key => ({key,section:0}));
+      catalog = [{index:0, entries:rules.map(rule => ({rule}))}];
+      sets = undefined;
     }
-    take(wrong(state).filter(q => q.type < 3 && state.progress[q.key].due <= day));
-    take(candidates.filter(q => {
-      const p = state.progress[q.key];
-      return p && !p.wrong && p.due <= day;
-    }).sort((a,b) => state.progress[a.key].due.localeCompare(state.progress[b.key].due)));
-    while (result.length < 5) {
-      const rank = q => (state.progress[q.key]?.due > day ? 100000 : 0)
-        + (skills.has(q.type) ? 10000 : 0) + (state.progress[q.key]?.total || 0);
-      const before = result.length;
-      take(candidates.sort((a,b) => rank(a)-rank(b)));
-      if (result.length === before) break;
+    sets ??= drillSets(catalog);
+    const rows = ruleProgress(state,catalog,sets).flatMap(g => g.entries);
+    let seed = Number(day.replaceAll('-',''));
+    const tie = () => (seed = (Math.imul(seed,1664525) + 1013904223) >>> 0);
+    const choices = rows.flatMap(row => {
+      const {rule,seen,size,correct,total} = row;
+      const ruleTie = tie();
+      return sets.get('drill-'+rule.key).pool.map(q => {
+        const p = state.progress[q.key];
+        return {q, section:rule.section, coverage:seen/size, rate:total ? correct/total : 1,
+          fresh:!total, future:p?.due > day, missed:!!p?.wrong, p, ruleTie, tie:tie()};
+      });
+    });
+    const selected = [], used = new Set(), lessonIds = new Set(), skills = new Set(), covered = new Set();
+    // Alternate weaker rules and new material. Once every rule has been
+    // sampled, leave a place for a spaced review alongside the new questions.
+    for (const goal of ['weak','new','weak','new','review']) {
+      let pool = choices.filter(c => !used.has(c.q.rule));
+      if (!pool.length) {
+        // A reduced offline bank may contain fewer than five distinct rules.
+        pool = choices.filter(c => !lessonIds.has(c.q.lessonId));
+      }
+      if (!pool.length) break;
+      // Reserve one of the remaining places for each category still missing.
+      const missing = new Set(pool.map(c => c.section).filter(s => !covered.has(s)));
+      if (missing.size >= 5-selected.length) pool = pool.filter(c => missing.has(c.section));
+      const ready = pool.filter(c => !c.future);
+      if (ready.length) pool = ready;
+
+      // An unseen rule has no accuracy yet. Never rank it as a 0% rule.
+      const priority = c => {
+        if (goal==='weak' && c.missed) return 0;
+        if (goal==='weak' && c.rate<1) return 1;
+        if (c.fresh) return 2;
+        if (goal==='new' && !c.p) return 3;
+        if (c.missed) return 4;
+        if (goal==='review' && c.p) return 5;
+        return c.p ? 7 : 6;
+      };
+      const rank = c => [
+        c.future ? c.p.due : '', priority(c), goal==='weak' ? c.rate : 0,
+        Number(lessonIds.has(c.q.lessonId)),
+        c.p?.due || '', c.coverage, c.rate, c.p?.total || 0,
+        Number(skills.has(c.q.type)), c.ruleTie, c.tie
+      ];
+      const candidates = pool.map(c => ({...c, rank:rank(c)}));
+      candidates.sort((a,b) => {
+        for (let i=0;i<a.rank.length;i++) {
+          if (a.rank[i]!==b.rank[i]) return a.rank[i]<b.rank[i] ? -1 : 1;
+        }
+        return 0;
+      });
+      const {q,section} = candidates[0];
+      selected.push(q);
+      used.add(q.rule);
+      covered.add(section);
+      lessonIds.add(q.lessonId);
+      skills.add(q.type);
     }
-    return result;
+    return selected;
   }
   function practice(state, pool, n) {
     return shuffle(pool).sort((a,b) =>
