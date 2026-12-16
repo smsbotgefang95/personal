@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174f47">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Books in Practice</title>
+  <link rel="stylesheet" href="assets/site-nav.css?v=20260809-smart-shopping">
+  <link rel="stylesheet" href="assets/books.css?v=1">
+  <script defer src="assets/site-nav.js?v=20261216-books"></script>
+  <script defer src="assets/books-core.js?v=1"></script>
+  <script defer src="assets/books-assistant.js?v=1"></script>
+  <script defer src="assets/books.js?v=1"></script>
+</head>
+<body>
+  <site-nav active-page="books"></site-nav>
+  <main>
+    <header class="mast">
+      <a class="brand" href="#today">
+        <svg viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M1 4q10-2 16 4v23Q9 26 1 28zm34 0q-10-2-16 4v23q8-5 16-3z"/><path fill="#e88b52" d="M23 1h6v18l-3-3-3 3z"/></svg>
+        Books in Practice
+      </a>
+      <div class="row"><button id="account" data-do="settings">This browser</button><button class="primary" data-do="add-book">＋ Add book</button></div>
+    </header>
+    <nav class="tabs" aria-label="Reading tools">
+      <a href="#today">Today</a><a href="#library">Library</a><a href="#notes">Notes</a><a href="#practice">Practice</a><a href="#playbook">Playbook</a>
+    </nav>
+    <aside id="notice" hidden></aside>
+    <div id="content"><noscript>Turn on JavaScript to use your library.</noscript></div>
+  </main>
+  <dialog id="editor" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" hidden role="status"></div>
+</body>
+</html>

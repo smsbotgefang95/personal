@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Home</title>
 <link rel="stylesheet" href="assets/site-nav.css?v=20260809-smart-shopping" />
-<script src="assets/site-nav.js?v=20261216-logic" defer></script>
+<script src="assets/site-nav.js?v=20261216-books" defer></script>
 <style>
   :root {
     --bg: #f4f7fb;
@@ -131,6 +131,7 @@
   .page-card[href="citizenship-interview-prep.html"] {
     border-color: #c4d5fb;
   }
+  .page-card[href="books.html"],
   .page-card[href="logic.html"],
   .page-card[href="learning-english.html"] {
     background:
@@ -138,11 +139,13 @@
       var(--card);
     border-color: #b9dfd5;
   }
+  .page-card[href="books.html"]::before,
   .page-card[href="logic.html"]::before,
   .page-card[href="learning-english.html"]::before,
   .page-card[href="life-events.html"]::before {
     background: var(--success);
   }
+  .page-card[href="books.html"]::after,
   .page-card[href="logic.html"]::after,
   .page-card[href="learning-english.html"]::after,
   .page-card[href="life-events.html"]::after {
@@ -274,6 +277,10 @@
 
   <section class="owner-panel" id="me-panel" role="tabpanel" aria-label="Me tools">
     <div class="page-grid">
+      <a class="page-card" href="books.html">
+        <h2>Books in Practice</h2>
+        <p>Capture what you read, test ideas in your life and work, and keep the ones that help.</p>
+      </a>
       <a class="page-card" href="time-analysis.html">
         <h2>Time Analysis</h2>
         <p>Review yesterday's time-tracking snapshot with list totals, cleanup checks, and detailed entries.</p>

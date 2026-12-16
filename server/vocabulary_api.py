@@ -74,6 +74,7 @@ TRAVEL_ADMIN_KEY = os.environ.get("TRAVEL_ADMIN_KEY", ADMIN_KEY).strip()
 TRAVEL_PATH = "/api/traveling"
 TRAVEL_NOTES_PATH = TRAVEL_PATH + "/notes"
 TRAVEL_PATHS = (TRAVEL_PATH, TRAVEL_NOTES_PATH)
+BOOKS_PATHS = ("/api/books", "/api/books/assist")
 TRAVEL_NOTE_DATES = frozenset(f"2027-04-{day}" for day in range(12, 24))
 TRAVEL_NOTE_MAX_BYTES = 16 * 1024
 TRAVEL_NOTE_POST_MAX_BYTES = 200 * 1024  # Two fully JSON-escaped note values.
@@ -2656,8 +2657,17 @@ class Handler(BaseHTTPRequestHandler):
             return error(503, "sync_unavailable")
         self.send_json(200, result, cors=False)
 
+    def books_request(self, path):
+        if __package__:
+            from . import books_api, books_assistant
+        else:
+            import books_api, books_assistant
+        if path == "/api/books/assist":
+            return books_api.handle_assist(self, books_assistant.assist)
+        return books_api.handle(self)
+
     def do_OPTIONS(self):
-        if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, WORD_PROGRESS_PATH):
+        if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS, WORD_PROGRESS_PATH):
             return self.send_json(405, {"error": "method_not_allowed"}, cors=False)
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -2693,6 +2703,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        if path in BOOKS_PATHS:
+            return self.books_request(path)
         if path in (TIME_TRACKER_PATH, TIME_HISTORY_PATH):
             return self.time_tracker_request()
         if path == WORD_PROGRESS_PATH:
@@ -2739,6 +2751,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         path = self.path.split("?", 1)[0]
+        if path in BOOKS_PATHS:
+            return self.books_request(path)
         for kind, key, cleaner, lock, loader, writer in (
             ("water", WATER_LOG_ADMIN_KEY, clean_water_entry, WATER_LOG_LOCK, load_water_log_payload, write_water_log),
             ("urine", URINE_LOG_ADMIN_KEY, clean_urine_entry, URINE_LOG_LOCK, load_urine_log_payload, write_urine_log),
@@ -2869,6 +2883,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
+        if path in BOOKS_PATHS:
+            return self.books_request(path)
         if path in (TIME_TRACKER_PATH, TIME_HISTORY_PATH):
             return self.time_tracker_request()
         if path == WORD_PROGRESS_PATH:
@@ -3093,7 +3109,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "git": git_result})
 
     def log_message(self, fmt, *args):
-        if getattr(self, "path", "").split("?", 1)[0] in TRAVEL_PATHS:
+        if getattr(self, "path", "").split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS):
             return
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
 

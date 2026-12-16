@@ -4,6 +4,7 @@ const SHARED_NAV_ITEMS = [
   { id: "time-analysis", href: "time-analysis.html", label: "⏰ Time Analysis" },
   { id: "kpi", href: "kpi-dashboard.html", label: "📊 KPI Life Tracker" },
   { id: "life", href: "life-events.html", label: "🗓️ Life Events" },
+  { id: "books", href: "books.html", label: "📚 Books in Practice" },
   { id: "gardening", href: "gardening-journal.html", label: "🌱 Gardening Journal" },
   { id: "traveling", href: "traveling.html", label: "Traveling" },
   { id: "utility-bills", href: "utility-bills.html", label: "Utility Bills" },

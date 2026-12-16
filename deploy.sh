@@ -57,6 +57,10 @@ rsync -av --delete --exclude='/ios/' --exclude='.git*' --exclude='README.md' --e
 
 echo "📚 Preparing shared vocabulary data..."
 mkdir -p "$DATA_DIR"
+if [ ! -e "$DATA_DIR/books.key" ]; then
+    (umask 077; set -C; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > "$DATA_DIR/books.key")
+    echo "Created private Books access key in $DATA_DIR/books.key"
+fi
 if [ ! -f "$DATA_DIR/vocabulary-overrides.json" ]; then
     cp "$BUILD_DIR/data/vocabulary-overrides.json" "$DATA_DIR/vocabulary-overrides.json"
 fi
@@ -272,6 +276,26 @@ server {
         try_files \$uri \$uri/ =404;
         expires -1;
         add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0";
+    }
+
+    location = /api/books {
+        client_max_body_size 8m;
+        access_log off;
+        proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header Authorization \$http_authorization;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+
+    location = /api/books/assist {
+        client_max_body_size 256k;
+        access_log off;
+        proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header Authorization \$http_authorization;
+        proxy_set_header X-Forwarded-Proto \$scheme;
     }
 
     location = /api/traveling {
@@ -513,7 +537,7 @@ if "location ^~ /api/water-entries" not in text:
         raise SystemExit("missing nginx insertion point for /api/water-entries")
     text = text.replace(marker, water_location + marker, 1)
 
-for endpoint, limit in (("time-entries", "16m"), ("time-entries/tracker", "16k"), ("smart-shopping", "64m"), ("citizenship/word-progress", "64k")):
+for endpoint, limit in (("books", "8m"), ("books/assist", "256k"), ("time-entries", "16m"), ("time-entries/tracker", "16k"), ("smart-shopping", "64m"), ("citizenship/word-progress", "64k")):
     pattern = re.compile(r"(location = /api/" + re.escape(endpoint) + r" \{)([^}]*)(\})")
     if not pattern.search(text):
         raise SystemExit(f"missing /api/{endpoint} nginx location")
