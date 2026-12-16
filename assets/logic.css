@@ -869,9 +869,33 @@ footer.container{margin-block:40px 20px;padding-block:18px;color:var(--muted);fo
 .open-answer small{display:block;text-align:right;font-variant-numeric:tabular-nums}
 .open-warning,#open-error{font-size:15px;color:#99431b}
 .open-submit-row{justify-content:flex-end;gap:10px;margin-top:14px}
-#open-compare{text-align:right;margin-top:14px}
-#open-compare a{min-height:40px}
-.open-review>h2{margin-bottom:18px}
+.open-steps{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0;margin:0 0 18px;color:var(--muted);font-size:14px}
+.open-steps li{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.open-steps li:not(:last-child){flex:1}
+.open-steps li:not(:last-child)::after{content:"";height:1px;background:#cddbd3;flex:1;min-width:5px;margin-left:5px}
+.open-steps b{display:grid;place-items:center;background:#e9eeeb;border-radius:100%;width:24px;height:24px;font-size:13px}
+.open-steps [aria-current],.open-steps .done,.open-pair .revised h3{color:var(--green);font-weight:650}
+.open-steps [aria-current] b{color:white;background:var(--green)}
+.open-steps .done b{background:#d8ebdc}
+.open-guide,.open-tip,.open-original{margin:10px 0;font-size:15px;line-height:1.65}
+.open-guide{color:var(--muted)}
+.open-guide strong{color:var(--green)}
+.open-tip{padding:11px 14px;background:#fff4da;color:#684515;border-radius:10px}
+.open-original{color:var(--muted);margin:6px 0 12px}
+.open-original summary{padding:6px 0;color:var(--green);font-size:14px;font-weight:600}
+.open-original p,.open-review .open-original p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 10px}
+.open-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.open-pair>div{background:#f4f4f0;padding:12px 14px;border-radius:10px}
+.open-pair .revised{background:#edf4fa}
+.open-pair h3 small{float:right;margin-left:6px;font-weight:500}
+.open-review .open-pair p{margin-bottom:0}
+@media(max-width:580px) {
+  .open-pair{grid-template-columns:minmax(0,1fr)}
+  .open-steps{font-size:13px;gap:6px}
+  .open-steps li{gap:4px}
+  .open-steps li:not(:last-child)::after{margin:0}
+  .open-steps b{width:20px;height:20px;font-size:12px}
+}
 .open-submit-row button:disabled{opacity:.5;cursor:default}
 .open-score{color:var(--green);font-size:21px}
 .open-review,.open-summary,.open-record{margin-top:16px;overflow-wrap:anywhere}

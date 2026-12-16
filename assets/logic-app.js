@@ -5,7 +5,8 @@
   // sync a journal with missing question IDs. Allow one reload per tab.
   const retryKey='logic-bank-retry';
   if (C?.lessons.length!==28 || C.normal.length!==168 || C.questions.length!==244 || !window.logicSync ||
-      (window.logicOpenEnabled && (!window.logicOpen || window.logicOpenCases?.length!==34 || !window.logicRules || !window.logicGuide))) {
+      (window.logicOpenEnabled && (!window.logicOpen || window.logicOpenCases?.length!==34 ||
+        window.logicOpenHints?.length!==5 || !window.logicRules || !window.logicGuide))) {
     try {
       const session=window.sessionStorage;
       if(session && !session.getItem(retryKey)) {
@@ -327,7 +328,7 @@
     ${heading('更多练习')}
     ${openPractice?`<a class="mode open-entry" href="#open">
       <span class="open-icon">${icon('book',25)}</span><span><strong>开放式推理训练</strong>
-      <small>独立回答五个问题，查看 AI 逐项点评和参考答案</small></span>${icon('next',18)}</a>`:''}
+      <small>先独立回答五问，再根据 AI 提示修改，对照两次作答</small></span>${icon('next',18)}</a>`:''}
     ${openPractice?.resume() || ''}
     <div class="grid modes">${modes.map(([action,title,sub],i)=>btn(action,`${illustration(i)}<span><strong>${title}</strong><small>${sub}</small></span>${icon('next',17)}`,'mode')).join('')}</div>
     ${heading('谬误图鉴',link('library','查看全部 28 种'))}
@@ -348,7 +349,7 @@
     client,storage,catalog,go,nav,render,show,escape,btn,link,back,icon,pad
   }) : null;
   if(openPractice) addPicker('open','开放式推理训练',openPractice.cases,[1,3,5,0],
-    '每题是一段论证。先独立回答五问，再由 AI 逐项点评。可跨类多选，优先练新案例。草稿仅存本机，提交点评需要联网并连接同步。');
+    '先独立回答五问，AI 只给修改提示。修改后再提交，逐项查看两次作答、评分与参考答案。可跨类多选，优先练新案例。');
   const scenarioSkills=skills.slice(0,3);
   scenarioSkills.forEach((title,type)=>addPicker('skill/'+type,title,normal.filter(q=>q.type===type),
     [3,5,10,0],`${prompts[type]}可跨类多选，下方正确率只统计「${title}」。`));
@@ -966,7 +967,8 @@
           <p>「今日五题」${dailyHelp}题库包括 ${normal.length} 道情境题和 ${questions.length-normal.length} 道推理判断题。</p>
           <p>「随机练习」「推理判断」和「题型训练」都可以跨类别多选规则。点「清空」后勾选想练的规则，也可以整类选取。输入题量，或点「全部」练完所选范围内的题目。题量足够时，每条规则至少出一题。</p>
           <p>「题型训练」可切换「找漏洞」「学追问」「改说法」。每种题型分别选题，正确率也按当前题型统计。</p>
-          <p>「开放式推理训练」另有 34 道独立案例。填完五问后主动提交给 OpenAI 点评，每项 0–2 分。已提交的回答和点评单独同步，保留最近 60 次。选择题成绩不受影响。</p>
+          <p>「开放式推理训练」有 34 道独立案例。首次作答只给五项提示。修改至少一项后再提交，AI 按二次作答逐项评分，每项 0–2 分。可对照原稿、修改稿和参考答案。</p>
+          <p>练习中的草稿与提示保存在本机。提交需要联网并连接同步。先尝试 OpenAI，云端不可用时支持的 iPhone 会尝试设备端 AI。完成后两次作答和点评一同同步，保留最近 60 次，独立于选择题成绩。</p>
           <p>「推理判断」只出判断题，选题页的正确率也只统计判断题。答题记录会计入「我的进度」，答错的题会进入错题本。</p>
           <p>「规则专项」把 ${questions.length} 道练习题按解析中的主要规则归类。可以逐条练习，也可以选一大类混合练 5 题。各条规则、各类混合练习都能分别暂停和继续，答错的题会进入错题本。</p>
           <p>「错题本」沿用同样的分类。可以复习单条规则、整类或全部错题。复习进度单独保存，一道题在任意练习中答对后，就会从各处的错题列表移出。</p>
