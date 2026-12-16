@@ -10,6 +10,7 @@ struct LabDocument: Sendable {
     let isPDF: Bool
     let pages: [String]
     var warnings: [String]
+    let hasNativeText: Bool
 
     private static let byteLimit = 20 * 1_024 * 1_024
     private static let pageLimit = 25
@@ -64,9 +65,22 @@ struct LabDocument: Sendable {
     }
 
     static func read(imageData: Data) async throws -> LabDocument {
+        try readPhoto(imageData, retry: false)
+    }
+
+    /// A selectable layer can contain a plausible unit but omit the visible table.
+    /// Retry from the exact same bytes, without reopening Files or mixing old and
+    /// new text (which could combine results from different columns or pages).
+    static func rescan(data: Data, isPDF: Bool) async throws -> LabDocument {
+        try Task.checkCancellation()
+        if isPDF { return try readPDF(data, forceOCR: true) }
+        return try readPhoto(data, retry: true)
+    }
+
+    private static func readPhoto(_ imageData: Data, retry: Bool) throws -> LabDocument {
         try Task.checkCancellation()
         let result = try autoreleasepool {
-            try recognize(image(imageData, maxEdge: scanEdge))
+            try recognize(image(imageData, maxEdge: scanEdge), retry: retry)
         }
         try Task.checkCancellation()
         return report(imageData, pdf: false, results: [result])
@@ -124,10 +138,12 @@ struct LabDocument: Sendable {
         if let scans = source({ !$0.text.isEmpty && $0.scanned }) {
             warnings.append("Text recognition was used for \(scans). Verify each number, decimal point and unit against the original.")
         }
-        return LabDocument(data: data, isPDF: pdf, pages: results.map(\.text), warnings: warnings)
+        return LabDocument(data: data, isPDF: pdf, pages: results.map(\.text), warnings: warnings,
+                           hasNativeText: results.contains { !$0.scanned && !$0.text.isEmpty })
     }
 
-    private static func readPDF(_ data: Data) throws -> LabDocument {
+    private static func readPDF(_ data: Data, forceOCR: Bool = false) throws -> LabDocument {
+        guard data.count <= byteLimit else { throw ReadError.tooLarge }
         guard let document = PDFDocument(data: data) else { throw ReadError.badPDF }
         guard !document.isLocked, document.allowsCopying else { throw ReadError.locked }
         guard document.pageCount > 0 else { throw ReadError.badPDF }
@@ -137,6 +153,10 @@ struct LabDocument: Sendable {
             try Task.checkCancellation()
             let result = try autoreleasepool { () throws -> PageText in
                 guard let page = document.page(at: index) else { return PageText() }
+                if forceOCR {
+                    guard let image = rasterize(page) else { return PageText() }
+                    return try recognize(image, retry: true)
+                }
                 let native = embeddedText(page)
                 // A scanned sheet may have a selectable header or page number only.
                 let units = #"\d[ \t]*(?:(?:H|L|High|Low)[ \t]+)?(?:%|[A-Za-zµμ]+/|fL\b|pg\b|sec\b)"#
@@ -188,12 +208,15 @@ struct LabDocument: Sendable {
         return context.makeImage()
     }
 
-    private static func recognize(_ image: CGImage) throws -> PageText {
+    private static func recognize(_ image: CGImage, retry: Bool = false) throws -> PageText {
         try Task.checkCancellation()
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false // Keep abbreviations and numeric values as read.
-        request.automaticallyDetectsLanguage = true
+        // Short codes and columns of digits can confuse automatic language
+        // detection. Retry English lab forms without automatic script selection.
+        request.automaticallyDetectsLanguage = !retry
+        if retry { request.recognitionLanguages = ["en-US"] }
         do {
             try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         } catch {
@@ -224,11 +247,34 @@ struct LabDocument: Sendable {
         }
     }
 
+    // A raised Labcorp site marker can become its own line or the first, unusually
+    // small cell anchoring the line. Attach it only when geometry identifies one
+    // adjacent label. A full-size "01" or a number in a result column stays put.
+    private static func alignSiteMarkers(_ cells: [Cell]) -> [Cell] {
+        let markers = cells.indices.filter { ["01", "02", "⁰¹", "⁰²"].contains(cells[$0].text) }
+        guard !markers.isEmpty, markers.count <= 200 else { return cells }
+        var aligned = cells
+        for index in markers {
+            let marker = cells[index].rect
+            let labels = cells.filter { cell in
+                let gap = marker.minX - cell.rect.maxX
+                return marker.height < cell.rect.height * 0.85
+                    && marker.midY > cell.rect.midY && marker.minY < cell.rect.maxY
+                    && gap >= -0.2 * cell.rect.height && gap <= 0.8 * cell.rect.height
+                    && cell.text.contains(where: \.isLetter)
+            }
+            guard labels.count == 1, let label = labels.first else { continue }
+            let bounds = marker.offsetBy(dx: 0, dy: label.rect.midY - marker.midY)
+            if let moved = Cell(cells[index].text, bounds) { aligned[index] = moved }
+        }
+        return aligned
+    }
+
     // Both PDFKit and Vision can return a whole name column before a result column.
     // Rejoin by the visual line first, then sort its cells from left to right.
     private static func table(_ cells: [Cell]) -> String {
         var rows: [[Cell]] = []
-        for cell in cells.sorted(by: { $0.rect.midY > $1.rect.midY }) {
+        for cell in alignSiteMarkers(cells).sorted(by: { $0.rect.midY > $1.rect.midY }) {
             if let first = rows.last?.first,
                first.rect.midY - cell.rect.midY < 0.6 * min(first.rect.height, cell.rect.height) {
                 rows[rows.count - 1].append(cell)

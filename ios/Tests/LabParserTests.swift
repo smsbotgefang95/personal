@@ -4,6 +4,8 @@ import Foundation
 struct LabParserTests {
     static func main() {
         testLabcorp()
+        testLabcorpSiteColumn()
+        testPortalCards()
         testQuest()
         testPrintedFlagsAndReferences()
         testAmbiguousRows()
@@ -47,6 +49,93 @@ struct LabParserTests {
             let rows = LabParser.rows(in: ["Bilirubin, Direct \(value) 0.3 12/15/2025 mg/dL 0.0-0.4"])
             precondition(rows.count == 1 && rows[0].value == value)
         }
+    }
+
+    static func testLabcorpSiteColumn() {
+        let lines = [
+            "Hemoglobin A1c 4.9 % 4.8 - 5.6 01",
+            "Glucose 70 mg/dL 70-99 01",
+            "Creatinine 0.76 mg/dL 0.76-1.27 01",
+            "Glucose 109 High 96 07/10/2025 mg/dL 70-99 03",
+            "WBC03 6.1 5.8 09/10/2024 x10E3/uL 3.4-10.8",
+            "Hemoglobin A1c 04 5.4 % 4.8-5.6",
+            "Bilirubin, Direct⁰⁵ 0.1 0.2 03/04/2025 mg/dL 0.0-0.4",
+            "Platelets [06] 211 x10E3/uL 150-450",
+            "ALT (SGPT)07 23 IU/L 0-44",
+            "Vitamin B1208 584 pg/mL 232-1245",
+            "HDL Cholesterol 52 mg/dL >39 09"
+        ]
+        let rows = LabParser.rows(in: [lines.joined(separator: "\n")])
+        precondition(rows.map(\.evidence) == lines, "Missing Labcorp rows: \(rows.map(\.evidence))")
+        precondition(rows.map(\.value) == ["4.9", "70", "0.76", "109", "6.1", "5.4", "0.1", "211", "23", "584", "52"])
+        precondition(rows[0].name == "HbA1c" && rows[0].reference == "4.8 - 5.6" && rows[0].unit == "%")
+        precondition(rows[3].flag == "High" && rows[3].reference == "70-99")
+        precondition(rows[9].name == "Vitamin B12")
+        let scanned = [
+            "Cholesterol, Total°s\t100\tmg/dL\t100-199",
+            "Triglycerides °1\t75\tmg/dL\t0-149",
+            "HDL Cholesterol°1\t60\tmg/dL\t>39"
+        ]
+        let lipid = LabParser.rows(in: [scanned.joined(separator: "\n")])
+        precondition(lipid.map(\.name) == ["Total cholesterol", "Triglycerides", "HDL cholesterol"])
+        precondition(lipid.map(\.value) == ["100", "75", "60"] && lipid.map(\.evidence) == scanned)
+        precondition(lipid.allSatisfy { $0.unit == "mg/dL" })
+        let incomplete = """
+        Other Test°1 90 mg/dL 70-99
+        Glucose°s mg/dL 70-99
+        Glucose°2 90 mg/dL 70-99
+        Chol/HDL Ratio°1 4.0
+        Glucose 03 mg/dL 70-99
+        Glucose 98 mg/dL 03
+        Glucose 98 70-99 03
+        Glucose 98 mg/dL 70-99 89
+        Glucose 98 mg/dL 70-99 01 02
+        Glucose 98 mg/dL 70-99 0.1
+        Glucose 98 mg/dL 70-99 01/08/2025
+        Glucose 03 96 07/10/2025 mg/dL 70-99 01
+        """
+        precondition(LabParser.rows(in: [incomplete]).isEmpty)
+    }
+
+    static func testPortalCards() {
+        let cards = [
+            "Glucose\nNormal range: 70 - 99 mg/dL\nValue\n95",
+            "Hemoglobin A1c\nView trends\nNormal range: 4.8 - 5.6 %\nValue: 5.8 High",
+            "HDL Cholesterol\nResult: 52 mg/dL\nReference range: >39 mg/dL",
+            "WBC\nCurrent result\n6.2\nUnits: x10E3/uL\nStandard range: 3.4-10.8",
+            "LDL cholesterol Normal value: <100 mg/dL Value: 119 mg/dL H",
+            "Sodium\nValue: 140 mmol/L",
+            "Vitamin D 25OH Value: <10 ng/mL"
+        ]
+        let rows = LabParser.rows(in: ["", cards.joined(separator: "\n")])
+        precondition(rows.map(\.evidence) == cards, "Missing card results: \(rows.map(\.evidence))")
+        precondition(rows.map(\.value) == ["95", "5.8", "52", "6.2", "119", "140", "<10"])
+        precondition(rows.map(\.unit) == ["mg/dL", "%", "mg/dL", "x10E3/uL", "mg/dL", "mmol/L", "ng/mL"])
+        precondition(rows.allSatisfy { $0.page == 2 })
+        precondition(rows[0].reference == "70 - 99" && rows[1].flag == "High")
+        precondition(rows[4].flag == "H" && rows[4].reference == "<100")
+
+        let ambiguous = [
+            "Glucose\nNormal range: 70 - 99 mg/dL\n70\n99",
+            "Glucose\nNormal range: 70 - 99 mg/dL\nValue\nCholesterol\nValue: 150",
+            "Glucose\nNormal range: 70 - 99 mg/dL\nValue: 5.0 mmol/L",
+            "Glucose\nNormal range: 70 - 99 mg/dL\nValue: 06/02/2024",
+            "Glucose\nValue: 70 - 99 mg/dL",
+            "Glucose\nValue: 90 mg/dL\nValue: 120 mg/dL",
+            "Glucose\nValue\n95\n99 mg/dL",
+            "Glucose\nValue: 95\nNormal range: 65-99",
+            "Glucose\nPrevious result: 98 mg/dL",
+            "Glucose\nCollected 12/01/2025\nValue: 98 mg/dL",
+            "Glucose\n\nValue: 95 mg/dL",
+            "Glucose\n\(String(repeating: "a", count: 513))\nValue: 95 mg/dL",
+            "HbA1c\n6.1 %"
+        ]
+        for text in ambiguous {
+            precondition(LabParser.rows(in: [text]).isEmpty, "Ambiguous card: \(text)")
+        }
+        precondition(LabParser.rows(in: ["Glucose\nNormal range: 70-99 mg/dL\nValue", "95"]).isEmpty)
+        let adjacent = LabParser.rows(in: ["Glucose\nNormal range: 70-99 mg/dL\nCholesterol\nValue: 150 mg/dL"])
+        precondition(adjacent.count == 1 && adjacent[0].name == "Total cholesterol")
     }
 
     static func testQuest() {

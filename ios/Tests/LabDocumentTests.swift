@@ -23,6 +23,13 @@ struct LabDocumentTests {
         }
     }
 
+    static func draw(_ text: String, in context: CGContext, at x: Int, _ y: Int, size: CGFloat = 13) {
+        let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
+        let string = NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font])
+        context.textPosition = CGPoint(x: x, y: y)
+        CTLineDraw(CTLineCreateWithAttributedString(string), context)
+    }
+
     static func main() async throws {
         let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -41,11 +48,27 @@ struct LabDocumentTests {
         pdf.beginPDFPage(nil)
         pdf.draw(scan, in: rect)
         pdf.endPDFPage()
+        // Labcorp-style layout with a raised site code and a previous result.
+        pdf.beginPDFPage(nil)
+        draw("Glucose", in: pdf, at: 56, 679)
+        draw("01", in: pdf, at: 105, 686, size: 7)
+        draw("109", in: pdf, at: 173, 679)
+        draw("High", in: pdf, at: 228, 679)
+        draw("97", in: pdf, at: 288, 679)
+        draw("07/15/2024", in: pdf, at: 345, 679)
+        draw("mg/dL", in: pdf, at: 460, 679)
+        draw("70-99", in: pdf, at: 540, 679)
+        pdf.endPDFPage()
+        // A plausible selectable header hides the fact that every result is in a bitmap.
+        pdf.beginPDFPage(nil)
+        pdf.draw(scan, in: rect)
+        draw("Calibration 1 mg/dL", in: pdf, at: 56, 755)
+        pdf.endPDFPage()
         pdf.closePDF()
 
         let report = try await LabDocument.read(url: url)
         let original = try Data(contentsOf: url)
-        precondition(report.isPDF && report.data == original && report.pages.count == 3)
+        precondition(report.isPDF && report.data == original && report.pages.count == 5)
         precondition(report.pages[1].isEmpty && !report.warnings.isEmpty)
         let rows = report.pages[0].split(separator: "\n").map { $0.split(whereSeparator: \.isWhitespace) }
         precondition(rows[1] == ["Glucose", "94", "mg/dL", "70–99"])
@@ -55,6 +78,16 @@ struct LabDocumentTests {
         precondition(digital.rows.map(\.value) == ["94", "5.4", "17"])
         precondition(digital.rows.map(\.unit) == ["mg/dL", "%", "IU/L"])
         precondition(digital.date == nil)
+        let site = LabExtraction(pages: [report.pages[3]])
+        precondition(site.rows.count == 1 && site.rows[0].name == "Glucose")
+        precondition(site.rows[0].value == "109" && site.rows[0].flag == "High")
+        precondition(site.rows[0].unit == "mg/dL" && site.rows[0].reference == "70-99")
+        precondition(site.date == nil)
+        precondition(report.pages[4].contains("Calibration") && LabExtraction(pages: [report.pages[4]]).rows.isEmpty)
+        try FileManager.default.removeItem(at: url)
+        let retry = try await LabDocument.rescan(data: report.data, isPDF: true)
+        precondition(retry.isPDF && retry.data == original && retry.pages.count == 5)
+        precondition(retry.pages[1].isEmpty && !retry.warnings.isEmpty)
 
         let data = NSMutableData()
         let output = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil)!
@@ -64,20 +97,31 @@ struct LabDocumentTests {
         precondition(!photo.isPDF && photo.data == data as Data && photo.pages.count == 1)
         if photo.warnings.contains(where: { $0.contains("couldn’t run") }) {
             precondition(!CommandLine.arguments.contains("--require-ocr"), "Vision unavailable")
+            precondition(retry.pages[0].isEmpty && retry.warnings.contains { $0.contains("couldn’t run") })
             print("SKIP: Vision unavailable. Run with --require-ocr on a Mac with Vision access.")
         } else {
-            for page in [report.pages[2], photo.pages[0]] {
+            let photoRetry = try await LabDocument.rescan(data: photo.data, isPDF: false)
+            precondition(!photoRetry.isPDF && photoRetry.data == photo.data && photoRetry.pages.count == 1)
+            for page in [report.pages[2], photo.pages[0], retry.pages[0], retry.pages[4], photoRetry.pages[0]] {
                 let lines = page.split(separator: "\n")
                 precondition(lines.contains { $0.contains("Glucose") && $0.contains("94") })
                 precondition(lines.contains { $0.contains("Hemoglobin") && $0.contains("5.4") })
             }
-            print("Scanned PDF and PNG text recognition passed")
+            let recovered = LabExtraction(pages: retry.pages)
+            precondition(recovered.rows.contains { $0.page == 5 && $0.name == "Glucose" && $0.value == "94" })
+            print("Scanned PDF, native PDF retry and PNG text recognition passed")
         }
         for invalid in [Data("invalid".utf8), Data(repeating: 0, count: 20 * 1_024 * 1_024 + 1)] {
             do {
                 _ = try await LabDocument.read(imageData: invalid)
                 preconditionFailure("Accepted invalid input")
             } catch { precondition(!error.localizedDescription.isEmpty) }
+            for isPDF in [true, false] {
+                do {
+                    _ = try await LabDocument.rescan(data: invalid, isPDF: isPDF)
+                    preconditionFailure("Accepted invalid retry input")
+                } catch { precondition(!error.localizedDescription.isEmpty) }
+            }
         }
         print("Lab document tests passed")
     }

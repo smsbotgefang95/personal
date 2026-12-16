@@ -1,7 +1,7 @@
 import Foundation
 
-/// Extract candidates from a single printed line. Never search subsequent lines
-/// for a missing result, or infer a patient's result from a reference interval.
+/// Extract complete table rows or explicitly labeled portal cards. A reference
+/// interval is never evidence of the patient's result.
 enum LabParser {
     private static func nameKey(_ name: String) -> String {
         name.lowercased().filter { $0.isLetter || $0.isNumber }
@@ -97,16 +97,21 @@ enum LabParser {
         return recognizedName(label) ?? label
     }
 
+    // Labcorp prints its performing-site code either beside the analyte or in
+    // a separate column at the far right. Never discard a general numeric token.
+    private static let siteCode = #"(?:0[1-9]|\(0[1-9]\)|\[0[1-9]\]|⁰[¹²³⁴⁵⁶⁷⁸⁹])"#
+    private static let nameSite = regex(#"(?<=[\p{L}\p{N}\s)])"# + siteCode + "$")
+    private static let terminalSite = regex("^" + siteCode + "$")
+
     private static func recognizedName(_ label: String) -> String? {
         // Never discard a comparator as punctuation in a label. Look for an
         // attached or separated site marker *before* folding punctuation so
         // a decimal value such as 0.1 or <0.2 cannot become a marker.
         guard !label.contains(where: { "<>≤≥↑↓▲▼".contains($0) }) else { return nil }
         if let name = aliases[nameKey(label)] { return name }
-        guard label.hasSuffix("01") || label.hasSuffix("02"),
-              let last = label.dropLast(2).last,
-              last.isLetter || last.isWhitespace || last == ")" else { return nil }
-        return aliases[nameKey(String(label.dropLast(2)))]
+        guard let marker = nameSite.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)),
+              let range = Range(marker.range, in: label) else { return nil }
+        return aliases[nameKey(String(label[..<range.lowerBound]))]
     }
 
     /// Keep case-sensitive prefixes and scales intact. In particular, mg, µg,
@@ -192,12 +197,78 @@ enum LabParser {
     static func rows(in pages: [String]) -> [LabRow] {
         var output: [LabRow] = []
         for (index, page) in pages.enumerated() {
-            for line in page.split(whereSeparator: \.isNewline) where line.utf8.count <= 512 {
-                let source = line.trimmingCharacters(in: .whitespaces)
-                if let row = parse(source, page: index + 1) { output.append(row) }
+            // Keep blank and oversized lines as boundaries between cards.
+            let lines = page.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map {
+                $0.utf8.count <= 512 ? $0.trimmingCharacters(in: .whitespaces) : ""
+            }
+            for position in lines.indices where !lines[position].isEmpty {
+                if let row = parse(lines[position], page: index + 1)
+                    ?? portalCard(lines[position...], page: index + 1) {
+                    output.append(row)
+                }
             }
         }
         return output
+    }
+
+    private static let portalHeading = regex(#"(?<!\S)(?:view trends|current result|result|value|units?|normal value|normal range|standard range|ref(?:erence|\.)? (?:range|interval))(?=\s|$)"#)
+    private static let trendsHeading = regex(#"^view trends\s+"#)
+    private static let resultHeading = regex(#"^(?:current result|result|value)\s+"#)
+    private static let unitHeading = regex(#"^units?\s+"#)
+    private static let otherRangeHeading = regex(#"^(?:normal value|standard range)\s+"#)
+
+    /// A card must start with a known test and have an explicit Value/Result
+    /// field. Only its contiguous fields on the same page are admissible.
+    private static func portalCard(_ lines: ArraySlice<String>, page: Int) -> LabRow? {
+        func normalized(_ line: String) -> String {
+            line.split { $0.isWhitespace || $0 == ":" || $0 == "|" }.joined(separator: " ")
+        }
+        guard let first = lines.first else { return nil }
+        let header = normalized(first)
+        let match = portalHeading.firstMatch(in: header, range: NSRange(header.startIndex..., in: header))
+        let boundary = match.flatMap { Range($0.range, in: header)?.lowerBound } ?? header.endIndex
+        guard let name = recognizedName(String(header[..<boundary]).trimmingCharacters(in: .whitespaces)) else {
+            return nil
+        }
+        var text = String(header[boundary...])
+        var evidence = first
+        for line in lines.dropFirst().prefix(7) {
+            let part = normalized(line)
+            guard !part.isEmpty else { break }
+            var probe = Fields(text: part)
+            let captioned = portalHeading.firstMatch(in: part, options: .anchored,
+                                                    range: NSRange(part.startIndex..., in: part)) != nil
+            guard captioned || (!text.isEmpty && (probe.take(valueField) != nil || probe.take(unitField) != nil
+                || probe.take(refField) != nil || probe.take(flagField) != nil)) else { break }
+            text += (text.isEmpty ? "" : " ") + part
+            evidence += "\n" + line
+            guard evidence.utf8.count <= 512 else { return nil }
+        }
+
+        var fields = Fields(text: text)
+        var reference: String?
+        var rangeUnit: String?
+        func readRange() -> Bool {
+            guard fields.take(refHeading) != nil || fields.take(otherRangeHeading) != nil else { return true }
+            guard reference == nil, let printed = fields.take(refField) else { return false }
+            reference = printed
+            rangeUnit = fields.take(unitField)
+            return true
+        }
+
+        _ = fields.take(trendsHeading)
+        guard readRange(), fields.take(resultHeading) != nil else { return nil }
+        var flag = fields.take(prefixFlag)
+        guard let value = fields.take(valueField), numericValue(value) != nil else { return nil }
+        flag = flag ?? fields.take(flagField)
+        let explicitUnit = fields.take(unitHeading)
+        let resultUnit = fields.take(unitField)
+        flag = flag ?? fields.take(flagField)
+        guard readRange(), fields.text.isEmpty, explicitUnit == nil || resultUnit != nil,
+              let unit = resultUnit ?? rangeUnit else { return nil }
+        if let rangeUnit, unitKey(unit) != unitKey(rangeUnit) { return nil }
+        return LabRow(name: name, value: value, unit: unit, reference: reference ?? "",
+                      flag: flag ?? "", page: page, evidence: evidence)
     }
 
     private static func parse(_ source: String, page: Int) -> LabRow? {
@@ -207,9 +278,15 @@ enum LabParser {
         for count in (1...min(10, tokens.count - 1)).reversed() {
             let last = tokens[count - 1]
             guard last.contains(where: { $0.isLetter || $0.isNumber }) else { continue }
-            guard let name = recognizedName(tokens.prefix(count).joined(separator: " ")) else { continue }
+            let label = tokens.prefix(count).joined(separator: " ")
+            // Vision can read a tiny raised site code as °1 or °s. Restrict
+            // this repair to known test names with a complete printed result.
+            let raisedSite = label.hasSuffix("°1") || label.hasSuffix("°s")
+            let test = raisedSite ? String(label.dropLast(2)).trimmingCharacters(in: .whitespaces) : label
+            guard let name = recognizedName(test) else { continue }
             var fields = Fields(text: tokens.dropFirst(count).joined(separator: " "))
-            return readFields(&fields, name: name, source: source, page: page)
+            let row = readFields(&fields, name: name, source: source, page: page)
+            return raisedSite && row?.unit == "Unitless" ? nil : row
         }
         return nil
     }
@@ -231,6 +308,9 @@ enum LabParser {
         let unit = firstUnit ?? fields.take(unitField)
         let calculated = calc != nil || fields.take(marker) != nil
         let finalFlag = printedFlag ?? fields.take(flagField)
+        // Only recognize a final site column after both printed fields were
+        // consumed. An unlabeled second result stays ambiguous.
+        if unit != nil && reference != nil { _ = fields.take(terminalSite) }
 
         guard fields.text.isEmpty, unit != nil || name.hasSuffix("ratio"),
               !(calculated && name == "LDL cholesterol (direct)") else { return nil }

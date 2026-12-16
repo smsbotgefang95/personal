@@ -129,9 +129,11 @@ final class HealthModel {
                   report.fingerprint == reports[index].fingerprint else {
                 throw LabIssue("The original report changed. Reopen it and try again.")
             }
+            report.importedAt = reports[index].importedAt
             reports[index] = report
         } else {
             guard (original != nil) == (report.attachment != nil) else { throw LabIssue("Select the report again.") }
+            if report.isOriginalOnly { report.importedAt = .now }
             if let original {
                 guard !demo, !original.isEmpty, original.count <= 20 * 1024 * 1024 else {
                     throw LabIssue("Choose a file up to 20 MB outside sample mode.")

@@ -43,6 +43,9 @@ struct LabReport: Identifiable, Codable, Equatable, Sendable {
     var rows: [LabRow] = []
     var attachment: LabAttachment?
     var fingerprint: String?
+    var importedAt: Date?
+
+    var isOriginalOnly: Bool { rows.isEmpty && attachment != nil }
 
     static var calendar: Calendar { Calendar(identifier: .gregorian) }
 
@@ -59,8 +62,16 @@ struct LabReport: Identifiable, Codable, Equatable, Sendable {
     var title: String { lab.isEmpty ? "Blood test" : lab }
 
     func checked(against reports: [LabReport], now: Date = .now) throws -> LabReport {
-        guard let date, date <= now else { throw LabIssue("Confirm the collection date. It can’t be in the future.") }
-        guard !rows.isEmpty else { throw LabIssue("Include at least one result.") }
+        if isOriginalOnly {
+            guard fingerprint?.isEmpty == false, !reports.contains(where: { $0.id == id && !$0.rows.isEmpty }) else {
+                throw LabIssue("Keep at least one reviewed result or select a new original file.")
+            }
+        } else if rows.isEmpty {
+            throw LabIssue("Include at least one result or keep the original file.")
+        }
+        guard (isOriginalOnly && collectionDay == nil) || (date.map { $0 <= now } ?? false) else {
+            throw LabIssue("Confirm the collection date. It can’t be in the future.")
+        }
         var copy = self
         copy.lab = lab.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.rows = rows.map { $0.cleaned() }

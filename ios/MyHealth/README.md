@@ -1,6 +1,6 @@
 # My Health for iPhone
 
-My Health 1.1.1 highlights lab results for review. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
+My Health 1.1.2 lets you save an original report even when extraction finds no results. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
 
 ## Run it
 
@@ -17,6 +17,15 @@ My Health 1.1.1 highlights lab results for review. The app runs on iOS 17 or lat
 5. Tap a history row or open **Reports** to find the collection date, **View original** if retained, **Edit** or **Delete report**. Deletion removes the report, its results and the app’s copy of the original. The source in Files or Photos stays untouched.
 
 **How extraction works.** The app reads PDF text or uses on-device text recognition, then applies rules for common lab tests. Optional **On-device AI** uses Apple Intelligence when available on iOS 26 or later. It checks up to 120 candidate lines and accepts suggestions only when they match recognized text on the same line. If AI is off, unavailable or incomplete, local matches remain available. Scans and unusual layouts can produce mistakes or missing rows. Review every result before saving.
+
+### If a report opens without results
+
+Some Labcorp PDFs put a small site code next to the test name or after the reference range. The reader recognizes both layouts. When a PDF’s embedded text yields no verified results, My Health automatically tries to read the visible pages. Check any page warnings and compare all results with the original, especially columns showing an earlier result or a previous test date.
+
+- Choose **Rescan original** to try text recognition again or **Enter a result** to enter values manually.
+- Choose **Save original only** and confirm to keep the full file on this iPhone without entering a result or guessing a date. This keeps the document under **Labs → Reports → Needs review**. It stays out of charts and flag counts.
+- Open the saved file and tap **Review and rescan**. After scanning or entering results, confirm the collection date, values and units, then tap **Save report**. Selecting the same pending PDF again also updates that report in place.
+- If a test appears more than once, use the printed page and date to identify the current value. Uncheck other rows before saving. Do not combine different collection dates in one report.
 
 ### Reviewing flags
 

@@ -98,40 +98,50 @@ struct LabsView: View {
     }
 
     private var library: some View {
+        let hasSeries = !model.labSeries.isEmpty
         let matches = model.labSeries.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
         let flagged = matches.filter { $0.latestAssessment.isFlagged }
         let filtered = flaggedOnly ? flagged : matches
         let unknown = matches.filter { $0.latestAssessment == .unassessed }.count
         let reports = model.labReports.filter {
-            query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
+            !reportsMode || query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
             $0.rows.contains { $0.name.localizedCaseInsensitiveContains(query) }
         }
+        let pending = reports.filter(\.isOriginalOnly)
+        let reviewed = reports.filter { !$0.isOriginalOnly }
         return List {
             Picker("Lab history", selection: $reportsMode) {
                 Text("Results").tag(false)
                 Text("Reports").tag(true)
             }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             if reportsMode {
-                Section("By collection date") {
-                    ForEach(reports) { report in
-                        NavigationLink(value: LabRoute.report(report.id)) {
-                            HStack(spacing: 14) {
-                                Image(systemName: report.attachment == nil ? "list.bullet.clipboard" : "doc.text.fill")
-                                    .font(.title3).foregroundStyle(.tint)
-                                VStack(alignment: .leading, spacing: 5) {
-                                    if let date = report.date { Text(date, style: .date).font(.headline) }
-                                    Text("\(report.title) · \(report.rows.count) results").font(.subheadline).foregroundStyle(.secondary)
-                                    let count = report.flaggedCount
-                                    if count > 0 {
-                                        Label("\(count) flagged", systemImage: "flag.fill")
-                                            .font(.caption.bold()).foregroundStyle(Color.labFlag)
-                                    }
-                                }
-                            }.padding(.vertical, 6)
-                        }
+                if !pending.isEmpty {
+                    Section("Needs review") {
+                        ForEach(pending) { report in reportLink(report) }
                     }
                 }
-            } else {
+                if !reviewed.isEmpty {
+                    Section("By collection date") {
+                        ForEach(reviewed) { report in reportLink(report) }
+                    }
+                }
+            } else if !pending.isEmpty && (query.isEmpty || !hasSeries) {
+                Button { reportsMode = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "doc.text.magnifyingglass")
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(pending.count == 1 ? "1 report needs review" : "\(pending.count) reports need review")
+                                .font(.subheadline.bold())
+                            Text("Open Reports to review saved originals.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                }
+                .accessibilityIdentifier("pendingLabReports")
+            }
+            if !reportsMode && hasSeries {
                 Section {
                     Toggle(isOn: $flaggedOnly) {
                         Label("Flagged only (\(flagged.count))", systemImage: "flag.fill")
@@ -149,7 +159,7 @@ struct LabsView: View {
                 } header: { Text(flaggedOnly ? "Flagged results" : "Most recent values") }
                 footer: { Text("Tap a test for its history. A flag alone doesn’t diagnose a condition. Discuss unexpected results with your clinician.") }
             }
-            if reportsMode ? reports.isEmpty : filtered.isEmpty {
+            if reportsMode ? reports.isEmpty : (hasSeries && filtered.isEmpty) {
                 if !reportsMode && flaggedOnly && query.isEmpty {
                     ContentUnavailableView("No latest results flagged", systemImage: "flag.slash",
                         description: Text("Turn off the filter to review all tests, including those without a usable reference range."))
@@ -160,6 +170,37 @@ struct LabsView: View {
         }
         .searchable(text: $query, prompt: reportsMode ? "Search lab or test" : "Search results")
         .onChange(of: reportsMode) { query = "" }
+    }
+
+    private func reportLink(_ report: LabReport) -> some View {
+        NavigationLink(value: LabRoute.report(report.id)) {
+            HStack(spacing: 14) {
+                Image(systemName: report.attachment == nil ? "list.bullet.clipboard" : "doc.text.fill")
+                    .font(.title3).foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 5) {
+                    if report.isOriginalOnly {
+                        Text(report.title).font(.headline)
+                        Text("Original only").font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
+                        if let date = report.date {
+                            Text("Collected \(date, style: .date)").font(.caption).foregroundStyle(.secondary)
+                        } else if let imported = report.importedAt {
+                            Text("Imported \(imported.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text("Collection date not set").font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        if let date = report.date { Text(date, style: .date).font(.headline) }
+                        Text("\(report.title) · \(report.rows.count) results").font(.subheadline).foregroundStyle(.secondary)
+                        let count = report.flaggedCount
+                        if count > 0 {
+                            Label("\(count) flagged", systemImage: "flag.fill")
+                                .font(.caption.bold()).foregroundStyle(Color.labFlag)
+                        }
+                    }
+                }
+            }.padding(.vertical, 6)
+        }
     }
 
     private func seriesRow(_ series: LabSeries) -> some View {
@@ -214,30 +255,53 @@ private struct LabReportView: View {
             let count = report.flaggedCount
             List {
                 Section {
+                    if report.isOriginalOnly {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Original only", systemImage: "doc.text.fill")
+                                .font(.headline).foregroundStyle(.tint)
+                            Text("Review the original and confirm the results before they appear in your charts.")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
                     if let date = report.date {
                         LabeledContent("Collected") { Text(date, style: .date) }
+                    } else if let imported = report.importedAt {
+                        LabeledContent("Imported") {
+                            Text(imported.formatted(date: .abbreviated, time: .shortened))
+                        }
+                    } else {
+                        LabeledContent("Collected", value: "Date not set")
                     }
                     if let format = report.attachment {
                         NavigationLink {
                             StoredDocument(id: report.id, format: format)
                         } label: { Label("View original", systemImage: "doc.text.magnifyingglass") }
                     }
-                    if count > 0 || flaggedOnly {
+                    if report.isOriginalOnly {
+                        Button { edit = true } label: {
+                            Label("Review and rescan", systemImage: "doc.viewfinder")
+                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("reviewOriginal")
+                    } else if count > 0 || flaggedOnly {
                         Toggle(isOn: $flaggedOnly) {
                             Label("Flagged only (\(count))", systemImage: "flag.fill")
                                 .foregroundStyle(Color.labFlag)
                         }
                     }
                 }
-                Section("Tap a result for its trend") {
-                    ForEach(report.rows.filter { !flaggedOnly || $0.assessment.isFlagged }) { row in
-                        Button { navigate(row.seriesID) } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(row.name).font(.headline)
-                                Text("\(row.value) \(row.unit)").monospacedDigit()
-                                LabReference(row: row)
-                            }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+                if !report.rows.isEmpty {
+                    Section("Tap a result for its trend") {
+                        ForEach(report.rows.filter { !flaggedOnly || $0.assessment.isFlagged }) { row in
+                            Button { navigate(row.seriesID) } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(row.name).font(.headline)
+                                    Text("\(row.value) \(row.unit)").monospacedDigit()
+                                    LabReference(row: row)
+                                }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                        }
                     }
                 }
                 Section {
@@ -254,7 +318,11 @@ private struct LabReportView: View {
             }
             .navigationTitle(report.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Edit") { edit = true } } }
+            .toolbar {
+                if !report.isOriginalOnly {
+                    ToolbarItem(placement: .topBarTrailing) { Button("Edit") { edit = true } }
+                }
+            }
             .sheet(isPresented: $edit) { LabReview(existing: report) { _ in flaggedOnly = false } }
         }
     }

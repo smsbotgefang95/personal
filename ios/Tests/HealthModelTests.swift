@@ -1,6 +1,8 @@
 import Foundation
 import HealthKit
 import CryptoKit
+import CoreGraphics
+import CoreText
 
 // The host test build substitutes this deterministic source for the iPhone-only reader.
 @MainActor
@@ -31,6 +33,21 @@ final class HealthReader {
 
 @main
 struct HealthModelTests {
+    static func syntheticPDF(_ text: String) -> Data {
+        let data = CFDataCreateMutable(nil, 0)!
+        let consumer = CGDataConsumer(data: data)!
+        var rect = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let pdf = CGContext(consumer: consumer, mediaBox: &rect, nil)!
+        pdf.beginPDFPage(nil)
+        pdf.textPosition = CGPoint(x: 48, y: 708)
+        let font = CTFontCreateWithName("Helvetica" as CFString, 14, nil)
+        let line = NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font])
+        CTLineDraw(CTLineCreateWithAttributedString(line), pdf)
+        pdf.endPDFPage()
+        pdf.closePDF()
+        return data as Data
+    }
+
     @MainActor static func connect(_ app: HealthModel) async {
         app.sheet = .access
         app.requestHealthAfterDismissal()
@@ -40,7 +57,7 @@ struct HealthModelTests {
     @MainActor static func reportLifecycle() throws {
         let file = HealthFile(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
         defer { try? FileManager.default.removeItem(at: file.directory) }
-        let bytes = Data("synthetic report A".utf8)
+        let bytes = syntheticPDF("Test lab fixture. HbA1c 5.4 %")
         let otherBytes = Data("synthetic report B".utf8)
         func fingerprint(_ data: Data) -> String {
             SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -89,12 +106,57 @@ struct HealthModelTests {
         // Simulate a crash between writing an original and committing its index.
         let orphan = UUID()
         try file.saveOriginal(otherBytes, for: orphan)
-        let reopened = HealthModel(file: file)
+        var reopened = HealthModel(file: file)
         try missing(orphan)
         let original = try reopened.reportFile(report.id)
         precondition(original == bytes && reopened.labReports == [edit])
         precondition(reopened.profile == profile && reopened.readings == [reading] && reopened.useHealth)
         precondition(reopened.labSeries.first?.points.first?.row.value == "5.4")
+
+        // A second PDF with no extracted rows or date must survive as an original
+        // without producing a synthetic result or disturbing the reviewed first PDF.
+        let secondPDF = syntheticPDF("Labcorp synthetic fixture for manual review")
+        let pending = LabReport(lab: "Labcorp", attachment: .pdf, fingerprint: fingerprint(secondPDF))
+        rejected { try reopened.saveReport(LabReport()) }
+        rejected { try reopened.saveReport(pending) }
+        rejected { try reopened.saveReport(pending, original: Data()) }
+        try missing(pending.id)
+        try reopened.saveReport(pending, original: secondPDF)
+        reopened = HealthModel(file: file)
+        precondition(reopened.profile == profile && reopened.readings == [reading] && reopened.useHealth)
+        precondition(reopened.labReports.count == 2 && reopened.labReports.contains(edit))
+        guard var recovered = reopened.labReports.first(where: { $0.id == pending.id }) else {
+            preconditionFailure("Lost the pending report on relaunch")
+        }
+        var expected = pending
+        expected.importedAt = recovered.importedAt
+        precondition(recovered.importedAt != nil && recovered == expected && recovered.isOriginalOnly)
+        precondition(recovered.date == nil && recovered.rows.isEmpty)
+        precondition(reopened.labSeries.count == 1 && reopened.labSeries[0].points.map(\.reportID) == [edit.id])
+        let priorPDF = try reopened.reportFile(edit.id)
+        let retainedPDF = try reopened.reportFile(pending.id)
+        precondition(priorPDF == bytes && retainedPDF == secondPDF)
+        var repeated = pending
+        repeated.id = UUID()
+        rejected { try reopened.saveReport(repeated, original: secondPDF) }
+        try missing(repeated.id)
+
+        // Complete the existing report without attaching the file a second time.
+        recovered.rows = [LabRow(name: "HbA1c", value: "5.6", unit: "%", page: 1)]
+        rejected { try reopened.saveReport(recovered) } // A result requires a collection date.
+        recovered.date = Date(timeIntervalSince1970: 1_620_000_000)
+        try reopened.saveReport(recovered)
+        rejected { try reopened.saveReport(pending) } // Never erase reviewed results by reverting to an empty draft.
+        reopened = HealthModel(file: file)
+        precondition(reopened.labReports.count == 2 && reopened.labReports.contains(edit))
+        precondition(reopened.labReports.contains(recovered) && !reopened.labReports.contains(where: \.isOriginalOnly))
+        precondition(reopened.labSeries.first?.points.map(\.reportID) == [pending.id, edit.id])
+        let completedPDF = try reopened.reportFile(pending.id)
+        precondition(completedPDF == secondPDF)
+        try reopened.deleteReport(pending.id)
+        try missing(pending.id)
+        let remainingPDF = try reopened.reportFile(edit.id)
+        precondition(reopened.labReports == [edit] && remainingPDF == bytes)
 
         var optedOut = duplicate
         optedOut.attachment = nil
