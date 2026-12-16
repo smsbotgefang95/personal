@@ -198,7 +198,7 @@
     async function openRequest(payload) {
       if(!token) throw Error('auth');
       const ctrl=new AbortController(), credential=token;
-      const timer=setTimeout(()=>ctrl.abort(),payload?65000:12000);
+      const timer=setTimeout(()=>ctrl.abort(),payload?110000:12000);
       try {
         const options={method:payload?'POST':'GET',cache:'no-store',mode:'same-origin',
           credentials:'omit',redirect:'error',signal:ctrl.signal,

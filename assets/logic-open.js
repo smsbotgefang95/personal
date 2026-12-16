@@ -10,6 +10,8 @@
   const labels=['待改进','部分到位','到位'];
   const messages={
     auth:'请连接同步后再提交。',ai_unavailable:'服务器暂未开启 AI 点评。',
+    ai_busy:'AI 服务暂时限制了请求，请稍后再试。你也可以先对照参考答案。',
+    ai_quota:'云端 AI 额度不足。请先对照参考答案，恢复额度后可重新提交。',
     ai_failed:'AI 暂时没能给出完整的五项点评，请稍后重试。',
     storage_unavailable:'服务器暂时无法保存点评，请稍后重试。',
     in_progress:'上一份提交还在处理，请稍后刷新点评记录。',
@@ -56,7 +58,7 @@
     const active=()=>run && bank.get(run.ids[run.index]);
     const result=()=>run && reports.find(r=>r.id===run.id && r.caseId===active().key);
     const pending=()=>run && (!result() || run.index+1<run.ids.length);
-    const isHere=()=>['open','open-history','open-practice','open-report','open-sample'].includes(nav()[0]);
+    const isHere=()=>['open','open-history','open-practice','open-report','open-sample','open-self'].includes(nav()[0]);
     const save=()=>{ saved=write(draftKey,run); };
     const state=()=>{
       const progress={};
@@ -108,6 +110,7 @@
       $('#open-progress').textContent=`已填 ${count} / 5 项`;
       $('#open-count-'+i).textContent=field.value.length+' / 600';
       $('#open-submit').disabled=count!==5;
+      $('#open-compare').hidden=count!==5;
       $('#open-saved').textContent=saveLabel();
       $('#open-error').textContent=error='';
     }
@@ -131,15 +134,36 @@
             <textarea id="open-field-${i}" data-open-answer="${i}" data-run="${run.id}" maxlength="600"
               rows="${i===3?4:3}" required ${locked?'readonly':''} placeholder="写下你的${i===4?'改写':'分析'}…">${escape(run.answers[i])}</textarea>
             <small id="open-count-${i}">${run.answers[i].length} / 600</small></div>`).join('')}
-          <p class="muted">五项都写完后再提交。题目和回答将发送给 OpenAI 点评，最近 60 次回答和点评会同步到已连接的设备。请勿填写姓名、联系方式等隐私信息。</p>
+          <p class="muted">提交后，题目和回答将发送给 OpenAI 点评。云端暂不可用时，支持的 iPhone 会尝试使用设备端 AI。最近 60 次回答和点评会同步到已连接的设备。请勿填写姓名、联系方式等隐私信息。</p>
           <div id="open-error" role="alert">${escape(error)}</div>
           <div class="open-submit-row">
             ${!client.connected?btn('sync','连接同步','secondary'):''}
             <button id="open-submit" class="primary" data-action="open-submit" ${locked || filled(run.answers)!==5?'disabled':''}>
             ${locked?'AI 正在逐项点评…':'提交给 AI 点评'}</button>
           </div>
+          <div id="open-compare" ${locked || filled(run.answers)!==5?'hidden':''}>
+            ${link('open-self','只对照参考答案，不提交')}
+          </div>
           ${locked?'<p class="muted" role="status">正在核对五项回答。你可以稍后在「点评记录」里查看结果。</p>':''}
         </section></div>`;
+    }
+    function selfReview() {
+      if(!run || busy || filled(run.answers)!==5) return empty('请先完成五项回答。');
+      const q=active(), rule=rules.get(q.rule);
+      const {reference}=window.logicOpenCases.find(c=>c.id===q.key);
+      return `<div class="narrow open-work">${back('open-practice','返回作答')}
+        <h1>对照自评</h1>
+        <p class="muted">以下是题库参考答案。自评不调用 AI，不计分，也不写入点评记录。</p>
+        ${scenario(q)}
+        ${link('rules/'+q.rule,pad(rule.number)+'　'+rule.name)}
+        ${prompts.map((title,i)=>`<section class="sheet open-review">
+          <h2>${pad(i+1)}　${title}</h2>
+          <h3>你的回答</h3><p>${escape(run.answers[i])}</p>
+          <div class="open-reference"><h3>参考答案</h3><p>${escape(reference[i])}</p></div>
+        </section>`).join('')}
+        <div class="actions"><a class="primary" href="#open-practice">返回作答</a>
+        ${run.index+1<run.ids.length?btn('open-skip','不保存本题，练下一题','secondary'):link('open','返回选题')}</div>
+      </div>`;
     }
     function review(report,current=false,demo=false) {
       if(!report) return empty(loading?'正在读取点评…':'未找到这份点评');
@@ -151,7 +175,7 @@
         ${demo?'<p class="muted">以下回答来自示范案例，不计入个人记录。</p>':''}
         ${scenario(q)}
         <div class="open-rule">${link('rules/'+q.rule,pad(rule.number)+'　'+rule.name)}
-          <small>每项 0–2 分，AI 点评仅供参考。</small></div>
+          <small>${report.source==='device'?'Apple 设备端 AI':'OpenAI'} · 每项 0–2 分，点评仅供参考。</small></div>
         ${report.feedback.map((item,i)=>`<section class="sheet open-review">
           <div class="spread"><h2>${pad(i+1)}　${prompts[i]}</h2><b class="rating r${item.rating}">${labels[item.rating]} · ${item.rating} 分</b></div>
           <h3>${demo?'示范作答':'你的回答'}</h3><p>${escape(report.answers[i])}</p>
@@ -187,6 +211,7 @@
     }
     function page(route,id) {
       if(route==='open-history') return history();
+      if(route==='open-self') return selfReview();
       if(route==='open-report') return review(reports.find(r=>r.id===id));
       if(route==='open-sample') return sample?review(sample,false,true):
         empty(busy?'正在生成五项示范点评…':error || '请在选题页重新获取示范。');
@@ -243,6 +268,7 @@
       if(kind==='open-refresh') return refresh();
       if(busy) return;
       if(kind==='open-next' && result() && pending()) begin(run.ids,run.index+1);
+      if(kind==='open-skip' && run && filled(run.answers)===5 && run.index+1<run.ids.length) begin(run.ids,run.index+1);
       if(kind==='open-retry' && bank.has(param) && !pending()) begin([param]);
     }
     return {cases,state,meta,resume,intro,start,input,page,action,refresh,isHere};

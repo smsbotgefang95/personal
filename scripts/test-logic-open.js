@@ -106,7 +106,8 @@ test('open practice isolates unsent drafts, resumes, waits for all five and reve
   const draft=a.draft();
   assert.deepEqual(new Set(draft.ids.map(id=>id.split('-')[0])),new Set(['identity','scope','cause']));
   assert.equal(page.match(/<textarea/g).length,5);
-  assert.doesNotMatch(page,/参考答案|data-action="answer\/|open-reference/);
+  assert.match(page,/id="open-compare" hidden/);
+  assert.doesNotMatch(page,/data-action="answer\/|open-reference/);
   for(let i=0;i<4;i++)a.type(i,'我的作答 '+i);
   a.type(4,'  ');
   assert.ok(a.el('#open-submit').disabled);
@@ -162,7 +163,7 @@ test('failed and partial reviews preserve answers, retry unchanged IDs and never
   remote.partial=true;
   d.click('open-submit');
   await settle();
-  assert.doesNotMatch(d.view(),/参考答案/);
+  assert.doesNotMatch(d.view(),/open-reference/);
   assert.equal(d.draft().id,id);
   d.type(2,'改过的假设');
   assert.notEqual(d.draft().id,id);
@@ -172,6 +173,23 @@ test('failed and partial reviews preserve answers, retry unchanged IDs and never
   await settle();
   assert.match(d.view(),/改过的假设/);
   assert.match(d.view(),/参考答案/);
+});
+
+test('offline self-review unlocks after all five answers, and never sends or scores the draft',()=>{
+  const d=device(new Map(),{reports:[]},false);
+  d.visit('#open');
+  d.click('mix-start');
+  for(let i=0;i<4;i++)d.type(i,'测试 '+i);
+  assert.doesNotMatch(d.visit('#open-self'),/open-reference/);
+  d.visit('#open-practice');
+  d.type(4,'我会这样改写');
+  const page=d.visit('#open-self');
+  assert.equal(page.match(/<h3>参考答案/g).length,5);
+  assert.ok(page.includes('我会这样改写'));
+  assert.doesNotMatch(page,/class="open-score"/);
+  assert.equal(d.requests.length,0);
+  assert.match(d.click('open-skip'),/第 2 \/ 3 题/);
+  assert.equal(d.journal.has('logic-open-history-v1'),false);
 });
 
 test('a disconnected device keeps the draft and the demo never sends it or saves scores',async()=>{

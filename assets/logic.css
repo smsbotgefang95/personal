@@ -869,6 +869,9 @@ footer.container{margin-block:40px 20px;padding-block:18px;color:var(--muted);fo
 .open-answer small{display:block;text-align:right;font-variant-numeric:tabular-nums}
 .open-warning,#open-error{font-size:15px;color:#99431b}
 .open-submit-row{justify-content:flex-end;gap:10px;margin-top:14px}
+#open-compare{text-align:right;margin-top:14px}
+#open-compare a{min-height:40px}
+.open-review>h2{margin-bottom:18px}
 .open-submit-row button:disabled{opacity:.5;cursor:default}
 .open-score{color:var(--green);font-size:21px}
 .open-review,.open-summary,.open-record{margin-top:16px;overflow-wrap:anywhere}

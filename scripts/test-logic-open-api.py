@@ -29,6 +29,12 @@ def submission(number=1):
             "answers": ["没家具", "没人住", "不知道", "词义变了", "先看房"]}
 
 
+def device_submission(number=1):
+    return dict(submission(number), deviceFeedback=[
+        {"rating": i % 3, "comment": f"本机点评{i}"} for i in range(5)
+    ])
+
+
 def envelope():
     # Shuffled keys prove that answers are associated by name rather than position.
     feedback = {name: {"rating": i % 3, "comment": f"点评{i}", "reference": ref}
@@ -57,6 +63,7 @@ class Review(unittest.TestCase):
             fixture.start()
             self.addCleanup(fixture.stop)
         api._starts.clear()
+        api._device_starts.clear()
         connection = patch.object(api.http.client, "HTTPSConnection")
         self.https = connection.start()
         self.addCleanup(connection.stop)
@@ -164,14 +171,104 @@ class Review(unittest.TestCase):
 
     def test_provider_status_does_not_leak_response_body(self):
         self.response.status = 429
-        for code, status in [("insufficient_quota", 503), ("rate_limit_exceeded", 429), ("not safe", 502)]:
-            self.response.read.return_value = json.dumps({"error": {"message": "private", "code": code}}).encode()
-            with patch("builtins.print") as log:
-                result, data = self.request({"sample": True})
-            self.assertEqual(result, status)
-            self.assertNotIn("private", repr((data, log.call_args)))
-            self.assertNotIn("not safe", repr((data, log.call_args)))
+        self.response.getheader.side_effect = {"Retry-After": "45", "Content-Type": "application/json"}.get
+        for code, kind, message, status, label in [
+            ("insufficient_quota", None, "", 503, "ai_quota"),
+            ("billing_hard_limit_reached", None, "", 503, "ai_quota"),
+            ("rate_limit_exceeded", None, "see billing", 429, "rate_limited"),
+            (None, "insufficient_quota", "", 503, "ai_quota"),
+            (None, "rate_limit_exceeded", "", 429, "rate_limited"),
+            (None, None, "usage limit reached", 503, "ai_quota"),
+            (None, None, "Token credits exhausted", 503, "ai_quota"),
+            (None, None, "Too many requests", 429, "rate_limited"),
+            ("not safe", None, "", 429, "ai_busy"),
+        ]:
+            with self.subTest(code=code, kind=kind, message=message):
+                self.response.read.return_value = json.dumps({
+                    "error": {"message": "private " + message, "code": code, "type": kind}
+                }).encode()
+                with patch("builtins.print") as log:
+                    response = self.request({"sample": True})
+                self.assertEqual(response, (status, {"error": label}))
+                self.assertIn(45, log.call_args.args)
+                self.assertNotIn("private", repr((response, log.call_args)))
+                self.assertNotIn("not safe", repr((response, log.call_args)))
         self.assertFalse(self.history.exists())
+
+    def test_proxy_and_uncategorized_429_disclose_no_headers_or_response(self):
+        for content_type, body, retry in [
+            ("text/html", b"gateway secret: quota", "user text"),
+            ("application/json", b"<!DOCTYPE html><title>Too many requests</title>", "9999999999"),
+        ]:
+            self.response.status = 429
+            self.response.getheader.side_effect = {"Retry-After": retry, "Content-Type": content_type}.get
+            self.response.read.return_value = body
+            with patch("builtins.print") as log:
+                self.assertEqual(self.request(submission()), (429, {"error": "ai_busy"}))
+            self.assertIn("html_gateway", log.call_args.args)
+            self.assertNotIn("secret", repr(log.call_args))
+            self.assertNotIn(retry, repr(log.call_args))
+        self.assertEqual(api.ProviderError(401, b"quota").code, "other")
+        self.assertEqual(api.ProviderError(429, b"billing disabled").code, "insufficient_quota")
+        self.assertEqual(api.ProviderError(429, b"rate limit").code, "rate_limit_exceeded")
+        self.assertFalse(self.history.exists())
+
+    def test_device_results_use_trusted_references_without_cloud_and_allow_retries(self):
+        data = device_submission()
+        with patch.dict(os.environ, OPENAI_API_KEY=""):
+            status, body = self.request(data)
+            self.assertEqual(status, 200)
+            report = body["report"]
+            self.assertEqual(set(report), {"id", "caseId", "at", "source", "answers", "feedback"})
+            self.assertEqual(report["source"], "device")
+            self.assertEqual(report["answers"], data["answers"])
+            for i, item in enumerate(report["feedback"]):
+                self.assertEqual(item, dict(data["deviceFeedback"][i], reference=CASE["reference"][i]))
+            self.assertEqual(self.request(data), (status, body))
+            self.assertEqual(self.request()[1], {"available": False, "reports": [report]})
+        self.assertEqual(self.request(submission()), (status, body))
+        changed = submission()
+        changed["answers"][1] += "修改"
+        self.assertEqual(self.request(changed), (409, {"error": "id_conflict"}))
+        data["deviceFeedback"][0]["comment"] = "other"
+        self.assertEqual(self.request(data), (409, {"error": "id_conflict"}))
+        self.https.assert_not_called()
+        status, cloud = self.request(submission(2))
+        self.assertEqual(status, 200)
+        self.assertNotIn("source", cloud["report"])
+        self.assertEqual(self.request(device_submission(2)), (409, {"error": "id_conflict"}))
+        self.assertEqual(self.request()[1]["reports"], [cloud["report"], report])
+        self.assertEqual(self.https.call_count, 1)
+
+    def test_malformed_or_unpaired_device_results_cannot_call_ai_or_write(self):
+        data = device_submission()
+        self.assertEqual(self.request(data, auth=None)[0], 401)
+        self.assertEqual(self.request(data, extra=["Origin: https://other.local"])[0], 403)
+        for invalid in [dict(data, sample=True), dict(data, source="device"), dict(data, feedback=[]),
+                        dict(data, answers=[]), dict(data, deviceFeedback=None),
+                        dict(data, deviceFeedback=data["deviceFeedback"][:4])]:
+            self.assertEqual(self.request(invalid)[0], 400)
+        for bad in [{"rating": -1}, {"rating": True}, {"rating": 2.0}, {"rating": 3},
+                    {"reference": "spoofed"}, {"comment": ""}, {"comment": "🙂" * 151},
+                    {"comment": "<img onerror=alert(1)>"}, {"comment": "[x](javascript:alert(1))"}]:
+            data = device_submission()
+            data["deviceFeedback"][3].update(bad)
+            self.assertEqual(self.request(data)[0], 400)
+        self.https.assert_not_called()
+        self.assertFalse(self.history.exists())
+
+    def test_device_upload_limits_are_independent_and_do_not_charge_retries(self):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(self.request, [device_submission(), device_submission()]))
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(len(self.request()[1]["reports"]), 1)
+        for n in range(2, 11):
+            self.assertEqual(self.request(device_submission(n))[0], 200)
+        self.assertEqual(self.request(device_submission(11)), (429, {"error": "rate_limited"}))
+        self.assertEqual(self.request(device_submission()), results[0])
+        self.https.assert_not_called()
+        self.assertEqual(self.request({"sample": True})[0], 200)
+        self.assertEqual(len(self.request()[1]["reports"]), 10)
 
     def test_not_configured_and_malformed_reviews_are_never_saved(self):
         with patch.dict(os.environ, OPENAI_API_KEY=""):

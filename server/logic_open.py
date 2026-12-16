@@ -39,6 +39,7 @@ _PART_SCHEMA = {
 _lock = threading.Lock()
 _pending = set()
 _starts = deque()
+_device_starts = deque()
 
 
 def _require(condition):
@@ -76,11 +77,23 @@ def load_cases():
 
 
 def _submission(data):
-    _require(isinstance(data, dict) and set(data) == {"id", "caseId", "answers"})
+    _require(isinstance(data, dict) and set(data) - {"deviceFeedback"} == {"id", "caseId", "answers"})
     _require(isinstance(data["id"], str) and re.fullmatch(r"[0-9a-f]{32}", data["id"]))
     _require(isinstance(data["caseId"], str) and data["caseId"] in load_cases())
     _require(isinstance(data["answers"], list) and len(data["answers"]) == len(PARTS))
-    return {**data, "answers": [_text(answer, 600) for answer in data["answers"]]}
+    result = {"id": data["id"], "caseId": data["caseId"],
+              "answers": [_text(answer, 600) for answer in data["answers"]]}
+    if "deviceFeedback" in data:
+        # Device reviews are paired-client data, not cloud evaluations. Only
+        # the server supplies reference answers, timestamps and source labels.
+        rows = data["deviceFeedback"]
+        _require(isinstance(rows, list) and len(rows) == len(PARTS))
+        feedback = []
+        for row, reference in zip(rows, load_cases()[data["caseId"]]["reference"]):
+            _require(isinstance(row, dict) and set(row) == {"rating", "comment"})
+            feedback.append(_feedback({**row, "reference": reference}))
+        result.update(source="device", feedback=feedback)
+    return result
 
 
 def _feedback(item):
@@ -89,7 +102,7 @@ def _feedback(item):
     result = {"rating": item["rating"]}
     for key in ("comment", "reference"):
         text = _text(item[key], 300)
-        _require(not re.search(r"</?[a-zA-Z][^>]*>|https?://|~~~|\x60{3}", text, re.I))
+        _require(not re.search(r"</?[a-zA-Z][^>]*>|<!--|https?://|javascript:|data:text/html|~~~|\x60{3}", text, re.I))
         result[key] = text
     return result
 
@@ -104,7 +117,8 @@ def _read(path):
     reports = logic_sync.parse_json(raw)
     _require(isinstance(reports, list) and len(reports) <= MAX_REPORTS)
     for report in reports:
-        _require(isinstance(report, dict) and set(report) == {"id", "caseId", "answers", "at", "feedback"})
+        _require(isinstance(report, dict) and set(report) - {"source"} == {"id", "caseId", "answers", "at", "feedback"})
+        _require("source" not in report or report["source"] == "device")
         _submission({key: report[key] for key in ("id", "caseId", "answers")})
         _require(type(report["at"]) is int and 0 < report["at"] < 2**53)
         _require(isinstance(report["feedback"], list) and len(report["feedback"]) == len(PARTS))
@@ -135,11 +149,45 @@ def available():
     return bool(os.environ.get("OPENAI_API_KEY", "").strip())
 
 
+def _classify_429(raw, content_type):
+    """Return only a fixed label, even for unstructured proxy error pages."""
+    text = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+    if ((isinstance(content_type, str) and content_type.lower().startswith("text/html"))
+            or re.match(r"\s*<(?:!doctype\s+html|html|head|body)\b", text, re.I)):
+        return "html_gateway"
+    try:
+        payload = json.loads(text)
+        error = payload.get("error", payload) if isinstance(payload, dict) else payload
+    except (ValueError, RecursionError):
+        error = None
+    # Prefer the structured classification over incidental prose (e.g. a
+    # throttling notice containing a link to a billing page).
+    fields = [error.get("code"), error.get("type")] if isinstance(error, dict) else []
+    for value in [*fields, text]:
+        if not isinstance(value, str):
+            continue
+        value = re.sub(r"[_-]+", " ", value.lower())
+        if "billing hard limit" in value:
+            return "billing_hard_limit_reached"
+        if re.search(r"\b(?:quota|billing|credits?|usage limit)\b", value):
+            return "insufficient_quota"
+        if re.search(r"\b(?:rate limit(?:ed|ing)?|too many requests)\b", value):
+            return "rate_limit_exceeded"
+    return "other"
+
+
 class ProviderError(Exception):
     """Only retain a status and an allowlisted code. Never log the response."""
 
-    def __init__(self, status, raw):
+    def __init__(self, status, raw, retry_after=None, content_type=None):
         self.status = status
+        self.retry_after = None
+        if status == 429:
+            self.code = _classify_429(raw, content_type)
+            if isinstance(retry_after, str) and re.fullmatch(r"[0-9]{1,5}", retry_after) and int(retry_after) <= 86400:
+                self.retry_after = int(retry_after)
+            super().__init__(self.code)
+            return
         self.code = "other"
         try:
             code = json.loads(raw)["error"]["code"]
@@ -182,7 +230,8 @@ def evaluate(case, answers):
         response = connection.getresponse()
         raw = response.read(128 * 1024 + 1)
         if response.status != 200:
-            raise ProviderError(response.status, raw)
+            raise ProviderError(response.status, raw, response.getheader("Retry-After"),
+                                response.getheader("Content-Type"))
         _require(len(raw) <= 128 * 1024)
     finally:
         connection.close()
@@ -193,36 +242,53 @@ def evaluate(case, answers):
     return [_feedback(output[name]) for name in PARTS]
 
 
+def _allowed(starts):
+    """Called under _lock, after checking for duplicate submissions."""
+    now = time.monotonic()
+    while starts and starts[0] <= now - 60:
+        starts.popleft()
+    if len(starts) >= 10:
+        return False
+    starts.append(now)
+    return True
+
+
 def _review(path, submission, sample, atomic_write):
     request_id = submission["id"]
     with _lock:
         # An acknowledgement can be lost after the review has been written.
         if not sample:
-            for entry in _read(path):
+            reports = _read(path)
+            for entry in reports:
                 if entry["id"] == request_id:
-                    if any(entry[key] != value for key, value in submission.items()):
+                    # A retried client first sends only the original answers,
+                    # even if the lost response came from a device review.
+                    if any(entry.get(key) != value for key, value in submission.items()):
                         return 409, {"error": "id_conflict"}
                     return 200, {"report": entry}
         if request_id in _pending:
             return 409, {"error": "in_progress"}
+        if not sample and submission.get("source") == "device":
+            if not _allowed(_device_starts):
+                return 429, {"error": "rate_limited"}
+            report = {**submission, "at": time.time_ns() // 1_000_000}
+            atomic_write(path, [report] + reports[:MAX_REPORTS - 1])
+            return 200, {"report": report}
         if not available():
             return 503, {"error": "ai_unavailable"}
-        now = time.monotonic()
-        while _starts and _starts[0] <= now - 60:
-            _starts.popleft()
-        if len(_starts) >= 10 or len(_pending) >= 2:
+        if len(_pending) >= 2 or not _allowed(_starts):
             return 429, {"error": "rate_limited"}
-        _starts.append(now)
         _pending.add(request_id)
     try:
         try:
             feedback = evaluate(load_cases()[submission["caseId"]], submission["answers"])
         except ProviderError as exc:
-            print("logic-open provider", exc.status, exc.code, file=sys.stderr, flush=True)
-            if exc.status == 429 and exc.code == "rate_limit_exceeded":
-                return 429, {"error": "rate_limited"}
+            print("logic-open provider", exc.status, exc.code, "retry_after", exc.retry_after,
+                  file=sys.stderr, flush=True)
             if exc.code in ("insufficient_quota", "billing_hard_limit_reached"):
                 return 503, {"error": "ai_quota"}
+            if exc.status == 429:
+                return 429, {"error": "rate_limited" if exc.code == "rate_limit_exceeded" else "ai_busy"}
             return 502, {"error": "ai_failed"}
         except (OSError, http.client.HTTPException):
             print("logic-open provider transport", file=sys.stderr, flush=True)
