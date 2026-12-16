@@ -24,6 +24,7 @@ AUTH = "Bearer " + TOKEN
 DEVICE = "a" * 32
 DAY = "2028-02-29"
 DRILLS = [("X-Logic-Drills", "1")]
+MISTAKES = DRILLS + [("X-Logic-Mistakes", "1")]
 
 
 def document(seq=1):
@@ -220,6 +221,56 @@ class LogicSync(unittest.TestCase):
         full = dict(saved, data=dict(legacy, runs=runs))
         self.assertEqual(self.request(extra=DRILLS), (200, full))
         self.assertEqual(json.loads(self.path.read_text()), full)
+
+    def test_mistake_runs_accept_only_fixed_slot_title_pairs(self):
+        self.assertEqual(len(api.MISTAKE_TITLES), 21)
+        for slot, title in [
+            ("mistakes-3", "逻辑基本规律错题"), ("mistakes-00", "逻辑基本规律错题"),
+            ("mistakes-unknown", "同一律错题"), ("mistakes-identity", "同一律"),
+            ("mistakes-0", "论证与证据错题"), ("mistakes-reason", "错题复习"),
+            ("mistakes-all", "所有错题"), ("mistakes-all", []),
+            ("mistakes-scope", "private"), ("drill-scope", "量词与适用范围错题"),
+            ("practice", "量词与适用范围错题"),
+        ]:
+            with self.subTest(slot=slot, title=title):
+                data = document()
+                data["runs"] = {slot: dict(data["runs"]["practice"], title=title)}
+                self.assertEqual(self.post(data, extra=MISTAKES)[0], 400)
+        data = document()
+        run = dict(data["runs"].pop("practice"), title="错题复习")
+        run["items"][0]["note"] = "private"
+        data["runs"]["mistakes-all"] = run
+        self.assertEqual(self.post(data, extra=MISTAKES)[0], 400)
+        self.assertFalse(self.path.exists())
+
+    def test_old_clients_preserve_hidden_review_runs_on_writes_conflicts_and_retries(self):
+        data = document()
+        runs = data["runs"]
+        runs["drill-scope"] = dict(runs["practice"], id="c" * 32, title="量词与适用范围")
+        runs["mistakes-scope"] = dict(runs["practice"], id="d" * 32, title="量词与适用范围错题")
+        runs["mistakes-1"] = dict(runs["practice"], id="e" * 32, title="演绎推理规则错题")
+        runs["mistakes-all"] = dict(runs["practice"], id="f" * 32, title="错题复习")
+        status, latest = self.post(data, extra=MISTAKES)
+        self.assertEqual(status, 200)
+        self.assertEqual(latest["data"], data)
+        for seq, (headers, slots) in enumerate([
+            (DRILLS, ("practice", "drill-scope")),
+            ([], ("practice",)),
+        ], start=2):
+            with self.subTest(headers=headers):
+                visible = dict(latest["data"], runs={key: runs[key] for key in slots})
+                projected = dict(latest, data=visible)
+                self.assertEqual(self.request(extra=headers), (200, projected))
+                self.assertEqual(self.post(document(99), extra=headers), (409, projected))
+                revision = latest["revision"]
+                changed = dict(visible, clock={DEVICE: seq})
+                status, saved = self.post(changed, revision, extra=headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(saved["data"], changed)
+                self.assertEqual(self.post(changed, revision, extra=headers), (200, saved))
+                latest = dict(saved, data=dict(changed, runs=runs))
+                self.assertEqual(self.request(extra=MISTAKES), (200, latest))
+                self.assertEqual(json.loads(self.path.read_text()), latest)
 
     def test_learned_requires_known_lessons_boolean_flags_and_integer_timestamps(self):
         valid = {"value": True, "at": 100}

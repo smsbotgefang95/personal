@@ -95,14 +95,16 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad, dri
     const origin=related.find(l=>l.id===Number(from));
     const viaCatalog=from==='library'||inLibrary;
     const viaDrills=from==='drills';
+    const viaReview=from==='review';
     const suffix=viaCatalog?'/library':'';
-    const nextSuffix=viaDrills?'/drills':suffix;
+    const nextSuffix=viaReview?'/review':viaDrills?'/drills':suffix;
     const returnLink=origin ? back('lesson/'+origin.id+suffix,'返回'+origin.title)
+      : viaReview ? back('review/'+rule.key,'错题本')
       : viaDrills ? back('drills/'+rule.key,'规则专项')
       : viaCatalog ? back('library/'+rule.key,'谬误图鉴') : back('rules','规律与规则目录');
     return `<div class="narrow guide">
       <div class="guide-back">${returnLink}
-        ${origin||viaCatalog||viaDrills?link('rules','全部规则'):''}</div>
+        ${origin||viaCatalog||viaDrills||viaReview?link('rules','全部规则'):''}</div>
       <article class="sheet reading">
         <div class="eyebrow">${single(...sections[rule.section])} · ${pad(n+1)} / ${rules.length}</div>
         <h1>${name(rule.name)}</h1>
@@ -121,7 +123,7 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad, dri
         </section>
       </article>
       <div class="spread adjacent">${n?back('rules/'+rules[n-1].key+nextSuffix,single('上一节','Previous')):'<span></span>'}
-        ${n+1<rules.length?link('rules/'+rules[n+1].key+nextSuffix,single('下一节','Next')):link(viaDrills?'drills':viaCatalog?'library':'rules',single('回到目录','All rules'))}</div>
+        ${n+1<rules.length?link('rules/'+rules[n+1].key+nextSuffix,single('下一节','Next')):link(viaReview?'review':viaDrills?'drills':viaCatalog?'library':'rules',single('回到目录','All rules'))}</div>
     </div>`;
   }
   function diagnosis(id,inLibrary=false) {

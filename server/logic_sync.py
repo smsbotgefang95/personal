@@ -44,6 +44,12 @@ DRILL_TITLES = {
     "drill-value": "事实与价值判断",
     "drill-criteria": "分类标准与衡量指标",
 }
+MISTAKE_TITLES = {
+    slot.replace("drill-", "mistakes-", 1): title + "错题"
+    for slot, title in DRILL_TITLES.items()
+}
+MISTAKE_TITLES["mistakes-all"] = "错题复习"
+FIXED_TITLES = {**DRILL_TITLES, **MISTAKE_TITLES}
 
 
 def _check(condition):
@@ -74,7 +80,7 @@ def _run(slot, run):
     if slot in ("daily", "practice"):
         _check(isinstance(run["title"], str) and run["title"] in TITLES)
     else:
-        _check(slot in DRILL_TITLES and run["title"] == DRILL_TITLES[slot])
+        _check(slot in FIXED_TITLES and run["title"] == FIXED_TITLES[slot])
     _date(run["day"])
     _number(run["at"])
     items = run["items"]
@@ -153,12 +159,6 @@ def _load(path):
     return stored
 
 
-def _requires_drills(slot, run):
-    # Older apps round-trip unknown progress rows, but try to look up every
-    # question in a resumed run. Never return a partial or renumbered run.
-    return slot in DRILL_TITLES or any(item["key"] in NEW_CHECKS for item in run["items"])
-
-
 def handle(handler, path, secret, lock, atomic_write):
     # Handler.send_json always sets Cache-Control: no-store.
     def error(status, reason):
@@ -178,6 +178,16 @@ def handle(handler, path, secret, lock, atomic_write):
     if len(auth) != 1 or not hmac.compare_digest(auth[0].encode("utf-8"), expected):
         return error(401, "authorization_required")
     supports_drills = headers.get_all("X-Logic-Drills", []) == ["1"]
+    supports_mistakes = supports_drills and headers.get_all("X-Logic-Mistakes", []) == ["1"]
+
+    def supports_run(slot, run):
+        # Older apps round-trip unknown progress rows, but try to look up every
+        # question in a resumed run. Never return a partial or renumbered run.
+        if slot in MISTAKE_TITLES:
+            return supports_mistakes
+        if supports_drills:
+            return True
+        return slot not in DRILL_TITLES and all(item["key"] not in NEW_CHECKS for item in run["items"])
 
     incoming = None
     if handler.command == "POST":
@@ -209,9 +219,9 @@ def handle(handler, path, secret, lock, atomic_write):
                 data = incoming["data"]
                 if "learned" in current["data"]:
                     data["learned"] = {**current["data"]["learned"], **data.get("learned", {})}
-                if not supports_drills:
+                if not supports_mistakes:
                     for slot, run in current["data"]["runs"].items():
-                        if _requires_drills(slot, run):
+                        if not supports_run(slot, run):
                             data["runs"].setdefault(slot, run)
             if incoming and incoming["data"] != current["data"]:
                 if incoming["baseRevision"] != current["revision"]:
@@ -222,8 +232,8 @@ def handle(handler, path, secret, lock, atomic_write):
     except (OSError, ValueError, RecursionError):
         return error(503, "sync_unavailable")
     # GET, successful POST, and revision conflicts use the same projection.
-    if not supports_drills and current["data"]:
+    if not supports_mistakes and current["data"]:
         data = current["data"]
-        visible = {k: v for k, v in data["runs"].items() if not _requires_drills(k, v)}
+        visible = {k: v for k, v in data["runs"].items() if supports_run(k, v)}
         current = {**current, "data": {**data, "runs": visible}}
     return handler.send_json(status, current, cors=False)

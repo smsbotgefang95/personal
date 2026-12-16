@@ -41,12 +41,14 @@
     onChange(latest) {
       const [route]=nav();
       const prior=state.runs[route], current=latest.runs[route];
+      const reviewChanged=reviews.has(route) && current?.items.some(({key})=>
+        state.progress[key]?.wrong!==latest.progress[key]?.wrong);
       state=latest;
       renderHeader(route);
       if(route==='rules') return; // Keep a self-check open across sync acknowledgements.
       // Do not interrupt a local draft, close its explanation or disturb IME input
       // on an acknowledgement or an unrelated change from the other device.
-      if(prior && current && prior.id===current.id && prior.index===current.index &&
+      if(!reviewChanged && prior && current && prior.id===current.id && prior.index===current.index &&
           prior.items[prior.index]?.selected===current.items[current.index]?.selected) return;
       if(document.activeElement?.matches('input[type=search]')) {
         $('#cards').innerHTML=cards();
@@ -196,6 +198,11 @@
     : null;
   const catalog=guide?.catalog;
   const drills=C.drillSets(catalog || []);
+  // Reuse the exercise pools, not the (sometimes different) lesson diagnosis.
+  const reviews=new Map([...drills.values()].map(({key,name,pool,mixed})=>
+    ['mistakes-'+key,{key,title:name[0]+'错题',pool:new Set(pool),review:true,category:mixed}]));
+  reviews.set('mistakes-all',{key:'all',title:'错题复习',pool:new Set(questions),review:true});
+  let allReviewRules=false;
   const btn = (act, label, cls='primary') => `<button class="${cls}" data-action="${act}">${label}</button>`;
   const meter = (n,max) => `<div class="meter"><i style="width:${100*n/max}%"></i></div>`;
   const dots = id => `<span class="dots" aria-label="三项训练">${poolOf(id).map(q=>{
@@ -283,12 +290,12 @@
         <div class="drill-rows">${entries.map(({rule,number})=>{
           const {pool}=drills.get('drill-'+rule.key), {seen,solved}=stats(state,pool);
           return `<div class="drill-row" id="catalog-drill-${rule.key}" tabindex="-1">
-            <a href="#rules/${rule.key}/drills"><b>${pad(number)}</b>
-              <div><h3>${catalogName(rule.name)}</h3>
-                <div class="drill-count">答对 ${solved} / ${pool.length}${seen>solved?`<span>错题 ${seen-solved}</span>`:''}</div>
+            <div class="drill-info"><b>${pad(number)}</b>
+              <div><h3><a href="#rules/${rule.key}/drills">${catalogName(rule.name)}</a></h3>
+                <div class="drill-count">答对 ${solved} / ${pool.length}${seen>solved?`<a href="#review/${rule.key}" aria-label="查看${rule.name[0]}的 ${seen-solved} 道错题">错题 ${seen-solved} ${icon('next',12)}</a>`:''}</div>
                 ${meter(solved,pool.length)}
               </div>
-            </a>
+            </div>
             ${drillButton(rule.key)}
           </div>`;
         }).join('')}</div>
@@ -429,11 +436,62 @@
       <p>${q.why}</p>${guide?.answer?.(q) || ''}<p>${q.better}</p>
       ${link('lesson/'+q.lessonId,(compareOnly(q)?'对照阅读 · ':'')+topic(q.lessonId).title)}</div></details>`;
   }
+  const missed = item => !!state.progress[item.key]?.wrong;
+  const outstanding = (set,list=wrong(state)) => list.filter(q=>set.pool.has(q));
+  const hasPending = run => run?.items.some((item,i)=>i>=run.index && item.selected===null && missed(item));
+  function reviewButton(key,count) {
+    if (!count) return '<span class="no-misses">暂无错题</span>';
+    const slot='mistakes-'+key, set=reviews.get(slot), saved=state.runs[slot];
+    const label=hasPending(saved)?'继续复习':key==='all'?'复习全部':set.category?'复习本类':'复习 '+count+' 题';
+    return `<button data-action="mistakes/${key}" class="${key==='all'?'primary':'drill-btn'}"
+      aria-label="${set.title} · ${label}">${label}${key==='all'?icon('arrow',17):''}</button>`;
+  }
+  function reviewQuestions(list) {
+    return `<div class="review-list">${list.map(q=>explain({key:q.key,
+      selected:state.progress[q.key].selected,note:state.progress[q.key].note})).join('')}</div>`;
+  }
   function review() {
     const list=wrong(state);
-    return `<div class="narrow"><div class="title-row"><h1>错题本 <small>${list.length}</small></h1>${list.length?btn('review','复习错题 '+icon('arrow')):''}</div>
-    ${list.length?`<p class="muted">答对后自动移出。展开看解析，或直接开始复习。</p><div class="sheet review-list">${list.map(q=>explain({key:q.key,selected:state.progress[q.key].selected})).join('')}</div>`:
-    `<div class="sheet empty">${illustration(0)}<h2>暂时没有错题</h2><p>答错的题会收在这里，重新答对就会移出。</p>${btn('mix','随机练习 '+icon('arrow'))}</div>`}</div>`;
+    const scope=key=>outstanding(reviews.get('mistakes-'+key),list);
+    const sections=catalog?.map(section=>({...section, misses:scope(section.index)}));
+    return `<div class="catalog drills notebook${allReviewRules?'':' missed-only'}" id="catalog-top" tabindex="-1">
+      <div class="title-row"><h1>错题本 <small>${list.length} 道错题</small></h1>
+        ${list.length?reviewButton('all',list.length):link('drills','规则专项')}</div>
+      ${list.length?'<p class="muted">展开题目查看解析，或选一条规则复习。答对后自动移出错题本。</p>':
+        `<div class="sheet empty">${illustration(0)}<h2>暂时没有错题</h2><p>答错的题会收在这里，重新答对就会移出。</p>
+          <a class="primary" href="#drills">按规则练习 ${icon('arrow')}</a></div>`}
+      ${!sections?reviewQuestions(list):`
+      <div class="catalog-jumps">${sections.map(({index,title,entries,misses})=>
+        `<button class="catalog-jump group-${index}" data-action="review-jump/${index}">
+          <strong>${title[0]}</strong><small>${entries.length} 条 · ${misses.length} 道错题</small>
+        </button>`).join('')}</div>
+      <div class="filters" role="group" aria-label="错题显示范围">
+        <button data-action="review-filter/missed" class="${allReviewRules?'':'active'}" aria-pressed="${!allReviewRules}">只看有错题的规则</button>
+        <button data-action="review-filter/all" class="${allReviewRules?'active':''}" aria-pressed="${allReviewRules}">全部 17 条</button>
+      </div>
+      ${sections.map(({index,title,entries,misses})=>`<section class="drill-section group-${index}${misses.length?'':' no-errors'}" id="catalog-mistakes-${index}" tabindex="-1">
+        <div class="catalog-head"><h2>${catalogName(title)}</h2>${reviewButton(index,misses.length)}</div>
+        <div class="drill-rows">${entries.map(({rule,number})=>{
+          const items=scope(rule.key);
+          return `<div class="mistake-rule${items.length?'':' no-errors'}" id="catalog-mistakes-${rule.key}" tabindex="-1">
+            <div class="mistake-head">
+              <a href="#rules/${rule.key}/review"><b>${pad(number)}</b><h3>${catalogName(rule.name)}</h3></a>
+              ${reviewButton(rule.key,items.length)}
+            </div>
+            ${items.length?reviewQuestions(items):''}
+          </div>`;
+        }).join('')}</div>
+        <div class="drill-foot"><button data-action="jump/top">回到顶部 ↑</button></div>
+      </section>`).join('')}`}
+    </div>`;
+  }
+  // Skip problems fixed in another session without reordering the saved items.
+  // The original run index identifies a scored answer across synced devices.
+  function reviewView(run) {
+    const keep=(item,i)=>item.selected!==null || (i>=run.index && missed(item));
+    while (!completed(run) && !keep(run.items[run.index],run.index)) run.index++;
+    const index=run.items.slice(0,run.index).filter(keep).length;
+    return {...run,items:run.items.filter(keep),index};
   }
   function progress() {
     const s=stats(state);
@@ -472,20 +530,26 @@
   }
   function quiz(run,set) {
     const {items,index}=run;
-    const parent=set?'drills/'+set.key:'home';
+    const reviewing=set?.review;
+    const parent=reviewing?(set.key==='all'?'review':'review/'+set.key):set?'drills/'+set.key:'home';
     if (completed(run)) {
-      const errors=items.filter(i=>!hit(i));
+      if(!items.length) return review();
+      const errors=items.filter(i=>!hit(i) && (!reviewing || missed(i)));
+      const remaining=reviewing?outstanding(set).length:0;
+      const nextAction=errors.length?btn('retry','重做这 '+errors.length+' 题'):
+        reviewing?(remaining?btn('mistakes/'+set.key,'复习剩余 '+remaining+' 题'):''):
+        set?btn('drill/'+set.key,set.mixed?'再练一组':'再练本条'):btn('mix','再练一组');
       return `<div class="narrow"><section class="sheet recap">${illustration(1)}
-        <p class="eyebrow">${escape(run.title)} · 本轮完成</p><h1>答对 ${items.length-errors.length} / ${items.length} 题</h1>
-        <p>${errors.length?'答错的题已记入错题本。先回想哪里推得太快，再看解析。':'选一句今天听到的话，试着说出它的前提和结论。'}</p>
-        <div class="actions">${errors.length?btn('retry','重做这 '+errors.length+' 题'):
-          set?btn('drill/'+set.key,set.mixed?'再练一组':'再练本条'):btn('mix','再练一组')}
-          <a class="secondary" href="#${parent}">${set?'返回规则专项':'回到首页'}</a></div>
+        <p class="eyebrow">${escape(run.title)} · 本轮完成</p><h1>答对 ${items.filter(hit).length} / ${items.length} 题</h1>
+        <p>${reviewing?(remaining?`本次复习范围内还有 ${remaining} 道错题。`:'这个范围内的错题已全部订正。'):
+          errors.length?'答错的题已记入错题本。先回想哪里推得太快，再看解析。':'选一句今天听到的话，试着说出它的前提和结论。'}</p>
+        <div class="actions">${nextAction}
+          <a class="${nextAction?'secondary':'primary'}" href="#${parent}">${reviewing?'返回错题本':set?'返回规则专项':'回到首页'}</a></div>
       </section>${heading('逐题回顾')}<div class="sheet review-list">${items.map(explain).join('')}</div></div>`;
     }
     const item=items[index], q=bank.get(item.key), l=topic(q.lessonId);
     const answered=item.selected!==null, correct=hit(item);
-    return `<div class="narrow">${back(parent,set?'暂停并返回规则专项':'暂停并返回')}
+    return `<div class="narrow">${back(parent,reviewing?'暂停并返回错题本':set?'暂停并返回规则专项':'暂停并返回')}
     <section class="quiz sheet"><div class="spread"><b>${escape(run.title)}</b><span class="hint">第 ${index+1} / ${items.length} 题</span></div>${meter(index+Number(answered),items.length)}
     <div class="eyebrow">${skills[q.type]}　·　${q.scene}</div>
     <blockquote>${q.text}</blockquote>
@@ -514,7 +578,7 @@
     });
   }
   function renderHeader(route) {
-    const tab=drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice'].includes(route)?'home':route;
+    const tab=reviews.has(route)?'review':drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice'].includes(route)?'home':route;
     $('nav').innerHTML=tabs.map(([url,title,symbol])=>`<a href="#${url}" ${tab===url?'aria-current="page"':''}>${icon(symbol)}${title}${url==='review'&&wrong(state).length?`<em>${wrong(state).length}</em>`:''}</a>`).join('');
     $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
     $('#about').innerHTML=icon('help',22);
@@ -536,6 +600,7 @@
     else if(route==='rules') html=guide?guide.page(id,from,context==='library'):'<p>逻辑基础还未下载，请联网后刷新。其他练习仍可使用。</p>';
     else if(route==='lesson'&&topic(+id)) html=lesson(topic(+id),!!catalog && from==='library');
     else if(route==='review') html=review();
+    else if(reviews.has(route)) html=state.runs[route]?quiz(reviewView(state.runs[route]),reviews.get(route)):review();
     else if(route==='progress') html=progress();
     else if((route==='daily'||route==='practice') && state.runs[route]) html=quiz(state.runs[route]);
     else html=home();
@@ -544,6 +609,10 @@
     if (!keep) {
       main.focus({preventScroll:true});
       if(route==='drills' && id && jumpToCatalog('drill-'+id,'center')) return;
+      if(route==='review' && id) {
+        const set=reviews.get('mistakes-'+id);
+        if(set && (allReviewRules || outstanding(set).length) && jumpToCatalog('mistakes-'+id)) return;
+      }
       if(route==='library' && id && catalog) {
         // A long rule can span several screens. Keep the lesson in view on return.
         if(topic(+id) && jumpToCatalog('lesson-'+id,'center')) return;
@@ -600,6 +669,7 @@
           <p>答题后，点解析里的规则名称查看详解。规则说明针对题干中的推理，无论你选哪个答案，都可以对照学习。</p>
           <p>今日五题从 ${normal.length} 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 ${questions.length-normal.length} 道推理判断题，所有错题都能随时重练。</p>
           <p>「规则专项」把 ${questions.length} 道练习题按解析中的主要规则归类。可以逐条练习，也可以选一大类混合练 5 题。各条规则、各类混合练习都能分别暂停和继续，答错的题会进入错题本。</p>
+          <p>「错题本」沿用同样的分类。可以复习单条规则、整类或全部错题。复习进度单独保存，一道题在任意练习中答对后，就会从各处的错题列表移出。</p>
           <p>在首页或图鉴打开「逻辑基本规律与推理规则」。每讲的「错在哪里？」会分析例子中的具体问题。点击规则名称即可查看详解。基础自测不计入练习成绩。</p>
           <p>讲解可选中文、中英对照或 English。这台设备会记住你的选择。点击书名可查看英文版出处和页码。</p>
           <p>谬误图鉴按三大类、17 条规律与规则编排。点分类或「定位规则」直接跳转。讲次沿用书中顺序，从图鉴进入后，前后翻页按当前筛选结果和分类顺序排列。</p>
@@ -624,8 +694,43 @@
         show('选择题型训练',`<p>每组 5 题，优先练习做得少的题目。</p>`+skills.slice(0,3).map((skill,i)=>btn('skill/'+i,`<span><strong>${skill}</strong><small>${prompts[i]}</small></span>${icon('next')}`,'mode')).join('')); break;
       case 'skill': start(skills[id],C.practice(state,questions.filter(q=>q.type===id),5)); break;
       case 'lesson': start(topic(id).title,poolOf(id)); break;
-      case 'review': start('错题复习',wrong(state)); break;
+      case 'review-filter':
+        allReviewRules=param==='all';
+        render(true);
+        $('.notebook .filters [aria-pressed="true"]').focus({preventScroll:true});
+        break;
+      case 'review-jump': {
+        const set=reviews.get('mistakes-'+param);
+        if(!set) break;
+        if(!allReviewRules && !outstanding(set).length) {
+          allReviewRules=true;
+          render(true);
+        }
+        jumpToCatalog('mistakes-'+param);
+        break;
+      }
+      case 'mistakes': {
+        const target='mistakes-'+param, set=reviews.get(target), saved=state.runs[target];
+        if(!set) break;
+        if(hasPending(saved)) {
+          const current=saved.items[saved.index];
+          if(current.selected!==null && !missed(current)) {
+            saved.index++;
+            reviewView(saved);
+            save({kind:'run',slot:target});
+          }
+          go(target);
+        }
+        else start(set.title,outstanding(set),target);
+        break;
+      }
       case 'retry': {
+        if(reviews.has(slot)) {
+          const errors=run.items.filter(i=>i.selected!==null && !hit(i) && missed(i));
+          if(errors.length) start(run.title,errors.map(i=>bank.get(i.key)),slot);
+          else go('review');
+          break;
+        }
         const set=drills.get(slot);
         start(set?set.name[0]:'再试一次',run.items.filter(i=>!hit(i)).map(i=>bank.get(i.key)),set?slot:'practice');
         break;
@@ -654,7 +759,9 @@
         break;
       case 'next':
         if(!item || item.selected===null) return;
-        run.index++;save({kind:'run',slot});render();break;
+        run.index++;
+        if(reviews.has(slot)) reviewView(run);
+        save({kind:'run',slot});render();break;
     }
   }
   document.addEventListener('click',e=>{

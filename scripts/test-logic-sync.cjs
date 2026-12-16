@@ -242,3 +242,81 @@ test('17 rule and three category sessions sync independently, including new mist
   assert.equal(a.state.runs[slot].items[0].note,note);
   assert.ok(!fs.readFileSync(file,'utf8').includes(note));
 });
+
+test('mistake sessions resume independently across devices and share corrections without advancing drills', async t => {
+  const {base, file, clients} = await startApi(t);
+  const first = device(base), second = device(base);
+  const a = first.open(), b = second.open();
+  clients.push(a,b);
+  const {C, catalog:{rules, sections}} = first;
+  function start(slot, title, pool) {
+    a.state.runs[slot] = C.makeRun(title,pool);
+    a.save({kind:'run',slot});
+  }
+
+  // Before pairing, miss one question per rule and two for contradiction.
+  const examples = rules.map(rule=>C.questions.find(q=>q.rule===rule.key));
+  examples.push(C.bank.get('c17'));
+  start('practice','随机练习',examples);
+  const practice = a.state.runs.practice;
+  for (const q of examples) {
+    const item = practice.items[practice.index];
+    assert.ok(C.record(a.state,item,q.answer===0 ? 1 : 0));
+    a.save({kind:'answer',slot:'practice'});
+    practice.index++;
+  }
+  a.save({kind:'run',slot:'practice'});
+  start('daily','今日五题',C.normal.slice(0,5));
+  start('drill-contradiction','矛盾律（不矛盾律）',C.questions.filter(q=>q.rule==='contradiction'));
+  const wrong = C.wrong(a.state);
+  assert.equal(wrong.length,18);
+  start('mistakes-all','错题复习',wrong);
+  for (const rule of rules) {
+    start('mistakes-'+rule.key,rule.name[0]+'错题',wrong.filter(q=>q.rule===rule.key));
+  }
+  for (const [i,[name]] of sections.entries()) {
+    const keys = new Set(rules.filter(r=>r.section===i).map(r=>r.key));
+    start('mistakes-'+i,name+'错题',wrong.filter(q=>keys.has(q.rule)));
+  }
+  assert.ok(await a.connect(secret));
+  assert.ok(await b.connect(a.pairingCode()));
+  const slot = 'mistakes-contradiction';
+  const untouched = Object.keys(a.state.runs).filter(key=>key!==slot);
+  assert.equal(untouched.length,23);
+  const before = Object.fromEntries(untouched.map(key=>[key,JSON.stringify(a.state.runs[key])]));
+  const review = b.state.runs[slot];
+  assert.deepEqual(Array.from(review.items,item=>item.key),['c16','c17']);
+  review.items[0].note = note;
+  assert.ok(second.C.record(b.state,review.items[0],C.bank.get('c16').answer));
+  b.save({kind:'answer',slot});
+  review.index++;
+  b.save({kind:'run',slot});
+  second.network.loseReply = true;
+  assert.equal(await b.flush(),false);
+  assert.ok(second.network.offline);
+
+  assert.ok(await a.flush());
+  const resumed = a.state.runs[slot];
+  assert.equal(resumed.id,review.id);
+  assert.equal(resumed.index,1);
+  assert.equal(resumed.items[0].note,'');
+  assert.equal(a.state.progress.c16.wrong,false);
+  assert.ok(C.record(a.state,resumed.items[1],C.bank.get('c17').answer));
+  a.save({kind:'answer',slot});
+  resumed.index++;
+  a.save({kind:'run',slot});
+  assert.ok(await a.flush());
+  second.network.offline = false;
+  assert.ok(await b.flush());
+  for (const client of [a,b]) {
+    assert.equal(client.state.runs[slot].index,2);
+    assert.equal(C.wrong(client.state).length,16);
+    for (const key of ['c16','c17']) {
+      assert.equal(client.state.progress[key].wrong,false);
+      assert.equal(client.state.progress[key].total,2);
+    }
+    for (const key of untouched) assert.equal(JSON.stringify(client.state.runs[key]),before[key],key);
+  }
+  assert.equal(b.state.runs[slot].items[0].note,note);
+  assert.ok(!fs.readFileSync(file,'utf8').includes(note));
+});
