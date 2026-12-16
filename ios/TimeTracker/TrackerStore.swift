@@ -115,6 +115,9 @@ final class TrackerStore {
             else { throw TrackerError.invalidResponse }
             try credentials.write(candidate)
             key = candidate
+            #if os(iOS)
+            syncPush()
+            #endif
             favoriteIDs = defaults.stringArray(forKey: Self.favoritesKey) ?? []
             accept(snapshot, etag: tag)
         } catch {
@@ -122,10 +125,26 @@ final class TrackerStore {
         }
     }
 
+    #if os(iOS)
+    func restoreAfterUnlock() {
+        guard !connected, let saved = try? credentials.read() else { return }
+        key = saved
+        favoriteIDs = defaults.stringArray(forKey: Self.favoritesKey) ?? []
+        message = nil
+    }
+
+    func syncPush() {
+        if let key, !isDemo { TimerPush.shared.connect(key) }
+    }
+    #endif
+
     func disconnect() throws {
         guard !isSaving else { return }
         if !isDemo {
             try credentials.remove()
+            #if os(iOS)
+            TimerPush.shared.sync(disconnect: true)
+            #endif
             defaults.removeObject(forKey: Self.favoritesKey)
         }
         generation += 1
@@ -238,6 +257,9 @@ final class TrackerStore {
     // store. Resolve its target against a real catalog and the displayed
     // revision. Never retry an old command against a newly observed timer.
     func performControl(revision expected: String, taskID: String?) async {
+        #if os(iOS)
+        restoreAfterUnlock()
+        #endif
         guard !isSaving else { return }
         guard connected else {
             if message == nil { onDisplayChange?(nil) }

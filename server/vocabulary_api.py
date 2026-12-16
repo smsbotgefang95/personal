@@ -55,6 +55,7 @@ WORD_PROGRESS_LOCK = threading.Lock()
 WORD_PROGRESS_MAX_BYTES = 64 * 1024
 WORD_STATUSES = QUESTION_STATUSES | {"auto"}
 STUDY_DECK_PATH = Path(__file__).resolve().parents[1] / "ios/Citizenship/Resources/citizenship.json"
+timer_delivery = None
 TIME_ENTRIES_LOCK = threading.Lock()
 TIME_TRACKER_PATH = "/api/time-entries/tracker"
 TIME_HISTORY_PATH = TIME_TRACKER_PATH + "/history"
@@ -1653,6 +1654,8 @@ def write_life_events(payload):
 
 def write_time_entries(payload):
     atomic_write(TIME_ENTRIES_DATA_PATH, payload)
+    if timer_delivery:
+        timer_delivery.wake.set()
     return {"status": "stored"}
 
 
@@ -2478,8 +2481,17 @@ class Handler(BaseHTTPRequestHandler):
         if not TIME_ENTRIES_ADMIN_KEY:
             return error(503, "sync_unavailable")
         keys = self.headers.get_all("X-Time-Tracking-Admin-Key", [])
-        if len(keys) != 1 or not hmac.compare_digest(keys[0].encode(), TIME_ENTRIES_ADMIN_KEY.encode()):
+        if len(keys) != 1:
             return error(401, "admin_key_required")
+        push_device = None
+        if not hmac.compare_digest(keys[0].encode(), TIME_ENTRIES_ADMIN_KEY.encode()):
+            match = re.fullmatch(r"push\.([a-f0-9-]{36})\.([a-f0-9]{64})", keys[0])
+            if self.command != "POST" or self.path != TIME_TRACKER_PATH or not match:
+                return error(401, "admin_key_required")
+            push_device = match[1]
+            expected = hmac.new(TIME_ENTRIES_ADMIN_KEY.encode(), ("push." + push_device).encode(), "sha256")
+            if not hmac.compare_digest(match[2], expected.hexdigest()):
+                return error(401, "admin_key_required")
         if history and self.command == "GET":
             prefix = TIME_HISTORY_PATH + "?day="
             if not self.path.startswith(prefix):
@@ -2505,6 +2517,17 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(incoming, dict) or not all(isinstance(v, str) and v.strip() for v in incoming.values()):
                     raise ValueError
                 action = incoming.get("action")
+                if push_device and (action not in ("registerPush", "unregisterPush")
+                                    or incoming.get("device") != push_device):
+                    return error(401, "admin_key_required")
+                if not history and action in ("registerPush", "unregisterPush"):
+                    if not timer_delivery:
+                        return error(503, "push_unavailable")
+                    try:
+                        timer_delivery.register(incoming)
+                    except OSError:
+                        return error(503, "push_unavailable")
+                    return self.send_json(200, {"ok": True}, cors=False)
                 if history:
                     if action not in ("add", "edit"):
                         raise ValueError
@@ -3167,6 +3190,16 @@ def main():
     if not LEARNING_ENGLISH_CUSTOM_DATA_PATH.exists():
         write_learning_english_custom(DEFAULT_LEARNING_ENGLISH_CUSTOM_PAYLOAD.copy())
     server = ThreadingHTTPServer((host, port), Handler)
+    global timer_delivery
+    try:
+        if __package__:
+            from . import timer_push
+        else:
+            import timer_push
+        timer_delivery = timer_push.setup(TIME_ENTRIES_DATA_PATH, atomic_write,
+                                          lambda: tracker_request()[1], TIME_ENTRIES_ADMIN_KEY)
+    except Exception as exc:
+        print("Timer push unavailable:", type(exc).__name__, flush=True)
     print(f"Vocabulary API listening on http://{host}:{port}", flush=True)
     server.serve_forever()
 

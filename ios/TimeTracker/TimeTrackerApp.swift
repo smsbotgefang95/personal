@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct TimeTrackerApp: App {
+    @UIApplicationDelegateAdaptor(TimerAppDelegate.self) private var delegate
     private enum Screen { case track, history }
     @Environment(\.scenePhase) private var phase
     @State private var store = TrackerStore.shared
@@ -45,12 +46,14 @@ struct TimeTrackerApp: App {
                 }
                 #endif
                 guard phase == .active else { return }
+                store.restoreAfterUnlock()
                 if !store.connected, store.message == nil {
                     screen = .track
                     TrackerPresentation.shared.publish(nil)
                 }
                 while !Task.isCancelled {
                     await store.refresh()
+                    store.syncPush()
                     if store.connected, store.display == nil, store.message != nil {
                         TrackerPresentation.shared.markUnconfirmed()
                     }

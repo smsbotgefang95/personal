@@ -78,6 +78,61 @@ class TrackerCase(unittest.TestCase):
 
 
 class TrackerTests(TrackerCase):
+    def test_push_lifecycle(self):
+        spec = importlib.util.spec_from_file_location("timer_push", ROOT / "server/timer_push.py")
+        push = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(push)
+        calls = []
+        device = "b" * 36
+        prefix = "push." + device
+        key = prefix + "." + API.hmac.new(KEY.encode(), prefix.encode(), "sha256").hexdigest()
+        registration = dict(action="registerPush", device=device, environment="sandbox", startToken="ab"*40)
+        self.request(registration, key=key, status=503)
+        worker = push.Delivery(self.store.with_name("devices.json"), API.atomic_write, lambda: self.request(),
+                               lambda env, token, aps: calls.append((env, token, aps)) or "ok", KEY)
+        def drain(now):
+            worker.deliver(device, worker.devices[device], push.content(worker.snapshot()), now)
+
+        with patch.object(API, "timer_delivery", worker):
+            self.request(registration, key=key)
+            self.request(key=key, status=401)
+            self.request(switch("initial"), key=key, status=401)
+            self.request(dict(registration, device="a"*36), key=key, status=401)
+            self.request(dict(registration, startToken="bad"), key=key, status=400)
+            worker.wake.clear()
+            self.request(switch("initial"))
+            self.assertTrue(worker.wake.is_set())
+            drain(100)
+            drain(101)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0][2]["event"], "start")
+            self.assertEqual(calls[0][2]["content-state"]["start"], 819028800)
+            self.request(dict(registration, activityToken="cd"*40), key=key)
+            drain(102)
+            web = self.request(path=WEB)
+            web["activeEntry"].update(taskId="rest", taskName="Take a break", notes="secret")
+            self.request(web, path=WEB)
+            drain(103)
+            drain(104)
+            self.assertEqual(len(calls), 3)
+            env, token, aps = calls[-1]
+            self.assertEqual((env, token, aps["event"]), ("sandbox", "cd"*40, "update"))
+            self.assertEqual(aps["content-state"]["task"]["taskName"], "Take a break")
+            self.assertNotIn("secret", str(calls))
+            self.assertEqual(aps["content-state"]["revision"], self.request()["revision"])
+            web = self.request(path=WEB)
+            web["activeEntry"] = None
+            self.request(web, path=WEB)
+            with patch.object(worker, "send", return_value="retry"):
+                drain(105)
+            drain(106)
+            self.assertEqual(calls[-1][2]["event"], "end")
+            self.assertLess(calls[-1][2]["dismissal-date"], 106)
+            self.assertNotIn("activityToken", worker.devices[device])
+            self.request(dict(action="unregisterPush", device=device), key=key)
+            self.assertEqual(json.loads(worker.path.read_text()), {})
+
+
     def test_auth_validation_and_corrupt_store(self):
         for body in (None, switch("initial")):
             self.request(body, key=None, status=401)

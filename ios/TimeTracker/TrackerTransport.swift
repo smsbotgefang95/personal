@@ -79,6 +79,11 @@ struct TrackerTransport: TrackerTransporting {
         return (data, http)
     }
 
+    func registerPush(key: String, fields: [String: String]) async throws {
+        let (_, response) = try await request(endpoint, key: key, body: JSONEncoder().encode(fields))
+        guard response.statusCode == 200 else { throw TrackerError.unavailable }
+    }
+
     func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay {
         var url = endpoint.appending(path: "history")
         if command == nil { url.append(queryItems: [URLQueryItem(name: "day", value: HistoryClock.key(date))]) }
@@ -121,10 +126,11 @@ protocol TrackerCredentials {
 }
 
 struct TrackerKeychain: TrackerCredentials {
+    var pushOnly = false
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: "com.homehomehooray.personal.TimeTracker.sync",
-         kSecAttrAccount as String: "time-tracker"]
+         kSecAttrAccount as String: pushOnly ? "push-only" : "time-tracker"]
     }
 
     func read() throws -> String? {
@@ -141,7 +147,7 @@ struct TrackerKeychain: TrackerCredentials {
     func write(_ key: String) throws {
         let attributes: [String: Any] = [
             kSecValueData as String: Data(key.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            kSecAttrAccessible as String: pushOnly ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
         var item = query
         item.merge(attributes) { _, new in new }

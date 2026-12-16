@@ -29,9 +29,17 @@ Use **Settings → Disconnect** to remove the key, local favorites and widget da
 - **Dynamic Island** — On supported phones, press and hold the timer to see the same controls. Tap the timer to open the full list.
 - **Home Screen** — Touch and hold the Home Screen, choose **Edit → Add Widget**, search for **Time Tracker**, then add the small or medium size. When idle, small shows up to two shortcuts and medium shows four. During tracking, both show elapsed time and Stop. Medium also has two switches. Starred activities come first, then recent activities. The running activity is excluded.
 
-The clocks advance locally from the confirmed start time. While the app is suspended, a web change can leave the displayed activity out of date. Open Time Tracker to refresh. After 15 minutes without a fresh snapshot the surfaces indicate the last known state. A stale tap never retries against a newer timer. If the service cannot confirm a change, check the current timer before trying again.
+The clocks advance locally from the confirmed start time. When push is configured, the server sends web changes directly to the Live Activity. If delivery is delayed or unavailable, open Time Tracker to refresh. After 15 minutes without a fresh snapshot the surfaces indicate the last known state. A stale tap never retries against a newer timer. If the service cannot confirm a change, check the current timer before trying again.
 
-[Apple limits a Live Activity to eight hours](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities). The server timer continues until stopped or switched. This version uses local updates and does not set up remote push notifications.
+[Apple limits a Live Activity to eight hours](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities). The server timer continues until stopped or switched. Remote starts require iOS 17.2 or newer. Open the updated app once with the phone unlocked and check Settings for registration. Keep Live Activities enabled. APNs delivery can be delayed or dropped.
+
+### Configure Live Activity delivery
+
+Enable Push Notifications on the app identifier only. Use a development-signed Debug build with sandbox APNs or a distribution-signed Release build with production APNs. The widget keeps its original entitlements. The app stores a device-specific registration credential accessible after first unlock. It cannot fetch or modify timers. The admin key remains unlock-only.
+
+On the API host install Python cryptography and HTTP/2 curl. Store the APNs P-256 signing key outside the checkout and web root, readable only by the service account. Configure APNS_KEY_PATH (absolute path), APNS_KEY_ID and APNS_TEAM_ID in the API service environment and restart the service. Without these settings tracking continues locally. The private timer-push.json next to the time store holds device tokens and the last timer display. Keep it outside the web root. Use one API process.
+
+For a live check, open Time Tracker, confirm registration, lock the phone, and test a start, switch and stop on the website using a test account. Verify task labels, elapsed time and dismissal. Push payloads include the task and list labels, hashed task ID, start and revision. They omit notes, history and credentials. The Home Screen widget still refreshes through the app.
 
 ## How sync works
 

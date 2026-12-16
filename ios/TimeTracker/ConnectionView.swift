@@ -104,12 +104,13 @@ struct TrackerSettings: View {
                 }
                 Section {
                     Toggle("Show timer on Lock Screen", isOn: $presentation.showLiveTimer)
+                    if !store.isDemo { Text(TimerPush.shared.status).foregroundStyle(.secondary) }
                     if let error = presentation.activityError { Text(error).foregroundStyle(.secondary) }
                     if let error = presentation.widgetError { Text(error).foregroundStyle(.secondary) }
                 } header: {
                     Text("Live Activity and widget")
                 } footer: {
-                    Text("The Lock Screen and Dynamic Island can show activity names. Add the Time Tracker widget from your Home Screen for quick access to favorites. Open the app to sync changes made on the web.")
+                    Text("The Lock Screen and Dynamic Island can show activity names. Add the Time Tracker widget from your Home Screen for quick access to favorites. Live Activity updates send timer labels through Apple. Open the app to refresh if delayed.")
                 }
                 Section("Using the tracker") {
                     Label("Tap an activity to start it. Switching saves the previous timer.", systemImage: "play.fill")
