@@ -1,0 +1,68 @@
+import XCTest
+
+@MainActor
+final class MyHealthUITests: XCTestCase {
+    private func launch(demo: Bool = false) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["MYHEALTH_TEST_ID"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if demo { app.launchArguments.append("--demo") }
+        app.launch()
+        return app
+    }
+
+    func testProfileAndManualReading() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["setupHealth"].waitForExistence(timeout: 20))
+        app.buttons["setupHealth"].tap()
+        XCTAssertTrue(app.navigationBars["Apple Health"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+        app.buttons["setupProfile"].tap()
+        let name = app.textFields["profileName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Robin")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Hello, Robin"].waitForExistence(timeout: 5))
+
+        app.buttons["add-bloodPressure"].tap()
+        let top = app.textFields["input-Systolic"]
+        XCTAssertTrue(top.waitForExistence(timeout: 5))
+        top.tap()
+        top.typeText("118")
+        app.buttons["saveReading"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'whole numbers'")).firstMatch.exists)
+        let bottom = app.textFields["input-Diastolic"]
+        bottom.tap()
+        bottom.typeText("76")
+        app.buttons["saveReading"].tap()
+        let bp = app.buttons["card-bloodPressure"]
+        XCTAssertTrue(bp.waitForExistence(timeout: 5))
+        XCTAssertTrue(bp.label.contains("118/76"))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Hello, Robin"].waitForExistence(timeout: 15))
+        XCTAssertTrue(bp.label.contains("118/76"))
+        app.tabBars.buttons["Journal"].tap()
+        app.buttons["edit-bloodPressure"].firstMatch.tap()
+        app.buttons["deleteReading"].tap()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["No entries yet"].waitForExistence(timeout: 5))
+    }
+
+    func testDemoAndTrends() {
+        let app = launch(demo: true)
+        let sleep = app.buttons["card-sleep"]
+        XCTAssertTrue(sleep.waitForExistence(timeout: 20))
+        sleep.tap()
+        XCTAssertTrue(app.segmentedControls.buttons["90D"].waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["90D"].tap()
+        XCTAssertTrue(app.segmentedControls.buttons["90D"].isSelected)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Exit demo"].tap()
+        XCTAssertTrue(app.buttons["setupHealth"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Journal"].tap()
+        XCTAssertTrue(app.staticTexts["No entries yet"].waitForExistence(timeout: 5))
+    }
+}
