@@ -5,16 +5,134 @@
   if (lessons.length !== 28 || questions.length !== 100) throw new Error('题库加载不完整');
   const $ = selector => document.querySelector(selector);
   const main = $('#app'), modal = $('dialog');
-  const storeKey = 'personal.logic.v1';
-  let state = C.empty();
-  try {
-    const data = JSON.parse(localStorage.getItem(storeKey));
-    if (data?.progress && data.days && data.runs && Array.isArray(data.stars)) state = data;
-  } catch { $('#warning').hidden = false; }
-  function save() {
-    try { localStorage.setItem(storeKey, JSON.stringify(state)); }
-    catch { $('#warning').hidden = false; }
+
+  const syncText={local:'连接同步',syncing:'同步中',synced:'已同步',pending:'待同步',offline:'同步暂停',auth:'请重新连接',storage:'存储异常',conflict:'需重试'};
+  const cloud=`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18H6a5 5 0 0 1-.2-10A7 7 0 0 1 19 10a4 4 0 0 1-.1 8H17M12 21V11m-4 4 4-4 4 4"/></svg>`;
+  let syncInfo={phase:'local',last:0,pending:0};
+  function status(info) {
+    syncInfo=info;
+    const btn=$('#cloud');
+    btn.dataset.phase=info.phase;
+    btn.innerHTML=cloud+syncText[info.phase];
+    const output=$('#sync-info');
+    if(!output) return;
+    const last=info.last?new Date(info.last).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    const labels={
+      synced:'同步完成 · '+last,
+      syncing:'正在核对两台设备的记录…',
+      offline:'暂时无法连接服务器。可继续练习，联网后会重试。',
+      pending:'本机有新进度，正在等待同步。',
+      storage:'无法写入本机存储。请检查可用空间，保留页面后重试。',
+      auth:'密钥或连接码无效，请检查后再试。',
+      conflict:'两边的进度暂时无法合并。本机记录已保留，请稍后重试。',
+      local:'目前仅保存在本机。'
+    };
+    output.textContent=labels[info.phase];
+    output.dataset.phase=info.phase;
+    const submit=$('#sync-connect button');
+    if(submit) submit.disabled=info.phase==='syncing';
   }
+  let state;
+  let storage;
+  try { storage=window.localStorage; } catch { $('#warning').hidden=false; }
+  const client=window.logicSync.create({
+    storage, crypto:window.crypto, fetcher:(url,opts)=>fetch(url,opts),
+    onStorageError:()=>{ $('#warning').hidden=false; }, onStatus:status,
+    onChange(latest) {
+      const [route]=nav();
+      const prior=state.runs[route], current=latest.runs[route];
+      state=latest;
+      renderHeader(route);
+      // Do not interrupt a local draft, close its explanation or disturb IME input
+      // on an acknowledgement or an unrelated change from the other device.
+      if(prior && current && prior.id===current.id && prior.index===current.index &&
+          prior.items[prior.index]?.selected===current.items[current.index]?.selected) return;
+      if(document.activeElement?.matches('input[type=search]')) {
+        $('#cards').innerHTML=cards();
+        labelStars();
+        return;
+      }
+      render(!current || !prior);
+    }
+  });
+  state=client.state;
+  const save=client.save;
+  const isLive=location.origin==='https://personal.homehomehooray.com';
+  function savedKey() {
+    if(!isLive) return '';
+    try { return storage.getItem('personal.timeTracking.adminKey.v1') || ''; }
+    catch { return ''; }
+  }
+  function showSync() {
+    const connected=client.connected;
+    show('跨设备同步',`<div class="sync-panel">
+      <p role="status" id="sync-info"></p>
+      <p>同步每日五题、其他练习的当前位置、答题统计、错题和收藏。你写的判断和理由只留在本机。</p>
+      ${connected?`
+        <div class="actions">${btn('refresh-sync','立即同步')}${btn('disconnect','断开此设备','secondary')}</div>
+        <h3 class="line">连接另一台设备</h3>
+        <p>复制连接码，在另一台设备打开逻辑练习室，点「连接同步」粘贴。持有此码的人能查看和修改练习进度，请勿公开分享。</p>
+        ${btn('copy-pair','复制连接码','secondary')}
+        <div id="copy-message" role="status"></div>
+      `:`
+        <p>首次连接会合并已有记录。请在自己的设备上使用，连接后会自动同步。</p>
+        <form id="sync-connect" autocomplete="off">
+        <label for="logic-access">Personal 密钥或逻辑练习室连接码</label>
+        <input id="logic-access" type="password" placeholder="输入密钥或粘贴连接码" required maxlength="256" autocapitalize="off" spellcheck="false" autocomplete="off">
+        <button type="submit" class="primary">连接并同步</button>
+        </form>
+        <p class="muted">可使用 Time Analysis 的 Personal 密钥，或从已连接的设备复制连接码。这里只保存逻辑练习室专用的凭证。</p>`}
+    </div>`);
+    status(syncInfo);
+    const form=$('#sync-connect');
+    if(form) form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const field=$('#logic-access');
+      const secret=field.value.trim();
+      field.value='';
+      if(!secret) return;
+      await client.connect(secret);
+      if(client.connected && modal.open && $('#sync-connect')===form) {modal.close();showSync();}
+    });
+  }
+  async function copyPair() {
+    const el=$('#copy-message');
+    const code=client.pairingCode();
+    if(!code || !el) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      el.textContent='已复制。请只粘贴到自己的另一台设备。';
+    } catch {
+      el.innerHTML='<input aria-label="连接码" readonly>';
+      el.firstChild.value=code;
+      el.firstChild.select();
+    }
+  }
+  function refreshSync() {
+    if(!document.hidden && client.connected && !modal.open) client.flush();
+  }
+  function beginSync() {
+    status(syncInfo);
+    if(client.connected) client.flush();
+    else if(!client.initialized && savedKey()) client.connect(savedKey());
+    window.addEventListener('online',refreshSync);
+    window.addEventListener('focus',refreshSync);
+    window.addEventListener('pageshow',e=>{ if(e.persisted) { client.reload();refreshSync(); } });
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden) {
+        if(client.connected && syncInfo.pending) client.flush();
+      } else {
+        client.reload();
+        if(nav()[0]==='home') render(true);
+        refreshSync();
+      }
+    });
+    setInterval(refreshSync,30000);
+    window.addEventListener('storage',e=>{
+      if(e.key===window.logicSync.storeKey || e.key===window.logicSync.accessKey) client.reload();
+    });
+  }
+
   const escape = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const pad = n => String(n).padStart(2,'0');
   const paths = {
@@ -157,13 +275,13 @@
       const pool=questions.filter(q=>q.type===i), t=stats(state,pool);
       return `<button class="skill" data-action="skill/${i}"><span class="spread"><strong>${skill}</strong><span>答对 ${t.solved} / ${pool.length}　${icon('next',14)}</span></span>${meter(t.solved,pool.length)}</button>`;
     }).join('')}
-    <p class="muted">正确率统计所有作答。每道题是否答对，以最近一次为准。训练记录只保存在本机浏览器里。</p>
+    <p class="muted">正确率统计所有作答。每道题是否答对，以最近一次为准。连接同步后，手机和电脑共享训练记录。填写的理由只留在本机。</p>
     </section>${notes.length?heading('我的思考')+`<div class="sheet review-list">${notes.map(([key,p])=>explain({key,...p})).join('')}</div>`:''}</div>`;
   }
   function start(title, pool, slot='practice') {
     if (!pool.length) return;
     state.runs[slot]=C.makeRun(title,pool);
-    save();
+    save({kind:'run',slot});
     go(slot);
   }
   function quiz(run) {
@@ -202,12 +320,15 @@
       b.setAttribute('aria-label',(saved?'取消收藏':'收藏')+topic(Number(b.dataset.action.split('/')[1])).title);
     });
   }
-  function render(keep=false) {
-    const [route,id]=nav();
+  function renderHeader(route) {
     const tab=route==='lesson'?'library':['daily','practice'].includes(route)?'home':route;
     $('nav').innerHTML=tabs.map(([url,title,symbol])=>`<a href="#${url}" ${tab===url?'aria-current="page"':''}>${icon(symbol)}${title}${url==='review'&&wrong(state).length?`<em>${wrong(state).length}</em>`:''}</a>`).join('');
     $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
     $('#about').innerHTML=icon('help',22);
+  }
+  function render(keep=false) {
+    const [route,id]=nav();
+    renderHeader(route);
     let html;
     if (route==='library') html=library();
     else if(route==='lesson'&&topic(+id)) html=lesson(topic(+id));
@@ -230,12 +351,21 @@
   function handle(action) {
     const [kind,param]=action.split('/'), id=Number(param);
     const slot=nav()[0], run=state.runs[slot], item=run?.items?.[run.index];
+    if(kind==='copy-pair') return copyPair();
+    if(kind==='refresh-sync') {
+      client.flush().then(()=>{
+        if(!client.connected && modal.open && $('#sync-info')) {modal.close();showSync();}
+      });
+      return;
+    }
     if (modal.open) modal.close();
     switch(kind) {
+      case 'sync': showSync();break;
+      case 'disconnect': client.disconnect();break;
       case 'about':
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
           <p>今日五题从 84 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 16 道推理判断题，所有错题都能随时重练。</p>
-          <p>进度、收藏和每题最近一次填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
+          <p>点击顶部云朵可以连接另一台设备，同步进度、错题和收藏。填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
           <p>在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”，即可从主屏幕打开。</p>
           <p class="line">分类参考 D.Q. 麦克伦尼<a href="https://www.dedao.cn/ebook/detail?id=ORa2P4NNLqmQPG2178z5gvkDndlOxWyYNblWajK6BEVXYRrJpA9M4oybeZpqAKQg">《简单的逻辑学》第五章</a>。练习方式参考<a href="https://www.righthere.co/tools/siwei-liqi">《思维的利器》</a>。讲解、情境和练习均为独立编写。</p>`); break;
       case 'daily':
@@ -254,17 +384,17 @@
       case 'filter': group=param;render(true);break;
       case 'star':
         state.stars=state.stars.includes(id)?state.stars.filter(n=>n!==id):[...state.stars,id];
-        save();render(true);break;
+        save({kind:'star',id,value:state.stars.includes(id)});render(true);break;
       case 'answer':
         if(!item||!C.record(state,item,id)) return;
         if(item.note.trim()) state.progress[item.key].note=item.note.trim();
-        save();render(true);
+        save({kind:'answer',slot});render(true);
         $('.feedback').focus({preventScroll:true});
         $('.quiz .actions').scrollIntoView({block:'nearest'});
         break;
       case 'next':
         if(!item || item.selected===null) return;
-        run.index++;save();render();break;
+        run.index++;save({kind:'run',slot});render();break;
     }
   }
   document.addEventListener('click',e=>{
@@ -284,19 +414,8 @@
     }
   });
   window.addEventListener('hashchange',()=>{if(modal.open)modal.close();render();});
-  window.addEventListener('pageshow',e=>{if(e.persisted)render();});
-  document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden && nav()[0]==='home') render(true);
-  });
-  window.addEventListener('storage',e=>{
-    if(e.key!==storeKey || !e.newValue) return;
-    const latest=JSON.parse(e.newValue);
-    if(latest?.runs && latest.progress && latest.days && Array.isArray(latest.stars)) {
-      state=latest;
-      render(true);
-    }
-  });
   render();
+  beginSync();
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./logic-sw.js',{scope:'./logic.html'}).catch(()=> {
       const warning=$('#warning');

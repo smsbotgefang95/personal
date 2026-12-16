@@ -48,6 +48,8 @@ DEFAULT_QUESTION_PROGRESS = {
 DEFAULT_QUESTION_PROGRESS_PAYLOAD = {"progress": DEFAULT_QUESTION_PROGRESS, "updatedAt": None}
 QUESTION_STATUSES = {"tolearn", "learning", "review", "learned"}
 QUESTION_PROGRESS_LOCK = threading.Lock()
+LOGIC_PROGRESS_PATH = "/api/logic/progress"
+LOGIC_PROGRESS_LOCK = threading.Lock()
 WORD_PROGRESS_PATH = "/api/citizenship/word-progress"
 WORD_PROGRESS_LOCK = threading.Lock()
 WORD_PROGRESS_MAX_BYTES = 64 * 1024
@@ -90,6 +92,7 @@ LIFE_EVENTS_REPO_DATA_PATH = REPO_DIR / "data" / "life-events.json"
 LIFE_EVENTS_ADMIN_KEY = os.environ.get("LIFE_EVENTS_ADMIN_KEY", ADMIN_KEY)
 TIME_ENTRIES_DATA_PATH = env_path("TIME_ENTRIES_DATA_PATH", "~/personal-data/time-entries.json")
 TIME_ENTRIES_ADMIN_KEY = os.environ.get("TIME_ENTRIES_ADMIN_KEY", ADMIN_KEY)
+LOGIC_PROGRESS_DATA_PATH = env_path("LOGIC_PROGRESS_DATA_PATH", "~/personal-data/logic-progress.json")
 URINE_LOG_DATA_PATH = env_path("URINE_LOG_DATA_PATH", "~/personal-data/urine-log.json")
 URINE_LOG_ADMIN_KEY = os.environ.get("URINE_LOG_ADMIN_KEY", TIME_ENTRIES_ADMIN_KEY or ADMIN_KEY)
 WATER_LOG_DATA_PATH = env_path("WATER_LOG_DATA_PATH", "~/personal-data/water-log.json")
@@ -2449,6 +2452,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def logic_progress_request(self):
+        if __package__:
+            from . import logic_sync
+        else:
+            import logic_sync
+        return logic_sync.handle(self, LOGIC_PROGRESS_DATA_PATH, TIME_ENTRIES_ADMIN_KEY,
+                                 LOGIC_PROGRESS_LOCK, atomic_write)
+
     def time_tracker_request(self):
         revision_only = self.command == "GET" and self.path == TIME_TRACKER_PATH + "?revisionOnly=1"
         history = self.path.split("?", 1)[0] == TIME_HISTORY_PATH
@@ -2667,6 +2678,8 @@ class Handler(BaseHTTPRequestHandler):
         return books_api.handle(self)
 
     def do_OPTIONS(self):
+        if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
+            return self.logic_progress_request()
         if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS, WORD_PROGRESS_PATH):
             return self.send_json(405, {"error": "method_not_allowed"}, cors=False)
         self.send_response(204)
@@ -2702,6 +2715,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "facts": payload["itemEdits"][storage_key]["facts"]})
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
+            return self.logic_progress_request()
         path = self.path.split("?", 1)[0]
         if path in BOOKS_PATHS:
             return self.books_request(path)
@@ -2882,6 +2897,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "result": write_result})
 
     def do_POST(self):
+        if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
+            return self.logic_progress_request()
         path = self.path.split("?", 1)[0]
         if path in BOOKS_PATHS:
             return self.books_request(path)
@@ -3109,6 +3126,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "git": git_result})
 
     def log_message(self, fmt, *args):
+        if getattr(self, "path", "").split("?", 1)[0] == LOGIC_PROGRESS_PATH:
+            return
         if getattr(self, "path", "").split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS):
             return
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)

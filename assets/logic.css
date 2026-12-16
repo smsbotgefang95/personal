@@ -306,3 +306,28 @@ footer.container{margin-block:40px 20px;padding-block:18px;color:var(--muted);fo
   .week b { font-size: 14px; }
   .totals b { font-size: clamp(18px, 5.9vw, 24px); }
 }
+
+/* Cross-device progress */
+#cloud { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; font-size:14px; font-weight:600; color:var(--green); white-space:nowrap; }
+#cloud[data-phase="local"], #cloud[data-phase="syncing"] {color:#57766a}
+#cloud:is([data-phase="offline"],[data-phase="auth"],[data-phase="conflict"],[data-phase="storage"]), #sync-info:is([data-phase="offline"],[data-phase="auth"],[data-phase="conflict"],[data-phase="storage"]) {color:#a1481c}
+#sync-info { background:#edf6ef; padding:10px 14px; border-radius:12px; color:var(--green); font-size:14px; font-weight:600 }
+.sync-panel label { display:block; font-size:14px; font-weight:600 }
+.sync-panel input { display:block; width:100%; border:1px solid #b5cbc1; border-radius:12px; padding:12px; margin:8px 0 14px; font-size:16px }
+.sync-panel button:disabled { opacity:.65;cursor:wait }
+.sync-panel .actions {flex-wrap:wrap;margin-top:16px;gap:10px}
+.sync-panel h3 {font-size:17px}
+#copy-message {font-size:14px;color:var(--muted);margin-top:10px}
+@media(max-width:1050px){ nav {gap:17px} .tools {gap:9px} }
+@media(max-width:930px) {#streak {display:none}}
+@media(max-width:520px){
+  #cloud {font-size:13px;gap:4px}
+  .tools {gap:2px}
+  .logo {font-size:18px;gap:7px}
+  .sync-panel .actions button { width:100% }
+}
+@media(max-width:365px){
+ .logo {font-size:16px}
+ .logo img {height:29px;width:29px}
+ #about {width:32px}
+}
