@@ -2,7 +2,16 @@ window.logicLessons.push(
   {
     id: 19,
     title: '混淆视听',
-    en: 'Red Herring',
+    en: 'The Red Herring',
+    alias: 'Red Herring',
+    page: 121,
+    english: {
+      gist: 'Where did the original question go?',
+      lesson: 'Someone brings up an issue that stirs strong feelings, and the discussion veers off course. The new issue may matter a great deal. To see whether it belongs in this discussion, ask how resolving it would help answer the original question.',
+      example: 'You want to know if we billed you twice for that repair? People park wherever they like out front and nobody does a thing. Let’s deal with that first!',
+      fix: 'Let’s set a separate time to talk about parking. First, let’s compare the dates and work order numbers on the two invoices and check the payment records.',
+      ask: 'Even if every word of this is true, how does it help us answer the question we started with?'
+    },
     gist: '话题越聊越热，原来的问题却丢了',
     lesson: '有人抛出一件容易引发情绪的事，把讨论带离原来的问题。新话题可能很重要。判断它是否相关，要看弄清这件事能不能帮助回答原来的问题。',
     example: '你问这笔维修费是不是收了两次？楼下乱停车都没人管，先管好那个吧！',
@@ -35,7 +44,16 @@ window.logicLessons.push(
   {
     id: 20,
     title: '以笑饰非',
-    en: 'Appeal to Ridicule',
+    en: 'Laughter as Diversionary Tactic',
+    alias: 'Appeal to Ridicule',
+    page: 122,
+    english: {
+      gist: 'What’s left after the laughter?',
+      lesson: 'A joke can make an idea sound so silly that people feel embarrassed to bring it up again. Humor can also expose a real contradiction. Take away the punch line and see whether the speaker has identified a false premise or a flaw in the reasoning.',
+      example: 'You want to check the opening hours before we leave? How thorough! Why don’t you write a dissertation on the museum while you’re at it?',
+      fix: 'I just checked the museum’s website. It’s open as usual today. All we need to check now is the last admission time.',
+      ask: 'Once I take away the joke, what reason is left to doubt the suggestion?'
+    },
     gist: '笑声能让人尴尬，却不能反驳观点',
     lesson: '用戏谑把一个主张显得可笑，让人不好意思再提。幽默也可以揭示矛盾。试着去掉笑话，看剩下的理由有没有指出前提不实或推理有错。',
     example: '出门前还要查开放时间？真严谨，干脆给博物馆写篇论文吧！',
@@ -68,7 +86,16 @@ window.logicLessons.push(
   {
     id: 21,
     title: '以泪掩过',
-    en: 'Appeal to Pity',
+    en: 'Tears as Diversionary Tactic',
+    alias: 'Appeal to Pity',
+    page: 123,
+    english: {
+      gist: 'You can sympathize and still check the facts',
+      lesson: 'A story of hardship can draw so much sympathy that we skip a necessary fact check. Someone’s difficulties may be a good reason to offer help or grant an extension. On their own, they tell us little about whether a disputed event took place.',
+      example: 'I spent three nights on that spreadsheet. After all that work, how can you say I got the total wrong?',
+      fix: 'I’m exhausted. Let’s check the rows we disagree about together. Once we know where the totals differ, we can plan the corrections.',
+      ask: 'Does my sympathy tell me how to help this person, or does it establish that their claim is true?'
+    },
     gist: '同情一个人的处境，也要核对事实',
     lesson: '用令人心疼的遭遇争取认同，借此绕开需要查证的问题。困难可以成为提供帮助或酌情宽限的理由，却不能单凭它判定一件事是否发生。',
     example: '我熬了三个晚上才把表做完，你怎么还好意思说总数算错了？',
@@ -101,7 +128,16 @@ window.logicLessons.push(
   {
     id: 22,
     title: '无力反驳不算证明',
-    en: 'Appeal to Ignorance',
+    en: 'An Inability to Disprove Does Not Prove',
+    alias: 'Appeal to Ignorance',
+    page: 124,
+    english: {
+      gist: 'An unrefuted claim still needs evidence',
+      lesson: 'It’s tempting to treat someone else’s failure to disprove a claim as proof that it’s true. Finding nothing can be informative if a careful search would probably have found what you were looking for. Ask what people checked and what their method could have detected.',
+      example: 'Nobody can prove there are no old gold coins in the attic, so there must be some hidden up there.',
+      fix: 'Nobody has searched the attic yet. We still don’t know whether there are any coins up there.',
+      ask: 'Besides the fact that nobody has proved me wrong, what evidence supports my claim?'
+    },
     gist: '别人还没推翻，不等于自己已证明',
     lesson: '提出主张后，把对方找不到反例当作主张成立的证据。若检查方法足以发现问题，没查到才有相应的分量。先问清楚查过什么、能查到什么。',
     example: '谁也没法证明阁楼里没有旧金币，所以那儿肯定藏着金币。',
@@ -134,7 +170,16 @@ window.logicLessons.push(
   {
     id: 23,
     title: '两难陷阱',
-    en: 'False Dilemma',
+    en: 'The False Dilemma',
+    alias: 'False Dilemma',
+    page: 125,
+    english: {
+      gist: 'Look for a third option',
+      lesson: 'Presenting two choices as the only possibilities can hide a compromise, a gradual approach, or another solution altogether. Sometimes the rules really do allow just two choices. Try to find a third option that fits the actual constraints.',
+      example: 'Either we replace this computer today or we’ll have to put up with it freezing forever.',
+      fix: 'Let’s find out what’s slowing it down. If we’re running low on storage, clearing out some files might be enough.',
+      ask: 'What rules out a third option?'
+    },
     gist: '眼前的两个选项，未必是全部出路',
     lesson: '把两种选择说成全部可能，挡住了折中、分步或另找办法的空间。有时规则确实只允许二选一。检验的关键是找出一个符合实际限制的第三种做法。',
     example: '这台电脑要么今天换新，要么以后就只能忍着它卡顿。',
@@ -168,6 +213,14 @@ window.logicLessons.push(
     id: 24,
     title: '以先后论因果',
     en: 'Post Hoc Ergo Propter Hoc',
+    page: 125,
+    english: {
+      gist: 'Timing gives you a clue',
+      lesson: 'When one event follows close behind another, it’s easy to assume the first caused the second. The timing gives us a hypothesis to test. Check what else changed around then and compare similar cases where the first event never happened.',
+      example: 'I changed the font on my résumé and got an interview invitation the next day. The new font must have impressed them.',
+      fix: 'Let me check which application led to the interview. The recruiter may have seen the old version of my résumé.',
+      ask: 'What might have happened if I’d left the font alone?'
+    },
     gist: '发生在前面，只提供了一条因果线索',
     lesson: '一件事紧跟着另一件事发生，我们很容易把前一件当成原因。时间顺序能帮我们提出猜想。要验证它，还得查同期变化，看看没有这项改变时结果怎样。',
     example: '我换了简历字体，第二天就收到面试邀请，一定是新字体打动了对方。',
@@ -201,6 +254,14 @@ window.logicLessons.push(
     id: 25,
     title: '情感误导',
     en: 'Special Pleading',
+    page: 127,
+    english: {
+      gist: 'Look for evidence against your favorite conclusion',
+      lesson: 'When we favor a conclusion, we may hold evidence against it to a stricter standard than evidence for it. A short account always leaves some details out. Watch for equally reliable facts that disappear just because they weaken the case we want to make.',
+      example: 'This is my favorite store. I’ll leave the two incorrect deliveries out of my annual review and give the store a perfect record for the year.',
+      fix: 'I still like this store. Of my twelve deliveries this year, two contained the wrong items. The store sent replacements both times.',
+      ask: 'If the same facts concerned someone I disliked, would I still leave out the same details?'
+    },
     gist: '越想维护一个观点，越要找出反例',
     lesson: '这里说的是偏爱某个结论，因而选择性地略去对它不利的重要事实。篇幅有限当然可以取舍。值得警惕的是，同样可靠的材料，仅因不合心意就被排除。',
     example: '我最喜欢这家店。写全年测评时，两次送错货就不记了，给它评个全年零差错。',
@@ -233,7 +294,16 @@ window.logicLessons.push(
   {
     id: 26,
     title: '功利误导',
-    en: 'Fallacy of Expediency',
+    en: 'The Fallacy of Expediency',
+    alias: 'Fallacy of Expediency',
+    page: 127,
+    english: {
+      gist: 'What does success cost?',
+      lesson: 'A method can achieve its goal and still be a poor choice. Once you know it works, consider who bears the costs, which promises you might break, and what other methods could achieve the goal.',
+      example: 'Hiding the cancellation button will keep people subscribed. That’s obviously good design.',
+      fix: 'Cancellations might drop, but customers could lose trust in us. Let’s find out why people cancel and use what we learn to improve the service.',
+      ask: 'Even if this works, who might it hurt and what promises might it break?'
+    },
     gist: '办法能奏效，还要看付出了什么代价',
     lesson: '只因一种做法能实现目标，就认定它值得采用。有效性当然要看，还要评估过程中谁受影响、付出什么代价、是否违背承诺，以及还有哪些替代办法。',
     example: '把取消订阅的入口藏起来就能留住用户，这当然是个好设计。',
@@ -267,6 +337,14 @@ window.logicLessons.push(
     id: 27,
     title: '避免结论',
     en: 'Avoiding Conclusions',
+    page: 128,
+    english: {
+      gist: 'What can we already say with confidence?',
+      lesson: 'It makes sense to suspend judgment when evidence is thin. The mistake is to let doubt about one issue spread to everything, even a narrower conclusion the evidence already supports. Separate what you know from what you still need to check.',
+      example: 'Both tickets show the same seat number. Until we know who made the mistake, we can’t even tell whether the number appears twice.',
+      fix: 'The same seat number appears on both tickets. We’ll need to check the ticketing records to find out how that happened.',
+      ask: 'Setting the open questions aside, what does the evidence already establish?'
+    },
     gist: '还有疑点，也可以先说清已经知道的事',
     lesson: '证据不足时暂缓判断是合理的。问题在于笼统地认定一切都说不准，连证据已经足以支持的有限结论也拒绝承认。试着把已知和待查的部分分开。',
     example: '两张票都写着同一个座位。还不知道谁弄错了，连座号是否重复也没法判断。',
@@ -300,6 +378,14 @@ window.logicLessons.push(
     id: 28,
     title: '简化推理',
     en: 'Simplistic Reasoning',
+    page: 128,
+    english: {
+      gist: 'Keep the conditions that matter',
+      lesson: 'A short, memorable answer can make a claim sound absolute by dropping conditions, exceptions, or uncertainty. A good summary keeps the details that affect a decision. Put the missing conditions back and see whether you would choose differently.',
+      example: 'This store gives members free shipping on Wednesday mornings. In short, everything ships free here.',
+      fix: 'Members get free shipping on orders placed on Wednesday mornings. For any other order, check the shipping charge at checkout.',
+      ask: 'Which missing detail could change someone’s decision?'
+    },
     gist: '把话讲短时，别把关键条件也删了',
     lesson: '为了让答案干脆好记，把原本有条件、有例外或仍不确定的结论说得过于绝对。好的简化保留影响判断的细节。把省略的条件补回去，看看决定会不会变。',
     example: '这家店每周三上午对会员免运费。简单说，来这儿买都包邮。',

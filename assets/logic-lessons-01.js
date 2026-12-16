@@ -1,6 +1,14 @@
 window.logicLessons.push(
   {
     id: 1, title: '否定前件', en: 'Denying the Antecedent',
+    page: 104,
+    english: {
+      gist: 'Is there another way in?',
+      lesson: '“If A, then B” tells us that A is enough to guarantee B. Even without A, B could still happen some other way. Before we rule out B just because A is missing, we need to show that A is necessary for B.',
+      example: 'Anyone who signs up for swim lessons gets into the pool. I didn’t sign up, so there’s no way I can get in.',
+      fix: 'I won’t have a class pass, so I’ll see if the pool sells day passes.',
+      ask: 'Could the result still occur without this condition?'
+    },
     gist: '一条路没走通，别急着说到不了',
     lesson: '“只要有甲，就会有乙”说明甲足以带来乙。没有甲时，乙也可能通过别的途径出现。想排除乙，还得证明甲是必不可少的条件。',
     example: '报了游泳班就能进泳池。我没报班，肯定进不去。',
@@ -32,6 +40,14 @@ window.logicLessons.push(
   },
   {
     id: 2, title: '肯定后件', en: 'Affirming the Consequent',
+    page: 105,
+    english: {
+      gist: 'Does the result pinpoint the cause?',
+      lesson: 'Suppose we know that if A happens, B follows. Seeing B makes A one possible explanation. Before we can be sure A happened, we need evidence that rules out other ways B could have happened.',
+      example: 'When my phone is on silent, calls come in without a ring. That last call didn’t ring, so I must have put my phone on silent.',
+      fix: 'Silent mode is one possibility. I’ll check both the silent setting and the ringer volume.',
+      ask: 'What else could produce the same signs?'
+    },
     gist: '看到了结果，能锁定原因吗？',
     lesson: '已知“如果甲，就会有乙”，看到乙可以把甲列为一种解释。除非另有证据说明只有甲才会出现乙，否则不能断定甲发生了。',
     example: '开了静音，来电就没铃声。刚才没响，我肯定开了静音。',
@@ -63,6 +79,14 @@ window.logicLessons.push(
   },
   {
     id: 3, title: '中项不周延', en: 'The Undistributed Middle Term',
+    page: 106,
+    english: {
+      gist: 'Does a shared trait put us in the same group?',
+      lesson: 'The middle term in a syllogism links the two premises. In the example below, it means “people who can read music.” Neither premise covers everyone who can read music, so the two groups might have no members in common.',
+      example: 'All violinists can read music. All choir members can read music. So all choir members are violinists.',
+      fix: 'Both groups can read music. To find out which singers play the violin, I’ll ask what instruments they’ve played.',
+      ask: 'Could two entirely separate groups share this trait?'
+    },
     gist: '有共同特征，就属于同一类吗？',
     lesson: '把两类事物联系起来的词叫中项。如果两个前提都没有谈到中项所指的全部对象，就可能各说各的。两类事物即便共享特征，也未必重合。',
     example: '所有小提琴手都会识谱，合唱团员也都会识谱，所以合唱团员都是小提琴手。',
@@ -94,6 +118,14 @@ window.logicLessons.push(
   },
   {
     id: 4, title: '偷换概念', en: 'Equivocation',
+    page: 106,
+    english: {
+      gist: 'Does the word keep the same meaning?',
+      lesson: 'A word can have several meanings. If we quietly switch meanings partway through an argument, two unrelated ideas can seem to fit together. Try replacing the word with its precise meaning each time and read the argument again.',
+      example: 'This house is cheap compared with the one next door. Since it’s cheap, I can definitely afford it.',
+      fix: 'The comparison tells me which house costs less. I still need to compare the price with my budget.',
+      ask: 'Does the argument hold up once I spell out what the word means in each place?'
+    },
     gist: '同一个词，前后说的是一回事吗？',
     lesson: '一个词可以有多种含义。推理时如果悄悄从一种含义换到另一种，就会把原本无关的两件事接在一起。试着把关键词换成具体定义，再读一遍。',
     example: '这套房比旁边那套便宜。既然是便宜的房子，我肯定买得起。',
@@ -125,6 +157,14 @@ window.logicLessons.push(
   },
   {
     id: 5, title: '窃取论题', en: 'Begging the Question',
+    page: 109,
+    english: {
+      gist: 'The reason leads right back to the claim',
+      lesson: 'Sometimes a reason simply restates the conclusion. Sometimes a chain of claims loops back to the first one, with each claim relying on the next. This is circular reasoning. Even if the conclusion happens to be true, it still needs support we can check independently.',
+      example: 'This ranking is authoritative because its results are the most trustworthy. How do we know we can trust the results? Because the ranking is authoritative.',
+      fix: 'Before I trust the ranking, I’ll check the criteria, how the sample was chosen, and who reviewed the results.',
+      ask: 'If I set the conclusion aside, can I still verify the reason?'
+    },
     gist: '绕了一圈，理由还是原来的结论',
     lesson: '有时理由只是结论换了个说法，有时几个说法互相担保，绕回原点。这也叫循环论证。即使结论碰巧正确，仍需要一条能独立核实的理由。',
     example: '这张排行榜很权威，因为它列出的名次最值得信赖。名次可信，因为榜单权威。',
@@ -156,6 +196,14 @@ window.logicLessons.push(
   },
   {
     id: 6, title: '虚假假设', en: 'False Assumptions',
+    page: 111,
+    english: {
+      gist: 'Check the starting point before doing the math',
+      lesson: 'Every step in an argument can follow logically from a false premise. An assumption can help us explore a possibility, but we need to check it before relying on it for a real decision. Even a false premise can lead to a conclusion that happens to be true.',
+      example: 'The old floor plan says the room is four meters wide. I measured it again and got 3.6 meters, but I’m ordering four meters of cabinets anyway.',
+      fix: 'The plan and my measurement disagree. I’ll double-check the usable width where the cabinets will go before I order them.',
+      ask: 'What am I assuming here? Do the records support it?'
+    },
     gist: '推算再精确，也得先核对起点',
     lesson: '有些推理每一步都顺，却从一个与事实不符的前提出发。可以先作假设来探索，但要拿它支撑实际判断，就得核实前提。前提有误时，结论也可能碰巧为真。',
     example: '手里的旧图写着房间宽四米，虽然复测只有三米六，我还是按四米订柜子。',
@@ -187,6 +235,14 @@ window.logicLessons.push(
   },
   {
     id: 7, title: '稻草人谬误', en: 'The Straw-Man Fallacy',
+    page: 112,
+    english: {
+      gist: 'An easier claim to knock down',
+      lesson: 'We can make a proposal easier to attack by exaggerating it, watering it down, or changing what it says. Even a convincing reply to that version leaves the original proposal unanswered. First, try restating the other person’s point in words they would agree with.',
+      example: 'Qi says, “Let’s use a little less salt at dinner.” Zhou replies, “Who wants to eat food with no salt at all?”',
+      fix: 'Qi wants us to cut back a little. Let’s try a pinch less, taste the food, and adjust.',
+      ask: 'Did the other person actually make the claim I’m arguing against?'
+    },
     gist: '先改掉对方的主张，再轻松驳倒',
     lesson: '把对方有限的建议夸大、削弱或改写成另一个更容易攻击的主张，再去反驳它。哪怕反驳得很有道理，原来的问题仍然存在。先把原话复述到对方点头。',
     example: '小齐说晚饭少放点盐。小周说，菜里一点盐都没有，谁吃得下？',
@@ -218,6 +274,14 @@ window.logicLessons.push(
   },
   {
     id: 8, title: '误用传统', en: 'Using and Abusing Tradition',
+    page: 112,
+    english: {
+      gist: 'How well does the tradition work today?',
+      lesson: 'A long-standing practice may reflect years of useful experience. Its age alone gives us too little reason either to keep it or to throw it out. Ask what problem it originally solved and whether we still face that problem today.',
+      example: 'Our family always books this restaurant for Lunar New Year. Of course it’s still the best choice this year.',
+      fix: 'Everyone liked it last year. This year I’ll check how many people are coming, whether we’ll all fit, and what new dietary needs we have.',
+      ask: 'Why did we start doing this? Do those reasons still apply?'
+    },
     gist: '用了多少年，代替不了效果如何',
     lesson: '一项做法沿用多年，可能积累了有价值的经验。仅凭年头长就认定它好，或因它老旧就断定该淘汰，都跳过了关键一步。要看它解决的问题今天是否仍在。',
     example: '我们家过年一直订这家餐厅，今年当然还是它最合适。',
@@ -249,6 +313,14 @@ window.logicLessons.push(
   },
   {
     id: 9, title: '以暴易暴', en: "Two Wrongs Don't Make a Right",
+    page: 113,
+    english: {
+      gist: 'Does their mistake justify mine?',
+      lesson: 'Being wronged can explain why we feel angry. It doesn’t justify doing the same thing to the other person. Stopping the behavior or seeking compensation may be reasonable, but our response needs a justification of its own.',
+      example: 'He cut in front of me in line yesterday, so I’m entitled to cut in front of him today.',
+      fix: 'When he cut in yesterday, I could have asked for my place back. Today I’ll wait my turn.',
+      ask: 'Apart from “they did it first,” what reason do I have for responding this way?'
+    },
     gist: '别人做错了，我照做就合理吗？',
     lesson: '对方先做错，能解释自己为什么生气，却不能自动证明照样伤害对方有道理。制止不当行为、争取补偿都有可能合理，关键在于回应本身是否有独立依据。',
     example: '他昨天插我的队，我今天插他的队就天经地义。',

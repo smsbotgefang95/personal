@@ -27,6 +27,27 @@ function requireText(value, label) {
   assert.ok(typeof value === 'string' && value.trim().length, label);
 }
 
+test('Part Five readings have parallel study notes and the 2005 edition page references', () => {
+  assert.deepEqual(Array.from(lessons, l => l.page), [
+    104,105,106,106,109,111,112,112,113,114,115,115,116,117,
+    119,120,120,121,121,122,123,124,125,125,127,127,128,128
+  ]);
+  assert.equal(new Set(lessons.map(l => l.en)).size, 28);
+  for (const key of ['gist','lesson','example','fix','ask']) {
+    for (const l of lessons) {
+      const copy = l.english[key];
+      requireText(copy, l.id + '.english.' + key);
+      assert.match(copy, /[a-zA-Z]/);
+      assert.doesNotMatch(copy, /[<>\u4e00-\u9fff]/u);
+      if (key === 'ask') assert.ok(copy.endsWith('?'));
+    }
+    assert.equal(new Set(lessons.map(l => l.english[key])).size, 28);
+  }
+  assert.equal(lessons[9].en, 'The Democratic Fallacy');
+  assert.equal(lessons[9].alias, 'Appeal to Popularity');
+  assert.equal(lessons[21].alias, 'Appeal to Ignorance');
+});
+
 test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced validity checks', () => {
   assert.equal(lessons.length, chapter.length);
   for (const [i, lesson] of lessons.entries()) {

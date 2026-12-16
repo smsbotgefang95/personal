@@ -167,6 +167,14 @@
     ['情绪与话题',9,11,12,19,20,21],['分析与判断',14,16,17,26,27]
   ];
   let group = '全部', search = '';
+  const readingKey = 'logic-reading-language';
+  const readingModes = new Map([['zh','中文'],['both','中英对照'],['en','English']]);
+  let reading = 'both';
+  try {
+    const saved = storage?.getItem(readingKey);
+    if (readingModes.has(saved)) reading = saved;
+  } catch { /* Reading also works without persistent preferences. */ }
+  const edition = 'https://books.google.com/books/about/Being_Logical.html?id=Cj6FDwAAQBAJ';
   const topic = id => lessons[id-1];
   const poolOf = id => normal.filter(q => q.lessonId===id);
   const dayRun = () => state.runs.daily?.day===dateKey() ? state.runs.daily : null;
@@ -201,7 +209,9 @@
     const g = groups.findIndex(row=>row.includes(l.id));
     return `<article class="card g${g}"><a href="#lesson/${l.id}">
       <div class="chapter"><b>${pad(l.id)}</b>${groups[g][0]}${learned(l.id)?`<span class="learn-badge">${icon('tick',15)}已学</span>`:''}</div>
-      <h3>${l.title}</h3><p>${l.gist}</p>
+      <h3>${l.title}</h3>
+      ${reading!=='zh' ? `<span class="card-heading" lang="en">${l.en}</span>` : ''}
+      ${reading==='en' ? `<p lang="en">${l.english.gist}</p>` : `<p>${l.gist}</p>`}
       <div class="spread">${dots(l.id)}${icon('arrow')}</div></a>${star(l.id)}</article>`;
   }
   function home() {
@@ -234,7 +244,8 @@
     const row = groups.find(g=>g[0]===group);
     const list = lessons.filter(l=>(!row || row.includes(l.id)) && (group!=='收藏' || state.stars.includes(l.id))
       && (group!=='已学' || learned(l.id)) && (group!=='未学' || !learned(l.id))
-      && [l.title,l.en,l.gist,l.lesson,pad(l.id)].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+      && [l.title,l.en,l.alias,l.gist,l.lesson,...Object.values(l.english),pad(l.id)]
+        .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
     const empty = group==='已学' && !state.learned.length ? '读完一讲后，点「标记为已学」，就能在这里找到它。'
       : group==='未学' && state.learned.length===lessons.length ? '28 讲都已学完，随时可以回来复习。'
       : group==='收藏' && !state.stars.length ? '点图鉴卡片上的书签，收藏想复习的内容。'
@@ -246,16 +257,29 @@
     <div class="filters">${['全部','未学','已学','收藏',...groups.map(g=>g[0])].map(g=>`<button data-action="filter/${g}" class="${g===group?'active':''}" aria-pressed="${g===group}">${g==='收藏'?icon('save',16):''}${g}</button>`).join('')}</div>
     <div class="grid" id="cards">${cards()}</div>`;
   }
-  const lessonBody = l => `<p>${l.lesson}</p>
-    <div class="example"><b>容易说成</b><p>${l.example}</p></div>
-    <div class="example corrected"><b>换个说法</b><p>${l.fix}</p></div>
-    <p class="ask">${icon('light',21)}${l.ask}</p>`;
+  function lessonBody(l) {
+    const pair = (zh,en) =>
+      (reading==='en'?'':`<p>${zh}</p>`) + (reading==='zh'?'':`<p lang="en">${en}</p>`);
+    const text = key => pair(l[key],l.english[key]);
+    const label = (zh,en) => `<b>${reading==='en'?'':zh}${reading==='both'?' · ':''}${reading==='zh'?'':`<span lang="en">${en}</span>`}</b>`;
+    return `<div class="reading-copy">${text('lesson')}</div>
+      <div class="example">${label('容易说成','The mistake')}${text('example')}</div>
+      <div class="example corrected">${label('换个说法','A better way to put it')}${text('fix')}</div>
+      <div class="ask">${icon('light',21)}<div>${text('ask')}</div></div>`;
+  }
   function lesson(l) {
     return `<div class="narrow">${back('library','谬误图鉴')}
     <article class="sheet lesson">
       <div class="spread"><span class="eyebrow">第 ${pad(l.id)} 讲 / 28</span>${star(l.id)}</div>
-      <h1>${l.title}</h1><p class="english" lang="en">${l.en}</p>
-      ${lessonBody(l)}
+      <h1>${l.title}</h1><div class="english" lang="en">${l.en}</div>
+      <div class="reading-credit">
+        <button data-action="edition/${l.id}" lang="en">${icon('book',16)}Being Logical · V.${l.id} · p. ${l.page}</button>
+        <span>${reading==='en'?'Original study notes':'学习笔记 · 非原文'}</span>
+      </div>
+      <div class="reading-modes" role="group" aria-label="讲解语言">
+        ${[...readingModes].map(([mode,name])=>`<button data-action="reading/${mode}" aria-pressed="${mode===reading}" lang="${mode==='en'?'en':'zh-Hans'}">${name}</button>`).join('')}
+      </div>
+      <div class="reading">${lessonBody(l)}</div>
       <div class="line lesson-actions">${learnButton(l.id)}
         <span class="hint">${dots(l.id)}答对 ${stats(state,poolOf(l.id)).solved} / 3</span>
         ${btn('lesson/'+l.id,'练习这三题 '+icon('arrow'))}
@@ -330,7 +354,9 @@
     ${answered?`<div class="feedback ${correct?'good':'bad'}" tabindex="-1" role="status">
     <h3>${correct?'答对了':'再想一步'} · ${q.valid?'推理成立':l.title}</h3><p>${q.why}</p>
     <p><b>${q.valid?'下次也可以这样想':'试试这样说'}　</b>${q.better}</p>
-    <details class="expand"><summary>相关讲解 · ${l.title}</summary><p>${l.lesson}</p><p>${l.ask}</p></details></div>
+    <details class="expand"><summary>相关讲解 · ${l.title}</summary>
+    ${reading==='en'?'':`<p>${l.lesson}</p><p>${l.ask}</p>`}
+    ${reading==='zh'?'':`<div lang="en"><p><b>${l.en}</b></p><p>${l.english.lesson}</p><p>${l.english.ask}</p></div>`}</details></div>
     <div class="actions">${btn('next',(index===items.length-1?'查看结果':'下一题')+icon('arrow'))}</div>`:''}
     </section></div>`;
   }
@@ -383,9 +409,28 @@
     switch(kind) {
       case 'sync': showSync();break;
       case 'disconnect': client.disconnect();break;
+      case 'reading':
+        if (slot!=='lesson' || !readingModes.has(param) || reading===param) return;
+        reading=param;
+        try { storage?.setItem(readingKey,reading); } catch { /* Keep the selection for this session. */ }
+        render(true);
+        $('.reading-modes [aria-pressed="true"]').focus({preventScroll:true});
+        break;
+      case 'edition': {
+        const l=topic(id);
+        if (!l) return;
+        show('英文版出处',`<p lang="en"><strong>${l.en}</strong><br>
+          D.Q. McInerny, <cite>Being Logical</cite> (2005)<br>Part Five · §${l.id} · p. ${l.page}</p>
+          ${l.alias?`<p>相关术语　<span lang="en">${l.alias}</span></p>`:''}
+          <p>英文标题和起始页码对应英文版目录。中英文讲解、例子和练习均由本应用独立编写。</p>
+          <p lang="en">The heading and page number refer to the 2005 edition. The study notes and examples are written for this app.</p>
+          <a href="${edition}" target="_blank" rel="noopener noreferrer">在 Google 图书查看英文版 ↗</a>`);
+        break;
+      }
       case 'about':
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
           <p>今日五题从 84 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 16 道推理判断题，所有错题都能随时重练。</p>
+          <p>讲解可选中文、中英对照或 English。这台设备会记住你的选择。点击书名可查看英文版出处和页码。</p>
           <p>读完一讲，点「标记为已学」。可在图鉴中筛选「已学」或「未学」，也可以回到讲解页撤销标记。标记不影响答题成绩。</p>
           <p>点击顶部云朵可以连接另一台设备，同步已学标记、练习进度、错题和收藏。填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
           <p>在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”，即可从主屏幕打开。</p>

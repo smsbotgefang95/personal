@@ -2,7 +2,16 @@ window.logicLessons.push(
   {
     id: 10,
     title: '民主谬误',
-    en: 'Appeal to Popularity',
+    en: 'The Democratic Fallacy',
+    alias: 'Appeal to Popularity',
+    page: 114,
+    english: {
+      gist: 'Does wider agreement make a claim more reliable?',
+      lesson: 'A vote can settle what a group wants to do or tell us what most people believe. To find out whether a claim is true, we need to look at the evidence. Everyone in the group may have heard the same rumor.',
+      example: 'Eighty percent of the people in our group chat say parking is free on weekends. We can definitely skip the meter.',
+      fix: 'Most people in the chat think it’s free. Let’s check the weekend hours on the parking sign before we decide whether to pay.',
+      ask: 'Are we trying to find out what people believe or what’s actually true?'
+    },
     gist: '赞成的人越多，结论就越可靠吗？',
     lesson: '投票可以决定大家想怎么做，也能反映流行看法。但要判断一件事是否属实，还得看支持它的证据。很多人也可能都听信了同一个传言。',
     example: '群里八成的人都说周末停车免费，那肯定不用缴费。',
@@ -47,7 +56,16 @@ window.logicLessons.push(
   {
     id: 11,
     title: '对人不对事',
-    en: 'Ad Hominem',
+    en: 'The Ad Hominem Fallacy',
+    alias: 'Ad Hominem',
+    page: 115,
+    english: {
+      gist: 'Does finding fault with the speaker refute the argument?',
+      lesson: 'Criticizing a speaker’s character leaves their evidence unexamined. If we can check the evidence directly, that’s the place to start. When a claim depends entirely on someone’s testimony, their reliability as a witness becomes relevant.',
+      example: 'He says the two invoices have the same number. He’s such a cheapskate. Ignore him.',
+      fix: 'Let’s compare the invoice numbers and check the payment records to see if we paid twice.',
+      ask: 'If I covered up the speaker’s name, what fault could I find with the evidence itself?'
+    },
     gist: '挑出说话人的缺点，驳倒观点了吗？',
     lesson: '当别人给出了可核实的理由，攻击他无关的性格或私生活，不能推翻那些理由。若结论只靠个人证词，才需要特别考察他在这件事上的可信度。',
     example: '他指出两张发票的编号相同。这个人特别小气，别听他的。',
@@ -92,7 +110,16 @@ window.logicLessons.push(
   {
     id: 12,
     title: '压制理性',
-    en: 'Appeal to Force',
+    en: 'Substituting for the Force of Reason',
+    alias: 'Appeal to Force',
+    page: 115,
+    english: {
+      gist: 'Have you persuaded people if they’re afraid to disagree?',
+      lesson: 'A threat can make people go along with a decision while leaving the claim behind it unproven. Even a manager with the final say still needs evidence to show that the chosen plan works best.',
+      example: 'Anyone who doubts this is the fairest schedule gets the night shift from now on. We’re all agreed, right?',
+      fix: 'Let’s list how many night shifts each person has and who wants to swap. Then we can judge together whether the scheduling rules are fair.',
+      ask: 'If I take away the threat, how strong is the case that remains?'
+    },
     gist: '让人不敢反对，就算说服了吗？',
     lesson: '用惩罚、威胁或手里的权力迫使别人点头，最多能换来服从，无法证明主张正确。有权决定采用哪个方案，也仍需拿出理由证明它效果最好。',
     example: '谁再怀疑这套排班最公平，以后就都值晚班。大家现在同意了吧？',
@@ -137,7 +164,16 @@ window.logicLessons.push(
   {
     id: 13,
     title: '滥用专家意见',
-    en: 'Misuse of Expertise',
+    en: 'The Uses and Abuses of Expertise',
+    alias: 'Misuse of Expertise',
+    page: 116,
+    english: {
+      gist: 'Does this question fall within the expert’s field?',
+      lesson: 'An expert’s opinion can be valuable when their expertise fits the question. Check what evidence they offer and whether it applies here. A prestigious title alone can make a personal guess sound like a professional judgment.',
+      example: 'A famous architect says a bakery on this street is sure to turn a profit. We can take his word for it.',
+      fix: 'He can assess the layout of the shop. To estimate profits, we also need figures for foot traffic, rent and gross profit per order.',
+      ask: 'What exactly is this person an expert in, and what supports this particular judgment?'
+    },
     gist: '专家的专长和证据能管到这里吗？',
     lesson: '相关领域的专家意见值得参考。先核对他的专长是否对口，再看他给出的依据能否用在眼前的情况。只引头衔，容易把个人猜测说成专业结论。',
     example: '知名建筑师说这条街的面包店一定赚钱，听他的准没错。',
@@ -182,7 +218,16 @@ window.logicLessons.push(
   {
     id: 14,
     title: '质的量化',
-    en: 'Quantifying Quality',
+    en: 'The Quantifying of Quality',
+    alias: 'Quantifying Quality',
+    page: 117,
+    english: {
+      gist: 'What does that precise number actually measure?',
+      lesson: 'Before using a number to describe a quality, ask what the number measures. It may capture one aspect of an experience, skill or value and leave others out. Adding decimal places won’t fill those gaps.',
+      example: 'I spend two hours a day with my child. My neighbor spends only one hour with hers, so my relationship with my child must be twice as good.',
+      fix: 'I spend twice as much time with my child. To learn whether my child feels understood, I can pay attention to our conversations and ask how they feel.',
+      ask: 'Could two people report exactly the same number and still have very different experiences?'
+    },
     gist: '数字很精确，测到的却是哪种品质？',
     lesson: '用数字描述一种品质时，先看指标实际测到了什么。数字能帮助比较某个侧面，却未必能完整表达感受、能力或价值。小数位再多也不能补上这段距离。',
     example: '我每天陪孩子两小时，邻居只陪一小时，我的亲子关系一定好一倍。',
@@ -227,7 +272,16 @@ window.logicLessons.push(
   {
     id: 15,
     title: '以出身论英雄',
-    en: 'Genetic Fallacy',
+    en: 'Consider More Than the Source',
+    alias: 'Genetic Fallacy',
+    page: 119,
+    english: {
+      gist: 'Can you judge something by its origin alone?',
+      lesson: 'Where something comes from and how that source has performed in the past can guide our first checks. A reputation, good or bad, tells us only so much about a particular person, product or claim. We still need evidence about the case in front of us.',
+      example: 'This store has sold defective goods before, so there must be something wrong with the chair they just delivered.',
+      fix: 'Given the store’s track record, I’ll check the joints, see if the chair wobbles and make sure it supports my weight.',
+      ask: 'Beyond where it came from, what evidence do I have about this particular item?'
+    },
     gist: '凭来源就能给眼前的东西定论吗？',
     lesson: '来源和以往的表现可以提醒我们优先查什么。仅凭出处的好坏，就断定某个具体的人、产品或说法一定如何，会把总体印象误用到个体身上。',
     example: '这家店以前卖过次品，所以刚送来的这把椅子也一定有毛病。',
@@ -273,6 +327,14 @@ window.logicLessons.push(
     id: 16,
     title: '止于分析',
     en: 'Stopping Short at Analysis',
+    page: 120,
+    english: {
+      gist: 'How do the parts work together?',
+      lesson: 'Analysis takes a whole apart so we can study its pieces. Synthesis puts them back together to see how they interact. Even a thorough study of each piece can miss how the pieces fit together or why their order matters.',
+      example: 'I’ve learned the melody of every voice part in the piece, so I know exactly how the choir will sound.',
+      fix: 'I need to hear the parts sung together to judge whether the singers come in on cue and the voices balance.',
+      ask: 'If I walk through the whole process, where might one step fail to connect with the next?'
+    },
     gist: '拆开都看懂了，合起来能运转吗？',
     lesson: '分析把整体拆开，综合则把各部分放回去，检查彼此的关系。即使每一部分都研究得很透，也可能遗漏它们怎样衔接、先后顺序有什么影响。',
     example: '我学会了合唱曲里每个声部的旋律，肯定知道合唱时的效果了。',
@@ -318,6 +380,14 @@ window.logicLessons.push(
     id: 17,
     title: '简化主义',
     en: 'Reductionism',
+    page: 120,
+    english: {
+      gist: 'Can one feature tell the whole story?',
+      lesson: 'Reductionism treats a complex whole as if a few of its features explained everything about it. Focusing on one feature can be a useful way to study it. The mistake is ruling out even the possibility that other features matter.',
+      example: 'Managing a team is just assigning tasks. Once everyone has an assignment, my work as a manager is done.',
+      fix: 'Assigning tasks is one part of the job. The team also needs help coordinating resources, resolving disagreements and adjusting plans in response to feedback.',
+      ask: 'If I held this feature constant and changed the others, could the overall result change?'
+    },
     gist: '抓住了一个特点，就抓住了全部吗？',
     lesson: '简化主义把复杂的整体说成仅仅是某些成分或特征。聚焦一面来研究很有用，问题在于把这一面当成全部，连其他方面可能有影响都不承认。',
     example: '带团队无非就是分派任务，任务分完，管理工作就全部完成了。',
@@ -363,6 +433,14 @@ window.logicLessons.push(
     id: 18,
     title: '分类错误',
     en: 'Misclassification',
+    page: 121,
+    english: {
+      gist: 'Does it actually fit the category?',
+      lesson: 'Before you put something in a category, identify what it is and check whether it meets the criteria. A familiar look, word or gesture can lead you to give it the wrong label. That error can carry over into later counts and decisions.',
+      example: 'The subject line says “invoice,” so let’s file this email under “Awaiting payment.”',
+      fix: 'Read the message first. It says the invoice has been voided, so the email belongs with the records of voided invoices.',
+      ask: 'What qualifies something for this category, and does this record meet those criteria?'
+    },
     gist: '看着像一类，就符合入类条件吗？',
     lesson: '分类前先弄清对象是什么，再看它是否符合这一类的判定标准。一个相似的外观、词语或动作容易让人贴错标签，后续的统计和决定也会跟着出错。',
     example: '这封邮件标题里有“发票”两个字，归到待付款吧。',
