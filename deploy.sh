@@ -308,6 +308,16 @@ server {
         proxy_set_header X-Forwarded-Proto \$scheme;
     }
 
+    location = /api/logic/open {
+        client_max_body_size 24k;
+        access_log off;
+        proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header Authorization \$http_authorization;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+
     location = /api/logic/progress {
         client_max_body_size 512k;
         access_log off;
@@ -559,7 +569,7 @@ if "location ^~ /api/water-entries" not in text:
         raise SystemExit("missing nginx insertion point for /api/water-entries")
     text = text.replace(marker, water_location + marker, 1)
 
-for endpoint, limit in (("books", "8m"), ("books/assist", "256k"), ("time-entries", "16m"), ("time-entries/tracker", "16k"), ("smart-shopping", "64m"), ("citizenship/word-progress", "64k"), ("logic/progress", "512k")):
+for endpoint, limit in (("books", "8m"), ("books/assist", "256k"), ("time-entries", "16m"), ("time-entries/tracker", "16k"), ("smart-shopping", "64m"), ("citizenship/word-progress", "64k"), ("logic/progress", "512k"), ("logic/open", "24k")):
     pattern = re.compile(r"(location = /api/" + re.escape(endpoint) + r" \{)([^}]*)(\})")
     if not pattern.search(text):
         raise SystemExit(f"missing /api/{endpoint} nginx location")

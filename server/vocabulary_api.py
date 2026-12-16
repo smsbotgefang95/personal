@@ -49,6 +49,7 @@ DEFAULT_QUESTION_PROGRESS_PAYLOAD = {"progress": DEFAULT_QUESTION_PROGRESS, "upd
 QUESTION_STATUSES = {"tolearn", "learning", "review", "learned"}
 QUESTION_PROGRESS_LOCK = threading.Lock()
 LOGIC_PROGRESS_PATH = "/api/logic/progress"
+LOGIC_OPEN_PATH = "/api/logic/open"
 LOGIC_PROGRESS_LOCK = threading.Lock()
 WORD_PROGRESS_PATH = "/api/citizenship/word-progress"
 WORD_PROGRESS_LOCK = threading.Lock()
@@ -2465,6 +2466,14 @@ class Handler(BaseHTTPRequestHandler):
         return logic_sync.handle(self, LOGIC_PROGRESS_DATA_PATH, TIME_ENTRIES_ADMIN_KEY,
                                  LOGIC_PROGRESS_LOCK, atomic_write)
 
+    def logic_open_request(self):
+        if __package__:
+            from . import logic_open
+        else:
+            import logic_open
+        path = LOGIC_PROGRESS_DATA_PATH.with_name(LOGIC_PROGRESS_DATA_PATH.stem + "-open.json")
+        return logic_open.handle(self, path, TIME_ENTRIES_ADMIN_KEY, atomic_write)
+
     def time_tracker_request(self):
         revision_only = self.command == "GET" and self.path == TIME_TRACKER_PATH + "?revisionOnly=1"
         history = self.path.split("?", 1)[0] == TIME_HISTORY_PATH
@@ -2707,7 +2716,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
             return self.logic_progress_request()
-        if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS, WORD_PROGRESS_PATH):
+        if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS, WORD_PROGRESS_PATH, LOGIC_OPEN_PATH):
             return self.send_json(405, {"error": "method_not_allowed"}, cors=False)
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -2745,6 +2754,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
             return self.logic_progress_request()
         path = self.path.split("?", 1)[0]
+        if path == LOGIC_OPEN_PATH:
+            return self.logic_open_request()
         if path in BOOKS_PATHS:
             return self.books_request(path)
         if path in (TIME_TRACKER_PATH, TIME_HISTORY_PATH):
@@ -2926,6 +2937,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "result": write_result})
 
     def do_POST(self):
+        if self.path.split("?", 1)[0] == LOGIC_OPEN_PATH:
+            return self.logic_open_request()
         if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
             return self.logic_progress_request()
         path = self.path.split("?", 1)[0]
@@ -3155,7 +3168,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "git": git_result})
 
     def log_message(self, fmt, *args):
-        if getattr(self, "path", "").split("?", 1)[0] == LOGIC_PROGRESS_PATH:
+        if getattr(self, "path", "").split("?", 1)[0] in (LOGIC_PROGRESS_PATH, LOGIC_OPEN_PATH):
             return
         if getattr(self, "path", "").split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS):
             return

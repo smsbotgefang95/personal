@@ -849,3 +849,51 @@ footer.container{margin-block:40px 20px;padding-block:18px;color:var(--muted);fo
   .lesson-actions button { font-size:14px; gap:4px }
   .learn-toggle small { padding-left:4px }
 }
+/* Open reasoning exercises */
+.open-entry{margin-bottom:16px;border-color:#b7d4c6;background:linear-gradient(116deg,#edf8ee,#fffefa);padding:18px 22px}
+.open-entry+.resume{margin:-4px 0 16px}
+.open-icon{flex:none;display:grid;place-items:center;background:var(--green);color:#fff;border-radius:16px;width:50px;height:50px}
+.open-links,.open-work .title-row,.open-submit-row,.open-rule{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 16px}
+.open-links{margin:6px 0}
+.open-links .link{min-height:42px}
+.open-work .title-row{margin-bottom:16px}
+.open-work small{font-size:13px;color:var(--muted)}
+.open-stem{margin:12px 0 16px;background:#e6f2e8;border:1px solid #c8dfce;border-radius:18px;padding:20px 26px}
+.open-stem .daily-category{background:white}
+.open-stem blockquote{font-size:19px;line-height:1.8;margin:12px 0 0;font-weight:550}
+.open-writing .spread{flex-wrap:wrap}
+.open-answer{padding:18px 0 0;border-top:1px solid #e7ede8;margin-top:14px}
+.open-answer b{font-size:14px;letter-spacing:.04em;color:#3e705b;margin-right:12px}
+.open-answer label{display:block;font-size:17px;font-weight:600}
+.open-answer textarea{width:100%;display:block;margin:10px 0 4px;font:inherit;line-height:1.6;font-size:16px;background:#fffefa;color:inherit;border:1px solid #adc5b7;border-radius:12px;padding:12px 14px;resize:vertical;min-height:92px}
+.open-answer small{display:block;text-align:right;font-variant-numeric:tabular-nums}
+.open-warning,#open-error{font-size:15px;color:#99431b}
+.open-submit-row{justify-content:flex-end;gap:10px;margin-top:14px}
+.open-submit-row button:disabled{opacity:.5;cursor:default}
+.open-score{color:var(--green);font-size:21px}
+.open-review,.open-summary,.open-record{margin-top:16px;overflow-wrap:anywhere}
+.open-review .spread{align-items:baseline;flex-wrap:wrap;margin-bottom:18px}
+.open-review h2,.open-summary h2{font-size:18px}
+.open-review .rating{font-size:13px;white-space:nowrap;padding:4px 10px;border-radius:8px}
+.rating.r0{color:#9a3713;background:#fce9dd}
+.rating.r1{color:#7a5010;background:#fdf0d0}
+.rating.r2{color:#14563c;background:#e2f3e7}
+.open-review h3{font-size:14px;color:var(--muted);margin-bottom:6px}
+.open-review p{white-space:pre-wrap;line-height:1.75;margin:0 0 18px}
+.open-reference{border-left:3px solid #65987d;border-radius:0 10px 10px 0;background:#eff7f1;padding:12px 16px}
+.open-reference p{margin:0}
+.open-reference h3,.open-record b{color:var(--green)}
+.open-work .actions{flex-wrap:wrap}
+.open-summary>div{display:grid;grid-template-columns:5em 1fr 2em;align-items:center;gap:12px;font-size:15px;margin-top:10px}
+.open-summary .meter{margin:0}
+.open-record{display:block;padding:18px 24px}
+.open-record:hover{border-color:#82af94}
+.open-record p{font-size:15px;margin:8px 0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+@media(max-width:640px){
+  .open-work .title-row h1{font-size:22px}
+  .open-entry{padding:14px;gap:12px}
+  .open-icon{width:42px;height:42px;border-radius:12px}
+  .open-stem,.open-writing,.open-review,.open-summary,.open-record{padding:16px}
+  .open-stem blockquote,.open-answer label,.open-review h2{font-size:16px}
+  .open-submit-row button{width:100%}
+}

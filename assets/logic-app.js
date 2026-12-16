@@ -4,7 +4,8 @@
   // A single failed script request can leave a partial bank. Never open or
   // sync a journal with missing question IDs. Allow one reload per tab.
   const retryKey='logic-bank-retry';
-  if (C?.lessons.length!==28 || C.normal.length!==168 || C.questions.length!==244 || !window.logicSync) {
+  if (C?.lessons.length!==28 || C.normal.length!==168 || C.questions.length!==244 || !window.logicSync ||
+      (window.logicOpenEnabled && (!window.logicOpen || window.logicOpenCases?.length!==34 || !window.logicRules || !window.logicGuide))) {
     try {
       const session=window.sessionStorage;
       if(session && !session.getItem(retryKey)) {
@@ -61,7 +62,7 @@
         state.progress[key]?.wrong!==latest.progress[key]?.wrong);
       state=latest;
       renderHeader(route);
-      if(route==='rules' || document.activeElement?.id==='mix-size') return;
+      if(route==='rules' || route==='open-practice' || document.activeElement?.id==='mix-size') return;
       // Do not interrupt a local draft, close its explanation or disturb IME input
       // on an acknowledgement or an unrelated change from the other device.
       if(!reviewChanged && prior && current && prior.id===current.id && prior.index===current.index &&
@@ -87,11 +88,11 @@
     const connected=client.connected;
     show('跨设备同步',`<div class="sync-panel">
       <p role="status" id="sync-info"></p>
-      <p>同步已学标记、收藏、练习进度、答题统计和错题。你写的判断和理由只留在本机。</p>
+      <p>同步已学标记、收藏、练习进度、答题统计和错题，以及最近 60 次已提交的开放题回答和点评。开放题草稿和选择题笔记只留在本机。</p>
       ${connected?`
         <div class="actions">${btn('refresh-sync','立即同步')}${btn('disconnect','断开此设备','secondary')}</div>
         <h3 class="line">连接另一台设备</h3>
-        <p>复制连接码，在另一台设备打开逻辑练习室，点「连接同步」粘贴。持有此码的人能查看和修改练习进度，请勿公开分享。</p>
+        <p>复制连接码，在另一台设备打开逻辑练习室，点「连接同步」粘贴。持有此码的人能查看开放题回答和点评、修改进度和调用 AI，请勿公开分享。</p>
         ${btn('copy-pair','复制连接码','secondary')}
         <div id="copy-message" role="status"></div>
       `:`
@@ -112,6 +113,7 @@
       field.value='';
       if(!secret) return;
       await client.connect(secret);
+      if(client.connected && openPractice?.isHere()) {render(true);openPractice.refresh();}
       if(client.connected && modal.open && $('#sync-connect')===form) {modal.close();showSync();}
     });
   }
@@ -129,7 +131,10 @@
     }
   }
   function refreshSync() {
-    if(!document.hidden && client.connected && !modal.open) client.flush();
+    if(!document.hidden && client.connected && !modal.open) {
+      client.flush();
+      openPractice?.refresh();
+    }
   }
   function beginSync() {
     status(syncInfo);
@@ -320,6 +325,10 @@
       <a class="guide-entry practice-entry" href="#drills"><span class="guide-icon">${icon('target',24)}</span>
         <span><strong>规则专项</strong><small>分 3 类，按 17 条规律和规则练习</small></span>${icon('next',18)}</a></div>`:guide?.intro() || ''}
     ${heading('更多练习')}
+    ${openPractice?`<a class="mode open-entry" href="#open">
+      <span class="open-icon">${icon('book',25)}</span><span><strong>开放式推理训练</strong>
+      <small>独立回答五个问题，查看 AI 逐项点评和参考答案</small></span>${icon('next',18)}</a>`:''}
+    ${openPractice?.resume() || ''}
     <div class="grid modes">${modes.map(([action,title,sub],i)=>btn(action,`${illustration(i)}<span><strong>${title}</strong><small>${sub}</small></span>${icon('next',17)}`,'mode')).join('')}</div>
     ${heading('谬误图鉴',link('library','查看全部 28 种'))}
     <div class="grid">${suggestions.map(id=>card(topic(id))).join('')}</div>`;
@@ -335,6 +344,11 @@
   }
   addPicker('mix','随机练习',questions,[5,10,20,0],'可跨类多选。按规则轮流抽题，优先练新题。');
   addPicker('check','推理判断',checks,[4,8,16,0],'可跨类多选。每题判断「推理成立」或「推理有漏洞」。下方正确率只统计判断题。');
+  const openPractice=window.logicOpen && catalog ? window.logicOpen.create({
+    client,storage,catalog,go,nav,render,show,escape,btn,link,back,icon,pad
+  }) : null;
+  if(openPractice) addPicker('open','开放式推理训练',openPractice.cases,[1,3,5,0],
+    '每题是一段论证。先独立回答五问，再由 AI 逐项点评。可跨类多选，优先练新案例。草稿仅存本机，提交点评需要联网并连接同步。');
   const scenarioSkills=skills.slice(0,3);
   scenarioSkills.forEach((title,type)=>addPicker('skill/'+type,title,normal.filter(q=>q.type===type),
     [3,5,10,0],`${prompts[type]}可跨类多选，下方正确率只统计「${title}」。`));
@@ -350,7 +364,7 @@
       : '每条规则都会练到，题目不重复。';
     return {max,count,valid,hint};
   }
-  function mixSection({index,title,entries},{chosen,sets}) {
+  function mixSection({index,title,entries},{chosen,sets,route}) {
     const n=entries.filter(e=>chosen.has(e.rule.key)).length;
     const all=n===entries.length;
     return `<section class="mix-section group-${index}">
@@ -364,7 +378,7 @@
         return `<button class="mix-row" role="checkbox" aria-checked="${chosen.has(rule.key)}" data-action="mix-rule/${rule.key}">
           ${mixMark()}<b>${pad(number)}</b>
           <span class="mix-name">${catalogName(rule.name)}</span>
-          <span class="mix-meta">${pool.length} 题<small>${total?'正确率 '+rate:'未练习'}</small></span>
+          <span class="mix-meta">${pool.length} 题<small>${route==='open'?openPractice.meta(pool):total?'正确率 '+rate:'未练习'}</small></span>
         </button>`;
       }).join('')}
     </section>`;
@@ -386,7 +400,7 @@
         ${scenarioSkills.map((name,i)=>`<button data-action="skill/${i}" aria-pressed="${title===name}">${name}</button>`).join('')}
       </div>`:''}
       <p class="muted">${description}</p>
-      ${saved && !completed(saved)?`<a class="resume" href="#practice">${icon('reset')} 继续${escape(saved.title)} · 已答 ${answered(saved)} / ${saved.items.length} 题 ${icon('next')}</a>`:''}
+      ${picker.route==='open'?openPractice.intro():saved && !completed(saved)?`<a class="resume" href="#practice">${icon('reset')} 继续${escape(saved.title)} · 已答 ${answered(saved)} / ${saved.items.length} 题 ${icon('next')}</a>`:''}
       <div class="mix-sections">${catalog.map(group=>mixSection(group,picker)).join('')}</div>
       <div class="mix-bar">
         <div class="mix-summary" aria-live="polite">
@@ -436,6 +450,10 @@
     const picker=activePicker();
     const {valid,count}=mixOptions(picker);
     if(!valid) return;
+    if(picker.route==='open') {
+      openPractice.start(C.mixedPool(openPractice.state(),picker.chosen,count,picker.sets),replace);
+      return;
+    }
     const saved=state.runs.practice;
     if(saved && !completed(saved) && (!replace || String(saved.id)!==replace) && saved.items.some(i=>i.selected!==null || i.note)) {
       show('还有练习没完成',`<p>「${escape(saved.title)}」已答 ${answered(saved)} / ${saved.items.length} 题。开始新一组会替换这组练习，已记录的成绩和错题会保留。</p>
@@ -779,7 +797,8 @@
       const pool=questions.filter(q=>q.type===i), t=stats(state,pool);
       return `<button class="skill" data-action="skill/${i}"><span class="spread"><strong>${skill}</strong><span>答对 ${t.solved} / ${pool.length}　${icon('next',14)}</span></span>${meter(t.solved,pool.length)}</button>`;
     }).join('')}
-    <p class="muted">正确率统计所有作答。每道题是否答对，以最近一次为准。连接同步后，手机和电脑共享训练记录。填写的理由只留在本机。</p>
+    <p class="muted">选择题正确率统计所有作答。每道题是否答对，以最近一次为准。选择题笔记只留在本机。</p>
+    ${openPractice?`<div class="open-links">${link('open-history','开放题点评记录')}${link('open','开始开放式训练')}</div>`:''}
     </section>${notes.length?heading('我的思考')+`<div class="sheet review-list">${notes.map(([key,p])=>explain({key,...p})).join('')}</div>`:''}</div>`;
   }
   function start(title, pool, slot='practice') {
@@ -848,7 +867,7 @@
     });
   }
   function renderHeader(route) {
-    const tab=reviews.has(route)?'review':drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice','mix','check','skill'].includes(route)?'home':route;
+    const tab=reviews.has(route)?'review':drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice','mix','check','skill'].includes(route) || route.startsWith('open')?'home':route;
     $('nav').innerHTML=tabs.map(([url,title,symbol])=>`<a href="#${url}" ${tab===url?'aria-current="page"':''}>${icon(symbol)}${title}${url==='review'&&wrong(state).length?`<em>${wrong(state).length}</em>`:''}</a>`).join('');
     $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
     $('#about').innerHTML=icon('help',22);
@@ -866,6 +885,7 @@
     let html;
     if (route==='library') html=library();
     else if(activePicker()) html=mixPage();
+    else if(openPractice?.isHere()) html=openPractice.page(route,id);
     else if(route==='drills') html=drillDirectory();
     else if(drills.has(route)) html=state.runs[route]?quiz(state.runs[route],drills.get(route)):drillDirectory();
     else if(route==='rules') html=guide?guide.page(id,from,context==='library'):'<p>逻辑基础还未下载，请联网后刷新。其他练习仍可使用。</p>';
@@ -879,6 +899,7 @@
     main.innerHTML=html;
     labelStars();
     if (!keep) {
+      if(openPractice?.isHere()) openPractice.refresh();
       main.focus({preventScroll:true});
       if(route==='drills' && id && jumpToCatalog('drill-'+id,'center')) return;
       if(route==='progress' && id && jumpToCatalog('progress-'+id,id==='activity'?'start':'center')) return;
@@ -912,6 +933,7 @@
       return;
     }
     if (modal.open) modal.close();
+    if(kind.startsWith('open-')) return openPractice?.action(kind,param);
     switch(kind) {
       case 'sync': showSync();break;
       case 'answer-rule': {
@@ -919,7 +941,7 @@
         if(ref) show(ref.title,ref.body);
         break;
       }
-      case 'disconnect': client.disconnect();break;
+      case 'disconnect': client.disconnect();if(openPractice?.isHere()) render(true);break;
       case 'reading':
         if (!['lesson','rules'].includes(slot) || !readingModes.has(param) || reading===param) return;
         reading=param;
@@ -944,6 +966,7 @@
           <p>「今日五题」${dailyHelp}题库包括 ${normal.length} 道情境题和 ${questions.length-normal.length} 道推理判断题。</p>
           <p>「随机练习」「推理判断」和「题型训练」都可以跨类别多选规则。点「清空」后勾选想练的规则，也可以整类选取。输入题量，或点「全部」练完所选范围内的题目。题量足够时，每条规则至少出一题。</p>
           <p>「题型训练」可切换「找漏洞」「学追问」「改说法」。每种题型分别选题，正确率也按当前题型统计。</p>
+          <p>「开放式推理训练」另有 34 道独立案例。填完五问后主动提交给 OpenAI 点评，每项 0–2 分。已提交的回答和点评单独同步，保留最近 60 次。选择题成绩不受影响。</p>
           <p>「推理判断」只出判断题，选题页的正确率也只统计判断题。答题记录会计入「我的进度」，答错的题会进入错题本。</p>
           <p>「规则专项」把 ${questions.length} 道练习题按解析中的主要规则归类。可以逐条练习，也可以选一大类混合练 5 题。各条规则、各类混合练习都能分别暂停和继续，答错的题会进入错题本。</p>
           <p>「错题本」沿用同样的分类。可以复习单条规则、整类或全部错题。复习进度单独保存，一道题在任意练习中答对后，就会从各处的错题列表移出。</p>
@@ -1085,6 +1108,7 @@
   });
   main.addEventListener('input',e=>{
     if(e.target.id==='mix-size') editMixSize(e.target);
+    else if(e.target.dataset?.openAnswer!==undefined) openPractice?.input(e.target);
     else if(e.target.type==='search') {
       search=e.target.value;
       $('#cards').innerHTML=cards();

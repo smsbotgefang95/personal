@@ -1,6 +1,6 @@
 // Keep the practice page independent of the other apps on this origin.
 const cachePrefix = "personal-logic-practice:" + self.registration.scope + ":v";
-const cacheName = cachePrefix + "14";
+const cacheName = cachePrefix + "15";
 const files = new Set([
   "logic.html",
   "logic.webmanifest",
@@ -21,6 +21,8 @@ const files = new Set([
   "assets/logic-sync.js",
   "assets/logic-rules.js",
   "assets/logic-guide.js",
+  "assets/logic-open-cases.js",
+  "assets/logic-open.js",
   "assets/logic-app.js",
   "assets/logic.css"
 ].map(path => new URL(path, self.location.href).href));

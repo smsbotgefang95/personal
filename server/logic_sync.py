@@ -138,7 +138,8 @@ def _validate(data):
         _number(seq, 1)
 
 
-def _parse(raw):
+def parse_json(raw):
+    """Decode UTF-8 without silently accepting duplicate JSON fields."""
     def unique(pairs):
         obj = dict(pairs)
         _check(len(obj) == len(pairs))
@@ -155,11 +156,21 @@ def _load(path):
     except FileNotFoundError:
         return {"revision": None, "data": None}
     _check(len(raw) <= 4 * MAX_BODY)
-    stored = _parse(raw)
+    stored = parse_json(raw)
     _fields(stored, "revision data")
     _identifier(stored["revision"])
     _validate(stored["data"])
     return stored
+
+
+def authorized(headers, secret):
+    """The paired logic clients send a derived bearer token, never the root key."""
+    if not secret or not secret.strip():
+        return False
+    signature = hmac.digest(secret.encode("utf-8"), b"personal/logic/v1/sync", "sha256")
+    expected = b"Bearer " + base64.urlsafe_b64encode(signature).rstrip(b"=")
+    auth = headers.get_all("Authorization", [])
+    return len(auth) == 1 and hmac.compare_digest(auth[0].encode("utf-8"), expected)
 
 
 def handle(handler, path, secret, lock, atomic_write):
@@ -174,11 +185,8 @@ def handle(handler, path, secret, lock, atomic_write):
         return error(405, "method_not_allowed")
     if not secret or not secret.strip():
         return error(503, "sync_unavailable")
-    signature = hmac.digest(secret.encode("utf-8"), b"personal/logic/v1/sync", "sha256")
-    expected = b"Bearer " + base64.urlsafe_b64encode(signature).rstrip(b"=")
     headers = handler.headers
-    auth = headers.get_all("Authorization", [])
-    if len(auth) != 1 or not hmac.compare_digest(auth[0].encode("utf-8"), expected):
+    if not authorized(headers, secret):
         return error(401, "authorization_required")
     supports_drills = headers.get_all("X-Logic-Drills", []) == ["1"]
     supports_mistakes = supports_drills and headers.get_all("X-Logic-Mistakes", []) == ["1"]
@@ -214,7 +222,7 @@ def handle(handler, path, secret, lock, atomic_write):
                 return error(413, "payload_too_large")
             raw = handler.rfile.read(size)
             _check(len(raw) == size)
-            incoming = _parse(raw)
+            incoming = parse_json(raw)
             _fields(incoming, "baseRevision data")
             if incoming["baseRevision"] is not None:
                 _identifier(incoming["baseRevision"])

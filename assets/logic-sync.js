@@ -193,6 +193,27 @@
       try { return run(await derive(secret.trim(),crypto)); }
       catch { status('auth'); return false; }
     }
+    // Only explicit learner submissions can call this endpoint with answers.
+    // Keep them out of the automatic progress journal and offline retry queue.
+    async function openRequest(payload) {
+      if(!token) throw Error('auth');
+      const ctrl=new AbortController(), credential=token;
+      const timer=setTimeout(()=>ctrl.abort(),payload?65000:12000);
+      try {
+        const options={method:payload?'POST':'GET',cache:'no-store',mode:'same-origin',
+          credentials:'omit',redirect:'error',signal:ctrl.signal,
+          headers:{Authorization:'Bearer '+credential}};
+        if(payload) {
+          options.headers['Content-Type']='application/json';
+          options.body=JSON.stringify(payload);
+        }
+        const response=await fetcher('/api/logic/open',options);
+        if(credential!==token || response.status===401) throw Error('auth');
+        const body=await response.json().catch(()=>null);
+        if(response.status!==200 || !body) throw Error(body?.error || 'ai_failed');
+        return body;
+      } finally { clearTimeout(timer); }
+    }
     function disconnect() {
       clearTimeout(timer);
       epoch++;
@@ -218,7 +239,7 @@
     }
     return {get state(){return state;}, get connected(){return !!token;},
       get initialized(){return meta.initialized;}, get phase(){return phase;},
-      pairingCode:()=>token?'logic1_'+token:'', save, connect, disconnect, flush, reload};
+      pairingCode:()=>token?'logic1_'+token:'', save, connect, disconnect, flush, reload, openRequest};
   }
   window.logicSync={create,storeKey,accessKey};
 })();
