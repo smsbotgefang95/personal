@@ -17,6 +17,7 @@
 		B10100000000000000000010 /* TrackerPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000010 /* TrackerPresentation.swift */; };
 		B10100000000000000000020 /* HistoryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000020 /* HistoryModel.swift */; };
 		B10100000000000000000021 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000021 /* HistoryView.swift */; };
+		B10100000000000000000022 /* HistoryReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000022 /* HistoryReviewView.swift */; };
 		B10100000000000000000012 /* TrackerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000012 /* TrackerSurface.swift */; };
 		B10100000000000000000013 /* TimerControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000013 /* TimerControlIntent.swift */; };
 		B20100000000000000000015 /* TimeTrackerWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000015 /* TimeTrackerWidgets.swift */; };
@@ -63,6 +64,7 @@
 		F10100000000000000000010 /* TrackerPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerPresentation.swift; sourceTree = "<group>"; };
 		F10100000000000000000020 /* HistoryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryModel.swift; sourceTree = "<group>"; };
 		F10100000000000000000021 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		F10100000000000000000022 /* HistoryReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryReviewView.swift; sourceTree = "<group>"; };
 		F10100000000000000000011 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F10100000000000000000012 /* TrackerSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerSurface.swift; sourceTree = "<group>"; };
 		F10100000000000000000013 /* TimerControlIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerControlIntent.swift; sourceTree = "<group>"; };
@@ -114,6 +116,7 @@
 				F10100000000000000000010 /* TrackerPresentation.swift */,
 				F10100000000000000000020 /* HistoryModel.swift */,
 				F10100000000000000000021 /* HistoryView.swift */,
+				F10100000000000000000022 /* HistoryReviewView.swift */,
 				F10100000000000000000011 /* Info.plist */,
 				F1010000000000000000000F /* Assets.xcassets */,
 			);
@@ -256,6 +259,7 @@
 				B10100000000000000000010 /* TrackerPresentation.swift in Sources */,
 				B10100000000000000000020 /* HistoryModel.swift in Sources */,
 				B10100000000000000000021 /* HistoryView.swift in Sources */,
+				B10100000000000000000022 /* HistoryReviewView.swift in Sources */,
 				B10100000000000000000012 /* TrackerSurface.swift in Sources */,
 				B10100000000000000000013 /* TimerControlIntent.swift in Sources */,
 			);
@@ -316,14 +320,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -339,14 +343,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -362,12 +366,12 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTrackerWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -385,12 +389,12 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTrackerWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

@@ -53,20 +53,72 @@ extension HistoryEntry: Decodable {
 
 struct HistoryDay: Equatable {
     let day: String
+    let bounds: DateInterval
     let entries: [HistoryEntry]
     let activeStart: Date?
-    let total: TimeInterval
 
     init(date: Date, entries: [HistoryEntry], activeStart: Date?) {
         let bounds = HistoryClock.bounds(date)
         day = HistoryClock.key(date)
+        self.bounds = bounds
         self.activeStart = activeStart
-        self.entries = entries.filter { $0.start < bounds.end && $0.stop > bounds.start }
+        self.entries = entries.filter { $0.start < $0.stop && $0.start < bounds.end && $0.stop > bounds.start }
             .sorted { $0.start == $1.start ? $0.id < $1.id : $0.start > $1.start }
-        // Show the original interval in the editor, but count only this day's portion.
-        total = self.entries.reduce(0) { sum, entry in
-            sum + max(0, min(bounds.end, entry.stop).timeIntervalSince(max(bounds.start, entry.start)))
+    }
+
+    // Sweep the endpoints once. The editor still uses the full, original intervals.
+    func review(at now: Date) -> HistoryReview {
+        let elapsed = DateInterval(start: bounds.start, end: min(bounds.end, max(bounds.start, now)))
+        struct Event {
+            let time: Date
+            let id: String? // nil is the running timer
+            let starts: Bool
         }
+        var events: [Event] = []
+        func include(_ id: String?, _ start: Date, _ stop: Date) {
+            let left = max(elapsed.start, start)
+            let right = min(elapsed.end, stop)
+            guard left < right else { return }
+            events.append(Event(time: left, id: id, starts: true))
+            events.append(Event(time: right, id: id, starts: false))
+        }
+        for entry in entries { include(entry.id, entry.start, entry.stop) }
+        if let activeStart { include(nil, activeStart, elapsed.end) }
+        // Stop before start at a shared endpoint so a timer switch is never a conflict.
+        events.sort { $0.time == $1.time ? !$0.starts && $1.starts : $0.time < $1.time }
+
+        var open: Set<String?> = []
+        var conflicts: Set<String?> = []
+        var gaps: [DateInterval] = []
+        var overlaps: [DateInterval] = []
+        var gapStart = elapsed.start
+        var overlapStart = elapsed.start
+        for event in events {
+            if event.starts {
+                if open.isEmpty && gapStart < event.time {
+                    gaps.append(DateInterval(start: gapStart, end: event.time))
+                }
+                open.insert(event.id)
+                if open.count == 2 {
+                    overlapStart = event.time
+                    conflicts.formUnion(open)
+                } else if open.count > 2 {
+                    conflicts.insert(event.id)
+                }
+            } else {
+                open.remove(event.id)
+                if open.isEmpty { gapStart = event.time }
+                if open.count == 1 {
+                    overlaps.append(DateInterval(start: overlapStart, end: event.time))
+                }
+            }
+        }
+        if gapStart < elapsed.end { gaps.append(DateInterval(start: gapStart, end: elapsed.end)) }
+        return HistoryReview(bounds: elapsed, isToday: now >= bounds.start && now < bounds.end,
+                             gaps: gaps, overlaps: overlaps,
+                             overlappingIDs: Set(conflicts.compactMap { $0 }),
+                             runningIncluded: elapsed.duration > 0 && (activeStart ?? .distantFuture) < elapsed.end,
+                             runningOverlaps: conflicts.contains(nil))
     }
 
     // DatePicker edits minutes, but a real timer can stop between seconds.
@@ -108,9 +160,34 @@ struct HistoryDay: Equatable {
     }
 }
 
+struct HistoryReview {
+    let bounds: DateInterval
+    let isToday: Bool
+    let gaps: [DateInterval]
+    let overlaps: [DateInterval]
+    let overlappingIDs: Set<String>
+    let runningIncluded: Bool
+    let runningOverlaps: Bool
+
+    var untracked: TimeInterval { gaps.reduce(0) { $0 + $1.duration } }
+    var tracked: TimeInterval { bounds.duration - untracked }
+    var overlap: TimeInterval { overlaps.reduce(0) { $0 + $1.duration } }
+
+    // The toolbar + suggests a quarter-hour. A tapped gap uses its full range.
+    var suggestedGap: DateInterval? {
+        guard let gap = gaps.last(where: { $0.duration >= 60 }) ?? gaps.last else { return nil }
+        var end = gap.end
+        if isToday && end == bounds.end && gap.duration >= 60 {
+            end = HistoryClock.calendar.dateInterval(of: .minute, for: end)!.start
+        }
+        return DateInterval(start: max(gap.start, end.addingTimeInterval(-900)), end: end)
+    }
+}
+
 struct HistoryDraft: Identifiable {
     let id: String
     let original: HistoryEntry?
+    private let initialTimes: DateInterval
     var task: TrackerTask?
     var start: Date
     var stop: Date
@@ -118,27 +195,28 @@ struct HistoryDraft: Identifiable {
     init(entry: HistoryEntry) {
         id = entry.id
         original = entry
+        initialTimes = DateInterval(start: entry.start, end: entry.stop)
         task = entry.task
         start = entry.start
         stop = entry.stop
     }
 
-    init(day: Date, history: HistoryDay) {
+    init(gap: DateInterval) {
         // Keep the same ID throughout retries, including a lost response.
         id = "manual-" + UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
         original = nil
-        let bounds = HistoryClock.bounds(day)
-        let now = Date()
-        let cutoff = min(bounds.end, now, history.activeStart ?? now)
-        var end = cutoff == now ? HistoryClock.calendar.dateInterval(of: .minute, for: now)!.start : cutoff
-        // Suggest the most recent free quarter-hour, shortened to fit a gap.
-        for entry in history.entries where entry.start < end {
-            if end.timeIntervalSince(entry.stop) >= 60 { break }
-            end = entry.start
-        }
-        stop = max(bounds.start, end)
-        let prior = history.entries.filter { $0.stop <= end }.map(\.stop).max() ?? bounds.start
-        start = max(bounds.start, prior, stop.addingTimeInterval(-900))
+        initialTimes = gap
+        start = gap.start
+        stop = gap.end
+    }
+
+    // Pickers show minutes. Returning to the initial minute must rejoin the
+    // neighboring entry exactly, including its seconds and milliseconds.
+    mutating func setMinute(_ date: Date, for path: WritableKeyPath<HistoryDraft, Date>) {
+        let calendar = HistoryClock.calendar
+        let minute = calendar.dateInterval(of: .minute, for: date)!
+        let exact = path == \HistoryDraft.start ? initialTimes.start : initialTimes.end
+        self[keyPath: path] = exact >= minute.start && exact < minute.end ? exact : minute.start
     }
 
     var hasChanges: Bool {

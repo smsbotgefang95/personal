@@ -1,6 +1,6 @@
 # Time Tracker for iPhone
 
-Time Tracker 1.2 for iOS 17 and later shares a timer and completed time entries with Time Analysis. Use **Track** for the live timer and **History** to review and correct earlier entries. Task management and reporting stay on the website.
+Time Tracker 1.3 for iOS 17 and later shares a timer and completed time entries with Time Analysis. Use **Track** for the live timer and **History** to review a day, fill gaps and correct earlier entries. Task management and longer-term reports stay on the website.
 
 ## Try the app
 
@@ -14,9 +14,12 @@ Use **Settings → Disconnect** to remove the key, local favorites and widget da
 
 ## Review a day
 
-- Open **History** and use the arrows, date picker or **Today**. Pull down to refresh after a website edit. The total counts completed time within the selected Eastern day. A running timer is excluded. An entry crossing midnight appears on both days, with its original times available for editing.
+- Open **History** and use the arrows, date picker or **Today**. Pull down to refresh after a website edit. The timeline runs from midnight to the current time for today or through the whole day for past dates. Days follow Eastern time and can last 23 or 25 hours when the clocks change.
+- **Tracked** includes the running timer. Each moment counts once, even when activities overlap. The timeline shows tracked time in mint, gaps in yellow and overlaps in red. Entries crossing midnight count only for their portion of the selected day. You can edit the original times from either day.
+- Under **Untracked**, tap a gap to open an entry with the full interval already filled in. Choose an activity, adjust the times if needed and tap **Save**. The three most recent gaps appear first. Tap **Show all** for earlier gaps. Canceling leaves the day unchanged.
+- **Overlapping entries** groups the affected activities at the top. Tap a completed entry to fix its times. If the running timer overlaps, use **Track** to control that timer. A correction can reduce an existing overlap but cannot create or increase one.
 - Tap a row to correct its start or end time, or choose another activity. Changing the activity only reassigns this entry. It leaves the activity catalog and historical notes intact. Unchanged endpoints retain their original seconds and milliseconds. When you pick a time less than a minute from a neighboring boundary, tap **Use previous end** or **Use next start** to match it exactly.
-- Tap **+** to record a missed activity. The form suggests a recent gap. Choose an activity from favorites, recents or search, adjust the times and tap **Save**. Adding an overnight Sleep interval follows the website’s midnight split.
+- Tap **+** to start with a shorter suggestion of up to 15 minutes in a recent gap. This button is disabled when no gap remains. Adding an overnight Sleep interval follows the website’s midnight split.
 - Saves require a connection. The server checks for overlap with saved entries and the running timer. If another device changed the same entry, refresh and review its current times before making a new edit. If a save cannot be confirmed, check the day before retrying.
 - To practice without affecting records, use sample activities on the connection screen. On a simulator, a Debug build launched with `--demo --history` opens directly to the sample day.
 
@@ -44,6 +47,6 @@ The deployment script installs both nginx routes. The service requires a configu
 
 ## Verification
 
-Run `ios/tools/check-time-tracker.sh` from the repository root with Xcode, Python 3 and Node installed. Use `--models-only` to skip the simulator build. The Swift client connects to a temporary loopback HTTP server with test credentials, a two-task catalog and a temporary history. Checks cover duplicate names, widget controls, conflicts, lost replies, stale reads, interval moves, reassignment, history retention, overlaps, and daylight saving transitions.
+Run `ios/tools/check-time-tracker.sh` from the repository root with Xcode, Python 3 and Node installed. Use `--models-only` to skip the simulator build. The Swift client connects to a temporary loopback HTTP server with test credentials, a two-task catalog and a temporary history. Checks cover duplicate names, widget controls, conflicts, lost replies, stale reads, interval moves, reassignment, history retention, nested overlaps, running timers, precise gap fills and daylight saving transitions.
 
 For an interactive check, use sample activities. Add the widget, start a timer from it, expand the Live Activity and switch tasks. Verify that one timer remains. Stop it, confirm the widget returns to idle, then exit demo and confirm that the widget clears.

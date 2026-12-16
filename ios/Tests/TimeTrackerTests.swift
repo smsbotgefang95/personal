@@ -53,10 +53,16 @@ struct TimeTrackerTests {
         let overnight = HistoryEntry(id: "overnight", version: "1", task: sample,
                                      start: midnight.addingTimeInterval(-3600), stop: midnight.addingTimeInterval(1800))
         let day = HistoryDay(date: spring, entries: [overnight], activeStart: midnight.addingTimeInterval(3600))
-        precondition(day.day == "2024-03-10" && day.total == 1800 && day.entries[0].start == overnight.start)
+        precondition(day.day == "2024-03-10" && day.entries[0].start == overnight.start)
+        precondition(day.review(at: midnight.addingTimeInterval(3600)).tracked == 1800)
         let prior = HistoryDay(date: overnight.start, entries: [overnight], activeStart: nil)
-        precondition(prior.day == "2024-03-09" && prior.total == 3600)
-        var draft = HistoryDraft(day: spring, history: day)
+        precondition(prior.day == "2024-03-09")
+        let shortDay = day.review(at: fall)
+        precondition(shortDay.tracked == 23 * 3600 - 1800 && shortDay.untracked == 1800)
+        precondition(shortDay.gaps == [DateInterval(start: overnight.stop, end: day.activeStart!)])
+        precondition(shortDay.runningIncluded && !shortDay.runningOverlaps)
+        precondition(prior.review(at: fall).tracked == 3600)
+        var draft = HistoryDraft(gap: shortDay.suggestedGap!)
         draft.task = sample
         precondition(draft.start == midnight.addingTimeInterval(2700) && draft.stop == day.activeStart)
         precondition(draft.validation(in: day) == nil)
@@ -76,12 +82,69 @@ struct TimeTrackerTests {
         precondition(draft.validation(in: day) != nil)
     }
 
+    static func testDailyReview() throws {
+        let midnight = try Date("2024-02-01T05:00:00Z", strategy: .iso8601)
+        let task = TrackerSnapshot.demo.tasks[0]
+        func time(_ seconds: TimeInterval) -> Date { midnight.addingTimeInterval(seconds) }
+        func entry(_ id: String, _ start: TimeInterval, _ end: TimeInterval) -> HistoryEntry {
+            HistoryEntry(id: id, version: "1", task: task, start: time(start), stop: time(end))
+        }
+
+        // Ignore future time, count a triple overlap once and leave touching entries unflagged.
+        let day = HistoryDay(date: midnight, entries: [
+            entry("nested", 2100, 2700), entry("outer", 1200, 4200), entry("touching", 0, 1200),
+            entry("inner", 1800, 3300), entry("running conflict", 4800, 5400), entry("future", 7000, 8000)
+        ], activeStart: time(5100))
+        let review = day.review(at: time(6000))
+        precondition(review.bounds == DateInterval(start: midnight, end: time(6000)))
+        precondition(review.tracked == 5400 && review.untracked == 600 && review.overlap == 1800)
+        precondition(review.overlappingIDs == ["inner", "nested", "outer", "running conflict"])
+        precondition(review.runningIncluded && review.runningOverlaps)
+        precondition(review.gaps == [DateInterval(start: time(4200), end: time(4800))])
+        let earlier = day.review(at: time(1200))
+        precondition(earlier.tracked == 1200 && earlier.gaps.isEmpty && !earlier.runningIncluded)
+        precondition(earlier.overlap == 0 && earlier.overlappingIDs.isEmpty)
+
+        let running = HistoryDay(date: midnight, entries: [], activeStart: time(-60))
+        let full = running.review(at: time(90000))
+        precondition(full.tracked == 86400 && full.untracked == 0 && full.gaps.isEmpty)
+        precondition(full.suggestedGap == nil && !full.isToday && review.isToday)
+        precondition(running.review(at: midnight).bounds.duration == 0)
+
+        // A partial-minute gap preserves the exact timestamps of both neighbors.
+        let left = entry("left", 30, 66.125)
+        let right = entry("right", 70.625, 120)
+        let partial = HistoryDay(date: midnight, entries: [left, right], activeStart: nil)
+        let gaps = partial.review(at: time(180)).gaps
+        precondition(gaps == [DateInterval(start: midnight, end: left.start),
+                              DateInterval(start: left.stop, end: right.start),
+                              DateInterval(start: right.stop, end: time(180))])
+        var fill = HistoryDraft(gap: gaps[1])
+        precondition(fill.original == nil && fill.task == nil && fill.id.hasPrefix("manual-"))
+        precondition(fill.start == left.stop && fill.stop == right.start && !fill.hasChanges)
+        fill.setMinute(time(143), for: \.stop)
+        precondition(fill.stop == time(120))
+        fill.setMinute(time(60), for: \.stop)
+        precondition(fill.stop == right.start)
+        fill.task = task
+        precondition(fill.hasChanges && fill.validation(in: partial) == nil)
+        let command = try HistoryCommand(fill, day: midnight)
+        precondition(command.start == "2024-02-01T05:01:06.125Z" && command.stop == "2024-02-01T05:01:10.625Z")
+        let filled = HistoryDay(date: midnight, entries: [left, right, entry(fill.id, 66.125, 70.625)], activeStart: nil)
+        let repaired = filled.review(at: time(180))
+        precondition(repaired.gaps == [gaps[0], gaps[2]] && repaired.overlap == 0)
+        print("Daily review passed clipped coverage, nested overlaps, running timers and precise gap fills")
+    }
+
     @MainActor private static func testHistory(_ phone: TrackerStore, transport: TestTransport,
                                        first: TrackerTask, second: TrackerTask) async throws {
         let originalDate = try Date("2024-11-03T05:30:27.123Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
         let empty = try await phone.loadHistory(for: originalDate)
         precondition(empty.day == "2024-11-03" && empty.entries.isEmpty)
-        var add = HistoryDraft(day: originalDate, history: empty)
+        let before = empty.review(at: .now)
+        precondition(before.tracked == 0 && before.untracked == 25 * 3600 && before.gaps == [before.bounds])
+        // Choose part of the empty day spanning both 1:30 AMs on fall-back Sunday.
+        var add = HistoryDraft(gap: before.gaps[0])
         add.task = first
         add.start = originalDate
         add.stop = originalDate.addingTimeInterval(3600)
@@ -92,8 +155,12 @@ struct TimeTrackerTests {
             fatalError("Lost reply was reported as a confirmed save")
         } catch HistoryError.unconfirmed {}
         let recovered = try await phone.loadHistory(for: originalDate)
-        precondition(recovered.entries.count == 1 && recovered.total == 3600 && previous != phone.historyRevision)
+        precondition(recovered.entries.count == 1 && previous != phone.historyRevision)
         precondition(recovered.entries[0].task == first && recovered.entries[0].id == add.id)
+        let filled = recovered.review(at: .now)
+        precondition(filled.tracked == 3600 && filled.untracked == 24 * 3600 && filled.overlap == 0)
+        precondition(filled.gaps == [DateInterval(start: before.bounds.start, end: recovered.entries[0].start),
+                                     DateInterval(start: recovered.entries[0].stop, end: before.bounds.end)])
         let retry = try await phone.saveHistory(add, for: originalDate)
         precondition(retry == recovered)
         let unchanged = HistoryDraft(entry: recovered.entries[0])
@@ -103,7 +170,7 @@ struct TimeTrackerTests {
         let timeOnly = try HistoryCommand(edit, day: originalDate)
         precondition(timeOnly.taskId == nil && timeOnly.listId == nil && timeOnly.start == "2024-11-03T05:30:27.123Z")
         let edited = try await phone.saveHistory(edit, for: originalDate)
-        precondition(edited.total == 3000 && edited.entries[0].version != unchanged.original!.version)
+        precondition(edited.review(at: .now).tracked == 3000 && edited.entries[0].version != unchanged.original!.version)
         do {
             _ = try await phone.saveHistory(edit, for: originalDate)
             fatalError("Stale draft was accepted")
@@ -115,8 +182,10 @@ struct TimeTrackerTests {
         let after = try await phone.saveHistory(move, for: originalDate)
         let destination = try await phone.loadHistory(for: move.start)
         precondition(after.entries.isEmpty && destination.entries.count == 1)
+        precondition(after.review(at: .now).gaps == before.gaps)
+        precondition(destination.review(at: .now).tracked == 3000)
         precondition(destination.entries[0].id == add.id && destination.entries[0].task == second)
-        var duplicate = HistoryDraft(day: move.start, history: destination)
+        var duplicate = HistoryDraft(gap: destination.review(at: .now).suggestedGap!)
         duplicate.task = first
         duplicate.start = move.start
         duplicate.stop = move.stop
@@ -138,6 +207,7 @@ struct TimeTrackerTests {
 
     @MainActor static func main() async throws {
         try testHistoryCalendar()
+        try testDailyReview()
         let port = UInt16(CommandLine.arguments[1])!
         let api = TrackerTransport(endpoint: URL(string: "http://127.0.0.1:\(port)/api/time-entries/tracker")!)
         let transport = TestTransport(api)

@@ -5,6 +5,7 @@ struct HistoryView: View {
     @Environment(\.scenePhase) private var phase
     @State private var date = HistoryClock.calendar.startOfDay(for: .now)
     @State private var history: HistoryDay?
+    @State private var reviewTime = Date.now
     @State private var loadError: String?
     @State private var request = UUID()
     @State private var editor: HistoryDraft?
@@ -22,6 +23,8 @@ struct HistoryView: View {
     private var today: Date { HistoryClock.calendar.startOfDay(for: .now) }
 
     var body: some View {
+        let review = day?.review(at: reviewTime)
+        let suggestion = review?.suggestedGap
         NavigationStack {
             VStack(spacing: 0) {
                 dateBar
@@ -35,37 +38,8 @@ struct HistoryView: View {
                             Button("Try again") { Task { await load() } }
                         }
                         .listRowBackground(Color.clear)
-                    } else if let day {
-                        summary(day)
-                        if day.entries.isEmpty {
-                            ContentUnavailableView {
-                                Label("No completed entries", systemImage: "clock")
-                            } description: {
-                                Text("Choose another day or add an activity you missed.")
-                            } actions: {
-                                Button("Add missed entry") { add(day) }
-                                    .buttonStyle(.borderedProminent)
-                            }
-                            .listRowBackground(Color.clear)
-                        } else {
-                            Section {
-                                ForEach(day.entries) { entry in
-                                    Button {
-                                        editor = HistoryDraft(entry: entry)
-                                    } label: {
-                                        HistoryRow(entry: entry, date: date)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityHint("Edit this entry")
-                                    .accessibilityIdentifier("history.edit.\(entry.id)")
-                                }
-                            } header: {
-                                Text("Completed").font(.headline).foregroundStyle(.primary)
-                                    .textCase(nil)
-                            } footer: {
-                                Text("Times are Eastern. Only the portion of each entry on this day counts toward the total.")
-                            }
-                        }
+                    } else if let day, let review {
+                        HistoryReviewView(day: day, review: review) { editor = $0 }
                     } else {
                         ProgressView("Loading history…")
                             .frame(maxWidth: .infinity).padding(.vertical, 32)
@@ -87,17 +61,24 @@ struct HistoryView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        if let day { add(day) }
+                        if let suggestion { editor = HistoryDraft(gap: suggestion) }
                     } label: {
                         Image(systemName: "plus")
                     }
                     .accessibilityLabel("Add missed entry")
                     .accessibilityIdentifier("history.add")
-                    .disabled(day == nil || loadError != nil)
+                    .disabled(suggestion == nil || loadError != nil)
                 }
             }
             .task(id: key) {
-                if key.visible { await load() }
+                guard key.visible else { return }
+                reviewTime = .now
+                await load()
+                // Keep today's elapsed time current without fetching or changing timer state.
+                while date == HistoryClock.calendar.startOfDay(for: reviewTime) && !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    reviewTime = .now
+                }
             }
             .sheet(item: $editor) { draft in
                 if let history {
@@ -146,33 +127,6 @@ struct HistoryView: View {
         .accessibilityLabel(direction < 0 ? "Previous day" : "Next day")
     }
 
-    private func summary(_ day: HistoryDay) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("Time logged", systemImage: "clock.fill")
-                Spacer()
-                Text(day.entries.count == 1 ? "1 entry" : "\(day.entries.count) entries")
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.mint)
-            Text(Duration.seconds(day.total.rounded()).formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2))))
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                .accessibilityLabel(durationLabel(day.total))
-            if let start = day.activeStart, start < HistoryClock.bounds(date).end {
-                Text("Running timer excluded").font(.footnote).foregroundStyle(.white.opacity(0.8))
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
-        .listRowBackground(Color(red: 0.09, green: 0.12, blue: 0.23))
-    }
-
-    private func add(_ day: HistoryDay) {
-        editor = HistoryDraft(day: date, history: day)
-    }
-
     private func load() async {
         guard key.visible else { return }
         let token = UUID()
@@ -182,6 +136,7 @@ struct HistoryView: View {
         do {
             let result = try await store.loadHistory(for: date)
             guard !Task.isCancelled, request == token, key == expected else { return }
+            reviewTime = .now
             history = result
         } catch {
             guard !Task.isCancelled, request == token, key == expected else { return }
@@ -190,45 +145,10 @@ struct HistoryView: View {
     }
 }
 
-private func durationLabel(_ duration: TimeInterval) -> String {
-    Duration.seconds(max(0, duration).rounded())
+func durationLabel(_ duration: TimeInterval) -> String {
+    if duration > 0 && duration < 1 { return "<1 sec" }
+    return Duration.seconds(max(0, duration).rounded())
         .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
-}
-
-private struct HistoryRow: View {
-    let entry: HistoryEntry
-    let date: Date
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            let layout = size.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-            layout {
-                Text(entry.task.taskName).font(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(durationLabel(entry.stop.timeIntervalSince(entry.start)))
-                    .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(.indigo).layoutPriority(1)
-            }
-            Text(entry.task.listName).font(.subheadline).foregroundStyle(.secondary)
-            Text("\(endpoint(entry.start)) – \(endpoint(entry.stop))")
-                .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 3)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-
-    private func endpoint(_ value: Date) -> String {
-        var format = Date.FormatStyle.dateTime.hour().minute()
-        if !HistoryClock.calendar.isDate(value, inSameDayAs: date) {
-            format = format.month(.abbreviated).day()
-        }
-        format.timeZone = HistoryClock.calendar.timeZone
-        return value.formatted(format)
-    }
 }
 
 private struct HistoryEditor: View {
@@ -346,20 +266,12 @@ private struct HistoryEditor: View {
         }
     }
 
-    // Preserve exact server timestamps unless the user actually changes the
-    // calendar minute. Returning to the original minute also restores seconds.
     private func endpoint(_ path: WritableKeyPath<HistoryDraft, Date>) -> Binding<Date> {
         Binding(get: { draft[keyPath: path] }, set: { newDate in
-            let calendar = HistoryClock.calendar
-            guard !calendar.isDate(draft[keyPath: path], equalTo: newDate, toGranularity: .minute) else { return }
+            guard !HistoryClock.calendar.isDate(draft[keyPath: path], equalTo: newDate, toGranularity: .minute) else { return }
             editedTime = true
             errorMessage = nil
-            let exact = path == \HistoryDraft.start ? draft.original?.start : draft.original?.stop
-            if let exact, calendar.isDate(exact, equalTo: newDate, toGranularity: .minute) {
-                draft[keyPath: path] = exact
-            } else {
-                draft[keyPath: path] = calendar.dateInterval(of: .minute, for: newDate)?.start ?? newDate
-            }
+            draft.setMinute(newDate, for: path)
         })
     }
 
