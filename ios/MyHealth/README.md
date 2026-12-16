@@ -1,6 +1,6 @@
 # My Health for iPhone
 
-My Health 1.1.6 reads Labcorp routine urinalysis and microscopy, including text results, grades and ranges. It also recognizes quantitative hepatitis B surface antibody results and prior values with footnotes. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
+My Health 1.1.7 reads Labcorp routine urinalysis and microscopy, including text results, grades and ranges. It also recognizes quantitative hepatitis B surface antibody results and prior values with footnotes. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
 
 ## Run it
 
@@ -36,6 +36,10 @@ Open **Labs → Reports → Needs review**, choose the retained PDF and tap **Re
 1. Open **Labs → Reports**, select the report and tap **Recheck report**. If you did not keep the original, use **Labs → + → Choose PDF or image** and select the exact same file. If the report is under **Needs review**, use **Review and rescan**.
 2. Compare the suggested additions with the **Current Result and Flag** column. Deselect any unwanted changes. Confirm your review and tap **Save changes**. This adds missing tests and flags to the existing report while keeping previously reviewed values.
 3. If a result differs or was missed, open **Edit**. Tap the row or choose **Add a missing test → Common tests**. Select the urine test, enter the current value or grade and choose the **Printed flag**. These tests can be saved without a printed unit. Grades, text results and ranges stay in history and are excluded from numeric charts.
+
+### Chinese translations
+
+Labs displays supported names, text results, flags and reference terms in English and Simplified Chinese by default. Use **中 / EN** at the top of Labs to switch to English only. Search for a test in either language. In **Explain flagged results**, select **简体中文** or **English** for the guide. The translations run on the device. They leave the report, saved values, units, chart history and flags unchanged. Custom terms without a translation stay in their original language.
 
 ### Understanding your results
 

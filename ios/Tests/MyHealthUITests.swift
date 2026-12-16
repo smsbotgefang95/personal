@@ -81,7 +81,7 @@ final class MyHealthUITests: XCTestCase {
         let result = app.buttons["series-HbA1c"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         result.tap()
-        XCTAssertTrue(app.staticTexts["Result history"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Result history · 历史结果"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["labTrendReport"].firstMatch.label.contains("5.4"))
     }
 
@@ -94,10 +94,19 @@ final class MyHealthUITests: XCTestCase {
         let flagged = app.buttons["series-HbA1c"]
         XCTAssertTrue(flagged.waitForExistence(timeout: 5))
         XCTAssertTrue(flagged.label.contains("High"))
+        XCTAssertTrue(flagged.label.contains("偏高"))
+        XCTAssertTrue(flagged.label.contains("糖化血红蛋白"))
+        let language = app.buttons["labLanguage"]
+        XCTAssertTrue(language.exists)
+        language.tap()
+        XCTAssertFalse(flagged.label.contains("糖化血红蛋白"))
+        XCTAssertTrue(flagged.label.contains("High"))
+        language.tap()
+        XCTAssertTrue(flagged.label.contains("糖化血红蛋白"))
         XCTAssertTrue(app.buttons["series-HDL cholesterol"].label.contains("Low"))
         XCTAssertFalse(app.buttons["series-Total cholesterol"].exists)
         flagged.tap()
-        XCTAssertTrue(app.staticTexts["Result history"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Result history · 历史结果"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["labTrendReport"].firstMatch.label.contains("High"))
     }
 

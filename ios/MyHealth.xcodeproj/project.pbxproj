@@ -23,6 +23,7 @@
 		B2010000000000000000000D /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000D /* SampleData.swift */; };
 		B40100000000000000000001 /* LabData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000001 /* LabData.swift */; };
 		B40100000000000000000009 /* LabAssessment.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000009 /* LabAssessment.swift */; };
+		B40100000000000000000099 /* LabChinese.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000099 /* LabChinese.swift */; };
 		B40100000000000000000002 /* LabParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000002 /* LabParser.swift */; };
 		B40100000000000000000003 /* LabExtraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000003 /* LabExtraction.swift */; };
 		B40100000000000000000004 /* LabIntelligence.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40100000000000000000004 /* LabIntelligence.swift */; };
@@ -51,6 +52,7 @@
 		F2010000000000000000000D /* SampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleData.swift; sourceTree = "<group>"; };
 		F40100000000000000000001 /* LabData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabData.swift; sourceTree = "<group>"; };
 		F40100000000000000000009 /* LabAssessment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabAssessment.swift; sourceTree = "<group>"; };
+		F40100000000000000000099 /* LabChinese.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabChinese.swift; sourceTree = "<group>"; };
 		F40100000000000000000002 /* LabParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabParser.swift; sourceTree = "<group>"; };
 		F40100000000000000000003 /* LabExtraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabExtraction.swift; sourceTree = "<group>"; };
 		F40100000000000000000004 /* LabIntelligence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabIntelligence.swift; sourceTree = "<group>"; };
@@ -104,6 +106,7 @@
 				F2010000000000000000000D /* SampleData.swift */,
 				F40100000000000000000001 /* LabData.swift */,
 				F40100000000000000000009 /* LabAssessment.swift */,
+				F40100000000000000000099 /* LabChinese.swift */,
 				F40100000000000000000002 /* LabParser.swift */,
 				F40100000000000000000003 /* LabExtraction.swift */,
 				F40100000000000000000004 /* LabIntelligence.swift */,
@@ -242,6 +245,7 @@
 				B2010000000000000000000D /* SampleData.swift in Sources */,
 				B40100000000000000000001 /* LabData.swift in Sources */,
 				B40100000000000000000009 /* LabAssessment.swift in Sources */,
+				B40100000000000000000099 /* LabChinese.swift in Sources */,
 				B40100000000000000000002 /* LabParser.swift in Sources */,
 				B40100000000000000000003 /* LabExtraction.swift in Sources */,
 				B40100000000000000000004 /* LabIntelligence.swift in Sources */,
@@ -292,7 +296,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				CODE_SIGN_ENTITLEMENTS = MyHealth/MyHealth.entitlements;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, blood pressure, sleep, steps, exercise and resting heart rate. You can also review your birth date, sex and height before adding them to your profile.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private profile and health readings.";
@@ -301,7 +305,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.6;
+				MARKETING_VERSION = 1.1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.MyHealth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -316,7 +320,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				CODE_SIGN_ENTITLEMENTS = MyHealth/MyHealth.entitlements;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, blood pressure, sleep, steps, exercise and resting heart rate. You can also review your birth date, sex and height before adding them to your profile.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private profile and health readings.";
@@ -325,7 +329,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.6;
+				MARKETING_VERSION = 1.1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.MyHealth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

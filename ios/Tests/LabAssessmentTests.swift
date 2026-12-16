@@ -59,6 +59,14 @@ struct LabAssessmentTests {
         let report = LabReport(collectionDay: DateComponents(year: 2024, month: 4, day: 4),
                                rows: [mchc, vitamin, ph, esterase, ketones, glucose])
         let guides = report.rows.compactMap { LabGuide.make($0, report: report, age: 40) }
+        let translated = report.rows.compactMap { LabGuide.make($0, report: report, age: 40, chinese: true) }
+        precondition(translated.count == 5)
+        for (original, zh) in zip(guides, translated) {
+            precondition(original.row == zh.row && original.meaning != zh.meaning && original.action != zh.action)
+            precondition(original.question != zh.question && (original.urgent == nil) == (zh.urgent == nil))
+        }
+        precondition(translated[1].action.contains("600 IU") && translated[1].meaning.contains("达到或超过"))
+        precondition(translated[4].context.contains("血糖 93 mg/dL") && translated[4].urgent!.contains("急救"))
         precondition(guides.count == 5 && guides.allSatisfy { !$0.action.isEmpty && !$0.links.isEmpty })
         precondition(guides[1].meaning.contains("at or above") && guides[1].action.contains("600 IU"))
         precondition(LabGuide.make(vitamin, report: report, age: 71)!.action.contains("800 IU"))
@@ -120,7 +128,28 @@ struct LabAssessmentTests {
         precondition(LabParser.rows(in: ["INTERPRETATION HPV RESULTS\nHPV Aptima Negative"]).first?.assessment == .reportedNormal)
     }
 
+    static func testChineseDisplay() {
+        precondition(LabChinese.matches("HbA1c", "糖化"))
+        precondition(LabChinese.matches("Glucose (urine)", "尿糖"))
+        precondition(!LabChinese.matches("Glucose", "尿糖"))
+        precondition(LabChinese.names["HPV Genotype 18,45"] == "HPV 18型和45型（合并检测）")
+        precondition(LabChinese.both("Positive", enabled: true) == "Positive · 阳性")
+        precondition(LabChinese.both("Negative", enabled: true) == "Negative · 阴性")
+        precondition(LabChinese.both("Negative", enabled: false) == "Negative")
+        precondition(LabChinese.term("Negative for intraepithelial lesion or malignancy") == "未见上皮内病变或恶性肿瘤")
+        precondition(LabChinese.term("Satisfactory for evaluation.") == "标本符合评估要求。")
+        precondition(LabChinese.term("None seen/Few") == "未见或少量")
+        for literal in ["3+", "<0.3", "0-5", "Invalid", "Not positive", "9.4 %"] {
+            precondition(LabChinese.both(literal, enabled: true) == literal)
+        }
+        let row = LabRow(name: "RBC (urine)", value: "None seen", unit: "/hpf")
+        precondition(row.resultText(true) == "None seen /hpf · 未见")
+        precondition(row.resultText(false) == "None seen /hpf")
+        precondition(row.value == "None seen" && row.cleaned() == row)
+    }
+
     static func main() throws {
+        testChineseDisplay()
         try testScreeningPanel()
         testGuidance()
         try testFullPanel()

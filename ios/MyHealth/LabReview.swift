@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 import CryptoKit
 
 struct LabReview: View {
+    @AppStorage(LabChinese.preference) private var chinese = true
     @State private var existing: LabReport?
     let onSaved: (UUID) -> Void
     @Environment(HealthModel.self) private var model
@@ -319,8 +320,8 @@ struct LabReview: View {
                             checking = false
                         })) {
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(row.name).font(.headline)
-                                Text(row.displayValue).monospacedDigit()
+                                LabTestLabel(name: row.name)
+                                Text(row.resultText(chinese)).monospacedDigit()
                                 LabReference(row: row)
                                 if review.saved.rows.contains(where: { $0.id == row.id }) {
                                     Text("Adds a missing flag").font(.caption.bold())
@@ -464,8 +465,8 @@ struct LabReview: View {
             Button { editRow = row } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(row.name).font(.headline)
-                        Text(row.displayValue).monospacedDigit()
+                        LabTestLabel(name: row.name)
+                        Text(row.resultText(chinese)).monospacedDigit()
                         LabReference(row: row)
                         if !row.evidence.isEmpty {
                             Text("Page \(row.page) · \(row.evidence)").font(.caption).foregroundStyle(.secondary)
@@ -499,6 +500,7 @@ struct LabReview: View {
 }
 
 private struct LabRowEditor: View {
+    @AppStorage(LabChinese.preference) private var showChinese = true
     @State var row: LabRow
     let report: LabReport
     let document: LabDocument?
@@ -510,6 +512,9 @@ private struct LabRowEditor: View {
         NavigationStack {
             Form {
                 Section {
+                    if let translated = LabChinese.names[row.name], showChinese {
+                        Text(translated).font(.subheadline).foregroundStyle(.secondary)
+                    }
                     TextField("Test name", text: $row.name).accessibilityIdentifier("labName")
                     Menu("Common tests") {
                         ForEach(["HbA1c", "Total cholesterol", "HDL cholesterol", "LDL cholesterol",

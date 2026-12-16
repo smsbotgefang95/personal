@@ -2,6 +2,7 @@ import Charts
 import SwiftUI
 
 struct LabTrend: View {
+    @AppStorage(LabChinese.preference) private var chinese = true
     let series: LabSeries
     let openReport: (UUID) -> Void
     @Environment(\.colorScheme) private var scheme
@@ -15,8 +16,11 @@ struct LabTrend: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 if let latest = series.points.first {
+                    if chinese, let title = LabChinese.names[series.name] {
+                        Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    }
                     overview(latest)
-                    Text("Result history")
+                    Text(chinese ? "Result history · 历史结果" : "Result history")
                         .font(.title3.bold())
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 6)
@@ -70,7 +74,7 @@ struct LabTrend: View {
                         NavigationLink {
                             FlagGuideView(reportID: point.reportID, onlyRow: point.row.id)
                         } label: {
-                            Label("What this means for me", systemImage: "text.book.closed.fill")
+                            Label(chinese ? "What this means for me · 结果解读" : "What this means for me", systemImage: "text.book.closed.fill")
                                 .font(.subheadline.bold()).padding(.vertical, 6)
                         }
                     }
@@ -123,7 +127,7 @@ struct LabTrend: View {
                     .symbol(sample.isFlagged ? BasicChartSymbolShape.diamond : .circle)
                     .symbolSize(sample.day == selected ? 110 : (sample.isFlagged ? 72 : 44))
                     .accessibilityLabel("\(sample.day.formatted(date: .abbreviated, time: .omitted)), \(sample.status)")
-                    .accessibilityValue(sample.point.row.displayValue)
+                    .accessibilityValue(sample.point.row.resultText(chinese))
             }
         }
         .chartXScale(domain: dates)
@@ -159,7 +163,7 @@ struct LabTrend: View {
     }
 
     private func resultLabel(_ row: LabRow) -> some View {
-        let value = row.displayValue
+        let value = row.resultText(chinese)
         // VoiceOver may skip the plus sign at lower punctuation settings.
         return Text(verbatim: value)
             .accessibilityLabel(row.isUrineGradeTest ? value.replacingOccurrences(of: "+", with: " plus") : value)

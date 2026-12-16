@@ -188,7 +188,7 @@ struct LabGuide: Identifiable {
     let links: [(String, String)]
     var id: UUID { row.id }
 
-    static func make(_ row: LabRow, report: LabReport, age: Int?) -> LabGuide? {
+    static func make(_ row: LabRow, report: LabReport, age: Int?, chinese: Bool = false) -> LabGuide? {
         guard report.date != nil, report.rows.contains(row), row.assessment.isFlagged,
               row.assessment != .conflict, row.validationMessage == nil else { return nil }
         let unit = LabParser.unitKey(row.unit)
@@ -196,60 +196,66 @@ struct LabGuide: Identifiable {
             names.compactMap { name -> String? in
                 let matches = report.rows.filter { $0.name == name && $0.assessment != .conflict }
                 guard matches.count == 1, let other = matches.first else { return nil }
+                if chinese {
+                    let label = LabChinese.names[other.name] ?? other.name
+                    let ref = LabChinese.term(other.reference) ?? other.reference
+                    let limits = ref.isEmpty ? "" : "（参考范围 \(ref)）"
+                    return "\(label) \(other.resultText(true))\(limits)"
+                }
                 let label = other.name == "Glucose" ? "Blood glucose" : other.name
                 let limits = other.reference.isEmpty ? "" : " (lab reference \(other.reference))"
                 return "\(label) \(other.displayValue)\(limits)"
             }.joined(separator: "\n")
         }
         let urinary = ("NIDDK • Urinary symptoms", "https://www.niddk.nih.gov/health-information/urologic-diseases/bladder-infection-uti-in-adults/symptoms-causes")
-        let seekCare = "Contact a clinician today for burning or frequent urination. Seek urgent care for urinary symptoms with fever, chills, side or back pain, or vomiting."
+        let seekCare = chinese ? "如果现在排尿时有灼痛或出现尿频，请在今天联系医生。若伴有发热、寒战、腰背部或侧腹部疼痛或呕吐，请尽快就医。" : "Contact a clinician today for burning or frequent urination. Seek urgent care for urinary symptoms with fever, chills, side or back pain, or vomiting."
         switch (row.name, row.assessment) {
         case ("MCHC", .low) where ["g/dL", "g/L"].contains(unit):
             return LabGuide(row: row,
-                meaning: "MCHC measures how concentrated hemoglobin is inside red blood cells. Yours was below the lab’s range. Low iron is one possible cause. This result alone can’t diagnose anemia or iron deficiency.",
+                meaning: chinese ? "MCHC 表示红细胞内血红蛋白的平均浓度。这次结果低于实验室参考范围，缺铁是可能的原因之一。仅凭这一项无法诊断贫血或缺铁。" : "MCHC measures how concentrated hemoglobin is inside red blood cells. Yours was below the lab’s range. Low iron is one possible cause. This result alone can’t diagnose anemia or iron deficiency.",
                 context: related(["Hemoglobin", "MCV", "Ferritin"]),
-                action: "Pair a plant source of iron, such as lentils or beans, with a vitamin C source like tomatoes or an orange. Check with your clinician before starting iron supplements.",
-                question: "Do my other blood counts suggest I need a repeat blood count or ferritin test to check my iron stores?",
+                action: chinese ? "吃扁豆等富含铁的豆类时，可以搭配番茄或橙子等富含维生素C的食物。开始补铁前请先咨询医生。" : "Pair a plant source of iron, such as lentils or beans, with a vitamin C source like tomatoes or an orange. Check with your clinician before starting iron supplements.",
+                question: chinese ? "结合其他血常规指标，我是否需要复查血常规或检测铁蛋白，了解体内的铁储备？" : "Do my other blood counts suggest I need a repeat blood count or ferritin test to check my iron stores?",
                 urgent: nil,
                 links: [("MedlinePlus • Red blood cell indices", "https://medlineplus.gov/lab-tests/red-blood-cell-rbc-indices/"),
                         ("NHLBI • Checking iron levels", "https://www.nhlbi.nih.gov/health/anemia/iron-deficiency-anemia"),
                         ("NIH • Iron in food", "https://ods.od.nih.gov/factsheets/Iron-Consumer/")])
         case ("Vitamin D, 25-hydroxy", .low) where ["ng/mL", "nmol/L"].contains(unit):
             let threshold = unit == "ng/mL" ? 20.0 : 50.0
-            var detail = "The lab marked your vitamin D level low. Vitamin D helps your body absorb calcium for bone health."
+            var detail = chinese ? "实验室将这次维生素D水平标为偏低。维生素D能帮助身体吸收钙，维持骨骼健康。" : "The lab marked your vitamin D level low. Vitamin D helps your body absorb calcium for bone health."
             if let number = Double(row.value), number.isFinite, number >= 0, number < threshold * 2.5 {
                 let comparison = number >= threshold ? "at or above" : "below"
-                detail += " Your result was \(comparison) \(Int(threshold)) \(unit), the level NIH considers adequate for most people. Your personal target may differ."
+                detail += chinese ? " 你的结果\(number >= threshold ? "达到或超过" : "低于") \(Int(threshold)) \(unit)。美国国立卫生研究院（NIH）认为这一水平对大多数人来说已经足够。你的个人目标可能有所不同。" : " Your result was \(comparison) \(Int(threshold)) \(unit), the level NIH considers adequate for most people. Your personal target may differ."
             }
-            var intake = "Look for vitamin D on fortified milk or plant milk labels, or include oily fish such as salmon."
+            var intake = chinese ? "可以查看牛奶或植物奶的营养标签，选择添加了维生素D的产品，也可以吃三文鱼等富含脂肪的鱼类。" : "Look for vitamin D on fortified milk or plant milk labels, or include oily fish such as salmon."
             if let age, (19...120).contains(age) {
                 let daily = age > 70 ? "800 IU (20 mcg)" : "600 IU (15 mcg)"
-                intake += " For your current age group, NIH recommends \(daily) daily in total from food and supplements. Ask your clinician before adding a supplement."
+                intake += chinese ? " 根据你目前的年龄，NIH 建议每天从食物和补充剂中总共摄入 \(daily) 维生素D。使用补充剂前请先咨询医生。" : " For your current age group, NIH recommends \(daily) daily in total from food and supplements. Ask your clinician before adding a supplement."
             }
             return LabGuide(row: row, meaning: detail, context: related(["Calcium"]), action: intake,
-                question: "Given my bone health and current supplements, should I repeat this test or change my intake?",
+                question: chinese ? "结合我的骨骼健康状况和目前使用的补充剂，我需要复查维生素D或调整摄入量吗？" : "Given my bone health and current supplements, should I repeat this test or change my intake?",
                 urgent: nil, links: [("NIH • Vitamin D", "https://ods.od.nih.gov/factsheets/VitaminD-Consumer/")])
         case ("Urine pH", .high) where unit == "Unitless":
             return LabGuide(row: row,
-                meaning: "Your urine was more alkaline than the lab’s range. Diet, medicines and sometimes a urinary infection can raise pH. This number alone can’t identify the cause.",
+                meaning: chinese ? "这次尿液的 pH 值高于实验室参考范围，尿液偏碱。饮食、药物以及某些尿路感染都可能使 pH 值升高。仅凭这个数值无法确定原因。" : "Your urine was more alkaline than the lab’s range. Diet, medicines and sometimes a urinary infection can raise pH. This number alone can’t identify the cause.",
                 context: related(["WBC esterase (urine)", "Nitrite (urine)"]),
-                action: "Avoid trying to acidify your urine with supplements or cutting out fruits and vegetables. Review your medicines and any urinary symptoms with your clinician.",
-                question: "Would a fresh clean-catch urine sample help clarify these results?",
+                action: chinese ? "请勿为了降低尿液 pH 值而自行服用补充剂或停吃水果和蔬菜。请与医生讨论正在使用的药物和排尿方面的症状。" : "Avoid trying to acidify your urine with supplements or cutting out fruits and vegetables. Review your medicines and any urinary symptoms with your clinician.",
+                question: chinese ? "重新留取一份新鲜的清洁中段尿，是否有助于明确原因？" : "Would a fresh clean-catch urine sample help clarify these results?",
                 urgent: seekCare, links: [("MedlinePlus • Urine pH", "https://medlineplus.gov/ency/article/003583.htm"), urinary])
         case ("WBC esterase (urine)", .flagged) where ["1+", "2+", "3+", "4+", "Trace"].contains(row.value):
             return LabGuide(row: row,
-                meaning: "This urine strip detected an enzyme associated with white blood cells. The grade describes the strip reaction. Infection or sample contamination can cause a positive reading. It cannot confirm a UTI on its own.",
+                meaning: chinese ? "尿试纸检测到了与白细胞有关的酶。加号表示试纸反应的强度。感染或标本污染都可能导致阳性。仅凭这项结果不能确诊尿路感染。" : "This urine strip detected an enzyme associated with white blood cells. The grade describes the strip reaction. Infection or sample contamination can cause a positive reading. It cannot confirm a UTI on its own.",
                 context: related(["WBC (urine)", "Nitrite (urine)", "Bacteria (urine)"]),
-                action: "Tell your clinician whether you had burning or urgency when the sample was collected and whether you have symptoms now. Ask for clean-catch instructions if you repeat the test.",
-                question: "How do the white cell count and nitrite result affect whether I need a urine culture?",
+                action: chinese ? "告诉医生，采样时是否有排尿灼痛或尿急，以及现在是否仍有症状。复查时可请医护人员指导如何留取清洁中段尿。" : "Tell your clinician whether you had burning or urgency when the sample was collected and whether you have symptoms now. Ask for clean-catch instructions if you repeat the test.",
+                question: chinese ? "结合尿白细胞计数和亚硝酸盐结果，我是否需要做尿培养？" : "How do the white cell count and nitrite result affect whether I need a urine culture?",
                 urgent: seekCare, links: [("MedlinePlus • Leukocyte esterase", "https://medlineplus.gov/ency/article/003584.htm"), urinary])
         case ("Ketones (urine)", .flagged) where ["1+", "2+", "3+", "4+", "Trace"].contains(row.value):
             return LabGuide(row: row,
-                meaning: "Your body makes ketones when it uses fat for fuel. Eating very little, restricting carbohydrates, vomiting or insufficient insulin can cause urine ketones. This sample alone can’t tell which applied.",
+                meaning: chinese ? "身体利用脂肪供能时会产生酮体。进食过少、限制碳水化合物、呕吐或胰岛素不足都可能使尿中出现酮体。仅凭这次尿检无法判断具体原因。" : "Your body makes ketones when it uses fat for fuel. Eating very little, restricting carbohydrates, vomiting or insufficient insulin can cause urine ketones. This sample alone can’t tell which applied.",
                 context: related(["Glucose", "HbA1c", "Glucose (urine)"]),
-                action: "Think back to whether you skipped meals, were ill or ate very few carbohydrates that day. If you were unintentionally missing meals, plan regular meals when well. If you have diabetes and detect ketones now, follow your sick-day plan and contact your care team promptly.",
-                question: "Given my glucose results and what I ate before the test, when should I check ketones again?",
-                urgent: "Seek emergency care now for high ketones on a current test, fruity breath, trouble breathing or vomiting that prevents you from keeping fluids down.",
+                action: chinese ? "回想采样当天是否漏餐、生病或摄入很少的碳水化合物。如果经常无意中漏餐，可在身体状况良好时安排规律进餐。如果你患有糖尿病且现在测出酮体，请按生病期间的管理计划处理，并尽快联系医疗团队。" : "Think back to whether you skipped meals, were ill or ate very few carbohydrates that day. If you were unintentionally missing meals, plan regular meals when well. If you have diabetes and detect ketones now, follow your sick-day plan and contact your care team promptly.",
+                question: chinese ? "结合血糖结果和检查前的饮食情况，我什么时候需要复查酮体？" : "Given my glucose results and what I ate before the test, when should I check ketones again?",
+                urgent: chinese ? "如果现在测得的酮体水平很高，或出现呼气有水果味、呼吸困难、呕吐到喝下的液体也无法留住等情况，请立即寻求急救。" : "Seek emergency care now for high ketones on a current test, fruity breath, trouble breathing or vomiting that prevents you from keeping fluids down.",
                 links: [("MedlinePlus • Urine ketones", "https://medlineplus.gov/lab-tests/ketones-in-urine/"),
                         ("CDC • Ketoacidosis warning signs", "https://www.cdc.gov/diabetes/about/diabetic-ketoacidosis.html")])
         default: return nil
