@@ -1338,16 +1338,16 @@
       "week": 51
     },
     {
-      "content": "How many houses do you have?<div>How many cars do you have?</div><div>How many houses does he have?</div><div>How many times do you play Pingpong every week?</div><div>How many children does he have?</div><div>How many Chinese friends do you have?</div><div>How many <SPAN class=\"note-color-red\">times</SPAN> do you go to China?</div>",
+      "content": "How many houses do you have?<div>How many cars do you have?</div><div>How many houses does he have?</div><div>How many times do you play Pingpong every week?</div><div>How many children does he have?</div><div>How many Chinese friends do you have?</div><div>How many <span class=\"note-color-red\">times (do)</span> <SPAN class=\"note-color-red\">did</SPAN> you go to China last year?</div>",
       "date": "2026-12-16",
       "id": "013166f7-e0a5-4bbd-b8ec-4a308c53a497",
       "title": "How打头的疑问句",
-      "updatedAt": "2026-12-16T20:11:16.194Z",
+      "updatedAt": "2026-12-16T20:12:22.614Z",
       "week": 51
     }
   ],
   "dialogues": [],
   "sentences": [],
-  "updatedAt": "2026-12-16T20:11:16Z",
+  "updatedAt": "2026-12-16T20:12:22Z",
   "vocabulary": []
 }
