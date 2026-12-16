@@ -68,7 +68,7 @@ struct LabsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 14) {
                     Image(systemName: "chart.xyaxis.line").font(.largeTitle).foregroundStyle(Color.seaGlass)
-                    Text("Your blood work over time").font(.title2.bold())
+                    Text("Your lab results over time").font(.title2.bold())
                     Text("Start with a lab report. Compare HbA1c, cholesterol and other test results as you add new dates.")
                         .lineSpacing(3)
                     Button { adding = true } label: {
@@ -211,7 +211,9 @@ struct LabsView: View {
                 if let latest = series.points.first {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(latest.row.value).font(.title2.bold()).monospacedDigit()
-                        Text(latest.row.unit).font(.subheadline).foregroundStyle(.secondary)
+                        if !latest.row.displayUnit.isEmpty {
+                            Text(latest.row.displayUnit).font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
                     Text(latest.date, style: .date).font(.caption).foregroundStyle(.secondary)
                     LabReference(row: latest.row, compact: true)
@@ -242,10 +244,14 @@ struct LabsView: View {
 }
 
 private struct LabReportView: View {
+    private enum Action: String, Identifiable {
+        case edit, recheck
+        var id: String { rawValue }
+    }
     let id: UUID
     let navigate: (String?) -> Void
     @Environment(HealthModel.self) private var model
-    @State private var edit = false
+    @State private var action: Action?
     @State private var confirmDelete = false
     @State private var flaggedOnly = false
     @State private var issue: String?
@@ -276,9 +282,17 @@ private struct LabReportView: View {
                         NavigationLink {
                             StoredDocument(id: report.id, format: format)
                         } label: { Label("View original", systemImage: "doc.text.magnifyingglass") }
+                        if !report.isOriginalOnly {
+                            Button { action = .recheck } label: {
+                                Label("Check urinalysis", systemImage: "doc.viewfinder")
+                            }.accessibilityIdentifier("checkUrinalysis")
+                        }
+                    } else if report.fingerprint != nil {
+                        Text("To check for missed urinalysis results, select the same file again from Labs → +.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                     if report.isOriginalOnly {
-                        Button { edit = true } label: {
+                        Button { action = .edit } label: {
                             Label("Review and rescan", systemImage: "doc.viewfinder")
                                 .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
                         }
@@ -297,7 +311,7 @@ private struct LabReportView: View {
                             Button { navigate(row.seriesID) } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(row.name).font(.headline)
-                                    Text("\(row.value) \(row.unit)").monospacedDigit()
+                                    Text(row.displayValue).monospacedDigit()
                                     LabReference(row: row)
                                 }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain)
@@ -320,10 +334,12 @@ private struct LabReportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !report.isOriginalOnly {
-                    ToolbarItem(placement: .topBarTrailing) { Button("Edit") { edit = true } }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Edit") { action = .edit } }
                 }
             }
-            .sheet(isPresented: $edit) { LabReview(existing: report) { _ in flaggedOnly = false } }
+            .sheet(item: $action) { choice in
+                LabReview(existing: report, recheck: choice == .recheck) { _ in flaggedOnly = false }
+            }
         }
     }
 }
@@ -347,11 +363,11 @@ struct LabReference: View {
         let assessment = row.assessment
         let tint: Color = assessment.isFlagged ? .labFlag : .secondary
         VStack(alignment: .leading, spacing: 4) {
-            Label(assessment.title, systemImage: icon(assessment))
+            Label(row.assessmentTitle, systemImage: icon(assessment))
                 .font(.caption.bold()).foregroundStyle(tint)
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(tint.opacity(0.11), in: Capsule())
-                .accessibilityIdentifier("labStatus-\(assessment.title)")
+                .accessibilityIdentifier("labStatus-\(row.assessmentTitle)")
             if !compact || assessment.isFlagged {
                 let details = [row.flag.isEmpty ? "" : "Flag \(row.flag)", row.reference.isEmpty ? "" : "Reference \(row.reference)"]
                     .filter { !$0.isEmpty }.joined(separator: " · ")

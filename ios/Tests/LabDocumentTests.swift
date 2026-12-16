@@ -30,7 +30,54 @@ struct LabDocumentTests {
         CTLineDraw(CTLineCreateWithAttributedString(string), context)
     }
 
+    static func urinalysisPDF(_ rows: [[String]]) async throws -> LabExtraction {
+        let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var rect = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let pdf = CGContext(url as CFURL, mediaBox: &rect, nil)!
+        pdf.beginPDFPage(nil)
+        // A page with a unit-bearing header should take the selectable text path
+        // even on test machines where Vision is unavailable.
+        draw("Calibration 1 mg/dL", in: pdf, at: 36, 750)
+        draw("Urinalysis, Routine", in: pdf, at: 36, 710)
+        let columns = ["Test", "Current", "Flag", "Previous", "Date", "Reference"]
+        for (column, x) in [36, 190, 258, 338, 425, 510].enumerated() {
+            draw(columns[column], in: pdf, at: x, 675, size: 11)
+            for (index, values) in rows.enumerated() where !values[column].isEmpty {
+                draw(values[column], in: pdf, at: x, 645 - index * 32, size: 11)
+            }
+        }
+        pdf.endPDFPage()
+        pdf.closePDF()
+        let document = try await LabDocument.read(url: url)
+        precondition(document.isPDF && document.pages.count == 1 && document.warnings.isEmpty)
+        return LabExtraction(pages: document.pages)
+    }
+
+    static func testUrinalysis() async throws {
+        let current = try await urinalysisPDF([
+            ["pH 01", "9.1", "High", "6.2", "03/14/2022", "5.0-7.5"],
+            ["WBC Esterase 01", "2+", "Abnormal", "Negative", "03/14/2022", "Negative"],
+            ["Ketones 01", "4+", "Abnormal", "1+", "03/14/2022", "Negative"]
+        ])
+        precondition(current.date == nil) // The dated column belongs to the preceding result.
+        precondition(current.rows.map(\.name) == ["Urine pH", "WBC esterase (urine)", "Ketones (urine)"])
+        precondition(current.rows.map(\.value) == ["9.1", "2+", "4+"])
+        precondition(current.rows.map(\.flag) == ["High", "Abnormal", "Abnormal"])
+        precondition(current.rows.map(\.reference) == ["5.0-7.5", "Negative", "Negative"])
+        precondition(current.rows.allSatisfy { $0.unit == "Unitless" && $0.page == 1 })
+
+        let followUp = try await urinalysisPDF([
+            ["Leukocyte Esterase, UA", "Negative", "", "2+ Abnormal", "02/13/2023", "Negative"]
+        ])
+        precondition(followUp.date == nil && followUp.rows.count == 1)
+        let row = followUp.rows[0]
+        precondition(row.name == "WBC esterase (urine)" && row.value == "Negative")
+        precondition(row.flag.isEmpty && row.reference == "Negative" && row.unit == "Unitless")
+    }
+
     static func main() async throws {
+        try await testUrinalysis()
         let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
         defer { try? FileManager.default.removeItem(at: url) }
         var rect = CGRect(x: 0, y: 0, width: 612, height: 792)

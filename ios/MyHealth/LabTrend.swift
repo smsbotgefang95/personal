@@ -60,7 +60,7 @@ struct LabTrend: View {
                     if results.count > 1 && !point.lab.isEmpty {
                         Text(point.lab).font(.caption).foregroundStyle(.secondary)
                     }
-                    Text(resultText(point))
+                    resultLabel(point.row)
                         .font(.title.bold()).monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                     LabReference(row: point.row)
@@ -74,7 +74,9 @@ struct LabTrend: View {
                 }
             }
             if samples.isEmpty {
-                Text("No exact numbers to chart. See the reported values below.")
+                Text(latest.row.isUrineGradeTest
+                     ? "Urinalysis grades appear as reported. Compare them by date in the history below."
+                     : "No exact numbers to chart. See the reported values below.")
                     .font(.caption).foregroundStyle(.secondary)
             } else if samples.count < series.points.count {
                 Text("Only exact numbers appear on the chart. The history includes every result.")
@@ -111,7 +113,7 @@ struct LabTrend: View {
                     .symbol(sample.isFlagged ? BasicChartSymbolShape.diamond : .circle)
                     .symbolSize(sample.day == selected ? 110 : (sample.isFlagged ? 72 : 44))
                     .accessibilityLabel("\(sample.day.formatted(date: .abbreviated, time: .omitted)), \(sample.status)")
-                    .accessibilityValue(resultText(sample.point))
+                    .accessibilityValue(sample.point.row.displayValue)
             }
         }
         .chartXScale(domain: dates)
@@ -146,9 +148,11 @@ struct LabTrend: View {
         return (low - margin)...(high + margin)
     }
 
-    private func resultText(_ point: LabPoint) -> String {
-        let row = point.row
-        return row.unit.isEmpty ? row.value : "\(row.value) \(row.unit)"
+    private func resultLabel(_ row: LabRow) -> some View {
+        let value = row.displayValue
+        // VoiceOver may skip the plus sign at lower punctuation settings.
+        return Text(verbatim: value)
+            .accessibilityLabel(row.isUrineGradeTest ? value.replacingOccurrences(of: "+", with: " plus") : value)
     }
 
     private func historyRow(_ point: LabPoint) -> some View {
@@ -156,7 +160,7 @@ struct LabTrend: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(point.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.subheadline.weight(.medium))
-                Text(resultText(point)).font(.headline).monospacedDigit()
+                resultLabel(point.row).font(.headline).monospacedDigit()
                 LabReference(row: point.row)
                 if !point.lab.isEmpty {
                     Text(point.lab).font(.caption).foregroundStyle(.secondary)
@@ -181,7 +185,7 @@ struct LabTrend: View {
         var id: UUID { point.id }
 
         init?(_ point: LabPoint) {
-            guard let value = point.exactValue, value.isFinite else { return nil }
+            guard !point.row.isUrineGradeTest, let value = point.exactValue, value.isFinite else { return nil }
             self.point = point
             self.day = Calendar.current.startOfDay(for: point.date)
             self.value = value

@@ -7,6 +7,12 @@ enum LabParser {
         name.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
+    private enum UrineTest: String {
+        case acidity = "Urine pH"
+        case esterase = "WBC esterase (urine)"
+        case ketones = "Ketones (urine)"
+    }
+
     private static let aliases: [String: String] = {
         var names: [String: String] = [:]
         func add(_ canonical: String, _ alternatives: String...) {
@@ -66,6 +72,11 @@ enum LabParser {
         add("Ferritin")
         add("Iron", "Iron, total")
 
+        add(UrineTest.acidity.rawValue, "pH", "pH, urine", "pH, UA", "UA pH")
+        add(UrineTest.esterase.rawValue, "WBC Esterase", "WBC Esterase, UA", "Urine WBC Esterase",
+            "Leukocyte esterase", "Urine leukocyte esterase", "Leukocyte esterase, urine",
+            "Leukocyte esterase, UA", "UA leukocyte esterase")
+        add(UrineTest.ketones.rawValue, "Ketones", "Urine ketones", "Ketones, UA", "UA ketones")
         add("WBC", "White blood cell count", "WBC count", "White blood cells")
         add("RBC", "Red blood cell count", "RBC count", "Red blood cells")
         add("Hemoglobin", "Hgb", "Hb")
@@ -168,8 +179,9 @@ enum LabParser {
     private static let prefixFlag = regex("^" + markedFlag + #"(?=\s|[<>≤≥0-9.])"#)
     private static let flagField = regex("^" + markedFlag + #"(?=\s|$|[%<>≤≥])"#)
     private static let fieldEnd = #"(?=\s|$|[\(\[↑↓▲▼*]|(?-i:HH?|LL?)\b)"#
-    private static let previousField = regex("^" + result
-        + #"\s+(?:[0-9]{1,2}/[0-9]{1,2}/(?:[0-9]{2}){1,2}|[0-9]{4}-[0-9]{2}-[0-9]{2})(?=\s|$)"#)
+    private static let priorDate = #"(?:[0-9]{1,2}/[0-9]{1,2}/(?:[0-9]{2}){1,2}|[0-9]{4}-[0-9]{2}-[0-9]{2})(?=\s|$)"#
+    private static let previousField = regex("^" + result + #"\s+"# + priorDate)
+    private static let previousHeading = regex(#"\bprevious\b"#)
     private static let marker = regex(#"^\(calc(?:ulated)?\)(?=\s|$)"#)
     private static let refHeading = regex(#"^(?:ref(?:erence|\.)?(?: (?:range|interval))?|normal range|range)\s+"#)
     private static let numericRef = "(?:" + number + #"\s*(?:[-–—−]|to)\s*"# + number
@@ -201,8 +213,13 @@ enum LabParser {
             let lines = page.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map {
                 $0.utf8.count <= 512 ? $0.trimmingCharacters(in: .whitespaces) : ""
             }
+            var previousColumn = false
             for position in lines.indices where !lines[position].isEmpty {
-                if let row = parse(lines[position], page: index + 1)
+                let line = lines[position]
+                if previousHeading.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil {
+                    previousColumn = true
+                }
+                if let row = parse(line, page: index + 1, previousColumn: previousColumn)
                     ?? portalCard(lines[position...], page: index + 1) {
                     output.append(row)
                 }
@@ -227,7 +244,8 @@ enum LabParser {
         let header = normalized(first)
         let match = portalHeading.firstMatch(in: header, range: NSRange(header.startIndex..., in: header))
         let boundary = match.flatMap { Range($0.range, in: header)?.lowerBound } ?? header.endIndex
-        guard let name = recognizedName(String(header[..<boundary]).trimmingCharacters(in: .whitespaces)) else {
+        guard let name = recognizedName(String(header[..<boundary]).trimmingCharacters(in: .whitespaces)),
+              UrineTest(rawValue: name) == nil else {
             return nil
         }
         var text = String(header[boundary...])
@@ -271,8 +289,9 @@ enum LabParser {
                       flag: flag ?? "", page: page, evidence: evidence)
     }
 
-    private static func parse(_ source: String, page: Int) -> LabRow? {
-        let tokens = source.split { $0.isWhitespace || $0 == "|" || $0 == ":" }
+    private static func parse(_ source: String, page: Int, previousColumn: Bool) -> LabRow? {
+        let triangle = source.first.map { "▲△▴▵▼▽".contains($0) } ?? false
+        let tokens = source.dropFirst(triangle ? 1 : 0).split { $0.isWhitespace || $0 == "|" || $0 == ":" }
         guard tokens.count >= 2, tokens.first?.first?.isLetter == true || tokens.first == "25-Hydroxy" else { return nil }
         // Recognize the longest exact label, including tests containing digits.
         for count in (1...min(10, tokens.count - 1)).reversed() {
@@ -281,14 +300,66 @@ enum LabParser {
             let label = tokens.prefix(count).joined(separator: " ")
             // Vision can read a tiny raised site code as °1 or °s. Restrict
             // this repair to known test names with a complete printed result.
+            let singleRaisedDigit = label.hasSuffix("¹") && !label.hasSuffix("⁰¹")
             let raisedSite = label.hasSuffix("°1") || label.hasSuffix("°s")
-            let test = raisedSite ? String(label.dropLast(2)).trimmingCharacters(in: .whitespaces) : label
+            let test = raisedSite || singleRaisedDigit
+                ? String(label.dropLast(singleRaisedDigit ? 1 : 2)).trimmingCharacters(in: .whitespaces) : label
             guard let name = recognizedName(test) else { continue }
             var fields = Fields(text: tokens.dropFirst(count).joined(separator: " "))
+            if let urine = UrineTest(rawValue: name) {
+                return urineRow(fields, test: urine, source: source, page: page, previousColumn: previousColumn)
+            }
+            guard !triangle, !singleRaisedDigit else { continue }
             let row = readFields(&fields, name: name, source: source, page: page)
             return raisedSite && row?.unit == "Unitless" ? nil : row
         }
         return nil
+    }
+
+    private static let urinePHValue = regex(#"^(?:0|[1-9][0-9]?)(?:\.[0-9]+)?"# + fieldEnd)
+    private static let stripValue = regex(#"^(?:[1-4]\s*\+|negative|trace)"# + fieldEnd)
+    private static let negativeReference = regex(#"^negative(?=\s|$)"#)
+    private static let previousDate = regex("^" + priorDate)
+    private static let printedUnitless = regex(#"^unitless(?=\s|$)"#)
+    private static let ketoneUnit = regex(#"^(?:mg/dL|mmol/L)(?=\s|$)"#)
+    private static let esteraseUnit = regex(#"^(?:Leu|Leukocytes)/[uμµ]L(?=\s|$)"#)
+
+    /// Labcorp prints current result and flag first, then optionally a previous
+    /// result and date. A cropped report can stop anywhere between columns.
+    private static func urineRow(_ input: Fields, test: UrineTest, source: String,
+                                 page: Int, previousColumn: Bool) -> LabRow? {
+        var fields = input
+        _ = fields.take(resultHeading)
+        let valuePattern = test == .acidity ? urinePHValue : stripValue
+        guard let printedValue = fields.take(valuePattern) else { return nil }
+        let value = printedValue.replacingOccurrences(of: " ", with: "")
+        let currentFlag = fields.take(flagField) ?? ""
+
+        func finish(_ remainder: Fields, prior: Bool) -> LabRow? {
+            var tail = remainder
+            var explicitUnit = tail.take(printedUnitless)
+            if explicitUnit == nil && test == .ketones { explicitUnit = tail.take(ketoneUnit) }
+            if explicitUnit == nil && test == .esterase { explicitUnit = tail.take(esteraseUnit) }
+            let heading = tail.take(refHeading) ?? tail.take(otherRangeHeading)
+            var reference = tail.take(test == .acidity ? refField : negativeReference)
+            if heading != nil && reference == nil { return nil }
+            _ = tail.take(terminalSite)
+            guard tail.text.isEmpty else { return nil }
+            // With a Previous column, a lone undated Negative could be the
+            // prior result. Keep it in the evidence without inventing a range.
+            if previousColumn && !prior && heading == nil && test != .acidity { reference = nil }
+            return LabRow(name: test.rawValue, value: value, unit: explicitUnit ?? "Unitless",
+                          reference: reference ?? "", flag: currentFlag, page: page, evidence: source)
+        }
+
+        if let row = finish(fields, prior: false) { return row }
+        guard fields.take(valuePattern) != nil else { return nil }
+        let priorFlag = fields.take(flagField)
+        let date = fields.take(previousDate)
+        guard let row = finish(fields, prior: true),
+              previousColumn || !currentFlag.isEmpty || priorFlag != nil || date != nil || !row.reference.isEmpty
+        else { return nil }
+        return row
     }
 
     private static func readFields(_ fields: inout Fields, name: String, source: String, page: Int) -> LabRow? {

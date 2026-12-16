@@ -5,6 +5,8 @@ struct LabParserTests {
     static func main() {
         testLabcorp()
         testLabcorpSiteColumn()
+        testUrineResults()
+        testUrineColumnBoundaries()
         testPortalCards()
         testQuest()
         testPrintedFlagsAndReferences()
@@ -95,6 +97,84 @@ struct LabParserTests {
         Glucose 03 96 07/10/2025 mg/dL 70-99 01
         """
         precondition(LabParser.rows(in: [incomplete]).isEmpty)
+    }
+
+    static func testUrineResults() {
+        // Synthetic rows cover full Labcorp tables, a cropped previous-result
+        // column, and screenshots without either a date or reference column.
+        let samples = [
+            ("pH 03 9.3 High 6.4 02/03/2023 4.5-8.0", "Urine pH", "9.3", "High", "4.5-8.0"),
+            ("▲ PH01\t8.9\tHigh\t5.4", "Urine pH", "8.9", "High", ""),
+            ("pH, UA 6.0 4.5 – 8.0 01", "Urine pH", "6.0", "", "4.5 – 8.0"),
+            ("Urine pH 5.7", "Urine pH", "5.7", "", ""),
+            ("WBC Esterase⁰¹ 4+ Abnormal Negative 02/03/2023 Negative",
+             "WBC esterase (urine)", "4+", "Abnormal", "Negative"),
+            ("WBC Esterase¹ Negative", "WBC esterase (urine)", "Negative", "", ""),
+            ("△WBC Esterase °1\t3+\tAbnormal\tTrace", "WBC esterase (urine)", "3+", "Abnormal", ""),
+            ("Leukocyte esterase, UA Trace", "WBC esterase (urine)", "Trace", "", ""),
+            ("Urine WBC Esterase 2+ Abnormal Negative 01", "WBC esterase (urine)", "2+", "Abnormal", "Negative"),
+            ("Ketones 01 3+ Abnormal 2+ Negative", "Ketones (urine)", "3+", "Abnormal", "Negative"),
+            ("Ketones01 1 + Abnormal", "Ketones (urine)", "1+", "Abnormal", ""),
+            ("Ketones, UA Negative 01", "Ketones (urine)", "Negative", "", ""),
+            ("Urine Ketones Trace Reference Range: Negative", "Ketones (urine)", "Trace", "", "Negative"),
+            ("Ketones 4+", "Ketones (urine)", "4+", "", "")
+        ]
+        for (source, name, value, flag, reference) in samples {
+            let rows = LabParser.rows(in: ["", source])
+            precondition(rows.count == 1, "Expected one urine result for \(source)")
+            let row = rows[0]
+            precondition(row.name == name && row.value == value && row.flag == flag && row.reference == reference,
+                         "Unexpected fields in \(source)")
+            precondition(row.unit == "Unitless" && row.page == 2 && row.evidence == source)
+            precondition(LabParser.canonicalName(row.name) == name)
+        }
+        precondition(LabParser.canonicalName("pH, Urine") == "Urine pH")
+        precondition(LabParser.canonicalName("Leukocyte Esterase") == "WBC esterase (urine)")
+        precondition(LabParser.canonicalName("Ketones, UA") == "Ketones (urine)")
+        precondition(LabParser.canonicalName("WBC") == "WBC")
+        precondition(LabParser.canonicalName("Blood ketones") == "Blood ketones")
+        precondition(LabParser.numericValue("2+") == nil)
+    }
+
+    static func testUrineColumnBoundaries() {
+        for heading in ["Test Current Result and Flag Previous Result and Date Units Reference Interval",
+                        "Current Result and Flag Previous", "Previous"] {
+            let report = """
+            \(heading)
+            pH 01 6.9 8.6 High 11/16/2022 4.5-8.0
+            WBC Esterase, UA 02 Negative 3+ Abnormal 11/16/2022 Negative
+            Ketones01 Trace 1+ Abnormal
+            Ketones 01 4+ Abnormal Negative
+            WBC Esterase 01 1+ Abnormal Trace 11/16/2022 Negative
+            WBC 02 5.6 x10E3/uL 3.5-11.0
+            """
+            let rows = LabParser.rows(in: [report])
+            precondition(rows.map(\.value) == ["6.9", "Negative", "Trace", "4+", "1+", "5.6"])
+            precondition(rows.map(\.flag) == ["", "", "", "Abnormal", "Abnormal", ""])
+            precondition(rows.map(\.reference) == ["4.5-8.0", "Negative", "", "", "Negative", "3.5-11.0"])
+            precondition(rows.last?.name == "WBC" && rows.last?.unit == "x10E3/uL")
+        }
+        let invalid = """
+        pH 01
+        pH 01 4.5-8.0
+        pH 01 6.2 11/16/2022 4.5-8.0
+        pH 8.4 High Low
+        pH 7.4 mg/dL
+        Ketones 01 3
+        Ketones 01 5+ Abnormal
+        Ketones 01 2++ Abnormal
+        Ketones 01 Reference: Negative
+        Ketones 01 Negative 11/16/2022 Negative
+        Ketones, blood 2+ Abnormal
+        WBC Esterase 01 4.4 x10E3/uL
+        WBC Esterase 2+ x10E3/uL
+        WBC Esterase 01
+        2+ Abnormal
+        WBC 01 3+ Abnormal Negative
+        WBC 01 0-4 /hpf
+        """
+        let rejected = LabParser.rows(in: [invalid])
+        precondition(rejected.isEmpty, "Unexpected urine rows: \(rejected.map(\.evidence))")
     }
 
     static func testPortalCards() {

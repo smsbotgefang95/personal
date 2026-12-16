@@ -68,6 +68,11 @@ struct LabDocument: Sendable {
         try readPhoto(imageData, retry: false)
     }
 
+    static func readOriginal(_ data: Data, format: LabAttachment) async throws -> LabDocument {
+        try Task.checkCancellation()
+        return try format == .pdf ? readPDF(data) : readPhoto(data, retry: false)
+    }
+
     /// A selectable layer can contain a plausible unit but omit the visible table.
     /// Retry from the exact same bytes, without reopening Files or mixing old and
     /// new text (which could combine results from different columns or pages).
@@ -160,7 +165,9 @@ struct LabDocument: Sendable {
                 let native = embeddedText(page)
                 // A scanned sheet may have a selectable header or page number only.
                 let units = #"\d[ \t]*(?:(?:H|L|High|Low)[ \t]+)?(?:%|[A-Za-zµμ]+/|fL\b|pg\b|sec\b)"#
-                if native.range(of: units, options: .regularExpression) != nil, !native.contains("\u{FFFD}") {
+                let urine = #"(?i)\b(?:ph|ketones?|(?:wbc|leukocyte)\s*esterase)[^\r\n]{0,14}\s+(?:negative|trace|[1-4]\s*\+|[0-9]+\.[0-9]+)"#
+                if (native.range(of: units, options: .regularExpression) != nil ||
+                    native.range(of: urine, options: .regularExpression) != nil), !native.contains("\u{FFFD}") {
                     return PageText(text: native)
                 }
                 if let image = rasterize(page) {

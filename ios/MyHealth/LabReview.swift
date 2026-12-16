@@ -27,12 +27,16 @@ struct LabReview: View {
     @State private var choosingDate = false
     @State private var proposedDate = Date()
     @State private var confirmOriginal = false
+    @State private var checkStored: Bool
+    @State private var urineReview: UrineReview?
+    @State private var selected = Set<UUID>()
 
     private var noResults: Bool {
         report.rows.isEmpty && (document != nil || existing?.isOriginalOnly == true)
     }
 
-    init(existing: LabReport?, onSaved: @escaping (UUID) -> Void) {
+    init(existing: LabReport?, recheck: Bool = false, onSaved: @escaping (UUID) -> Void) {
+        _checkStored = State(initialValue: recheck)
         _existing = State(initialValue: existing)
         self.onSaved = onSaved
         _report = State(initialValue: existing ?? LabReport())
@@ -48,20 +52,23 @@ struct LabReview: View {
                         Text(progress).multilineTextAlignment(.center).font(.headline)
                         Text("Processing on this iPhone").font(.subheadline).foregroundStyle(.secondary)
                     }.padding()
-                } else if reviewing { review }
+                } else if let urineReview { recoveredResults(urineReview) }
+                else if reviewing { review }
                 else { sources }
             }
-            .navigationTitle(existing != nil ? "Edit report" : (reviewing ? "Check results" : "Add report"))
+            .navigationTitle(urineReview != nil || checkStored ? "Check urinalysis" :
+                            (existing != nil ? "Edit report" : (reviewing ? "Check results" : "Add report")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        if task != nil { task?.cancel(); if !reviewing { dismiss() } }
+                        if urineReview != nil { dismiss() }
+                        else if task != nil { task?.cancel(); if !reviewing { dismiss() } }
                         else if reviewing { discard = true }
                         else { dismiss() }
                     }
                 }
-                if reviewing && task == nil {
+                if reviewing && task == nil && urineReview == nil && !checkStored {
                     ToolbarItem(placement: .confirmationAction) {
                         if noResults && existing == nil {
                             Button("Save file") { confirmOriginal = true }
@@ -119,6 +126,14 @@ struct LabReview: View {
         }
         .overlay { if phase != .active { Rectangle().fill(.tide).ignoresSafeArea() } }
         .interactiveDismissDisabled(reviewing || task != nil)
+        .onAppear {
+            guard checkStored, let original = existing, let format = original.attachment else { return }
+            checkStored = false
+            start {
+                let bytes = try model.reportFile(original.id)
+                return try await LabDocument.readOriginal(bytes, format: format)
+            }
+        }
         .onDisappear { task?.cancel() }
     }
 
@@ -195,8 +210,12 @@ struct LabReview: View {
                 try Task.checkCancellation()
                 let hash = SHA256.hash(data: input.data).map { String(format: "%02x", $0) }.joined()
                 let pending = model.labReports.first { $0.fingerprint == hash }
+                if let existing, existing.fingerprint != hash {
+                    throw LabIssue("This original doesn’t match the saved report. No changes were made.")
+                }
                 if let pending, !pending.isOriginalOnly {
-                    throw LabIssue("Already imported. Open the saved report under Reports to review or edit it.")
+                    try await checkUrinalysis(in: input, saved: pending)
+                    return
                 }
                 let update: @Sendable (String) async -> Void = { stage in
                     await MainActor.run { progress = stage }
@@ -241,6 +260,83 @@ struct LabReview: View {
         }
     }
 
+    @MainActor private func checkUrinalysis(in input: LabDocument, saved: LabReport) async throws {
+        progress = "Checking current urinalysis results…"
+        var output = LabExtraction(pages: input.pages)
+        var messages = input.warnings
+        if input.hasNativeText && !output.rows.contains(where: \.isUrineTest) {
+            let scan = try await LabDocument.rescan(data: input.data, isPDF: input.isPDF)
+            output = LabExtraction(pages: scan.pages)
+            output.date = LabParser.collectionDate(in: input.pages + scan.pages)
+            messages = scan.warnings
+        }
+        try Task.checkCancellation()
+        let review = try UrineReview(saved: saved, scan: output, reports: model.labReports)
+        document = input
+        notes = messages
+        checking = false
+        selected = Set(review.suggestions.map(\.id))
+        urineReview = review
+        reviewing = true
+    }
+
+    private func recoveredResults(_ review: UrineReview) -> some View {
+        Form {
+            Section {
+                if let date = review.saved.date {
+                    LabeledContent("Collected") { Text(date, style: .date) }
+                }
+                if let document {
+                    NavigationLink {
+                        LabDocumentPreview(data: document.data, isPDF: document.isPDF, page: 1)
+                            .navigationTitle("Original").navigationBarTitleDisplayMode(.inline)
+                    } label: { Label("Compare with original", systemImage: "doc.text.magnifyingglass") }
+                }
+                ForEach(notes.indices, id: \.self) { index in
+                    Text(notes[index]).font(.footnote).foregroundStyle(.secondary)
+                }
+                if !review.conflicts.isEmpty {
+                    Text("Check these tests manually in Edit. The results differ or appear more than once.")
+                    Text(review.conflicts.joined(separator: ", ")).font(.subheadline.bold())
+                }
+            } footer: {
+                Text("Checks urine pH, WBC esterase and ketones. Existing results stay in this report.")
+            }
+            if review.suggestions.isEmpty {
+                Section {
+                    Text("No new results or flags found. Compare the original and use Edit to add anything missing.")
+                    Button("Done") { dismiss() }
+                }
+            } else {
+                Section("Suggested changes") {
+                    ForEach(review.suggestions) { row in
+                        Toggle(isOn: Binding(get: { selected.contains(row.id) }, set: { include in
+                            if include { selected.insert(row.id) } else { selected.remove(row.id) }
+                            checking = false
+                        })) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(row.name).font(.headline)
+                                Text(row.displayValue).monospacedDigit()
+                                LabReference(row: row)
+                                if review.saved.rows.contains(where: { $0.id == row.id }) {
+                                    Text("Adds a missing flag").font(.caption.bold())
+                                }
+                                Text("Page \(row.page) · \(row.evidence)").font(.caption).foregroundStyle(.secondary)
+                            }.padding(.vertical, 6)
+                        }
+                    }
+                }
+                Section {
+                    Toggle("I checked the selected results and flags against the original.", isOn: $checking)
+                        .disabled(selected.isEmpty)
+                    Button("Save changes") {
+                        persist(review.applying(selected), original: nil)
+                    }.disabled(selected.isEmpty || !checking)
+                }
+            }
+        }
+    }
+
     private var included: [LabRow] {
         report.rows.filter { !excluded.contains($0.id) }
     }
@@ -264,7 +360,7 @@ struct LabReview: View {
                                set: { report.date = $0; checking = false }), in: ...Date(), displayedComponents: .date)
                 } else if !noResults {
                     Button("Set collection date") { choosingDate = true }
-                    Text("No unique collection date found. Select the date blood was collected.")
+                    Text("No unique collection date found. Choose the sample collection date.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 if !noResults || existing == nil {
@@ -365,7 +461,7 @@ struct LabReview: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(row.name).font(.headline)
-                        Text("\(row.value) \(row.unit)").monospacedDigit()
+                        Text(row.displayValue).monospacedDigit()
                         LabReference(row: row)
                         if !row.evidence.isEmpty {
                             Text("Page \(row.page) · \(row.evidence)").font(.caption).foregroundStyle(.secondary)
@@ -414,12 +510,23 @@ private struct LabRowEditor: View {
                     Menu("Common tests") {
                         ForEach(["HbA1c", "Total cholesterol", "HDL cholesterol", "LDL cholesterol",
                                  "LDL cholesterol (calculated)", "LDL cholesterol (direct)", "Triglycerides",
-                                 "Glucose", "Creatinine", "eGFR", "TSH", "Hemoglobin"], id: \.self) { name in
-                            Button(name) { row.name = name }
+                                 "Glucose", "Creatinine", "eGFR", "TSH", "Hemoglobin",
+                                 "Urine pH", "WBC esterase (urine)", "Ketones (urine)"], id: \.self) { name in
+                            Button(name) {
+                                row.name = name
+                                if row.isUrineTest && row.unit.isEmpty { row.unit = "Unitless" }
+                            }
                         }
                     }
-                    TextField("Result, including any < or > sign", text: $row.value)
-                        .keyboardType(.numbersAndPunctuation).accessibilityIdentifier("labResult")
+                    TextField(row.isUrineGradeTest ? "Result, including any + sign" : "Result, including any < or > sign", text: $row.value)
+                        .keyboardType(row.isUrineGradeTest ? .default : .numbersAndPunctuation).accessibilityIdentifier("labResult")
+                    if row.isUrineGradeTest {
+                        Menu("Reported grade") {
+                            ForEach(LabRow.urineGrades, id: \.self) { grade in
+                                Button(grade) { row.value = grade }
+                            }
+                        }
+                    }
                     TextField("Unit", text: $row.unit).accessibilityIdentifier("labUnit")
                     Menu("Common units") {
                         ForEach(["%", "mg/dL", "mmol/L", "mmol/mol", "g/dL", "ng/mL",
@@ -428,11 +535,23 @@ private struct LabRowEditor: View {
                         }
                     }
                 } footer: {
-                    Text("Use a decimal point and the exact unit from the report. Include the test method in the name when it matters.")
+                    if row.isUrineTest {
+                        Text("Copy the current result exactly. If the report lists no unit, leave it blank or choose Unitless.")
+                    } else {
+                        Text("Use a decimal point and the exact unit from the report. Include the test method in the name when it matters.")
+                    }
                 }
                 Section {
                     TextField("Reference interval (optional)", text: $row.reference)
                     TextField("Flag (optional)", text: $row.flag)
+                    if row.isUrineTest {
+                        Menu("Printed flag") {
+                            ForEach(["High", "Low", "Abnormal"], id: \.self) { flag in
+                                Button(flag) { row.flag = flag }
+                            }
+                            Button("No flag") { row.flag = "" }
+                        }
+                    }
                     if row.validationMessage == nil {
                         LabReference(row: row)
                     }

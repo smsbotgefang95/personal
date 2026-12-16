@@ -40,6 +40,15 @@ enum LabAssessment: Equatable, Sendable {
 
     static func evaluate(_ row: LabRow) -> Self {
         let indication = printed(row.flag)
+        if row.isUrineGradeTest {
+            // A grade is categorical. Preserve the lab's call including an
+            // explicit Abnormal, never interpret a plus sign as a number.
+            if let indication { return indication }
+            if row.reference.caseInsensitiveCompare("Negative") == .orderedSame {
+                if row.value.caseInsensitiveCompare("Negative") == .orderedSame { return .inRange }
+                if ["1+", "2+", "3+", "4+"].contains(row.value) { return .flagged }
+            }
+        }
         guard let value = Interval.result(row.value),
               let reference = Interval.reference(row.reference, unit: row.unit) else {
             return indication ?? .unassessed
@@ -138,6 +147,14 @@ enum LabAssessment: Equatable, Sendable {
 
 extension LabRow {
     var assessment: LabAssessment { LabAssessment.evaluate(self) }
+
+    var assessmentTitle: String {
+        if assessment == .flagged && ["A", "AB", "ABNORMAL"].contains(flag
+            .trimmingCharacters(in: CharacterSet(charactersIn: "()[] \t")).uppercased()) {
+            return "Abnormal"
+        }
+        return assessment.title
+    }
 }
 
 extension LabSeries {

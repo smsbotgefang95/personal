@@ -13,6 +13,7 @@ struct LabAssessmentTests {
     }
 
     static func main() throws {
+        try testUrineReview()
         // Closed intervals include both endpoints, including signed and fractional limits.
         check("2", "2-8", .inRange)
         check("8", "2 – 8", .inRange)
@@ -99,5 +100,54 @@ struct LabAssessmentTests {
         precondition(LabSeries.grouped([early, newer]).first?.latestAssessment == .high)
         precondition(LabSeries.grouped([early]).first?.latestAssessment == .high)
         print("Lab assessment tests passed")
+    }
+
+    static func testUrineReview() throws {
+        let day = DateComponents(year: 2024, month: 1, day: 19)
+        let blood = LabRow(name: "WBC", value: "6.8", unit: "K/uL")
+        let ph = LabRow(name: "Urine pH", value: "9.0", unit: "Unitless")
+        let saved = LabReport(lab: "Sample", collectionDay: day, rows: [blood, ph],
+                              attachment: .pdf, fingerprint: "same source")
+        let scan = LabExtraction(pages: ["""
+        Collected: 01/19/2024
+        Urinalysis
+        Test Current Result and Flag Previous Result and Date
+        pH 01 9.0 High 6.3 05/07/2022 5.0-7.5
+        WBC Esterase 01 2+ Abnormal Negative 05/07/2022 Negative
+        Ketones 01 4+ Abnormal Trace 05/07/2022 Negative
+        WBC 9.3 K/uL
+        """])
+        let change = try UrineReview(saved: saved, scan: scan, reports: [saved])
+        precondition(change.suggestions.count == 3 && change.conflicts.isEmpty)
+        precondition(change.applying([]) == saved)
+        precondition(change.applying([ph.id]).rows[1].flag == "High")
+        let complete = try change.applying(Set(change.suggestions.map(\.id))).checked(against: [saved])
+        precondition(complete.id == saved.id && complete.fingerprint == saved.fingerprint)
+        precondition(complete.rows.first == blood && complete.rows[1].id == ph.id && complete.flaggedCount == 3)
+        precondition(complete.rows.dropFirst().map(\.assessmentTitle) == ["High", "Abnormal", "Abnormal"])
+        let series = LabSeries.grouped([complete])
+        precondition(series.count == 4 && series.filter { $0.latestAssessment.isFlagged }.count == 3)
+        for item in series where item.points.first!.row.isUrineGradeTest {
+            precondition(item.points.first!.exactValue == nil)
+            precondition(["2+", "4+"].contains(item.points.first!.row.displayValue))
+        }
+        let repeated = try UrineReview(saved: complete, scan: scan, reports: [complete])
+        precondition(repeated.suggestions.isEmpty && repeated.conflicts.isEmpty)
+        var conflict = scan
+        conflict.rows[0].value = "6.1"
+        let guarded = try UrineReview(saved: saved, scan: conflict, reports: [saved])
+        precondition(guarded.conflicts == ["Urine pH"] && !guarded.suggestions.contains(where: { $0.id == ph.id }))
+        conflict.date = Date(timeIntervalSince1970: 0)
+        do {
+            _ = try UrineReview(saved: saved, scan: conflict, reports: [saved])
+            preconditionFailure("Incorrect collection date accepted")
+        } catch is LabIssue {}
+        let manual = LabRow(name: "Ketones", value: "2 +", flag: "Abnormal")
+        precondition(manual.validationMessage == nil && manual.cleaned().unit == "Unitless" && manual.cleaned().value == "2+")
+        precondition(LabRow(name: "HbA1c", value: "2+", unit: "%").validationMessage != nil)
+        precondition(LabRow(name: "Ketones", value: "2").validationMessage != nil)
+        precondition(LabRow(name: "Ketones", value: "Negative", reference: "Negative").assessment == .inRange)
+        precondition(LabRow(name: "WBC esterase (urine)", value: "Trace").assessment == .unassessed)
+        precondition(LabLine.candidates(["WBC Esterase 01 2+ Abnormal 7 K/uL\nKetones01 4+ Abnormal\nPH01 9.0 High"]).isEmpty)
     }
 }

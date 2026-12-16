@@ -10,6 +10,23 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
     var page = 0
     var evidence = ""
 
+    var isUrineGradeTest: Bool {
+        ["WBC esterase (urine)", "Ketones (urine)"].contains(LabParser.canonicalName(name))
+    }
+
+    var isUrineTest: Bool { isUrineGradeTest || LabParser.canonicalName(name) == "Urine pH" }
+
+    static let urineGrades = ["Negative", "Trace", "1+", "2+", "3+", "4+"]
+
+    var displayUnit: String { LabParser.unitKey(unit) == "Unitless" ? "" : unit }
+    var displayValue: String { displayUnit.isEmpty ? value : "\(value) \(displayUnit)" }
+
+    private var grade: String? {
+        let input = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"(?<=^[1-4])\s+(?=\+$)"#, with: "", options: .regularExpression)
+        return Self.urineGrades.first { $0.caseInsensitiveCompare(input) == .orderedSame }
+    }
+
     var seriesID: String {
         let key = LabParser.canonicalName(name).lowercased()
         return "\(key.utf8.count):\(key):\(LabParser.unitKey(unit))"
@@ -17,8 +34,12 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
 
     var validationMessage: String? {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Add a test name." }
-        if LabParser.numericValue(value)?.isFinite != true { return "Check the number. Keep any < or > sign." }
-        if unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if isUrineGradeTest && grade == nil && (displayUnit.isEmpty || LabParser.numericValue(value)?.isFinite != true) {
+            return "Enter the reported result, such as Negative, Trace or 2+. Keep the plus sign."
+        } else if !isUrineGradeTest && LabParser.numericValue(value)?.isFinite != true {
+            return "Check the number. Keep any < or > sign."
+        }
+        if !isUrineTest && unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return "Enter the printed unit or choose Unitless."
         }
         return nil
@@ -30,6 +51,8 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
             row[keyPath: field] = self[keyPath: field].trimmingCharacters(in: .whitespacesAndNewlines)
         }
         row.name = LabParser.canonicalName(row.name)
+        if row.isUrineTest && row.unit.isEmpty { row.unit = "Unitless" }
+        if row.isUrineGradeTest, let grade = row.grade { row.value = grade }
         return row
     }
 }
@@ -59,7 +82,10 @@ struct LabReport: Identifiable, Codable, Equatable, Sendable {
         }
     }
 
-    var title: String { lab.isEmpty ? "Blood test" : lab }
+    var title: String {
+        if !lab.isEmpty { return lab }
+        return rows.contains(where: \.isUrineTest) ? "Lab report" : "Blood test"
+    }
 
     func checked(against reports: [LabReport], now: Date = .now) throws -> LabReport {
         if isOriginalOnly {
@@ -111,6 +137,7 @@ struct LabPoint: Identifiable {
     var id: UUID { row.id }
 
     var exactValue: Double? {
+        guard !row.isUrineGradeTest || !row.displayUnit.isEmpty else { return nil }
         guard row.value.rangeOfCharacter(from: CharacterSet(charactersIn: "<>≤≥≈~")) == nil else { return nil }
         return LabParser.numericValue(row.value)
     }
