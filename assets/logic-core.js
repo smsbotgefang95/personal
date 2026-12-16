@@ -132,5 +132,23 @@
     }
     return {total, correct, seen, solved, rate: total ? Math.round(correct / total * 100) + '%' : '—'};
   }
-  window.logicCore = {lessons, bank, questions, normal, dateKey, empty, shuffle, wrong, daily, practice, drillSets, drillPool, makeRun, record, streak, stats};
+  // Replays count toward accuracy, but coverage and open errors count each
+  // question just once. Use the same pools as the drills, across all modes.
+  function ruleProgress(state, catalog, sets=drillSets(catalog)) {
+    function measure(key) {
+      const {pool}=sets.get('drill-'+key);
+      const result=stats(state,pool);
+      return {...result,size:pool.length,wrong:result.seen-result.solved};
+    }
+    return catalog.map(({title,index,entries})=>({
+      title,index,...measure(index),
+      entries:entries.map(({rule,number})=>({rule,number,...measure(rule.key)}))
+    }));
+  }
+  function accuracyOrder(groups) {
+    const score=row=>row.total?row.correct/row.total:2;
+    return groups.flatMap(group=>group.entries).sort((a,b)=>
+      score(a)-score(b) || b.wrong-a.wrong || b.seen-a.seen || a.number-b.number);
+  }
+  window.logicCore = {lessons, bank, questions, normal, dateKey, empty, shuffle, wrong, daily, practice, drillSets, drillPool, makeRun, record, streak, stats, ruleProgress, accuracyOrder};
 })();

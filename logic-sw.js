@@ -1,6 +1,6 @@
 // Keep the practice page independent of the other apps on this origin.
 const cachePrefix = "personal-logic-practice:" + self.registration.scope + ":v";
-const cacheName = cachePrefix + "9";
+const cacheName = cachePrefix + "10";
 const files = new Set([
   "logic.html",
   "logic.webmanifest",

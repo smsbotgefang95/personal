@@ -203,6 +203,7 @@
     ['mistakes-'+key,{key,title:name[0]+'错题',pool:new Set(pool),review:true,category:mixed}]));
   reviews.set('mistakes-all',{key:'all',title:'错题复习',pool:new Set(questions),review:true});
   let allReviewRules=false;
+  let progressByRate=false;
   const btn = (act, label, cls='primary') => `<button class="${cls}" data-action="${act}">${label}</button>`;
   const meter = (n,max) => `<div class="meter"><i style="width:${100*n/max}%"></i></div>`;
   const dots = id => `<span class="dots" aria-label="三项训练">${poolOf(id).map(q=>{
@@ -493,12 +494,94 @@
     const index=run.items.slice(0,run.index).filter(keep).length;
     return {...run,items:run.items.filter(keep),index};
   }
+  function coverageBar(row) {
+    return `<span class="coverage" role="img" aria-label="按最近一次作答，答对 ${row.solved} 题，错题 ${row.wrong} 道，未练 ${row.size-row.seen} 题">
+      <i style="width:${row.solved/row.size*100}%"></i><i style="width:${row.wrong/row.size*100}%"></i></span>`;
+  }
+  function progressFocus(ranked) {
+    // Avoid inferring weakness from very few questions. Outstanding mistakes
+    // are always actionable, regardless of the number attempted.
+    const open=ranked.find(row=>row.wrong);
+    const consolidate=ranked.find(row=>row.seen>=3 && row.correct<row.total);
+    const row=open || consolidate;
+    if(!row) return '';
+    const key=row.rule.key;
+    const info=`已练 ${row.seen} / ${row.size} 题，累计正确率 ${row.rate}`;
+    return `<div class="progress-focus">
+      <span class="focus-icon">${icon('target',24)}</span>
+      <div><strong>${open?'优先复习':'建议巩固'} · ${row.rule.name[0]}</strong>
+        <p>${info}${row.seen<3?'，题量还少':''}</p></div>
+      ${open?link('review/'+key,'查看 '+row.wrong+' 道错题'):drillButton(key)}
+    </div>`;
+  }
+  function progressRow(row) {
+    const {rule,number,seen,size,wrong,total,correct,rate}=row;
+    const key=rule.key;
+    return `<article class="outcome group-${rule.section}" id="catalog-progress-${key}" data-progress-rule="${key}" tabindex="-1">
+      <a href="#rules/${key}/progress" class="outcome-name"><b>${pad(number)}</b>
+        <div><h3>${catalogName(rule.name)}</h3>
+        ${progressByRate?`<small>${catalog[rule.section].title[0]}</small>`:''}</div></a>
+      <div class="outcome-coverage">
+        <div class="spread"><span>已练 ${seen} / ${size} 题</span>
+          ${wrong?`<a class="wrong-link" href="#review/${key}" aria-label="查看${rule.name[0]}的 ${wrong} 道错题">错题 ${wrong}${icon('next',13)}</a>`:''}</div>
+        ${coverageBar(row)}
+      </div>
+      <div class="outcome-rate">
+        ${total?`<span>正确率 <b>${rate}</b></span>
+          <small>答对 ${correct} / ${total} 次${seen<3?'<em>题量少</em>':''}</small>`:
+          '<span>未练习</span><small>正确率 —</small>'}
+      </div>
+      ${drillButton(key)}
+    </article>`;
+  }
+  function progressBreakdown() {
+    const groups=C.ruleProgress(state,catalog,drills);
+    const ranked=C.accuracyOrder(groups);
+    const list=entries=>`<div class="drill-rows">${entries.map(progressRow).join('')}</div>`;
+    return `${progressFocus(ranked)}
+      <div class="catalog-jumps progress-jumps">${groups.map(row=>
+        `<button class="catalog-jump group-${row.index}" data-action="progress-section/${row.index}">
+          <strong>${row.title[0]}</strong><span>已练 ${row.seen} / ${row.size} 题</span>
+          ${coverageBar(row)}<small>正确率 <b>${row.rate}</b></small>
+          <small>错题 ${row.wrong}</small>
+        </button>`).join('')}</div>
+      <div class="progress-toolbar" id="catalog-progress-list" tabindex="-1">
+        <h2>17 条规律和规则</h2>
+        <div class="filters" role="group" aria-label="统计顺序">
+          <button class="${progressByRate?'':'active'}" data-action="progress-order/group" aria-pressed="${!progressByRate}">按分类</button>
+          <button class="${progressByRate?'active':''}" data-action="progress-order/rate" aria-pressed="${progressByRate}">正确率从低到高</button>
+        </div>
+      </div>
+      <div class="coverage-key"><span>最近答对</span><span>当前错题</span><span>未练习</span></div>
+      <p class="progress-help">同一道题只算一道已练题。正确率按所有作答计算，含重做。练过的题少于 3 道时，正确率仅供参考。</p>
+      ${progressByRate?`<section class="score-section">
+        ${ranked.some(r=>r.total)?list(ranked.filter(r=>r.total)):''}
+        ${ranked.some(r=>!r.total)?heading('未练习')+list(ranked.filter(r=>!r.total)):''}
+      </section>`:groups.map(group=>`<section class="score-section group-${group.index}" tabindex="-1"
+        id="catalog-progress-section-${group.index}" data-progress-section="${group.index}">
+        <div class="catalog-head"><h2>${catalogName(group.title)}</h2>
+          <span>${group.total?`答对 ${group.correct} / ${group.total} 次 · ${group.rate}`:'暂无作答'}</span>
+          <button data-action="jump/top">回到顶部 ↑</button></div>
+        ${list(group.entries)}
+      </section>`).join('')}`;
+  }
   function progress() {
     const s=stats(state);
     const count=lessons.filter(l=>stats(state,poolOf(l.id)).solved===3).length;
     const notes = Object.entries(state.progress).filter(([,p])=>p.note);
-    return `<div class="narrow"><h1>我的进度</h1><section class="sheet">
-    <div class="totals"><div><b>${s.total}</b><span>累计答题</span></div><div><b>${s.rate}</b><span>正确率</span></div><div><b>${count} / 28</b><span>三题全对</span></div></div>
+    return `<div class="catalog scorecard" id="catalog-top" tabindex="-1">
+    <div class="title-row"><h1>我的进度</h1><div class="score-links">${link('drills','规则专项')}
+      <button class="link" data-action="jump/progress-activity">学习记录${icon('next',16)}</button></div></div>
+    <section class="sheet totals">
+      <div><b>${s.seen} / ${questions.length}</b><span>已练题数</span></div>
+      <div><b>${s.total}</b><span>累计答题次数</span></div>
+      <div><b>${s.rate}</b><span>累计正确率</span></div>
+    </section>
+    ${catalog?progressBreakdown():''}
+    <div class="section" id="catalog-progress-activity" tabindex="-1"><h2>学习记录</h2>
+      <button class="link" data-action="jump/top">回到顶部 ↑</button></div>
+    <section class="sheet activity">
+    <div class="spread"><strong>三题全对</strong><span>${count} / 28 讲</span></div>
     <div class="line reading-progress"><div class="spread"><strong>谬误图鉴</strong>
       <a href="#library" class="link">${readCount()} 讲 ${icon('next',16)}</a></div>
       ${meter(state.learned.length,lessons.length)}</div>
@@ -609,6 +692,7 @@
     if (!keep) {
       main.focus({preventScroll:true});
       if(route==='drills' && id && jumpToCatalog('drill-'+id,'center')) return;
+      if(route==='progress' && id && jumpToCatalog('progress-'+id,id==='activity'?'start':'center')) return;
       if(route==='review' && id) {
         const set=reviews.get('mistakes-'+id);
         if(set && (allReviewRules || outstanding(set).length) && jumpToCatalog('mistakes-'+id)) return;
@@ -670,6 +754,7 @@
           <p>今日五题从 ${normal.length} 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 ${questions.length-normal.length} 道推理判断题，所有错题都能随时重练。</p>
           <p>「规则专项」把 ${questions.length} 道练习题按解析中的主要规则归类。可以逐条练习，也可以选一大类混合练 5 题。各条规则、各类混合练习都能分别暂停和继续，答错的题会进入错题本。</p>
           <p>「错题本」沿用同样的分类。可以复习单条规则、整类或全部错题。复习进度单独保存，一道题在任意练习中答对后，就会从各处的错题列表移出。</p>
+          <p>「我的进度」按同样的三大类、17 条规律和规则统计。重做同一道题不增加已练题数，但每次作答都计入正确率。按正确率从低到高排序后，可以直接复习错题或开始专项练习。</p>
           <p>在首页或图鉴打开「逻辑基本规律与推理规则」。每讲的「错在哪里？」会分析例子中的具体问题。点击规则名称即可查看详解。基础自测不计入练习成绩。</p>
           <p>讲解可选中文、中英对照或 English。这台设备会记住你的选择。点击书名可查看英文版出处和页码。</p>
           <p>谬误图鉴按三大类、17 条规律与规则编排。点分类或「定位规则」直接跳转。讲次沿用书中顺序，从图鉴进入后，前后翻页按当前筛选结果和分类顺序排列。</p>
@@ -694,6 +779,16 @@
         show('选择题型训练',`<p>每组 5 题，优先练习做得少的题目。</p>`+skills.slice(0,3).map((skill,i)=>btn('skill/'+i,`<span><strong>${skill}</strong><small>${prompts[i]}</small></span>${icon('next')}`,'mode')).join('')); break;
       case 'skill': start(skills[id],C.practice(state,questions.filter(q=>q.type===id),5)); break;
       case 'lesson': start(topic(id).title,poolOf(id)); break;
+      case 'progress-order':
+        progressByRate=param==='rate';
+        render(true);
+        $('.progress-toolbar').scrollIntoView({block:'start'});
+        $('.progress-toolbar [aria-pressed="true"]').focus({preventScroll:true});
+        break;
+      case 'progress-section':
+        if(progressByRate) { progressByRate=false;render(true); }
+        jumpToCatalog('progress-section-'+param);
+        break;
       case 'review-filter':
         allReviewRules=param==='all';
         render(true);

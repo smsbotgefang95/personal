@@ -446,6 +446,104 @@ footer.container{margin-block:40px 20px;padding-block:18px;color:var(--muted);fo
 #read-count { color:var(--green); font-size:16px; white-space:nowrap; margin-left:5px }
 .reading-progress .meter { margin-top:12px }
 
+/* Progress uses one bar per question pool, and counts all tries for accuracy. */
+.scorecard{--right:#368565;--miss:#df8853;--new:#dce4e0}
+.scorecard .title-row{margin-bottom:17px}
+.scorecard .totals{padding:19px 8px;border-radius:18px}
+.scorecard .totals b{font-size:clamp(20px,3vw,29px)}
+.scorecard .totals span{margin-top:2px}
+.score-links,.progress-focus,.focus-icon,.progress-toolbar,.coverage-key,.coverage-key span,.outcome-name,.wrong-link{display:flex;align-items:center;gap:10px}
+.score-links{gap:18px}
+.progress-focus{padding:14px 20px;gap:14px;background:#fff3df;border:1px solid #f2dfba;color:#764616;border-radius:16px;margin-top:14px}
+.progress-focus .focus-icon{justify-content:center;flex:none;height:42px;width:42px;background:#ffe4b5;border-radius:50%}
+.progress-focus p{font-size:14px;margin:1px 0 0;color:#7d552c}
+.progress-focus .link,.progress-focus .drill-btn{margin-left:auto;color:#764616;min-height:40px;white-space:nowrap}
+.progress-focus .drill-btn{background:white}
+.progress-jumps .catalog-jump{display:grid;grid-template-columns:1fr auto;gap:5px 8px}
+.progress-jumps .catalog-jump>span:not(.coverage){font-size:13px;text-align:right}
+.progress-jumps .catalog-jump>small:last-child{text-align:right}
+.progress-jumps small b{font-size:17px}
+.coverage{display:flex;overflow:hidden;grid-column:1/-1;border-radius:20px;background:var(--new);height:7px;width:100%}
+.progress-jumps .coverage{background:#ffffffbf;margin:3px 0}
+.coverage i:first-child,.coverage-key span:first-child::before{background:var(--right)}
+.coverage i+i,.coverage-key span:nth-child(2)::before{background:var(--miss)}
+.coverage-key{gap:16px;margin:10px 0 4px}
+.coverage-key span,.progress-help,.outcome small{font-size:13px;color:var(--muted)}
+.coverage-key span{gap:6px}
+.coverage-key span::before{content:'';width:9px;height:9px;border-radius:3px;background:var(--new)}
+.progress-toolbar{margin-top:27px;justify-content:space-between;flex-wrap:wrap;scroll-margin-top:18px}
+.scorecard .progress-toolbar .filters{display:flex;width:auto;gap:5px}
+.scorecard .progress-toolbar .filters button{padding:7px 15px;white-space:nowrap}
+.scorecard .catalog-head{margin:20px 0 12px}
+.score-section{margin:15px 0 21px;scroll-margin-top:18px}
+.score-section:focus,.outcome:focus,#catalog-progress-activity:focus{outline-offset:3px;border-radius:12px}
+.outcome{padding:17px 21px;display:grid;grid-template-columns:minmax(225px,1.55fr) minmax(160px,1fr) minmax(156px,.9fr) 99px;align-items:center;gap:12px 24px;line-height:1.45;font-size:14px;font-variant-numeric:tabular-nums}
+.outcome+.outcome{border-top:1px solid var(--line)}
+.outcome:focus{background:color-mix(in srgb,var(--tile) 35%,white)}
+.outcome-name{align-items:flex-start;gap:12px}
+.outcome-name h3{font-size:17px}
+.outcome-name span+span[lang=en]{display:block;font-size:14px;color:var(--muted);font-weight:400;margin-top:3px}
+.outcome-name small{display:block;margin-top:3px;color:var(--text)}
+.outcome-name b{white-space:nowrap;flex:none;font-size:14px;background:var(--tile);color:var(--text);padding:3px 8px;border-radius:8px}
+.outcome-name:hover span:first-child,.wrong-link:hover{text-decoration:underline;text-underline-offset:4px}
+.outcome-coverage .spread{gap:4px;white-space:nowrap}
+.outcome-coverage .coverage{margin-top:8px}
+.wrong-link{gap:1px;font-size:13px;font-weight:600;color:#a04817;padding:8px 0;margin:-8px 0}
+.outcome-rate{justify-self:center;color:var(--muted);white-space:nowrap}
+.outcome-rate small{display:block;margin-top:2px;font-size:12px}
+.outcome-rate b{font-size:17px;color:var(--ink)}
+.outcome-rate em{font-size:11px;background:#f8eddc;color:#865419;padding:2px 5px;border-radius:5px;margin-left:6px;font-style:normal}
+.scorecard .activity .section{margin-top:23px}
+#catalog-progress-activity{scroll-margin-top:18px}
+@media(max-width:870px){
+  .outcome{grid-template-columns:minmax(0,1fr) minmax(160px,.85fr) 139px 93px;padding:15px;gap:11px 14px}
+  .outcome .drill-btn{padding-inline:9px}
+  .progress-jumps .catalog-jump{padding:13px}
+  .progress-jumps .catalog-jump>span:not(.coverage){font-size:12px}
+}
+@media(max-width:720px){
+  .scorecard .title-row{gap:7px;margin-bottom:13px}
+  .score-links,.scorecard .catalog-head{gap:8px}
+  .score-links .link{font-size:13px;gap:1px;min-height:40px}
+  .scorecard .totals{padding:14px 4px}
+  .scorecard .totals b{font-size:clamp(17px,4.8vw,23px)}
+  .scorecard .totals span{font-size:12px}
+  .progress-focus{padding:11px 13px;gap:7px 10px;flex-wrap:wrap;margin-top:11px}
+  .progress-focus .focus-icon{display:none}
+  .progress-focus strong{font-size:15px}
+  .progress-focus p{font-size:12px}
+  .progress-focus .link,.progress-focus .drill-btn{font-size:13px;min-height:36px}
+  .progress-jumps .catalog-jump{grid-template-columns:1fr;gap:2px;text-align:center;padding:11px 4px}
+  .progress-jumps .catalog-jump>span:not(.coverage),.progress-jumps .catalog-jump>small:last-child{text-align:center}
+  .progress-jumps .coverage{width:86%;margin:4px auto;height:5px}
+  .progress-jumps small b{font-size:14px}
+  .progress-toolbar{margin-top:19px;gap:8px}
+  .progress-toolbar h2{font-size:18px}
+  .scorecard .progress-toolbar .filters button{font-size:13px;padding:7px 10px;min-height:40px}
+  .coverage-key span,.progress-help{font-size:12px}
+  .scorecard .catalog-head{margin:18px 0 9px}
+  .scorecard .catalog-head h2{font-size:18px}
+  .scorecard .catalog-head>span{font-size:12px}
+  .outcome{grid-template-columns:minmax(0,1fr) auto;gap:12px 10px;padding:15px}
+  .outcome-name{gap:8px}
+  .outcome-name h3{font-size:16px}
+  .outcome-name b{font-size:12px;padding:3px 6px}
+  .outcome-name span+span[lang=en],.outcome-name small{font-size:12px}
+  .outcome-coverage{grid-column:1;grid-row:2;font-size:13px}
+  .outcome-rate{grid-column:2;grid-row:2;text-align:right;justify-self:end;font-size:13px}
+  .outcome-rate b{font-size:15px}
+  .outcome-rate em{font-size:10px;padding:1px 3px;margin-left:3px}
+  .outcome .drill-btn{grid-column:2;grid-row:1;justify-self:end;font-size:13px;min-width:80px}
+}
+@media(max-width:385px){
+  .scorecard .title-row h1{font-size:22px}
+  .score-links{gap:6px}
+  .progress-jumps .catalog-jump>span:not(.coverage),.progress-jumps .catalog-jump small{font-size:11px}
+  .outcome{padding:12px 10px;gap:10px 8px}
+  .outcome-coverage .spread,.wrong-link{font-size:12px}
+  .outcome-rate small{font-size:11px}
+}
+
 /* Library hierarchy. The small number belongs to the rule, 第…讲 to the book. */
 .catalog{max-width:960px;margin:auto;overflow-wrap:anywhere}
 .catalog,.catalog-section,.catalog-rule,.catalog-lesson{scroll-margin-top:18px}
