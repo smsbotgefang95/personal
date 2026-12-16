@@ -45,7 +45,7 @@
         state.progress[key]?.wrong!==latest.progress[key]?.wrong);
       state=latest;
       renderHeader(route);
-      if(route==='rules') return; // Keep a self-check open across sync acknowledgements.
+      if(route==='rules' || (route==='mix' && document.activeElement?.id==='mix-size')) return;
       // Do not interrupt a local draft, close its explanation or disturb IME input
       // on an acknowledgement or an unrelated change from the other device.
       if(!reviewChanged && prior && current && prior.id===current.id && prior.index===current.index &&
@@ -229,14 +229,14 @@
       ${reading==='en' ? `<p lang="en">${l.english.gist}</p>` : `<p>${l.gist}</p>`}
       <div class="spread">${dots(l.id)}${icon('arrow')}</div></a>${star(l.id)}</article>`;
   }
-  const dailySet = q => drills.get('drill-'+q.rule);
+  const ruleSet = q => drills.get('drill-'+q.rule);
   function dayRun() {
     const run=state.runs.daily;
     if(run?.day!==dateKey()) return null;
     // A legacy set may have been opened but never attempted. Only replace
     // that set on Start, and never discard an answer or a local draft.
     if(!catalog || run.index || run.items.some(i=>i.selected!==null || i.note)) return run;
-    const sets=run.items.map(i=>dailySet(bank.get(i.key)));
+    const sets=run.items.map(i=>ruleSet(bank.get(i.key)));
     return new Set(sets).size===5 && new Set(sets.map(s=>s.section)).size===catalog.length ? run : null;
   }
   const dailyPool = () => C.daily(state,dateKey(),catalog,drills);
@@ -245,7 +245,7 @@
     if(completed(run)) return `本轮答对 ${run.items.filter(hit).length} / ${run.items.length} 题。`;
     if(run) return `已答 ${answered(run)} / ${run.items.length} 题。`;
     if(!catalog) return '根据练习记录，复习错题、尝试新题。';
-    const history=pool.map(q=>stats(state,dailySet(q).pool));
+    const history=pool.map(q=>stats(state,ruleSet(q).pool));
     const fresh=history.filter(r=>!r.total).length;
     const weak=history.filter(r=>r.correct<r.total).length;
     if(fresh===pool.length) return '<span>覆盖三大类，</span><span>初练 5 条规则。</span>';
@@ -256,14 +256,14 @@
     if(!catalog) return '';
     return `<div class="daily-mix" aria-label="今日题目分布">
       ${catalog.map(({index,title})=>`<div class="group-${index}"><strong>${title[0]}</strong>
-        <span>${pool.filter(q=>dailySet(q).section===index).length} 题</span></div>`).join('')}
+        <span>${pool.filter(q=>ruleSet(q).section===index).length} 题</span></div>`).join('')}
     </div>`;
   }
-  function dailyRecap(items) {
+  function ruleRecap(items) {
     if(!catalog) return '';
     return heading('本轮规则表现',link('progress','我的进度'))+`<section class="sheet daily-recap">
       ${catalog.map(({index,title,entries})=>{
-        const attempts=items.filter(i=>dailySet(bank.get(i.key)).section===index);
+        const attempts=items.filter(i=>ruleSet(bank.get(i.key)).section===index);
         if(!attempts.length) return '';
         return `<div class="group-${index}"><h3 class="spread">${title[0]}<small>答对 ${attempts.filter(hit).length} / ${attempts.length} 题</small></h3>
           ${entries.map(({rule,number})=>{
@@ -280,7 +280,7 @@
     const pool=run?run.items.map(i=>bank.get(i.key)):dailyPool();
     const d=new Date();
     const modes=[
-      ['mix','随机练习','10 道情境题，混合训练'],
+      ['mix','随机练习',catalog?'多选规则，自定题量':'10 道情境题，混合训练'],
       ['check','推理判断','分清有理有据和推理漏洞'],
       ['skills','题型训练','专练识别、追问或改写']
     ];
@@ -308,6 +308,107 @@
     ${heading('谬误图鉴',link('library','查看全部 28 种'))}
     <div class="grid">${suggestions.map(id=>card(topic(id))).join('')}</div>`;
   }
+  // Configuring a mix never writes a session. Persist the actual questions
+  // and answer order through the normal practice channel only on Start.
+  const mixKeys=(catalog || []).flatMap(g=>g.entries.map(e=>e.rule.key));
+  const chosen=new Set(mixKeys);
+  let mixTarget=10, mixInput=null; // A target of zero means all available questions.
+  function mixOptions() {
+    const max=[...chosen].reduce((total,key)=>total+drills.get('drill-'+key).pool.length,0);
+    const count=mixInput===null ? Math.min(mixTarget || max,max) : Number(mixInput);
+    const valid=Number.isInteger(count) && count>0 && count<=max;
+    const hint=!max ? '请至少选择一条规则。'
+      : !valid ? `请输入 1 到 ${max} 之间的整数。`
+      : count<chosen.size ? `随机抽取 ${count} 条规则，每条 1 题。`
+      : '每条规则都会练到，题目不重复。';
+    return {max,count,valid,hint};
+  }
+  function mixSection({index,title,entries}) {
+    const n=entries.filter(e=>chosen.has(e.rule.key)).length;
+    const all=n===entries.length;
+    return `<section class="mix-section group-${index}">
+      <h2><button class="mix-group" data-action="mix-group/${index}" role="checkbox"
+        aria-checked="${all?true:n?'mixed':false}">
+        ${mixMark(all || !n)}<strong>${title[0]}</strong><small>${n} / ${entries.length}</small>
+        <span>${all?'清空本类':'全选本类'}</span></button></h2>
+      ${entries.map(({rule,number})=>{
+        const {pool}=drills.get('drill-'+rule.key);
+        const {total,rate}=stats(state,pool);
+        return `<button class="mix-row" role="checkbox" aria-checked="${chosen.has(rule.key)}" data-action="mix-rule/${rule.key}">
+          ${mixMark()}<b>${pad(number)}</b>
+          <span class="mix-name">${catalogName(rule.name)}</span>
+          <span class="mix-meta">${pool.length} 题<small>${total?'正确率 '+rate:'未练习'}</small></span>
+        </button>`;
+      }).join('')}
+    </section>`;
+  }
+  const mixMark=(tick=true)=>`<span class="mix-mark" aria-hidden="true">${tick?icon('tick',15):'−'}</span>`;
+  const mixStartLabel=({valid,count})=>valid ? `开始练习 · ${count} 题` : '开始练习';
+  function mixPage() {
+    if(!catalog) return '<p>规则目录还未下载，请联网后刷新。</p>';
+    const saved=state.runs.practice;
+    const options=mixOptions(), {max,count,valid,hint}=options;
+    return `<div class="catalog mixer">
+      ${back('home','返回首页')}
+      <div class="title-row"><h1>随机练习</h1>
+        <div class="mix-tools">${btn('mix-all','全选','link')}${btn('mix-clear','清空','link')}</div>
+      </div>
+      <p class="muted">可跨类多选。按规则轮流抽题，优先练新题。</p>
+      ${saved && !completed(saved)?`<a class="resume" href="#practice">${icon('reset')} 继续${escape(saved.title)} · 已答 ${answered(saved)} / ${saved.items.length} 题 ${icon('next')}</a>`:''}
+      <div class="mix-sections">${catalog.map(mixSection).join('')}</div>
+      <div class="mix-bar">
+        <div class="mix-summary" aria-live="polite">
+          <strong>已选 ${chosen.size} 条 · 可用 ${max} 题</strong>
+          <small id="mix-hint" class="${!valid?'attention':''}">${hint}</small>
+        </div>
+        <div class="mix-count">
+          <label for="mix-size">题量</label>
+          <input id="mix-size" type="number" inputmode="numeric" step="1" min="1" max="${max || 1}"
+            aria-describedby="mix-hint" aria-invalid="${!!max && !valid}" value="${escape(mixInput ?? (count || ''))}" ${!max?'disabled':''}>
+          ${[5,10,20,0].map(n=>`<button data-action="mix-count/${n}" aria-pressed="${valid && mixTarget===n && (!n || count===n)}"
+            ${n>max || !max?'disabled':''}>${n?n+' 题':'全部'}</button>`).join('')}
+        </div>
+        <button class="primary" data-action="mix-start" id="mix-start" ${valid?'':'disabled'}>${mixStartLabel(options)}</button>
+      </div>
+    </div>`;
+  }
+  function editMixSize(input) {
+    // Leave the field in place while typing, including a temporary blank.
+    mixInput=input.value;
+    const options=mixOptions();
+    if(options.valid) mixTarget=options.count;
+    input.setAttribute('aria-invalid',String(!options.valid));
+    $('#mix-hint').textContent=options.hint;
+    $('#mix-hint').className=options.valid?'':'attention';
+    $('#mix-start').disabled=!options.valid;
+    $('#mix-start').textContent=mixStartLabel(options);
+    document.querySelectorAll('.mix-count button').forEach(b=>
+      b.setAttribute('aria-pressed',String(options.valid && b.dataset.action==='mix-count/'+mixTarget)));
+  }
+  function changeMix(kind,param) {
+    if(kind==='mix-count') mixTarget=Number(param);
+    else {
+      const keys=kind==='mix-rule' ? [param] : kind==='mix-group'
+        ? catalog[Number(param)].entries.map(e=>e.rule.key) : mixKeys;
+      const include=kind==='mix-all' || (kind!=='mix-clear' && !keys.every(key=>chosen.has(key)));
+      for(const key of keys) include ? chosen.add(key) : chosen.delete(key);
+    }
+    mixInput=null;
+    render(true);
+    const action=kind+(param?'/'+param:'');
+    $('[data-action="'+action+'"]').focus({preventScroll:true});
+  }
+  function startMix(replace) {
+    const {valid,count}=mixOptions();
+    if(!valid) return;
+    const saved=state.runs.practice;
+    if(saved && !completed(saved) && (!replace || String(saved.id)!==replace) && saved.items.some(i=>i.selected!==null || i.note)) {
+      show('还有练习没完成',`<p>「${escape(saved.title)}」已答 ${answered(saved)} / ${saved.items.length} 题。开始新一组会替换这组练习，已记录的成绩和错题会保留。</p>
+        <div class="actions">${btn('mix-replace/'+escape(String(saved.id)),'开始新一组')}<a class="secondary" href="#practice">继续原练习</a></div>`);
+      return;
+    }
+    start('随机练习',C.mixedPool(state,chosen,count,drills));
+  }
   function drillButton(key,place='list') {
     const slot='drill-'+key, set=drills.get(slot);
     if (!set?.pool.length) return '';
@@ -325,7 +426,7 @@
     return `<div class="catalog drills" id="catalog-top" tabindex="-1">
       <div class="title-row"><h1>规则专项 <small>已练 ${total.seen} / ${questions.length} 题</small></h1>
         ${link('rules',icon('book',17)+'规则总览')}</div>
-      <p class="muted">点规则名称看讲解，点右侧按钮练习。每条规则单独保存进度。</p>
+      <p class="muted">点规则名称看讲解，点右侧按钮练习。每条规则单独保存进度。${link('mix','多选规则混合练习')}</p>
       <div class="catalog-jumps">${catalog.map(({index,title,entries})=>{
         const {pool}=drills.get('drill-'+index);
         return `<button class="catalog-jump group-${index}" data-action="jump/drill-${index}">
@@ -659,7 +760,7 @@
   }
   function quiz(run,set) {
     const {items,index}=run;
-    const isDaily=run===state.runs.daily;
+    const grouped=run===state.runs.daily || run.title==='随机练习';
     const reviewing=set?.review;
     const parent=reviewing?(set.key==='all'?'review':'review/'+set.key):set?'drills/'+set.key:'home';
     if (completed(run)) {
@@ -675,10 +776,10 @@
           errors.length?'答错的题已记入错题本。先回想哪里推得太快，再看解析。':'选一句今天听到的话，试着说出它的前提和结论。'}</p>
         <div class="actions">${nextAction}
           <a class="${nextAction?'secondary':'primary'}" href="#${parent}">${reviewing?'返回错题本':set?'返回规则专项':'回到首页'}</a></div>
-      </section>${isDaily?dailyRecap(items):''}${heading('逐题回顾')}<div class="sheet review-list">${items.map(explain).join('')}</div></div>`;
+      </section>${grouped?ruleRecap(items):''}${heading('逐题回顾')}<div class="sheet review-list">${items.map(explain).join('')}</div></div>`;
     }
     const item=items[index], q=bank.get(item.key), l=topic(q.lessonId);
-    const category=isDaily && catalog ? catalog[dailySet(q).section] : null;
+    const category=grouped && catalog ? catalog[ruleSet(q).section] : null;
     const answered=item.selected!==null, correct=hit(item);
     return `<div class="narrow">${back(parent,reviewing?'暂停并返回错题本':set?'暂停并返回规则专项':'暂停并返回')}
     <section class="quiz sheet"><div class="spread"><b>${escape(run.title)}</b><span class="hint">第 ${index+1} / ${items.length} 题</span></div>${meter(index+Number(answered),items.length)}
@@ -709,7 +810,7 @@
     });
   }
   function renderHeader(route) {
-    const tab=reviews.has(route)?'review':drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice'].includes(route)?'home':route;
+    const tab=reviews.has(route)?'review':drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice','mix'].includes(route)?'home':route;
     $('nav').innerHTML=tabs.map(([url,title,symbol])=>`<a href="#${url}" ${tab===url?'aria-current="page"':''}>${icon(symbol)}${title}${url==='review'&&wrong(state).length?`<em>${wrong(state).length}</em>`:''}</a>`).join('');
     $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
     $('#about').innerHTML=icon('help',22);
@@ -726,6 +827,7 @@
     renderHeader(route);
     let html;
     if (route==='library') html=library();
+    else if(route==='mix') html=mixPage();
     else if(route==='drills') html=drillDirectory();
     else if(drills.has(route)) html=state.runs[route]?quiz(state.runs[route],drills.get(route)):drillDirectory();
     else if(route==='rules') html=guide?guide.page(id,from,context==='library'):'<p>逻辑基础还未下载，请联网后刷新。其他练习仍可使用。</p>';
@@ -802,6 +904,7 @@
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
           <p>答题后，点解析里的规则名称查看详解。规则说明针对题干中的推理，无论你选哪个答案，都可以对照学习。</p>
           <p>「今日五题」${dailyHelp}题库包括 ${normal.length} 道情境题和 ${questions.length-normal.length} 道推理判断题。</p>
+          <p>「随机练习」可以跨类别多选规则。点「清空」后勾选想练的规则，也可以整类选取。输入题量，或点「全部」练完所选范围内的题目。题量足够时，每条规则至少出一题。</p>
           <p>「规则专项」把 ${questions.length} 道练习题按解析中的主要规则归类。可以逐条练习，也可以选一大类混合练 5 题。各条规则、各类混合练习都能分别暂停和继续，答错的题会进入错题本。</p>
           <p>「错题本」沿用同样的分类。可以复习单条规则、整类或全部错题。复习进度单独保存，一道题在任意练习中答对后，就会从各处的错题列表移出。</p>
           <p>「我的进度」按同样的三大类、17 条规律和规则统计。重做同一道题不增加已练题数，但每次作答都计入正确率。按正确率从低到高排序后，可以直接复习错题或开始专项练习。</p>
@@ -823,7 +926,14 @@
         if(dayRun()) go('daily');
         else start('今日五题',dailyPool(),'daily');
         break;
-      case 'mix': start('随机练习',C.practice(state,normal,10)); break;
+      case 'mix':
+        if(catalog) go('mix');
+        else start('随机练习',C.practice(state,normal,10));
+        break;
+      case 'mix-all': case 'mix-clear': case 'mix-group': case 'mix-rule': case 'mix-count':
+        changeMix(kind,param);break;
+      case 'mix-start': startMix();break;
+      case 'mix-replace': startMix(param);break;
       case 'check': start('推理判断',C.practice(state,questions.filter(q=>q.type===3),8)); break;
       case 'drill': {
         const target='drill-'+param, set=drills.get(target), saved=state.runs[target];
@@ -927,7 +1037,8 @@
     }
   });
   main.addEventListener('input',e=>{
-    if(e.target.type==='search') {
+    if(e.target.id==='mix-size') editMixSize(e.target);
+    else if(e.target.type==='search') {
       search=e.target.value;
       $('#cards').innerHTML=cards();
       labelStars();

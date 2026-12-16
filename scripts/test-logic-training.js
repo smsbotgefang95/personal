@@ -279,3 +279,49 @@ test('60 daily sessions rotate all 17 rules and 126 questions without premature 
   assert.equal(core.stats(state).seen, 126);
   assert.equal(core.streak(state, date(59)), 60);
 });
+
+test('Mixed practice rejects empty, invalid and oversized requests and counts each rule once',()=>{
+  const draw=(keys,n)=>core.mixedPool(core.empty(),keys,n,sets);
+  for(const keys of [[],['unknown'],['0']]) assert.equal(draw(keys,1).length,0);
+  const keys=['identity','identity'];
+  for(const n of [0,-1,1.5,NaN,Infinity,6]) assert.equal(draw(keys,n).length,0);
+  assert.equal(draw(keys,1).length,1);
+  assert.deepEqual(new Set(draw(keys,5)),new Set(questions.filter(q=>q.rule==='identity')));
+});
+
+test('Short mixed sets span the selected categories whenever the count permits',()=>{
+  const keys=['contradiction','reason','conditional','relevance','value'];
+  for(const n of [2,3,4,5,7]) {
+    const pool=core.mixedPool(core.empty(),keys,n,sets);
+    assert.equal(pool.length,n);
+    assert.ok(pool.every(q=>keys.includes(q.rule)));
+    assert.equal(new Set(pool.map(q=>q.rule)).size,Math.min(n,keys.length));
+    if(n>=3) assert.equal(new Set(pool.map(q=>sets.get('drill-'+q.rule).section)).size,3);
+  }
+});
+
+test('Full mixed practice rotates every available rule per round until all 126 questions are used',()=>{
+  const keys=new Set(context.window.logicRules.rules.map(r=>r.key));
+  const pool=core.mixedPool(core.empty(),keys,126,sets);
+  assert.equal(pool.length,126);
+  assert.deepEqual(new Set(pool),new Set(questions));
+  let offset=0;
+  for(let round=0;offset<pool.length;round++){
+    const active=Array.from(keys).filter(key=>sets.get('drill-'+key).pool.length>round);
+    assert.ok(active.length);
+    assert.deepEqual(new Set(pool.slice(offset,offset+active.length).map(q=>q.rule)),new Set(active));
+    offset+=active.length;
+  }
+});
+
+test('Mixed practice favors less-practiced questions within each rule without changing history',()=>{
+  const state=core.empty(), keys=['contradiction','conditional','value'];
+  const unseen=['c16','c0','9.0'];
+  for(const q of questions.filter(q=>keys.includes(q.rule) && !unseen.includes(q.key))) {
+    answer(state,q,q.answer,0);
+  }
+  const before=JSON.stringify(state);
+  const pool=core.mixedPool(state,keys,3,sets);
+  assert.deepEqual(Array.from(pool,q=>q.key).sort(),unseen.sort());
+  assert.equal(JSON.stringify(state),before);
+});

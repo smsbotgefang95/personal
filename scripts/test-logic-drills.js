@@ -28,7 +28,9 @@ function openApp(journal=new Map()) {
   const document = {
     querySelector(selector) {
       if(selector==='#sync-info') return null;
-      if(!elements.has(selector)) elements.set(selector,{dataset:{},addEventListener(){},focus(){},scrollIntoView(){}});
+      if(!elements.has(selector)) elements.set(selector,{dataset:{},focus(){},scrollIntoView(){},
+        addEventListener(name,fn){events[name]=fn;},querySelector(){return {setAttribute(){}};},
+        showModal(){this.open=true;},close(){this.open=false;}});
       return elements.get(selector);
     },
     querySelectorAll(){return [];},
@@ -45,16 +47,88 @@ function openApp(journal=new Map()) {
   }
   return {
     html,visit,location,
+    changeCount(value) {
+      events.input({target:{id:'mix-size',value,setAttribute(){}}});
+      return elements.get('#mix-start');
+    },
+    dialog:()=>elements.get('dialog').innerHTML,
     saved:()=>JSON.parse(journal.get(logicSync.storeKey)),
     click(value) {
       const before=location.hash;
-      assert.ok(html().includes('data-action="'+value+'"'),before+' has '+value);
+      const page=elements.get('dialog').open?elements.get('dialog').innerHTML:html();
+      assert.ok(page.includes('data-action="'+value+'"'),before+' has '+value);
       events.click({target:{closest:()=>({dataset:{action:value}})}});
       if(location.hash!==before) return visit('#'+location.hash.replace(/^#/,''));
       return html();
     }
   };
 }
+
+test('mixed practice selects individual rules and whole groups with a bounded custom question count',()=>{
+  const journal=new Map(),view=openApp(journal);
+  assert.ok(view.html().includes('href="#mix"'));
+  view.visit('#home');
+  const picker=view.click('mix');
+  assert.equal(view.location.hash,'#mix');
+  assert.equal((picker.match(/data-action="mix-rule\//g)||[]).length,17);
+  assert.equal((picker.match(/data-action="mix-group\//g)||[]).length,3);
+  assert.ok(picker.includes('开始练习 · 10 题'));
+  assert.match(view.click('mix-clear'),/请至少选择一条规则/);
+  view.click('mix-start');
+  assert.equal(journal.size,0);
+  assert.match(view.click('mix-group/0'),/已选 4 条 · 可用 23 题/);
+  assert.match(view.click('mix-rule/identity'),/已选 3 条 · 可用 18 题/);
+  assert.match(view.click('mix-count/0'),/开始练习 · 18 题/);
+  assert.match(view.click('mix-all'),/开始练习 · 126 题/);
+  view.click('mix-clear');
+  const chosen=['contradiction','conditional','value'];
+  for(const key of chosen) view.click('mix-rule/'+key);
+  assert.match(view.html(),/已选 3 条 · 可用 22 题/);
+  assert.match(view.click('mix-count/5'),/开始练习 · 5 题/);
+  for(const n of ['','0','-1','2.5','23']) {
+    assert.equal(view.changeCount(n).disabled,true);
+    view.click('mix-start');
+    assert.equal(journal.size,0);
+  }
+  assert.equal(view.changeCount('7').textContent,'开始练习 · 7 题');
+  const quiz=view.click('mix-start');
+  assert.equal(view.location.hash,'#practice');
+  assert.match(quiz,/第 1 \/ 7 题/);
+  const run=view.saved().runs.practice;
+  const pool=run.items.map(i=>C.bank.get(i.key));
+  assert.equal(run.title,'随机练习');
+  assert.deepEqual(new Set(pool.map(q=>q.rule)),new Set(chosen));
+  assert.equal(pool.length,7);
+  for(const q of pool) {
+    assert.ok(view.html().includes(q.text));
+    assert.ok(view.click('answer/'+q.answer).includes(q.reasoning[0]));
+    view.click('next');
+  }
+  assert.match(view.html(),/答对 7 \/ 7 题/);
+  for(const key of chosen) assert.ok(view.html().includes('href="#progress/'+key+'"'));
+  assert.match(view.click('mix'),/开始练习 · 7 题/);
+  assert.equal(C.stats(view.saved()).total,7);
+});
+
+test('configuring a mix keeps an unfinished practice until the learner explicitly starts over',()=>{
+  const journal=new Map(),view=openApp(journal);
+  view.visit('#mix');
+  view.click('mix-start');
+  const q=C.bank.get(view.saved().runs.practice.items[0].key);
+  view.click('answer/'+(1-q.answer));
+  const before=view.saved();
+  const reopened=openApp(journal);
+  assert.match(reopened.visit('#mix'),/继续随机练习/);
+  reopened.click('mix-count/5');
+  reopened.click('mix-start');
+  assert.match(reopened.dialog(),/继续原练习/);
+  assert.deepEqual(reopened.saved(),before);
+  reopened.click('mix-replace/'+before.runs.practice.id);
+  const after=reopened.saved();
+  assert.equal(after.runs.practice.items.length,5);
+  assert.deepEqual(after.progress,before.progress);
+  assert.equal(C.wrong(after)[0].key,q.key);
+});
 
 test('the daily preview matches the saved session, resumes without reselecting and recaps all five rules',()=>{
   const journal=new Map();
@@ -206,6 +280,7 @@ for(const key of ['contradiction','1']) {
     view.click('daily');
     view.visit('#home');
     view.click('mix');
+    view.click('mix-start');
     const before=view.saved().runs;
     view.visit('#drills');
     view.click('drill/'+key);

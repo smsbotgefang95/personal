@@ -138,6 +138,31 @@
     }
     return result;
   }
+  // Give each rule one turn per round, regardless of its pool size. Start
+  // with a random rule from each category so even short sets are mixed.
+  function mixedPool(state, ruleKeys, count, sets) {
+    if (!Number.isInteger(count) || count<1) return [];
+    const selected = Array.from(new Set(ruleKeys), key=>sets.get('drill-'+key));
+    if (selected.some(set=>!set || set.mixed) ||
+        count > selected.reduce((sum,set)=>sum+set.pool.length,0)) return [];
+    const queues = selected.map(({section,pool})=>({
+      section, items:practice(state,pool,pool.length)
+    }));
+    const result = [];
+    while (result.length < count) {
+      const first = new Map(), rest = [];
+      for (const queue of shuffle(queues)) {
+        if (!queue.items.length) continue;
+        if (first.has(queue.section)) rest.push(queue);
+        else first.set(queue.section,queue);
+      }
+      for (const queue of [...shuffle([...first.values()]), ...rest]) {
+        result.push(queue.items.shift());
+        if (result.length===count) break;
+      }
+    }
+    return result;
+  }
   function makeRun(title, pool, day = dateKey()) {
     const items = pool.map(q => ({
       key:q.key, order:q.type === 3 ? [0,1] : shuffle([0,1,2]), selected:null, note:''
@@ -197,5 +222,5 @@
     return groups.flatMap(group=>group.entries).sort((a,b)=>
       score(a)-score(b) || b.wrong-a.wrong || b.seen-a.seen || a.number-b.number);
   }
-  window.logicCore = {lessons, bank, questions, normal, dateKey, empty, shuffle, wrong, daily, practice, drillSets, drillPool, makeRun, record, streak, stats, ruleProgress, accuracyOrder};
+  window.logicCore = {lessons, bank, questions, normal, dateKey, empty, shuffle, wrong, daily, practice, drillSets, drillPool, mixedPool, makeRun, record, streak, stats, ruleProgress, accuracyOrder};
 })();

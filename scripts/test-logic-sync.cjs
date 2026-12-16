@@ -224,6 +224,59 @@ test('adaptive daily questions retain order, answers and position across devices
   }
 });
 
+test('custom mixed practice resumes across devices and supports a full-bank session', async t => {
+  const {base, clients} = await startApi(t);
+  // A starts the next session after B's rapid burst of timestamped answers.
+  const first = device(base, false, 30_000), second = device(base);
+  const a = first.open(), b = second.open();
+  clients.push(a,b);
+  const {C, guide:{catalog}} = first;
+  const sets = C.drillSets(catalog);
+  const slot = 'practice';
+  assert.ok(await a.connect(secret));
+
+  // Mix a binary-only rule, a rule with both formats and a scenario-only rule.
+  const rules = new Set(['contradiction','conditional','value']);
+  const pool = C.mixedPool(a.state,rules,7,sets);
+  assert.equal(pool.length,7);
+  assert.equal(new Set(pool.map(q=>q.key)).size,7);
+  assert.deepEqual(new Set(pool.map(q=>q.rule)),rules);
+  const run = a.state.runs[slot] = C.makeRun('随机练习',pool);
+  a.save({kind:'run',slot});
+  assert.ok(C.record(a.state,run.items[0],1-pool[0].answer));
+  a.save({kind:'answer',slot});
+  run.index++;
+  a.save({kind:'run',slot});
+  const expected = structuredClone(run);
+  assert.ok(await a.flush());
+  assert.ok(await b.connect(a.pairingCode()));
+  const resumed = b.state.runs[slot];
+  assert.deepEqual(structuredClone(resumed),expected);
+
+  for (; resumed.index<resumed.items.length; resumed.index++) {
+    const item = resumed.items[resumed.index];
+    assert.ok(second.C.record(b.state,item,second.C.bank.get(item.key).answer));
+    b.save({kind:'answer',slot});
+  }
+  b.save({kind:'run',slot});
+  assert.ok(await b.flush());
+  assert.ok(await a.flush());
+  assert.deepEqual(structuredClone(a.state.runs[slot]),structuredClone(resumed));
+  assert.equal(C.stats(a.state).total,7);
+  assert.equal(C.stats(a.state).correct,6);
+  assert.deepEqual(Array.from(C.wrong(a.state),q=>q.key),[pool[0].key]);
+
+  const all = C.mixedPool(a.state,first.catalog.rules.map(r=>r.key),126,sets);
+  assert.equal(all.length,126);
+  assert.deepEqual(new Set(all.map(q=>q.key)),new Set(C.bank.keys()));
+  const full = a.state.runs[slot] = C.makeRun('随机练习',all);
+  a.save({kind:'run',slot});
+  assert.ok(await a.flush());
+  assert.ok(await b.flush());
+  assert.deepEqual(structuredClone(b.state.runs[slot]),structuredClone(full));
+  assert.equal(second.C.stats(b.state).total,7);
+});
+
 test('17 rule and three category sessions sync independently, including new mistakes and offline retries', async t => {
   const {base, file, clients} = await startApi(t);
   // A correction made after seeing an error is newer even when the first

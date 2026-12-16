@@ -127,6 +127,7 @@ test('each review resumes at its own question without replacing practice, daily 
   for(const command of ['daily','mix','drill/identity','drill/0']) {
     a.visit(command.startsWith('drill/')?'#drills':'#home');
     a.click(command);
+    if(command==='mix') a.click('mix-start');
   }
   const before=a.saved().runs;
   for(const key of ['identity','0','all']) {
