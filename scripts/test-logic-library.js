@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const read = part => readFileSync(path.join(__dirname,'../assets/logic-'+part+'.js'),'utf8');
 const window = {logicLessons:[]};
 const context = vm.createContext({window});
-for (const part of ['lessons-01','lessons-10','lessons-19','checks','core','rules','guide']) {
+for (const part of ['lessons-01','lessons-10','lessons-19','checks','skill-0','skill-1','skill-2','core','rules','guide']) {
   vm.runInContext(read(part),context);
 }
 const app = read('app');

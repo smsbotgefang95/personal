@@ -104,7 +104,8 @@
       try {
         const options={method:payload?'POST':'GET',cache:'no-store',mode:'same-origin',
           credentials:'omit',redirect:'error',signal:ctrl.signal,
-          headers:{Authorization:'Bearer '+credential,'X-Logic-Drills':'1','X-Logic-Mistakes':'1','X-Logic-Checks':'2'}};
+          headers:{Authorization:'Bearer '+credential,'X-Logic-Drills':'1','X-Logic-Mistakes':'1',
+            'X-Logic-Checks':'2','X-Logic-Skills':'1'}};
         if(payload) {
           options.headers['Content-Type']='application/json';
           options.body=JSON.stringify(payload);

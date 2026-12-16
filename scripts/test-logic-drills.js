@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const source = name => readFileSync(path.join(__dirname,'../assets/logic-'+name+'.js'),'utf8');
 const window = {logicLessons:[]};
 const context = vm.createContext({window});
-for (const name of ['lessons-01','lessons-10','lessons-19','checks','core','merge','sync','rules','guide']) {
+for (const name of ['lessons-01','lessons-10','lessons-19','checks','skill-0','skill-1','skill-2','core','merge','sync','rules','guide']) {
   vm.runInContext(source(name),context);
 }
 const app = source('app');
@@ -64,6 +64,24 @@ function openApp(journal=new Map()) {
   };
 }
 
+test('an incomplete bank retries once and never opens the saved journal or sends a sync request',()=>{
+  const session=new Map(),main={};
+  let reloads=0;
+  const options={
+    document:{querySelector:()=>main},location:{reload(){reloads++;}},
+    window:{
+      logicSync:{create(){assert.fail('partial bank must not access the journal');}},
+      logicCore:{...C,normal:C.normal.slice(0,-28)},
+      sessionStorage:{getItem:key=>session.get(key),setItem:(key,value)=>session.set(key,value)}
+    }
+  };
+  vm.runInNewContext(app,options);
+  assert.equal(reloads,1);
+  vm.runInNewContext(app,options);
+  assert.equal(reloads,1);
+  assert.match(main.textContent,/题库未加载完整/);
+});
+
 test('mixed practice selects individual rules and whole groups with a bounded custom question count',()=>{
   const journal=new Map(),view=openApp(journal);
   assert.ok(view.html().includes('href="#mix"'));
@@ -76,16 +94,16 @@ test('mixed practice selects individual rules and whole groups with a bounded cu
   assert.match(view.click('mix-clear'),/请至少选择一条规则/);
   view.click('mix-start');
   assert.equal(journal.size,0);
-  assert.match(view.click('mix-group/0'),/已选 4 条 · 可用 25 题/);
-  assert.match(view.click('mix-rule/identity'),/已选 3 条 · 可用 18 题/);
-  assert.match(view.click('mix-count/0'),/开始练习 · 18 题/);
-  assert.match(view.click('mix-all'),/开始练习 · 160 题/);
+  assert.match(view.click('mix-group/0'),/已选 4 条 · 可用 58 题/);
+  assert.match(view.click('mix-rule/identity'),/已选 3 条 · 可用 45 题/);
+  assert.match(view.click('mix-count/0'),/开始练习 · 45 题/);
+  assert.match(view.click('mix-all'),/开始练习 · 244 题/);
   view.click('mix-clear');
   const chosen=['contradiction','conditional','value'];
   for(const key of chosen) view.click('mix-rule/'+key);
-  assert.match(view.html(),/已选 3 条 · 可用 28 题/);
+  assert.match(view.html(),/已选 3 条 · 可用 43 题/);
   assert.match(view.click('mix-count/5'),/开始练习 · 5 题/);
-  for(const n of ['','0','-1','2.5','29']) {
+  for(const n of ['','0','-1','2.5','44']) {
     assert.equal(view.changeCount(n).disabled,true);
     view.click('mix-start');
     assert.equal(journal.size,0);
@@ -138,7 +156,7 @@ test('judgment picker keeps its own selection, validates the available checks an
     assert.equal(journal.size,0);
   }
   assert.equal(view.changeCount('7').textContent,'开始练习 · 7 题');
-  assert.match(view.visit('#mix'),/已选 17 条 · 可用 160 题/);
+  assert.match(view.visit('#mix'),/已选 17 条 · 可用 244 题/);
   assert.match(view.html(),/开始练习 · 10 题/);
   view.click('mix-clear');
   assert.match(view.visit('#check'),/已选 3 条 · 可用 14 题/);
@@ -196,6 +214,96 @@ test('judgment accuracy excludes scenarios, and an unfinished judgment set resum
   assert.match(resumed.click('check'),/正确率 50%/);
   assert.equal(C.wrong(resumed.saved()).length,0);
   assert.equal(C.stats(resumed.saved()).total,3);
+});
+
+for (const [type,title] of ['找漏洞','学追问','改说法'].entries()) {
+  test(title+' has independent rule and size controls, filtered scoring, comparison reading and a same-mode recap',()=>{
+    const journal=new Map(),view=openApp(journal);
+    view.visit('#home');
+    view.click('skills');
+    assert.match(view.dialog(),/跨类多选规则/);
+    const route='skill/'+type;
+    const picker=view.click(route);
+    assert.equal(view.location.hash,'#'+route);
+    assert.ok(picker.includes('aria-pressed="true">'+title+'</button>'));
+    assert.equal((picker.match(/data-action="mix-rule\//g)||[]).length,17);
+    assert.equal((picker.match(/data-action="mix-group\//g)||[]).length,3);
+    assert.match(picker,/已选 17 条 · 可用 56 题/);
+    assert.match(picker,/开始练习 · 5 题/);
+    assert.match(view.click('mix-count/0'),/开始练习 · 56 题/);
+    view.click('mix-clear');
+    for(const [group,size] of [12,12,32].entries()){
+      assert.ok(view.click('mix-group/'+group).includes('开始练习 · '+size+' 题'));
+      view.click('mix-group/'+group);
+    }
+    const rules=['contradiction','syllogism','value'];
+    for(const rule of rules) view.click('mix-rule/'+rule);
+    assert.match(view.html(),/已选 3 条 · 可用 9 题/);
+    for(const size of ['', '0','2.1','10']) {
+      assert.equal(view.changeCount(size).disabled,true);
+      view.click('mix-start');
+      assert.equal(journal.size,0);
+    }
+    assert.equal(view.changeCount('7').textContent,'开始练习 · 7 题');
+    const other='skill/'+((type+1)%3);
+    assert.match(view.click(other),/已选 17 条 · 可用 56 题/);
+    view.click('mix-clear');
+    assert.match(view.click(route),/开始练习 · 7 题/);
+    assert.match(view.click('mix-start'),/第 1 \/ 7 题/);
+    const run=view.saved().runs.practice;
+    const pool=run.items.map(i=>C.bank.get(i.key));
+    assert.equal(run.title,title);
+    assert.equal(new Set(keys(pool)).size,7);
+    assert.deepEqual(new Set(pool.slice(0,3).map(q=>q.rule)),new Set(rules));
+    for(const q of pool) {
+      assert.equal(q.type,type);
+      assert.ok(rules.includes(q.rule));
+      assert.match(view.html(),/daily-category/);
+      assert.equal((view.html().match(/data-action="answer\//g)||[]).length,3);
+      assert.ok(!view.html().includes(q.reasoning[0]));
+      const feedback=view.click('answer/'+q.answer);
+      assert.ok(feedback.includes(q.reasoning[0]));
+      if(q.rule==='contradiction') assert.match(feedback,/对照阅读 · /);
+      view.click('next');
+    }
+    assert.match(view.html(),/答对 7 \/ 7 题/);
+    for(const key of rules) assert.ok(view.html().includes('href="#progress/'+key+'"'));
+    assert.match(view.click(route),/开始练习 · 7 题/);
+    assert.equal((view.html().match(/正确率 100%/g)||[]).length,3);
+    assert.doesNotMatch(view.click(other),/正确率 100%/);
+    assert.match(view.html(),/已选 0 条/);
+    view.visit('#progress');
+    assert.match(view.click(route),/已选 3 条 · 可用 9 题/);
+  });
+}
+
+test('a pending skill answer survives switching modes and reopening, then retries in the original mode',()=>{
+  const journal=new Map(),view=openApp(journal);
+  view.visit('#skill/1');
+  view.click('mix-clear');
+  view.click('mix-rule/excluded');
+  view.changeCount('1');
+  view.click('mix-start');
+  view.click('answer/2');
+  const original=view.saved();
+  const q=C.bank.get(original.runs.practice.items[0].key);
+  assert.match(q.key,/^s1\./);
+  assert.match(view.visit('#skill/2'),/继续学追问/);
+  view.click('mix-start');
+  assert.match(view.dialog(),/继续原练习/);
+  assert.deepEqual(view.saved(),original);
+  const resumed=openApp(journal);
+  assert.ok(resumed.visit('#practice').includes(q.reasoning[0]));
+  assert.match(resumed.click('next'),/重做这 1 题/);
+  assert.equal(C.wrong(resumed.saved())[0].key,q.key);
+  assert.ok(resumed.click('retry').includes(q.text));
+  resumed.click('answer/0');
+  assert.match(resumed.click('next'),/本轮规则表现/);
+  assert.match(resumed.click('skill/1'),/正确率 50%/);
+  assert.equal(C.wrong(resumed.saved()).length,0);
+  assert.match(resumed.visit('#lesson/'+q.lessonId),/答对 0 \/ 3/);
+  resumed.visit('#progress');
+  assert.match(resumed.click('skill/3'),/已选 17 条 · 可用 76 题/);
 });
 
 test('configuring a mix keeps an unfinished practice until the learner explicitly starts over',()=>{
@@ -279,12 +387,12 @@ test('a saved legacy daily set is refreshed on Start only if untouched, and stal
 });
 
 test('the answer rule assigns every question exactly once across three categories and 17 drills',()=>{
-  assert.equal(C.questions.length,160);
-  assert.equal(C.bank.size,160);
+  assert.equal(C.questions.length,244);
+  assert.equal(C.bank.size,244);
   assert.equal(rules.length,17);
   assert.equal(sets.size,20);
   const categories=Array.from(sections,(_,i)=>sets.get('drill-'+i));
-  assert.deepEqual(categories.map(s=>s.pool.length),[25,33,102]);
+  assert.deepEqual(categories.map(s=>s.pool.length),[58,54,132]);
   assert.deepEqual(keys(categories.flatMap(s=>s.pool)),keys(C.questions));
   const assigned=[];
   for(const rule of rules) {
@@ -381,7 +489,7 @@ for(const key of ['contradiction','1']) {
       const feedback=view.click('answer/'+choice);
       assert.ok(feedback.includes(q.reasoning[0]));
       if(key==='contradiction' && !q.valid) {
-        assert.match(feedback,/推理有漏洞/);
+        assert.match(feedback,q.supplemental?/(答对了|再想一步) · 矛盾律/:/推理有漏洞/);
         assert.doesNotMatch(feedback,/(答对了|再想一步)\s*·\s*情感误导/);
         assert.match(feedback,/对照阅读\s*·\s*情感误导/);
       }

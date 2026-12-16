@@ -26,6 +26,7 @@ DAY = "2028-02-29"
 DRILLS = [("X-Logic-Drills", "1")]
 MISTAKES = DRILLS + [("X-Logic-Mistakes", "1")]
 CHECKS = MISTAKES + [("X-Logic-Checks", "2")]
+SKILLS = CHECKS + [("X-Logic-Skills", "1")]
 
 
 def document(seq=1):
@@ -168,7 +169,7 @@ class LogicSync(unittest.TestCase):
 
     def test_drill_slots_require_the_exact_title_and_known_binary_checks(self):
         self.assertEqual(len(api.DRILL_TITLES), 20)
-        self.assertEqual(len(api.CHOICES), 160)
+        self.assertEqual(len(api.CHOICES), 244)
         for slot, title in [
             ("drill-3", "逻辑基本规律"), ("drill-00", "逻辑基本规律"),
             ("drill-unknown", "同一律"), ("drill-identity", "排中律"),
@@ -198,29 +199,59 @@ class LogicSync(unittest.TestCase):
             {"key": f"{n}.{i}", "order": [2, 1, 0], "selected": 2}
             for n in range(1, 29) for i in range(3)
         ] + [{"key": f"c{i}", "order": [1, 0], "selected": i % 2} for i in range(76)]
-        run["index"] = 160
-        data["recent"] = [[run["id"], 159]]
+        run["items"].extend(
+            {"key": f"s{kind}.{i}", "order": [2, 0, 1], "selected": 2}
+            for kind in range(3) for i in range(28)
+        )
+        run["index"] = 244
+        data["recent"] = [[run["id"], 243]]
         data["progress"] = {
             item["key"]: dict(data["progress"]["28.2"], selected=item["selected"])
             for item in run["items"]
         }
-        status, saved = self.post(data, extra=CHECKS)
+        status, saved = self.post(data, extra=SKILLS)
         self.assertEqual(status, 200)
         self.assertEqual(saved["data"], data)
-        self.assertEqual(self.request(extra=CHECKS), (200, saved))
+        self.assertEqual(self.request(extra=SKILLS), (200, saved))
         # Old apps carry the opaque replay index through unchanged, even when
-        # their version cannot resume a 160-question practice session.
-        _, legacy = self.request(extra=MISTAKES)
-        self.assertEqual(legacy["data"]["runs"], {})
-        self.assertEqual(len(legacy["data"]["progress"]), 126)
-        self.assertEqual(legacy["data"]["recent"], data["recent"])
-        self.assertEqual(self.post(legacy["data"], legacy["revision"], extra=MISTAKES), (200, legacy))
-        for key, selected in [("c76", 0), ("c042", 0), ("c42", 2), ("c75", False)]:
+        # their version cannot resume a 244-question practice session.
+        for headers, size in [(MISTAKES, 126), (CHECKS, 160)]:
+            _, legacy = self.request(extra=headers)
+            self.assertEqual(legacy["data"]["runs"], {})
+            self.assertEqual(len(legacy["data"]["progress"]), size)
+            self.assertEqual(legacy["data"]["recent"], data["recent"])
+            self.assertEqual(self.post(legacy["data"], legacy["revision"], extra=headers), (200, legacy))
+        for key, selected in [("c76", 0), ("c042", 0), ("c42", 2), ("c75", False),
+                              ("s3.0", 0), ("s0.28", 1), ("s2.01", 1), ("s1.2", 3)]:
             invalid = dict(data, progress={key: dict(data["progress"]["c75"], selected=selected)})
-            self.assertEqual(self.post(invalid, saved["revision"], extra=CHECKS)[0], 400)
-        invalid = dict(data, recent=[[run["id"], 160]])
-        self.assertEqual(self.post(invalid, saved["revision"], extra=CHECKS)[0], 400)
-        self.assertEqual(self.request(extra=CHECKS), (200, saved))
+            self.assertEqual(self.post(invalid, saved["revision"], extra=SKILLS)[0], 400)
+        invalid = dict(data, recent=[[run["id"], 244]])
+        self.assertEqual(self.post(invalid, saved["revision"], extra=SKILLS)[0], 400)
+        self.assertEqual(self.request(extra=SKILLS), (200, saved))
+
+    def test_skill_sessions_and_answers_survive_legacy_sync_and_retries(self):
+        data = document()
+        data["runs"]["daily"] = dict(document()["runs"]["practice"], id="f" * 32, title="今日五题")
+        run = data["runs"]["practice"]
+        run["title"] = "学追问"
+        run["items"][0]["key"] = "s1.27"
+        data["progress"]["s1.27"] = dict(data["progress"]["28.2"])
+        data["progress"]["c75"] = dict(data["progress"]["28.2"], selected=0)
+        for headers in [CHECKS, CHECKS + [("X-Logic-Skills", "2")],
+                        SKILLS + [("X-Logic-Skills", "1")], [("X-Logic-Skills", "1")]]:
+            self.assertEqual(self.post(dict(data, runs={}), extra=headers)[0], 400)
+            self.assertEqual(self.post(dict(data, progress={}), extra=headers)[0], 400)
+        status, saved = self.post(data, extra=SKILLS)
+        self.assertEqual(status, 200)
+        _, old = self.request(extra=CHECKS)
+        self.assertEqual(set(old["data"]["progress"]), {"c75", "28.2"})
+        self.assertEqual(set(old["data"]["runs"]), {"daily"})
+        self.assertEqual(self.post(document(), extra=CHECKS), (409, old))
+        changed = dict(old["data"], days={DAY: 4})
+        status, result = self.post(changed, saved["revision"], extra=CHECKS)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.post(changed, saved["revision"], extra=CHECKS), (200, result))
+        self.assertEqual(self.request(extra=SKILLS)[1]["data"], dict(data, days={DAY: 4}))
 
     def test_mixed_checks_survive_older_clients_writes_conflicts_and_retries(self):
         data = document()

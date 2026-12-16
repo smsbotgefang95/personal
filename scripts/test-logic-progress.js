@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const source = name => readFileSync(path.join(__dirname,'../assets/logic-'+name+'.js'),'utf8');
 const window = {logicLessons:[]};
 const context = vm.createContext({window});
-for(const name of ['lessons-01','lessons-10','lessons-19','checks','core','rules','guide']) {
+for(const name of ['lessons-01','lessons-10','lessons-19','checks','skill-0','skill-1','skill-2','core','rules','guide']) {
   vm.runInContext(source(name),context);
 }
 const app=source('app');
@@ -29,7 +29,7 @@ function attempt(state,key,...results) {
 test('the empty report includes every rule with its question count and no fabricated accuracy',()=>{
   const groups=progress(C.empty());
   assert.deepEqual(Array.from(groups,g=>g.index),[0,1,2]);
-  assert.deepEqual(Array.from(groups,g=>g.size),[25,33,102]);
+  assert.deepEqual(Array.from(groups,g=>g.size),[58,54,132]);
   assert.deepEqual(Array.from(groups,g=>g.entries.length),[4,4,9]);
   const entries=groups.flatMap(g=>g.entries);
   assert.deepEqual(Array.from(entries,e=>e.rule.key),Array.from(rules,r=>r.key));
@@ -169,7 +169,7 @@ test('the progress screen links all 17 rules to their explanations and drills, w
   assert.ok(refreshed.includes('href="#review/contradiction"'));
   const quiz=view.click('drill/identity');
   const {items}=state.runs['drill-identity'];
-  assert.equal(items.length,7);
+  assert.equal(items.length,13);
   assert.ok(items.every(i=>C.bank.get(i.key).rule==='identity'));
   assert.ok(quiz.includes(C.bank.get(items[0].key).text));
 });

@@ -10,7 +10,7 @@ let seed = 28;
 const math = Object.create(Math);
 math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 const context = vm.createContext({ window: { logicLessons: [] }, Math: math });
-for (const name of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core', 'rules', 'guide']) {
+for (const name of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'skill-0', 'skill-1', 'skill-2', 'core', 'rules', 'guide']) {
   const filename = path.join(__dirname, '..', 'assets', 'logic-' + name + '.js');
   vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
 }
@@ -70,7 +70,21 @@ test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced 
       assert.equal(q.choices.length, 3);
     }
   }
-  assert.equal(normal.length, 84);
+  assert.equal(normal.length, 168);
+  for(const type of [0,1,2]) {
+    const pool=normal.filter(q=>q.type===type);
+    assert.equal(pool.length,56);
+    for(const {key} of context.window.logicRules.rules) {
+      assert.ok(pool.filter(q=>q.rule===key).length>=3,type+' '+key);
+    }
+    for(let i=0;i<28;i++) {
+      const q=bank.get('s'+type+'.'+i);
+      assert.equal(q.type,type);
+      assert.equal(q.choices.length,3);
+      assert.equal(q.answer,0);
+      if(type===1) for(const question of q.choices) assert.match(question,/？$/);
+    }
+  }
   assert.equal(checks.length, 76);
   assert.equal(checks.filter(q => q.valid).length, 38);
   for (const [i, check] of checks.entries()) {
@@ -82,7 +96,7 @@ test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced 
     assert.equal(q.choices.length, 2);
     assert.equal(q.choices[q.answer], check.valid ? '推理成立' : '推理有漏洞');
   }
-  assert.equal(questions.length, 160);
+  assert.equal(questions.length, 244);
   assert.equal(bank.size, questions.length);
   const seen = new Set();
   for (const q of questions) {
@@ -100,7 +114,7 @@ test('All 17 rules have at least two valid and two flawed judgments, grouped by 
   const {rules} = context.window.logicRules;
   assert.equal(rules.length, 17);
   const sizes = groups => [0, 1, 2].map(i => groups.get('drill-' + i).pool.length);
-  assert.deepEqual(sizes(sets), [25, 33, 102]);
+  assert.deepEqual(sizes(sets), [58, 54, 132]);
   assert.deepEqual(sizes(judgmentSets), [22, 18, 36]);
   for (const {key, section} of rules) {
     const {pool} = judgmentSets.get('drill-' + key);
@@ -278,10 +292,13 @@ test('A partial question bank cannot hang the scheduler', () => {
   assert.equal(new Set(set.map(q => q.lessonId)).size, 2);
 });
 
-test('60 daily sessions rotate all 17 rules and the full bank without premature reviews', () => {
+test('daily practice rotates all 17 rules and the expanded bank without premature reviews', () => {
   const state = core.empty();
   const practiced = new Set();
-  for (let i = 0; i < 60; i++) {
+  // The first three sessions are all new. The fifth slot then goes to
+  // spaced review, leaving four new questions a day until the bank runs out.
+  const days=3+Math.ceil((questions.length-15)/4);
+  for (let i = 0; i < days; i++) {
     const day = dateKey(date(i));
     const set = daily(state,i);
     assert.equal(new Set(set.map(q => q.lessonId)).size, 5, day);
@@ -293,10 +310,11 @@ test('60 daily sessions rotate all 17 rules and the full bank without premature 
       answer(state, q, q.answer, i);
     }
     if(i===3) assert.equal(practiced.size,17);
+    if(i===59) assert.ok(core.stats(state).seen>=243);
   }
-  assert.equal(core.stats(state).total, 300);
+  assert.equal(core.stats(state).total, days*5);
   assert.equal(core.stats(state).seen, questions.length);
-  assert.equal(core.streak(state, date(59)), 60);
+  assert.equal(core.streak(state, date(days-1)), days);
 });
 
 test('Mixed practice rejects empty, invalid and oversized requests and counts each rule once',()=>{
@@ -335,7 +353,11 @@ test('Custom judgments draw only from the selected rules, with no scenarios or r
   for(const n of [0,-1,1.5,NaN,Infinity,available.length+1]) assert.equal(draw(n).length,0);
 });
 
-for(const [mode,source,groups] of [['随机练习',questions,sets],['推理判断',judgments,judgmentSets]]) {
+const scenarioModes=['找漏洞','学追问','改说法'].map((title,type)=>{
+  const source=normal.filter(q=>q.type===type);
+  return [title,source,core.drillSets(catalog,source)];
+});
+for(const [mode,source,groups] of [['随机练习',questions,sets],['推理判断',judgments,judgmentSets],...scenarioModes]) {
   test(mode+' rotates every available rule per round until all questions are used',()=>{
     const keys=new Set(context.window.logicRules.rules.map(r=>r.key));
     const pool=core.mixedPool(core.empty(),keys,source.length,groups);

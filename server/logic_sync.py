@@ -16,6 +16,8 @@ CHOICES.update({f"c{i}": 2 for i in range(16)})
 DRILL_CHECKS = {f"c{i}" for i in range(16, 42)}
 MIXED_CHECKS = {f"c{i}" for i in range(42, 76)}
 CHOICES.update(dict.fromkeys(DRILL_CHECKS | MIXED_CHECKS, 2))
+SKILL_ITEMS = {f"s{kind}.{i}" for kind in range(3) for i in range(28)}
+CHOICES.update(dict.fromkeys(SKILL_ITEMS, 3))
 TITLES = set("""
     今日五题 随机练习 推理判断 找漏洞 学追问 改说法 判断推理 错题复习 再试一次
     否定前件 肯定后件 中项不周延 偷换概念 窃取论题 虚假假设 稻草人谬误 误用传统
@@ -181,14 +183,18 @@ def handle(handler, path, secret, lock, atomic_write):
     supports_drills = headers.get_all("X-Logic-Drills", []) == ["1"]
     supports_mistakes = supports_drills and headers.get_all("X-Logic-Mistakes", []) == ["1"]
     supports_checks = supports_mistakes and headers.get_all("X-Logic-Checks", []) == ["2"]
+    supports_skills = supports_checks and headers.get_all("X-Logic-Skills", []) == ["1"]
+    hidden = set() if supports_skills else SKILL_ITEMS
+    if not supports_checks:
+        hidden = hidden | MIXED_CHECKS
 
-    def uses_mixed_checks(run):
-        return any(item["key"] in MIXED_CHECKS for item in run["items"])
+    def uses_hidden_items(run):
+        return any(item["key"] in hidden for item in run["items"])
 
     def supports_run(slot, run):
         # A resumed run looks up every question. Never return a partial or
         # renumbered run, even for a slot the client already knows.
-        if not supports_checks and uses_mixed_checks(run):
+        if uses_hidden_items(run):
             return False
         if slot in MISTAKE_TITLES:
             return supports_mistakes
@@ -213,9 +219,9 @@ def handle(handler, path, secret, lock, atomic_write):
             if incoming["baseRevision"] is not None:
                 _identifier(incoming["baseRevision"])
             _validate(incoming["data"])
-            if not supports_checks:
-                _check(MIXED_CHECKS.isdisjoint(incoming["data"]["progress"]))
-                _check(not any(uses_mixed_checks(run) for run in incoming["data"]["runs"].values()))
+            if hidden:
+                _check(hidden.isdisjoint(incoming["data"]["progress"]))
+                _check(not any(uses_hidden_items(run) for run in incoming["data"]["runs"].values()))
         except (ValueError, RecursionError, OSError):
             return error(400, "invalid_payload")
 
@@ -229,9 +235,9 @@ def handle(handler, path, secret, lock, atomic_write):
                 data = incoming["data"]
                 if "learned" in current["data"]:
                     data["learned"] = {**current["data"]["learned"], **data.get("learned", {})}
-                if not supports_checks:
+                if hidden:
                     for key, row in current["data"]["progress"].items():
-                        if key in MIXED_CHECKS:
+                        if key in hidden:
                             data["progress"][key] = row
                     for slot, run in current["data"]["runs"].items():
                         if not supports_run(slot, run):
@@ -245,9 +251,9 @@ def handle(handler, path, secret, lock, atomic_write):
     except (OSError, ValueError, RecursionError):
         return error(503, "sync_unavailable")
     # GET, successful POST, and revision conflicts use the same projection.
-    if not supports_checks and current["data"]:
+    if hidden and current["data"]:
         data = current["data"]
         visible = {k: v for k, v in data["runs"].items() if supports_run(k, v)}
-        progress = {k: v for k, v in data["progress"].items() if k not in MIXED_CHECKS}
+        progress = {k: v for k, v in data["progress"].items() if k not in hidden}
         current = {**current, "data": {**data, "runs": visible, "progress": progress}}
     return handler.send_json(status, current, cors=False)

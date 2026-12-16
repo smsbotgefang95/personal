@@ -12,6 +12,12 @@
     const key = 'c' + i;
     bank.set(key, { ...q, key, type: 3, choices: ['推理成立','推理有漏洞'], answer: q.valid ? 0 : 1 });
   });
+  // Supplemental scenarios have independent, append-only IDs. Their linked
+  // lesson is for reading and does not change that lesson's three exercises.
+  window.logicSkills?.forEach((pool,type) => pool.forEach((q,i) => {
+    const key = 's' + type + '.' + i;
+    bank.set(key, { ...q, key, type, answer: 0, supplemental: true });
+  }));
   const questions = [...bank.values()];
   const normal = questions.filter(q => q.type < 3);
   function dateKey(date = new Date(), delta = 0) {

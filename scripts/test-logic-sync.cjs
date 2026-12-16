@@ -21,7 +21,7 @@ function device(base, migrate = false, clockOffset = 0) {
   const context = vm.createContext({
     window: { logicLessons: [] }, Date: DeviceClock, TextEncoder, atob, btoa, setTimeout, clearTimeout, AbortController, console
   });
-  for (const part of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core', 'merge', 'sync', 'rules', 'guide']) {
+  for (const part of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'skill-0', 'skill-1', 'skill-2', 'core', 'merge', 'sync', 'rules', 'guide']) {
     const filename = path.join(root, 'assets', 'logic-' + part + '.js');
     vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
   }
@@ -40,11 +40,12 @@ function device(base, migrate = false, clockOffset = 0) {
     item.note = state.progress.c0.note = note;
     storage.setItem('personal.logic.v1', JSON.stringify(state));
   }
-  const network = { loseReply: false, offline: false, leaked: false, checkVersions: new Set() };
+  const network = { loseReply: false, offline: false, leaked: false, checkVersions: new Set(), skillVersions: new Set() };
   async function fetcher(url, opts = {}) {
     if (network.offline) throw new TypeError('offline');
     const headers = new Headers(opts.headers);
     network.checkVersions.add(opts.method + ' ' + headers.get('X-Logic-Checks'));
+    network.skillVersions.add(opts.method + ' ' + headers.get('X-Logic-Skills'));
     const request = JSON.stringify([url, opts.body, [...headers]]);
     network.leaked ||= request.includes(note) || request.includes(secret);
     const response = await fetch(base + url, { ...opts, redirect: 'error' });
@@ -332,6 +333,54 @@ test('custom 推理判断 resumes across devices and syncs new judgments and mis
     assert.deepEqual(new Set(C.wrong(client.state).map(q => q.key)),new Set([missed.key,secondMiss.key]));
   }
   for (const d of [first,second]) assert.deepEqual(d.network.checkVersions,new Set(['GET 2','POST 2']));
+});
+
+test('all three custom scenario modes resume with the same choice order and sync corrections both ways', async t => {
+  const {base, clients} = await startApi(t);
+  const first = device(base), second = device(base);
+  const a = first.open(), b = second.open();
+  clients.push(a,b);
+  const {C, guide:{catalog}} = first;
+  assert.ok(await a.connect(secret));
+  assert.ok(await b.connect(a.pairingCode()));
+  const slot='practice', keys=['excluded','scope','cause'];
+  for(const [type,title] of ['找漏洞','学追问','改说法'].entries()) {
+    const sets=C.drillSets(catalog,C.normal.filter(q=>q.type===type));
+    const pool=C.mixedPool(a.state,keys,7,sets);
+    const run=a.state.runs.practice=C.makeRun(title,pool);
+    a.save({kind:'run',slot});
+    const missed=pool.find(q=>q.rule==='excluded');
+    assert.ok(missed.key.startsWith('s'+type+'.'));
+    for(;run.index<3;run.index++) {
+      assert.ok(C.record(a.state,run.items[run.index],pool[run.index]===missed?2:0));
+      a.save({kind:'answer',slot});
+    }
+    a.save({kind:'run',slot});
+    assert.ok(await a.flush());
+    assert.ok(await b.flush());
+    const resumed=b.state.runs.practice;
+    assert.deepEqual(structuredClone(resumed),structuredClone(run));
+    assert.equal(second.C.wrong(b.state)[0].key,missed.key);
+    for(;resumed.index<7;resumed.index++) {
+      const item=resumed.items[resumed.index];
+      assert.equal(second.C.bank.get(item.key).type,type);
+      assert.ok(second.C.record(b.state,item,0));
+      b.save({kind:'answer',slot});
+    }
+    b.save({kind:'run',slot});
+    const review='mistakes-excluded';
+    const fix=b.state.runs[review]=second.C.makeRun('排中律错题',second.C.wrong(b.state));
+    b.save({kind:'run',slot:review});
+    assert.ok(second.C.record(b.state,fix.items[0],0));
+    b.save({kind:'answer',slot:review});
+    assert.ok(await b.flush());
+    assert.ok(await a.flush());
+    assert.equal(a.state.runs.practice.index,7);
+    assert.equal(a.state.progress[missed.key].total,2);
+    assert.equal(C.wrong(a.state).length,0);
+    assert.equal(C.stats(a.state).total,8*(type+1));
+  }
+  for(const d of [first,second]) assert.deepEqual(d.network.skillVersions,new Set(['GET 1','POST 1']));
 });
 
 test('17 rule and three category sessions sync independently, including new mistakes and offline retries', async t => {

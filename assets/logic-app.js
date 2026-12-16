@@ -1,9 +1,24 @@
 (() => {
 
   const C = window.logicCore;
+  // A single failed script request can leave a partial bank. Never open or
+  // sync a journal with missing question IDs. Allow one reload per tab.
+  const retryKey='logic-bank-retry';
+  if (C?.lessons.length!==28 || C.normal.length!==168 || C.questions.length!==244 || !window.logicSync) {
+    try {
+      const session=window.sessionStorage;
+      if(session && !session.getItem(retryKey)) {
+        session.setItem(retryKey,'1');
+        location.reload();
+        return;
+      }
+    } catch { /* A browser can disallow session storage. */ }
+    document.querySelector('#app').textContent='题库未加载完整。请检查网络后刷新，已保存的练习不会丢失。';
+    return;
+  }
+  try { window.sessionStorage?.removeItem(retryKey); } catch { /* Storage disabled. */ }
   const {lessons, questions, normal, bank, dateKey, stats, wrong} = C;
   const checks=questions.filter(q=>q.type===3);
-  if (lessons.length !== 28 || normal.length !== 84 || checks.length !== 76) throw new Error('题库加载不完整');
   const $ = selector => document.querySelector(selector);
   const main = $('#app'), modal = $('dialog');
 
@@ -46,7 +61,7 @@
         state.progress[key]?.wrong!==latest.progress[key]?.wrong);
       state=latest;
       renderHeader(route);
-      if(route==='rules' || (['mix','check'].includes(route) && document.activeElement?.id==='mix-size')) return;
+      if(route==='rules' || document.activeElement?.id==='mix-size') return;
       // Do not interrupt a local draft, close its explanation or disturb IME input
       // on an acknowledgement or an unrelated change from the other device.
       if(!reviewChanged && prior && current && prior.id===current.id && prior.index===current.index &&
@@ -177,7 +192,7 @@
   } catch { /* Reading also works without persistent preferences. */ }
   const edition = 'https://books.google.com/books/about/Being_Logical.html?id=Cj6FDwAAQBAJ';
   const topic = id => lessons[id-1];
-  const poolOf = id => normal.filter(q => q.lessonId===id);
+  const poolOf = id => topic(id).questions.map((_,type)=>bank.get(id+'.'+type));
   const completed = run => run?.index >= run?.items.length;
   const hit = item => item.selected === bank.get(item.key).answer;
   const answered = run => run.items.filter(t=>t.selected!==null).length;
@@ -283,7 +298,7 @@
     const modes=[
       ['mix','随机练习',catalog?'多选规则，自定题量':'10 道情境题，混合训练'],
       ['check','推理判断',catalog?'自选规则，判断推理是否成立':'分清有理有据和推理漏洞'],
-      ['skills','题型训练','专练识别、追问或改写']
+      ['skills','题型训练','找漏洞、学追问、改说法']
     ];
     const other=state.runs.practice;
     const latest=[...drills.keys()].map(slot=>[slot,state.runs[slot]])
@@ -313,13 +328,18 @@
   // and answer order through the normal practice channel only on Start.
   const mixKeys=(catalog || []).flatMap(g=>g.entries.map(e=>e.rule.key));
   // Each mode keeps its own selections. A target of zero means all available.
-  const pickers={
-    mix:{title:'随机练习',sets:drills,chosen:new Set(mixKeys),target:10,input:null,sizes:[5,10,20,0],
-      description:'可跨类多选。按规则轮流抽题，优先练新题。'},
-    check:{title:'推理判断',sets:C.drillSets(catalog || [],checks),chosen:new Set(mixKeys),target:8,input:null,sizes:[4,8,16,0],
-      description:'可跨类多选。每题判断「推理成立」或「推理有漏洞」。下方正确率只统计判断题。'}
-  };
-  const activePicker=()=>pickers[nav()[0]];
+  const pickers=new Map();
+  function addPicker(route,title,pool,sizes,description) {
+    const sets=pool===questions?drills:C.drillSets(catalog || [],pool);
+    pickers.set(route,{route,title,sets,sizes,description,chosen:new Set(mixKeys),target:sizes[1],input:null});
+  }
+  addPicker('mix','随机练习',questions,[5,10,20,0],'可跨类多选。按规则轮流抽题，优先练新题。');
+  addPicker('check','推理判断',checks,[4,8,16,0],'可跨类多选。每题判断「推理成立」或「推理有漏洞」。下方正确率只统计判断题。');
+  const scenarioSkills=skills.slice(0,3);
+  scenarioSkills.forEach((title,type)=>addPicker('skill/'+type,title,normal.filter(q=>q.type===type),
+    [3,5,10,0],`${prompts[type]}可跨类多选，下方正确率只统计「${title}」。`));
+  const activePicker=()=>pickers.get(location.hash.slice(1));
+  const pickerFor=run=>[...pickers.values()].find(p=>p.title===run.title);
   function mixOptions({chosen,sets,input,target}) {
     const max=[...chosen].reduce((total,key)=>total+sets.get('drill-'+key).pool.length,0);
     const count=input===null ? Math.min(target || max,max) : Number(input);
@@ -355,12 +375,16 @@
     if(!catalog) return '<p>规则目录还未下载，请联网后刷新。</p>';
     const saved=state.runs.practice;
     const picker=activePicker(), {title,description,chosen,input,target,sizes}=picker;
+    const bySkill=scenarioSkills.includes(title);
     const options=mixOptions(picker), {max,count,valid,hint}=options;
     return `<div class="catalog mixer">
       ${back('home','返回首页')}
-      <div class="title-row"><h1>${title}</h1>
+      <div class="title-row"><h1>${bySkill?'题型训练':title}</h1>
         <div class="mix-tools">${btn('mix-all','全选','link')}${btn('mix-clear','清空','link')}</div>
       </div>
+      ${bySkill?`<div class="reading-modes" role="group" aria-label="切换题型">
+        ${scenarioSkills.map((name,i)=>`<button data-action="skill/${i}" aria-pressed="${title===name}">${name}</button>`).join('')}
+      </div>`:''}
       <p class="muted">${description}</p>
       ${saved && !completed(saved)?`<a class="resume" href="#practice">${icon('reset')} 继续${escape(saved.title)} · 已答 ${answered(saved)} / ${saved.items.length} 题 ${icon('next')}</a>`:''}
       <div class="mix-sections">${catalog.map(group=>mixSection(group,picker)).join('')}</div>
@@ -437,7 +461,7 @@
     return `<div class="catalog drills" id="catalog-top" tabindex="-1">
       <div class="title-row"><h1>规则专项 <small>已练 ${total.seen} / ${questions.length} 题</small></h1>
         ${link('rules',icon('book',17)+'规则总览')}</div>
-      <p class="muted">点规则名称看讲解，点右侧按钮练习。每条规则单独保存进度。${link('mix','多选规则混合练习')} · ${link('check','自选推理判断')}</p>
+      <p class="muted">点规则名称看讲解，点右侧按钮练习。每条规则单独保存进度。${link('mix','多选规则混合练习')} · ${link('check','自选推理判断')} · ${link('skill/0','题型训练')}</p>
       <div class="catalog-jumps">${catalog.map(({index,title,entries})=>{
         const {pool}=drills.get('drill-'+index);
         return `<button class="catalog-jump group-${index}" data-action="jump/drill-${index}">
@@ -767,12 +791,12 @@
   // A principle can have comparison reading without directly exemplifying
   // the fallacy in that lesson. Never present that title as the answer.
   function compareOnly(q) {
-    return q.valid || (q.type===3 && guide?.primary?.(q.lessonId)?.key!==q.rule);
+    return q.supplemental || q.valid || guide?.primary?.(q.lessonId)?.key!==q.rule;
   }
   function quiz(run,set) {
     const {items,index}=run;
-    const judgment=run.title===pickers.check.title;
-    const grouped=run===state.runs.daily || run.title===pickers.mix.title || judgment;
+    const picker=pickerFor(run);
+    const grouped=run===state.runs.daily || !!picker;
     const reviewing=set?.review;
     const parent=reviewing?(set.key==='all'?'review':'review/'+set.key):set?'drills/'+set.key:'home';
     if (completed(run)) {
@@ -781,7 +805,7 @@
       const remaining=reviewing?outstanding(set).length:0;
       const nextAction=errors.length?btn('retry','重做这 '+errors.length+' 题'):
         reviewing?(remaining?btn('mistakes/'+set.key,'复习剩余 '+remaining+' 题'):''):
-        set?btn('drill/'+set.key,set.mixed?'再练一组':'再练本条'):btn(judgment?'check':'mix','再练一组');
+        set?btn('drill/'+set.key,set.mixed?'再练一组':'再练本条'):btn(picker?.route || 'mix','再练一组');
       return `<div class="narrow"><section class="sheet recap">${illustration(1)}
         <p class="eyebrow">${escape(run.title)} · 本轮完成</p><h1>答对 ${items.filter(hit).length} / ${items.length} 题</h1>
         <p>${reviewing?(remaining?`本次复习范围内还有 ${remaining} 道错题。`:'这个范围内的错题已全部订正。'):
@@ -792,6 +816,8 @@
     }
     const item=items[index], q=bank.get(item.key), l=topic(q.lessonId);
     const category=grouped && catalog ? catalog[ruleSet(q).section] : null;
+    const diagnosis=q.supplemental && catalog ? ruleSet(q).name[0]
+      : q.valid?'推理成立':compareOnly(q)?'推理有漏洞':l.title;
     const answered=item.selected!==null, correct=hit(item);
     return `<div class="narrow">${back(parent,reviewing?'暂停并返回错题本':set?'暂停并返回规则专项':'暂停并返回')}
     <section class="quiz sheet"><div class="spread"><b>${escape(run.title)}</b><span class="hint">第 ${index+1} / ${items.length} 题</span></div>${meter(index+Number(answered),items.length)}
@@ -804,7 +830,7 @@
       return `<button class="choice ${mark?good?'correct':'incorrect':''}" data-action="answer/${choice}" ${answered?'disabled':''}><b>${'ABC'[i]}</b><span>${q.choices[choice]}</span>${mark?icon(good?'tick':'close'):''}</button>`;
     }).join('')}</div>
     ${answered?`<div class="feedback ${correct?'good':'bad'}" tabindex="-1" role="status">
-    <h3>${correct?'答对了':'再想一步'} · ${q.valid?'推理成立':compareOnly(q)?'推理有漏洞':l.title}</h3><p>${q.why}</p>
+    <h3>${correct?'答对了':'再想一步'} · ${diagnosis}</h3><p>${q.why}</p>
     ${guide?.answer?.(q) || ''}
     <p><b>${q.valid?'下次也可以这样想':'试试这样说'}　</b>${q.better}</p>
     <details class="expand"><summary>${compareOnly(q)?'对照阅读':'相关讲解'} · ${l.title}</summary>
@@ -822,7 +848,7 @@
     });
   }
   function renderHeader(route) {
-    const tab=reviews.has(route)?'review':drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice','mix','check'].includes(route)?'home':route;
+    const tab=reviews.has(route)?'review':drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice','mix','check','skill'].includes(route)?'home':route;
     $('nav').innerHTML=tabs.map(([url,title,symbol])=>`<a href="#${url}" ${tab===url?'aria-current="page"':''}>${icon(symbol)}${title}${url==='review'&&wrong(state).length?`<em>${wrong(state).length}</em>`:''}</a>`).join('');
     $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
     $('#about').innerHTML=icon('help',22);
@@ -839,7 +865,7 @@
     renderHeader(route);
     let html;
     if (route==='library') html=library();
-    else if(route==='mix' || route==='check') html=mixPage();
+    else if(activePicker()) html=mixPage();
     else if(route==='drills') html=drillDirectory();
     else if(drills.has(route)) html=state.runs[route]?quiz(state.runs[route],drills.get(route)):drillDirectory();
     else if(route==='rules') html=guide?guide.page(id,from,context==='library'):'<p>逻辑基础还未下载，请联网后刷新。其他练习仍可使用。</p>';
@@ -916,7 +942,8 @@
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
           <p>答题后，点解析里的规则名称查看详解。规则说明针对题干中的推理，无论你选哪个答案，都可以对照学习。</p>
           <p>「今日五题」${dailyHelp}题库包括 ${normal.length} 道情境题和 ${questions.length-normal.length} 道推理判断题。</p>
-          <p>「随机练习」和「推理判断」都可以跨类别多选规则。点「清空」后勾选想练的规则，也可以整类选取。输入题量，或点「全部」练完所选范围内的题目。题量足够时，每条规则至少出一题。</p>
+          <p>「随机练习」「推理判断」和「题型训练」都可以跨类别多选规则。点「清空」后勾选想练的规则，也可以整类选取。输入题量，或点「全部」练完所选范围内的题目。题量足够时，每条规则至少出一题。</p>
+          <p>「题型训练」可切换「找漏洞」「学追问」「改说法」。每种题型分别选题，正确率也按当前题型统计。</p>
           <p>「推理判断」只出判断题，选题页的正确率也只统计判断题。答题记录会计入「我的进度」，答错的题会进入错题本。</p>
           <p>「规则专项」把 ${questions.length} 道练习题按解析中的主要规则归类。可以逐条练习，也可以选一大类混合练 5 题。各条规则、各类混合练习都能分别暂停和继续，答错的题会进入错题本。</p>
           <p>「错题本」沿用同样的分类。可以复习单条规则、整类或全部错题。复习进度单独保存，一道题在任意练习中答对后，就会从各处的错题列表移出。</p>
@@ -959,8 +986,11 @@
         break;
       }
       case 'skills':
-        show('选择题型训练',`<p>每组 5 题，优先练习做得少的题目。</p>`+skills.slice(0,3).map((skill,i)=>btn('skill/'+i,`<span><strong>${skill}</strong><small>${prompts[i]}</small></span>${icon('next')}`,'mode')).join('')); break;
-      case 'skill': start(skills[id],C.practice(state,questions.filter(q=>q.type===id),5)); break;
+        show('选择题型训练',`<p>选择题型后，可跨类多选规则并自定题量。</p>`+scenarioSkills.map((skill,i)=>btn('skill/'+i,`<span><strong>${skill}</strong><small>${prompts[i]}</small></span>${icon('next')}`,'mode')).join('')); break;
+      case 'skill':
+        if(catalog) go(id===3?'check':'skill/'+id);
+        else start(skills[id],C.practice(state,questions.filter(q=>q.type===id),5));
+        break;
       case 'lesson': start(topic(id).title,poolOf(id)); break;
       case 'progress-order':
         progressByRate=param==='rate';
@@ -1010,7 +1040,7 @@
           break;
         }
         const set=drills.get(slot);
-        const title=set?set.name[0]:run.title===pickers.check.title?run.title:'再试一次';
+        const title=set?set.name[0]:pickerFor(run)?.title || '再试一次';
         start(title,run.items.filter(i=>!hit(i)).map(i=>bank.get(i.key)),set?slot:'practice');
         break;
       }

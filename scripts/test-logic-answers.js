@@ -7,7 +7,7 @@ const path = require('node:path');
 const script = name => fs.readFileSync(path.join(__dirname,'../assets/logic-'+name+'.js'),'utf8');
 const window = {logicLessons:[]};
 const context = vm.createContext({window});
-for(const name of ['lessons-01','lessons-10','lessons-19','checks','core','rules','guide']) {
+for(const name of ['lessons-01','lessons-10','lessons-19','checks','skill-0','skill-1','skill-2','core','rules','guide']) {
   vm.runInContext(script(name),context);
 }
 const core=window.logicCore;
@@ -18,7 +18,7 @@ const guideFor=lang=>window.logicGuide({
 });
 
 test('every practice item has a distinct bilingual application of a real rule',()=>{
-  assert.equal(core.questions.length,160);
+  assert.equal(core.questions.length,244);
   assert.equal(core.questions.filter(q=>q.valid).length,38);
   for(const q of core.questions) {
     assert.ok(byKey.has(q.rule),q.key);

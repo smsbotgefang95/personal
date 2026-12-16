@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const source = name => readFileSync(path.join(__dirname,'../assets/logic-'+name+'.js'),'utf8');
 const window = {logicLessons:[]};
 const context = vm.createContext({window});
-for(const name of ['lessons-01','lessons-10','lessons-19','checks','core','merge','sync','rules','guide']) {
+for(const name of ['lessons-01','lessons-10','lessons-19','checks','skill-0','skill-1','skill-2','core','merge','sync','rules','guide']) {
   vm.runInContext(source(name),context);
 }
 const app = source('app');
@@ -75,7 +75,7 @@ function openApp(storage) {
   return {html,saved,run,visit,click,review,answer};
 }
 
-test('all 160 mistakes appear once in rule order, using the question diagnosis even for comparison lessons',()=>{
+test('all 244 mistakes appear once in rule order, using the question diagnosis even for comparison lessons',()=>{
   const view=openApp(journal(keys(C.questions)));
   const displayed=ids(view.html());
   assert.deepEqual(displayed.slice().sort(),keys(C.questions));
