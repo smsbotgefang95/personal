@@ -14,11 +14,14 @@ const root = path.resolve(__dirname, '..');
 const secret = 'dummy-secret';
 const note = 'LOCAL_ONLY_84';
 
-function device(base, migrate = false) {
+function device(base, migrate = false, clockOffset = 0) {
+  class DeviceClock extends Date {
+    static now() { return super.now() + clockOffset; }
+  }
   const context = vm.createContext({
-    window: { logicLessons: [] }, TextEncoder, atob, btoa, setTimeout, clearTimeout, AbortController, console
+    window: { logicLessons: [] }, Date: DeviceClock, TextEncoder, atob, btoa, setTimeout, clearTimeout, AbortController, console
   });
-  for (const part of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core', 'merge', 'sync']) {
+  for (const part of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core', 'merge', 'sync', 'rules']) {
     const filename = path.join(root, 'assets', 'logic-' + part + '.js');
     vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
   }
@@ -52,10 +55,10 @@ function device(base, migrate = false) {
     return response;
   }
   const open = () => logicSync.create({ storage, fetcher, crypto: webcrypto, onChange() {}, onStatus() {} });
-  return { C, network, saved, open };
+  return { C, catalog:context.window.logicRules, network, saved, open };
 }
 
-test('two devices migrate, resume, retry and recover a lost reply without sharing notes', async t => {
+async function startApi(t) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'logic-sync-test-'));
   const file = path.join(tmp, 'progress.json');
   const api = spawn('/usr/bin/python3', ['-B', '-u', '-c', `
@@ -82,6 +85,11 @@ with api.ThreadingHTTPServer(("127.0.0.1", 0), api.Handler) as server:
   const { value: port } = await lines[Symbol.asyncIterator]().next();
   assert.match(port, /^\d+$/, 'API did not report its loopback port');
   const base = 'http://127.0.0.1:' + port;
+  return {base, file, clients};
+}
+
+test('two devices migrate, resume, retry and recover a lost reply without sharing notes', async t => {
+  const {base, file, clients} = await startApi(t);
   const first = device(base, true), second = device(base);
   const a = first.open(), b = second.open();
   clients.push(a, b);
@@ -158,4 +166,79 @@ with api.ThreadingHTTPServer(("127.0.0.1", 0), api.Handler) as server:
   const written = fs.readFileSync(file, 'utf8');
   assert.ok(!written.includes(note) && !written.includes(secret) && !written.includes(pairingCode.slice(7)));
   assert.equal(JSON.parse(written).data.progress[item.key].total, 2);
+});
+
+test('17 rule and three category sessions sync independently, including new mistakes and offline retries', async t => {
+  const {base, file, clients} = await startApi(t);
+  // A correction made after seeing an error is newer even when the first
+  // device's clock is ahead of the reviewing device.
+  const first = device(base, true, 30_000), second = device(base);
+  const a = first.open(), b = second.open();
+  clients.push(a,b);
+  const {C, catalog:{rules, sections}} = first;
+  const drills = [
+    ...rules.map(r=>['drill-'+r.key, r.name[0], C.questions.filter(q=>q.rule===r.key)]),
+    ...sections.map(([title],i)=>{
+      const keys = new Set(rules.filter(r=>r.section===i).map(r=>r.key));
+      return ['drill-'+i, title, C.questions.filter(q=>keys.has(q.rule))];
+    })
+  ];
+  assert.equal(drills.length,20);
+  assert.ok(await a.connect(secret));
+  a.state.runs.daily=C.makeRun('今日五题', C.normal.slice(0,5));
+  a.save({kind:'run',slot:'daily'});
+  for (const [slot,title,pool] of drills) {
+    assert.ok(pool.length,slot);
+    a.state.runs[slot]=C.makeRun(title,pool);
+    a.save({kind:'run',slot});
+  }
+  assert.ok(await a.flush());
+  assert.equal(Object.keys(a.state.runs).length,22);
+  assert.ok(await b.connect(a.pairingCode()));
+  for (const [slot,title,pool] of drills) {
+    const run=b.state.runs[slot];
+    assert.equal(run.title,title);
+    assert.deepEqual(Array.from(run.items,i=>i.key), Array.from(pool,q=>q.key));
+  }
+
+  const slot='drill-contradiction';
+  const question=C.bank.get('c16');
+  const run=a.state.runs[slot];
+  assert.equal(run.items[0].key,question.key);
+  run.items[0].note=note;
+  assert.ok(C.record(a.state,run.items[0],1-question.answer));
+  a.save({kind:'answer',slot});
+  run.index++;
+  a.save({kind:'run',slot});
+  first.network.loseReply=true;
+  assert.equal(await a.flush(),false);
+  assert.ok(first.network.offline);
+  assert.ok(await b.flush());
+  assert.equal(b.state.runs[slot].index,1);
+  assert.equal(b.state.runs[slot].items[0].note,'');
+  assert.deepEqual(Array.from(second.C.wrong(b.state),q=>q.key),['c16']);
+  const mistakeAt=b.state.progress.c16.at;
+
+  const next=b.state.runs[slot].items[1];
+  assert.ok(second.C.record(b.state,next,second.C.bank.get(next.key).answer));
+  b.save({kind:'answer',slot});
+  b.state.runs.practice=second.C.makeRun('错题复习',second.C.wrong(b.state));
+  b.save({kind:'run',slot:'practice'});
+  assert.ok(second.C.record(b.state,b.state.runs.practice.items[0],question.answer));
+  b.save({kind:'answer',slot:'practice'});
+  assert.ok(await b.flush());
+  first.network.offline=false;
+  assert.ok(await a.flush());
+  for(const client of [a,b]) {
+    assert.equal(client.state.runs[slot].items[1].selected,second.C.bank.get(next.key).answer);
+    assert.equal(client.state.runs['drill-0'].index,0);
+    assert.equal(client.state.runs.daily.index,0);
+    assert.equal(client.state.runs.practice.items[0].key,'c16');
+    assert.equal(client.state.progress.c16.total,2);
+    assert.equal(client.state.progress.c16.correct,1);
+    assert.equal(client.state.progress.c16.wrong,false);
+    assert.ok(client.state.progress.c16.at>mistakeAt);
+  }
+  assert.equal(a.state.runs[slot].items[0].note,note);
+  assert.ok(!fs.readFileSync(file,'utf8').includes(note));
 });

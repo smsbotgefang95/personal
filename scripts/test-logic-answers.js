@@ -18,8 +18,8 @@ const guideFor=lang=>window.logicGuide({
 });
 
 test('every practice item has a distinct bilingual application of a real rule',()=>{
-  assert.equal(core.questions.length,100);
-  assert.equal(core.questions.filter(q=>q.valid).length,8);
+  assert.equal(core.questions.length,126);
+  assert.equal(core.questions.filter(q=>q.valid).length,21);
   for(const q of core.questions) {
     assert.ok(byKey.has(q.rule),q.key);
     assert.equal(q.reasoning.length,2);
@@ -29,7 +29,7 @@ test('every practice item has a distinct bilingual application of a real rule',(
     assert.notEqual(q.reasoning[0],q.why);
     assert.notEqual(q.reasoning[0],window.logicRules.diagnoses[q.lessonId].note[0]);
   }
-  for(const i of [0,1]) assert.equal(new Set(core.questions.map(q=>q.reasoning[i])).size,100);
+  for(const i of [0,1]) assert.equal(new Set(core.questions.map(q=>q.reasoning[i])).size,126);
   assert.equal(core.bank.get('c0').rule,'conditional');
   assert.equal(core.bank.get('c4').rule,'conditional');
   assert.match(core.bank.get('c4').reasoning[0],/否定后件/);
@@ -97,7 +97,7 @@ test('no answers leak before choosing, and immediate feedback, recap, mistakes a
   run.index=run.items.length;
   for(const route of ['#practice','#review','#progress']) {
     const html=render(route);
-    assert.equal((html.match(/data-action="answer-rule\//g)||[]).length,100);
+    assert.equal((html.match(/data-action="answer-rule\//g)||[]).length,126);
     for(const q of core.questions) assert.ok(html.includes(q.reasoning[0]),route+' '+q.key);
   }
 });

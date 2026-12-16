@@ -13,6 +13,8 @@ MAX_BODY = 512 * 1024
 LESSONS = {str(n) for n in range(1, 29)}
 CHOICES = {f"{n}.{i}": 3 for n in LESSONS for i in range(3)}
 CHOICES.update({f"c{i}": 2 for i in range(16)})
+NEW_CHECKS = {f"c{i}" for i in range(16, 42)}
+CHOICES.update(dict.fromkeys(NEW_CHECKS, 2))
 TITLES = set("""
     今日五题 随机练习 推理判断 找漏洞 学追问 改说法 判断推理 错题复习 再试一次
     否定前件 肯定后件 中项不周延 偷换概念 窃取论题 虚假假设 稻草人谬误 误用传统
@@ -20,6 +22,28 @@ TITLES = set("""
     止于分析 简化主义 分类错误 混淆视听 以笑饰非 以泪掩过 无力反驳不算证明
     两难陷阱 以先后论因果 情感误导 功利误导 避免结论 简化推理
 """.split())
+DRILL_TITLES = {
+    "drill-0": "逻辑基本规律",
+    "drill-1": "演绎推理规则",
+    "drill-2": "论证与证据",
+    "drill-identity": "同一律",
+    "drill-contradiction": "矛盾律（不矛盾律）",
+    "drill-excluded": "排中律",
+    "drill-reason": "莱布尼茨与充足理由律",
+    "drill-conditional": "充分条件与必要条件",
+    "drill-syllogism": "三段论的中项周延",
+    "drill-alternatives": "选言推理与选项穷尽",
+    "drill-scope": "量词与适用范围",
+    "drill-premise": "前提的可靠性",
+    "drill-support": "举证责任与独立依据",
+    "drill-relevance": "论据的相关性",
+    "drill-weight": "证据强度与结论分寸",
+    "drill-fairness": "一致的证据标准",
+    "drill-whole": "分析与综合",
+    "drill-cause": "因果推断",
+    "drill-value": "事实与价值判断",
+    "drill-criteria": "分类标准与衡量指标",
+}
 
 
 def _check(condition):
@@ -44,10 +68,13 @@ def _date(value):
     _check(isinstance(value, str) and date.fromisoformat(value).isoformat() == value)
 
 
-def _run(run):
+def _run(slot, run):
     _fields(run, "id title day index items at")
     _identifier(run["id"])
-    _check(isinstance(run["title"], str) and run["title"] in TITLES)
+    if slot in ("daily", "practice"):
+        _check(isinstance(run["title"], str) and run["title"] in TITLES)
+    else:
+        _check(slot in DRILL_TITLES and run["title"] == DRILL_TITLES[slot])
     _date(run["day"])
     _number(run["at"])
     items = run["items"]
@@ -89,8 +116,7 @@ def _validate(data):
         _date(day)
         _number(count, 1)
     for slot, run in data["runs"].items():
-        _check(slot in ("daily", "practice"))
-        _run(run)
+        _run(slot, run)
     for marks in (data["marks"], data.get("learned", {})):
         _check(isinstance(marks, dict))
         for key, mark in marks.items():
@@ -127,6 +153,12 @@ def _load(path):
     return stored
 
 
+def _requires_drills(slot, run):
+    # Older apps round-trip unknown progress rows, but try to look up every
+    # question in a resumed run. Never return a partial or renumbered run.
+    return slot in DRILL_TITLES or any(item["key"] in NEW_CHECKS for item in run["items"])
+
+
 def handle(handler, path, secret, lock, atomic_write):
     # Handler.send_json always sets Cache-Control: no-store.
     def error(status, reason):
@@ -145,6 +177,7 @@ def handle(handler, path, secret, lock, atomic_write):
     auth = headers.get_all("Authorization", [])
     if len(auth) != 1 or not hmac.compare_digest(auth[0].encode("utf-8"), expected):
         return error(401, "authorization_required")
+    supports_drills = headers.get_all("X-Logic-Drills", []) == ["1"]
 
     incoming = None
     if handler.command == "POST":
@@ -170,11 +203,16 @@ def handle(handler, path, secret, lock, atomic_write):
     try:
         with lock:
             current = _load(path)
-            # Older clients omit learned lessons. Only an explicit false clears
-            # a lesson. Restore omitted keys before checking for a retried POST.
-            if incoming and current["data"] and "learned" in current["data"]:
+            # Restore fields omitted by older clients before comparing a retry
+            # with the committed document. Only an explicit false clears a mark.
+            if incoming and current["data"]:
                 data = incoming["data"]
-                data["learned"] = {**current["data"]["learned"], **data.get("learned", {})}
+                if "learned" in current["data"]:
+                    data["learned"] = {**current["data"]["learned"], **data.get("learned", {})}
+                if not supports_drills:
+                    for slot, run in current["data"]["runs"].items():
+                        if _requires_drills(slot, run):
+                            data["runs"].setdefault(slot, run)
             if incoming and incoming["data"] != current["data"]:
                 if incoming["baseRevision"] != current["revision"]:
                     status = 409
@@ -183,4 +221,9 @@ def handle(handler, path, secret, lock, atomic_write):
                     atomic_write(path, current)
     except (OSError, ValueError, RecursionError):
         return error(503, "sync_unavailable")
+    # GET, successful POST, and revision conflicts use the same projection.
+    if not supports_drills and current["data"]:
+        data = current["data"]
+        visible = {k: v for k, v in data["runs"].items() if not _requires_drills(k, v)}
+        current = {**current, "data": {**data, "runs": visible}}
     return handler.send_json(status, current, cors=False)

@@ -1,5 +1,5 @@
 // Read-only views shared by the site and the signed offline page.
-window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) => {
+window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad, drillButton=()=>''}) => {
   const {sections, rules, diagnoses, checklist} = window.logicRules;
   const byKey = new Map(rules.map(rule => [rule.key, rule]));
   // The first diagnosis is the only one that owns a lesson and its progress.
@@ -32,7 +32,7 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
   ];
   function index() {
     return `<div class="narrow guide">
-      ${back('library','谬误图鉴')}
+      <div class="guide-back">${back('library','谬误图鉴')}${link('drills','规则专项')}</div>
       <h1>${title}</h1>
       <div class="reading-copy">${pair([
         '谬误不一定直接违反某条基本规律。有时前提全真也推不出结论，有时问题出在证据的可靠性、相关性或分量上。',
@@ -94,12 +94,15 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
     const related=lessons.filter(l=>diagnoses[l.id].keys.includes(rule.key));
     const origin=related.find(l=>l.id===Number(from));
     const viaCatalog=from==='library'||inLibrary;
+    const viaDrills=from==='drills';
     const suffix=viaCatalog?'/library':'';
+    const nextSuffix=viaDrills?'/drills':suffix;
     const returnLink=origin ? back('lesson/'+origin.id+suffix,'返回'+origin.title)
+      : viaDrills ? back('drills/'+rule.key,'规则专项')
       : viaCatalog ? back('library/'+rule.key,'谬误图鉴') : back('rules','规律与规则目录');
     return `<div class="narrow guide">
       <div class="guide-back">${returnLink}
-        ${origin||viaCatalog?link('rules','全部规则'):''}</div>
+        ${origin||viaCatalog||viaDrills?link('rules','全部规则'):''}</div>
       <article class="sheet reading">
         <div class="eyebrow">${single(...sections[rule.section])} · ${pad(n+1)} / ${rules.length}</div>
         <h1>${name(rule.name)}</h1>
@@ -112,12 +115,13 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
             <strong class="tested-rule">${single('本题考查','Focus')} · ${name(rule.name)}</strong>
             ${pair(rule.answer)}</details>
         </section>
+        ${drillButton(rule.key,'guide')}
         <section class="related-lessons"><h2>${single('相关谬误','Related fallacies')}</h2>
           ${related.map(l=>`<a href="#lesson/${l.id}${suffix}"><b>${pad(l.id)}</b><span>${name([l.title,l.en])}</span>${icon('next',16)}</a>`).join('')}
         </section>
       </article>
-      <div class="spread adjacent">${n?back('rules/'+rules[n-1].key+suffix,single('上一节','Previous')):'<span></span>'}
-        ${n+1<rules.length?link('rules/'+rules[n+1].key+suffix,single('下一节','Next')):link(viaCatalog?'library':'rules',single('回到目录','All rules'))}</div>
+      <div class="spread adjacent">${n?back('rules/'+rules[n-1].key+nextSuffix,single('上一节','Previous')):'<span></span>'}
+        ${n+1<rules.length?link('rules/'+rules[n+1].key+nextSuffix,single('下一节','Next')):link(viaDrills?'drills':viaCatalog?'library':'rules',single('回到目录','All rules'))}</div>
     </div>`;
   }
   function diagnosis(id,inLibrary=false) {

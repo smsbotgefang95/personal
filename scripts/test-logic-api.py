@@ -23,6 +23,7 @@ TOKEN = base64.urlsafe_b64encode(
 AUTH = "Bearer " + TOKEN
 DEVICE = "a" * 32
 DAY = "2028-02-29"
+DRILLS = [("X-Logic-Drills", "1")]
 
 
 def document(seq=1):
@@ -163,6 +164,63 @@ class LogicSync(unittest.TestCase):
         self.assertEqual(self.post(dict(document(), learned=learned), first["revision"]), (409, second))
         self.assertEqual(self.request(), (200, second))
 
+    def test_drill_slots_require_the_exact_title_and_known_binary_checks(self):
+        self.assertEqual(len(api.DRILL_TITLES), 20)
+        self.assertEqual(len(api.CHOICES), 126)
+        for slot, title in [
+            ("drill-3", "逻辑基本规律"), ("drill-00", "逻辑基本规律"),
+            ("drill-unknown", "同一律"), ("drill-identity", "排中律"),
+            ("drill-identity", "随机练习"), ("drill-0", "论证与证据"),
+            ("drill-1", "private"), ("drill-2", []), ("practice", "同一律"),
+        ]:
+            with self.subTest(slot=slot, title=title):
+                data = document()
+                data["runs"] = {slot: dict(data["runs"]["practice"], title=title)}
+                self.assertEqual(self.post(data, extra=DRILLS)[0], 400)
+        for key, order, selected in [
+            ("c42", [0, 1], 1), ("c016", [0, 1], 0),
+            ("c16", [0, 1, 2], 0), ("c41", [0, 1], 2),
+        ]:
+            data = document()
+            run = data["runs"].pop("practice")
+            run["items"][1].update(key=key, order=order, selected=selected)
+            data["runs"]["drill-0"] = dict(run, title="逻辑基本规律")
+            self.assertEqual(self.post(data, extra=DRILLS)[0], 400)
+        self.assertFalse(self.path.exists())
+
+    def test_legacy_sync_hides_unsupported_runs_and_restores_them_on_write_and_retry(self):
+        _, first = self.post(document())
+        data = document(2)
+        runs = data["runs"]
+        runs["daily"] = dict(document()["runs"]["practice"], id="c" * 32, title="今日五题")
+        runs["practice"]["items"][1]["key"] = "c16"
+        runs["drill-0"] = dict(runs["practice"], id="d" * 32, title="逻辑基本规律")
+        runs["drill-identity"] = dict(runs["daily"], id="e" * 32, title="同一律")
+        data["progress"]["c41"] = dict(data["progress"]["28.2"], selected=1)
+        status, updated = self.post(data, first["revision"], extra=DRILLS)
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["data"], data)
+        self.assertEqual(self.request(extra=DRILLS), (200, updated))
+
+        # Even a drill with only old questions must stay out of the old client.
+        visible = dict(data, runs={"daily": runs["daily"]})
+        projected = dict(updated, data=visible)
+        self.assertEqual(self.request(), (200, projected))
+        self.assertEqual(self.post(document(3), first["revision"]), (409, projected))
+        self.assertEqual(self.post(visible, updated["revision"]), (200, projected))
+        self.assertEqual(self.request(extra=DRILLS), (200, updated))
+
+        # Older devices can save their work without replacing hidden sessions.
+        legacy = dict(visible, clock={DEVICE: 3}, learned={"1": {"value": True, "at": 1}})
+        status, saved = self.post(legacy, updated["revision"])
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["data"], legacy)
+        self.assertEqual(self.post(legacy, updated["revision"]), (200, saved))
+        self.assertEqual(self.request(), (200, saved))
+        full = dict(saved, data=dict(legacy, runs=runs))
+        self.assertEqual(self.request(extra=DRILLS), (200, full))
+        self.assertEqual(json.loads(self.path.read_text()), full)
+
     def test_learned_requires_known_lessons_boolean_flags_and_integer_timestamps(self):
         valid = {"value": True, "at": 100}
         for learned in (
@@ -202,7 +260,7 @@ class LogicSync(unittest.TestCase):
             ("runs/free", {}), ("runs/practice/id", "X" * 32), ("runs/practice/title", "private"),
             ("runs/practice/index", 3), ("runs/practice/items", []),
             ("runs/practice/items/0/note", "private"), ("runs/practice/items/0/key", "01.0"),
-            ("runs/practice/items/0/order", [1, 1, 0]), ("runs/practice/items/1/key", "c16"),
+            ("runs/practice/items/0/order", [1, 1, 0]), ("runs/practice/items/1/key", "c42"),
             ("runs/practice/items/1/order", [0, True]), ("runs/practice/items/1/selected", 2),
         ]:
             with self.subTest(field=field):

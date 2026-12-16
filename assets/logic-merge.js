@@ -1,7 +1,10 @@
 // The sync format deliberately excludes free-text answers, even during migration.
 (() => {
   const core = window.logicCore;
-  const slots = ['daily', 'practice'];
+  // Each drill can be paused independently. Restoring a mixed session must
+  // never replace a saved single-rule session or the daily five.
+  const slots = new Set(['daily','practice','drill-0','drill-1','drill-2',
+    ...core.questions.map(q=>'drill-'+q.rule)]);
   const empty = () => ({ progress: {}, days: {}, runs: {}, marks: {}, learned: {}, clock: {}, recent: [] });
   const activeIds = marks => Object.keys(marks ?? {}).filter(id => marks[id].value).map(Number);
 

@@ -104,7 +104,7 @@
       try {
         const options={method:payload?'POST':'GET',cache:'no-store',mode:'same-origin',
           credentials:'omit',redirect:'error',signal:ctrl.signal,
-          headers:{Authorization:'Bearer '+credential}};
+          headers:{Authorization:'Bearer '+credential,'X-Logic-Drills':'1'}};
         if(payload) {
           options.headers['Content-Type']='application/json';
           options.body=JSON.stringify(payload);
@@ -146,6 +146,12 @@
         }
         const next=merge.project(doc,state);
         const changed=JSON.stringify(next)!==JSON.stringify(state);
+        // A new action must follow the records the learner has already seen,
+        // even if the other device's clock is ahead. Pending offline actions
+        // retain their original timestamps so late retries cannot undo a review.
+        for(const table of [doc.runs,doc.progress,doc.marks,doc.learned]) {
+          for(const row of Object.values(table ?? {})) meta.at=Math.max(meta.at || 0,row.at || 0);
+        }
         meta.pending=[];
         meta.learned=doc.learned ?? {};
         meta.ack=ack;

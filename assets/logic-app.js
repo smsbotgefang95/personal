@@ -2,7 +2,7 @@
 
   const C = window.logicCore;
   const {lessons, questions, normal, bank, dateKey, stats, wrong} = C;
-  if (lessons.length !== 28 || questions.length !== 100) throw new Error('题库加载不完整');
+  if (lessons.length !== 28 || normal.length !== 84 || questions.length !== 126) throw new Error('题库加载不完整');
   const $ = selector => document.querySelector(selector);
   const main = $('#app'), modal = $('dialog');
 
@@ -138,6 +138,7 @@
   const escape = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const pad = n => String(n).padStart(2,'0');
   const paths = {
+    target:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
     home:'M3 10 12 3l9 7v10H15v-7H9v7H3z',
     book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
     review:'M5 3h14v18H5zM3 7h4m-4 5h4m-4 5h4m3-9h5m-5 4h4',
@@ -160,7 +161,7 @@
     `<g transform="rotate(-10 32 32)"><rect x="10" y="10" width="38" height="46" rx="5" fill="#f7f3ff"/><path d="M16 10v46M8 20h5m-5 9h5m-5 9h5m-5 9h5M23 21h17m-17 7h13"/><path d="m27 44 23-29 7 6-23 28-9 3z" fill="#a59aca"/><path d="m27 44 7 5-9 3Z" fill="#fff"/></g>`
   ];
   const illustration = i => `<span class="art art${i}"><svg viewBox="0 0 66 62" stroke="#214a43" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true">${art[i]}</svg></span>`;
-  const tabs = [['home','首页','home'],['library','谬误图鉴','book'],['review','错题本','review'],['progress','我的进度','progress']];
+  const tabs = [['home','首页','home'],['library','谬误图鉴','book'],['drills','规则专项','target'],['review','错题本','review'],['progress','我的进度','progress']];
   const skills = ['找漏洞','学追问','改说法','判断推理'];
   const prompts = ['这段推理的主要问题是什么？','怎么追问最能检验这个说法？','哪种改写更严谨？','根据给出的信息，这个推理站得住脚吗？'];
   let group = '全部', search = '';
@@ -191,9 +192,10 @@
   </div>`;
   // An older offline cache may be missing the guide during the first update.
   const guide = window.logicRules && window.logicGuide
-    ? window.logicGuide({lessons,language:()=>reading,languageBar,icon,back,link,pad})
+    ? window.logicGuide({lessons,language:()=>reading,languageBar,icon,back,link,pad,drillButton})
     : null;
   const catalog=guide?.catalog;
+  const drills=C.drillSets(catalog || []);
   const btn = (act, label, cls='primary') => `<button class="${cls}" data-action="${act}">${label}</button>`;
   const meter = (n,max) => `<div class="meter"><i style="width:${100*n/max}%"></i></div>`;
   const dots = id => `<span class="dots" aria-label="三项训练">${poolOf(id).map(q=>{
@@ -226,9 +228,11 @@
     const modes=[
       ['mix','随机练习','10 道情境题，混合训练'],
       ['check','推理判断','分清有理有据和推理漏洞'],
-      ['skills','专项训练','专练识别、追问或改写']
+      ['skills','题型训练','专练识别、追问或改写']
     ];
     const other=state.runs.practice;
+    const latest=[...drills.keys()].map(slot=>[slot,state.runs[slot]])
+      .filter(([,r])=>r && !completed(r)).sort((a,b)=>b[1].at-a[1].at)[0];
     const recent = wrong(state).map(q=>q.lessonId);
     const suggestions = [...new Set([...recent,24,7,23,2,10,...lessons.map(l=>l.id)])]
       .sort((a,b)=>Number(stats(state,poolOf(a)).solved===3)-Number(stats(state,poolOf(b)).solved===3)).slice(0,3);
@@ -241,11 +245,57 @@
       <img class="owl" src="assets/logic-owl.svg" alt="">
     </section>
     ${other && !completed(other)?`<a class="resume" href="#practice">${icon('reset')} 继续${escape(other.title)} · 已答 ${answered(other)} / ${other.items.length} 题 ${icon('next')}</a>`:''}
-    ${guide?.intro() || ''}
+    ${latest?`<a class="resume" href="#${latest[0]}">${icon('target')} 继续专项 · ${escape(latest[1].title)} · 已答 ${answered(latest[1])} / ${latest[1].items.length} 题 ${icon('next')}</a>`:''}
+    ${catalog?`<div class="study-pair">${guide.intro()}
+      <a class="guide-entry practice-entry" href="#drills"><span class="guide-icon">${icon('target',24)}</span>
+        <span><strong>规则专项</strong><small>分 3 类，按 17 条规律和规则练习</small></span>${icon('next',18)}</a></div>`:guide?.intro() || ''}
     ${heading('更多练习')}
     <div class="grid modes">${modes.map(([action,title,sub],i)=>btn(action,`${illustration(i)}<span><strong>${title}</strong><small>${sub}</small></span>${icon('next',17)}`,'mode')).join('')}</div>
     ${heading('谬误图鉴',link('library','查看全部 28 种'))}
     <div class="grid">${suggestions.map(id=>card(topic(id))).join('')}</div>`;
+  }
+  function drillButton(key,place='list') {
+    const slot='drill-'+key, set=drills.get(slot);
+    if (!set?.pool.length) return '';
+    const run=state.runs[slot], paused=run && !completed(run);
+    const label=paused ? (answered(run)===run.items.length?'查看解析':'继续 '+answered(run)+'/'+run.items.length)
+      : set.mixed ? '混合练 5 题'
+      : place==='guide' ? '本条专项练习 · '+set.pool.length+' 题'
+      : (run?'再练 ':'练 ')+set.pool.length+' 题';
+    return `<button class="drill-btn drill-${place}${paused?' paused':''}" data-action="drill/${key}"
+      aria-label="${set.name[0]} · ${label}">${label}${place==='guide'?icon('arrow'):''}</button>`;
+  }
+  function drillDirectory() {
+    if(!catalog) return '<p>规则专项还未下载，请联网后刷新。</p>';
+    const total=stats(state);
+    return `<div class="catalog drills" id="catalog-top" tabindex="-1">
+      <div class="title-row"><h1>规则专项 <small>已练 ${total.seen} / ${questions.length} 题</small></h1>
+        ${link('rules',icon('book',17)+'规则总览')}</div>
+      <p class="muted">点规则名称看讲解，点右侧按钮练习。每条规则单独保存进度。</p>
+      <div class="catalog-jumps">${catalog.map(({index,title,entries})=>{
+        const {pool}=drills.get('drill-'+index);
+        return `<button class="catalog-jump group-${index}" data-action="jump/drill-${index}">
+          <strong>${title[0]}</strong><small>${entries.length} 条 · ${pool.length} 题</small>
+          ${meter(stats(state,pool).solved,pool.length)}</button>`;
+      }).join('')}</div>
+      ${catalog.map(({index,title,entries})=>`<section class="group-${index} drill-section" id="catalog-drill-${index}" tabindex="-1">
+        <div class="catalog-head"><h2>${catalogName(title)}</h2>${drillButton(index,'mix')}</div>
+        <div class="drill-rows">${entries.map(({rule,number})=>{
+          const {pool}=drills.get('drill-'+rule.key), {seen,solved}=stats(state,pool);
+          return `<div class="drill-row" id="catalog-drill-${rule.key}" tabindex="-1">
+            <a href="#rules/${rule.key}/drills"><b>${pad(number)}</b>
+              <div><h3>${catalogName(rule.name)}</h3>
+                <div class="drill-count">答对 ${solved} / ${pool.length}${seen>solved?`<span>错题 ${seen-solved}</span>`:''}</div>
+                ${meter(solved,pool.length)}
+              </div>
+            </a>
+            ${drillButton(rule.key)}
+          </div>`;
+        }).join('')}</div>
+        <div class="drill-foot"><button data-action="jump/top">回到顶部 ↑</button></div>
+      </section>`).join('')}
+      <p class="muted">每题按答案解析中的规则归类。答对数以最近一次作答为准，错题重做正确后自动移出错题本。</p>
+    </div>`;
   }
   function matchesLesson(l) {
     return (group!=='收藏' || state.stars.includes(l.id))
@@ -266,8 +316,11 @@
   }
   function catalogRule({rule,number,main,related}) {
     return `<div class="catalog-rule" data-rule="${rule.key}" id="catalog-rule-${rule.key}" tabindex="-1">
-      <h3><a href="#rules/${rule.key}/library"><b>${pad(number)}</b>
+      <div class="rule-aside"><div class="rule-tools">
+        <h3><a href="#rules/${rule.key}/library"><b>${pad(number)}</b>
         <span>${catalogName(rule.name)}</span>${icon('next',16)}</a></h3>
+        ${drillButton(rule.key,'catalog')}
+      </div></div>
       <div class="catalog-items">${main.map(catalogLesson).join('')}
         ${related.length?`<div class="catalog-references"><span>关联阅读</span>
           ${related.map(l=>`<a class="catalog-related" href="#lesson/${l.id}/library">${reading==='en'?l.en:l.title}${icon('next',13)}</a>`).join('')}</div>`:''}
@@ -374,7 +427,7 @@
       <div class="explain">${item.note?`<p>我的想法　${escape(item.note)}</p>`:''}
       ${hit(item)?'':`<p>我的选择　${q.choices[item.selected]}</p>`}<p><b>参考答案　${q.choices[q.answer]}</b></p>
       <p>${q.why}</p>${guide?.answer?.(q) || ''}<p>${q.better}</p>
-      ${link('lesson/'+q.lessonId,(q.valid?'对照谬误 · ':'')+topic(q.lessonId).title)}</div></details>`;
+      ${link('lesson/'+q.lessonId,(compareOnly(q)?'对照阅读 · ':'')+topic(q.lessonId).title)}</div></details>`;
   }
   function review() {
     const list=wrong(state);
@@ -396,7 +449,9 @@
       const date=dateKey(new Date(),i-6), n=state.days[date]||0;
       return `<div class="${n?'trained':''}"><small>${i===6?'今天':date.slice(5).replace('-','/')}</small><b>${n}</b></div>`;
     }).join('')}</div>
-    ${heading('各项训练',`<span class="hint">已练 ${s.seen} / 100 题</span>`)}
+    ${catalog?`<div class="line reading-progress"><div class="spread"><strong>规则专项</strong>
+      ${link('drills','答对 '+s.solved+' / '+questions.length+' 题')}</div>${meter(s.solved,questions.length)}</div>`:''}
+    ${heading('各项训练',`<span class="hint">已练 ${s.seen} / ${questions.length} 题</span>`)}
     ${skills.map((skill,i)=>{
       const pool=questions.filter(q=>q.type===i), t=stats(state,pool);
       return `<button class="skill" data-action="skill/${i}"><span class="spread"><strong>${skill}</strong><span>答对 ${t.solved} / ${pool.length}　${icon('next',14)}</span></span>${meter(t.solved,pool.length)}</button>`;
@@ -410,19 +465,27 @@
     save({kind:'run',slot});
     go(slot);
   }
-  function quiz(run) {
+  // A principle can have comparison reading without directly exemplifying
+  // the fallacy in that lesson. Never present that title as the answer.
+  function compareOnly(q) {
+    return q.valid || (q.type===3 && guide?.primary?.(q.lessonId)?.key!==q.rule);
+  }
+  function quiz(run,set) {
     const {items,index}=run;
+    const parent=set?'drills/'+set.key:'home';
     if (completed(run)) {
       const errors=items.filter(i=>!hit(i));
       return `<div class="narrow"><section class="sheet recap">${illustration(1)}
         <p class="eyebrow">${escape(run.title)} · 本轮完成</p><h1>答对 ${items.length-errors.length} / ${items.length} 题</h1>
         <p>${errors.length?'答错的题已记入错题本。先回想哪里推得太快，再看解析。':'选一句今天听到的话，试着说出它的前提和结论。'}</p>
-        <div class="actions">${errors.length?btn('retry','重做这 '+errors.length+' 题'):btn('mix','再练一组')}<a class="secondary" href="#home">回到首页</a></div>
+        <div class="actions">${errors.length?btn('retry','重做这 '+errors.length+' 题'):
+          set?btn('drill/'+set.key,set.mixed?'再练一组':'再练本条'):btn('mix','再练一组')}
+          <a class="secondary" href="#${parent}">${set?'返回规则专项':'回到首页'}</a></div>
       </section>${heading('逐题回顾')}<div class="sheet review-list">${items.map(explain).join('')}</div></div>`;
     }
     const item=items[index], q=bank.get(item.key), l=topic(q.lessonId);
     const answered=item.selected!==null, correct=hit(item);
-    return `<div class="narrow">${back('home','暂停并返回')}
+    return `<div class="narrow">${back(parent,set?'暂停并返回规则专项':'暂停并返回')}
     <section class="quiz sheet"><div class="spread"><b>${escape(run.title)}</b><span class="hint">第 ${index+1} / ${items.length} 题</span></div>${meter(index+Number(answered),items.length)}
     <div class="eyebrow">${skills[q.type]}　·　${q.scene}</div>
     <blockquote>${q.text}</blockquote>
@@ -433,10 +496,10 @@
       return `<button class="choice ${mark?good?'correct':'incorrect':''}" data-action="answer/${choice}" ${answered?'disabled':''}><b>${'ABC'[i]}</b><span>${q.choices[choice]}</span>${mark?icon(good?'tick':'close'):''}</button>`;
     }).join('')}</div>
     ${answered?`<div class="feedback ${correct?'good':'bad'}" tabindex="-1" role="status">
-    <h3>${correct?'答对了':'再想一步'} · ${q.valid?'推理成立':l.title}</h3><p>${q.why}</p>
+    <h3>${correct?'答对了':'再想一步'} · ${q.valid?'推理成立':compareOnly(q)?'推理有漏洞':l.title}</h3><p>${q.why}</p>
     ${guide?.answer?.(q) || ''}
     <p><b>${q.valid?'下次也可以这样想':'试试这样说'}　</b>${q.better}</p>
-    <details class="expand"><summary>${q.valid?'对照谬误':'相关讲解'} · ${l.title}</summary>
+    <details class="expand"><summary>${compareOnly(q)?'对照阅读':'相关讲解'} · ${l.title}</summary>
     ${reading==='en'?'':`<p>${l.lesson}</p><p>${l.ask}</p>`}
     ${reading==='zh'?'':`<div lang="en"><p><b>${l.en}</b></p><p>${l.english.lesson}</p><p>${l.english.ask}</p></div>`}
     ${guide?link('lesson/'+l.id,reading==='en'?'See the lesson and rule':'查看例子与对应规则'):''}</details></div>
@@ -451,7 +514,7 @@
     });
   }
   function renderHeader(route) {
-    const tab=['lesson','rules'].includes(route)?'library':['daily','practice'].includes(route)?'home':route;
+    const tab=drills.has(route)?'drills':['lesson','rules'].includes(route)?'library':['daily','practice'].includes(route)?'home':route;
     $('nav').innerHTML=tabs.map(([url,title,symbol])=>`<a href="#${url}" ${tab===url?'aria-current="page"':''}>${icon(symbol)}${title}${url==='review'&&wrong(state).length?`<em>${wrong(state).length}</em>`:''}</a>`).join('');
     $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
     $('#about').innerHTML=icon('help',22);
@@ -468,6 +531,8 @@
     renderHeader(route);
     let html;
     if (route==='library') html=library();
+    else if(route==='drills') html=drillDirectory();
+    else if(drills.has(route)) html=state.runs[route]?quiz(state.runs[route],drills.get(route)):drillDirectory();
     else if(route==='rules') html=guide?guide.page(id,from,context==='library'):'<p>逻辑基础还未下载，请联网后刷新。其他练习仍可使用。</p>';
     else if(route==='lesson'&&topic(+id)) html=lesson(topic(+id),!!catalog && from==='library');
     else if(route==='review') html=review();
@@ -478,6 +543,7 @@
     labelStars();
     if (!keep) {
       main.focus({preventScroll:true});
+      if(route==='drills' && id && jumpToCatalog('drill-'+id,'center')) return;
       if(route==='library' && id && catalog) {
         // A long rule can span several screens. Keep the lesson in view on return.
         if(topic(+id) && jumpToCatalog('lesson-'+id,'center')) return;
@@ -532,12 +598,13 @@
       case 'about':
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
           <p>答题后，点解析里的规则名称查看详解。规则说明针对题干中的推理，无论你选哪个答案，都可以对照学习。</p>
-          <p>今日五题从 84 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 16 道推理判断题，所有错题都能随时重练。</p>
+          <p>今日五题从 ${normal.length} 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 ${questions.length-normal.length} 道推理判断题，所有错题都能随时重练。</p>
+          <p>「规则专项」把 ${questions.length} 道练习题按解析中的主要规则归类。可以逐条练习，也可以选一大类混合练 5 题。各条规则、各类混合练习都能分别暂停和继续，答错的题会进入错题本。</p>
           <p>在首页或图鉴打开「逻辑基本规律与推理规则」。每讲的「错在哪里？」会分析例子中的具体问题。点击规则名称即可查看详解。基础自测不计入练习成绩。</p>
           <p>讲解可选中文、中英对照或 English。这台设备会记住你的选择。点击书名可查看英文版出处和页码。</p>
           <p>谬误图鉴按三大类、17 条规律与规则编排。点分类或「定位规则」直接跳转。讲次沿用书中顺序，从图鉴进入后，前后翻页按当前筛选结果和分类顺序排列。</p>
           <p>读完一讲，点「标记为已学」。可在图鉴中筛选「已学」或「未学」，也可以回到讲解页撤销标记。标记不影响答题成绩。</p>
-          <p>点击顶部云朵可以连接另一台设备，同步已学标记、练习进度、错题和收藏。填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
+          <p>点击顶部云朵可以连接另一台设备，同步已学标记、练习进度、错题和收藏。填写的想法只在当前浏览器保存。今日五题和规则专项单独保留，其他练习新开一组会替换上一组。</p>
           <p>在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”，即可从主屏幕打开。</p>
           <p class="line">分类参考 D.Q. 麦克伦尼<a href="https://www.dedao.cn/ebook/detail?id=ORa2P4NNLqmQPG2178z5gvkDndlOxWyYNblWajK6BEVXYRrJpA9M4oybeZpqAKQg">《简单的逻辑学》第五章</a>。练习方式参考<a href="https://www.righthere.co/tools/siwei-liqi">《思维的利器》</a>。讲解、情境和练习均为独立编写。</p>`); break;
       case 'daily':
@@ -546,12 +613,23 @@
         break;
       case 'mix': start('随机练习',C.practice(state,normal,10)); break;
       case 'check': start('推理判断',C.practice(state,questions.filter(q=>q.type===3),8)); break;
+      case 'drill': {
+        const target='drill-'+param, set=drills.get(target), saved=state.runs[target];
+        if(!set) break;
+        if(saved && !completed(saved)) go(target);
+        else start(set.name[0],C.drillPool(state,set),target);
+        break;
+      }
       case 'skills':
-        show('选择专项训练',`<p>每组 5 题，优先练习做得少的题目。</p>`+skills.slice(0,3).map((skill,i)=>btn('skill/'+i,`<span><strong>${skill}</strong><small>${prompts[i]}</small></span>${icon('next')}`,'mode')).join('')); break;
+        show('选择题型训练',`<p>每组 5 题，优先练习做得少的题目。</p>`+skills.slice(0,3).map((skill,i)=>btn('skill/'+i,`<span><strong>${skill}</strong><small>${prompts[i]}</small></span>${icon('next')}`,'mode')).join('')); break;
       case 'skill': start(skills[id],C.practice(state,questions.filter(q=>q.type===id),5)); break;
       case 'lesson': start(topic(id).title,poolOf(id)); break;
       case 'review': start('错题复习',wrong(state)); break;
-      case 'retry': start('再试一次',run.items.filter(i=>!hit(i)).map(i=>bank.get(i.key))); break;
+      case 'retry': {
+        const set=drills.get(slot);
+        start(set?set.name[0]:'再试一次',run.items.filter(i=>!hit(i)).map(i=>bank.get(i.key)),set?slot:'practice');
+        break;
+      }
       case 'clear': group='全部';search='';render(true);jumpToCatalog('top');break;
       case 'filter': group=param;render(true);break;
       case 'jump': jumpToCatalog(param);break;

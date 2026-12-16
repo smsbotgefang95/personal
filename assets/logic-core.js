@@ -61,6 +61,36 @@
       (state.progress[a.key]?.total || 0) - (state.progress[b.key]?.total || 0)
     ).slice(0,n);
   }
+  // Group by the rule used to justify each answer. It can differ from the
+  // diagnosis of the associated fallacy, especially in valid arguments.
+  function drillSets(catalog) {
+    const sets = new Map();
+    for (const {title,index,entries} of catalog) {
+      const all = [];
+      for (const {rule,number} of entries) {
+        const pool = questions.filter(q=>q.rule===rule.key);
+        sets.set('drill-'+rule.key, {key:rule.key, name:rule.name, pool, number, section:index});
+        all.push(...pool);
+      }
+      sets.set('drill-'+index, {key:String(index), name:title, pool:all, mixed:true, section:index});
+    }
+    return sets;
+  }
+  function drillPool(state, set) {
+    // All rule items, or a short category mix with a different rule per draw
+    // until every represented rule has had a turn.
+    const ranked = practice(state,set.pool,set.pool.length);
+    if (!set.mixed) return ranked;
+    const result = [], used = new Set();
+    while (result.length < 5 && ranked.length) {
+      const index = ranked.findIndex(q=>!used.has(q.rule));
+      if (index < 0) { used.clear(); continue; }
+      const [next] = ranked.splice(index,1);
+      used.add(next.rule);
+      result.push(next);
+    }
+    return result;
+  }
   function makeRun(title, pool, day = dateKey()) {
     const items = pool.map(q => ({
       key:q.key, order:q.type === 3 ? [0,1] : shuffle([0,1,2]), selected:null, note:''
@@ -102,5 +132,5 @@
     }
     return {total, correct, seen, solved, rate: total ? Math.round(correct / total * 100) + '%' : '—'};
   }
-  window.logicCore = {lessons, bank, questions, normal, dateKey, empty, shuffle, wrong, daily, practice, makeRun, record, streak, stats};
+  window.logicCore = {lessons, bank, questions, normal, dateKey, empty, shuffle, wrong, daily, practice, drillSets, drillPool, makeRun, record, streak, stats};
 })();

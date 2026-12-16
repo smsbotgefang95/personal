@@ -67,8 +67,8 @@ test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced 
     }
   }
   assert.equal(normal.length, 84);
-  assert.equal(checks.length, 16);
-  assert.equal(checks.filter(q => q.valid).length, 8);
+  assert.equal(checks.length, 42);
+  assert.equal(checks.filter(q => q.valid).length, 21);
   for (const [i, check] of checks.entries()) {
     const q = bank.get('c' + i);
     assert.equal(q.type, 3);
@@ -78,7 +78,7 @@ test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced 
     assert.equal(q.choices.length, 2);
     assert.equal(q.choices[q.answer], check.valid ? '推理成立' : '推理有漏洞');
   }
-  assert.equal(questions.length, 100);
+  assert.equal(questions.length, 126);
   assert.equal(bank.size, questions.length);
   const seen = new Set();
   for (const q of questions) {
@@ -113,8 +113,8 @@ test('All answer orders survive saving, score once and reject invalid choices', 
     assert.equal(core.record(state, item, 1 - q.answer, date(0)), false);
     assert.equal(item.selected, q.answer);
   }
-  assert.deepEqual({ ...core.stats(state) }, { total: 100, correct: 100, seen: 100, solved: 100, rate: '100%' });
-  assert.equal(state.days['2026-12-31'], 100);
+  assert.deepEqual({ ...core.stats(state) }, { total: 126, correct: 126, seen: 126, solved: 126, rate: '100%' });
+  assert.equal(state.days['2026-12-31'], 126);
   assert.equal(core.wrong(state).length, 0);
 });
 
