@@ -2,6 +2,18 @@
 window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) => {
   const {sections, rules, diagnoses, checklist} = window.logicRules;
   const byKey = new Map(rules.map(rule => [rule.key, rule]));
+  // The first diagnosis is the only one that owns a lesson and its progress.
+  // Secondary references are useful comparisons, even on rules with no primary lesson.
+  const primary = id => byKey.get(diagnoses[id].keys[0]);
+  const catalog = sections.map((title,index) => {
+    const entries = rules.flatMap((rule,n) => rule.section===index ? [{
+      rule, number:n+1,
+      main:lessons.filter(l=>primary(l.id)===rule),
+      related:lessons.filter(l=>diagnoses[l.id].keys.slice(1).includes(rule.key))
+    }] : []);
+    return {title,index,entries,items:entries.flatMap(entry=>entry.main)};
+  });
+  const studyOrder = catalog.flatMap(section=>section.items);
   const title = '逻辑基本规律与推理规则';
   const single = (zh,en) => language()==='en' ? en : zh;
   const pair = ([zh,en],tag='p') =>
@@ -77,13 +89,17 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
       <div class="rule-application"><strong>${single('回到本题','In this question')}</strong>${pair(q.reasoning)}</div>
     </div>`};
   }
-  function detail(rule,from) {
+  function detail(rule,from,inLibrary) {
     const n=rules.indexOf(rule);
     const related=lessons.filter(l=>diagnoses[l.id].keys.includes(rule.key));
     const origin=related.find(l=>l.id===Number(from));
+    const viaCatalog=from==='library'||inLibrary;
+    const suffix=viaCatalog?'/library':'';
+    const returnLink=origin ? back('lesson/'+origin.id+suffix,'返回'+origin.title)
+      : viaCatalog ? back('library/'+rule.key,'谬误图鉴') : back('rules','规律与规则目录');
     return `<div class="narrow guide">
-      <div class="guide-back">${origin?back('lesson/'+origin.id,'返回'+origin.title):back('rules','规律与规则目录')}
-        ${origin?link('rules','全部规则'):''}</div>
+      <div class="guide-back">${returnLink}
+        ${origin||viaCatalog?link('rules','全部规则'):''}</div>
       <article class="sheet reading">
         <div class="eyebrow">${single(...sections[rule.section])} · ${pad(n+1)} / ${rules.length}</div>
         <h1>${name(rule.name)}</h1>
@@ -97,17 +113,17 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
             ${pair(rule.answer)}</details>
         </section>
         <section class="related-lessons"><h2>${single('相关谬误','Related fallacies')}</h2>
-          ${related.map(l=>`<a href="#lesson/${l.id}"><b>${pad(l.id)}</b><span>${name([l.title,l.en])}</span>${icon('next',16)}</a>`).join('')}
+          ${related.map(l=>`<a href="#lesson/${l.id}${suffix}"><b>${pad(l.id)}</b><span>${name([l.title,l.en])}</span>${icon('next',16)}</a>`).join('')}
         </section>
       </article>
-      <div class="spread adjacent">${n?back('rules/'+rules[n-1].key,single('上一节','Previous')):'<span></span>'}
-        ${n+1<rules.length?link('rules/'+rules[n+1].key,single('下一节','Next')):link('rules',single('回到目录','All rules'))}</div>
+      <div class="spread adjacent">${n?back('rules/'+rules[n-1].key+suffix,single('上一节','Previous')):'<span></span>'}
+        ${n+1<rules.length?link('rules/'+rules[n+1].key+suffix,single('下一节','Next')):link(viaCatalog?'library':'rules',single('回到目录','All rules'))}</div>
     </div>`;
   }
-  function diagnosis(id) {
+  function diagnosis(id,inLibrary=false) {
     const {keys:[key,...related],note}=diagnoses[id];
     const rule=byKey.get(key);
-    const route=k=>'rules/'+k+'/'+id;
+    const route=k=>'rules/'+k+'/'+id+(inLibrary?'/library':'');
     return `<section class="diagnosis">
       <h2>${icon('light',18)}${single('错在哪里？','Where does it go wrong?')}</h2>
       <a class="rule-name" href="#${route(key)}"><span>${name(rule.name)}</span>${icon('next',17)}</a>
@@ -116,8 +132,8 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
     </section>`;
   }
   return {
-    intro, diagnosis, answer, reference,
-    page:(key,from)=>byKey.has(key)?detail(byKey.get(key),from):index(),
-    keywords:id=>diagnoses[id].keys.flatMap(k=>byKey.get(k).name).join(' ')
+    intro, diagnosis, answer, reference, catalog, primary, studyOrder,
+    page:(key,from,inLibrary=false)=>byKey.has(key)?detail(byKey.get(key),from,inLibrary):index(),
+    keywords:id=>[...sections[primary(id).section],...diagnoses[id].keys.flatMap(k=>byKey.get(k).name)].join(' ')
   };
 };

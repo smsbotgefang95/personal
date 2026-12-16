@@ -163,10 +163,6 @@
   const tabs = [['home','首页','home'],['library','谬误图鉴','book'],['review','错题本','review'],['progress','我的进度','progress']];
   const skills = ['找漏洞','学追问','改说法','判断推理'];
   const prompts = ['这段推理的主要问题是什么？','怎么追问最能检验这个说法？','哪种改写更严谨？','根据给出的信息，这个推理站得住脚吗？'];
-  const groups = [
-    ['推理结构',1,2,3,5,23,24],['概念与前提',4,6,7,18,28],['证据与来源',8,10,13,15,22,25],
-    ['情绪与话题',9,11,12,19,20,21],['分析与判断',14,16,17,26,27]
-  ];
   let group = '全部', search = '';
   const readingKey = 'logic-reading-language';
   const readingModes = new Map([['zh','中文'],['both','中英对照'],['en','English']]);
@@ -197,6 +193,7 @@
   const guide = window.logicRules && window.logicGuide
     ? window.logicGuide({lessons,language:()=>reading,languageBar,icon,back,link,pad})
     : null;
+  const catalog=guide?.catalog;
   const btn = (act, label, cls='primary') => `<button class="${cls}" data-action="${act}">${label}</button>`;
   const meter = (n,max) => `<div class="meter"><i style="width:${100*n/max}%"></i></div>`;
   const dots = id => `<span class="dots" aria-label="三项训练">${poolOf(id).map(q=>{
@@ -205,6 +202,7 @@
   }).join('')}</span>`;
   const star = id => btn('star/'+id,icon('save',20),`star ${state.stars.includes(id)?'saved':''}`);
   const learned = id => state.learned.includes(id);
+  const learnedBadge = id => learned(id)?`<span class="learn-badge">${icon('tick',15)}已学</span>`:'';
   const readCount = () => `已学 ${state.learned.length} / ${lessons.length}`;
   function learnButton(id) {
     const done = learned(id);
@@ -214,9 +212,9 @@
       ${done?'已学 <small>撤销</small>':'标记为已学'}</button>`;
   }
   function card(l) {
-    const g = groups.findIndex(row=>row.includes(l.id));
+    const g = guide?.primary?.(l.id).section ?? 0;
     return `<article class="card g${g}"><a href="#lesson/${l.id}">
-      <div class="chapter"><b>${pad(l.id)}</b>${groups[g][0]}${learned(l.id)?`<span class="learn-badge">${icon('tick',15)}已学</span>`:''}</div>
+      <div class="chapter"><b>${pad(l.id)}</b>${catalog?.[g].title[0] || '谬误图鉴'}${learnedBadge(l.id)}</div>
       <h3>${l.title}</h3>
       ${reading!=='zh' ? `<span class="card-heading" lang="en">${l.en}</span>` : ''}
       ${reading==='en' ? `<p lang="en">${l.english.gist}</p>` : `<p>${l.gist}</p>`}
@@ -249,52 +247,125 @@
     ${heading('谬误图鉴',link('library','查看全部 28 种'))}
     <div class="grid">${suggestions.map(id=>card(topic(id))).join('')}</div>`;
   }
-  function cards() {
-    const row = groups.find(g=>g[0]===group);
-    const list = lessons.filter(l=>(!row || row.includes(l.id)) && (group!=='收藏' || state.stars.includes(l.id))
+  function matchesLesson(l) {
+    return (group!=='收藏' || state.stars.includes(l.id))
       && (group!=='已学' || learned(l.id)) && (group!=='未学' || !learned(l.id))
       && [l.title,l.en,l.alias,l.gist,l.lesson,...Object.values(l.english),guide?.keywords(l.id),pad(l.id)]
-        .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+        .join(' ').toLowerCase().includes(search.trim().toLowerCase());
+  }
+  const catalogName = ([zh,en]) => (reading==='en'?'':`<span>${zh}</span>`)
+    + (reading==='zh'?'':`<span lang="en">${en}</span>`);
+  function catalogLesson(l) {
+    return `<article class="catalog-lesson" data-lesson="${l.id}" id="catalog-lesson-${l.id}" tabindex="-1">
+      <a href="#lesson/${l.id}/library">
+        <div class="catalog-topic"><h4>${catalogName([l.title,l.en])}</h4>
+          ${learnedBadge(l.id)}</div>
+        <p${reading==='en'?' lang="en"':''}>${reading==='en'?l.english.gist:l.gist}</p>
+        <div class="catalog-meta">第 ${pad(l.id)} 讲 ${dots(l.id)}</div>
+      </a>${star(l.id)}</article>`;
+  }
+  function catalogRule({rule,number,main,related}) {
+    return `<div class="catalog-rule" data-rule="${rule.key}" id="catalog-rule-${rule.key}" tabindex="-1">
+      <h3><a href="#rules/${rule.key}/library"><b>${pad(number)}</b>
+        <span>${catalogName(rule.name)}</span>${icon('next',16)}</a></h3>
+      <div class="catalog-items">${main.map(catalogLesson).join('')}
+        ${related.length?`<div class="catalog-references"><span>关联阅读</span>
+          ${related.map(l=>`<a class="catalog-related" href="#lesson/${l.id}/library">${reading==='en'?l.en:l.title}${icon('next',13)}</a>`).join('')}</div>`:''}
+      </div>
+    </div>`;
+  }
+  function catalogResults(list) {
+    const filtered=group!=='全部'||!!search.trim();
+    const visible=new Set(list);
+    const groups=catalog.map(section=>({...section,
+      entries:section.entries.map(entry=>({...entry,
+        main:entry.main.filter(l=>visible.has(l)),related:entry.related.filter(l=>visible.has(l))
+      })).filter(entry=>entry.main.length||entry.related.length)
+    })).filter(section=>section.entries.length);
+    const next=list.find(l=>!learned(l.id));
+    const jumps=groups.map(({index,title,entries,items})=>{
+      const count=entries.reduce((sum,e)=>sum+e.main.length,0);
+      const done=items.filter(l=>learned(l.id)).length;
+      return `<button class="catalog-jump group-${index}" data-action="jump/section-${index}">
+        <strong>${title[0]}</strong><small>${entries.length} 条 · ${count?count+' 种':'关联阅读'}</small>
+        ${filtered?'':meter(done,items.length)}
+      </button>`;
+    }).join('');
+    const options=groups.map(s=>`<optgroup label="${s.title[0]}">
+      ${s.entries.map(({rule,number})=>`<option value="rule-${rule.key}">${pad(number)}　${rule.name[reading==='en'?1:0]}</option>`).join('')}
+    </optgroup>`).join('');
+    return `<div class="catalog-jumps">${jumps}</div>
+      <div class="catalog-tools">
+        <select aria-label="跳到规律或规则" id="catalog-select"><option value="">定位规则</option>${options}</select>
+        ${filtered?`<span role="status">找到 ${list.length} 种</span>`:''}
+        ${next?link('lesson/'+next.id+'/library',(state.learned.length?'继续学习':'开始学习')+' · '+next.title):''}
+      </div>
+      <p class="catalog-hint">每种谬误按主要规则归类，关联阅读不重复计数。</p>
+      ${groups.map(({title,index,entries,items})=>`<section class="catalog-section group-${index}" data-section="${index}" id="catalog-section-${index}" tabindex="-1">
+        <div class="catalog-head">
+          <h2>${catalogName(title)}</h2>
+          ${filtered?'':`<span>已学 ${items.filter(l=>learned(l.id)).length} / ${items.length}</span>`}
+          <button data-action="jump/top" aria-label="回到图鉴顶部">目录 ↑</button>
+        </div>
+        <div class="catalog-rules">${entries.map(catalogRule).join('')}</div>
+      </section>`).join('')}`;
+  }
+  function cards() {
+    const list=(guide?.studyOrder || lessons).filter(matchesLesson);
     const empty = group==='已学' && !state.learned.length ? '读完一讲后，点「标记为已学」，就能在这里找到它。'
       : group==='未学' && state.learned.length===lessons.length ? '28 讲都已学完，随时可以回来复习。'
       : group==='收藏' && !state.stars.length ? '点图鉴卡片上的书签，收藏想复习的内容。'
       : '没有匹配的条目，换个关键词试试。';
-    return list.map(card).join('') || `<div class="empty">${empty}${btn('clear','查看全部','secondary')}</div>`;
+    if (!list.length) return `<div class="empty">${empty}${btn('clear','查看全部','secondary')}</div>`;
+    return catalog?catalogResults(list):`<div class="grid">${list.map(card).join('')}</div>`;
   }
   function library() {
-    return `<div class="title-row"><h1>谬误图鉴 <small id="read-count">${readCount()}</small></h1><label class="search">${icon('search')}<input type="search" aria-label="搜索图鉴" value="${escape(search)}" placeholder="搜索谬误、规律或英文"></label></div>
-    ${guide?.intro() || ''}
-    <div class="filters">${['全部','未学','已学','收藏',...groups.map(g=>g[0])].map(g=>`<button data-action="filter/${g}" class="${g===group?'active':''}" aria-pressed="${g===group}">${g==='收藏'?icon('save',16):''}${g}</button>`).join('')}</div>
-    <div class="grid" id="cards">${cards()}</div>`;
+    return `<div class="catalog" id="catalog-top" tabindex="-1">
+      <div class="title-row"><h1>谬误图鉴 <small id="read-count">${readCount()}</small></h1>
+        ${guide?link('rules',icon('book',17)+'规则总览'):''}</div>
+      <div class="catalog-filters">
+        <div class="filters">${['全部','未学','已学','收藏'].map(g=>`<button data-action="filter/${g}" class="${g===group?'active':''}" aria-pressed="${g===group}">${g==='收藏'?icon('save',16):''}${g}</button>`).join('')}</div>
+        <label class="search">${icon('search')}<input type="search" aria-label="搜索图鉴" value="${escape(search)}" placeholder="搜索谬误、规律或英文"></label>
+      </div>
+      <div id="cards">${cards()}</div>
+    </div>`;
   }
-  function lessonBody(l) {
+  function lessonBody(l,inLibrary) {
     const pair = (zh,en) =>
       (reading==='en'?'':`<p>${zh}</p>`) + (reading==='zh'?'':`<p lang="en">${en}</p>`);
     const text = key => pair(l[key],l.english[key]);
     const label = (zh,en) => `<b>${reading==='en'?'':zh}${reading==='both'?' · ':''}${reading==='zh'?'':`<span lang="en">${en}</span>`}</b>`;
     return `<div class="reading-copy">${text('lesson')}</div>
       <div class="example">${label('容易说成','The mistake')}${text('example')}</div>
-      ${guide?.diagnosis(l.id) || ''}
+      ${guide?.diagnosis(l.id,inLibrary) || ''}
       <div class="example corrected">${label('换个说法','A better way to put it')}${text('fix')}</div>
       <div class="ask">${icon('light',21)}<div>${text('ask')}</div></div>`;
   }
-  function lesson(l) {
-    return `<div class="narrow">${back('library','谬误图鉴')}
+  function lesson(l,inLibrary) {
+    const order=inLibrary?guide.studyOrder:lessons;
+    const index=order.indexOf(l);
+    const eligible=item=>!inLibrary||matchesLesson(item);
+    const previous=order.slice(0,index).reverse().find(eligible);
+    const next=order.slice(index+1).find(eligible);
+    const url=item=>'lesson/'+item.id+(inLibrary?'/library':'');
+    const parent=inLibrary?'library/'+l.id:'library';
+    return `<div class="narrow">${back(parent,'谬误图鉴')}
     <article class="sheet lesson">
       <div class="spread"><span class="eyebrow">第 ${pad(l.id)} 讲 / 28</span>${star(l.id)}</div>
+      ${inLibrary?`<div class="catalog-path">${catalog[guide.primary(l.id).section].title[0]} · ${guide.primary(l.id).name[0]}</div>`:''}
       <h1>${l.title}</h1><div class="english" lang="en">${l.en}</div>
       <div class="reading-credit">
         <button data-action="edition/${l.id}" lang="en">${icon('book',16)}Being Logical · V.${l.id} · p. ${l.page}</button>
         <span>${reading==='en'?'Original study notes':'学习笔记 · 非原文'}</span>
       </div>
       ${languageBar()}
-      <div class="reading">${lessonBody(l)}</div>
+      <div class="reading">${lessonBody(l,inLibrary)}</div>
       <div class="line lesson-actions">${learnButton(l.id)}
         <span class="hint">${dots(l.id)}答对 ${stats(state,poolOf(l.id)).solved} / 3</span>
         ${btn('lesson/'+l.id,'练习这三题 '+icon('arrow'))}
       </div>
-    </article><div class="spread adjacent">${l.id>1?back('lesson/'+(l.id-1),topic(l.id-1).title):'<span></span>'}
-    ${l.id<28?link('lesson/'+(l.id+1),topic(l.id+1).title):link('library','回到图鉴')}</div></div>`;
+    </article><div class="spread adjacent">${previous?back(url(previous),previous.title):'<span></span>'}
+    ${next?link(url(next),next.title):link(parent,'回到图鉴')}</div></div>`;
   }
 
   function explain(item) {
@@ -385,13 +456,20 @@
     $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
     $('#about').innerHTML=icon('help',22);
   }
+  function jumpToCatalog(target,block='start') {
+    const element=document.getElementById('catalog-'+target);
+    if(!element) return false;
+    element.focus({preventScroll:true});
+    element.scrollIntoView({block});
+    return true;
+  }
   function render(keep=false) {
-    const [route,id,from]=nav();
+    const [route,id,from,context]=nav();
     renderHeader(route);
     let html;
     if (route==='library') html=library();
-    else if(route==='rules') html=guide?guide.page(id,from):'<p>逻辑基础还未下载，请联网后刷新。其他练习仍可使用。</p>';
-    else if(route==='lesson'&&topic(+id)) html=lesson(topic(+id));
+    else if(route==='rules') html=guide?guide.page(id,from,context==='library'):'<p>逻辑基础还未下载，请联网后刷新。其他练习仍可使用。</p>';
+    else if(route==='lesson'&&topic(+id)) html=lesson(topic(+id),!!catalog && from==='library');
     else if(route==='review') html=review();
     else if(route==='progress') html=progress();
     else if((route==='daily'||route==='practice') && state.runs[route]) html=quiz(state.runs[route]);
@@ -400,6 +478,12 @@
     labelStars();
     if (!keep) {
       main.focus({preventScroll:true});
+      if(route==='library' && id && catalog) {
+        // A long rule can span several screens. Keep the lesson in view on return.
+        if(topic(+id) && jumpToCatalog('lesson-'+id,'center')) return;
+        const rule=topic(+id) ? guide.primary(+id).key : id;
+        if(jumpToCatalog('rule-'+rule)) return;
+      }
       window.scrollTo(0,0);
     }
   }
@@ -451,6 +535,7 @@
           <p>今日五题从 84 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 16 道推理判断题，所有错题都能随时重练。</p>
           <p>在首页或图鉴打开「逻辑基本规律与推理规则」。每讲的「错在哪里？」会分析例子中的具体问题。点击规则名称即可查看详解。基础自测不计入练习成绩。</p>
           <p>讲解可选中文、中英对照或 English。这台设备会记住你的选择。点击书名可查看英文版出处和页码。</p>
+          <p>谬误图鉴按三大类、17 条规律与规则编排。点分类或「定位规则」直接跳转。讲次沿用书中顺序，从图鉴进入后，前后翻页按当前筛选结果和分类顺序排列。</p>
           <p>读完一讲，点「标记为已学」。可在图鉴中筛选「已学」或「未学」，也可以回到讲解页撤销标记。标记不影响答题成绩。</p>
           <p>点击顶部云朵可以连接另一台设备，同步已学标记、练习进度、错题和收藏。填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
           <p>在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”，即可从主屏幕打开。</p>
@@ -467,8 +552,9 @@
       case 'lesson': start(topic(id).title,poolOf(id)); break;
       case 'review': start('错题复习',wrong(state)); break;
       case 'retry': start('再试一次',run.items.filter(i=>!hit(i)).map(i=>bank.get(i.key))); break;
-      case 'clear': group='全部';search='';render();break;
+      case 'clear': group='全部';search='';render(true);jumpToCatalog('top');break;
       case 'filter': group=param;render(true);break;
+      case 'jump': jumpToCatalog(param);break;
       case 'learned': {
         if(slot!=='lesson' || !topic(id)) return;
         const value=!learned(id);
@@ -496,6 +582,12 @@
   document.addEventListener('click',e=>{
     const el=e.target.closest('[data-action]');
     if(el && !el.disabled) handle(el.dataset.action);
+  });
+  main.addEventListener('change',e=>{
+    if(e.target.id==='catalog-select' && e.target.value) {
+      jumpToCatalog(e.target.value);
+      e.target.value='';
+    }
   });
   main.addEventListener('input',e=>{
     if(e.target.type==='search') {
