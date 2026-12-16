@@ -106,6 +106,8 @@ with api.ThreadingHTTPServer(("127.0.0.1", 0), api.Handler) as server:
   assert.ok(first.network.offline, 'missing simulated lost acknowledgement');
   a.state.stars.push(1);
   a.save({ kind: 'star', id: 1, value: true });
+  a.state.learned.push(28);
+  a.save({ kind: 'learned', id: 28, value: true });
 
   const pairingCode = a.pairingCode();
   assert.match(pairingCode, /^logic1_[A-Za-z0-9_-]{43}$/);
@@ -118,6 +120,7 @@ with api.ThreadingHTTPServer(("127.0.0.1", 0), api.Handler) as server:
   assert.equal(b.state.runs.daily.items[0].selected, 1);
   assert.deepEqual([...b.state.runs.daily.items[0].order], [...item.order]);
   assert.equal(C.wrong(b.state).length, 1);
+  assert.deepEqual([...b.state.learned], []);
   assert.ok(!JSON.stringify(b.state).includes(note));
 
   const retry = second.open(); // Reload using B's storage without re-entering the key.
@@ -136,7 +139,16 @@ with api.ThreadingHTTPServer(("127.0.0.1", 0), api.Handler) as server:
     assert.equal(C.stats(client.state).total, 3, 'answer or seed counted twice');
     assert.equal(C.stats(client.state).correct, 2);
     assert.ok(client.state.stars.includes(1));
+    assert.deepEqual([...client.state.learned], [28]);
   }
+  retry.state.learned = [];
+  retry.save({kind:'learned', id:28, value:false});
+  assert.ok(await retry.flush());
+  assert.ok(await a.flush());
+  assert.deepEqual([...a.state.learned], []);
+  assert.ok(a.state.stars.includes(1));
+  assert.equal(C.stats(a.state).total, 3);
+  assert.equal(a.state.runs.daily.index, 1);
   assert.equal(a.state.progress[item.key].note, note);
   assert.equal(a.state.runs.daily.items[0].note, note);
   for (const d of [first, second]) {

@@ -132,6 +132,50 @@ class LogicSync(unittest.TestCase):
         self.assertEqual(results[200], results[409])
         self.assertEqual(self.request(), (200, results[200]))
 
+    def test_learned_survives_legacy_writes_conflicts_and_retries(self):
+        _, old = self.post(document())
+        self.assertNotIn("learned", old["data"])
+        learned = {"1": {"value": True, "at": 100}, "28": {"value": False, "at": 200}}
+        status, updated = self.post(dict(document(2), learned=learned), old["revision"])
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["data"]["learned"], learned)
+        self.assertEqual(self.request(), (200, updated))
+
+        # A delayed older app must rebase before it can save a new answer.
+        legacy = document(3)
+        legacy["days"][DAY] += 1
+        legacy["progress"]["28.2"]["total"] += 1
+        self.assertEqual(self.post(legacy, old["revision"]), (409, updated))
+        status, saved = self.post(legacy, updated["revision"])
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["data"], dict(legacy, learned=learned))
+        self.assertEqual(self.post(legacy, updated["revision"]), (200, saved))
+        self.assertEqual(self.request(), (200, saved))
+
+    def test_learned_partial_updates_and_explicit_undo_are_independent_of_bookmarks(self):
+        learned = {"1": {"value": True, "at": 100}, "28": {"value": True, "at": 200}}
+        _, first = self.post(dict(document(), learned=learned))
+        self.assertEqual(self.post(dict(document(), learned={}), first["revision"]), (200, first))
+        undo = {"1": {"value": False, "at": 300}}
+        status, second = self.post(dict(document(2), learned=undo), first["revision"])
+        self.assertEqual(status, 200)
+        self.assertEqual(second["data"], dict(document(2), learned={**learned, **undo}))
+        self.assertEqual(self.post(dict(document(), learned=learned), first["revision"]), (409, second))
+        self.assertEqual(self.request(), (200, second))
+
+    def test_learned_requires_known_lessons_boolean_flags_and_integer_timestamps(self):
+        valid = {"value": True, "at": 100}
+        for learned in (
+            None, [], {"0": valid}, {"01": valid}, {"29": valid}, {"1.0": valid},
+            {"2": False}, {"2": {"value": True}}, {"2": dict(valid, note="private")},
+            {"2": dict(valid, value=1)}, {"2": dict(valid, at=False)},
+            {"2": dict(valid, at=-1)}, {"2": dict(valid, at=2**53)},
+        ):
+            with self.subTest(learned=learned):
+                self.assertEqual(self.post(dict(document(), learned=learned)),
+                                 (400, {"error": "invalid_payload"}))
+        self.assertFalse(self.path.exists())
+
     def test_bad_json_framing_size_and_revision(self):
         for raw in (b"", b"[]", b"null", b"\xff", b'{"data":0,"data":1}', b"[" * 2000):
             self.assertEqual(self.request("POST", raw)[0], 400)

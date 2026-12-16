@@ -27,8 +27,8 @@ def _check(condition):
         raise ValueError
 
 
-def _fields(value, names):
-    _check(isinstance(value, dict) and value.keys() == set(names.split()))
+def _fields(value, names, *, optional=()):
+    _check(isinstance(value, dict) and value.keys() - set(optional) == set(names.split()))
 
 
 def _number(value, low=0, high=2**53 - 1):
@@ -67,8 +67,8 @@ def _run(run):
 
 def _validate(data):
     # No arbitrary text, local notes, or additional fields at any depth.
-    _fields(data, "progress days runs marks clock recent")
-    _check(all(isinstance(data[key], dict) for key in ("progress", "days", "runs", "marks", "clock")))
+    _fields(data, "progress days runs marks clock recent", optional=("learned",))
+    _check(all(isinstance(data[key], dict) for key in ("progress", "days", "runs", "clock")))
     _check(isinstance(data["recent"], list) and len(data["recent"]) <= 128)
     for entry in data["recent"]:
         _check(isinstance(entry, list) and len(entry) == 2)
@@ -91,11 +91,13 @@ def _validate(data):
     for slot, run in data["runs"].items():
         _check(slot in ("daily", "practice"))
         _run(run)
-    for key, mark in data["marks"].items():
-        _check(key in LESSONS)
-        _fields(mark, "value at")
-        _check(type(mark["value"]) is bool)
-        _number(mark["at"])
+    for marks in (data["marks"], data.get("learned", {})):
+        _check(isinstance(marks, dict))
+        for key, mark in marks.items():
+            _check(key in LESSONS)
+            _fields(mark, "value at")
+            _check(type(mark["value"]) is bool)
+            _number(mark["at"])
     for device, seq in data["clock"].items():
         _identifier(device)
         _number(seq, 1)
@@ -168,6 +170,11 @@ def handle(handler, path, secret, lock, atomic_write):
     try:
         with lock:
             current = _load(path)
+            # Older clients omit learned lessons. Only an explicit false clears
+            # a lesson. Restore omitted keys before checking for a retried POST.
+            if incoming and current["data"] and "learned" in current["data"]:
+                data = incoming["data"]
+                data["learned"] = {**current["data"]["learned"], **data.get("learned", {})}
             if incoming and incoming["data"] != current["data"]:
                 if incoming["baseRevision"] != current["revision"]:
                     status = 409

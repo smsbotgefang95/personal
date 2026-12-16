@@ -5,7 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const context = vm.createContext({ window: { logicLessons: [], logicChecks: [] } });
+const context = vm.createContext({
+  window: { logicLessons: [], logicChecks: [] }, AbortController, clearTimeout, setTimeout
+});
 function load(filename) {
   vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
 }
@@ -13,6 +15,7 @@ for (const name of ['lessons-01', 'lessons-10', 'lessons-19', 'core']) {
   load(path.resolve('assets', 'logic-' + name + '.js'));
 }
 load(path.resolve(__dirname, '../assets/logic-merge.js'));
+load(path.resolve(__dirname, '../assets/logic-sync.js'));
 const { logicCore: core, logicMerge: sync } = context.window;
 const A = 'a'.repeat(32);
 const B = 'b'.repeat(32);
@@ -168,4 +171,92 @@ test('A new daily set cannot displace existing progress, and offline duplicate a
   assert.equal(three.runs.daily.id, tomorrow.id);
   assert.equal(three.progress['1.0'].total, 1);
   assert.equal(three.progress['1.0'].wrong, false);
+});
+
+test('Learned marks migrate separately from bookmarks, attempts, mistakes and notes', () => {
+  const local = core.empty();
+  delete local.learned; // A local journal and server document from before this feature.
+  local.stars = [28];
+  local.runs.daily = run();
+  core.record(local, local.runs.daily.items[0], 2, new Date(now));
+  local.progress['1.0'].note = 'private answer';
+  const legacy = sync.seed(local, now);
+  delete legacy.learned;
+  const initial = sync.project(legacy, local);
+  assert.deepEqual([...initial.learned], []);
+  const marked = sync.apply(legacy, [op(A, 1, 'learned', { id: 1, value: true })]);
+  const updated = sync.project(marked, local);
+  assert.deepEqual([...updated.learned], [1]);
+  assert.deepEqual([...updated.stars], [28]);
+  assert.deepEqual(copy(updated.runs), copy(initial.runs));
+  assert.deepEqual(copy(updated.progress), copy(initial.progress));
+  assert.deepEqual(copy(updated.days), copy(initial.days));
+  assert.equal(core.wrong(updated).length, 1);
+  assert.equal(updated.progress['1.0'].note, 'private answer');
+  assert.doesNotMatch(JSON.stringify(marked), /private|note/);
+  assert.deepEqual(copy(sync.seed(updated, now).learned), { 1: { value: true, at: 0 } });
+  assert.deepEqual(copy(sync.apply(marked, [op(B, 1, 'seed', { data: legacy })]).learned), copy(marked.learned));
+});
+
+test('A newer undo prevents a delayed offline mark or migration from restoring learned status', () => {
+  const check = op(A, 1, 'learned', { id: 28, value: true });
+  const undo = op(B, 1, 'learned', { id: 28, value: false }, now + 5);
+  const other = op(A, 2, 'learned', { id: 8, value: true });
+  const first = sync.apply(sync.empty(), [check, undo, other]);
+  const late = sync.apply(sync.empty(), [undo, check, other, check]);
+  assert.deepEqual(copy(first), copy(late));
+  assert.deepEqual([...sync.project(late).learned], [8]);
+  assert.deepEqual(copy(late.learned[28]), {value:false, at:now+5});
+  const seed = sync.seed({...core.empty(), learned:[28]}, now + 10);
+  const migrated = sync.apply(late, [op(A, 3, 'seed', {data:seed})]);
+  assert.deepEqual([...sync.project(migrated).learned], [8]);
+  const redone = sync.apply(migrated, [op(B, 2, 'learned', {id:28,value:true}, now + 8)]);
+  assert.deepEqual([...sync.project(redone).learned], [8, 28]);
+});
+
+test('Learned-only journals pair, survive older tabs, and replay an offline undo on restart', async () => {
+  const { logicSync } = context.window;
+  let remote = {revision:null, data:null}, version = 0;
+  const fetcher = async (_url, options) => {
+    if (options.body) {
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.baseRevision, remote.revision);
+      remote = {revision:String(++version).padStart(32,'0'),data:payload.data};
+    }
+    return {status:200,json:async () => copy(remote)};
+  };
+  const device = () => {
+    const saved = new Map();
+    const open = () => logicSync.create({
+      storage: {getItem: k=>saved.get(k), setItem: (k,v)=>saved.set(k,v), removeItem:k=>saved.delete(k)},
+      fetcher, crypto:require('node:crypto').webcrypto, onStatus(){}, onChange(){}
+    });
+    return {saved,open};
+  };
+  const a = device(), b = device();
+  const unpaired = a.open();
+  unpaired.state.learned.push(7);
+  unpaired.save({kind:'learned',id:7,value:true});
+  const olderTab = JSON.parse(a.saved.get(logicSync.storeKey));
+  delete olderTab.learned;
+  a.saved.set(logicSync.storeKey, JSON.stringify(olderTab));
+  const first = a.open();
+  assert.deepEqual([...first.state.learned], [7]);
+  assert.ok(await first.connect('logic1_' + 'a'.repeat(43)));
+  assert.equal(remote.data.learned[7].at, olderTab.sync.at);
+  assert.deepEqual(remote.data.days, {});
+  assert.deepEqual(remote.data.progress, {});
+  const second = b.open();
+  assert.ok(await second.connect(first.pairingCode()));
+  assert.deepEqual([...second.state.learned], [7]);
+  second.disconnect();
+  second.state.learned = [];
+  second.save({kind:'learned',id:7,value:false});
+  const restarted = b.open();
+  assert.deepEqual([...restarted.state.learned], []);
+  assert.ok(await restarted.connect(first.pairingCode()));
+  assert.equal(remote.data.learned[7].value, false);
+  assert.ok(await first.flush());
+  assert.deepEqual([...first.state.learned], []);
+  assert.equal(version, 2);
 });

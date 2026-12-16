@@ -19,7 +19,7 @@
     d.setDate(d.getDate() + delta);
     return [d.getFullYear(), ...[d.getMonth()+1, d.getDate()].map(n => String(n).padStart(2,'0'))].join('-');
   }
-  const empty = () => ({ progress: {}, days: {}, stars: [], runs: {} });
+  const empty = () => ({ progress: {}, days: {}, stars: [], learned: [], runs: {} });
   function shuffle(input) {
     const a = input.slice();
     for (let i = a.length - 1; i > 0; i--) {

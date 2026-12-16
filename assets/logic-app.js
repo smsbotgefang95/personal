@@ -49,6 +49,7 @@
           prior.items[prior.index]?.selected===current.items[current.index]?.selected) return;
       if(document.activeElement?.matches('input[type=search]')) {
         $('#cards').innerHTML=cards();
+        $('#read-count').textContent=readCount();
         labelStars();
         return;
       }
@@ -67,7 +68,7 @@
     const connected=client.connected;
     show('跨设备同步',`<div class="sync-panel">
       <p role="status" id="sync-info"></p>
-      <p>同步每日五题、其他练习的当前位置、答题统计、错题和收藏。你写的判断和理由只留在本机。</p>
+      <p>同步已学标记、收藏、练习进度、答题统计和错题。你写的判断和理由只留在本机。</p>
       ${connected?`
         <div class="actions">${btn('refresh-sync','立即同步')}${btn('disconnect','断开此设备','secondary')}</div>
         <h3 class="line">连接另一台设备</h3>
@@ -187,10 +188,19 @@
     return `<i class="${p ? p.wrong?'miss':'pass' : ''}" title="${skills[q.type]}"></i>`;
   }).join('')}</span>`;
   const star = id => btn('star/'+id,icon('save',20),`star ${state.stars.includes(id)?'saved':''}`);
+  const learned = id => state.learned.includes(id);
+  const readCount = () => `已学 ${state.learned.length} / ${lessons.length}`;
+  function learnButton(id) {
+    const done = learned(id);
+    return `<button class="learn-toggle" data-action="learned/${id}" aria-pressed="${done}"
+      aria-label="${done?'已学，点击取消标记':'标记为已学'}">
+      <span class="learn-check">${icon('tick',15)}</span>
+      ${done?'已学 <small>撤销</small>':'标记为已学'}</button>`;
+  }
   function card(l) {
     const g = groups.findIndex(row=>row.includes(l.id));
     return `<article class="card g${g}"><a href="#lesson/${l.id}">
-      <div class="chapter"><b>${pad(l.id)}</b>${groups[g][0]}</div>
+      <div class="chapter"><b>${pad(l.id)}</b>${groups[g][0]}${learned(l.id)?`<span class="learn-badge">${icon('tick',15)}已学</span>`:''}</div>
       <h3>${l.title}</h3><p>${l.gist}</p>
       <div class="spread">${dots(l.id)}${icon('arrow')}</div></a>${star(l.id)}</article>`;
   }
@@ -223,12 +233,17 @@
   function cards() {
     const row = groups.find(g=>g[0]===group);
     const list = lessons.filter(l=>(!row || row.includes(l.id)) && (group!=='收藏' || state.stars.includes(l.id))
+      && (group!=='已学' || learned(l.id)) && (group!=='未学' || !learned(l.id))
       && [l.title,l.en,l.gist,l.lesson,pad(l.id)].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-    return list.map(card).join('') || `<div class="empty">${group==='收藏'&&!state.stars.length?'点图鉴卡片上的书签，收藏想复习的内容。':'没有匹配的条目，换个关键词试试。'}${btn('clear','查看全部','secondary')}</div>`;
+    const empty = group==='已学' && !state.learned.length ? '读完一讲后，点「标记为已学」，就能在这里找到它。'
+      : group==='未学' && state.learned.length===lessons.length ? '28 讲都已学完，随时可以回来复习。'
+      : group==='收藏' && !state.stars.length ? '点图鉴卡片上的书签，收藏想复习的内容。'
+      : '没有匹配的条目，换个关键词试试。';
+    return list.map(card).join('') || `<div class="empty">${empty}${btn('clear','查看全部','secondary')}</div>`;
   }
   function library() {
-    return `<div class="title-row"><h1>谬误图鉴 <small>28</small></h1><label class="search">${icon('search')}<input type="search" aria-label="搜索图鉴" value="${escape(search)}" placeholder="搜索名称、关键词或英文"></label></div>
-    <div class="filters">${['全部',...groups.map(g=>g[0]),'收藏'].map(g=>btn('filter/'+g,(g==='收藏'?icon('save',16):'')+g,g===group?'active':'')).join('')}</div>
+    return `<div class="title-row"><h1>谬误图鉴 <small id="read-count">${readCount()}</small></h1><label class="search">${icon('search')}<input type="search" aria-label="搜索图鉴" value="${escape(search)}" placeholder="搜索名称、关键词或英文"></label></div>
+    <div class="filters">${['全部','未学','已学','收藏',...groups.map(g=>g[0])].map(g=>`<button data-action="filter/${g}" class="${g===group?'active':''}" aria-pressed="${g===group}">${g==='收藏'?icon('save',16):''}${g}</button>`).join('')}</div>
     <div class="grid" id="cards">${cards()}</div>`;
   }
   const lessonBody = l => `<p>${l.lesson}</p>
@@ -241,7 +256,10 @@
       <div class="spread"><span class="eyebrow">第 ${pad(l.id)} 讲 / 28</span>${star(l.id)}</div>
       <h1>${l.title}</h1><p class="english" lang="en">${l.en}</p>
       ${lessonBody(l)}
-      <div class="spread line">${btn('lesson/'+l.id,'练习这三题 '+icon('arrow'))}<span class="hint">${dots(l.id)}答对 ${stats(state,poolOf(l.id)).solved} / 3</span></div>
+      <div class="line lesson-actions">${learnButton(l.id)}
+        <span class="hint">${dots(l.id)}答对 ${stats(state,poolOf(l.id)).solved} / 3</span>
+        ${btn('lesson/'+l.id,'练习这三题 '+icon('arrow'))}
+      </div>
     </article><div class="spread adjacent">${l.id>1?back('lesson/'+(l.id-1),topic(l.id-1).title):'<span></span>'}
     ${l.id<28?link('lesson/'+(l.id+1),topic(l.id+1).title):link('library','回到图鉴')}</div></div>`;
   }
@@ -265,6 +283,9 @@
     const notes = Object.entries(state.progress).filter(([,p])=>p.note);
     return `<div class="narrow"><h1>我的进度</h1><section class="sheet">
     <div class="totals"><div><b>${s.total}</b><span>累计答题</span></div><div><b>${s.rate}</b><span>正确率</span></div><div><b>${count} / 28</b><span>三题全对</span></div></div>
+    <div class="line reading-progress"><div class="spread"><strong>谬误图鉴</strong>
+      <a href="#library" class="link">${readCount()} 讲 ${icon('next',16)}</a></div>
+      ${meter(state.learned.length,lessons.length)}</div>
     ${heading('最近七天','<span class="hint">每日答题数</span>')}
     <div class="week">${Array.from({length:7},(_,i)=>{
       const date=dateKey(new Date(),i-6), n=state.days[date]||0;
@@ -365,7 +386,8 @@
       case 'about':
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
           <p>今日五题从 84 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 16 道推理判断题，所有错题都能随时重练。</p>
-          <p>点击顶部云朵可以连接另一台设备，同步进度、错题和收藏。填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
+          <p>读完一讲，点「标记为已学」。可在图鉴中筛选「已学」或「未学」，也可以回到讲解页撤销标记。标记不影响答题成绩。</p>
+          <p>点击顶部云朵可以连接另一台设备，同步已学标记、练习进度、错题和收藏。填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
           <p>在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”，即可从主屏幕打开。</p>
           <p class="line">分类参考 D.Q. 麦克伦尼<a href="https://www.dedao.cn/ebook/detail?id=ORa2P4NNLqmQPG2178z5gvkDndlOxWyYNblWajK6BEVXYRrJpA9M4oybeZpqAKQg">《简单的逻辑学》第五章</a>。练习方式参考<a href="https://www.righthere.co/tools/siwei-liqi">《思维的利器》</a>。讲解、情境和练习均为独立编写。</p>`); break;
       case 'daily':
@@ -382,6 +404,15 @@
       case 'retry': start('再试一次',run.items.filter(i=>!hit(i)).map(i=>bank.get(i.key))); break;
       case 'clear': group='全部';search='';render();break;
       case 'filter': group=param;render(true);break;
+      case 'learned': {
+        if(slot!=='lesson' || !topic(id)) return;
+        const value=!learned(id);
+        state.learned=value?[...state.learned,id]:state.learned.filter(n=>n!==id);
+        save({kind:'learned',id,value});
+        $('.learn-toggle').outerHTML=learnButton(id);
+        $('.learn-toggle').focus({preventScroll:true});
+        break;
+      }
       case 'star':
         state.stars=state.stars.includes(id)?state.stars.filter(n=>n!==id):[...state.stars,id];
         save({kind:'star',id,value:state.stars.includes(id)});render(true);break;

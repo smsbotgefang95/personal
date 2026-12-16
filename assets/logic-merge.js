@@ -2,7 +2,8 @@
 (() => {
   const core = window.logicCore;
   const slots = ['daily', 'practice'];
-  const empty = () => ({ progress: {}, days: {}, runs: {}, marks: {}, clock: {}, recent: [] });
+  const empty = () => ({ progress: {}, days: {}, runs: {}, marks: {}, learned: {}, clock: {}, recent: [] });
+  const activeIds = marks => Object.keys(marks ?? {}).filter(id => marks[id].value).map(Number);
 
   function snapshot({ id, title, day, index, items, at }) {
     return {
@@ -15,7 +16,7 @@
     return { total, correct, level, wrong, last, selected, due, at };
   }
 
-  function seed(local, now) {
+  function seed(local, now, learned = {}) {
     const doc = empty();
     doc.days = { ...local.days };
     for (const [key, p] of Object.entries(local.progress)) {
@@ -25,6 +26,9 @@
       doc.progress[key] = row;
     }
     for (const id of local.stars) doc.marks[id] = { value: true, at: 0 };
+    // Preserve the time of an explicit mark or undo made before first pairing.
+    for (const [id, mark] of Object.entries(learned)) mergeMark(doc.learned, id, mark);
+    for (const id of local.learned ?? []) doc.learned[id] ??= { value: true, at: 0 };
     for (const slot of slots) {
       const run = local.runs[slot];
       if (run) doc.runs[slot] = snapshot({ ...run, at: run.at ?? now });
@@ -41,9 +45,8 @@
       if (typeof note === 'string') row.note = note;
       state.progress[key] = row;
     }
-    for (const [id, mark] of Object.entries(doc.marks)) {
-      if (mark.value) state.stars.push(Number(id));
-    }
+    state.stars = activeIds(doc.marks);
+    state.learned = activeIds(doc.learned);
     for (const slot of slots) {
       if (!doc.runs[slot]) continue;
       const run = snapshot(doc.runs[slot]);
@@ -80,9 +83,9 @@
     });
   }
 
-  function mergeMark(doc, id, { value, at }) {
-    const current = doc.marks[id];
-    if (!current || current.at < at) doc.marks[id] = { value, at };
+  function mergeMark(marks, id, { value, at }) {
+    const current = marks[id];
+    if (!current || current.at < at) marks[id] = { value, at };
   }
 
   function mergeSeed(doc, data) {
@@ -98,7 +101,8 @@
     for (const [day, count] of Object.entries(data.days)) {
       doc.days[day] = (doc.days[day] || 0) + count;
     }
-    for (const [id, mark] of Object.entries(data.marks)) mergeMark(doc, id, mark);
+    for (const [id, mark] of Object.entries(data.marks)) mergeMark(doc.marks, id, mark);
+    for (const [id, mark] of Object.entries(data.learned ?? {})) mergeMark(doc.learned, id, mark);
     for (const slot of slots) if (data.runs[slot]) mergeRun(doc, slot, data.runs[slot]);
   }
 
@@ -134,7 +138,8 @@
       if (op.seq <= (result.clock[op.device] || 0)) continue;
       switch (op.kind) {
         case 'seed': mergeSeed(result, op.data); break;
-        case 'star': mergeMark(result, op.id, op); break;
+        case 'star': mergeMark(result.marks, op.id, op); break;
+        case 'learned': mergeMark(result.learned, op.id, op); break;
         case 'run': mergeRun(result, op.slot, op.run); break;
         case 'answer': answer(result, op); break;
         default: throw new Error('Unknown logic sync operation');
@@ -144,5 +149,5 @@
     return result;
   }
 
-  window.logicMerge = { empty, apply, project, seed, snapshot };
+  window.logicMerge = { empty, apply, project, seed, snapshot, activeIds };
 })();

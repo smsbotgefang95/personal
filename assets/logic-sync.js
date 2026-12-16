@@ -31,9 +31,10 @@
       try {
         const raw=storage.getItem(storeKey);
         if(raw && raw!==previous) {
-          const {progress,days,stars,runs,sync}=JSON.parse(raw);
-          if(!progress || !days || !Array.isArray(stars) || !runs) throw Error('Invalid local data');
-          state={progress,days,stars,runs};
+          // Older tabs rewrite the visible fields but retain the sync metadata.
+          const {progress,days,stars,runs,sync,learned=merge.activeIds(sync?.learned)}=JSON.parse(raw);
+          if(!progress || !days || !Array.isArray(stars) || !Array.isArray(learned) || !runs) throw Error('Invalid local data');
+          state={progress,days,stars,learned,runs};
           if(sync) meta=sync;
           previous=raw;
         }
@@ -56,9 +57,11 @@
     function save(change) {
       if(change) {
         const {kind,slot,id,value}=change;
-        const at=Math.max(Date.now(),(meta.at||0)+1);
+        const prior=kind==='learned' ? meta.learned?.[id]?.at : 0;
+        const at=Math.max(Date.now(),(meta.at||0)+1,(prior||0)+1);
         meta.at=at;
-        if(kind==='star') {
+        if(kind==='star' || kind==='learned') {
+          if(kind==='learned') (meta.learned ??= {})[id]={value,at};
           if(meta.initialized) enqueue({kind,at,id,value});
         } else {
           const run=state.runs[slot];
@@ -90,8 +93,8 @@
       // Each pre-sync browser has independent history. Import it exactly once,
       // even if the first successful POST never gets its acknowledgement.
       if(Object.keys(state.days).length || Object.keys(state.progress).length ||
-         Object.keys(state.runs).length || state.stars.length) {
-        enqueue({kind:'seed', at:now, data:merge.seed(state,now)});
+         Object.keys(state.runs).length || state.stars.length || state.learned.length || meta.learned) {
+        enqueue({kind:'seed', at:now, data:merge.seed(state,now,meta.learned)});
       }
       meta.initialized=true;
     }
@@ -144,6 +147,7 @@
         const next=merge.project(doc,state);
         const changed=JSON.stringify(next)!==JSON.stringify(state);
         meta.pending=[];
+        meta.learned=doc.learned ?? {};
         meta.ack=ack;
         meta.last=Date.now();
         meta.hasRemote=!!remote.data;
