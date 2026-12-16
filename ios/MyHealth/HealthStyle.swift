@@ -3,6 +3,11 @@ import SwiftUI
 extension Color {
     static let lagoon = Color(red: 0.015, green: 0.46, blue: 0.41)
     static let seaGlass = Color(red: 0.57, green: 0.96, blue: 0.82)
+    static let labFlag = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1, green: 0.71, blue: 0.37, alpha: 1)
+            : UIColor(red: 0.62, green: 0.22, blue: 0.015, alpha: 1)
+    })
 }
 
 extension ShapeStyle where Self == LinearGradient {

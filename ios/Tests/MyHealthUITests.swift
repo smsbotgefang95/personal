@@ -85,6 +85,22 @@ final class MyHealthUITests: XCTestCase {
         XCTAssertTrue(app.buttons["labTrendReport"].firstMatch.label.contains("5.4"))
     }
 
+    func testDemoFlaggedResults() {
+        let app = launch(demo: true)
+        let summary = app.buttons["todayLabFlags"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 20))
+        XCTAssertTrue(summary.label.contains("2 lab results flagged"))
+        summary.tap()
+        let flagged = app.buttons["series-HbA1c"]
+        XCTAssertTrue(flagged.waitForExistence(timeout: 5))
+        XCTAssertTrue(flagged.label.contains("High"))
+        XCTAssertTrue(app.buttons["series-HDL cholesterol"].label.contains("Low"))
+        XCTAssertFalse(app.buttons["series-Total cholesterol"].exists)
+        flagged.tap()
+        XCTAssertTrue(app.staticTexts["Result history"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["labTrendReport"].firstMatch.label.contains("High"))
+    }
+
     func testDemoAndTrends() {
         let app = launch(demo: true)
         let sleep = app.buttons["card-sleep"]

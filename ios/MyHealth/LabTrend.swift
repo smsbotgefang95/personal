@@ -8,6 +8,7 @@ struct LabTrend: View {
     @State private var selection: Date?
 
     private var accent: Color { scheme == .dark ? .seaGlass : .lagoon }
+    private var flaggedColor: Color { scheme == .dark ? .orange : Color(red: 0.75, green: 0.30, blue: 0.02) }
 
     var body: some View {
         ScrollView {
@@ -54,11 +55,23 @@ struct LabTrend: View {
                     Button("Reset") { selection = nil }.font(.subheadline)
                 }
             }
-            Text(results.map(resultText).joined(separator: "  ·  "))
-                .font(.title.bold()).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
+            ForEach(results) { point in
+                VStack(alignment: .leading, spacing: 6) {
+                    if results.count > 1 && !point.lab.isEmpty {
+                        Text(point.lab).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text(resultText(point))
+                        .font(.title.bold()).monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                    LabReference(row: point.row)
+                }
+            }
             if let first = samples.first, let last = samples.last {
                 graph(samples, first: first.day, last: last.day, selected: selected?.day)
+                if samples.contains(where: \.isFlagged) {
+                    Label("Flagged result", systemImage: "diamond.fill")
+                        .font(.caption.weight(.medium)).foregroundStyle(flaggedColor)
+                }
             }
             if samples.isEmpty {
                 Text("No exact numbers to chart. See the reported values below.")
@@ -94,9 +107,10 @@ struct LabTrend: View {
                         .accessibilityHidden(true)
                 }
                 PointMark(x: x, y: y)
-                    .foregroundStyle(accent)
-                    .symbolSize(sample.day == selected ? 95 : 44)
-                    .accessibilityLabel(sample.day.formatted(date: .abbreviated, time: .omitted))
+                    .foregroundStyle(sample.isFlagged ? flaggedColor : accent)
+                    .symbol(sample.isFlagged ? BasicChartSymbolShape.diamond : .circle)
+                    .symbolSize(sample.day == selected ? 110 : (sample.isFlagged ? 72 : 44))
+                    .accessibilityLabel("\(sample.day.formatted(date: .abbreviated, time: .omitted)), \(sample.status)")
                     .accessibilityValue(resultText(sample.point))
             }
         }
@@ -143,13 +157,7 @@ struct LabTrend: View {
                 Text(point.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.subheadline.weight(.medium))
                 Text(resultText(point)).font(.headline).monospacedDigit()
-                if !point.row.reference.isEmpty {
-                    Text("Reference  \(point.row.reference)").font(.subheadline)
-                }
-                if !point.row.flag.isEmpty {
-                    Label("Lab flag  \(point.row.flag)", systemImage: "flag.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(accent)
-                }
+                LabReference(row: point.row)
                 if !point.lab.isEmpty {
                     Text(point.lab).font(.caption).foregroundStyle(.secondary)
                 }
@@ -168,6 +176,8 @@ struct LabTrend: View {
         let point: LabPoint
         let day: Date
         let value: Double
+        let isFlagged: Bool
+        let status: String
         var id: UUID { point.id }
 
         init?(_ point: LabPoint) {
@@ -175,6 +185,9 @@ struct LabTrend: View {
             self.point = point
             self.day = Calendar.current.startOfDay(for: point.date)
             self.value = value
+            let assessment = point.row.assessment
+            self.isFlagged = assessment.isFlagged
+            self.status = assessment.title
         }
     }
 }

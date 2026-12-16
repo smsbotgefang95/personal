@@ -233,7 +233,7 @@ struct LabReview: View {
                     Label("Add a missing test", systemImage: "plus.circle.fill")
                 }.accessibilityIdentifier("addLabRow")
             } header: { Text("\(included.count) of \(report.rows.count) results included") }
-            footer: { Text("Tap a result to edit it. Uncheck any row to leave it out. A previous result or a reference limit can be mistaken for a current value.") }
+            footer: { Text("Tap a result to correct it or add the printed range and flag. Uncheck any row to leave it out. Check for previous values mistaken for current results.") }
 
             if document != nil {
                 Section {
@@ -331,9 +331,12 @@ private struct LabRowEditor: View {
                 } footer: {
                     Text("Use a decimal point and the exact unit from the report. Include the test method in the name when it matters.")
                 }
-                Section("As printed on the report") {
+                Section {
                     TextField("Reference interval (optional)", text: $row.reference)
                     TextField("Flag (optional)", text: $row.flag)
+                    if row.validationMessage == nil {
+                        LabReference(row: row)
+                    }
                     if !row.evidence.isEmpty {
                         Text(row.evidence).font(.callout).foregroundStyle(.secondary)
                     }
@@ -346,7 +349,8 @@ private struct LabRowEditor: View {
                             StoredDocument(id: report.id, format: format, page: max(1, row.page))
                         }
                     }
-                }
+                } header: { Text("As printed on the report") }
+                footer: { Text("Copy the range in the same unit as the result, such as 2–8 or <10. Enter a flag like H or L only if printed by the lab.") }
                 if let message = row.validationMessage { Text(message).foregroundStyle(.secondary) }
             }
             .autocorrectionDisabled()

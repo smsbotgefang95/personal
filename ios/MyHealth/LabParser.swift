@@ -101,7 +101,7 @@ enum LabParser {
         // Never discard a comparator as punctuation in a label. Look for an
         // attached or separated site marker *before* folding punctuation so
         // a decimal value such as 0.1 or <0.2 cannot become a marker.
-        guard !label.contains(where: { "<>≤≥".contains($0) }) else { return nil }
+        guard !label.contains(where: { "<>≤≥↑↓▲▼".contains($0) }) else { return nil }
         if let name = aliases[nameKey(label)] { return name }
         guard label.hasSuffix("01") || label.hasSuffix("02"),
               let last = label.dropLast(2).last,
@@ -156,16 +156,24 @@ enum LabParser {
     }
 
     private static let valueField = regex("^" + result + #"(?![0-9.,/:\-])"#)
-    private static let flagField = regex(#"^\(?(?:High(?: Panic)?|Low(?: Panic)?|Abnormal|HH?|LL?|A|↑|↓|\*{1,2})\)?(?=\s|$)"#)
+    // Keep the reported marker intact, including matched brackets. A lower-case
+    // 'l' next to a digit is ambiguous in scanned reports. Never turn it into L.
+    private static let flag = #"(?:High(?: Panic)?|Low(?: Panic)?|Critical (?:High|Low)|Abnormal|(?-i:HH?|LL?|AH|AL|AB?)|↑↑?|↓↓?|▲|▼|\*{1,2})"#
+    private static let markedFlag = #"(?:\(\s*"# + flag + #"\s*\)|\[\s*"# + flag + #"\s*\]|"# + flag + ")"
+    private static let prefixFlag = regex("^" + markedFlag + #"(?=\s|[<>≤≥0-9.])"#)
+    private static let flagField = regex("^" + markedFlag + #"(?=\s|$|[%<>≤≥])"#)
+    private static let fieldEnd = #"(?=\s|$|[\(\[↑↓▲▼*]|(?-i:HH?|LL?)\b)"#
     private static let previousField = regex("^" + result
         + #"\s+(?:[0-9]{1,2}/[0-9]{1,2}/(?:[0-9]{2}){1,2}|[0-9]{4}-[0-9]{2}-[0-9]{2})(?=\s|$)"#)
     private static let marker = regex(#"^\(calc(?:ulated)?\)(?=\s|$)"#)
-    private static let refHeading = regex(#"^(?:reference (?:range|interval)|ref range|normal range)\s+"#)
-    private static let refField = regex("^(?:" + number + #"\s*(?:[-–—−]|to)\s*"# + number
-        + #"|(?:[<>]\s*or\s*=|"# + comparator + #")\s*"# + number + #"|not estab\.?)(?=\s|$)"#)
+    private static let refHeading = regex(#"^(?:ref(?:erence|\.)?(?: (?:range|interval))?|normal range|range)\s+"#)
+    private static let numericRef = "(?:" + number + #"\s*(?:[-–—−]|to)\s*"# + number
+        + #"|(?:[<>]\s*(?:or\s*)?=|"# + comparator + #")\s*"# + number + ")"
+    private static let refField = regex("^(?:" + numericRef + #"|\(\s*"# + numericRef
+        + #"\s*\)|not estab\.?)"# + fieldEnd)
     private static let unitField = regex(#"^(?:%|ratio|fL|pg|mL\s*/\s*min\s*/\s*1\.73(?:\s*m\^?[²2])?"#
         + #"|(?:[munpµμ]?(?:g|mol|eq|IU|U)|mcg|cells|[KM]|thousand|million|[x×]?\s*10(?:E|\^|\*\*)?(?:12|¹²|[369³⁶⁹]))"#
-        + #"\s*/\s*(?:[dmuµμ]?L|mol|g))(?=\s|$|\()"#)
+        + #"\s*/\s*(?:[dmuµμ]?L|mol|g))"# + fieldEnd)
 
     /// Read only the next field. Skipping ahead could turn a prior measurement,
     /// footnote, or reference limit into the current result.
@@ -207,17 +215,22 @@ enum LabParser {
     }
 
     private static func readFields(_ fields: inout Fields, name: String, source: String, page: Int) -> LabRow? {
-        let prefixFlag = fields.take(flagField)
+        var printedFlag = fields.take(prefixFlag)
         guard let value = fields.take(valueField), numericValue(value) != nil else { return nil }
-        let flag = prefixFlag ?? fields.take(flagField)
+        printedFlag = printedFlag ?? fields.take(flagField)
         _ = fields.take(previousField)
         let firstUnit = fields.take(unitField)
         let calc = fields.take(marker)
-        _ = fields.take(refHeading)
+        // Tables put flags in different columns. Consume at most one, so a
+        // conflicting second flag or any other unrecognized text rejects the row.
+        if firstUnit != nil { printedFlag = printedFlag ?? fields.take(flagField) }
+        let heading = fields.take(refHeading)
         let reference = fields.take(refField)
+        if heading != nil && reference == nil { return nil }
+        if reference != nil { printedFlag = printedFlag ?? fields.take(flagField) }
         let unit = firstUnit ?? fields.take(unitField)
         let calculated = calc != nil || fields.take(marker) != nil
-        let finalFlag = flag ?? fields.take(flagField)
+        let finalFlag = printedFlag ?? fields.take(flagField)
 
         guard fields.text.isEmpty, unit != nil || name.hasSuffix("ratio"),
               !(calculated && name == "LDL cholesterol (direct)") else { return nil }

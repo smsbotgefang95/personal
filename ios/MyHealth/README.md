@@ -1,6 +1,6 @@
 # My Health for iPhone
 
-My Health 1.1 adds **Labs** for reviewing blood tests and tracking results over time. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
+My Health 1.1.1 highlights lab results for review. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
 
 ## Run it
 
@@ -17,6 +17,16 @@ My Health 1.1 adds **Labs** for reviewing blood tests and tracking results over 
 5. Tap a history row or open **Reports** to find the collection date, **View original** if retained, **Edit** or **Delete report**. Deletion removes the report, its results and the app’s copy of the original. The source in Files or Photos stays untouched.
 
 **How extraction works.** The app reads PDF text or uses on-device text recognition, then applies rules for common lab tests. Optional **On-device AI** uses Apple Intelligence when available on iOS 26 or later. It checks up to 120 candidate lines and accepts suggestions only when they match recognized text on the same line. If AI is off, unavailable or incomplete, local matches remain available. Scans and unusual layouts can produce mistakes or missing rows. Review every result before saving.
+
+### Reviewing flags
+
+Tap the flagged count on **Today** or turn on **Labs → Results → Flagged only** to see the latest flagged reading for each test, method and unit. Open **Reports** to check specific dates. Each chart uses orange diamonds for flagged points. History also shows qualified results that cannot be plotted exactly.
+
+- **High**, **Low** and **Lab flag** use the markings and reference range recorded on that particular report. **In range** means the value meets those printed limits. No universal target is applied.
+- **Check original** means a lab flag and the recorded limits disagree. Compare them with the report and correct any extraction or entry errors.
+- **Not assessed** means the available information cannot establish a comparison. Open **Reports → Edit**, tap the test and enter any missing reference interval or flag exactly as printed. Confirm the units match.
+
+These indicators apply to existing records automatically. They are for review with your clinician. A reference range alone cannot establish whether you are healthy. [MedlinePlus explains how to read lab results](https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/).
 
 ## Today, Journal and Profile
 

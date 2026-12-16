@@ -7,6 +7,8 @@ private enum LabRoute: Hashable {
 
 struct LabsView: View {
     @Environment(HealthModel.self) private var model
+    @Binding var flagRequest: UUID?
+    @State private var flaggedOnly = false
     @State private var reportsMode = false
     @State private var query = ""
     @State private var adding = false
@@ -30,6 +32,7 @@ struct LabsView: View {
             .sheet(isPresented: $adding) {
                 LabReview(existing: nil) { id in
                     query = ""
+                    flaggedOnly = false
                     path = [.report(id)]
                 }
             }
@@ -49,6 +52,14 @@ struct LabsView: View {
                     }
                 }
             }
+        }
+        .onChange(of: flagRequest, initial: true) { _, request in
+            guard request != nil else { return }
+            query = ""
+            path = []
+            reportsMode = false
+            flaggedOnly = true
+            flagRequest = nil
         }
     }
 
@@ -87,7 +98,10 @@ struct LabsView: View {
     }
 
     private var library: some View {
-        let filtered = model.labSeries.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+        let matches = model.labSeries.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+        let flagged = matches.filter { $0.latestAssessment.isFlagged }
+        let filtered = flaggedOnly ? flagged : matches
+        let unknown = matches.filter { $0.latestAssessment == .unassessed }.count
         let reports = model.labReports.filter {
             query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
             $0.rows.contains { $0.name.localizedCaseInsensitiveContains(query) }
@@ -107,6 +121,11 @@ struct LabsView: View {
                                 VStack(alignment: .leading, spacing: 5) {
                                     if let date = report.date { Text(date, style: .date).font(.headline) }
                                     Text("\(report.title) · \(report.rows.count) results").font(.subheadline).foregroundStyle(.secondary)
+                                    let count = report.flaggedCount
+                                    if count > 0 {
+                                        Label("\(count) flagged", systemImage: "flag.fill")
+                                            .font(.caption.bold()).foregroundStyle(Color.labFlag)
+                                    }
                                 }
                             }.padding(.vertical, 6)
                         }
@@ -114,16 +133,29 @@ struct LabsView: View {
                 }
             } else {
                 Section {
+                    Toggle(isOn: $flaggedOnly) {
+                        Label("Flagged only (\(flagged.count))", systemImage: "flag.fill")
+                            .font(.headline).foregroundStyle(Color.labFlag)
+                    }.accessibilityIdentifier("flaggedLabsOnly")
+                } footer: {
+                    Text("Latest result per test and unit. \(unknown) not assessed. Flags use each report’s markings and reference range.")
+                }
+                Section {
                     ForEach(filtered) { series in
                         NavigationLink(value: LabRoute.series(series.id)) {
                             seriesRow(series)
                         }.accessibilityIdentifier("series-\(series.name)")
                     }
-                } header: { Text("Most recent values") }
-                footer: { Text("Tap a test to see its history. Separate units and methods have separate charts. Flags and reference ranges come from each report.") }
+                } header: { Text(flaggedOnly ? "Flagged results" : "Most recent values") }
+                footer: { Text("Tap a test for its history. A flag alone doesn’t diagnose a condition. Discuss unexpected results with your clinician.") }
             }
             if reportsMode ? reports.isEmpty : filtered.isEmpty {
-                ContentUnavailableView.search(text: query)
+                if !reportsMode && flaggedOnly && query.isEmpty {
+                    ContentUnavailableView("No latest results flagged", systemImage: "flag.slash",
+                        description: Text("Turn off the filter to review all tests, including those without a usable reference range."))
+                } else {
+                    ContentUnavailableView.search(text: query)
+                }
             }
         }
         .searchable(text: $query, prompt: reportsMode ? "Search lab or test" : "Search results")
@@ -141,6 +173,7 @@ struct LabsView: View {
                         Text(latest.row.unit).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Text(latest.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                    LabReference(row: latest.row, compact: true)
                 }
             }
             Spacer()
@@ -150,7 +183,7 @@ struct LabsView: View {
                 let dates = series.points.reversed().map { $0.date.timeIntervalSinceReferenceDate }
                 let first = dates.first ?? 0
                 let width = max((dates.last ?? first) - first, 1)
-                let color = scheme == .dark ? Color.seaGlass : Color.lagoon
+                let color = series.latestAssessment.isFlagged ? Color.labFlag : (scheme == .dark ? Color.seaGlass : Color.lagoon)
                 Canvas { context, size in
                     var line = Path()
                     for (i, value) in exact.enumerated() {
@@ -173,10 +206,12 @@ private struct LabReportView: View {
     @Environment(HealthModel.self) private var model
     @State private var edit = false
     @State private var confirmDelete = false
+    @State private var flaggedOnly = false
     @State private var issue: String?
 
     var body: some View {
         if let report = model.labReports.first(where: { $0.id == id }) {
+            let count = report.flaggedCount
             List {
                 Section {
                     if let date = report.date {
@@ -187,9 +222,15 @@ private struct LabReportView: View {
                             StoredDocument(id: report.id, format: format)
                         } label: { Label("View original", systemImage: "doc.text.magnifyingglass") }
                     }
+                    if count > 0 || flaggedOnly {
+                        Toggle(isOn: $flaggedOnly) {
+                            Label("Flagged only (\(count))", systemImage: "flag.fill")
+                                .foregroundStyle(Color.labFlag)
+                        }
+                    }
                 }
                 Section("Tap a result for its trend") {
-                    ForEach(report.rows) { row in
+                    ForEach(report.rows.filter { !flaggedOnly || $0.assessment.isFlagged }) { row in
                         Button { navigate(row.seriesID) } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(row.name).font(.headline)
@@ -214,18 +255,47 @@ private struct LabReportView: View {
             .navigationTitle(report.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Edit") { edit = true } } }
-            .sheet(isPresented: $edit) { LabReview(existing: report) { _ in } }
+            .sheet(isPresented: $edit) { LabReview(existing: report) { _ in flaggedOnly = false } }
         }
     }
 }
 
 struct LabReference: View {
     let row: LabRow
+    var compact = false
+
+    private func icon(_ assessment: LabAssessment) -> String {
+        switch assessment {
+        case .high: "arrow.up.circle.fill"
+        case .low: "arrow.down.circle.fill"
+        case .flagged: "flag.fill"
+        case .conflict: "exclamationmark.triangle.fill"
+        case .inRange, .reportedNormal: "checkmark.circle"
+        case .unassessed: "questionmark.circle"
+        }
+    }
+
     var body: some View {
-        if !row.flag.isEmpty || !row.reference.isEmpty {
-            Text([row.flag.isEmpty ? "" : "Flag \(row.flag)", row.reference.isEmpty ? "" : "Reference \(row.reference)"]
-                .filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(.secondary)
+        let assessment = row.assessment
+        let tint: Color = assessment.isFlagged ? .labFlag : .secondary
+        VStack(alignment: .leading, spacing: 4) {
+            Label(assessment.title, systemImage: icon(assessment))
+                .font(.caption.bold()).foregroundStyle(tint)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(tint.opacity(0.11), in: Capsule())
+                .accessibilityIdentifier("labStatus-\(assessment.title)")
+            if !compact || assessment.isFlagged {
+                let details = [row.flag.isEmpty ? "" : "Flag \(row.flag)", row.reference.isEmpty ? "" : "Reference \(row.reference)"]
+                    .filter { !$0.isEmpty }.joined(separator: " · ")
+                if !details.isEmpty { Text(details).font(.caption).foregroundStyle(.secondary) }
+            }
+            if !compact && assessment == .conflict {
+                Text("The flag and range disagree. Verify the value, unit and limits on the report.")
+                    .font(.caption).foregroundStyle(Color.labFlag)
+            } else if !compact && assessment == .unassessed {
+                Text("No clear comparison. Check the printed flag and reference range.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 }

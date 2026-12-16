@@ -5,6 +5,7 @@ struct LabParserTests {
     static func main() {
         testLabcorp()
         testQuest()
+        testPrintedFlagsAndReferences()
         testAmbiguousRows()
         testUnitsAndValues()
         testCollectionDates()
@@ -80,6 +81,35 @@ struct LabParserTests {
         precondition(rows.allSatisfy { LabParser.canonicalName($0.name) == $0.name })
     }
 
+    static func testPrintedFlagsAndReferences() {
+        let samples = [
+            // Printed row, result, unit, marker and reference, exactly as shown.
+            ("Glucose 101H mg/dL 70 - 99", "101", "mg/dL", "H", "70 - 99"),
+            ("Glucose 63L 70 to 99 mg/dL", "63", "mg/dL", "L", "70 to 99"),
+            ("HbA1c 5.9H% 4.8–5.6", "5.9", "%", "H", "4.8–5.6"),
+            ("HbA1c 5.9%H <5.7", "5.9", "%", "H", "<5.7"),
+            ("HDL 35 mg/dL [L] ≥ 40", "35", "mg/dL", "[L]", "≥ 40"),
+            ("Triglycerides 151 (H) < or = 150 mg/dL", "151", "mg/dL", "(H)", "< or = 150"),
+            ("LDL-C 103 mg/dL Ref. Range: < = 100 ↑", "103", "mg/dL", "↑", "< = 100"),
+            ("TSH ↓0.3 mIU/L (0.4-4.0)", "0.3", "mIU/L", "↓", "(0.4-4.0)"),
+            ("ALT 47 IU/L↑ 0—44", "47", "IU/L", "↑", "0—44"),
+            ("AST 42 IU/L 0-40H", "42", "IU/L", "H", "0-40"),
+            ("WBC 3.2 3.4-10.8 ▼ x10E3/uL", "3.2", "x10E3/uL", "▼", "3.4-10.8"),
+            ("RBC 5.9 4.14-5.80 x10E6/uL AH", "5.9", "x10E6/uL", "AH", "4.14-5.80"),
+            ("HbA1c 5.8 % 4.8-5.6 Abnormal", "5.8", "%", "Abnormal", "4.8-5.6"),
+            ("Glucose 109 mg/dL Reference interval: 70-99 [AB]", "109", "mg/dL", "[AB]", "70-99"),
+            ("LDL <100 mg/dL", "<100", "mg/dL", "", ""),
+            ("Glucose 108 mg/dL 70-99", "108", "mg/dL", "", "70-99")
+        ]
+        for (source, value, unit, flag, reference) in samples {
+            let matches = LabParser.rows(in: [source])
+            precondition(matches.count == 1, "Expected one row for \(source)")
+            let row = matches[0]
+            precondition(row.value == value && row.unit == unit && row.flag == flag
+                         && row.reference == reference && row.evidence == source, "Check fields for \(source)")
+        }
+    }
+
     static func testAmbiguousRows() {
         let text = """
         Patient ID 0123456789
@@ -98,6 +128,20 @@ struct LabParserTests {
         Glucose 01 Canceled mg/dL
         Glucose 01 1,234 mg/dL
         Glucose 12:30 mg/dL
+        Glucose 95(H mg/dL 70-99
+        Glucose 95 [L) mg/dL
+        Glucose 118 H mg/dL 70-99 L
+        Glucose 111 ↑↓ mg/dL
+        Glucose 11l mg/dL
+        Glucose 1O1H mg/dL
+        Glucose 108 mg/dL Ref Range: 7O-99
+        Glucose 108 mg/dL 70-99-120
+        Glucose 108 mg/dL 70-99 and 75-110
+        Glucose 108 mg/dL 70-99?
+        HbA1c Reference Range: < or = 5.6 %
+        ALT (0-44) IU/L
+        HDL High Reference: ≥40 mg/dL
+        Hgb 12.0–15.5 g/dL L
         LDL DIRECT 120 mg/dL (calc)
         LDL< 100 mg/dL
         Cholesterol 70 - 100 mg/dL

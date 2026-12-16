@@ -25,6 +25,9 @@ struct MyHealthApp: App {
 private struct RootView: View {
     @Environment(HealthModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    private enum Tab { case today, labs, journal, profile }
+    @State private var selected = Tab.today
+    @State private var flagRequest: UUID?
 
     var body: some View {
         @Bindable var model = model
@@ -45,13 +48,18 @@ private struct RootView: View {
                         .buttonStyle(.borderedProminent).disabled(model.authenticating)
                 }
             } else {
-                TabView {
-                    Dashboard().tabItem { Label("Today", systemImage: "square.grid.2x2.fill") }
-                    LabsView().tabItem { Label("Labs", systemImage: "testtube.2") }
-                    Journal().tabItem { Label("Journal", systemImage: "book.closed.fill") }
-                    ProfileView().tabItem { Label("Profile", systemImage: "person.crop.circle") }
+                TabView(selection: $selected) {
+                    Dashboard {
+                        flagRequest = UUID()
+                        selected = .labs
+                    }.tabItem { Label("Today", systemImage: "square.grid.2x2.fill") }.tag(Tab.today)
+                    LabsView(flagRequest: $flagRequest)
+                        .tabItem { Label("Labs", systemImage: "testtube.2") }.tag(Tab.labs)
+                    Journal().tabItem { Label("Journal", systemImage: "book.closed.fill") }.tag(Tab.journal)
+                    ProfileView().tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
                 }
                 .id(model.demo)
+                .onChange(of: model.demo) { selected = .today; flagRequest = nil }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if model.demo {
                         HStack {

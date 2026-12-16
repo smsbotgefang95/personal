@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct Dashboard: View {
+    let reviewLabs: () -> Void
     @Environment(HealthModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     private let order: [Metric] = [.weight, .bloodPressure, .steps, .exercise, .restingHeartRate, .sleepScore, .sleep]
@@ -8,11 +9,31 @@ struct Dashboard: View {
     var body: some View {
         let sleep = model.readings(for: .sleep)
         let empty = model.readings.isEmpty
+        let flagged = model.labSeries.filter { $0.latestAssessment.isFlagged }
         let items = empty ? Metric.loggable : order.filter { $0 != .sleep || sleep.isEmpty }
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    if !flagged.isEmpty {
+                        Button(action: reviewLabs) {
+                            HStack(spacing: 12) {
+                                Image(systemName: "flag.fill").font(.title3)
+                                    .foregroundStyle(Color.labFlag)
+                                    .frame(width: 40, height: 40)
+                                    .background(Color.labFlag.opacity(0.12), in: Circle())
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(flagged.count == 1 ? "1 lab result flagged" : "\(flagged.count) lab results flagged")
+                                        .font(.headline)
+                                    Text("Latest per test · " + flagged.map(\.name).joined(separator: ", "))
+                                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                                }
+                                Spacer(minLength: 4)
+                                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+                            }
+                            .padding().background(.background, in: .rect(cornerRadius: 20))
+                        }.buttonStyle(.plain).accessibilityIdentifier("todayLabFlags")
+                    }
                     if !sleep.isEmpty {
                         NavigationLink(value: Metric.sleep) {
                             SleepHighlight(readings: sleep, goal: model.profile.sleepGoalMinutes)
