@@ -14,7 +14,8 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
         ["WBC esterase (urine)", "Ketones (urine)"].contains(LabParser.canonicalName(name))
     }
 
-    var isUrineTest: Bool { isUrineGradeTest || LabParser.canonicalName(name) == "Urine pH" }
+    var isUrinePanelRow: Bool { !isUrineGradeTest && name.hasSuffix(" (urine)") }
+    var isUrineTest: Bool { isUrinePanelRow || isUrineGradeTest || LabParser.canonicalName(name) == "Urine pH" }
 
     static let urineGrades = ["Negative", "Trace", "1+", "2+", "3+", "4+"]
 
@@ -34,7 +35,10 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
 
     var validationMessage: String? {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Add a test name." }
-        if isUrineGradeTest && grade == nil && (displayUnit.isEmpty || LabParser.numericValue(value)?.isFinite != true) {
+        if isUrinePanelRow {
+            guard value.range(of: #"^(?:[A-Za-z]+(?: [A-Za-z]+){0,4}|[1-4]\s*\+|\d+\s*[-–]\s*\d+|[<>]?\d+(?:\.\d+)?)$"#, options: .regularExpression) != nil
+            else { return "Copy the reported urine result, including any range or plus sign." }
+        } else if isUrineGradeTest && grade == nil && (displayUnit.isEmpty || LabParser.numericValue(value)?.isFinite != true) {
             return "Enter the reported result, such as Negative, Trace or 2+. Keep the plus sign."
         } else if !isUrineGradeTest && LabParser.numericValue(value)?.isFinite != true {
             return "Check the number. Keep any < or > sign."

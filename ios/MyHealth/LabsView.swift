@@ -284,11 +284,11 @@ private struct LabReportView: View {
                         } label: { Label("View original", systemImage: "doc.text.magnifyingglass") }
                         if !report.isOriginalOnly {
                             Button { action = .recheck } label: {
-                                Label("Check urinalysis", systemImage: "doc.viewfinder")
-                            }.accessibilityIdentifier("checkUrinalysis")
+                                Label("Recheck report", systemImage: "doc.viewfinder")
+                            }.accessibilityIdentifier("recheckReport")
                         }
                     } else if report.fingerprint != nil {
-                        Text("To check for missed urinalysis results, select the same file again from Labs → +.")
+                        Text("To check for missed results, select the same file again from Labs → +.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if report.isOriginalOnly {

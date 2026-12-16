@@ -28,7 +28,7 @@ struct LabReview: View {
     @State private var proposedDate = Date()
     @State private var confirmOriginal = false
     @State private var checkStored: Bool
-    @State private var urineReview: UrineReview?
+    @State private var reportReview: ReportReview?
     @State private var selected = Set<UUID>()
 
     private var noResults: Bool {
@@ -52,23 +52,23 @@ struct LabReview: View {
                         Text(progress).multilineTextAlignment(.center).font(.headline)
                         Text("Processing on this iPhone").font(.subheadline).foregroundStyle(.secondary)
                     }.padding()
-                } else if let urineReview { recoveredResults(urineReview) }
+                } else if let reportReview { recoveredResults(reportReview) }
                 else if reviewing { review }
                 else { sources }
             }
-            .navigationTitle(urineReview != nil || checkStored ? "Check urinalysis" :
+            .navigationTitle(reportReview != nil || checkStored ? "Recheck report" :
                             (existing != nil ? "Edit report" : (reviewing ? "Check results" : "Add report")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        if urineReview != nil { dismiss() }
+                        if reportReview != nil { dismiss() }
                         else if task != nil { task?.cancel(); if !reviewing { dismiss() } }
                         else if reviewing { discard = true }
                         else { dismiss() }
                     }
                 }
-                if reviewing && task == nil && urineReview == nil && !checkStored {
+                if reviewing && task == nil && reportReview == nil && !checkStored {
                     ToolbarItem(placement: .confirmationAction) {
                         if noResults && existing == nil {
                             Button("Save file") { confirmOriginal = true }
@@ -214,7 +214,7 @@ struct LabReview: View {
                     throw LabIssue("This original doesn’t match the saved report. No changes were made.")
                 }
                 if let pending, !pending.isOriginalOnly {
-                    try await checkUrinalysis(in: input, saved: pending)
+                    try await checkReport(in: input, saved: pending)
                     return
                 }
                 let update: @Sendable (String) async -> Void = { stage in
@@ -260,27 +260,27 @@ struct LabReview: View {
         }
     }
 
-    @MainActor private func checkUrinalysis(in input: LabDocument, saved: LabReport) async throws {
-        progress = "Checking current urinalysis results…"
+    @MainActor private func checkReport(in input: LabDocument, saved: LabReport) async throws {
+        progress = "Checking current results…"
         var output = LabExtraction(pages: input.pages)
         var messages = input.warnings
-        if input.hasNativeText && !output.rows.contains(where: \.isUrineTest) {
+        if input.hasNativeText && output.rows.isEmpty {
             let scan = try await LabDocument.rescan(data: input.data, isPDF: input.isPDF)
             output = LabExtraction(pages: scan.pages)
             output.date = LabParser.collectionDate(in: input.pages + scan.pages)
             messages = scan.warnings
         }
         try Task.checkCancellation()
-        let review = try UrineReview(saved: saved, scan: output, reports: model.labReports)
+        let review = try ReportReview(saved: saved, scan: output, reports: model.labReports)
         document = input
         notes = messages
         checking = false
         selected = Set(review.suggestions.map(\.id))
-        urineReview = review
+        reportReview = review
         reviewing = true
     }
 
-    private func recoveredResults(_ review: UrineReview) -> some View {
+    private func recoveredResults(_ review: ReportReview) -> some View {
         Form {
             Section {
                 if let date = review.saved.date {
@@ -300,7 +300,7 @@ struct LabReview: View {
                     Text(review.conflicts.joined(separator: ", ")).font(.subheadline.bold())
                 }
             } footer: {
-                Text("Checks urine pH, WBC esterase and ketones. Existing results stay in this report.")
+                Text("Checks all supported tests. Existing results stay in this report.")
             }
             if review.suggestions.isEmpty {
                 Section {
@@ -518,8 +518,8 @@ private struct LabRowEditor: View {
                             }
                         }
                     }
-                    TextField(row.isUrineGradeTest ? "Result, including any + sign" : "Result, including any < or > sign", text: $row.value)
-                        .keyboardType(row.isUrineGradeTest ? .default : .numbersAndPunctuation).accessibilityIdentifier("labResult")
+                    TextField(row.isUrineTest ? "Result as printed" : "Result, including any < or > sign", text: $row.value)
+                        .keyboardType(row.isUrineTest ? .default : .numbersAndPunctuation).accessibilityIdentifier("labResult")
                     if row.isUrineGradeTest {
                         Menu("Reported grade") {
                             ForEach(LabRow.urineGrades, id: \.self) { grade in

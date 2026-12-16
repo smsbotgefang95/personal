@@ -1,6 +1,6 @@
 # My Health for iPhone
 
-My Health 1.1.3 reads urine pH, WBC esterase and ketones, including printed flags and grades such as `2+`. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
+My Health 1.1.4 reads Labcorp routine urinalysis and microscopy, including text results, grades and ranges. It also recognizes quantitative hepatitis B surface antibody results and prior values with footnotes. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
 
 ## Run it
 
@@ -27,11 +27,11 @@ Some Labcorp PDFs put a small site code next to the test name or after the refer
 - Open the saved file and tap **Review and rescan**. After scanning or entering results, confirm the collection date, values and units, then tap **Save report**. Selecting the same pending PDF again also updates that report in place.
 - If a test appears more than once, use the printed page and date to identify the current value. Uncheck other rows before saving. Do not combine different collection dates in one report.
 
-### Recheck a saved urinalysis
+### Recheck a saved report
 
-1. Open **Labs → Reports**, select the report and tap **Check urinalysis**. If you did not keep the original, use **Labs → + → Choose PDF or image** and select the exact same file. If the report is under **Needs review**, use **Review and rescan**.
+1. Open **Labs → Reports**, select the report and tap **Recheck report**. If you did not keep the original, use **Labs → + → Choose PDF or image** and select the exact same file. If the report is under **Needs review**, use **Review and rescan**.
 2. Compare the suggested additions with the **Current Result and Flag** column. Deselect any unwanted changes. Confirm your review and tap **Save changes**. This adds missing tests and flags to the existing report while keeping previously reviewed values.
-3. If a result differs or was missed, open **Edit**. Tap the row or choose **Add a missing test → Common tests**. Select the urine test, enter the current value or grade and choose the **Printed flag**. These tests can be saved without a printed unit. Grades stay in history and are excluded from numeric charts.
+3. If a result differs or was missed, open **Edit**. Tap the row or choose **Add a missing test → Common tests**. Select the urine test, enter the current value or grade and choose the **Printed flag**. These tests can be saved without a printed unit. Grades, text results and ranges stay in history and are excluded from numeric charts.
 
 ### Reviewing flags
 

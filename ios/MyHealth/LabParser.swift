@@ -21,6 +21,7 @@ enum LabParser {
 
         add("HbA1c", "Hemoglobin A1c", "Hemoglobin A1c (HbA1c)", "Hemoglobin A1c (Hgb A1c)",
             "Hgb A1c", "A1c", "Glycated hemoglobin")
+        add("Hepatitis B surface antibody, quantitative", "Hepatitis B Surf Ab Quant", "Hep B Surface Ab Quant")
         add("Glucose", "Glucose, serum", "Glucose, blood", "Glucose, plasma")
         add("Fasting glucose", "Glucose fasting", "Fasting blood glucose", "Fasting plasma glucose", "FBS")
         add("Estimated average glucose", "eAG", "Average estimated glucose", "Est. Avg. Glucose")
@@ -180,7 +181,8 @@ enum LabParser {
     private static let flagField = regex("^" + markedFlag + #"(?=\s|$|[%<>≤≥])"#)
     private static let fieldEnd = #"(?=\s|$|[\(\[↑↓▲▼*]|(?-i:HH?|LL?)\b)"#
     private static let priorDate = #"(?:[0-9]{1,2}/[0-9]{1,2}/(?:[0-9]{2}){1,2}|[0-9]{4}-[0-9]{2}-[0-9]{2})(?=\s|$)"#
-    private static let previousField = regex("^" + result + #"\s+"# + priorDate)
+    private static let previousField = regex("^" + result + #"\*?\s+"# + priorDate)
+    private static let immunityLabel = regex(#"^Immunity(?=\s*[<>])"#)
     private static let previousHeading = regex(#"\bprevious\b"#)
     private static let marker = regex(#"^\(calc(?:ulated)?\)(?=\s|$)"#)
     private static let refHeading = regex(#"^(?:ref(?:erence|\.)?(?: (?:range|interval))?|normal range|range)\s+"#)
@@ -214,10 +216,21 @@ enum LabParser {
                 $0.utf8.count <= 512 ? $0.trimmingCharacters(in: .whitespaces) : ""
             }
             var previousColumn = false
+            var inUrine = false
             for position in lines.indices where !lines[position].isEmpty {
                 let line = lines[position]
                 if previousHeading.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil {
                     previousColumn = true
+                }
+                let heading = nameKey(line)
+                if heading.hasPrefix("urinalysis") || heading.hasPrefix("urinegross") {
+                    inUrine = true
+                } else if heading.contains("panel") || heading.hasPrefix("cbc") || heading.hasPrefix("hemoglobina1c") {
+                    inUrine = false
+                }
+                if inUrine, let row = urinePanelRow(line, page: index + 1) {
+                    output.append(row)
+                    continue
                 }
                 if let row = parse(line, page: index + 1, previousColumn: previousColumn)
                     ?? portalCard(lines[position...], page: index + 1) {
@@ -316,6 +329,43 @@ enum LabParser {
         return nil
     }
 
+    // These labels are meaningful only inside the urine panel. In particular,
+    // blood glucose, WBC and RBC must never share a series with urine results.
+    private static let urineNames = [
+        "specificgravity": "Specific gravity", "urinecolor": "Color", "color": "Color",
+        "appearance": "Appearance", "protein": "Protein", "glucose": "Glucose",
+        "occultblood": "Occult blood", "bilirubin": "Bilirubin",
+        "urobilinogensemiqn": "Urobilinogen, semi-quantitative", "nitriteurine": "Nitrite",
+        "nitrite": "Nitrite", "wbc": "WBC", "rbc": "RBC",
+        "epithelialcellsnonrenal": "Epithelial cells (non-renal)", "casts": "Casts", "bacteria": "Bacteria"
+    ]
+    private static let urineField = regex(#"^(?:none seen|slightly cloudy|pale yellow|dark yellow|light yellow|yellow|straw|orange|amber|red|brown|colorless|clear|cloudy|turbid|hazy|few|rare|moderate|many|present|negative|positive|trace|[1-4]\s*\+|\d+\s*[-–]\s*\d+|[<>]?\d+(?:\.\d+)?)(?=\s|$)"#)
+    private static let urineUnit = regex(#"^(?:/(?:hpf|lpf)|mg/dL|mmol/L|EU/dL)(?=\s|$)"#)
+    private static let urineReference = regex(#"^(?:negative/trace|none seen/few)(?=\s|$)"#)
+    private static func urinePanelRow(_ source: String, page: Int) -> LabRow? {
+        let tokens = source.split(whereSeparator: \.isWhitespace)
+        guard tokens.count >= 2 else { return nil }
+        for n in (1...min(6, tokens.count - 1)).reversed() {
+            let label = tokens.prefix(n).joined(separator: " ")
+            let base = nameSite.stringByReplacingMatches(in: label, range: NSRange(label.startIndex..., in: label), withTemplate: "")
+            guard let name = urineNames[nameKey(base)] else { continue }
+            var fields = Fields(text: tokens.dropFirst(n).joined(separator: " "))
+            guard let value = fields.take(urineField) else { return nil }
+            let marker = fields.take(flagField) ?? ""
+            var previous = fields
+            if previous.take(urineField) != nil {
+                _ = previous.take(flagField)
+                if previous.take(previousDate) != nil { fields = previous }
+            }
+            let unit = fields.take(urineUnit) ?? "Unitless"
+            guard let reference = fields.take(urineReference) ?? fields.take(refField) ?? fields.take(urineField),
+                  fields.text.isEmpty else { return nil }
+            return LabRow(name: name + " (urine)", value: value, unit: unit,
+                          reference: reference, flag: marker, page: page, evidence: source)
+        }
+        return nil
+    }
+
     private static let urinePHValue = regex(#"^(?:0|[1-9][0-9]?)(?:\.[0-9]+)?"# + fieldEnd)
     private static let stripValue = regex(#"^(?:[1-4]\s*\+|negative|trace)"# + fieldEnd)
     private static let negativeReference = regex(#"^negative(?=\s|$)"#)
@@ -373,7 +423,9 @@ enum LabParser {
         // conflicting second flag or any other unrecognized text rejects the row.
         if firstUnit != nil { printedFlag = printedFlag ?? fields.take(flagField) }
         let heading = fields.take(refHeading)
-        let reference = fields.take(refField)
+        let immunity = name == "Hepatitis B surface antibody, quantitative" ? fields.take(immunityLabel) : nil
+        let reference = fields.take(refField).map { (immunity ?? "") + $0 }
+        if immunity != nil && reference == nil { return nil }
         if heading != nil && reference == nil { return nil }
         if reference != nil { printedFlag = printedFlag ?? fields.take(flagField) }
         let unit = firstUnit ?? fields.take(unitField)

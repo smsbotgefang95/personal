@@ -12,8 +12,46 @@ struct LabAssessmentTests {
         precondition(actual.isFlagged == flagged.contains(expected))
     }
 
+    static func testFullPanel() throws {
+        let text = """
+        Alkaline Phosphatase 02 88 129* 03/05/2023 IU/L 41-116
+        Urinalysis, Routine
+        Specific Gravity 02 1.017 1.020 03/05/2023 1.005-1.030
+        Urine-Color 02 Straw Yellow 03/05/2023 Yellow
+        Appearance 02 Cloudy Abnormal Clear 03/05/2023 Clear
+        Protein 02 Trace Negative 03/05/2023 Negative/Trace
+        Glucose 02 Negative 2+ 03/05/2023 Negative
+        Occult Blood 02 Negative Negative 03/05/2023 Negative
+        Bilirubin 02 Negative Trace 03/05/2023 Negative
+        Urobilinogen,Semi-Qn 02 0.6 0.3 03/05/2023 mg/dL 0.2-1.0
+        Nitrite, Urine 02 Negative Positive 03/05/2023 Negative
+        Microscopic Examination 02 See below: See below: 03/05/2023
+        WBC 02 1-3 None seen 03/05/2023 /hpf 0-5
+        RBC 02 None seen 2-4 03/05/2023 /hpf 0-2
+        Epithelial Cells (non renal) 02 1-5 5-10 03/05/2023 /hpf 0-10
+        Casts 02 None seen None seen 03/05/2023 /lpf None seen
+        Bacteria 02 None seen Few 03/05/2023 None seen/Few
+        Hepatitis B Surf Ab Quant 02 43.1 87.2 03/05/2023 mIU/mL Immunity>10
+        """
+        let scan = LabExtraction(pages: [text])
+        precondition(scan.rows.count == 16 && scan.rows.allSatisfy { $0.validationMessage == nil })
+        precondition(scan.rows.first?.value == "88" && scan.rows.first?.flag == "")
+        precondition(scan.rows.last?.reference == "Immunity>10")
+        precondition(scan.rows.filter { $0.assessment.isFlagged }.map(\.name) == ["Appearance (urine)"])
+        let blood = LabRow(name: "Glucose", value: "88", unit: "mg/dL")
+        let saved = LabReport(collectionDay: DateComponents(year: 2023, month: 6, day: 2), rows: [blood])
+        let review = try ReportReview(saved: saved, scan: scan, reports: [saved])
+        let merged = try review.applying(Set(review.suggestions.map(\.id))).checked(against: [saved])
+        precondition(merged.rows.count == 17 && merged.rows.first == blood)
+        precondition(merged.rows.contains { $0.name == "Glucose (urine)" && $0.value == "Negative" })
+        let again = try ReportReview(saved: merged, scan: scan, reports: [merged])
+        precondition(again.suggestions.isEmpty && again.conflicts.isEmpty)
+        precondition(LabParser.rows(in: ["WBC 02 1-3 None seen 03/05/2023 /hpf 0-5"]).isEmpty)
+    }
+
     static func main() throws {
-        try testUrineReview()
+        try testFullPanel()
+        try testReportReview()
         // Closed intervals include both endpoints, including signed and fractional limits.
         check("2", "2-8", .inRange)
         check("8", "2 – 8", .inRange)
@@ -102,7 +140,7 @@ struct LabAssessmentTests {
         print("Lab assessment tests passed")
     }
 
-    static func testUrineReview() throws {
+    static func testReportReview() throws {
         let day = DateComponents(year: 2024, month: 1, day: 19)
         let blood = LabRow(name: "WBC", value: "6.8", unit: "K/uL")
         let ph = LabRow(name: "Urine pH", value: "9.0", unit: "Unitless")
@@ -115,9 +153,9 @@ struct LabAssessmentTests {
         pH 01 9.0 High 6.3 05/07/2022 5.0-7.5
         WBC Esterase 01 2+ Abnormal Negative 05/07/2022 Negative
         Ketones 01 4+ Abnormal Trace 05/07/2022 Negative
-        WBC 9.3 K/uL
+        WBC 6.8 K/uL
         """])
-        let change = try UrineReview(saved: saved, scan: scan, reports: [saved])
+        let change = try ReportReview(saved: saved, scan: scan, reports: [saved])
         precondition(change.suggestions.count == 3 && change.conflicts.isEmpty)
         precondition(change.applying([]) == saved)
         precondition(change.applying([ph.id]).rows[1].flag == "High")
@@ -131,15 +169,15 @@ struct LabAssessmentTests {
             precondition(item.points.first!.exactValue == nil)
             precondition(["2+", "4+"].contains(item.points.first!.row.displayValue))
         }
-        let repeated = try UrineReview(saved: complete, scan: scan, reports: [complete])
+        let repeated = try ReportReview(saved: complete, scan: scan, reports: [complete])
         precondition(repeated.suggestions.isEmpty && repeated.conflicts.isEmpty)
         var conflict = scan
         conflict.rows[0].value = "6.1"
-        let guarded = try UrineReview(saved: saved, scan: conflict, reports: [saved])
+        let guarded = try ReportReview(saved: saved, scan: conflict, reports: [saved])
         precondition(guarded.conflicts == ["Urine pH"] && !guarded.suggestions.contains(where: { $0.id == ph.id }))
         conflict.date = Date(timeIntervalSince1970: 0)
         do {
-            _ = try UrineReview(saved: saved, scan: conflict, reports: [saved])
+            _ = try ReportReview(saved: saved, scan: conflict, reports: [saved])
             preconditionFailure("Incorrect collection date accepted")
         } catch is LabIssue {}
         let manual = LabRow(name: "Ketones", value: "2 +", flag: "Abnormal")

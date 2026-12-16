@@ -79,7 +79,7 @@ struct LabLine: Sendable {
 
 /// Propose additions only for the matching original. Existing reviewed values
 /// and other panels are never replaced by a new scan.
-struct UrineReview {
+struct ReportReview {
     let saved: LabReport
     private(set) var suggestions: [LabRow] = []
     private(set) var conflicts: [String] = []
@@ -93,7 +93,7 @@ struct UrineReview {
             throw LabIssue("This collection date differs from the saved report. Check the date in Edit before adding results.")
         }
         let otherRows = reports.filter { $0.id != saved.id && $0.collectionDay == saved.collectionDay }.flatMap(\.rows)
-        let found = scan.rows.filter { $0.isUrineTest && $0.validationMessage == nil }
+        let found = scan.rows.filter { $0.validationMessage == nil }
         var considered = Set<String>()
         for row in found where considered.insert(row.seriesID).inserted {
             let candidates = found.filter { $0.seriesID == row.seriesID }
