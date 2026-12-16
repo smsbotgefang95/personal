@@ -26,6 +26,9 @@ window.logicLessons.push(
           '没有区分经常开车和偶尔开车的投票者',
           '把办公室的意见当成了全市司机的意见'
         ],
+        rule: 'relevance',
+        reasoning: ['把沿河路得到的七成选票，当成了它在早高峰用时最短的证明。',
+          'The argument treats a 70 percent vote for the riverside route as proof that it takes the least time at rush hour.'],
         why: '他们要比较的是车程，票数只记录了判断。发言人并未声称全市司机也这么想，即便全市投票也无法取代计时。',
         better: '固定起点、终点和出发时段，比较多天的实际车程。'
       },
@@ -37,6 +40,9 @@ window.logicLessons.push(
           '这次调查覆盖了小区里多少栋楼的住户？',
           '当初表决同意换灯的居民也占九成吗？'
         ],
+        rule: 'relevance',
+        reasoning: ['把九成居民对新灯的信心，当成了小区每晚实际省电的证据。',
+          'The claim about lower nightly power use rests entirely on what 90 percent of residents believe about the new lights.'],
         why: '扩大调查能更准确地描述居民看法，却测不出路灯的耗电量。比较同等照明时长下的电表记录，才直接检验了结论。',
         better: '把居民预期和换灯前后的用电记录分开报告。'
       },
@@ -48,6 +54,9 @@ window.logicLessons.push(
           '六成读者都投给它，耐摔排名至少能进前三',
           '等到八成读者认可，就可以认定它最耐摔'
         ],
+        rule: 'relevance',
+        reasoning: ['把行李箱在读者心中的排名，直接当成了它实际抗摔能力的排名。',
+          'The review would turn a reader poll into a ranking of how well the suitcases actually withstand drops.'],
         why: '投票能排出读者心中的名次，却给不出产品实际耐摔的名次。把第一放宽到前三，仍然缺少性能证据。',
         better: '把栏目命名为“读者印象票选”，另列相同装载重量和跌落高度下的测试结果。'
       }
@@ -80,6 +89,9 @@ window.logicLessons.push(
           '把小林对阳台的看法夸大成对整套房的否定',
           '默认了所有广告都采用相同的面积算法'
         ],
+        rule: 'relevance',
+        reasoning: ['用抢车位的事否定面积计算，跳过了阳台究竟算在哪一栏这个关键问题。',
+          'The parking dispute gives no reason to reject Lin’s claim that the advertised indoor area includes the balcony.'],
         why: '抢车位和读图计算是两回事。发言人没有改写小林的主张，直接凭对小林的反感判定分析有错。',
         better: '对照广告的面积说明和图上尺寸，分别算出含阳台和不含阳台的面积。'
       },
@@ -91,6 +103,9 @@ window.logicLessons.push(
           '她上次轮值时有没有按时倒垃圾？',
           '她平常多久才会主动整理一次房间？'
         ],
+        rule: 'relevance',
+        reasoning: ['用女儿房间的整洁程度来判断家务表有没有漏掉周四的任务，依据与争议无关。',
+          'The state of the daughter’s room has no bearing on whether Thursday’s trash duty is missing from the schedule.'],
         why: '就算女儿从来没按时做过家务，表格也可能确实漏了一项。她能否履行安排和她能否看出漏排，需要分开判断。',
         better: '先一起查看周四那一栏，家务执行情况留到另一次讨论。'
       },
@@ -102,6 +117,9 @@ window.logicLessons.push(
           '等换个说话客气的人报告，再判断时间有没有冲突',
           '他确实爱挖苦人，所以时间冲突的说法只可信一半'
         ],
+        rule: 'relevance',
+        reasoning: ['拿同事爱挖苦人的习惯来否定两张截图，根本没有触及两个截止时间。',
+          'Rejecting the screenshots because of a coworker’s sarcasm leaves the two deadlines unexamined.'],
         why: '语气让人不舒服，截图却可以独立核验。把可信度打个折看似折中，依旧没有检查时间是否一致。',
         better: '核对同一场活动的页面和邮件原文，再单独沟通说话方式。'
       }
@@ -134,6 +152,9 @@ window.logicLessons.push(
           '把员工对调休的偏好当成了对流程的偏好',
           '没有把新流程的操作步骤讲得足够详细'
         ],
+        rule: 'relevance',
+        reasoning: ['威胁能解释大家为何沉默，却无法证明新流程更快。',
+          'The threat of losing time off explains the silence but gives no evidence that the new process is faster.'],
         why: '员工可能只是想保住调休。即使操作步骤讲得很清楚，受威胁后的沉默也不能说明处理时间缩短了。',
         better: '允许员工提出反例，抽取同一类任务，对比新旧流程的完成时间。'
       },
@@ -145,6 +166,9 @@ window.logicLessons.push(
           '有多少签字的成员下个月要参加演出？',
           '社长按章程有没有权决定演出名单？'
         ],
+        rule: 'relevance',
+        reasoning: ['把威胁取消演出资格后收集的签名，当成了场租已经列入预算的凭据。',
+          'The argument treats signatures obtained under threat of exclusion from the show as proof that the budget includes the venue fee.'],
         why: '章程能说明社长能否调整名单，却说明不了预算有没有漏项。直接找出场租对应的记录，才能检验争议。',
         better: '拿场地报价单逐项对照预算，并给成员一个能自由报告遗漏的渠道。'
       },
@@ -156,6 +180,9 @@ window.logicLessons.push(
           '对方为保住订单才点头，可见这批货一定有不合格品',
           '供货商愿意为订单作出承诺，说明整批货的质量有保障'
         ],
+        rule: 'relevance',
+        reasoning: ['主管把供货商受迫点头当成了每件货都符合质量标准的证据。',
+          'The buyer treats a supplier’s agreement under pressure as proof that every item meets the quality standard.'],
         why: '压力让这次表态缺乏证明力，但也不能据此断言货品有问题。正反两个判断都需要质量证据。',
         better: '先明确合格标准，再检查每件产品是否都有对应的合格记录。'
       }
@@ -188,6 +215,9 @@ window.logicLessons.push(
           '没有核实他获得的翻译奖项是不是同一类奖',
           '把译者对初学者的建议扩大到了所有熟练译者'
         ],
+        rule: 'weight',
+        reasoning: ['翻译奖项不足以支持“这套方法对每一位初学者都最有效”这么强的结论。',
+          'Translation awards are too weak a basis for claiming that one method works best for every beginner.'],
         why: '翻译水平高可以让他的经验值得一听，奖项却没有比较不同学习方法的效果。这里的结论也只谈到了初学者。',
         better: '了解方法适合哪类初学者，再比较同等练习时间后的记忆效果。'
       },
@@ -199,6 +229,9 @@ window.logicLessons.push(
           '他做零售营销的二十年里，带过多大的团队？',
           '他参与过的项目里，规模最大的客户是哪一家？'
         ],
+        rule: 'weight',
+        reasoning: ['从二十年的营销经验直接推出客流会翻倍，预测的精度超出了资历所能支持的范围。',
+          'A twenty-year marketing career alone cannot support a forecast as precise as doubling store visits.'],
         why: '顾问的领域对口，仍需知道“翻倍”怎么算出来。客户或团队规模能体现经历，却不能说明相似门店换渠道后的结果。',
         better: '请顾问提供相似门店的对比数据，再安排一次小范围试验。'
       },
@@ -210,6 +243,9 @@ window.logicLessons.push(
           '她设计过许多漂亮的房间，浅色款很可能也更耐磨',
           '她得的是美学奖，她对地板材料的意见都不值得听'
         ],
+        rule: 'relevance',
+        reasoning: ['把评审对设计美感的认可，当成了浅色地板更耐磨的依据。',
+          'The argument treats awards for visual design as evidence that the lighter flooring resists wear better.'],
         why: '美学奖没比较这两款地板的耐磨程度，当然也不能证明设计师不懂材料。关键在于她判断耐磨性的依据。',
         better: '请她指出两款地板在相同测试标准下的耐磨数据。'
       }
@@ -242,6 +278,9 @@ window.logicLessons.push(
           '比较了平均通话时长却没有比较总通话时长',
           '只比较了两位客服就断定全组的耐心都一样'
         ],
+        rule: 'criteria',
+        reasoning: ['从平均通话时间相等推到耐心相同，默认了通话时长能准确衡量倾听的耐心。',
+          'Inferring equal patience from equal average call times assumes that call length reliably measures patient listening.'],
         why: '四分半钟里，有人耐心听完，有人一直打断。改比总时长仍然分不清这两种行为，结论也没有涉及全组。',
         better: '抽听相似问题的通话，观察客服是否让客户说完、是否准确复述了需求。'
       },
@@ -253,6 +292,9 @@ window.logicLessons.push(
           '两间房标的面积能不能都精确到小数点后两位？',
           '同一家酒店有多少间面积相同的客房？'
         ],
+        rule: 'criteria',
+        reasoning: ['把相同的客房面积当成宽敞感相同的充分依据，漏掉了布局对空间利用的影响。',
+          'The claim that equal floor areas guarantee equal spaciousness overlooks how the layout affects usable space.'],
         why: '面积即使量得分毫不差，家具和动线仍会改变宽敞感。追问可活动的空间，有机会找到面积相同而体验不同的反例。',
         better: '结合平面图和入住照片，比较放好行李后走动是否方便。'
       },
@@ -264,6 +306,9 @@ window.logicLessons.push(
           '我的标注多一倍，即使没有深一倍也肯定理解得更深',
           '按每千字的标注数换算，就能准确比较理解深度'
         ],
+        rule: 'criteria',
+        reasoning: ['把标注次数的两倍关系搬到理解深度上，缺少两者成正比的依据。',
+          'The reader assumes without evidence that doubling the number of highlights doubles the depth of understanding.'],
         why: '标注次数适合描述阅读习惯。无论换算成密度还是只比较高低，仍然没有检验读者是否把握了文章的论证。',
         better: '各自合上文章，说出作者的结论、证据和一种可能的反例。'
       }
@@ -296,6 +341,9 @@ window.logicLessons.push(
           '只看了延长时间的好处，没考虑运营成本',
           '把论坛里的个人意见误认成了多数人的意愿'
         ],
+        rule: 'weight',
+        reasoning: ['从论坛曾经传过假消息推到今天的通知必假，把怀疑的理由升级成了定论。',
+          'The argument turns past misinformation on the forum into certainty that today’s library notice is false.'],
         why: '平台传过假消息是值得核查的提醒。它无法决定新通知的真假，这里也没有人统计或引用多数意见。',
         better: '查图书馆官网的当期公告，核对分馆、日期和时段。'
       },
@@ -307,6 +355,9 @@ window.logicLessons.push(
           '开发商十年前交付的其他楼盘现在口碑如何？',
           '当年的购房人里有多少是冲着开发商品牌来的？'
         ],
+        rule: 'weight',
+        reasoning: ['把开发商的好口碑当成这套房十年从未渗水的保证，结论超出了口碑能证明的范围。',
+          'The developer’s reputation cannot establish that this particular home has stayed leak-free for ten years.'],
         why: '其他项目的表现能补充品牌背景，无法还原这套房十年来的情况。针对这套房的记录和现场证据更直接。',
         better: '把开发商口碑当作背景信息，单独核查房屋的渗水和修缮历史。'
       },
@@ -318,6 +369,9 @@ window.logicLessons.push(
           '只要确认确实出自老厂，就能保证每支笔都好用',
           '往年的表现和这批货毫无关系，以后选厂也不用看'
         ],
+        rule: 'weight',
+        reasoning: ['把老厂往年的好表现当成这批笔零次品的保证，把概率判断说成了绝对结论。',
+          'The buyer turns a factory’s good track record into a guarantee that every pen in this batch will work.'],
         why: '老厂的历史表现有助于估计风险，却担保不了每一支笔。把过往记录全部丢掉，又失去了一条有用的选厂线索。',
         better: '按需要安排抽检。若要对每支笔作保证，就得有覆盖每一支的依据。'
       }
@@ -349,6 +403,9 @@ window.logicLessons.push(
           '查了当天的时间表，却没比较前后几天的班次',
           '把景点的开放时间误当成了景点最受欢迎的时段'
         ],
+        rule: 'whole',
+        reasoning: ['从三张表各自准确推到全程可行，遗漏了换乘和抵达景点所需的时间。',
+          'The traveler assumes three accurate timetables guarantee a workable trip without checking the time needed to transfer and reach the attraction.'],
         why: '即使每张表都准确，火车到站时接驳车也可能已经开走。查看其他日期的班次，仍然无法判断当天能否衔接。',
         better: '按时间线排出到站、换乘、抵达景点的时刻，给步行和候车留出时间。'
       },
@@ -360,6 +417,9 @@ window.logicLessons.push(
           '把这三个岗位的单项考核再做一次，成绩稳定吗？',
           '各岗位的培训课时和考核题量是否完全一样？'
         ],
+        rule: 'whole',
+        reasoning: ['从三个岗位各自合格推到预约全程顺畅，缺少对岗位间信息交接的检验。',
+          'The argument assumes individual skills guarantee a smooth booking without checking how staff pass information between roles.'],
         why: '复测能验证个人技能是否稳定，却看不到交接时的遗漏。跟踪一条预约，可以发现调度员是否收到了接线员记录的需求。',
         better: '选一条预约从头追到尾，核对每次交接的客户信息、时间和负责人。'
       },
@@ -371,6 +431,9 @@ window.logicLessons.push(
           '把付款页面单独多测几次，就能保证折扣传递正确',
           '只要每块都换人复查，整笔订单的金额就不会有错'
         ],
+        rule: 'whole',
+        reasoning: ['把三个页面分别通过测试当成结账正确的保证，遗漏了折后金额能否传到付款页。',
+          'Passing three separate tests leaves open whether the discounted total reaches the payment page.'],
         why: '优惠券算出了折扣，付款页却可能仍收到原价。换人做同样的单项测试，仍然看不见金额在页面间传递的过程。',
         better: '跑一笔带券的测试订单，逐步核对购物车原价、折后价和最终扣款。'
       }
@@ -402,6 +465,9 @@ window.logicLessons.push(
           '把朋友有没有能力帮忙等同于愿不愿意帮忙',
           '根据某位朋友的一次表现预测了他以后的行为'
         ],
+        rule: 'whole',
+        reasoning: ['把解决麻烦当成友谊的全部价值，预先排除了理解和陪伴本身的意义。',
+          'Reducing friendship to solving problems dismisses the value of understanding and companionship from the outset.'],
         why: '这段话直接排除了理解和陪伴的价值。它没有猜测朋友是否愿意帮忙，也没有从一次经历推断以后。',
         better: '我现在很需要实际帮助，同时也珍惜另一些朋友带来的理解和陪伴。'
       },
@@ -413,6 +479,9 @@ window.logicLessons.push(
           '你比较采光时，是在上午还是下午去看的房？',
           '这两套房在冬天和夏天的日照差别有多大？'
         ],
+        rule: 'whole',
+        reasoning: ['把采光当成舒适度的唯一决定因素，等于认定隔音再差也无关紧要。',
+          'Treating daylight as the sole source of comfort assumes that even poor sound insulation makes no difference.'],
         why: '换季复看可以把采光调查得更准，但仍然只看采光。固定采光再改变噪声，才能检验“只看采光就够了”这个说法。',
         better: '比较采光接近的房子，另外记录噪声、通风和室内布局带来的感受。'
       },
@@ -424,6 +493,9 @@ window.logicLessons.push(
           '即便表演再精彩，知道结局也一定会失去所有乐趣',
           '真正的看点全在演员表现，结局是否意外毫无影响'
         ],
+        rule: 'whole',
+        reasoning: ['把揭晓真相时的惊喜当成全部观影价值，忽略了知道结局后仍能欣赏的伏笔。',
+          'Reducing the entire film to the surprise ending overlooks the pleasure of spotting clues once you know the solution.'],
         why: '反转只是可能的看点之一。把全部价值改归给表演，仍然把一种特征当成了整部电影。',
         better: '我最期待的是猜结局，所以这次兴趣减了几分。重看时可以留意前面藏了哪些线索。'
       }
@@ -455,6 +527,9 @@ window.logicLessons.push(
           '没有根据外套尺码的变化重新核定售价',
           '把退回的小码外套直接当成了质量有问题的商品'
         ],
+        rule: 'criteria',
+        reasoning: ['店员用“退回衣服”代替了退款必须满足的“原路退钱”条件。',
+          'The clerk counts a returned coat as a refund even though the store requires money to go back to the original payment method.'],
         why: '这家店以是否退钱来区分两类业务。商品退回也可能是换货，题里并没有说店员判定了质量问题。',
         better: '记为同价换货，分别更新两个尺码的库存，退款额保持为零。'
       },
@@ -466,6 +541,9 @@ window.logicLessons.push(
           '客户之前来这个街区看过几次房子？',
           '客户对这套房最满意的是价格还是户型？'
         ],
+        rule: 'criteria',
+        reasoning: ['把客户大致有空当作双方已敲定看房时段，放宽了“已预约”的门槛。',
+          'Counting general availability as a booking drops the requirement that both parties agree on a specific date and time.'],
         why: '看房经验和喜好能反映兴趣，却不能确认日程。按这里的规则，还需要找到双方同意的具体日期和时刻。',
         better: '先记为“有意向，待定时间”，双方确认时段后再更新为“已预约”。'
       },
@@ -477,6 +555,9 @@ window.logicLessons.push(
           '小周确实领过票，所以仍应计入现场人数',
           '小周当晚没来，领票记录也应该一并撤销'
         ],
+        rule: 'criteria',
+        reasoning: ['统计到场人数时，用提前领票替代了读书会规定的现场签到。',
+          'The attendance count substitutes getting a ticket in advance for the book club’s required check-in at the event.'],
         why: '领票和到场对应两个不同的事实。纠正到场统计时删除领票记录，反而会让另一项统计失真。',
         better: '把领票和签到分成两列，分别统计报名情况与实际出席情况。'
       }

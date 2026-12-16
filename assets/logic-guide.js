@@ -48,6 +48,35 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
       <span>${name([zh,en])}</span><strong>${form}</strong>
       <b>${valid?single('有效','Valid'):single('无效','Invalid')}</b></li>`).join('')}</ul>
     </div>`;
+  const definition = rule => `${rule.formula?`<div class="rule-formula">${rule.formula}</div>`:''}
+    <div class="reading-copy">${pair(rule.body)}</div>
+    ${rule.forms?inferenceTable(rule.forms):''}`;
+  // The argument in the question determines this label, regardless of which
+  // answer was selected. Valid checks can use a different rule from the lesson.
+  function answer(q) {
+    const rule=byKey.get(q.rule);
+    if(!rule || !q.reasoning) return '';
+    const type=q.valid ? single('符合的规则','Rule applied')
+      : rule.section===2 ? single('未满足的论证要求','Unmet standard')
+      : rule.section===0 ? single('涉及的逻辑规律','Principle at issue')
+      : single('违反的推理规则','Rule violated');
+    return `<section class="answer-rule${q.valid?' sound':''}">
+      <button data-action="answer-rule/${q.key}" aria-haspopup="dialog">
+        <span class="answer-label">${type}</span>
+        <strong>${name(rule.name)}</strong>${icon('book',18)}
+      </button>
+      ${pair(q.reasoning)}
+    </section>`;
+  }
+  function reference(q) {
+    const rule=byKey.get(q?.rule);
+    if(!rule) return null;
+    return {title:single(...rule.name),body:`<div class="guide rule-reference">
+      ${language()==='both'?`<p lang="en">${rule.name[1]}</p>`:''}
+      ${definition(rule)}
+      <div class="rule-application"><strong>${single('回到本题','In this question')}</strong>${pair(q.reasoning)}</div>
+    </div>`};
+  }
   function detail(rule,from) {
     const n=rules.indexOf(rule);
     const related=lessons.filter(l=>diagnoses[l.id].keys.includes(rule.key));
@@ -59,13 +88,13 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
         <div class="eyebrow">${single(...sections[rule.section])} · ${pad(n+1)} / ${rules.length}</div>
         <h1>${name(rule.name)}</h1>
         ${languageBar()}
-        ${rule.formula?`<div class="rule-formula">${rule.formula}</div>`:''}
-        <div class="reading-copy">${pair(rule.body)}</div>
-        ${rule.forms?inferenceTable(rule.forms):''}
+        ${definition(rule)}
         <section class="rule-try">
           <h2>${icon('light',20)}${single('想一想','Try it')}</h2>
           ${pair(rule.question)}
-          <details><summary>${single('查看解析','Show explanation')}</summary>${pair(rule.answer)}</details>
+          <details><summary>${single('查看解析','Show explanation')}</summary>
+            <strong class="tested-rule">${single('本题考查','Focus')} · ${name(rule.name)}</strong>
+            ${pair(rule.answer)}</details>
         </section>
         <section class="related-lessons"><h2>${single('相关谬误','Related fallacies')}</h2>
           ${related.map(l=>`<a href="#lesson/${l.id}"><b>${pad(l.id)}</b><span>${name([l.title,l.en])}</span>${icon('next',16)}</a>`).join('')}
@@ -87,7 +116,7 @@ window.logicGuide = ({lessons, language, languageBar, icon, back, link, pad}) =>
     </section>`;
   }
   return {
-    intro, diagnosis,
+    intro, diagnosis, answer, reference,
     page:(key,from)=>byKey.has(key)?detail(byKey.get(key),from):index(),
     keywords:id=>diagnoses[id].keys.flatMap(k=>byKey.get(k).name).join(' ')
   };

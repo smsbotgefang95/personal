@@ -302,7 +302,8 @@
     return `<details class="expand"><summary>${hit(item)?'✓':'✕'}　${q.text}</summary>
       <div class="explain">${item.note?`<p>我的想法　${escape(item.note)}</p>`:''}
       ${hit(item)?'':`<p>我的选择　${q.choices[item.selected]}</p>`}<p><b>参考答案　${q.choices[q.answer]}</b></p>
-      <p>${q.why}</p><p>${q.better}</p>${link('lesson/'+q.lessonId,topic(q.lessonId).title)}</div></details>`;
+      <p>${q.why}</p>${guide?.answer?.(q) || ''}<p>${q.better}</p>
+      ${link('lesson/'+q.lessonId,(q.valid?'对照谬误 · ':'')+topic(q.lessonId).title)}</div></details>`;
   }
   function review() {
     const list=wrong(state);
@@ -362,8 +363,9 @@
     }).join('')}</div>
     ${answered?`<div class="feedback ${correct?'good':'bad'}" tabindex="-1" role="status">
     <h3>${correct?'答对了':'再想一步'} · ${q.valid?'推理成立':l.title}</h3><p>${q.why}</p>
+    ${guide?.answer?.(q) || ''}
     <p><b>${q.valid?'下次也可以这样想':'试试这样说'}　</b>${q.better}</p>
-    <details class="expand"><summary>相关讲解 · ${l.title}</summary>
+    <details class="expand"><summary>${q.valid?'对照谬误':'相关讲解'} · ${l.title}</summary>
     ${reading==='en'?'':`<p>${l.lesson}</p><p>${l.ask}</p>`}
     ${reading==='zh'?'':`<div lang="en"><p><b>${l.en}</b></p><p>${l.english.lesson}</p><p>${l.english.ask}</p></div>`}
     ${guide?link('lesson/'+l.id,reading==='en'?'See the lesson and rule':'查看例子与对应规则'):''}</details></div>
@@ -419,6 +421,11 @@
     if (modal.open) modal.close();
     switch(kind) {
       case 'sync': showSync();break;
+      case 'answer-rule': {
+        const ref=guide?.reference?.(bank.get(param));
+        if(ref) show(ref.title,ref.body);
+        break;
+      }
       case 'disconnect': client.disconnect();break;
       case 'reading':
         if (!['lesson','rules'].includes(slot) || !readingModes.has(param) || reading===param) return;
@@ -440,6 +447,7 @@
       }
       case 'about':
         show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
+          <p>答题后，点解析里的规则名称查看详解。规则说明针对题干中的推理，无论你选哪个答案，都可以对照学习。</p>
           <p>今日五题从 84 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 16 道推理判断题，所有错题都能随时重练。</p>
           <p>在首页或图鉴打开「逻辑基本规律与推理规则」。每讲的「错在哪里？」会分析例子中的具体问题。点击规则名称即可查看详解。基础自测不计入练习成绩。</p>
           <p>讲解可选中文、中英对照或 English。这台设备会记住你的选择。点击书名可查看英文版出处和页码。</p>
@@ -478,7 +486,7 @@
         if(item.note.trim()) state.progress[item.key].note=item.note.trim();
         save({kind:'answer',slot});render(true);
         $('.feedback').focus({preventScroll:true});
-        $('.quiz .actions').scrollIntoView({block:'nearest'});
+        $('.feedback').scrollIntoView({block:'start'});
         break;
       case 'next':
         if(!item || item.selected===null) return;

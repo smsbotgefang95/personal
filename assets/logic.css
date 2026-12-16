@@ -355,6 +355,20 @@ footer.container{margin-block:40px 20px;padding-block:18px;color:var(--muted);fo
 .feedback.good h3 { color: #1c6948; }
 .feedback.bad h3 { color: #97472d; }
 .feedback p, .explain p { color: var(--ink); margin: 9px 0 0; font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
+.answer-rule { --accent:#315c83; --edge:#739bbb; margin:14px 0; padding:10px 15px 14px; background:#fff; border-left:3px solid var(--edge); border-radius:3px 12px 12px 3px }
+.answer-rule.sound { --accent:#236048; --edge:#5e9e7d }
+.answer-rule button { color:var(--accent); display:grid; width:100%; text-align:left; grid-template-columns:minmax(0,1fr) auto; column-gap:10px; align-items:center; min-height:44px; line-height:1.45 }
+.answer-rule button:hover strong { text-decoration:underline; text-underline-offset:3px }
+.answer-label { font-size:13px; font-weight:550; margin-bottom:3px }
+.answer-rule strong { grid-column:1; overflow-wrap:anywhere }
+.answer-rule svg { grid-column:2; grid-row:1/3 }
+.answer-rule span+span[lang=en] { display:block; font-size:14px; font-weight:500 }
+.answer-rule p { margin-top:7px; line-height:1.65 }
+.answer-rule p[lang=en] { color:#344e46 }
+.tested-rule { display:block; margin-bottom:5px }
+.rule-reference { margin-top:14px }
+.rule-application { border-top:1px solid var(--line); padding-top:15px; margin-top:18px }
+.rule-application p { margin:6px 0 }
 .feedback .expand { margin-top: 13px; padding-top: 6px; border-top: 1px solid var(--line); }
 .feedback summary { font-weight: 600; padding-bottom: 0; }
 .totals, .week { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
