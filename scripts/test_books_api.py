@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from email.message import Message
+from http.cookies import SimpleCookie
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -47,7 +48,7 @@ class BooksStorageTests(unittest.TestCase):
         self.path = self.root / "books" / "library.json"
 
     def request(self, method="GET", body=None, auth=True, extra=(), content_type="application/json",
-                assist=None, size=None):
+                assist=None, size=None, session=False):
         headers = Message()
         headers["Host"] = "personal.homehomehooray.com"
         headers["X-Forwarded-Proto"] = "https"
@@ -61,16 +62,116 @@ class BooksStorageTests(unittest.TestCase):
             headers["Content-Length"] = str(len(raw) if size is None else size)
         reply = Mock()
         handler = SimpleNamespace(command=method, headers=headers, rfile=io.BytesIO(raw), send_json=reply)
-        if assist is None:
+        if session:
+            api.handle_session(handler)
+        elif assist is None:
             api.handle(handler)
         else:
             api.handle_assist(handler, assist)
         reply.assert_called_once()
+        if session:
+            self.assertIs(reply.call_args.kwargs["cors"], False)
+            return (*reply.call_args.args, reply.call_args.kwargs.get("set_cookie"))
         self.assertEqual(reply.call_args.kwargs, {"cors": False})
         return reply.call_args.args
 
     def put(self, revision, data, **kwargs):
         return self.request("PUT", {"baseRevision": revision, "data": data}, **kwargs)
+
+    def session(self, method="GET", cookie=None, extra=(), **kwargs):
+        headers = [("X-Books-Client", "1"), *extra]
+        if cookie is not None:
+            headers.append(("Cookie", f"other=1; books_session={cookie}"))
+        return self.request(method, session=True, auth=method == "POST", extra=headers, **kwargs)
+
+    def remember(self, cookie=None):
+        status, data, header = self.session("POST", cookie, body={"remember": True})
+        self.assertEqual((status, data), (200, {"ok": True}))
+        morsel = SimpleCookie(header)["books_session"]
+        self.assertEqual(morsel["path"], "/api/books")
+        self.assertEqual(morsel["domain"], "")
+        self.assertEqual(morsel["max-age"], "2592000")
+        self.assertTrue(morsel["secure"] and morsel["httponly"])
+        self.assertEqual(morsel["samesite"], "Strict")
+        self.assertRegex(morsel.value, "^[A-Za-z0-9_-]{43}$")
+        return morsel.value
+
+    def test_session_is_optional_and_bearer_cannot_be_replaced_by_cookie(self):
+        for body in ({}, {"remember": 1}, {"remember": False}, {"remember": True, "extra": 1}):
+            self.assertEqual(self.session("POST", body=body), (400, {"error": "explicit_opt_in_required"}, None))
+        self.assertEqual(self.session("GET", extra=[("Authorization", "Bearer " + self.token)])[0], 401)
+        self.assertFalse(self.root.exists())
+        token = self.remember()
+        headers = [("Cookie", f"books_session={token}"), ("X-Books-Client", "1")]
+        self.assertEqual(self.request("POST", {"remember": True}, auth=False, extra=headers, session=True)[0], 401)
+        self.assertEqual(self.request(auth=False, extra=headers + [("Authorization", "Bearer bad")])[0], 401)
+        self.assertEqual(self.request(auth=False, extra=headers + [headers[0]])[0], 401)
+        self.assertEqual(self.request(auth=False, extra=headers + [headers[1]])[0], 403)
+        self.assertEqual(self.session(cookie=token, extra=[("Sec-Fetch-Site", "same-site")])[0], 403)
+        result = self.put(0, library(), auth=False, extra=headers)
+        self.assertEqual(result[0], 200)
+        self.assertEqual(self.session(cookie=token), (*result, None))
+        for file in self.path.parent.iterdir():
+            self.assertNotIn(token, file.read_text())
+            self.assertNotIn(self.token, file.read_text())
+            self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+
+    def test_session_expiration_is_absolute_and_logout_clears_stale_cookies(self):
+        start = 1800000000
+        with patch.object(api.time, "time", return_value=start):
+            token = self.remember()
+        with patch.object(api.time, "time", return_value=start + 2591999):
+            self.assertEqual(self.session(cookie=token)[0], 200)
+        with patch.object(api.time, "time", return_value=start + 2592000):
+            self.assertEqual(self.session(cookie=token)[0], 401)
+            del os.environ["BOOKS_ADMIN_KEY"]
+            for cookie in (token, None, "bad", secrets.token_urlsafe(32)):
+                status, data, header = self.session("DELETE", cookie)
+                self.assertEqual((status, data), (200, {"ok": True}))
+                cleared = SimpleCookie(header)["books_session"]
+                self.assertEqual(cleared.value, "")
+                self.assertEqual(cleared["max-age"], "0")
+                self.assertEqual(cleared["path"], "/api/books")
+            self.assertEqual(json.loads((self.path.parent / "sessions.json").read_text()), {})
+
+    def test_key_rotation_and_on_disk_expiry_tampering_invalidate_sessions(self):
+        token = self.remember()
+        os.environ["BOOKS_ADMIN_KEY"] = secrets.token_urlsafe(32)
+        self.assertEqual(self.session(cookie=token)[0], 401)
+        self.assertEqual(self.request(auth=False, extra=[
+            ("X-Books-Client", "1"), ("Cookie", "books_session=" + token)])[0], 401)
+        self.token = os.environ["BOOKS_ADMIN_KEY"]
+        token = self.remember()
+        path = self.path.parent / "sessions.json"
+        records = json.loads(path.read_text())
+        for entry in records.values():
+            entry["expires"] += 600
+        path.write_text(json.dumps(records))
+        self.assertEqual(self.session(cookie=token)[0], 401)
+        self.assertEqual(self.request()[0], 200)
+
+    def test_sessions_rotate_per_browser_and_preserve_concurrent_logins(self):
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            tokens = list(pool.map(self.remember, [None] * 4))
+        self.assertEqual(len(set(tokens)), 4)
+        replacement = self.remember(tokens[0])
+        self.assertEqual(self.session(cookie=tokens[0])[0], 401)
+        self.assertEqual(self.session(cookie=replacement)[0], 200)
+        self.assertEqual(self.session("DELETE", replacement)[0], 200)
+        self.assertEqual(self.session(cookie=replacement)[0], 401)
+        for token in tokens[1:]:
+            self.assertEqual(self.session(cookie=token)[0], 200)
+
+    def test_unsafe_session_storage_fails_closed_and_logout_still_expires_cookie(self):
+        token = self.remember()
+        path = self.path.parent / "sessions.json"
+        path.chmod(0o644)
+        self.assertEqual(self.session(cookie=token)[0], 503)
+        self.assertEqual(self.session("POST", body={"remember": True})[0], 503)
+        self.assertEqual(self.request()[0], 200)
+        status, data, header = self.session("DELETE", token)
+        self.assertEqual((status, data), (503, {"error": "revocation_failed"}))
+        self.assertEqual(SimpleCookie(header)["books_session"]["max-age"], "0")
 
     def test_private_read_write_and_backup(self):
         self.assertEqual(self.request(), (200, {"revision": 0, "data": None, "updatedAt": None}))

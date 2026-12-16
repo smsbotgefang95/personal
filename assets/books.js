@@ -5,6 +5,9 @@
   const $ = s => document.querySelector(s);
   const content = $("#content"), editor = $("#editor"), toast = $("#toast");
   const storeKey = "personal.books.v1";
+  const sessionPath = "/api/books/session";
+  // Only a hint to try resuming. The server checks the HttpOnly cookie on every request.
+  const resumeKey = "personal.books.resume";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   const uid = () => crypto.randomUUID();
   const date = s => s ? new Date(s+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:s.slice(0,4)===today().slice(0,4)?undefined:"numeric"}) : "";
@@ -23,7 +26,7 @@
   const tag = t => `<span class="tag">${esc(t)}</span>`;
   const empty = (title,copy,action="") => `<section class="empty"><h2>${esc(title)}</h2><p>${esc(copy)}</p>${action}</section>`;
   let data, raw, error="", mode="device", key="", revision=0, working=false, messageTimer, filter={};
-  let day=today();
+  let day=today(), resuming=false, sessionNotice="", authVersion=0;
   function notify(message) {
     toast.textContent=message;
     toast.hidden=false;
@@ -42,21 +45,86 @@
   }
   async function request(token,path="/api/books",method="GET",body) {
     if (!window.isSecureContext) throw Error("Use HTTPS or localhost to connect.");
+    const version=authVersion;
+    const headers={"X-Books-Client":"1"};
+    if(token)headers.Authorization="Bearer "+token;
+    if(body)headers["Content-Type"]="application/json";
     const ctrl=new AbortController();
-    const timer=setTimeout(()=>ctrl.abort(),50000);
+    const timer=setTimeout(()=>ctrl.abort(),path===sessionPath?15000:50000);
     let response,result;
     try {
-      response=await fetch(path,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},
-        cache:"no-store",redirect:"error",credentials:"omit",signal:ctrl.signal,body:body?JSON.stringify(body):undefined});
+      response=await fetch(path,{method,headers,cache:"no-store",redirect:"error",
+        credentials:token && path!==sessionPath?"omit":"same-origin",signal:ctrl.signal,body:body?JSON.stringify(body):undefined});
       result=await response.json().catch(()=>null);
     } catch { throw Error("Couldn’t reach the private server. Reconnect to check the latest saved copy."); }
     finally { clearTimeout(timer); }
-    if(response.status===409) throw Error("The library changed on another device. Copy your edits, then reconnect before saving.");
-    if(response.status===401) throw Error("The key wasn’t accepted. Check your private Books key.");
+    if(version!==authVersion) throw Error("This browser disconnected from the private library.");
+    if(response.status===409) throw Error("The library changed on another device. Copy your edits, then refresh the library before saving.");
+    if(response.status===401) throw Object.assign(Error(token?"The key wasn’t accepted. Check your private Books key.":"Your session expired. Reconnect with your Books key."),{status:401});
     if(response.status===413) throw Error("Too much text. Shorten your notes or send fewer of them.");
     if(!response.ok || !result) throw Error((method==="POST" && result?.error) || "Private sync is unavailable here. You can continue using this browser’s library.");
-    if(method!=="POST" && (!Number.isSafeInteger(result.revision) || !(result.data || (result.data===null && result.revision===0)))) throw Error("Unexpected private library response.");
+    if(path===sessionPath && method!=="GET" && result.ok!==true)throw Error("Couldn’t update the remembered session.");
+    if((method==="GET" || method==="PUT") && (!Number.isSafeInteger(result.revision) || !(result.data || (result.data===null && result.revision===0)))) throw Error("Unexpected private library response.");
     return result;
+  }
+  function wantsResume() {
+    try { return localStorage.getItem(resumeKey)==="1"; }
+    catch { return false; }
+  }
+  function clearResume() {
+    try { localStorage.removeItem(resumeKey); } catch { /* Cookies still require a valid server session. */ }
+  }
+  function openPrivate(snapshot,token="") {
+    data=validate(snapshot.data||C.blank());
+    revision=snapshot.revision;
+    mode="private"; key=token; error=""; sessionNotice=""; filter={};
+    editor.close();
+  }
+  async function remember(token) {
+    await request(token,sessionPath,"POST",{remember:true});
+    try {
+      // Confirm cookies actually work before discarding the in-memory key.
+      const snapshot=await request("",sessionPath);
+      validate(snapshot.data||C.blank());
+      localStorage.setItem(resumeKey,"1");
+      return snapshot;
+    } catch(e) {
+      await request("",sessionPath,"DELETE");
+      throw Error("Couldn’t remember this browser. Allow cookies and site storage or connect for this tab only.");
+    }
+  }
+  async function resume() {
+    resuming=true;
+    $("main").inert=true;
+    content.innerHTML='<p role="status">Opening your private library…</p>';
+    try {
+      openPrivate(await request("",sessionPath));
+    } catch(e) {
+      loadDevice();
+      if(e.status===401) {
+        clearResume();
+        sessionNotice="Your private session ended. You’re viewing this browser’s library.";
+      } else if(wantsResume()) {
+        sessionNotice="Couldn’t open the private library. Changes here go only to this browser.";
+      }
+    } finally {
+      resuming=false;
+      $("main").inert=false;
+      render();
+    }
+  }
+  function returnToDevice() {
+    authVersion++;
+    loadDevice();sessionNotice="";filter={};editor.close();goto("today");render();
+  }
+  async function disconnect() {
+    if((mode==="private" && !key)||wantsResume()) {
+      try { await request("",sessionPath,"DELETE"); }
+      catch { throw Error("Couldn’t sign out. Check your connection and try Disconnect again."); }
+      clearResume();
+    }
+    returnToDevice();
+    notify("Disconnected from the private library");
   }
   async function save(mutator, message="Saved", restoring=false) {
     const copy=structuredClone(data);
@@ -270,11 +338,13 @@
       (q||!any||category)?empty("No matches","Try a shorter search or a different filter.",btn("reset","Clear filters")):fallback;
   }
   function render() {
+    if(resuming)return;
     const [requested,id]=(location.hash.slice(1)||"today").split("/");
     const page=["today","library","book","notes","practice","playbook"].includes(requested)?requested:"today";
     $("#account").textContent=mode==="device"?"This browser ⚙":mode==="private"?"Private library ⚙":"Sample ⚙";
-    $("#notice").hidden=mode!=="sample"&&!error;
-    $("#notice").innerHTML=mode==="sample"?`<span>Sample library · Changes disappear when you leave the sample.</span>${btn("exit","Exit sample")}`:esc(error);
+    $("#notice").hidden=mode!=="sample"&&!error&&!sessionNotice;
+    $("#notice").innerHTML=mode==="sample"?`<span>Sample library · Changes disappear when you leave the sample.</span>${btn("exit","Exit sample")}`:
+      esc(error||sessionNotice)+(sessionNotice?(wantsResume()?btn("retry","Retry private library")+btn("disconnect","Disconnect"):btn("connect","Reconnect")):"");
     document.querySelectorAll(".tabs a").forEach(a=>{
       if(a.hash==="#"+(page==="book"?"library":page)) a.setAttribute("aria-current","page");
       else a.removeAttribute("aria-current");
@@ -576,31 +646,44 @@
       <div class="callout stack">
         <h3>${privateMode?"Private library":mode==="sample"?"Sample library":"This browser"}</h3>
         ${mode==="sample"?btn("exit","Exit sample"):privateMode?
-        `<p>Changes go to your private server library. This tab forgets its key on reload. Your browser library stays separate.</p>
-        <div class="row">${btn("refresh","Refresh library")}${btn("exit","Disconnect")}</div>`:
+        `<p>${key?"Connected for this tab only. Reloading signs you out.":"This browser will reconnect automatically for up to 30 days. Disconnect to forget it."}</p>
+        ${key?btn("remember-browser","Remember this browser for 30 days"):""}
+        <div class="row">${btn("refresh","Refresh library")}${btn("disconnect","Disconnect")}</div>`:
         `<p>Notes stay in this browser’s site storage. Anyone using this browser profile can read them. Clearing site data removes them.</p>
-        <div class="row">${btn("connect","Connect private library")}${btn("sample","Explore sample","","plain")}</div>`}
+        <div class="row">${wantsResume()?btn("retry","Retry private library")+btn("disconnect","Disconnect"):btn("connect","Connect private library")+btn("sample","Explore sample","","plain")}</div>`}
       </div>
       ${mode==="sample"?"":`<div class="row">${btn("backup","Download backup")}${btn("restore","Restore from file","","plain")}</div><p class="meta">Backups contain readable notes. Store them somewhere private.</p>`}`,
       "Save profile",v=>save(d=>d.profile=v.profile,"Profile saved"));
   }
   function connect() {
-    modal("Connect private library",`<p>Enter your dedicated Books key. It stays in memory for this tab. Connecting opens the server library without changing your browser copy.</p>
-      ${input("token","Books access key","",256,"",'type="password" autocomplete="off" required')}`,"Connect",async v=>{
+    modal("Connect private library",`<p>Open the server library without changing your browser copy.</p>
+      ${input("token","Books access key","",256,"",'type="password" autocomplete="off" required')}
+      <label class="inline"><input type="checkbox" name="remember" checked> Remember this browser for 30 days</label>
+      <p class="meta">Anyone using this browser profile can open your private library while it’s remembered. Uncheck on a shared device to connect for this tab only.</p>`,"Connect",async v=>{
       const snapshot=await request(v.token);
-      const serverData=snapshot.data===null?C.blank():validate(snapshot.data);
-      function openPrivate(value) {
-        data=validate(value.data||C.blank()); revision=value.revision; key=v.token;
-        mode="private"; error=""; editor.close(); filter={}; goto("today");render();
-        notify("Private library connected");
+      validate(snapshot.data||C.blank());
+      async function finish(value) {
+        if(v.remember) {
+          // The initial copy, if requested, has already succeeded. Never retry that
+          // write just because this browser rejected a session cookie.
+          try { openPrivate(await remember(v.token)); }
+          catch(e) {
+            if(!editor.open)throw e;
+            openPrivate(value,v.token);
+            sessionNotice="Connected for this tab only. Couldn’t remember this browser. Check your connection and allow cookies and site storage.";
+          }
+        } else openPrivate(value,v.token);
+        goto("today");render();
+        notify(key?"Connected for this tab only":"Connected · Browser remembered for 30 days");
       }
       if(snapshot.revision===0 && !error && (data.books.length || data.profile || data.reflections.length)) {
         const form=modal("Empty private library",`<p>Your server library is empty. You can copy this browser’s ${data.books.length} books, notes, profile and experiments to it once. Your browser copy stays here.</p>
           <button id="empty-private" type="button">Start with an empty library</button>`,"Copy to private library",async()=>{
-          openPrivate(await request(v.token,"/api/books","PUT",{baseRevision:0,data}));
+          const saved=await request(v.token,"/api/books","PUT",{baseRevision:0,data});
+          await finish(saved);
         });
-        form.querySelector("#empty-private").onclick=()=>openPrivate(snapshot);
-      } else openPrivate({...snapshot,data:serverData});
+        form.querySelector("#empty-private").onclick=()=>run(()=>finish(snapshot));
+      } else await finish(snapshot);
     });
   }
   function backup() {
@@ -624,13 +707,17 @@
     });
   }
   const actions={
-    settings,connect,backup,restore,reflect,
+    settings,connect,backup,restore,reflect,disconnect,
+    "retry":()=>{editor.close();return resume();},
+    "remember-browser":async()=>{
+      openPrivate(await remember(key));render();notify("Browser remembered for 30 days");
+    },
     "refresh":async()=>{
       const snapshot=await request(key);
       data=validate(snapshot.data||C.blank()); revision=snapshot.revision; editor.close();render();notify("Library refreshed");
     },
     "sample":()=>{data=C.example(today());mode="sample";error="";editor.close();filter={};goto("today");render();},
-    "exit":()=>{loadDevice();editor.close();filter={};goto("today");render();},
+    "exit":returnToDevice,
     "reset":()=>{filter={};render();},
     "close":()=>editor.close(),
     "open-book":id=>{editor.close();goto("book/"+id);},
@@ -692,7 +779,19 @@
     if(!document.hidden && day!==today()&&!editor.open)render();
   });
   window.addEventListener("storage",e=>{
+    if((e.key===resumeKey || e.key===null) && !e.newValue && ((mode==="private"&&!key)||resuming)) {
+      returnToDevice();
+      return;
+    }
     if(mode==="device" && e.key===storeKey && !editor.open && !working) {loadDevice();render();}
   });
-  loadDevice();render();
+  window.addEventListener("pageshow",e=>{
+    if(e.persisted && mode==="private" && !key) {
+      editor.close();
+      if(wantsResume())resume();
+      else returnToDevice();
+    }
+  });
+  if(wantsResume())resume();
+  else { loadDevice();render(); }
 })();

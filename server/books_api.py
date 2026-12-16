@@ -6,12 +6,16 @@ Only the service user should have access to ~/personal-data/books/.
 """
 
 import fcntl
+import hashlib
 import hmac
 import json
 import os
 import re
+import secrets
 import stat
 import tempfile
+import time
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -19,6 +23,8 @@ from pathlib import Path
 MAX_BYTES = 8 * 1024 * 1024
 ASSIST_MAX_BYTES = 256 * 1024
 BACKUP_COUNT = 10
+SESSION_SECONDS = 30 * 24 * 60 * 60
+SESSION_LIMIT = 64
 
 
 def _private_root():
@@ -54,21 +60,51 @@ def _error(handler, status, reason):
     return False
 
 
-def authorize(handler):
-    """Apply the same access checks to storage and optional AI requests."""
+def _same_origin(handler, require_client):
     headers = handler.headers
     origin = headers.get("X-Forwarded-Proto", "http") + "://" + headers.get("Host", "")
     if (headers.get_all("Origin", []) not in ([], [origin])
             or headers.get_all("Sec-Fetch-Site", []) not in ([], ["same-origin"])):
         return _error(handler, 403, "same_origin_required")
+    if require_client and headers.get_all("X-Books-Client", []) != ["1"]:
+        return _error(handler, 403, "books_client_required")
+    return True
+
+
+def _cookies(handler):
+    # Reject ambiguous duplicates for authentication. Logout revokes every
+    # well-formed copy even if multiple cookie paths reached this endpoint.
+    values = []
+    for line in handler.headers.get_all("Cookie", []):
+        for pair in line.split(";"):
+            name, _, value = pair.strip().partition("=")
+            if name == "books_session":
+                values.append(value)
+    return values
+
+
+def authorize(handler, scheme="either"):
+    """Check storage and optional AI requests. Never fall back from a bad bearer."""
+    auth = handler.headers.get_all("Authorization", [])
+    cookies = _cookies(handler)
+    use_cookie = scheme == "cookie" or (scheme == "either" and not auth and bool(cookies))
+    if not _same_origin(handler, require_client=use_cookie or scheme == "bearer"):
+        return False
+    if use_cookie and (len(cookies) != 1 or not re.fullmatch("[A-Za-z0-9_-]{43}", cookies[0])):
+        return _error(handler, 401, "invalid_session")
     try:
         token = _key()
     except (OSError, ValueError, RuntimeError):
         return _error(handler, 503, "books_not_configured")
-    auth = headers.get_all("Authorization", [])
-    if len(auth) != 1 or not auth[0].isascii() or not hmac.compare_digest(auth[0], "Bearer " + token):
+    if use_cookie:
+        try:
+            if not _session_valid(cookies[0], token):
+                return _error(handler, 401, "invalid_session")
+        except (OSError, ValueError, RuntimeError):
+            return _error(handler, 503, "session_unavailable")
+    elif len(auth) != 1 or not auth[0].isascii() or not hmac.compare_digest(auth[0], "Bearer " + token):
         return _error(handler, 401, "books_key_required")
-    return True
+    return token
 
 
 def _encode(value):
@@ -229,7 +265,8 @@ def _replace(path, payload):
             temp.unlink(missing_ok=True)
 
 
-def _snapshot(update):
+@contextmanager
+def _locked_directory():
     directory = _private_root() / "books"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -237,8 +274,15 @@ def _snapshot(update):
         metadata = os.fstat(fd)
         if metadata.st_mode & 0o077 or metadata.st_uid != os.geteuid():
             raise ValueError("unsafe library permissions")
-        # Keep comparison, backup and atomic replacement together across workers.
+        # Serialize each read-modify-write transaction across workers.
         fcntl.flock(fd, fcntl.LOCK_EX)
+        yield directory
+    finally:
+        os.close(fd)
+
+
+def _snapshot(update):
+    with _locked_directory() as directory:
         path = directory / "library.json"
         current = _load(path)
         if update is None:
@@ -257,8 +301,104 @@ def _snapshot(update):
                   "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")}
         _replace(path, result)
         return 200, result
-    finally:
-        os.close(fd)
+
+
+def _session_id(cookie):
+    return hashlib.sha256(cookie.encode("ascii")).hexdigest()
+
+
+def _signature(key, cookie, expires):
+    # The cookie never contains the Books key. Rotation also invalidates old
+    # browser sessions, and modifying the on-disk expiry cannot extend them.
+    message = f"books-session:{expires}:{cookie}".encode("ascii")
+    return hmac.new(key.encode("ascii"), message, "sha256").hexdigest()
+
+
+def _sessions(directory):
+    try:
+        data = _decode(_private_file(directory / "sessions.json", 32 * 1024))
+    except FileNotFoundError:
+        return {}
+    if len(data) > SESSION_LIMIT:
+        raise ValueError("too many sessions")
+    for digest, entry in data.items():
+        if not (re.fullmatch("[0-9a-f]{64}", digest) and isinstance(entry, dict)
+                and type(entry.get("expires")) is int and isinstance(entry.get("signature"), str)
+                and re.fullmatch("[0-9a-f]{64}", entry["signature"])):
+            raise ValueError("invalid session store")
+    return data
+
+
+def _session_valid(cookie, key):
+    with _locked_directory() as directory:
+        entry = _sessions(directory).get(_session_id(cookie))
+        return (entry is not None and entry["expires"] > time.time()
+                and hmac.compare_digest(entry["signature"], _signature(key, cookie, entry["expires"])))
+
+
+def _replace_session(cookies, key=None):
+    """Rotate this browser's session on login, or revoke it alone on logout."""
+    remove = {_session_id(c) for c in cookies if re.fullmatch("[A-Za-z0-9_-]{43}", c)}
+    if key is None and not remove:
+        return ""
+    with _locked_directory() as directory:
+        current = _sessions(directory)
+        now = int(time.time())
+        keep = {digest: entry for digest, entry in current.items()
+                if digest not in remove and entry["expires"] > now}
+        cookie = ""
+        if key is not None:
+            if len(keep) >= SESSION_LIMIT:
+                del keep[min(keep, key=lambda digest: keep[digest]["expires"])]
+            cookie = secrets.token_urlsafe(32)
+            expires = now + SESSION_SECONDS
+            keep[_session_id(cookie)] = {"expires": expires, "signature": _signature(key, cookie, expires)}
+        if keep != current:
+            _replace(directory / "sessions.json", keep)
+        return cookie
+
+
+def _cookie_header(cookie):
+    age = SESSION_SECONDS if cookie else 0
+    return f"books_session={cookie}; Max-Age={age}; Path=/api/books; Secure; HttpOnly; SameSite=Strict"
+
+
+def _send_snapshot(handler, update=None):
+    try:
+        status, payload = _snapshot(update)
+    except (OSError, ValueError, RuntimeError):
+        return _error(handler, 503, "sync_unavailable")
+    handler.send_json(status, payload, cors=False)
+
+
+def handle_session(handler):
+    if handler.command == "GET":
+        if authorize(handler, "cookie"):
+            return _send_snapshot(handler)
+        return
+    if handler.command == "POST":
+        key = authorize(handler, "bearer")
+        if not key:
+            return
+        body = _read_request(handler, 1024)
+        if body is False:
+            return
+        if body.keys() != {"remember"} or body["remember"] is not True:
+            return _error(handler, 400, "explicit_opt_in_required")
+    elif handler.command == "DELETE":
+        if not _same_origin(handler, require_client=True):
+            return
+        key = None
+    else:
+        return _error(handler, 405, "method_not_allowed")
+    try:
+        cookie = _replace_session(_cookies(handler), key)
+    except (OSError, ValueError, RuntimeError):
+        # Clear the local credential on logout even if server revocation failed.
+        if key is None:
+            return handler.send_json(503, {"error": "revocation_failed"}, cors=False, set_cookie=_cookie_header(""))
+        return _error(handler, 503, "session_unavailable")
+    handler.send_json(200, {"ok": True}, cors=False, set_cookie=_cookie_header(cookie))
 
 
 def handle(handler):
@@ -278,11 +418,7 @@ def handle(handler):
             _validate(update["data"])
         except ValueError:
             return _error(handler, 400, "invalid_snapshot")
-    try:
-        status, payload = _snapshot(update)
-    except (OSError, ValueError, RuntimeError):
-        return _error(handler, 503, "sync_unavailable")
-    handler.send_json(status, payload, cors=False)
+    return _send_snapshot(handler, update)
 
 
 def handle_assist(handler, assist):

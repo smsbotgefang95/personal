@@ -12,6 +12,8 @@ const token = "test-only-credential-never-persist";
 const validData = () => ({schema:1,books:[],notes:[],trials:[],profile:"",reflections:[]});
 let remote = {revision:0,data:null};
 let requests=0;
+let sessionActive=false, temporaryFailure=false, cookieReads=0;
+const cookie="books_session=testing-only-session";
 
 (async()=>{
   const browser = await chromium.launch({headless:true,...args});
@@ -23,13 +25,32 @@ let requests=0;
     p.setDefaultTimeout(12000);
     p.setDefaultNavigationTimeout(30000);
     p.on("pageerror",e=>errors.push(e.message));
-    p.on("console",m=>{if(m.type()==="error" && !m.text().includes("status of 409"))errors.push(m.text())});
+    p.on("console",m=>{if(m.type()==="error" && !/status of (401|409|503)/.test(m.text()))errors.push(m.text())});
     await context.route("**/*",async route=>{
       const req=route.request(),url=new URL(req.url());
       if(url.origin!==base.origin) { errors.push("Unexpected external request: "+url.origin);return route.abort(); }
       if(!url.pathname.startsWith("/api/"))return route.continue();
       requests++;
-      assert.equal(req.headers().authorization,"Bearer "+token);
+      const headers=await req.allHeaders();
+      assert.equal(headers["x-books-client"],"1");
+      if(url.pathname==="/api/books/session" && req.method()==="POST") {
+        assert.equal(headers.authorization,"Bearer "+token);
+        assert.deepEqual(req.postDataJSON(),{remember:true});
+        sessionActive=true;
+        return route.fulfill({headers:{"Set-Cookie":cookie+"; Path=/api/books; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict"},json:{ok:true}});
+      }
+      if(!headers.authorization) {
+        if(temporaryFailure)return route.fulfill({status:503,json:{error:"unavailable"}});
+        if(!sessionActive || headers.cookie!==cookie)return route.fulfill({status:401,json:{error:"invalid_session"}});
+        if(url.pathname==="/api/books/session" && req.method()==="DELETE") {
+          sessionActive=false;
+          return route.fulfill({headers:{"Set-Cookie":"books_session=; Path=/api/books; Max-Age=0; Secure; HttpOnly; SameSite=Strict"},json:{ok:true}});
+        }
+        if(url.pathname==="/api/books/session" && req.method()==="GET") {
+          cookieReads++;
+          return route.fulfill({json:remote});
+        }
+      } else assert.equal(headers.authorization,"Bearer "+token);
       if(url.pathname==="/api/books/assist"){
         const input=req.postDataJSON();
         assert(!input.profile);
@@ -176,24 +197,61 @@ let requests=0;
     console.log("Phone views, filtering, reflection, profile, export and recovery passed");
     await click("This browser ⚙");
     await formClick("Connect private library");await field("token").fill(token);
+    assert.equal(await field("remember").isChecked(),true);
     await formClick("Connect");await formClick("Copy to private library");
     await p.getByText("Private library ⚙").waitFor();
     assert.deepEqual(remote.data,saved);
     await p.locator(".book-card").click();
+    await click("Edit book");await formClick("Cancel");
+    await p.reload();
+    await p.locator("#account").getByText("Private library ⚙").waitFor();
+    assert.equal(cookieReads,2);
     await click("Summarize my notes");await formClick("Use AI");
     await formClick("Save summary");
     await p.locator("#content").getByText("Private draft").waitFor();
     assert.equal(remote.data.books[0].summary,"Private draft");
     assert.deepEqual(await snapshot(),saved);
-    assert(!(await p.evaluate(()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage))).includes(token));
+    const persisted=await p.evaluate(()=>JSON.stringify(localStorage)+JSON.stringify(sessionStorage)+document.cookie);
+    for(const secret of [token,"testing-only-session","Private draft"])assert(!persisted.includes(secret));
+    const restored=structuredClone(remote);
     remote={revision:remote.revision+1,data:validData()};
     await click("Edit book");await field("title").fill("Concurrent edit");await formClick("Save changes");
     await dialog.getByText(/library changed on another device/).waitFor();
     assert.equal(await field("title").inputValue(),"Concurrent edit");
     assert.equal(remote.data.books.length,0);
+    remote=restored;
+    temporaryFailure=true;await p.reload();
+    await click("Retry private library");
+    await p.getByText(/Couldn’t open the private library/).waitFor();
+    temporaryFailure=false;await click("Retry private library");
+    await p.locator("#content").getByText("Private draft").waitFor();
+    const other=await context.newPage();
+    await other.goto(p.url());
+    await other.locator("#content").getByText("Private draft").waitFor();
+    await click("Private library ⚙");await formClick("Disconnect");
+    await other.getByText("This browser ⚙").waitFor();
+    await other.close();
+    assert.equal(sessionActive,false);
+    assert(!(await context.cookies()).some(x=>x.name==="books_session"));
     await p.reload();
     await p.getByText("This browser ⚙").waitFor();
-    await p.getByRole("heading",{name:title}).waitFor();
+    assert.equal(await p.getByText("Private draft").count(),0);
+    await click("This browser ⚙");await formClick("Connect private library");
+    await field("remember").uncheck();await field("token").fill(token);
+    await formClick("Connect");await p.getByText("Private library ⚙").waitFor();
+    assert.equal(sessionActive,false);
+    await p.reload();await p.getByText("This browser ⚙").waitFor();
+    await click("This browser ⚙");await formClick("Connect private library");
+    await field("remember").uncheck();await field("token").fill(token);await formClick("Connect");
+    await p.getByText("Private library ⚙").waitFor();
+    await click("Private library ⚙");await formClick("Remember this browser for 30 days");
+    await dialog.waitFor({state:"hidden"});
+    await p.reload();await p.locator("#account").getByText("Private library ⚙").waitFor();
+    assert.equal(sessionActive,true);
+    sessionActive=false;
+    await p.reload();
+    await p.getByText(/Your private session ended/).waitFor();
+    await p.getByText("This browser ⚙").waitFor();
     assert.deepEqual(await snapshot(),saved);
     assert.deepEqual(errors,[]);
     console.log("Mocked authenticated sync, AI consent, conflicts, session privacy passed");

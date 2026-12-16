@@ -76,7 +76,7 @@ TRAVEL_ADMIN_KEY = os.environ.get("TRAVEL_ADMIN_KEY", ADMIN_KEY).strip()
 TRAVEL_PATH = "/api/traveling"
 TRAVEL_NOTES_PATH = TRAVEL_PATH + "/notes"
 TRAVEL_PATHS = (TRAVEL_PATH, TRAVEL_NOTES_PATH)
-BOOKS_PATHS = ("/api/books", "/api/books/assist")
+BOOKS_PATHS = ("/api/books", "/api/books/assist", "/api/books/session")
 TRAVEL_NOTE_DATES = frozenset(f"2027-04-{day}" for day in range(12, 24))
 TRAVEL_NOTE_MAX_BYTES = 16 * 1024
 TRAVEL_NOTE_POST_MAX_BYTES = 200 * 1024  # Two fully JSON-escaped note values.
@@ -2427,7 +2427,7 @@ def travel_snapshot(incoming=None, *, editor=False):
 class Handler(BaseHTTPRequestHandler):
     server_version = "VocabularyAPI/1.0"
 
-    def send_json(self, status, payload, *, cors=True, travel_access=None, conditional=False):
+    def send_json(self, status, payload, *, cors=True, travel_access=None, conditional=False, set_cookie=None):
         body = json.dumps(payload, ensure_ascii=False, separators=None if cors else (",", ":")).encode("utf-8")
         if conditional:
             etag = '"' + hashlib.sha256(body).hexdigest() + '"'
@@ -2445,6 +2445,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("ETag", etag)
         if travel_access:
             self.send_header("X-Travel-Access", travel_access)
+        if set_cookie:
+            self.send_header("Set-Cookie", set_cookie)
         if cors:
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
@@ -2675,6 +2677,8 @@ class Handler(BaseHTTPRequestHandler):
             import books_api, books_assistant
         if path == "/api/books/assist":
             return books_api.handle_assist(self, books_assistant.assist)
+        if path == "/api/books/session":
+            return books_api.handle_session(self)
         return books_api.handle(self)
 
     def do_OPTIONS(self):
@@ -2836,6 +2840,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = self.path.split("?", 1)[0]
+        if path in BOOKS_PATHS:
+            return self.books_request(path)
         water_prefix = "/api/water-entries/"
         if path.startswith(water_prefix):
             if WATER_LOG_ADMIN_KEY and self.headers.get("X-Water-Log-Admin-Key") != WATER_LOG_ADMIN_KEY:
