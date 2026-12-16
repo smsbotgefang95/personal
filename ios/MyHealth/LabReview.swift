@@ -36,7 +36,7 @@ struct LabReview: View {
     }
 
     init(existing: LabReport?, recheck: Bool = false, onSaved: @escaping (UUID) -> Void) {
-        _checkStored = State(initialValue: recheck)
+        _checkStored = State(initialValue: recheck || existing?.isOriginalOnly == true)
         _existing = State(initialValue: existing)
         self.onSaved = onSaved
         _report = State(initialValue: existing ?? LabReport())
@@ -195,6 +195,10 @@ struct LabReview: View {
         start(retry: true) {
             let data = try source?.data ?? model.reportFile(stored.id)
             let pdf = source?.isPDF ?? (stored.attachment == .pdf)
+            if pdf, let native = try? await LabDocument.readOriginal(data, format: .pdf),
+               native.pages.contains(where: LabParser.isScreening), !LabParser.rows(in: native.pages).isEmpty {
+                return native
+            }
             return try await LabDocument.rescan(data: data, isPDF: pdf)
         }
     }
@@ -518,8 +522,8 @@ private struct LabRowEditor: View {
                             }
                         }
                     }
-                    TextField(row.isUrineTest ? "Result as printed" : "Result, including any < or > sign", text: $row.value)
-                        .keyboardType(row.isUrineTest ? .default : .numbersAndPunctuation).accessibilityIdentifier("labResult")
+                    TextField(row.isUrineTest || row.isScreening ? "Result as printed" : "Result, including any < or > sign", text: $row.value)
+                        .keyboardType(row.isUrineTest || row.isScreening ? .default : .numbersAndPunctuation).accessibilityIdentifier("labResult")
                     if row.isUrineGradeTest {
                         Menu("Reported grade") {
                             ForEach(LabRow.urineGrades, id: \.self) { grade in
@@ -535,7 +539,9 @@ private struct LabRowEditor: View {
                         }
                     }
                 } footer: {
-                    if row.isUrineTest {
+                    if row.isScreening {
+                        Text("Use the interpretation or the positive or negative result shown for this specific test.")
+                    } else if row.isUrineTest {
                         Text("Copy the current result exactly. If the report lists no unit, leave it blank or choose Unitless.")
                     } else {
                         Text("Use a decimal point and the exact unit from the report. Include the test method in the name when it matters.")

@@ -40,6 +40,15 @@ enum LabAssessment: Equatable, Sendable {
 
     static func evaluate(_ row: LabRow) -> Self {
         let indication = printed(row.flag)
+        if row.isHPV {
+            let positive = row.value.lowercased() == "positive"
+            guard positive || row.value.lowercased() == "negative" else { return .unassessed }
+            if let indication, indication.isFlagged != positive { return .conflict }
+            return positive ? .flagged : .reportedNormal
+        }
+        if row.name == "Pap cytology", row.value.lowercased() == "negative for intraepithelial lesion or malignancy" {
+            return indication?.isFlagged == true ? .conflict : .reportedNormal
+        }
         if row.isUrineGradeTest {
             // A grade is categorical. Preserve the lab's call including an
             // explicit Abnormal, never interpret a plus sign as a number.
@@ -149,6 +158,8 @@ extension LabRow {
     var assessment: LabAssessment { LabAssessment.evaluate(self) }
 
     var assessmentTitle: String {
+        if isScreening && assessment == .reportedNormal { return "Negative" }
+        if isHPV && assessment == .flagged { return "Flagged" }
         if assessment == .flagged && ["A", "AB", "ABNORMAL"].contains(flag
             .trimmingCharacters(in: CharacterSet(charactersIn: "()[] \t")).uppercased()) {
             return "Abnormal"
@@ -163,4 +174,85 @@ extension LabSeries {
 
 extension LabReport {
     var flaggedCount: Int { rows.filter { $0.assessment.isFlagged }.count }
+}
+
+/// Educational text is computed from the selected report, never persisted.
+/// Only support the exact analyte and direction that the guidance covers.
+struct LabGuide: Identifiable {
+    let row: LabRow
+    let meaning: String
+    let context: String
+    let action: String
+    let question: String
+    let urgent: String?
+    let links: [(String, String)]
+    var id: UUID { row.id }
+
+    static func make(_ row: LabRow, report: LabReport, age: Int?) -> LabGuide? {
+        guard report.date != nil, report.rows.contains(row), row.assessment.isFlagged,
+              row.assessment != .conflict, row.validationMessage == nil else { return nil }
+        let unit = LabParser.unitKey(row.unit)
+        func related(_ names: [String]) -> String {
+            names.compactMap { name -> String? in
+                let matches = report.rows.filter { $0.name == name && $0.assessment != .conflict }
+                guard matches.count == 1, let other = matches.first else { return nil }
+                let label = other.name == "Glucose" ? "Blood glucose" : other.name
+                let limits = other.reference.isEmpty ? "" : " (lab reference \(other.reference))"
+                return "\(label) \(other.displayValue)\(limits)"
+            }.joined(separator: "\n")
+        }
+        let urinary = ("NIDDK • Urinary symptoms", "https://www.niddk.nih.gov/health-information/urologic-diseases/bladder-infection-uti-in-adults/symptoms-causes")
+        let seekCare = "Contact a clinician today for burning or frequent urination. Seek urgent care for urinary symptoms with fever, chills, side or back pain, or vomiting."
+        switch (row.name, row.assessment) {
+        case ("MCHC", .low) where ["g/dL", "g/L"].contains(unit):
+            return LabGuide(row: row,
+                meaning: "MCHC measures how concentrated hemoglobin is inside red blood cells. Yours was below the lab’s range. Low iron is one possible cause. This result alone can’t diagnose anemia or iron deficiency.",
+                context: related(["Hemoglobin", "MCV", "Ferritin"]),
+                action: "Pair a plant source of iron, such as lentils or beans, with a vitamin C source like tomatoes or an orange. Check with your clinician before starting iron supplements.",
+                question: "Do my other blood counts suggest I need a repeat blood count or ferritin test to check my iron stores?",
+                urgent: nil,
+                links: [("MedlinePlus • Red blood cell indices", "https://medlineplus.gov/lab-tests/red-blood-cell-rbc-indices/"),
+                        ("NHLBI • Checking iron levels", "https://www.nhlbi.nih.gov/health/anemia/iron-deficiency-anemia"),
+                        ("NIH • Iron in food", "https://ods.od.nih.gov/factsheets/Iron-Consumer/")])
+        case ("Vitamin D, 25-hydroxy", .low) where ["ng/mL", "nmol/L"].contains(unit):
+            let threshold = unit == "ng/mL" ? 20.0 : 50.0
+            var detail = "The lab marked your vitamin D level low. Vitamin D helps your body absorb calcium for bone health."
+            if let number = Double(row.value), number.isFinite, number >= 0, number < threshold * 2.5 {
+                let comparison = number >= threshold ? "at or above" : "below"
+                detail += " Your result was \(comparison) \(Int(threshold)) \(unit), the level NIH considers adequate for most people. Your personal target may differ."
+            }
+            var intake = "Look for vitamin D on fortified milk or plant milk labels, or include oily fish such as salmon."
+            if let age, (19...120).contains(age) {
+                let daily = age > 70 ? "800 IU (20 mcg)" : "600 IU (15 mcg)"
+                intake += " For your current age group, NIH recommends \(daily) daily in total from food and supplements. Ask your clinician before adding a supplement."
+            }
+            return LabGuide(row: row, meaning: detail, context: related(["Calcium"]), action: intake,
+                question: "Given my bone health and current supplements, should I repeat this test or change my intake?",
+                urgent: nil, links: [("NIH • Vitamin D", "https://ods.od.nih.gov/factsheets/VitaminD-Consumer/")])
+        case ("Urine pH", .high) where unit == "Unitless":
+            return LabGuide(row: row,
+                meaning: "Your urine was more alkaline than the lab’s range. Diet, medicines and sometimes a urinary infection can raise pH. This number alone can’t identify the cause.",
+                context: related(["WBC esterase (urine)", "Nitrite (urine)"]),
+                action: "Avoid trying to acidify your urine with supplements or cutting out fruits and vegetables. Review your medicines and any urinary symptoms with your clinician.",
+                question: "Would a fresh clean-catch urine sample help clarify these results?",
+                urgent: seekCare, links: [("MedlinePlus • Urine pH", "https://medlineplus.gov/ency/article/003583.htm"), urinary])
+        case ("WBC esterase (urine)", .flagged) where ["1+", "2+", "3+", "4+", "Trace"].contains(row.value):
+            return LabGuide(row: row,
+                meaning: "This urine strip detected an enzyme associated with white blood cells. The grade describes the strip reaction. Infection or sample contamination can cause a positive reading. It cannot confirm a UTI on its own.",
+                context: related(["WBC (urine)", "Nitrite (urine)", "Bacteria (urine)"]),
+                action: "Tell your clinician whether you had burning or urgency when the sample was collected and whether you have symptoms now. Ask for clean-catch instructions if you repeat the test.",
+                question: "How do the white cell count and nitrite result affect whether I need a urine culture?",
+                urgent: seekCare, links: [("MedlinePlus • Leukocyte esterase", "https://medlineplus.gov/ency/article/003584.htm"), urinary])
+        case ("Ketones (urine)", .flagged) where ["1+", "2+", "3+", "4+", "Trace"].contains(row.value):
+            return LabGuide(row: row,
+                meaning: "Your body makes ketones when it uses fat for fuel. Eating very little, restricting carbohydrates, vomiting or insufficient insulin can cause urine ketones. This sample alone can’t tell which applied.",
+                context: related(["Glucose", "HbA1c", "Glucose (urine)"]),
+                action: "Think back to whether you skipped meals, were ill or ate very few carbohydrates that day. If you were unintentionally missing meals, plan regular meals when well. If you have diabetes and detect ketones now, follow your sick-day plan and contact your care team promptly.",
+                question: "Given my glucose results and what I ate before the test, when should I check ketones again?",
+                urgent: "Seek emergency care now for high ketones on a current test, fruity breath, trouble breathing or vomiting that prevents you from keeping fluids down.",
+                links: [("MedlinePlus • Urine ketones", "https://medlineplus.gov/lab-tests/ketones-in-urine/"),
+                        ("CDC • Ketoacidosis warning signs", "https://www.cdc.gov/diabetes/about/diabetic-ketoacidosis.html")])
+        default: return nil
+        }
+    }
 }

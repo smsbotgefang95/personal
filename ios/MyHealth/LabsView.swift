@@ -299,6 +299,14 @@ private struct LabReportView: View {
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("reviewOriginal")
                     } else if count > 0 || flaggedOnly {
+                        if report.rows.contains(where: { LabGuide.make($0, report: report, age: nil) != nil }) {
+                            NavigationLink {
+                                FlagGuideView(reportID: report.id)
+                            } label: {
+                                Label("Explain flagged results", systemImage: "text.book.closed.fill")
+                                    .foregroundStyle(.tint).font(.headline)
+                            }.accessibilityIdentifier("explainLabFlags")
+                        }
                         Toggle(isOn: $flaggedOnly) {
                             Label("Flagged only (\(count))", systemImage: "flag.fill")
                                 .foregroundStyle(Color.labFlag)
@@ -373,6 +381,10 @@ struct LabReference: View {
                     .filter { !$0.isEmpty }.joined(separator: " · ")
                 if !details.isEmpty { Text(details).font(.caption).foregroundStyle(.secondary) }
             }
+            if !compact, row.name == "Pap cytology", let note = row.specimenNote {
+                Text("Specimen adequacy").font(.caption.bold())
+                Text(note).font(.footnote).foregroundStyle(.secondary)
+            }
             if !compact && assessment == .conflict {
                 Text("The flag and range disagree. Verify the value, unit and limits on the report.")
                     .font(.caption).foregroundStyle(Color.labFlag)
@@ -400,5 +412,75 @@ struct StoredDocument: View {
             .task {
                 do { data = try model.reportFile(id) } catch { failed = true }
             }
+    }
+}
+
+/// Use the report ID to keep each explanation tied to the exact collection.
+struct FlagGuideView: View {
+    let reportID: UUID
+    var onlyRow: UUID? = nil
+    @Environment(HealthModel.self) private var model
+
+    var body: some View {
+        if let report = model.labReports.first(where: { $0.id == reportID }), let date = report.date {
+            let guides = report.rows.filter { onlyRow == nil || $0.id == onlyRow }
+                .compactMap { LabGuide.make($0, report: report, age: model.profile.age()) }
+            List {
+                Section {
+                    Label(date.formatted(date: .long, time: .omitted), systemImage: "calendar")
+                        .font(.headline)
+                    Text("These results describe the sample collected that day. Newer tests and symptoms may change what you need today.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if onlyRow == nil && guides.count < report.flaggedCount {
+                        Text("Guidance is available for \(guides.count) of \(report.flaggedCount) flags. Review the others with your clinician.")
+                    }
+                }
+                ForEach(guides) { guide in
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(guide.row.name).font(.headline)
+                            Text(guide.row.displayValue).font(.title2.bold()).monospacedDigit()
+                            LabReference(row: guide.row)
+                            Text(guide.meaning).padding(.top, 4)
+                        }.padding(.vertical, 6)
+                        if !guide.context.isEmpty {
+                            block("From the same sample date", guide.context)
+                        }
+                        block("What you can do", guide.action)
+                        if let urgent = guide.urgent {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label("When to seek care today", systemImage: "cross.case.fill")
+                                    .font(.subheadline.bold()).foregroundStyle(Color.labFlag)
+                                Text(urgent)
+                            }.padding(.vertical, 4)
+                        }
+                        block("Ask your clinician", guide.question)
+                        DisclosureGroup("Medical sources") {
+                            ForEach(guide.links.indices, id: \.self) { index in
+                                let link = guide.links[index]
+                                if let url = URL(string: link.1) {
+                                    Link(link.0, destination: url)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Text("For education only. Check with your care team before changing medicines or supplement doses.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(onlyRow == nil ? "Your flagged results" : "Your result")
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            ContentUnavailableView("Report unavailable", systemImage: "doc")
+        }
+    }
+
+    private func block(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.bold()).foregroundStyle(.tint)
+            Text(text)
+        }.padding(.vertical, 4)
     }
 }

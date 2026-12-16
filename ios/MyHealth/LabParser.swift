@@ -208,9 +208,66 @@ enum LabParser {
         }
     }
 
+    // Labcorp's cervical screening report is a two-column narrative, not a
+    // chemistry table. Match only the results section. Orders, reflex criteria
+    // and explanatory footnotes can also contain the assay names and numbers.
+    static func isScreening(_ text: String) -> Bool {
+        text.range(of: #"(?im)^\s*INTERPRETATION\s+HPV\s+RESULTS\s*$"#, options: .regularExpression) != nil
+    }
+
+    private static func screeningRows(_ pageText: String, page: Int) -> [LabRow] {
+        guard let heading = pageText.range(of: #"(?im)^\s*INTERPRETATION\s+HPV\s+RESULTS\s*$"#, options: .regularExpression) else { return [] }
+        let lines = pageText[heading.upperBound...].split(whereSeparator: \.isNewline)
+            .prefix(32).map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            .prefix { !$0.lowercased().hasPrefix("[a]") && !$0.lowercased().hasPrefix("previous result") }
+        var rows: [LabRow] = []
+        let pap = "Negative for intraepithelial lesion or malignancy"
+        let labels = ["HPV Aptima", "HPV Genotype 16", "HPV Genotype 18,45"]
+        for index in lines.indices {
+            let line = lines[index]
+            let next = lines.indices.contains(index + 1) ? lines[index + 1] : ""
+            if let match = line.range(of: #"(?i)^(?:NILM?\s+)?negative for intraepithelial lesion or malignancy\.?(?=\s|$)"#, options: .regularExpression) {
+                var result = LabRow(name: "Pap cytology", value: pap, unit: "Unitless", page: page,
+                                    evidence: String(line[match]))
+                if lines.contains(where: { $0.lowercased().hasPrefix("specimen adequacy") }),
+                   let adequacy = lines.first(where: { $0.lowercased().hasPrefix("satisfactory for evaluation.") }) {
+                    result.specimenNote = "Satisfactory for evaluation."
+                    if adequacy.lowercased().contains("endocervical and/or squamous metaplastic cells (endocervical"),
+                       lines.contains(where: { $0.lowercased().hasPrefix("component) are present.") }) {
+                        result.specimenNote = "Satisfactory for evaluation. Endocervical and/or squamous metaplastic cells (endocervical component) are present."
+                    }
+                }
+                rows.append(result)
+            }
+            // The left column and the Aptima heading can share one baseline.
+            // Accept only an exact result on the same or immediately next line.
+            let normalized = line.replacingOccurrences(of: #"(?i)(?<=18),\s+45"#, with: ",45", options: .regularExpression)
+            guard let label = labels.first(where: { normalized.range(of: $0, options: .caseInsensitive) != nil }),
+                  let range = normalized.range(of: label, options: .caseInsensitive) else { continue }
+            let prefix = normalized[..<range.lowerBound].trimmingCharacters(in: .whitespaces)
+            guard prefix.isEmpty || prefix == "A" || prefix == "+" ||
+                    (label == "HPV Aptima" && prefix.lowercased().contains("negative for intraepithelial lesion or malignancy")) else { continue }
+            func withoutNotes(_ text: String) -> String {
+                text.replacingOccurrences(of: #"(?i)(?:\s*(?:\[[a-z]\],?|\(0\d\)))+\s*$"#,
+                                          with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            }
+            let tail = withoutNotes(String(normalized[range.upperBound...]))
+            let token = tail.isEmpty ? withoutNotes(next) : tail
+            guard ["positive", "negative"].contains(token.lowercased()) else { continue }
+            rows.append(LabRow(name: label, value: token.capitalized, unit: "Unitless", page: page,
+                               evidence: String(normalized[range.lowerBound...]) + (tail.isEmpty ? "\n" + next : "")))
+        }
+        return rows
+    }
+
+
     static func rows(in pages: [String]) -> [LabRow] {
         var output: [LabRow] = []
         for (index, page) in pages.enumerated() {
+            if isScreening(page) {
+                output += screeningRows(page, page: index + 1)
+                continue
+            }
             // Keep blank and oversized lines as boundaries between cards.
             let lines = page.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map {
                 $0.utf8.count <= 512 ? $0.trimmingCharacters(in: .whitespaces) : ""

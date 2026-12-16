@@ -1,6 +1,6 @@
 # My Health for iPhone
 
-My Health 1.1.4 reads Labcorp routine urinalysis and microscopy, including text results, grades and ranges. It also recognizes quantitative hepatitis B surface antibody results and prior values with footnotes. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
+My Health 1.1.6 reads Labcorp routine urinalysis and microscopy, including text results, grades and ranges. It also recognizes quantitative hepatitis B surface antibody results and prior values with footnotes. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
 
 ## Run it
 
@@ -27,11 +27,19 @@ Some Labcorp PDFs put a small site code next to the test name or after the refer
 - Open the saved file and tap **Review and rescan**. After scanning or entering results, confirm the collection date, values and units, then tap **Save report**. Selecting the same pending PDF again also updates that report in place.
 - If a test appears more than once, use the printed page and date to identify the current value. Uncheck other rows before saving. Do not combine different collection dates in one report.
 
+### Labcorp cervical screening
+
+Open **Labs → Reports → Needs review**, choose the retained PDF and tap **Review and rescan**. Check the collection date and compare each result with the original before saving. The reader supports the Labcorp two-column Pap and HPV layout, including a negative cytology interpretation, Aptima, genotype 16 and the combined 18,45 result. Review specimen adequacy under Pap cytology. A positive HPV result is flagged separately from cytology. These text results stay in history without numeric chart points. Check for other findings in the original, especially when a different interpretation or layout is used.
+
 ### Recheck a saved report
 
 1. Open **Labs → Reports**, select the report and tap **Recheck report**. If you did not keep the original, use **Labs → + → Choose PDF or image** and select the exact same file. If the report is under **Needs review**, use **Review and rescan**.
 2. Compare the suggested additions with the **Current Result and Flag** column. Deselect any unwanted changes. Confirm your review and tap **Save changes**. This adds missing tests and flags to the existing report while keeping previously reviewed values.
 3. If a result differs or was missed, open **Edit**. Tap the row or choose **Add a missing test → Common tests**. Select the urine test, enter the current value or grade and choose the **Printed flag**. These tests can be saved without a printed unit. Grades, text results and ranges stay in history and are excluded from numeric charts.
+
+### Understanding your results
+
+Open **Labs → Reports**, select a report and tap **Explain flagged results**. On a supported chart, **What this means for me** follows the selected result. The guide covers low MCHC, low 25-hydroxy vitamin D, high urine pH, and flagged urine esterase and ketone grades. It uses the selected report’s related results and can use your current age from Profile for vitamin D intake guidance. Text is generated from local rules. Opening a medical source takes you to a public information page. The app adds no lab data to those links.
 
 ### Reviewing flags
 

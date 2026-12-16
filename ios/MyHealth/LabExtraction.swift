@@ -8,7 +8,7 @@ struct LabLine: Sendable {
 
     static func candidates(_ pages: [String]) -> [LabLine] {
         var lines = [LabLine]()
-        for (offset, page) in pages.enumerated() {
+        for (offset, page) in pages.enumerated() where !LabParser.isScreening(page) {
             for raw in page.split(whereSeparator: \.isNewline) {
                 let line = normalize(String(raw))
                 guard (4...220).contains(line.count), line.contains(where: \.isNumber),

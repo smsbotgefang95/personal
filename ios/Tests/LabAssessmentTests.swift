@@ -49,7 +49,80 @@ struct LabAssessmentTests {
         precondition(LabParser.rows(in: ["WBC 02 1-3 None seen 03/05/2023 /hpf 0-5"]).isEmpty)
     }
 
+    static func testGuidance() {
+        let mchc = LabRow(name: "MCHC", value: "30", unit: "g/dL", reference: "32-36", flag: "Low")
+        let vitamin = LabRow(name: "Vitamin D, 25-hydroxy", value: "23", unit: "ng/mL", reference: "30-90", flag: "Low")
+        let ph = LabRow(name: "Urine pH", value: "8.8", unit: "Unitless", flag: "High")
+        let esterase = LabRow(name: "WBC esterase (urine)", value: "2+", unit: "Unitless", flag: "Abnormal")
+        let ketones = LabRow(name: "Ketones (urine)", value: "2+", unit: "Unitless", flag: "Abnormal")
+        let glucose = LabRow(name: "Glucose", value: "93", unit: "mg/dL", reference: "70-99")
+        let report = LabReport(collectionDay: DateComponents(year: 2024, month: 4, day: 4),
+                               rows: [mchc, vitamin, ph, esterase, ketones, glucose])
+        let guides = report.rows.compactMap { LabGuide.make($0, report: report, age: 40) }
+        precondition(guides.count == 5 && guides.allSatisfy { !$0.action.isEmpty && !$0.links.isEmpty })
+        precondition(guides[1].meaning.contains("at or above") && guides[1].action.contains("600 IU"))
+        precondition(LabGuide.make(vitamin, report: report, age: 71)!.action.contains("800 IU"))
+        precondition(!LabGuide.make(vitamin, report: report, age: nil)!.action.contains("IU"))
+        precondition(guides[2].context.contains("2+") && guides[4].context.contains("93 mg/dL"))
+        precondition(guides[4].urgent != nil && guides[0].context.isEmpty)
+        var other = report
+        other.rows = [glucose]
+        precondition(LabGuide.make(ketones, report: other, age: nil) == nil)
+        var changed = vitamin
+        changed.unit = "mg/dL"
+        other.rows = [changed]
+        precondition(LabGuide.make(changed, report: other, age: 22) == nil)
+        changed.unit = "ng/mL"
+        changed.value = "45"
+        other.rows = [changed]
+        precondition(changed.assessment == .conflict && LabGuide.make(changed, report: other, age: 22) == nil)
+        changed.value = "14"
+        other.rows = [changed]
+        precondition(LabGuide.make(changed, report: other, age: 22)!.meaning.contains("below"))
+    }
+
+    static func testScreeningPanel() throws {
+        let page = """
+        Date collected: 04/15/2022
+        Date reported: 04/20/2022
+        IGP, Aptima HPV, rfx 16/18,45
+        INTERPRETATION    HPV RESULTS
+        NIL   NEGATIVE FOR INTRAEPITHELIAL LESION OR MALIGNANCY. [a], (01)    HPV Aptima [c], (01)
+        Positive
+        Specimen Adequacy (01)
+        Satisfactory for evaluation.
+        HPV Genotype Reflex
+        Criteria met, see HPV Genotype results.
+        HPV Genotype 16 (01)
+        Positive
+        HPV Genotype 18, 45 (01)
+        Negative
+        [a] HPV Genotype 16 Negative
+        """
+        let scan = LabExtraction(pages: [page])
+        precondition(scan.rows.map(\.name) == ["Pap cytology", "HPV Aptima", "HPV Genotype 16", "HPV Genotype 18,45"])
+        precondition(scan.rows.map(\.assessment.isFlagged) == [false, true, true, false])
+        precondition(scan.rows[0].specimenNote == "Satisfactory for evaluation.")
+        precondition(LabLine.candidates([page]).isEmpty)
+        var original = LabReport(attachment: .pdf, fingerprint: "synthetic")
+        let pending = original
+        original.date = scan.date
+        original.rows = scan.rows
+        let reviewed = try original.checked(against: [pending])
+        precondition(reviewed.collectionDay?.day == 15 && reviewed.id == pending.id)
+        let loaded = try JSONDecoder().decode(LabReport.self, from: JSONEncoder().encode(reviewed))
+        precondition(loaded == reviewed && loaded.flaggedCount == 2)
+        precondition(LabSeries.grouped([loaded]).flatMap(\.points).allSatisfy { $0.exactValue == nil })
+        let gap = "INTERPRETATION HPV RESULTS\nHPV Aptima\nHPV Genotype 16 (02)\nNegative\nHPV Genotype 18,45\nnot performed"
+        let found = LabParser.rows(in: [gap])
+        precondition(found.map(\.name) == ["HPV Genotype 16"])
+        precondition(LabParser.rows(in: ["Previous results\nHPV Aptima Positive"]).isEmpty)
+        precondition(LabParser.rows(in: ["INTERPRETATION HPV RESULTS\nHPV Aptima Negative"]).first?.assessment == .reportedNormal)
+    }
+
     static func main() throws {
+        try testScreeningPanel()
+        testGuidance()
         try testFullPanel()
         try testReportReview()
         // Closed intervals include both endpoints, including signed and fractional limits.

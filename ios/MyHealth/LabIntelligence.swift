@@ -6,6 +6,10 @@ enum LabIntelligence {
                         progress: @Sendable (String) async -> Void) async throws -> LabExtraction {
         var output = LabExtraction(pages: pages)
         try Task.checkCancellation()
+        if !output.rows.isEmpty, pages.allSatisfy(LabParser.isScreening) {
+            output.notes.append("Check the Pap interpretation and each HPV result separately against the original.")
+            return output
+        }
         guard useAI else {
             output.notes.append("Used local text recognition and lab rules only.")
             return output

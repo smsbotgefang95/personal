@@ -166,7 +166,7 @@ struct LabDocument: Sendable {
                 // A scanned sheet may have a selectable header or page number only.
                 let units = #"\d[ \t]*(?:(?:H|L|High|Low)[ \t]+)?(?:%|[A-Za-zµμ]+/|fL\b|pg\b|sec\b)"#
                 let urine = #"(?i)\b(?:ph|ketones?|(?:wbc|leukocyte)\s*esterase)[^\r\n]{0,14}\s+(?:negative|trace|[1-4]\s*\+|[0-9]+\.[0-9]+)"#
-                if (native.range(of: units, options: .regularExpression) != nil ||
+                if (LabParser.isScreening(native) || native.range(of: units, options: .regularExpression) != nil ||
                     native.range(of: urine, options: .regularExpression) != nil), !native.contains("\u{FFFD}") {
                     return PageText(text: native)
                 }

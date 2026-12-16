@@ -5,6 +5,7 @@ struct LabTrend: View {
     let series: LabSeries
     let openReport: (UUID) -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(HealthModel.self) private var model
     @State private var selection: Date?
 
     private var accent: Color { scheme == .dark ? .seaGlass : .lagoon }
@@ -64,6 +65,15 @@ struct LabTrend: View {
                         .font(.title.bold()).monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                     LabReference(row: point.row)
+                    if let report = model.labReports.first(where: { $0.id == point.reportID }),
+                       LabGuide.make(point.row, report: report, age: nil) != nil {
+                        NavigationLink {
+                            FlagGuideView(reportID: point.reportID, onlyRow: point.row.id)
+                        } label: {
+                            Label("What this means for me", systemImage: "text.book.closed.fill")
+                                .font(.subheadline.bold()).padding(.vertical, 6)
+                        }
+                    }
                 }
             }
             if let first = samples.first, let last = samples.last {

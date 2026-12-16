@@ -9,6 +9,10 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
     var flag = ""
     var page = 0
     var evidence = ""
+    var specimenNote: String?
+
+    var isHPV: Bool { ["HPV Aptima", "HPV Genotype 16", "HPV Genotype 18,45"].contains(name) }
+    var isScreening: Bool { isHPV || name == "Pap cytology" }
 
     var isUrineGradeTest: Bool {
         ["WBC esterase (urine)", "Ketones (urine)"].contains(LabParser.canonicalName(name))
@@ -35,6 +39,16 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
 
     var validationMessage: String? {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Add a test name." }
+        if isScreening {
+            if !displayUnit.isEmpty { return "These screening results have no unit. Choose Unitless." }
+            if isHPV && !["positive", "negative"].contains(value.lowercased()) {
+                return "Check the original for a positive or negative result."
+            }
+            if !isHPV && (!value.contains(where: \.isLetter) || value.count > 300) {
+                return "Copy the Pap interpretation from your report."
+            }
+            return nil
+        }
         if isUrinePanelRow {
             guard value.range(of: #"^(?:[A-Za-z]+(?: [A-Za-z]+){0,4}|[1-4]\s*\+|\d+\s*[-–]\s*\d+|[<>]?\d+(?:\.\d+)?)$"#, options: .regularExpression) != nil
             else { return "Copy the reported urine result, including any range or plus sign." }
@@ -55,7 +69,7 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
             row[keyPath: field] = self[keyPath: field].trimmingCharacters(in: .whitespacesAndNewlines)
         }
         row.name = LabParser.canonicalName(row.name)
-        if row.isUrineTest && row.unit.isEmpty { row.unit = "Unitless" }
+        if (row.isScreening || row.isUrineTest) && row.unit.isEmpty { row.unit = "Unitless" }
         if row.isUrineGradeTest, let grade = row.grade { row.value = grade }
         return row
     }
@@ -88,6 +102,7 @@ struct LabReport: Identifiable, Codable, Equatable, Sendable {
 
     var title: String {
         if !lab.isEmpty { return lab }
+        if rows.contains(where: \.isScreening) { return "Cervical screening" }
         return rows.contains(where: \.isUrineTest) ? "Lab report" : "Blood test"
     }
 
