@@ -1,0 +1,307 @@
+(() => {
+
+  const C = window.logicCore;
+  const {lessons, questions, normal, bank, dateKey, stats, wrong} = C;
+  if (lessons.length !== 28 || questions.length !== 100) throw new Error('题库加载不完整');
+  const $ = selector => document.querySelector(selector);
+  const main = $('#app'), modal = $('dialog');
+  const storeKey = 'personal.logic.v1';
+  let state = C.empty();
+  try {
+    const data = JSON.parse(localStorage.getItem(storeKey));
+    if (data?.progress && data.days && data.runs && Array.isArray(data.stars)) state = data;
+  } catch { $('#warning').hidden = false; }
+  function save() {
+    try { localStorage.setItem(storeKey, JSON.stringify(state)); }
+    catch { $('#warning').hidden = false; }
+  }
+  const escape = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const pad = n => String(n).padStart(2,'0');
+  const paths = {
+    home:'M3 10 12 3l9 7v10H15v-7H9v7H3z',
+    book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+    review:'M5 3h14v18H5zM3 7h4m-4 5h4m-4 5h4m3-9h5m-5 4h4',
+    progress:'M4 20V10m7 10V4m7 16v-7M2 20h20',
+    arrow:'M4 12h16m-6-6 6 6-6 6', back:'M20 12H4m6-6-6 6 6 6',
+    next:'m9 5 7 7-7 7', close:'m6 6 12 12M18 6 6 18',
+    clock:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18M12 7v5l4 2',
+    help:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18M9 9a3 3 0 1 1 4 3q-1 .4-1 2m0 3v.1',
+    save:'M6 3h12v18l-6-4-6 4Z', search:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14m5 12 6 6',
+    calendar:'M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2',
+    tick:'m4 12 5 5L20 6', edit:'m4 16 12-12 4 4L8 20l-5 1ZM13 7l4 4',
+    fire:'M12 22c-9 0-10-10-5-15q0 4 2 4 5-4 3-10c4 1 12 11 7 18q-2 3-7 3z',
+    light:'M9 18c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4M12 17v-6',
+    reset:'M3 4v6h6m-6 0a9 9 0 1 1 1 7'
+  };
+  const icon = (name, size=19) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="${paths[name]}"/></svg>`;
+  const art = [
+    `<g transform="rotate(-12 32 32)"><rect x="8" y="14" width="33" height="40" rx="6" fill="#54857a"/><rect x="15" y="9" width="33" height="40" rx="6" fill="#fff9e6"/><rect x="20" y="14" width="23" height="30" rx="3" fill="#a6d8bd"/><path d="m31 20 7 9-7 9-7-9z" fill="#216755"/></g><path d="M44 9h13m-5-5 5 5-5 5M48 50h11m-4-5 5 5-5 5"/>`,
+    `<g transform="rotate(10 32 32)"><path d="M27 46 40 9m-14 1 18 6M12 15l40 11M13 16 4 32h17Zm38 10-9 15h18Z" fill="#fff7df"/><path d="M2 32q9 19 21 0ZM41 41q10 18 21 0Z" fill="#e59253"/><path d="M24 45h9l6 9H15Z" fill="#fff9ed"/></g><circle cx="34" cy="21" r="4" fill="#efb352"/>`,
+    `<g transform="rotate(-10 32 32)"><rect x="10" y="10" width="38" height="46" rx="5" fill="#f7f3ff"/><path d="M16 10v46M8 20h5m-5 9h5m-5 9h5m-5 9h5M23 21h17m-17 7h13"/><path d="m27 44 23-29 7 6-23 28-9 3z" fill="#a59aca"/><path d="m27 44 7 5-9 3Z" fill="#fff"/></g>`
+  ];
+  const illustration = i => `<span class="art art${i}"><svg viewBox="0 0 66 62" stroke="#214a43" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true">${art[i]}</svg></span>`;
+  const tabs = [['home','首页','home'],['library','谬误图鉴','book'],['review','错题本','review'],['progress','我的进度','progress']];
+  const skills = ['找漏洞','学追问','改说法','判断推理'];
+  const prompts = ['这段推理的主要问题是什么？','怎么追问最能检验这个说法？','哪种改写更严谨？','根据给出的信息，这个推理站得住脚吗？'];
+  const groups = [
+    ['推理结构',1,2,3,5,23,24],['概念与前提',4,6,7,18,28],['证据与来源',8,10,13,15,22,25],
+    ['情绪与话题',9,11,12,19,20,21],['分析与判断',14,16,17,26,27]
+  ];
+  let group = '全部', search = '';
+  const topic = id => lessons[id-1];
+  const poolOf = id => normal.filter(q => q.lessonId===id);
+  const dayRun = () => state.runs.daily?.day===dateKey() ? state.runs.daily : null;
+  const completed = run => run?.index >= run?.items.length;
+  const hit = item => item.selected === bank.get(item.key).answer;
+  const answered = run => run.items.filter(t=>t.selected!==null).length;
+  const nav = () => (location.hash.slice(1) || 'home').split('/');
+  function go(route) {
+    if(location.hash==='#'+route) render();
+    else location.hash=route;
+  }
+  const heading = (title, extra='') => `<div class="section"><h2>${title}</h2>${extra}</div>`;
+  const link = (url, label) => `<a class="link" href="#${url}">${label}${icon('next',16)}</a>`;
+  const back = (url, label) => `<a class="back" href="#${url}">${icon('back',17)}${label}</a>`;
+  const btn = (act, label, cls='primary') => `<button class="${cls}" data-action="${act}">${label}</button>`;
+  const meter = (n,max) => `<div class="meter"><i style="width:${100*n/max}%"></i></div>`;
+  const dots = id => `<span class="dots" aria-label="三项训练">${poolOf(id).map(q=>{
+    const p=state.progress[q.key];
+    return `<i class="${p ? p.wrong?'miss':'pass' : ''}" title="${skills[q.type]}"></i>`;
+  }).join('')}</span>`;
+  const star = id => btn('star/'+id,icon('save',20),`star ${state.stars.includes(id)?'saved':''}`);
+  function card(l) {
+    const g = groups.findIndex(row=>row.includes(l.id));
+    return `<article class="card g${g}"><a href="#lesson/${l.id}">
+      <div class="chapter"><b>${pad(l.id)}</b>${groups[g][0]}</div>
+      <h3>${l.title}</h3><p>${l.gist}</p>
+      <div class="spread">${dots(l.id)}${icon('arrow')}</div></a>${star(l.id)}</article>`;
+  }
+  function home() {
+    const run=dayRun(), done=completed(run);
+    const d=new Date();
+    const modes=[
+      ['mix','随机练习','10 道情境题，混合训练'],
+      ['check','推理判断','分清有理有据和推理漏洞'],
+      ['skills','专项训练','专练识别、追问或改写']
+    ];
+    const other=state.runs.practice;
+    const recent = wrong(state).map(q=>q.lessonId);
+    const suggestions = [...new Set([...recent,24,7,23,2,10,...lessons.map(l=>l.id)])]
+      .sort((a,b)=>Number(stats(state,poolOf(a)).solved===3)-Number(stats(state,poolOf(b)).solved===3)).slice(0,3);
+    return `<section class="hero">
+      <div class="date">${icon('calendar',17)}${d.getMonth()+1} 月 ${d.getDate()} 日 <span>·</span> 星期${'日一二三四五六'[d.getDay()]}</div>
+      <h1>${done?'今日练习完成':'今日五题'}</h1>
+      <p>${done?`本轮答对 ${run.items.filter(hit).length} 题，看看每一步的理由。`:'<span>从日常对话里，练习</span>找漏洞、提问题、改说法。'}</p>
+      <div class="actions">${btn('daily',(done?'查看回顾':run?'继续练习':'开始练习')+icon('arrow',20))}
+        <span class="hint">${run?`已答 ${answered(run)} / 5 题`:icon('clock',16)+'约 5 分钟'}</span></div>
+      <img class="owl" src="assets/logic-owl.svg" alt="">
+    </section>
+    ${other && !completed(other)?`<a class="resume" href="#practice">${icon('reset')} 继续${escape(other.title)} · 已答 ${answered(other)} / ${other.items.length} 题 ${icon('next')}</a>`:''}
+    ${heading('更多练习')}
+    <div class="grid modes">${modes.map(([action,title,sub],i)=>btn(action,`${illustration(i)}<span><strong>${title}</strong><small>${sub}</small></span>${icon('next',17)}`,'mode')).join('')}</div>
+    ${heading('谬误图鉴',link('library','查看全部 28 种'))}
+    <div class="grid">${suggestions.map(id=>card(topic(id))).join('')}</div>`;
+  }
+  function cards() {
+    const row = groups.find(g=>g[0]===group);
+    const list = lessons.filter(l=>(!row || row.includes(l.id)) && (group!=='收藏' || state.stars.includes(l.id))
+      && [l.title,l.en,l.gist,l.lesson,pad(l.id)].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+    return list.map(card).join('') || `<div class="empty">${group==='收藏'&&!state.stars.length?'点图鉴卡片上的书签，收藏想复习的内容。':'没有匹配的条目，换个关键词试试。'}${btn('clear','查看全部','secondary')}</div>`;
+  }
+  function library() {
+    return `<div class="title-row"><h1>谬误图鉴 <small>28</small></h1><label class="search">${icon('search')}<input type="search" aria-label="搜索图鉴" value="${escape(search)}" placeholder="搜索名称、关键词或英文"></label></div>
+    <div class="filters">${['全部',...groups.map(g=>g[0]),'收藏'].map(g=>btn('filter/'+g,(g==='收藏'?icon('save',16):'')+g,g===group?'active':'')).join('')}</div>
+    <div class="grid" id="cards">${cards()}</div>`;
+  }
+  const lessonBody = l => `<p>${l.lesson}</p>
+    <div class="example"><b>容易说成</b><p>${l.example}</p></div>
+    <div class="example corrected"><b>换个说法</b><p>${l.fix}</p></div>
+    <p class="ask">${icon('light',21)}${l.ask}</p>`;
+  function lesson(l) {
+    return `<div class="narrow">${back('library','谬误图鉴')}
+    <article class="sheet lesson">
+      <div class="spread"><span class="eyebrow">第 ${pad(l.id)} 讲 / 28</span>${star(l.id)}</div>
+      <h1>${l.title}</h1><p class="english" lang="en">${l.en}</p>
+      ${lessonBody(l)}
+      <div class="spread line">${btn('lesson/'+l.id,'练习这三题 '+icon('arrow'))}<span class="hint">${dots(l.id)}答对 ${stats(state,poolOf(l.id)).solved} / 3</span></div>
+    </article><div class="spread adjacent">${l.id>1?back('lesson/'+(l.id-1),topic(l.id-1).title):'<span></span>'}
+    ${l.id<28?link('lesson/'+(l.id+1),topic(l.id+1).title):link('library','回到图鉴')}</div></div>`;
+  }
+
+  function explain(item) {
+    const q=bank.get(item.key);
+    return `<details class="expand"><summary>${hit(item)?'✓':'✕'}　${q.text}</summary>
+      <div class="explain">${item.note?`<p>我的想法　${escape(item.note)}</p>`:''}
+      ${hit(item)?'':`<p>我的选择　${q.choices[item.selected]}</p>`}<p><b>参考答案　${q.choices[q.answer]}</b></p>
+      <p>${q.why}</p><p>${q.better}</p>${link('lesson/'+q.lessonId,topic(q.lessonId).title)}</div></details>`;
+  }
+  function review() {
+    const list=wrong(state);
+    return `<div class="narrow"><div class="title-row"><h1>错题本 <small>${list.length}</small></h1>${list.length?btn('review','复习错题 '+icon('arrow')):''}</div>
+    ${list.length?`<p class="muted">答对后自动移出。展开看解析，或直接开始复习。</p><div class="sheet review-list">${list.map(q=>explain({key:q.key,selected:state.progress[q.key].selected})).join('')}</div>`:
+    `<div class="sheet empty">${illustration(0)}<h2>暂时没有错题</h2><p>答错的题会收在这里，重新答对就会移出。</p>${btn('mix','随机练习 '+icon('arrow'))}</div>`}</div>`;
+  }
+  function progress() {
+    const s=stats(state);
+    const count=lessons.filter(l=>stats(state,poolOf(l.id)).solved===3).length;
+    const notes = Object.entries(state.progress).filter(([,p])=>p.note);
+    return `<div class="narrow"><h1>我的进度</h1><section class="sheet">
+    <div class="totals"><div><b>${s.total}</b><span>累计答题</span></div><div><b>${s.rate}</b><span>正确率</span></div><div><b>${count} / 28</b><span>三题全对</span></div></div>
+    ${heading('最近七天','<span class="hint">每日答题数</span>')}
+    <div class="week">${Array.from({length:7},(_,i)=>{
+      const date=dateKey(new Date(),i-6), n=state.days[date]||0;
+      return `<div class="${n?'trained':''}"><small>${i===6?'今天':date.slice(5).replace('-','/')}</small><b>${n}</b></div>`;
+    }).join('')}</div>
+    ${heading('各项训练',`<span class="hint">已练 ${s.seen} / 100 题</span>`)}
+    ${skills.map((skill,i)=>{
+      const pool=questions.filter(q=>q.type===i), t=stats(state,pool);
+      return `<button class="skill" data-action="skill/${i}"><span class="spread"><strong>${skill}</strong><span>答对 ${t.solved} / ${pool.length}　${icon('next',14)}</span></span>${meter(t.solved,pool.length)}</button>`;
+    }).join('')}
+    <p class="muted">正确率统计所有作答。每道题是否答对，以最近一次为准。训练记录只保存在本机浏览器里。</p>
+    </section>${notes.length?heading('我的思考')+`<div class="sheet review-list">${notes.map(([key,p])=>explain({key,...p})).join('')}</div>`:''}</div>`;
+  }
+  function start(title, pool, slot='practice') {
+    if (!pool.length) return;
+    state.runs[slot]=C.makeRun(title,pool);
+    save();
+    go(slot);
+  }
+  function quiz(run) {
+    const {items,index}=run;
+    if (completed(run)) {
+      const errors=items.filter(i=>!hit(i));
+      return `<div class="narrow"><section class="sheet recap">${illustration(1)}
+        <p class="eyebrow">${escape(run.title)} · 本轮完成</p><h1>答对 ${items.length-errors.length} / ${items.length} 题</h1>
+        <p>${errors.length?'答错的题已记入错题本。先回想哪里推得太快，再看解析。':'选一句今天听到的话，试着说出它的前提和结论。'}</p>
+        <div class="actions">${errors.length?btn('retry','重做这 '+errors.length+' 题'):btn('mix','再练一组')}<a class="secondary" href="#home">回到首页</a></div>
+      </section>${heading('逐题回顾')}<div class="sheet review-list">${items.map(explain).join('')}</div></div>`;
+    }
+    const item=items[index], q=bank.get(item.key), l=topic(q.lessonId);
+    const answered=item.selected!==null, correct=hit(item);
+    return `<div class="narrow">${back('home','暂停并返回')}
+    <section class="quiz sheet"><div class="spread"><b>${escape(run.title)}</b><span class="hint">第 ${index+1} / ${items.length} 题</span></div>${meter(index+Number(answered),items.length)}
+    <div class="eyebrow">${skills[q.type]}　·　${q.scene}</div>
+    <blockquote>${q.text}</blockquote>
+    <details class="note" ${item.note?'open':''}><summary>先写下你的判断和理由（选填）</summary><textarea maxlength="500" rows="3" aria-label="我的判断和理由" placeholder="结论是什么？依据够吗？有没有其他解释？">${escape(item.note)}</textarea></details>
+    <h2>${prompts[q.type]}</h2><div class="choices">${item.order.map((choice,i)=>{
+      const picked=item.selected===choice, good=choice===q.answer;
+      const mark=answered && (good||picked);
+      return `<button class="choice ${mark?good?'correct':'incorrect':''}" data-action="answer/${choice}" ${answered?'disabled':''}><b>${'ABC'[i]}</b><span>${q.choices[choice]}</span>${mark?icon(good?'tick':'close'):''}</button>`;
+    }).join('')}</div>
+    ${answered?`<div class="feedback ${correct?'good':'bad'}" tabindex="-1" role="status">
+    <h3>${correct?'答对了':'再想一步'} · ${q.valid?'推理成立':l.title}</h3><p>${q.why}</p>
+    <p><b>${q.valid?'下次也可以这样想':'试试这样说'}　</b>${q.better}</p>
+    <details class="expand"><summary>相关讲解 · ${l.title}</summary><p>${l.lesson}</p><p>${l.ask}</p></details></div>
+    <div class="actions">${btn('next',(index===items.length-1?'查看结果':'下一题')+icon('arrow'))}</div>`:''}
+    </section></div>`;
+  }
+  function labelStars(){
+    document.querySelectorAll('.star').forEach(b=>{
+      const saved=b.classList.contains('saved');
+      b.setAttribute('aria-pressed',String(saved));
+      b.setAttribute('aria-label',(saved?'取消收藏':'收藏')+topic(Number(b.dataset.action.split('/')[1])).title);
+    });
+  }
+  function render(keep=false) {
+    const [route,id]=nav();
+    const tab=route==='lesson'?'library':['daily','practice'].includes(route)?'home':route;
+    $('nav').innerHTML=tabs.map(([url,title,symbol])=>`<a href="#${url}" ${tab===url?'aria-current="page"':''}>${icon(symbol)}${title}${url==='review'&&wrong(state).length?`<em>${wrong(state).length}</em>`:''}</a>`).join('');
+    $('#streak').innerHTML=icon('fire',19)+`连续 ${C.streak(state)} 天`;
+    $('#about').innerHTML=icon('help',22);
+    let html;
+    if (route==='library') html=library();
+    else if(route==='lesson'&&topic(+id)) html=lesson(topic(+id));
+    else if(route==='review') html=review();
+    else if(route==='progress') html=progress();
+    else if((route==='daily'||route==='practice') && state.runs[route]) html=quiz(state.runs[route]);
+    else html=home();
+    main.innerHTML=html;
+    labelStars();
+    if (!keep) {
+      main.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    }
+  }
+  function show(title, body) {
+    modal.innerHTML=`<div class="spread"><h2 id="dialog-title">${title}</h2>${btn('close',icon('close'),'dismiss')}</div>${body}`;
+    modal.querySelector('.dismiss').setAttribute('aria-label','关闭');
+    modal.showModal();
+  }
+  function handle(action) {
+    const [kind,param]=action.split('/'), id=Number(param);
+    const slot=nav()[0], run=state.runs[slot], item=run?.items?.[run.index];
+    if (modal.open) modal.close();
+    switch(kind) {
+      case 'about':
+        show('关于逻辑练习室',`<p>先用自己的话说出结论和依据，再选答案。答完对照解析，试着把原话改得更准确。</p>
+          <p>今日五题从 84 道情境题里选题。答错的题从次日起优先复习，连续答对后分别间隔 2、5、12 天再加入复习。另有 16 道推理判断题，所有错题都能随时重练。</p>
+          <p>进度、收藏和每题最近一次填写的想法只在当前浏览器保存。新开一组练习会替换上一组，今日五题单独保留。</p>
+          <p>在 iPhone 的 Safari 分享菜单中选择“添加到主屏幕”，即可从主屏幕打开。</p>
+          <p class="line">分类参考 D.Q. 麦克伦尼<a href="https://www.dedao.cn/ebook/detail?id=ORa2P4NNLqmQPG2178z5gvkDndlOxWyYNblWajK6BEVXYRrJpA9M4oybeZpqAKQg">《简单的逻辑学》第五章</a>。练习方式参考<a href="https://www.righthere.co/tools/siwei-liqi">《思维的利器》</a>。讲解、情境和练习均为独立编写。</p>`); break;
+      case 'daily':
+        if(dayRun()) go('daily');
+        else start('今日五题',C.daily(state,dateKey()),'daily');
+        break;
+      case 'mix': start('随机练习',C.practice(state,normal,10)); break;
+      case 'check': start('推理判断',C.practice(state,questions.filter(q=>q.type===3),8)); break;
+      case 'skills':
+        show('选择专项训练',`<p>每组 5 题，优先练习做得少的题目。</p>`+skills.slice(0,3).map((skill,i)=>btn('skill/'+i,`<span><strong>${skill}</strong><small>${prompts[i]}</small></span>${icon('next')}`,'mode')).join('')); break;
+      case 'skill': start(skills[id],C.practice(state,questions.filter(q=>q.type===id),5)); break;
+      case 'lesson': start(topic(id).title,poolOf(id)); break;
+      case 'review': start('错题复习',wrong(state)); break;
+      case 'retry': start('再试一次',run.items.filter(i=>!hit(i)).map(i=>bank.get(i.key))); break;
+      case 'clear': group='全部';search='';render();break;
+      case 'filter': group=param;render(true);break;
+      case 'star':
+        state.stars=state.stars.includes(id)?state.stars.filter(n=>n!==id):[...state.stars,id];
+        save();render(true);break;
+      case 'answer':
+        if(!item||!C.record(state,item,id)) return;
+        if(item.note.trim()) state.progress[item.key].note=item.note.trim();
+        save();render(true);
+        $('.feedback').focus({preventScroll:true});
+        $('.quiz .actions').scrollIntoView({block:'nearest'});
+        break;
+      case 'next':
+        if(!item || item.selected===null) return;
+        run.index++;save();render();break;
+    }
+  }
+  document.addEventListener('click',e=>{
+    const el=e.target.closest('[data-action]');
+    if(el && !el.disabled) handle(el.dataset.action);
+  });
+  main.addEventListener('input',e=>{
+    if(e.target.type==='search') {
+      search=e.target.value;
+      $('#cards').innerHTML=cards();
+      labelStars();
+    } else if(e.target.matches('textarea')) {
+      const r=state.runs[nav()[0]], item=r.items[r.index];
+      item.note=e.target.value;
+      if(item.selected!==null) state.progress[item.key].note=item.note.trim();
+      save();
+    }
+  });
+  window.addEventListener('hashchange',()=>{if(modal.open)modal.close();render();});
+  window.addEventListener('pageshow',e=>{if(e.persisted)render();});
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden && nav()[0]==='home') render(true);
+  });
+  window.addEventListener('storage',e=>{
+    if(e.key!==storeKey || !e.newValue) return;
+    const latest=JSON.parse(e.newValue);
+    if(latest?.runs && latest.progress && latest.days && Array.isArray(latest.stars)) {
+      state=latest;
+      render(true);
+    }
+  });
+  render();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./logic-sw.js',{scope:'./logic.html'}).catch(()=> {
+      const warning=$('#warning');
+      warning.insertAdjacentHTML('afterend','<div class="offline" role="status">离线缓存未启用，请联网使用。</div>');
+    });
+  }
+
+})();

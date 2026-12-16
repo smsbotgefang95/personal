@@ -1,0 +1,189 @@
+// Run with node scripts/test-logic-training.js
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+const vm = require('node:vm');
+
+// Reproduce shuffles without changing the host process's Math.random.
+let seed = 28;
+const math = Object.create(Math);
+math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+const context = vm.createContext({ window: { logicLessons: [] }, Math: math });
+for (const name of ['lessons-01', 'lessons-10', 'lessons-19', 'checks', 'core']) {
+  const filename = path.join(__dirname, '..', 'assets', 'logic-' + name + '.js');
+  vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
+}
+const { logicCore: core, logicChecks: checks } = context.window;
+const { bank, lessons, questions, normal, dateKey } = core;
+const chapter = [
+  '否定前件', '肯定后件', '中项不周延', '偷换概念', '窃取论题', '虚假假设', '稻草人谬误',
+  '误用传统', '以暴易暴', '民主谬误', '对人不对事', '压制理性', '滥用专家意见', '质的量化',
+  '以出身论英雄', '止于分析', '简化主义', '分类错误', '混淆视听', '以笑饰非', '以泪掩过',
+  '无力反驳不算证明', '两难陷阱', '以先后论因果', '情感误导', '功利误导', '避免结论', '简化推理'
+];
+
+function requireText(value, label) {
+  assert.ok(typeof value === 'string' && value.trim().length, label);
+}
+
+test('Chapter 5 has 28 ordered lessons, three scenarios per lesson and balanced validity checks', () => {
+  assert.equal(lessons.length, chapter.length);
+  for (const [i, lesson] of lessons.entries()) {
+    assert.equal(lesson.id, i + 1);
+    assert.equal(lesson.title, chapter[i]);
+    for (const field of ['en', 'gist', 'lesson', 'example', 'fix', 'ask']) {
+      requireText(lesson[field], lesson.id + '.' + field);
+    }
+    assert.equal(lesson.questions.length, 3);
+    for (const [type, scenario] of lesson.questions.entries()) {
+      const q = bank.get(lesson.id + '.' + type);
+      assert.equal(q.type, type);
+      assert.equal(q.lessonId, lesson.id);
+      assert.equal(q.text, scenario.text);
+      assert.equal(q.answer, 0);
+      assert.equal(q.choices.length, 3);
+    }
+  }
+  assert.equal(normal.length, 84);
+  assert.equal(checks.length, 16);
+  assert.equal(checks.filter(q => q.valid).length, 8);
+  for (const [i, check] of checks.entries()) {
+    const q = bank.get('c' + i);
+    assert.equal(q.type, 3);
+    assert.equal(typeof check.valid, 'boolean');
+    assert.equal(q.text, check.text);
+    assert.equal(q.lessonId, check.lessonId);
+    assert.equal(q.choices.length, 2);
+    assert.equal(q.choices[q.answer], check.valid ? '推理成立' : '推理有漏洞');
+  }
+  assert.equal(questions.length, 100);
+  assert.equal(bank.size, questions.length);
+  const seen = new Set();
+  for (const q of questions) {
+    assert.equal(bank.get(q.key), q);
+    assert.ok(lessons.some(l => l.id === q.lessonId), q.key);
+    for (const field of ['scene', 'text', 'why', 'better']) requireText(q[field], q.key + '.' + field);
+    assert.ok(!seen.has(q.text.trim()), 'Duplicate scenario ' + q.key);
+    seen.add(q.text.trim());
+    q.choices.forEach(choice => requireText(choice, q.key));
+    assert.equal(new Set(q.choices.map(s => s.trim())).size, q.choices.length, q.key);
+  }
+});
+
+const date = offset => new Date(2026, 11, 31 + offset, 12);
+function answer(state, q, choice, offset) {
+  const item = core.makeRun('练习', [q], dateKey(date(offset))).items[0];
+  assert.equal(core.record(state, item, choice, date(offset)), true);
+  return state.progress[q.key];
+}
+
+test('All answer orders survive saving, score once and reject invalid choices', () => {
+  const state = core.empty();
+  const run = JSON.parse(JSON.stringify(core.makeRun('练习', questions, dateKey(date(0)))));
+  assert.equal(run.items.length, questions.length);
+  for (const [index, item] of run.items.entries()) {
+    const q = questions[index];
+    assert.equal(item.key, q.key);
+    assert.deepEqual([...item.order].sort(), Array.from(q.choices.keys()));
+    assert.equal(core.record(state, item, -1, date(0)), false);
+    assert.equal(item.selected, null);
+    assert.equal(core.record(state, item, q.answer, date(0)), true);
+    assert.equal(core.record(state, item, 1 - q.answer, date(0)), false);
+    assert.equal(item.selected, q.answer);
+  }
+  assert.deepEqual({ ...core.stats(state) }, { total: 100, correct: 100, seen: 100, solved: 100, rate: '100%' });
+  assert.equal(state.days['2026-12-31'], 100);
+  assert.equal(core.wrong(state).length, 0);
+});
+
+test('Retries clear only the corrected mistake and preserve per-lesson history', () => {
+  const state = core.empty();
+  const pool = normal.filter(q => q.lessonId === 7);
+  const check = questions.find(q => q.type === 3 && q.answer === 1);
+  assert.equal(core.stats(state, pool).rate, '—');
+  answer(state, pool[1], 1, 0);
+  answer(state, pool[0], 0, 0);
+  answer(state, check, 0, 1);
+  assert.deepEqual(Array.from(core.wrong(state), q => q.key), [pool[1].key, check.key]);
+  assert.deepEqual({ ...core.stats(state, pool) }, { total: 2, correct: 1, seen: 2, solved: 1, rate: '50%' });
+  assert.equal(core.practice(state, pool, 1)[0], pool[2]);
+  answer(state, pool[1], 0, 1);
+  assert.deepEqual(Array.from(core.wrong(state), q => q.key), [check.key]);
+  assert.deepEqual({ ...core.stats(state, pool) }, { total: 3, correct: 2, seen: 2, solved: 2, rate: '67%' });
+  answer(state, check, 1, 2);
+  assert.equal(core.wrong(state).length, 0);
+  assert.equal(core.stats(state).total, 5);
+});
+
+test('Streaks count local calendar days across New Year and reset after missing a day', () => {
+  const state = core.empty();
+  assert.equal(core.streak(state, date(0)), 0);
+  for (const offset of [0, 0, 1, 2]) answer(state, normal[0], 1, offset);
+  assert.equal(core.streak(state, date(2)), 3);
+  assert.equal(core.streak(state, date(3)), 3);
+  assert.equal(core.streak(state, date(4)), 0);
+  answer(state, normal[0], 0, 4);
+  assert.equal(core.streak(state, date(4)), 1);
+  assert.equal(dateKey(new Date(2028, 1, 28), 1), '2028-02-29');
+});
+
+test('Reviews advance by 2, 5 and 12 days, cap at 12 and reset on a miss', () => {
+  const state = core.empty();
+  for (const [day, choice, next] of [[0, 0, 2], [2, 0, 7], [7, 0, 19], [19, 0, 31], [31, 2, 32], [32, 0, 34]]) {
+    assert.equal(answer(state, normal[0], choice, day).due, dateKey(date(next)));
+  }
+});
+
+test('Daily sets prioritize an old mistake and a due review, excluding binary checks', () => {
+  const state = core.empty();
+  const missed = bank.get('10.1');
+  const due = bank.get('28.2');
+  answer(state, due, 0, 0);
+  answer(state, missed, 1, 1);
+  answer(state, bank.get('c0'), 1 - bank.get('c0').answer, 0);
+  const set = core.daily(state, dateKey(date(2)));
+  assert.ok(set.includes(missed) && set.includes(due));
+  assert.ok(set.every(q => q.type < 3));
+  assert.equal(new Set(set.map(q => q.type)).size, 3);
+});
+
+test('Skill rotation never forces an early review when other skills have unseen questions', () => {
+  const state = core.empty();
+  for (const q of normal.filter(q => q.type === 0)) {
+    answer(state, q, q.lessonId === 1 ? 1 : 0, 0);
+  }
+  const set = core.daily(state, dateKey(date(0)));
+  assert.equal(set.length, 5);
+  assert.ok(set.every(q => !state.progress[q.key]), 'Neither a same-day mistake nor a future review is due');
+});
+
+test('A partial question bank cannot hang the scheduler', () => {
+  const partial = vm.createContext({ window: { logicLessons: lessons.slice(0, 2), logicChecks: [] } });
+  const source = fs.readFileSync(path.join(__dirname, '..', 'assets', 'logic-core.js'), 'utf8');
+  vm.runInContext(source, partial);
+  const set = vm.runInContext(
+    "window.logicCore.daily(window.logicCore.empty(), '2027-01-01')", partial, { timeout: 1000 }
+  );
+  assert.equal(set.length, 2);
+  assert.equal(new Set(set.map(q => q.lessonId)).size, 2);
+});
+
+test('60 daily sessions rotate all scenarios without premature reviews or duplicate lessons', () => {
+  const state = core.empty();
+  for (let i = 0; i < 60; i++) {
+    const day = dateKey(date(i));
+    const set = core.daily(state, day);
+    assert.equal(set.length, 5);
+    assert.equal(new Set(set.map(q => q.lessonId)).size, 5, day);
+    for (const q of set) {
+      assert.ok(normal.includes(q), q.key);
+      const previous = state.progress[q.key];
+      assert.ok(!previous || previous.due <= day, day + ': ' + q.key + ' due ' + previous?.due);
+      answer(state, q, q.answer, i);
+    }
+  }
+  assert.equal(core.stats(state).total, 300);
+  assert.equal(core.stats(state).seen, 84);
+  assert.equal(core.streak(state, date(59)), 60);
+});

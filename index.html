@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Home</title>
 <link rel="stylesheet" href="assets/site-nav.css?v=20260809-smart-shopping" />
-<script src="assets/site-nav.js?v=20261214-grocery" defer></script>
+<script src="assets/site-nav.js?v=20261216-logic" defer></script>
 <style>
   :root {
     --bg: #f4f7fb;
@@ -131,16 +131,19 @@
   .page-card[href="citizenship-interview-prep.html"] {
     border-color: #c4d5fb;
   }
+  .page-card[href="logic.html"],
   .page-card[href="learning-english.html"] {
     background:
       linear-gradient(180deg, var(--success-light) 0%, #ffffff 58%),
       var(--card);
     border-color: #b9dfd5;
   }
+  .page-card[href="logic.html"]::before,
   .page-card[href="learning-english.html"]::before,
   .page-card[href="life-events.html"]::before {
     background: var(--success);
   }
+  .page-card[href="logic.html"]::after,
   .page-card[href="learning-english.html"]::after,
   .page-card[href="life-events.html"]::after {
     background: rgba(15, 118, 110, 0.14);
@@ -294,6 +297,10 @@
       <a class="page-card" href="smart-shopping.html">
         <h2>Smart Shopping</h2>
         <p>Use your AnyList collections with organic-first food guidance, low-sugar nudges, unit-price comparisons, and automatic product details.</p>
+      </a>
+      <a class="page-card" href="logic.html">
+        <h2>Logic Practice · 逻辑练习室</h2>
+        <p>Explore 28 reasoning pitfalls in Chinese, practice with everyday scenarios, and revisit your mistakes.</p>
       </a>
     </div>
   </section>
