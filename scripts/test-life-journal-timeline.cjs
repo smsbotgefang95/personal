@@ -79,7 +79,7 @@ function transport(server, errors) {
   }
 }
 
-async function screen(t, { phone = false, locked = false, data = fixture() } = {}) {
+async function screen(t, { phone = false, locked = false, data = fixture(), drafts } = {}) {
   const server = { data, revision: 7, locked, log: [] }
   const errors = []
   const dom = new JSDOM(read('life-events.html'), {
@@ -92,6 +92,7 @@ async function screen(t, { phone = false, locked = false, data = fixture() } = {
     }),
   })
   const w = dom.window
+  if (drafts) w.sessionStorage.setItem("life-journal-drafts", drafts)
   t.after(() => {
     w.close()
     assert.deepEqual(errors, [])
@@ -200,6 +201,7 @@ function peoplePicker(get) {
 
 test('phone event picker adds an existing person by tap and a new name with Enter', async (t) => {
   const { server, click, get, field } = await screen(t, { phone: true })
+  await click('compose')
   await click('new')
   field('title', 'A walk with friends')
   field('date', '2024-04-23')
@@ -227,6 +229,7 @@ test('phone event picker adds an existing person by tap and a new name with Ente
 
 test('a partial person search keeps the draft open until the user chooses a suggestion', async (t) => {
   const { server, click, get, field } = await screen(t)
+  await click('compose')
   await click('new')
   field('title', 'Keyboard selection')
   field('date', '2024-04-23')
@@ -318,6 +321,7 @@ for (const phone of [false, true]) {
     await click('compare')
     assert.notEqual(get('#le-first').value, get('#le-second').value)
     await click('back')
+    await click('compose')
     await click('new')
     field('title', 'Morning in the park')
     field('date', '2024-04-23')
@@ -396,6 +400,7 @@ test('offline save leaves the draft open for an explicit retry', async (t) => {
 
 test('retrying a new memory after a lost acknowledgement does not create a second record', async (t) => {
   const { server, field, click, get, select } = await screen(t)
+  await click('compose')
   await click('new')
   field('title', 'Only once')
   field('date', '2024-04-23')
@@ -649,4 +654,81 @@ test('a dismissed pair follows a rename, and a device can undo the dismissal ind
   await wait(() => !!select('[data-pair]'), 'renamed pair')
   assert.deepEqual(server.data.ignoredPeoplePairs, [])
   assert.deepEqual(server.data.peopleAliases, data.peopleAliases)
+})
+
+test('journal draft survives reload, requires an area and retries the same ID after lost acknowledgement', async (t) => {
+  const first = await screen(t, { phone: true })
+  await first.click('compose')
+  await first.click('write')
+  const notes = '你好 <b>world</b>\n\nA new paragraph.'
+  first.field('notes', notes)
+  first.field('date', '2024-04-10')
+  first.field('entryTime', '21:42')
+  await first.click('save')
+  assert.match(first.get('.le-error').textContent, /life area/)
+  assert.equal(first.server.revision, 7)
+  const drafts = first.get('form').ownerDocument.defaultView.sessionStorage.getItem('life-journal-drafts')
+  const { get, click, server, select } = await screen(t, { drafts })
+  await click('write')
+  assert.equal(get('[name="notes"]').value, notes)
+  assert.equal(get('[name="entryTime"]').value, '21:42')
+  await click('choose', '0')
+  await click('choose', '1')
+  server.loseNextAck = true
+  await click('save')
+  await click('save')
+  assert.equal(server.revision, 8)
+  assert.deepEqual(server.data.events.slice(0, -1), fixture().events)
+  const saved = server.data.events.at(-1)
+  assert.equal(saved.id, JSON.parse(drafts).new.id)
+  assert.equal(saved.notes, notes)
+  assert.equal(saved.entryType, 'journal')
+  assert.equal(saved.title, '')
+  assert.equal(saved.area, 'Health')
+  assert.equal(saved.areas.length, 2)
+  assert.ok(Date.parse(saved.createdAt))
+  assert.equal(get('.le-detail .le-note').textContent, notes)
+  assert.equal(select('.le-detail b'), null)
+  assert.equal(get('.le-detail').ownerDocument.defaultView.sessionStorage.getItem('life-journal-drafts'), null)
+  await click('edit')
+  await click('choose', '0')
+  await click('choose', '1')
+  await click('save')
+  assert.match(get('.le-error').textContent, /life area/)
+  await click('discard')
+  assert.equal(server.revision, 8)
+})
+
+test('timeline filters, same-day order, local editing and disjoint changes', async (t) => {
+  const data = fixture()
+  for (const entryTime of ['08:30', '21:00']) {
+    data.events.push({ id: entryTime, entryType: 'journal', entryTime, notes: 'Test ' + entryTime,
+      title: '', area: 'Health', date: '2024-04-10', bookmarked: entryTime === '08:30' })
+  }
+  const { click, field, get, select, focus, server } = await screen(t, { data })
+  const ids = () => Array.from(get('.le-stream').querySelectorAll('h3 button'), b => b.dataset.value)
+  assert.deepEqual(ids(), ['21:00', '08:30', 'first'])
+  await click('filter', 'event')
+  assert.deepEqual(ids(), ['first'])
+  await click('filter', 'favorites')
+  assert.deepEqual(ids(), ['08:30'])
+  await click('filter', 'journal')
+  assert.deepEqual(ids(), ['21:00', '08:30'])
+  assert.match(get('.le-story').textContent, /9:00 PM/)
+  await click('read', '21:00')
+  await click('edit')
+  field('notes', 'Local edit')
+  field('entryTime', '07:00')
+  await click('back')
+  await click('back')
+  server.data.events.at(-1).title = 'Remote title'
+  server.revision++
+  await focus()
+  await click('edit', '21:00')
+  assert.equal(get('[name="notes"]').value, 'Local edit')
+  await click('save')
+  assert.equal(select('#le-editor'), null)
+  assert.equal(server.data.events.at(-1).title, 'Remote title')
+  assert.equal(server.data.events.at(-1).notes, 'Local edit')
+  assert.deepEqual(ids(), ['08:30', '21:00'])
 })

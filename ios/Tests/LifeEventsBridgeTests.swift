@@ -113,6 +113,12 @@ struct LifeEventsBridgeTests {
         let blank = try await bridge.handle("read", input: [:])
         precondition(blank["cache"] is NSNull && blank["paired"] as? Bool == false)
         precondition(manager.fileExists(atPath: bootstrap.path), "A failed key import removed its input")
+        let drafts = #"{"new":{"notes":"private draft 中文"}}"#
+        let saved = try await bridge.handle("drafts", input: ["value": drafts])
+        precondition(saved["ok"] as? Bool == true)
+        let reopened = try await JournalBridge(directory: folder, transport: transport).handle("read", input: [:])
+        precondition(reopened["drafts"] as? String == drafts && reopened["cache"] is NSNull)
+        _ = try await bridge.handle("drafts", input: ["value": "{}"])
         let write = try await bridge.handle("write", input: ["cache": cache])
         precondition(write["ok"] as? Bool == true)
         let read = try await bridge.handle("read", input: [:])

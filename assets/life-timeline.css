@@ -1883,6 +1883,60 @@ body {
   white-space: normal;
 }
 
+#le-journal .le-filters {
+  display: flex;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--soft);
+  margin-bottom: 20px;
+}
+#le-journal .le-filters button {
+  flex: 1 0 auto;
+  padding: 6px 3px;
+  min-height: 36px;
+  font-size: clamp(12px, 3.4vw, 14px);
+  font-weight: 550;
+  border-radius: 10px;
+  color: var(--body);
+}
+#le-journal .le-filters button[aria-pressed=true] {
+  background: var(--pine);
+  color: var(--ct);
+}
+#le-journal .le-stream > .le-link {
+  display: flex;
+  padding-bottom: 16px;
+}
+#le-journal .le-compose .le-ghost {
+  justify-content: flex-start;
+  padding: 20px;
+  gap: 14px;
+  border-radius: 14px;
+  color: var(--pine);
+  font-size: 17px;
+}
+#le-journal .le-field input[type=time] {
+  appearance: none;
+  min-width: 0;
+  min-height: 44px;
+}
+#le-journal #le-editor:has(#le-draft-status) textarea[name=notes] {
+  font: 17px/1.65 var(--sans);
+  height: clamp(190px, 32vh, 420px);
+  resize: vertical;
+}
+#le-journal .le-discard summary {
+  font-size: 13px;
+  color: var(--sub);
+}
+#le-journal .le-story.le-prose button.le-texttap {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;

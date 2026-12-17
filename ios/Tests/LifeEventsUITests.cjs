@@ -23,10 +23,10 @@ const fixtures = [
   { id: 'older', date: '2021-03-01', area: 'Social', title: 'Dinner together', people: 'Test person' },
   { id: 'hidden', date: '2024-05-09', area: 'Social', title: 'Excluded', sourceColumn: 'Hidden' },
 ]
-async function screen(t, phone) {
+async function screen(t, phone, drafts) {
   let revision = 1,
     cache = null
-  const bridge = { pushes: [], offline: false }
+  const bridge = { pushes: [], offline: false, drafts }
   let data = {
     events: copy(fixtures),
     reflections: {},
@@ -47,7 +47,11 @@ async function screen(t, phone) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
-          if (msg.op === 'read') return { paired: true, cache: copy(cache) }
+          if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
+          if (msg.op === 'drafts') {
+            bridge.drafts = msg.value
+            return { ok: true }
+          }
           if (msg.op === 'write') {
             cache = msg.cache
             return { ok: true }
@@ -268,6 +272,7 @@ for (const phone of [false, true]) {
   const platform = phone ? 'iPhone' : 'Mac'
   test(platform + ' finds existing people and adds unique typed tags to a new memory', async (t) => {
     const { select, click, field, data, cache } = await screen(t, phone)
+    await click('compose')
     await click('new')
     field('title', 'Shared walk')
     field('date', '2024-04-23')
@@ -347,6 +352,7 @@ for (const phone of [false, true]) {
     const { select, click } = await screen(t, phone)
     const doc = select('.le-story').ownerDocument
     doc.queryCommandSupported = (name) => name === 'insertText'
+    await click('compose')
     await click('new')
     const box = select('.le-note-editor')
     const row = box.firstChild
@@ -390,6 +396,7 @@ for (const phone of [false, true]) {
     const { select, click } = await screen(t, phone)
     const doc = select('.le-story').ownerDocument
     doc.queryCommandSupported = (name) => name === 'insertText'
+    await click('compose')
     await click('new')
     const box = select('.le-note-editor')
     const notes = select('[name="notes"]')
@@ -500,6 +507,7 @@ for (const phone of [false, true]) {
     await click('compare')
     assert.notEqual(select('#le-first').value, select('#le-second').value)
     await click('back')
+    await click('compose')
     await click('new')
     field('title', 'Morning in the park')
     field('date', '2024-04-23')
@@ -535,6 +543,7 @@ for (const phone of [false, true]) {
     assert.equal(cache().pending.length, 0)
   })
 }
+
 for (const phone of [false, true]) {
   test((phone ? 'iPhone' : 'Mac') + ' reviews and reverses a person rename', async (t) => {
     const { select, click, press, bridge, data, original } = await mergeScreen(t, phone)
@@ -677,4 +686,27 @@ test('a suggested merge reviewed before another device changed the names cannot 
   assert.deepEqual(data(), original)
   assert.deepEqual(cache().data, original)
   assert.deepEqual(cache().pending, [])
+})
+
+test('native draft stays local through restart and saves offline as a single classified journal entry', async (t) => {
+  const first = await screen(t, true)
+  await first.click('compose')
+  await first.click('write')
+  first.field('notes', 'My private thoughts')
+  await first.click('choose', '0')
+  assert.equal(first.bridge.pushes.length, 0)
+  assert.ok(first.bridge.drafts)
+  const { click, select, bridge, cache, data } = await screen(t, true, first.bridge.drafts)
+  bridge.offline = true
+  await click('write')
+  assert.equal(select('[name="notes"]').value, 'My private thoughts')
+  await click('save')
+  assert.equal(bridge.drafts, '{}')
+  assert.equal(cache().pending.length, 1)
+  assert.equal(cache().pending[0].fields.entryType, 'journal')
+  bridge.offline = false
+  await bridge.resume()
+  assert.equal(data().events.at(-1).area, 'Health')
+  assert.equal(data().events.at(-1).notes, 'My private thoughts')
+  assert.equal(data().events.length, fixtures.length + 1)
 })

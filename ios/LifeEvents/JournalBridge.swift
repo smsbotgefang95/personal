@@ -156,6 +156,7 @@ actor JournalBridge {
     private let keychain = DeviceKey()
     private var canWrite = false
     private var cache: URL { directory.appending(path: "Journal.json") }
+    private var drafts: URL { directory.appending(path: "Drafts.json") }
     private var bootstrap: URL { directory.appending(path: "Device.key") }
     private let cacheLimit = JournalTransport.maxBytes * 3
 
@@ -197,6 +198,17 @@ actor JournalBridge {
                 throw JournalError.storage
             }
             result["cache"] = object
+        }
+        // Drafts are local only. An unreadable draft must not block the journal.
+        if fm.fileExists(atPath: drafts.path) {
+            if let info = try? drafts.resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey, .isRegularFileKey]),
+               info.isSymbolicLink == false, info.isRegularFile == true,
+               let size = info.fileSize, size <= cacheLimit,
+               let text = try? String(contentsOf: drafts, encoding: .utf8) {
+                result["drafts"] = text
+            } else {
+                result["drafts"] = NSNull()
+            }
         }
         // A locked or unprovisioned Keychain must not hide locally saved edits.
         result["paired"] = (try? keychain.importIfNeeded(from: bootstrap)) != nil
@@ -250,6 +262,13 @@ actor JournalBridge {
     func handle(_ op: String, input: [String: Any]) async throws -> [String: Any] {
         switch op {
         case "read": return try read()
+        case "drafts":
+            guard canWrite, let value = input["value"] as? String else { throw JournalError.storage }
+            let data = Data(value.utf8)
+            guard data.count <= cacheLimit,
+                  try JSONSerialization.jsonObject(with: data) is [String: Any] else { throw JournalError.invalid }
+            try store(data, to: drafts)
+            return ["ok": true]
         case "write":
             try write(input)
             return ["ok": true]

@@ -1,19 +1,27 @@
 'use strict'
-window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode }) {
-  const raw = mode === 'new' ? null : story?.raw
+window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation }) {
+  const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const yearly = raw && Journal.isYearly(raw)
-  const initialAreas = [...(selected || [])]
+  const initialAreas = draft ? draft.originalAreas.map((name) => areas.indexOf(name)) : [...(selected || [])]
+  if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
   const initial = {}
   // A retry after an interrupted acknowledgement must refer to the same memory.
-  let draftId
+  const createdAt = draft?.createdAt ?? new Date().toISOString()
+  let draftId = draft?.id
+  function ensureId() {
+    draftId ??= 'life-' + Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      (n) => n.toString(16).padStart(2, '0')).join('')
+    return draftId
+  }
   function field(name, label, placeholder = '', rows = 0) {
     let value = raw?.[name] ?? ''
     if (name === 'date' && !raw) value = today
+    if (name === 'entryTime' && !raw) value = new Date(createdAt).toTimeString().slice(0, 5)
     if (name === 'reflection') value = text ?? ''
     if (name === 'lesson' && /^Imported from Google Sheet tab "/.test(value)) value = ''
     if (name === 'action' && value === 'Review and decide the next concrete action.') value = ''
     const date = name === 'date' || name === 'endDate'
-    const type = date && (!value || Journal.validDate(value)) ? 'date' : 'text'
+    const type = name === 'entryTime' ? 'time' : date && (!value || Journal.validDate(value)) ? 'date' : 'text'
     // Native text controls normalize newlines. Keep untouched source values verbatim.
     initial[name] = String(value).replace(/\r\n?|\n/g, rows ? '\n' : '')
     const attrs = `name="${name}" placeholder="${esc(placeholder)}"`
@@ -39,6 +47,19 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         `<h3>${esc(mode === 'lesson' ? story.title : period.replace(/-00$/, ' · Yearly notes'))}</h3>` +
         (mode === 'lesson' ? lessonFields() : field('reflection', prompt, '', 8))
       )
+    }
+    if (journal) {
+      cover(raw ? 'Edit journal entry' : 'Write in Journal')
+      return `<div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>
+        ${field('notes', 'Journal', 'What’s on your mind?', 10)}
+        <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
+        <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
+        <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+        <details ${raw?.title || draft?.fields.title ? 'open' : ''}><summary>Title, people and topic</summary>
+        <div class="le-form le-cue">${field('title', 'Title (optional)')}
+        <div id="le-people"></div>
+        ${field('sourceColumn', 'Topic')}</div></details>
+        <details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`
     }
     cover(raw ? 'Edit event' : 'New event')
     return `${field('title', 'What happened?', 'A moment worth remembering…')}
@@ -187,8 +208,12 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const container = document.getElementById('le-people')
     if (!container) return
     const notes = document.querySelector('#le-editor textarea[name="notes"]')
+    if (draft) {
+      for (const name of Object.keys(initial))
+        notes.form.elements.namedItem(name).value = draft.fields[name]
+    }
     // Use the native input event so Return also works on the iPhone keyboard.
-    if (!mountNoteLines(notes)) {
+    if (!journal && !mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
         const text = event.clipboardData?.getData('text/plain')
@@ -223,11 +248,20 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         }
       })
     }
-    picker = window.JournalPeople.mount(container, { value: raw?.people ?? '', names, aliases })
+    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
       if (warning.textContent === personWarning) warning.textContent = ''
     })
+  }
+  function snapshot() {
+    const controls = document.getElementById('le-editor').elements
+    return {
+      id: raw?.id ?? ensureId(), createdAt, base: raw,
+      fields: Object.fromEntries(Object.keys(initial).map((key) => [key, controls.namedItem(key).value])),
+      people: picker.value(), areas: selected.map((i) => areas[i]),
+      originalAreas: initialAreas.map((i) => areas[i]),
+    }
   }
   function save() {
     const controls = document.getElementById('le-editor').elements
@@ -242,10 +276,15 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       return Journal.reflection(period, text || null, fields.reflection)
     }
     if (mode !== 'lesson') {
-      if (!picker.validate()) throw new Error(personWarning)
+      if (!picker.validate()) {
+        if (journal) document.getElementById('le-people').closest('details').open = true
+        throw new Error(personWarning)
+      }
       const value = picker.value()
       if (!raw || value !== (raw.people ?? '')) fields.people = value
       const values = { ...initial, ...fields }
+      if (journal && !values.notes.trim()) throw new Error('Write something in your journal before saving.')
+      if (journal && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.entryTime)) throw new Error('Enter a valid time.')
       if ((!raw || 'title' in fields || 'notes' in fields) && !values.title.trim() && !values.notes.trim())
         throw new Error('Give this event a title or add a note.')
       if ('date' in fields || 'endDate' in fields || (yearly && controls.namedItem('exactDate').checked)) {
@@ -267,16 +306,12 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
       }
       if (!raw) {
-        draftId ??=
-          'life-' +
-          Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(
-            '',
-          )
-        fields.id = draftId
+        fields.id = ensureId()
+        if (journal) Object.assign(fields, { entryType: 'journal', createdAt })
       }
     }
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save }
+  return { html, mount, save, snapshot }
 }

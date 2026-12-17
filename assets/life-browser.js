@@ -28,7 +28,7 @@ window.LifeJournalWeb = (() => {
   new MutationObserver(() => {
     if (draft && !draft.isConnected) {
       draft = null
-      if (gate.hidden && state.textContent === 'Unsaved')
+      if (gate.hidden && ['Unsaved', 'Not synced'].includes(state.textContent))
         status(replica.mode === 'Up to date' ? 'Synced' : 'Sync paused')
     }
   }).observe(el('le-content'), { childList: true })
@@ -38,6 +38,7 @@ window.LifeJournalWeb = (() => {
       text = 'Unsaved'
       warn = true
     }
+    if (text === 'Unsaved' && el('le-draft-status')) text = 'Not synced'
     state.textContent = text
     state.toggleAttribute('data-warn', warn)
   }
@@ -158,7 +159,7 @@ window.LifeJournalWeb = (() => {
       event.target.id !== 'web-signout' ||
       writing ||
       connecting ||
-      !window.confirm('Disconnect this browser? You will need to pair it again to open your journal.')
+      !window.confirm('Disconnect this browser and clear journal drafts in this tab? You will need to pair it again.')
     )
       return
     connecting = true
@@ -167,6 +168,7 @@ window.LifeJournalWeb = (() => {
       await reading
       const { status, value } = await request('signout', {})
       if (status !== 200 || !value.ok) throw new Error('unavailable')
+      try { sessionStorage.removeItem('life-journal-drafts') } catch {}
       lock('This browser is disconnected.')
       location.reload()
     } catch {

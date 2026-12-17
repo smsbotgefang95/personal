@@ -9,11 +9,13 @@ People lists possible duplicates automatically. Open **Merge people** to compare
 Suggestions run locally using visible People tags and their shared contacts. They include spelling and punctuation differences, shortened names, initials, reordered names and matching Chinese or Latin parts of bilingual tags. The rules can miss matches and can pair different people. You can still choose names manually. Hidden and archived memories supply no suggestions or examples.
 
 - Choose a month or use search to find people, topics, years, and text. Imported dates that appear to be year placeholders are grouped under Yearly notes. Edit the event to confirm an exact date.
-- Add a memory with the plus button or New event. Select multiple life areas when needed. Optional end dates, topics, lessons, and next steps stay with the event.
+- Use + or New entry to choose Write in Journal or Add Life Event. Every saved entry requires at least one life area. Journal entries use free-form paragraphs, an optional title and an editable local date and time. Life events retain bullet notes and optional end dates. Existing records count as life events without migration.
+- Filter the current month by All, Life Events, Journal or Favorites (bookmarks). Timed entries appear newest first within a day, followed by date-only events.
+- Journal writing and edits autosave as drafts. Back keeps your draft. Resume from the timeline, use Done to save, or confirm Discard draft. One new draft and separate edits can be kept at a time. Drafts do not sync. Native drafts use a private Drafts.json beside the device cache. Browser drafts use session storage in this tab and survive a reload. Save before closing the tab or disconnecting.
 - In People, search for a name and choose it, or use Add to create a tag for a new person. A tag’s × removes that person from this memory only. You can paste a comma-separated list. Save to apply the changes, or cancel to leave the memory unchanged.
 - To combine different names for one person, open People → Merge people. Select two or more names, choose the spelling to keep or enter a new one, then review the affected memories and confirm online. Only matching People tags change, including in hidden and archived memories. Former names remain searchable. Undo last merge restores the original tags if the affected People lists have stayed unchanged. Each new merge replaces the previous undo.
 - Open a memory to edit or archive it. Journal sync lists user-archived memories for restoration. Hidden legacy topics and archived import duplicates stay outside the timeline.
-- On Mac, use Command-N for a new event, Command-F to search, and Command-R to sync. Use the circular arrows for sync status and conflict review on either device.
+- On Mac, use Command-N for a new entry, Command-F to search, and Command-R to sync. Use the circular arrows for sync status and conflict review on either device.
 
 ## Storage and recovery
 

@@ -131,26 +131,37 @@
       'le-icon le-star',
       `aria-pressed="${x.fav}"`,
     )
+  const journalLabel = (x) => {
+    if (!x.journal) return ''
+    const t = x.raw.entryTime
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return 'Journal'
+    const hour = Number(t.slice(0, 2))
+    return 'Journal · ' + (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
+  }
   function tags(x) {
-    return `<div class="le-meta"><div class="le-cats">${x.tags.map(tag).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   const peerRow = (x) =>
     x.people.length
       ? `<div class="le-peers">${I('people', 16)}${x.people.map((p) => btn('person', esc(p), 'le-person', p, `aria-label="${esc(p)}"`)).join('')}</div>`
       : ''
   const bulletNotes = (text) =>
-    text.split(/\r\n?|\n/).map((line) => {
-      if (!line.trim() || /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)) return line
-      return line.replace(/^(\s*)/, '$1• ')
-    }).join('\n')
+    text
+      .split(/\r\n?|\n/)
+      .map((line) => {
+        if (!line.trim() || /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)) return line
+        return line.replace(/^(\s*)/, '$1• ')
+      })
+      .join('\n')
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
+  const prose = (x, text) => x.journal ? esc(text) : noteHTML(text)
   const entry = (x) =>
-    `<article class="le-story" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', noteHTML(x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', prose(x, x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   function compact(x, show = false, lesson = false) {
     return btn(
       'read',
-      `<span><span class="le-mini">${esc(displayDate(x))}</span><span class="le-name">${esc(x.title)}</span>${show ? `<span class="le-quote">${lesson ? esc(x.lesson || x.next) : noteHTML(x.note)}</span>` : ''}</span>${I('right', 16)}`,
+      `<span><span class="le-mini">${esc(displayDate(x))}${x.journal ? ' · ' + journalLabel(x) : ''}</span><span class="le-name">${esc(x.title)}</span>${show ? `<span class="le-quote">${lesson ? esc(x.lesson || x.next) : prose(x, x.note)}</span>` : ''}</span>${I('right', 16)}`,
       'le-compact',
       x.id,
     )
@@ -386,7 +397,7 @@
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div><h2>${esc(x.title)}</h2>${x.note ? `<p class="le-note">${noteHTML(x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}
+    return `<div class="le-length le-detail"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}
  <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
  ${
    x.topic && more.length
@@ -461,6 +472,12 @@
     lesson: refForm,
     reflect: refForm,
     new: create,
+    compose: () => {
+      cover('New entry')
+      return `<div class="le-length le-form le-compose">
+        ${btn('write', I('pen', 22) + (drafts.new ? 'Continue journal draft' : 'Write in Journal'), 'le-ghost')}
+        ${btn('new', I('calendar', 22) + 'Add Life Event', 'le-ghost')}</div>`
+    },
     search: find,
   }
   let lastPaint = '',
@@ -503,13 +520,14 @@
     const buttons = Object.keys(labels).map((k) =>
       btn(k, I(iconsFor[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
-    buttons.splice(2, 0, iconBtn('new', 'plus', 'New event', '', 28, 'le-add'))
+    buttons.splice(2, 0, iconBtn('compose', 'plus', 'New entry', '', 28, 'le-add'))
     $('nav').innerHTML = buttons.join('')
     const title = {
-      edit: 'Edit event',
+      edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
+      compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
       sync: 'Journal sync',
-      new: 'New event',
+      new: state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
       person: 'People',
@@ -521,10 +539,10 @@
     }
     $('.le-navtitle').textContent = title[v] || ''
     $('.le-leading').innerHTML = child
-      ? btn('back', editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
+      ? btn('back', isJournalEditor() ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
     $('.le-tools').innerHTML = editor
-      ? btn('save', v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
+      ? btn('save', isJournalEditor() ? 'Done' : v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
       : v === 'search' || v === 'sync' || v === 'merge'
         ? ''
         : child
@@ -617,9 +635,11 @@
       .split('\n')[0]
       .replace(/^[\s•*-]+/, '')
     const short = Array.from(line).slice(0, 56).join('')
-    const title = (!generated && raw.title) || short + (line !== short ? '…' : '') || topic || area
+    const title = (raw.entryType === 'journal' && !raw.title && line !== short && 'Journal entry') ||
+      (!generated && raw.title) || short + (line !== short ? '…' : '') || topic || area
     return {
       raw,
+      journal: raw.entryType === 'journal',
       id,
       date,
       period,
@@ -641,7 +661,9 @@
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
       .map(story)
-      .sort((a, b) => b.period.localeCompare(a.period) || b.date.localeCompare(a.date))
+      .sort((a, b) => b.period.localeCompare(a.period) || b.date.localeCompare(a.date) ||
+        (b.raw.entryTime || '').localeCompare(a.raw.entryTime || '') ||
+        (b.journal && a.journal ? (b.raw.createdAt || '').localeCompare(a.raw.createdAt || '') : 0))
     personMap.clear()
     for (const x of stories)
       for (const name of x.people) {
@@ -692,22 +714,110 @@
       : link('read', 'Revisit memory', x.id)
     return `<section class="le-flash"><div class="le-split"><div class="le-row le-rhead">${I('clock', 17)}Looking back</div><div class="le-when">${controls}</div></div>${art}<div class="le-caption"><div class="le-kicker">${esc(displayDate(x))}</div>${title}${more}</div></section>`
   }
+  let filter = 'all'
+  const filters = { all: 'All', event: 'Life Events', journal: 'Journal', favorites: 'Favorites' }
   function timeline() {
     const p = state.period,
-      list = byPeriod(p)
+      list = byPeriod(p).filter((x) => filter === 'all' ||
+        (filter === 'favorites' ? x.fav : x.journal === (filter === 'journal')))
+    const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
+      .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
+    const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key === 'new') return link('write', 'Continue journal draft')
+      if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
+      return ''
+    }).join('')
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
-    if (!show.length) show.push(`<div class="le-empty">${link('new', 'Add a memory')}</div>`)
-    const stream = (arr) => `<section aria-label="Memories" class="le-stream">${arr.join('')}</section>`
+    if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + resume : ''}${arr.join('')}</section>`
     if (!browser && /iPhone/.test(window.navigator?.userAgent || "")) return stream(show) + reflect(p)
-    const flash = flashcard(list)
-    if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1)) + reflect(p)
+    const flash = filter === 'all' ? flashcard(list) : ''
+    if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
     return `<div class="le-grid">${stream(show)}<aside class="le-rail">${flash}${reflect(p)}</aside></div>`
+  }
+  // Only the completed entry enters the replica. Each edit retains the original
+  // values so resuming after sync uses the usual field-by-field conflict checks.
+  let drafts = {}, draftKey, draftsReadable = true, pendingDraft = Promise.resolve(true)
+  const draftLocation = browser ? 'in this tab' : 'on this device'
+  const isJournalEditor = () => state.view === 'new' ? state.ref === 'journal'
+    : state.view === 'edit' && get(state.ref)?.journal
+  function loadDrafts() {
+    try {
+      const value = browser ? sessionStorage.getItem('life-journal-drafts') ?? '{}' : replica.drafts
+      const parsed = JSON.parse(value === undefined ? '{}' : value)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error()
+      for (const d of Object.values(parsed)) {
+        if (!d?.fields || typeof d.id !== 'string' || !Array.isArray(d.areas) ||
+            !Array.isArray(d.originalAreas)) throw new Error()
+      }
+      drafts = parsed
+    } catch {
+      draftsReadable = false
+    }
+  }
+  function persistDrafts() {
+    const value = JSON.stringify(drafts)
+    const store = async () => {
+      try {
+        if (!draftsReadable) return false
+        if (browser) {
+          if (value === '{}') sessionStorage.removeItem('life-journal-drafts')
+          else sessionStorage.setItem('life-journal-drafts', value)
+          return true
+        }
+        return !!(await native({ op: 'drafts', value }))?.ok
+      } catch {
+        return false
+      }
+    }
+    // Web storage is synchronous even during page exit. Serialize native writes.
+    pendingDraft = browser ? store() : pendingDraft.then(store)
+    return pendingDraft
+  }
+  function autosave() {
+    if (!draftKey || saving) return
+    drafts[draftKey] = editor.snapshot()
+    const status = $('#le-draft-status')
+    status.textContent = 'Saving draft…'
+    const write = persistDrafts()
+    write.then((ok) => {
+      if (pendingDraft === write)
+        status.textContent = ok ? 'Draft saved ' + draftLocation : 'Draft unavailable. Save before leaving.'
+    })
+  }
+  async function clearDraft() {
+    if (!draftKey || !drafts[draftKey]) return true
+    const previous = drafts[draftKey]
+    delete drafts[draftKey]
+    if (!draftsReadable || await persistDrafts()) return true
+    drafts[draftKey] = previous
+    return false
+  }
+  async function leaveDraft(discard) {
+    saving = true
+    const form = $('#le-editor')
+    form.inert = true
+    try {
+      const ok = discard ? await clearDraft() : await pendingDraft
+      if (!ok) notify(discard ? 'Couldn’t clear the draft.' : 'Draft unavailable. Save or discard before leaving.')
+      return ok
+    } finally {
+      saving = false
+      form.inert = false
+    }
   }
   function create() {
     const mode = state.view
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
-    selected = item ? [...item.tags] : state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
+    const journal = isJournalEditor()
+    if (journal) draftKey = item ? 'edit:' + item.id : 'new'
+    const draft = draftKey && drafts[draftKey]
+    if (draft) {
+      for (const name of [...draft.originalAreas, ...draft.areas])
+        if (!areas.includes(name)) areas.push(name)
+    }
+    selected = item ? [...item.tags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
     const period = mode === 'reflect' ? state.ref : state.period
     editor = window.JournalEditor({
       esc,
@@ -720,6 +830,7 @@
       period,
       text: reflections[period],
       today: today(),
+      journal, draft, draftLocation,
       mode,
     })
     return editor.html
@@ -817,6 +928,7 @@
       return render()
     }
     editor = null
+    draftKey = null
     phoneChrome(v)
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav')
@@ -827,10 +939,15 @@
         .map(([id, name]) => btn(id, name, '', '', state.tab === id ? 'aria-current="page"' : ''))
         .join('')
       if (!app.hasAttribute('data-child'))
-        $('.le-tools').insertAdjacentHTML('beforeend', btn('new', I('plus', 18) + 'New event', 'le-go'))
+        $('.le-tools').insertAdjacentHTML('beforeend', btn('compose', I('plus', 18) + 'New entry', 'le-go'))
     }
     main.innerHTML = renderers[v]()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    if (draftKey) {
+      $('#le-editor').addEventListener('input', autosave)
+      if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
+      $('#le-editor [name="notes"]').focus({ preventScroll: true })
+    }
     if (v === 'merge')
       window.JournalMergeView({
         root: $('#le-merge'),
@@ -869,6 +986,7 @@
       return
     }
     if (!op) {
+      if (draftKey && !await leaveDraft(true)) return
       undo()
       render(state.offset)
       return
@@ -878,23 +996,29 @@
       return
     }
     saving = true
+    let cleared
+    const form = $('#le-editor')
+    form.inert = true
     try {
       await replica.enqueue(op)
+      cleared = await clearDraft()
     } catch {
       if (browser) browser.showFailure()
       else notify('Couldn’t save on this device. Your draft is still open.')
       return
     } finally {
       saving = false
+      form.inert = false
     }
     rebuild()
     if (op.type === 'create' && get(op.id)) {
       home('timeline')
+      if (filter === 'favorites' || (filter !== 'all' && get(op.id).journal !== (filter === 'journal'))) filter = 'all'
       jump('period', get(op.id).period)
       change('read', op.id)
     } else undo()
     render(state.offset)
-    notify(browser ? 'Journal updated' : 'Saved on this device')
+    notify(!cleared ? 'Saved, but couldn’t clear the local draft.' : browser ? 'Journal updated' : 'Saved on this device')
     if (!browser) replica.sync()
   }
   async function act(action, value = '') {
@@ -911,11 +1035,26 @@
     }
     if (!replica.cache.revision) return
     let offset = 0
-    if (editor && !['back', 'save', 'choose'].includes(action)) return
+    if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
     if (Object.hasOwn(navs, action)) home(action)
     else
       switch (action) {
+        case 'filter':
+          filter = value
+          break
+        case 'compose':
+          change('compose')
+          break
+        case 'write':
+          if (state.view === 'compose') undo()
+          change('new', 'journal')
+          break
+        case 'discard':
+          if (!await leaveDraft(true)) return
+          undo()
+          break
         case 'back':
+          if (draftKey && drafts[draftKey] && !await leaveDraft(false)) return
           undo()
           offset = state.offset || 0
           break
@@ -926,6 +1065,9 @@
             pos = selected.indexOf(i)
           if (pos >= 0) selected.splice(pos, 1)
           else selected.push(i)
+          const warning = $('.le-error')
+          if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
+          autosave()
           $('#le-choices').innerHTML = areas.map((_, n) => choice(n)).join('')
           return
         }
@@ -987,6 +1129,7 @@
           replica.sync()
           return
         case 'new':
+          if (state.view === 'compose') undo()
           change('new', state.view === 'area' ? state.ref : value)
           break
         case 'area': {
@@ -1060,7 +1203,8 @@
   })
   window.addEventListener('journal-command', (e) => {
     if (e.detail === 'active' || e.detail === 'sync') replica.sync()
-    else if (e.detail === 'search' || e.detail === 'new') run(e.detail)
+    else if (e.detail === 'new') run('compose')
+    else if (e.detail === 'search') run('search')
   })
   narrow.addEventListener('change', () => {
     if (!editor && replica.ready) render(scroller.scrollTop)
@@ -1076,7 +1220,9 @@
   )
   async function start() {
     try {
+      if (browser) loadDrafts()
       await replica.load()
+      if (!browser) loadDrafts()
     } catch {
       updated()
       return

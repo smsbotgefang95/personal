@@ -15,7 +15,7 @@ struct LifeEventsApp: App {
         .defaultSize(width: 1120, height: 840)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Event") { host.command("new") }.keyboardShortcut("n")
+                Button("New Entry") { host.command("new") }.keyboardShortcut("n")
                 Button("Sync Now") { host.command("sync") }.keyboardShortcut("r")
             }
             CommandGroup(after: .pasteboard) {

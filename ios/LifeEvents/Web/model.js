@@ -60,6 +60,7 @@ const Journal = (() => {
   const knownFields = [
     'date',
     'endDate',
+    'entryTime',
     'area',
     'areas',
     'sourceColumn',
@@ -215,7 +216,8 @@ const Journal = (() => {
       return project(this.cache)
     }
     async load() {
-      const { cache, paired } = await this.call({ op: 'read' })
+      const { cache, paired, drafts } = await this.call({ op: 'read' })
+      this.drafts = drafts
       if (!this.ready && cache) {
         validate(cache)
         check(Array.isArray(cache.pending))
