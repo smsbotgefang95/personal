@@ -1098,6 +1098,7 @@ for (const phone of [false, true]) test('web journal saves multiple saved tags w
   const data = fixture()
   data.events[0].entryTags = 'Humor, Travel, 家庭, A, B, C, D, E'
   const { get, field, click, server } = await screen(t, { phone, data })
+  assert.equal(get('.le-cats .le-tag.le-entry-tag[data-value="Humor"]').textContent, '#Humor')
   await click('compose')
   await click('write')
   field('title', 'Travel notes')
