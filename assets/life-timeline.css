@@ -1930,6 +1930,7 @@ body {
   color: var(--sub);
 }
 #le-journal[data-view='timeline'] .le-stream .le-story h3 {
+  font-weight: 700;
   font-size: 16px;
   letter-spacing: -0.024em;
 }
