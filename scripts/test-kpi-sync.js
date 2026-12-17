@@ -108,6 +108,8 @@ function setup(connected = true) {
     }
     const water = pathname.startsWith('/api/water-entries');
     const entries = water ? server.drinks : server.visits;
+    if (pathname === '/api/water-entries/browser-sync') return server.browserSync(body);
+    if (water && method === 'GET' && server.retiredBrowserIds) return response({ entries, retiredBrowserIds: server.retiredBrowserIds });
     if (method === 'GET') return response({ entries });
     const index = entries.findIndex(e => e.id === (body?.id || pathname.split('/').pop()));
     if (ifMatch && (index < 0 || ifMatch !== '"' + entries[index].revision + '"')) {
@@ -381,6 +383,209 @@ async function drinks() {
   await ctx.syncWaterLogFromServer();
   assert.equal(ctx.readWaterLog().length, 1);
   assert.equal(ctx.readWaterLog()[0].id, 'browser');
+}
+
+function browserDrink(date, time, amountMl) {
+  const created = new Date(date + 'T' + time + ':00');
+  return { id: 'water-' + created.getTime() + '-b1a2f3', date, time, amountMl, createdAt: created.toISOString() };
+}
+
+function browserWaterSetup(connected = true) {
+  const test = setup(connected);
+  const { ctx, calls, server } = test;
+  const token = date => date.replaceAll('-', '').padStart(64, 'f');
+  server.review = new Set();
+  server.retiredBrowserIds = [];
+  server.browserSync = ({ entries, mode }) => {
+    const days = [...new Set(entries.map(e => e.date))].map(date => {
+      const records = entries.filter(e => e.date === date);
+      const day = { date, count: records.length };
+      if (server.review.has(date)) return { ...day, status: 'review', reason: 'amount_mismatch' };
+      if (records.every(e => server.retiredBrowserIds.includes(e.id) || server.drinks.some(d => e.id === d.id))) {
+        return { ...day, status: 'known' };
+      }
+      if (mode === 'preview') return { ...day, status: 'ready', token: token(date) };
+      for (const record of records) {
+        server.drinks.push({ ...record, source: 'site', revision: 'a'.repeat(64) });
+      }
+      return { ...day, status: 'imported' };
+    });
+    if (mode === 'import' && server.loseImportReply) throw new Error('Import response lost');
+    return response({ ok: true, days });
+  };
+  const click = async () => { await ctx.syncBrowserWater(); await flush(); };
+  const requests = () => {
+    const writes = calls.filter(c => c.method !== 'GET' || c.action === 'update');
+    for (const write of writes) {
+      assert.equal(write.method, 'POST');
+      assert.equal(write.pathname, '/api/water-entries/browser-sync', 'never post a legacy drink as new or change the saved day');
+    }
+    return writes.map(({ body }) => ({ ...body, entries: body.entries.slice().sort((a, b) => a.id.localeCompare(b.id)) }));
+  };
+  return { ...test, token, click, requests };
+}
+
+async function browserWaterImport() {
+  const offline = browserWaterSetup(false);
+  const local = browserDrink(offline.date, '10:20', 150);
+  offline.ctx.writeWaterLog([local]);
+  offline.ctx.renderWaterHistory();
+  assert.equal(offline.el('syncBrowserWaterBtn').hidden, true);
+  assert.match(offline.el('browserWaterStatus').textContent, /Connect Daily/);
+  await offline.click();
+  assert.equal(offline.calls.length, 0, 'private credentials required before preview');
+  assert.equal(offline.ctx.readWaterLog()[0].id, local.id);
+
+  const { ctx, el, date, fields, server, calls, token, click, requests } = browserWaterSetup();
+  const first = browserDrink(date, '09:00', 250);
+  const last = browserDrink(date, '14:45', 150);
+  const review = browserDrink(ctx.yesterdayDateStr(), '09:35', 300);
+  const retired = browserDrink(ctx.dateMinusDays(date, 2), '08:00', 125);
+  const phone = { id: 'phone', date, time: '12:00', amountMl: 200, source: 'iphone', revision: 'c'.repeat(64) };
+  server.drinks.push(phone);
+  server.review.add(review.date);
+  server.retiredBrowserIds.push(retired.id);
+  ctx.writeWaterLog([{ ...first, privateNote: 'stay local' }, last, review, retired]);
+  await ctx.connectUrineSync();
+  await ctx.refreshSyncedHydrationLogs();
+  await ctx.onDateChange();
+  el('sleepScore').value = '93';
+  ctx.renderWaterHistory(date);
+  assert.deepEqual(requests(), [], 'connecting, rendering and polling do not upload browser history');
+  assert.equal(ctx.readWaterLog().some(e => e.id === retired.id), false, 'a deleted import must not reappear from an old cache');
+  assert.equal(el('browserWaterPanel').hidden, false);
+  const find = drink => ctx.readWaterLog().find(e => e.id === drink.id);
+  const checkDateEdit = (drink, locked) => {
+    ctx.openHydrationEdit({ target: { closest: () => ({ dataset: { kind: 'water', entryId: drink.id } }) } });
+    assert.equal(el('hydrationEditDate').disabled, locked);
+    el('hydrationEditDialog').close();
+  };
+  const beforePreview = calls.length;
+  await click();
+  const preview = { mode: 'preview', entries: [review, first, last] };
+  assert.deepEqual(requests(), [preview], 'first click previews only browser records and strips unrelated fields');
+  assert.ok(calls.slice(beforePreview, calls.findIndex(c => c.body?.mode === 'preview'))
+    .some(c => c.method === 'GET' && c.pathname === '/api/water-entries'), 'exclude remote and retired records before preview');
+  assert.deepEqual(server.drinks, [phone]);
+  assert.ok(!find(first).synced);
+  checkDateEdit(first, true);
+  assert.match(el('browserWaterStatus').textContent, /review/i);
+  assert.ok(el('browserWaterReview').innerHTML.includes('data-review-day="' + review.date + '"'));
+
+  const beforeImport = calls.length;
+  await Promise.all([click(), click()]);
+  assert.deepEqual(requests(), [preview, { mode: 'import', entries: [first, last], expected: { [date]: token(date) } }],
+    'double clicking applies one import using only the reviewed ready day');
+  const importCall = calls.findLastIndex(c => c.body?.mode === 'import');
+  assert.ok(importCall >= beforeImport && calls.slice(importCall + 1).some(c => c.method === 'GET' && c.pathname === '/api/water-entries'),
+    'read back the authoritative records after import');
+  assert.equal(server.drinks.length, 3);
+  assert.equal(ctx.readWaterLog().length, 4);
+  assert.deepEqual({ ...find(phone) }, { ...phone, synced: true });
+  for (const entry of [first, last]) {
+    assert.equal(find(entry).synced, true);
+    assert.equal(find(entry).revision, server.drinks.find(e => e.id === entry.id).revision);
+    checkDateEdit(entry, false);
+  }
+  assert.ok(!find(review).synced);
+  checkDateEdit(review, true);
+  assert.equal(ctx.waterTotalForDate(date), 600);
+  assert.equal(ctx.waterSavedTotalForDate(date), 600);
+  assert.equal(fields.water, '600');
+  assert.equal(el('waterLogTotal').textContent, 'Today saved: 600 mL');
+  assert.deepEqual({ ...ctx.entryEdits() }, { sleepScore: '93' });
+
+  await ctx.refreshSyncedHydrationLogs();
+  await click();
+  assert.deepEqual(requests().slice(2), [{ mode: 'preview', entries: [review] }], 'only the unresolved date is eligible on retry');
+  assert.equal(ctx.readWaterLog().length, 4);
+}
+
+async function browserWaterBatches() {
+  const { ctx, el, date, server, click, requests, token } = browserWaterSetup();
+  const days = Array.from({ length: 8 }, (_, i) => ctx.dateMinusDays(date, i + 1));
+  const drinks = days.flatMap(day => Array.from({ length: 20 }, (_, hour) =>
+    browserDrink(day, String(hour).padStart(2, '0') + ':05', 100)));
+  const invalid = { ...browserDrink(date, '08:00', 250), createdAt: 'unknown' };
+  ctx.writeWaterLog([...drinks, invalid, browserDrink(date, '09:00', 350)]);
+  await click();
+  assert.ok(requests().length > 1);
+  assert.equal(server.drinks.length, 0);
+  assert.ok(el('browserWaterReview').innerHTML.includes(date));
+  await click();
+  for (const mode of ['preview', 'import']) {
+    const sentDays = [];
+    for (const body of requests().filter(r => r.mode === mode)) {
+      assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 16384);
+      const dates = [...new Set(body.entries.map(e => e.date))];
+      sentDays.push(...dates);
+      if (mode === 'import') assert.deepEqual(body.expected, Object.fromEntries(dates.map(day => [day, token(day)])));
+    }
+    assert.deepEqual(sentDays.sort(), days.slice().sort(), 'keep each calendar day in exactly one batch');
+  }
+  assert.equal(server.drinks.length, drinks.length);
+  assert.deepEqual(Array.from(ctx.readWaterLog().filter(e => !e.synced), e => e.date), [date, date],
+    'one invalid record keeps the entire day local');
+}
+
+async function browserWaterRecovery() {
+  for (const outcome of ['lost', 'known', 'review', 'offlineAfterImport']) {
+    const { ctx, el, date, server, calls, click, requests } = browserWaterSetup();
+    const entry = browserDrink(date, '14:45', 600);
+    ctx.writeWaterLog([entry]);
+    await ctx.loadData();
+    await click();
+    assert.deepEqual(requests(), [{ mode: 'preview', entries: [entry] }]);
+    if (outcome === 'lost') server.loseImportReply = true;
+    if (outcome === 'known') server.drinks.push({ ...entry, source: 'site', revision: 'b'.repeat(64) });
+    if (outcome === 'review') server.review.add(date);
+    const fetch = ctx.fetch;
+    if (outcome === 'offlineAfterImport') {
+      ctx.fetch = (url, options) => server.drinks.length && url.endsWith('/water-entries')
+        ? response({ ok: false }, 503) : fetch(url, options);
+    }
+    await click();
+    if (outcome === 'review') {
+      assert.equal(requests().at(-1).mode, 'import');
+      assert.equal(server.drinks.length, 0);
+      assert.ok(!ctx.readWaterLog()[0].synced, 'a changed day refused at import stays local');
+      assert.match(el('browserWaterStatus').textContent, /review/i);
+      continue;
+    }
+    if (outcome === 'lost') {
+      const index = calls.findLastIndex(c => c.body?.mode === 'import');
+      assert.ok(index >= 0 && calls.slice(index + 1).some(c => c.method === 'GET' && c.pathname === '/api/water-entries'),
+        'a lost reply triggers a history read, never a second import');
+    }
+    if (outcome === 'offlineAfterImport') {
+      assert.equal(server.drinks.length, 1);
+      assert.ok(!ctx.readWaterLog()[0].synced, 'never assume success without history readback');
+      ctx.fetch = fetch;
+      await ctx.refreshSyncedHydrationLogs();
+    }
+    assert.equal(ctx.readWaterLog()[0].revision, server.drinks[0].revision);
+    assert.equal(ctx.readWaterLog()[0].synced, true);
+    await ctx.refreshSyncedHydrationLogs();
+    await click();
+    assert.equal(ctx.readWaterLog().length, 1);
+    assert.equal(server.drinks.length, 1);
+    assert.equal(ctx.waterTotalForDate(date), 600);
+    assert.ok(requests().length <= 2, 'confirmed entries cannot be submitted again');
+  }
+}
+
+async function browserWaterOpenInTwoTabs() {
+  for (const deleted of [false, true]) {
+    const { ctx, date, server, requests } = browserWaterSetup();
+    const local = browserDrink(date, '14:45', 600);
+    ctx.writeWaterLog([local]);
+    if (deleted) server.retiredBrowserIds.push(local.id);
+    else server.drinks.push({ ...local, source: 'site', revision: 'c'.repeat(64) });
+    await assert.rejects(ctx.changeWaterEntry(local, null), /history changed/);
+    assert.deepEqual(requests(), [], 'an outdated tab cannot subtract a shared drink from the day');
+    if (deleted) assert.equal(ctx.readWaterLog().length, 0);
+    else assert.equal(ctx.readWaterLog()[0].synced, true);
+  }
 }
 
 async function lastWaterDeletion() {
@@ -1029,6 +1234,11 @@ async function disconnected() {
   await overlappingReads();
   await periodAndWaterGuard();
   await drinks();
+  for (const id of ['browserWaterPanel', 'browserWaterStatus', 'syncBrowserWaterBtn']) assert.ok(html.includes('id="' + id + '"'));
+  await browserWaterImport();
+  await browserWaterBatches();
+  await browserWaterRecovery();
+  await browserWaterOpenInTwoTabs();
   await lastWaterDeletion();
   await browserOnlyWaterClear();
   await waterDeletionRefresh();

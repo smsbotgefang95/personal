@@ -1666,7 +1666,7 @@ def clean_water_entry(value, now=None):
     }
 
 
-def load_water_log_payload():
+def load_water_log_payload(*, strict=False):
     try:
         with WATER_LOG_DATA_PATH.open("r", encoding="utf-8") as handle:
             payload = json.load(handle)
@@ -1685,6 +1685,8 @@ def load_water_log_payload():
             seen.add(entry["id"])
             entries.append(entry)
     entries.sort(key=lambda item: (item["date"], item["time"], item["createdAt"]))
+    if strict and entries != incoming:
+        raise RuntimeError("Check existing water entries before importing")
     return {**payload, "entries": entries, "updatedAt": payload.get("updatedAt")}
 
 
@@ -2049,6 +2051,10 @@ def add_water_entry(incoming, now=None):
         return 400, {"ok": False, "error": "invalid_entry", "message": "Enter a water amount between 1 and 5000 milliliters."}
     with WATER_LOG_LOCK:
         payload = water_history()
+        # Imported IDs never came through the add route. Even a pending
+        # deletion that settles during a retry cannot make them new again.
+        if entry["id"] in payload.get("browserIds", []):
+            return 409, {"ok": False, "error": "browser_entry_already_processed"}
         day_total, entry = change_water(payload, entry)
     return 200, {"ok": True, "entry": entry, "totalMl": day_total, "message": f"Logged {entry['amountMl']} milliliters of water. Today's total is {day_total} milliliters."}
 
@@ -2061,6 +2067,136 @@ def hydration_revision(entry):
 def hydration_item(entry):
     # Revisions describe a response. Never add them to the entries on disk.
     return {**entry, "revision": hydration_revision(entry)}
+
+
+def retired_browser_ids(payload):
+    # A tab with an old local copy must not recreate a drink after a phone
+    # deletion. Only the original IDs survive, never the deleted details.
+    return sorted(set(payload.get("browserIds", [])) - {e["id"] for e in payload["entries"]})
+
+
+def browser_water_candidates(body):
+    if not isinstance(body, dict) or body.get("mode") not in ("preview", "import"):
+        raise ValueError
+    applying = body["mode"] == "import"
+    if set(body) != ({"mode", "entries", "expected"} if applying else {"mode", "entries"}):
+        raise ValueError
+    if not isinstance(body["entries"], list) or not body["entries"]:
+        raise ValueError
+    grouped, seen = {}, set()
+    for e in body["entries"]:
+        if not isinstance(e, dict) or set(e) != {"id", "date", "time", "amountMl", "createdAt"}:
+            raise ValueError
+        if (not all(isinstance(e[k], str) for k in ("id", "date", "time", "createdAt"))
+                or not re.fullmatch(r"water-[0-9]{13}-[0-9a-f]{1,32}", e["id"]) or e["id"] in seen
+                or type(e["amountMl"]) is not int or not 1 <= e["amountMl"] <= 5000
+                or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z", e["createdAt"])):
+            raise ValueError
+        datetime.fromisoformat(e["createdAt"].replace("Z", "+00:00"))
+        # The browser creation timestamp is independent of the day picked in
+        # Water History. Never infer the calendar day or local clock from UTC.
+        entry = {**e, "source": "site"}
+        if clean_water_entry(entry) != entry:
+            raise ValueError
+        seen.add(e["id"])
+        grouped.setdefault(e["date"], []).append(entry)
+    expected = body.get("expected")
+    if applying and (not isinstance(expected, dict) or set(expected) != set(grouped) or
+                     any(not isinstance(t, str) or not re.fullmatch("[0-9a-f]{64}", t) for t in expected.values())):
+        raise ValueError
+    return grouped, expected
+
+
+def browser_water_rows(days):
+    # One bounded, read-only worksheet snapshot per batch. Never send
+    # browser records, keys or ID lists to the spreadsheet service.
+    limit = 4 * 1024 * 1024
+    try:
+        with urllib.request.urlopen(KPI_API_URL + "?action=getData", timeout=20) as response:
+            data = response.read(limit + 1)
+        if len(data) > limit:
+            raise RuntimeError("KPI history too large")
+        rows = json.loads(data.decode("utf-8"), parse_float=Decimal)
+    except (OSError, ValueError, RecursionError, http.client.HTTPException):
+        raise RuntimeError("Could not read KPI history") from None
+    if not isinstance(rows, list) or not all(isinstance(r, dict) and isinstance(r.get("date"), str) for r in rows):
+        raise RuntimeError("Invalid KPI history")
+    result = {}
+    for row in rows:
+        day = row["date"]
+        if day in days:
+            result[day] = row if day not in result else None
+    return result
+
+
+def check_browser_water_day(row, saved, candidates):
+    if not row:
+        return "missing_day"
+    try:
+        total = water_milliliters(str(row.get("water") or ""))
+        stop = kpi_clock(str(row.get("stopWaterTime") or ""))
+    except (ValueError, OverflowError):
+        return "invalid_balance"
+    drinks = saved + candidates
+    if total != sum(e["amountMl"] for e in drinks):
+        return "amount_mismatch"
+    if stop != max(e["time"] for e in drinks):
+        return "time_mismatch"
+    return ""
+
+
+def sync_browser_water(grouped, expected):
+    # Unlike logging a new drink this operation never modifies a sheet row.
+    # The saved calendar total must already include all candidate drinks.
+    # Do not recover pending writes as a side effect here.
+    with WATER_LOG_LOCK:
+        payload = load_water_log_payload(strict=True)
+        known = set(payload.get("browserIds", []))
+        saved = {}
+        for e in payload["entries"]:
+            saved.setdefault(e["date"], []).append(e)
+            known.add(e["id"])
+        pending = payload.get("pending", {})
+        pending_ids = {p.get("id") for p in pending.values()}
+        moving = payload.get("pendingMove", {}).get("rows", {})
+        rows = browser_water_rows(grouped)
+        results, added = [], []
+        for day, entries in sorted(grouped.items()):
+            result = {"date": day, "count": len(entries), "status": "review"}
+            results.append(result)
+            ids = {e["id"] for e in entries}
+            if day in pending or day in moving or ids & pending_ids:
+                result["reason"] = "pending"
+                continue
+            if ids <= known:
+                result["status"] = "known"
+                continue
+            if ids & known:
+                result["reason"] = "changed"
+                continue
+            current = saved.get(day, [])
+            reason = check_browser_water_day(rows.get(day), current, entries)
+            if reason:
+                result["reason"] = reason
+                continue
+            # The matching amount and stop are fixed by this exact event
+            # set. Recheck both and the set itself at commit time.
+            token = hydration_revision([current, sorted(entries, key=lambda e: e["id"])])
+            if expected is None:
+                result.update(status="ready", token=token)
+            elif expected[day] != token:
+                result["reason"] = "changed"
+            else:
+                added.extend(entries)
+                payload.get("legacyStops", {}).pop(day, None)
+                result["status"] = "imported"
+        if added:
+            payload["entries"].extend(added)
+            payload["entries"].sort(key=lambda e: (e["date"], e["time"], e["createdAt"]))
+            payload["browserIds"] = sorted(set(payload.get("browserIds", [])) | {e["id"] for e in added})
+            payload["updatedAt"] = utc_iso_now()
+            write_water_log(payload)
+        return {"ok": True, "days": results}
 
 
 def hydration_edit(kind, original, incoming, *, legacy, conditional):
@@ -2768,6 +2904,36 @@ class Handler(BaseHTTPRequestHandler):
             return error(502, "kpi_update_failed") if kind == "water" else error(503, "history_unavailable")
         self.send_json(status, result, cors=False)
 
+    def browser_water_request(self):
+        def error(status, reason):
+            return self.send_json(status, {"ok": False, "error": reason}, cors=False)
+
+        role = self.daily_authorized("water", WATER_LOG_ADMIN_KEY)
+        if not role:
+            return
+        if role != "admin":
+            return error(403, "site_key_required")
+        if len(self.headers.get_all("Content-Type", [])) != 1 or self.headers.get_content_type() != "application/json":
+            return error(415, "json_required")
+        try:
+            length, = self.headers.get_all("Content-Length", [])
+            if "Transfer-Encoding" in self.headers or not length.isdecimal():
+                raise ValueError
+            size = int(length)
+            if size > 16 * 1024:
+                return error(413, "payload_too_large")
+            raw = self.rfile.read(size)
+            if len(raw) != size:
+                raise ValueError
+            grouped, expected = browser_water_candidates(parse_unique_json(raw))
+        except (ValueError, OverflowError, RecursionError):
+            return error(400, "invalid_browser_water")
+        try:
+            result = sync_browser_water(grouped, expected)
+        except (OSError, ValueError, RuntimeError):
+            return error(502, "history_unavailable")
+        self.send_json(200, result, cors=False)
+
     def kpi_day_request(self):
         def error(status, reason):
             return self.send_json(status, {"ok": False, "error": reason}, cors=False)
@@ -3133,7 +3299,8 @@ class Handler(BaseHTTPRequestHandler):
                     payload = water_history()
             except (OSError, ValueError, RuntimeError):
                 return self.send_json(503, {"ok": False, "error": "history_unavailable"})
-            self.send_json(200, {"entries": [hydration_item(e) for e in payload["entries"]], "updatedAt": payload["updatedAt"]})
+            self.send_json(200, {"entries": [hydration_item(e) for e in payload["entries"]], "updatedAt": payload["updatedAt"],
+                                 "retiredBrowserIds": retired_browser_ids(payload)})
             return
         if path == "/api/urine-entries":
             if not self.daily_authorized("urine", URINE_LOG_ADMIN_KEY):
@@ -3227,6 +3394,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "result": write_result})
 
     def do_POST(self):
+        if self.path == "/api/water-entries/browser-sync":
+            return self.browser_water_request()
         if self.path.split("?", 1)[0] == LIFE_JOURNAL_PATH:
             return self.life_journal_request()
         if self.path.split("?", 1)[0] == LOGIC_OPEN_PATH:

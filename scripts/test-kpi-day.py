@@ -27,11 +27,14 @@ KEY = "test-grant"
 DAILY = "/api/kpi-day"
 SLEEP = DAILY + "?sleepTracked=1"
 WATER = "/api/water-entries"
+BROWSER_SYNC = WATER + "/browser-sync"
 URINE = "/api/urine-entries"
 HEADER = "X-Water-Log-Admin-Key"
 FIELDS = set("workout workoutNotes stretch footbath massage badMood moodReason wakeOnTime "
              "sleepOnTime sleepTracked sleepScore minutesAwake lateSleepReason water stopWaterTime nightUrination".split())
 DRINK = {"date": DAY, "time": "10:32", "amountMl": 150, "id": "test-id", "source": "My Health"}
+BROWSER_DRINK = {"id": "water-1797465600000-e617ac48da7af", "date": DAY, "time": "14:05",
+                 "amountMl": 450, "createdAt": "2026-12-17T00:00:00.000Z"}
 VISIT = {"date": DAY, "time": "05:15", "volumeMl": 180, "id": "urine-visit", "source": "site",
          "color": "Pale yellow", "urgency": "Mild"}
 PAIRED = base64.urlsafe_b64encode(hmac.digest(KEY.encode(), b"personal/my-health/daily/v1", "sha256")).decode().rstrip("=")
@@ -85,10 +88,15 @@ class DayTest(unittest.TestCase):
         self.assertNotIn(KEY, url)
         self.assertNotIn(PAIRED, url)
         query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True))
+        action = query.pop("action")
+        if action == "getData":
+            self.assertEqual(query, {})
+            self.reads += 1
+            rows = [row for row in self.rows.values() if row is not None]
+            return io.BytesIO(json.dumps(rows).encode())
         day = query["date"]
         self.assertIn(day, self.rows)
         row = self.rows[day]
-        action = query.pop("action")
         if action == "getForDate":
             self.reads += 1
             result = {"found": row is not None, **(row or {})}
@@ -146,7 +154,7 @@ class DayTest(unittest.TestCase):
         response.begin()
         self.assertIn(response.status, status if isinstance(status, tuple) else (status,))
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
-        if path.startswith(DAILY):
+        if path.startswith(DAILY) or path == BROWSER_SYNC:
             self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
         raw = response.read()
         self.assertNotIn(b"test.invalid", raw)
@@ -372,6 +380,7 @@ class DayTest(unittest.TestCase):
                     if day == DAY:
                         self.assert_balance(DAY, "", "")
                     history = self.request(path=WATER)
+                    self.assertEqual(history.pop("retiredBrowserIds", []), [])
                     self.assertEqual(set(history), {"entries", "updatedAt"})
                     moved, = history["entries"]
                     self.assertEqual((moved["id"], moved["date"], moved["amountMl"], moved["time"]),
@@ -663,6 +672,205 @@ class DayTest(unittest.TestCase):
         response = self.request({"date": DAY, "base": fields, "changes": {"water": "", "stopWaterTime": ""}})
         self.assertEqual(response["fields"], {**fields, "water": "", "stopWaterTime": ""})
 
+    def browser_sync(self, entries, expected=None):
+        body = {"mode": "preview", "entries": entries}
+        if expected is not None:
+            body.update(mode="import", expected=expected)
+        writes = self.writes
+        reply = self.request(body, path=BROWSER_SYNC)
+        self.assertTrue(reply["ok"])
+        self.assertEqual(self.writes, writes, "Reconciliation must never write to the sheet")
+        days = {day["date"]: day for day in reply["days"]}
+        self.assertEqual(len(days), len(reply["days"]))
+        self.assertEqual(set(days), {item["date"] for item in entries})
+        for day in days.values():
+            if day["status"] == "ready":
+                self.assertRegex(day["token"], r"^[a-f0-9]{64}$")
+        return days
+
+    def test_browser_sync_requires_admin_and_valid_original_records(self):
+        body = {"mode": "preview", "entries": [BROWSER_DRINK]}
+        for key, status in ((None, 401), ("wrong", 401), (PAIRED, 403)):
+            self.request(body, path=BROWSER_SYNC, key=key, status=status)
+        self.request(body, path=BROWSER_SYNC, headers=[HEADER + ": wrong"], status=401)
+        self.request(b" " * 16385, path=BROWSER_SYNC, status=413)
+        for invalid in (b'null', {"mode": "replace", "entries": []}, {**body, "entries": []},
+                        {**body, "entries": [BROWSER_DRINK] * 2}, {**body, "mode": "import"},
+                        {**body, "mode": "import", "expected": {DAY: "not-a-token"}}):
+            self.request(invalid, path=BROWSER_SYNC, status=400)
+        for bad in ({"id": "test-id"}, {"id": "water-1797465600000-xyz"}, {"id": "../water"},
+                    {"createdAt": "not-a-timestamp"}, {"source": "site"}, {"synced": True},
+                    {"date": "2026-02-29"}, {"time": "2:05"}, {"time": "24:00"},
+                    *({"amountMl": v} for v in (False, 0, 1.2, "450", 5001))):
+            with self.subTest(invalid=bad):
+                self.request({**body, "entries": [{**BROWSER_DRINK, **bad}]}, path=BROWSER_SYNC, status=400)
+        self.assertEqual(self.reads + self.writes, 0)
+        self.assertFalse(API.WATER_LOG_DATA_PATH.exists())
+
+    def test_browser_sync_reconciles_calendar_groups_without_changing_either_day(self):
+        existing = self.request(DRINK, path=WATER, key=PAIRED)["entry"]
+        self.row["stopWaterTime"] = "Sat Dec 30 1899 14:05:00 GMT-0500 (Eastern Standard Time)"
+        self.rows[NEXT_DAY] = {"date": NEXT_DAY, "water": "75", "stopWaterTime": "12:01 AM"}
+        # Two backdated drinks, one existing phone event, and a drink before
+        # 06:00 the following morning. Sheet totals follow the calendar date.
+        first = {**BROWSER_DRINK, "amountMl": 250}
+        early = {**BROWSER_DRINK, "id": "water-1797465600001-abcdef1234567", "time": "05:59",
+                 "amountMl": 200, "createdAt": "2026-12-17T00:00:00.001Z"}
+        tomorrow = {**BROWSER_DRINK, "id": "water-1797465600002-fe30123456789", "date": NEXT_DAY,
+                    "time": "00:01", "amountMl": 75, "createdAt": "2026-12-17T00:00:00.002Z"}
+        items = [first, tomorrow, early]
+        before = API.WATER_LOG_DATA_PATH.read_bytes()
+        rows = json.dumps(self.rows)
+        self.reads = 0
+        preview = self.browser_sync(items)
+        self.assertEqual(self.reads, 1)
+        self.assertEqual(API.WATER_LOG_DATA_PATH.read_bytes(), before)
+        self.assertEqual({day: (r["status"], r["count"]) for day, r in preview.items()},
+                         {DAY: ("ready", 2), NEXT_DAY: ("ready", 1)})
+        expected = {day: r["token"] for day, r in preview.items()}
+        imported = self.browser_sync(items, expected)
+        self.assertEqual(self.reads, 2)
+        self.assertEqual({r["status"] for r in imported.values()}, {"imported"})
+        history = self.request(path=WATER, key=PAIRED)
+        self.assertFalse(history.get("retiredBrowserIds", []))
+        saved = {e["id"]: e for e in history["entries"]}
+        self.assertEqual(len(history["entries"]), 4)
+        self.assertEqual(saved[existing["id"]], existing)
+        for item in items:
+            entry = saved[item["id"]]
+            self.assertEqual({k: entry[k] for k in item}, item)
+            self.assertRegex(entry["revision"], r"^[a-f0-9]{64}$")
+        for tokens in (expected, None):
+            replay = self.browser_sync(items, tokens)
+            self.assertEqual({r["status"] for r in replay.values()}, {"known"})
+        self.assertEqual(self.request(path=WATER)["entries"], history["entries"])
+        self.assertEqual(json.dumps(self.rows), rows)
+
+    def test_browser_sync_review_mismatch_or_missing_day(self):
+        for water, stop in ((451, "14:05"), (449, "14:05"), (450, "14:04"), (450, "14:06"),
+                            (450, ""), ("0.45", "14:05"), ("", ""), (0, "")):
+            with self.subTest(water=water, stop=stop):
+                self.row.update(water=water, stopWaterTime=stop)
+                self.assertEqual(self.browser_sync([BROWSER_DRINK])[DAY]["status"], "review")
+        self.row.update(water=450, stopWaterTime="14:05")
+        self.rows[NEXT_DAY] = dict(self.row)  # Two worksheet rows claim the same calendar date.
+        self.assertEqual(self.browser_sync([BROWSER_DRINK])[DAY]["status"], "review")
+        del self.rows[NEXT_DAY]
+        self.row = None
+        self.assertEqual(self.browser_sync([BROWSER_DRINK])[DAY]["status"], "review")
+        self.assertFalse(API.WATER_LOG_DATA_PATH.exists())
+
+    def test_browser_sync_rechecks_worksheet_and_previewed_records(self):
+        items = [BROWSER_DRINK]
+        expected = {DAY: self.browser_sync(items)[DAY]["token"]}
+        self.row["water"] = 500
+        self.assertEqual(self.browser_sync(items, expected)[DAY]["status"], "review")
+        self.row["water"] = 450
+        self.assertEqual(self.browser_sync(items, {DAY: "f"*64})[DAY]["status"], "review")
+        swapped = {**BROWSER_DRINK, "id": "water-1797465600000-123456789abcd"}
+        self.assertEqual(self.browser_sync([swapped], expected)[DAY]["status"], "review")
+        self.assertEqual(self.request(path=WATER)["entries"], [])
+        # The other entry on this day can change without altering either
+        # calendar total or stop time. It must still invalidate the preview.
+        other = self.request(DRINK, path=WATER)["entry"]
+        expected = {DAY: self.browser_sync(items)[DAY]["token"]}
+        self.request({"time": "11:25", "amountMl": 150}, path=WATER + "/" + other["id"],
+                     verb="PUT", headers=tag(other), key=PAIRED)
+        self.assert_balance(DAY, "600", "14:05")
+        self.assertEqual(self.browser_sync(items, expected)[DAY]["status"], "review")
+        self.assertEqual(len(self.request(path=WATER)["entries"]), 1)
+
+    def test_browser_sync_keeps_pending_water_operations_untouched(self):
+        expected = {DAY: self.browser_sync([BROWSER_DRINK])[DAY]["token"]}
+        self.fail = "before"
+        self.request(DRINK, path=WATER, status=502)
+        self.fail = None
+        before = API.WATER_LOG_DATA_PATH.read_bytes()
+        for tokens in (None, expected):
+            self.assertEqual(self.browser_sync([BROWSER_DRINK], tokens)[DAY]["status"], "review")
+        self.assertEqual(API.WATER_LOG_DATA_PATH.read_bytes(), before)
+        # A destination-only write must not be completed by this read-only
+        # sheet operation, even though the original row still looks exact.
+        original = self.request(DRINK, path=WATER)["entry"]
+        self.rows[NEXT_DAY] = None
+        self.fail = ("after", NEXT_DAY)
+        self.move_drink(original, status=502)
+        self.fail = None
+        before = API.WATER_LOG_DATA_PATH.read_bytes()
+        self.assertEqual(self.browser_sync([BROWSER_DRINK])[DAY]["status"], "review")
+        self.assertEqual(API.WATER_LOG_DATA_PATH.read_bytes(), before)
+
+    def test_browser_sync_checks_ids_across_dates_and_rejects_partial_groups(self):
+        items = [BROWSER_DRINK]
+        expected = {DAY: self.browser_sync(items)[DAY]["token"]}
+        self.rows[NEXT_DAY] = None
+        elsewhere = {**BROWSER_DRINK, "date": NEXT_DAY, "source": "site"}
+        self.fail = "after"
+        self.request(elsewhere, path=WATER, status=502)
+        self.fail = None
+        before = API.WATER_LOG_DATA_PATH.read_bytes()
+        self.assertEqual(self.browser_sync(items, expected)[DAY]["status"], "review")
+        self.assertEqual(API.WATER_LOG_DATA_PATH.read_bytes(), before)
+        saved = self.request(elsewhere, path=WATER)["entry"]
+        self.assertEqual(self.browser_sync(items, expected)[DAY]["status"], "known")
+        # Even a matching balance cannot justify accepting half a group
+        # when another ID in it was already confirmed on a different date.
+        other = {**BROWSER_DRINK, "id": "water-1797465600000-cafe", "amountMl": 100}
+        self.row["water"] = 550
+        self.assertEqual(self.browser_sync(items + [other])[DAY]["status"], "review")
+        self.assertEqual(self.request(path=WATER)["entries"], [saved])
+
+    def test_browser_sync_cannot_replay_after_phone_move_or_delete(self):
+        items = [BROWSER_DRINK]
+        expected = {DAY: self.browser_sync(items)[DAY]["token"]}
+        self.assertEqual(self.browser_sync(items, expected)[DAY]["status"], "imported")
+        original, = self.request(path=WATER, key=PAIRED)["entries"]
+        self.rows[NEXT_DAY] = None
+        moved = self.move_drink(original, amountMl=325, time="05:54")["entry"]
+        self.assertEqual(moved["id"], original["id"])
+        self.assertNotEqual(moved["revision"], original["revision"])
+        self.assert_balance(DAY, "", "")
+        self.assert_balance(NEXT_DAY, "325", "05:54")
+        self.assertEqual(self.browser_sync(items, expected)[DAY]["status"], "known")
+        self.assertEqual(self.request(path=WATER)["entries"], [moved])
+        endpoint = WATER + "/" + moved["id"]
+        self.request(path=endpoint, verb="DELETE", headers=tag(original), key=PAIRED, status=412)
+        self.request(path=endpoint, verb="DELETE", headers=tag(moved), key=PAIRED)
+        self.assert_balance(NEXT_DAY, "", "")
+        # A different manual total now looks exactly like the original day.
+        # A second browser must not resurrect the event even in this case.
+        self.row.update(water=450, stopWaterTime="2:05 PM")
+        writes = self.writes
+        for tokens in (None, expected):
+            self.assertEqual(self.browser_sync(items, tokens)[DAY]["status"], "known")
+        self.request(BROWSER_DRINK, path=WATER, status=409)
+        self.assertEqual(self.writes, writes)
+        history = self.request(path=WATER)
+        self.assertEqual(history["entries"], [])
+        self.assertEqual(history["retiredBrowserIds"], [original["id"]])
+
+    def test_browser_sync_duplicate_post_after_lost_delete_reply(self):
+        items = [BROWSER_DRINK]
+        expected = {DAY: self.browser_sync(items)[DAY]["token"]}
+        self.browser_sync(items, expected)
+        original, = self.request(path=WATER)["entries"]
+        self.request(BROWSER_DRINK, path=WATER, status=409)
+        self.fail = "after"
+        self.request(path=WATER + "/" + original["id"], verb="DELETE", headers=tag(original),
+                     key=PAIRED, status=502)
+        self.fail = None
+        self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("", ""))
+        # A stale POST cannot re-add an imported ID, even while deletion is
+        # pending. A conditional retry settles the lost reply without writing.
+        self.request(BROWSER_DRINK, path=WATER, status=409)
+        self.assertEqual(self.browser_sync(items, expected)[DAY]["status"], "review")
+        self.request(path=WATER + "/" + original["id"], verb="DELETE", headers=tag(original),
+                     key=PAIRED, status=412)
+        self.assertEqual(self.writes, 1)
+        history = self.request(path=WATER)
+        self.assertEqual(history["entries"], [])
+        self.assertEqual(history["retiredBrowserIds"], [original["id"]])
+
     def test_water_total_cannot_erase_itemized_volume(self):
         self.request(DRINK, path=WATER)
         for value in ("", "0", "149"):
@@ -673,6 +881,7 @@ class DayTest(unittest.TestCase):
         self.request({"date": DAY, "base": {"water": "600"}, "changes": {"water": "150"}})
         self.assertEqual(self.row["water"], "150")
         history = self.request(path=WATER)
+        self.assertEqual(history.pop("retiredBrowserIds", []), [])
         self.assertEqual(set(history), {"entries", "updatedAt"})
         self.assertEqual(len(history["entries"]), 1)
 
@@ -694,6 +903,7 @@ class DayTest(unittest.TestCase):
         self.fail = "after"
         self.request(DRINK, path=WATER, status=502)
         history = self.request(path=WATER)
+        self.assertEqual(history.pop("retiredBrowserIds", []), [])
         self.assertEqual(set(history), {"entries", "updatedAt"})
         self.assertEqual(history["entries"], [])
         self.fail = None
