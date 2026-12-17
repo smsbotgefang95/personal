@@ -2073,3 +2073,95 @@ for (const phone of [true,false]) test('review untagged journals across years an
   assert.equal(data().events[2].entryTags,'Dinner, Humor')
   assert.match(select('body').textContent,/All visible journal entries have tags/)
 })
+
+for(const phone of [true,false]) test('Life story chapters, links, private letters and drafts '+phone,async t=>{
+  const {select,action,click,field,data,bridge,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.events[0].appleResources=['../Resources/11111111-1111-1111-1111-111111111111.jpeg']
+    d.goals={g:{title:'Completed walk',status:'Completed',history:[],linkedIds:[]}}
+    d.valuesLibrary={v:{id:'v',kind:'value',title:'Trust'}}
+  })
+  const original=copy(data().events)
+  await click('year')
+  await click('legacy')
+  const kinds=['chapters','turns','achievements','challenges','wisdom','letters']
+  for(const k of kinds){
+    await click('lsPage',k)
+    assert.ok(action('lsNew'))
+    await click('back')
+  }
+  assert.equal(bridge.pushes.length,0)
+  for(const k of kinds){
+    await click('lsPage',k)
+    await click('lsNew')
+    field('title',k+' <b>中文</b>')
+    field('date','2020-01-01')
+    if(k==='chapters'){
+      field('end','2019-01-01')
+      await click('lsSave')
+      assert.match(select('#ls-status').textContent,/end date/)
+      field('end','2024-12-31')
+      await click('lsAdd','person:Test person')
+      await click('lsAdd','entry:first')
+      await click('back')
+      await click('lsEdit')
+      assert.equal(select('[name=title]').value,k+' <b>中文</b>')
+      assert.ok(action('lsRemove','entry:first'))
+    }
+    if(k==='achievements') await click('lsAdd','goal:g')
+    if(k==='wisdom') await click('lsAdd','pv:v')
+    if(k==='letters'){
+      field('body','Private text')
+      field('revisit','2022-01-01')
+    }
+    await click('lsSave')
+    await click('lsOpen')
+    if(k==='chapters'){
+      assert.ok(action('read','first'))
+      assert.ok(action('read','older'))
+      assert.equal(select('.ls-page [data-value="hidden"]'),null)
+      assert.ok(select('.ls-page [data-media]'))
+      assert.equal(select('.ls-page').querySelectorAll('[data-value="first"]').length,1)
+    }
+    if(k==='achievements') assert.ok(action('seeGoal','g'))
+    if(k==='wisdom') assert.ok(action('pvDetail','v'))
+    await click('back')
+    await click('back')
+  }
+  assert.equal(Object.keys(data().lifeStory).length,6)
+  assert.deepEqual(data().events,original)
+  await click('dashboard')
+  assert.ok(action('lsOpen'))
+  assert.match(select('#le-journal').textContent,/ready to revisit/)
+  assert.doesNotMatch(select('#le-journal').textContent,/Private text|letters <b>|challenges <b>/)
+})
+
+test('Life story links completed goals without copying source records and permits overlapping chapters',async t=>{
+  const {select,action,click,field,data,remote}=await screen(t,false)
+  await remote(d=>{d.goals={'goal-walk':{title:'Walk every day',changed:'2024-01-01',status:'Completed',history:[],linkedIds:[]}}})
+  const original=copy(data().goals)
+  await click('year')
+  await click('vision')
+  await click('lsAchieve','goal:goal-walk')
+  assert.equal(select('[name=title]').value,'Walk every day')
+  await click('lsSave')
+  assert.ok(!action('lsAchieve','goal:goal-walk'))
+  await click('lsOpen')
+  assert.ok(action('seeGoal','goal-walk'))
+  await click('year')
+  await click('legacy')
+  await click('lsPage','chapters')
+  for(const title of ['Home','Work']){
+    await click('lsNew')
+    field('date','2020-01-01')
+    field('title',title)
+    await click('lsSave')
+  }
+  for(const x of Object.values(data().lifeStory).filter(x=>x.kind==='chapters')){
+    await click('lsOpen',x.id)
+    assert.ok(action('read','first'))
+    await click('back')
+  }
+  assert.deepEqual(data().goals,original)
+  assert.deepEqual(data().events,fixtures)
+})

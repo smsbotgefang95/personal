@@ -2553,3 +2553,9 @@ body {
 #le-journal .le-tag-options[hidden] { display: none }
 #le-journal .le-tag-options button { min-height: 36px }
 #le-journal .le-tag-review { margin: 10px 0; white-space: normal; text-align: left }
+
+#le-journal .ls-text { white-space:pre-wrap; line-height:1.75; margin:0 }
+#le-journal #ls-results { display:grid; gap:6px; max-height:42vh; overflow:auto; grid-template-columns:minmax(0,1fr) }
+#le-journal #ls-results button { text-align:left; white-space:normal; overflow-wrap:anywhere; max-width:100% }
+#le-journal .ls-page .lc-copy strong { white-space:normal; -webkit-line-clamp:unset }
+#le-journal .ls-page .lc-box > div { min-width:0 }
