@@ -678,6 +678,13 @@ test('journal draft survives reload, requires an area and retries the same ID af
   first.field('notes', notes)
   first.field('date', '2024-04-10')
   first.field('entryTime', '21:42')
+  assert.ok(title.required)
+  assert.equal(title.checkValidity(), false)
+  first.field('title', '   ')
+  await first.click('save')
+  assert.match(first.get('.le-error').textContent, /journal title/)
+  assert.equal(first.server.revision, 7)
+  first.field('title', 'Evening walk')
   await first.click('save')
   assert.match(first.get('.le-error').textContent, /life area/)
   assert.equal(first.server.revision, 7)
@@ -697,7 +704,7 @@ test('journal draft survives reload, requires an area and retries the same ID af
   assert.equal(saved.id, JSON.parse(drafts).new.id)
   assert.equal(saved.notes, notes)
   assert.equal(saved.entryType, 'journal')
-  assert.equal(saved.title, '')
+  assert.equal(saved.title, 'Evening walk')
   assert.equal(saved.area, 'Health')
   assert.equal(saved.areas.length, 2)
   assert.ok(Date.parse(saved.createdAt))
@@ -713,11 +720,28 @@ test('journal draft survives reload, requires an area and retries the same ID af
   assert.equal(server.revision, 8)
 })
 
+test('editing an untitled journal entry requires a title before saving', async t => {
+  const data = fixture()
+  data.events.push({ id: 'legacy', entryType: 'journal', entryTime: '08:30',
+    notes: 'Old notes', title: '', area: 'Health', date: '2024-04-10' })
+  const { click, field, get, server } = await screen(t, { data })
+  await click('read', 'legacy')
+  await click('edit')
+  field('notes', 'Updated notes')
+  await click('save')
+  assert.equal(server.revision, 7)
+  assert.equal(get('[name="notes"]').value, 'Updated notes')
+  field('title', 'Morning')
+  await click('save')
+  assert.equal(server.data.events.at(-1).title, 'Morning')
+  assert.equal(server.data.events.at(-1).notes, 'Updated notes')
+})
+
 test('timeline filters, same-day order, local editing and disjoint changes', async (t) => {
   const data = fixture()
   for (const entryTime of ['08:30', '21:00']) {
     data.events.push({ id: entryTime, entryType: 'journal', entryTime, notes: 'Test ' + entryTime,
-      title: '', area: 'Health', date: '2024-04-10', bookmarked: entryTime === '08:30' })
+      title: 'Original title', area: 'Health', date: '2024-04-10', bookmarked: entryTime === '08:30' })
   }
   const { click, field, get, select, focus, server } = await screen(t, { data })
   const ids = () => Array.from(get('.le-stream').querySelectorAll('h3 button'), b => b.dataset.value)

@@ -857,7 +857,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const type = name === 'entryTime' ? 'time' : date && (!value || Journal.validDate(value)) ? 'date' : 'text'
     // Native text controls normalize newlines. Keep untouched source values verbatim.
     initial[name] = String(value).replace(/\r\n?|\n/g, rows ? '\n' : '')
-    const attrs = `name="${name}" placeholder="${esc(placeholder)}"`
+    const attrs = `name="${name}" placeholder="${esc(placeholder)}"${journal && name === 'title' ? ' required' : ''}`
     const input = rows
       ? `<textarea ${attrs} rows="${rows}">\n${esc(initial[name])}</textarea>`
       : `<input ${attrs} type="${type}" value="${esc(initial[name])}">`
@@ -884,7 +884,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (journal) {
       cover(raw ? 'Edit journal entry' : 'Write in Journal')
       return `<div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>
-        ${field('title', 'Title (optional)')}
+        ${field('title', 'Title (required)')}
         ${field('notes', 'Journal', 'What’s on your mind?', 10)}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
@@ -1117,6 +1117,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       const value = picker.value()
       if (!raw || value !== (raw.people ?? '')) fields.people = value
       const values = { ...initial, ...fields }
+      if (journal && !values.title.trim()) throw new Error('Enter a journal title before saving.')
       if (journal && !values.notes.trim()) throw new Error('Write something in your journal before saving.')
       if (journal && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.entryTime)) throw new Error('Enter a valid time.')
       if ((!raw || 'title' in fields || 'notes' in fields) && !values.title.trim() && !values.notes.trim())
