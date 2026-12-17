@@ -2179,6 +2179,16 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   assert.equal(picker.options.length,9)
   assert.ok(picker.options[1].disabled)
   for (const tag of ['家庭','G']) {
+    const search = select('[aria-label="Search saved tags"]')
+    const filter = value => {
+      search.value = value
+      search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    }
+    filter('zzzzz')
+    assert.ok(picker.disabled)
+    filter(tag.slice(-1))
+    assert.equal(picker.options.length,2)
+    assert.equal(picker.disabled,false)
     picker.value = tag
     picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
     assert.equal(picker.selectedIndex,0)
@@ -2199,6 +2209,16 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     const picker = select('select[aria-label="Add a saved tag"]')
     assert.ok([...picker.options].find(o => o.value === 'Custom').disabled)
     for (const name of ['Travel','家庭']) {
+      const search = select('[aria-label="Search saved tags"]')
+      const filter = value => {
+        search.value = value
+        search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
+      }
+      filter('zzzzz')
+      assert.ok(picker.disabled)
+      filter(name.slice(-2).toUpperCase())
+      assert.equal(picker.options.length,2)
+      assert.equal(picker.disabled,false)
       picker.value = name
       picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
     }
@@ -2209,3 +2229,32 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     assert.equal(select('[name=entryTags]').value,'Custom, Travel, 家庭')
   })
 }
+
+test('saved tag search keeps partial text and Enter never submits the journal', async t => {
+  const {remote,click,select,field} = await screen(t,false)
+  await remote(d => { d.events[0].entryTags = 'Travel, Trail, Family' })
+  await click('compose')
+  await click('write')
+  field('entryTags','Custom')
+  const search = select('[aria-label="Search saved tags"]')
+  const input = select('[name=entryTags]')
+  const w = search.ownerDocument.defaultView
+  function type(value) {
+    search.value = value
+    search.dispatchEvent(new w.Event('input',{bubbles:true}))
+  }
+  function enter() {
+    assert.equal(search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})),false)
+  }
+  type('tra')
+  enter()
+  assert.equal(input.value,'Custom')
+  type('ave')
+  enter()
+  assert.equal(input.value,'Custom, Travel, ')
+  assert.equal(search.value,'')
+  type('fam')
+  select('.le-tag-options button').click()
+  assert.equal(input.value,'Custom, Travel, Family, ')
+  assert.equal(search.value,'')
+})
