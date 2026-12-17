@@ -4,6 +4,10 @@ Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or M
 
 ## Using the journal
 
+People lists possible duplicates automatically. Open **Merge people** to compare the spellings, counts and a recent memory for each. **Select pair** fills in the two names and a suggested spelling to keep. Check the affected memories and confirm before anything is merged. **Different people** hides only that suggestion across your devices. Open the Different people list and choose **Restore** to reconsider it. Changing this list requires a connection and leaves the events and latest merge undo intact.
+
+Suggestions run locally using visible People tags and their shared contacts. They include spelling and punctuation differences, shortened names, initials, reordered names and matching Chinese or Latin parts of bilingual tags. The rules can miss matches and can pair different people. You can still choose names manually. Hidden and archived memories supply no suggestions or examples.
+
 - Choose a month or use search to find people, topics, years, and text. Imported dates that appear to be year placeholders are grouped under Yearly notes. Edit the event to confirm an exact date.
 - Add a memory with the plus button or New event. Select multiple life areas when needed. Optional end dates, topics, lessons, and next steps stay with the event.
 - In People, search for a name and choose it, or use Add to create a tag for a new person. A tag’s × removes that person from this memory only. You can paste a comma-separated list. Save to apply the changes, or cancel to leave the memory unchanged.

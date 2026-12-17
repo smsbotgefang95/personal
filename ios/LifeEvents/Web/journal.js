@@ -185,7 +185,68 @@
   }
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2><div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div><div class="le-entries">${people().map(personRow).join('')}</div>`
+    const count = matches().active.length
+    const suggestion = count
+      ? btn(
+          'merge',
+          `<span>${I('people', 19)}${num(count, 'possible duplicate')}</span><span>Review ${I('right', 16)}</span>`,
+          'lm-notice',
+        )
+      : ''
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2><div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
+  }
+  // Only names indexed from the visible timeline participate. A decision is
+  // about an unordered pair and follows either person's subsequent rename.
+  let suggestions
+  const pairKey = (pair) => JSON.stringify([...pair].sort())
+  function matches() {
+    if (suggestions) return suggestions
+    const data = replica.cache.data
+    const ignored = new Map()
+    for (const pair of data.ignoredPeoplePairs || []) {
+      const names = pair.map((name) => PeopleMerge.resolve(data, name))
+      if (names[0] !== names[1] && names.every((name) => personMap.has(name)))
+        ignored.set(pairKey(names), { names })
+    }
+    const active = PeopleSuggestions.find(people(), byPerson).filter(
+      (match) => !ignored.has(pairKey(match.names)),
+    )
+    suggestions = { active, dismissed: [...ignored.values()] }
+    return suggestions
+  }
+  async function markPair(revision, pair, restore) {
+    if (saving) return
+    saving = true
+    app.inert = true
+    const offset = scroller.scrollTop
+    try {
+      const data = replica.cache.data
+      const previous = data.ignoredPeoplePairs || []
+      const ignoredPeoplePairs = restore
+        ? previous.filter(
+            (saved) => pairKey(saved.map((name) => PeopleMerge.resolve(data, name))) !== pairKey(pair),
+          )
+        : [...previous, pair]
+      await replica.applyReviewed(revision, { ...data, ignoredPeoplePairs })
+      if (!restore && pair.every((name) => state.names.has(name))) {
+        state.names.delete(pair.find((name) => name !== state.ref))
+        state.keep = ''
+        state.useCustom = false
+        state.custom = ''
+      }
+      state.showMatches = true
+      notify(restore ? 'Removed from Different people' : 'Marked as different people')
+    } catch (error) {
+      state.matchError = /^Your journal changed/.test(error.message)
+        ? 'Your journal changed. Check the latest names and try again.'
+        : 'Couldn’t confirm your choice. Check sync before trying again.'
+    } finally {
+      saving = false
+      app.inert = false
+    }
+    render(offset)
+    const feedback = $('.lm-feedback:not(:empty)')
+    if (feedback) feedback.scrollIntoView({ block: 'nearest' })
   }
   function formerNames(name) {
     return (replica.cache.data.peopleAliases || [])
@@ -574,6 +635,7 @@
   }
   function rebuild() {
     const { data } = replica.view
+    suggestions = undefined
     reflections = data.reflections
     meta.clear()
     stories = data.events
@@ -775,6 +837,9 @@
         data: replica.view.data,
         revision: replica.cache.revision,
         people: personIndex,
+        matches: state.rename ? null : matches(),
+        markPair,
+        displayDate,
         byPerson,
         get,
         esc,

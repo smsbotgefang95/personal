@@ -20,7 +20,10 @@ emit('assets/life-merge.js', header + shared('merge.js'))
 emit('assets/life-timeline.css', header + shared('journal.css') + '\n' + shared('merge-view.css'))
 emit(
   'assets/life-timeline.js',
-  header + ['model.js', 'landscape.js', 'editor.js', 'merge-view.js', 'journal.js'].map(shared).join('\n;\n'),
+  header +
+    ['model.js', 'landscape.js', 'editor.js', 'suggestions.js', 'merge-view.js', 'journal.js']
+      .map(shared)
+      .join('\n;\n'),
 )
 
 const block = /(<!-- Shared journal [^>]+-->)[\s\S]*?(<!-- End shared journal -->)/

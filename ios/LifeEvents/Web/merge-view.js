@@ -1,5 +1,5 @@
 'use strict'
-// Selection is local to this visit. Only the review screen can submit a change.
+// Choosing names is local. Only the review screen can change memory tags.
 window.JournalMergeView = function ({
   root,
   state,
@@ -7,6 +7,9 @@ window.JournalMergeView = function ({
   revision,
   people,
   byPerson,
+  displayDate,
+  matches,
+  markPair,
   get,
   esc,
   icon,
@@ -24,6 +27,95 @@ window.JournalMergeView = function ({
     $('#lm-error').scrollIntoView({ block: 'nearest' })
   }
   const alert = '<p id="lm-error" role="alert"></p>'
+  function showSuggestions(selectPair) {
+    const related = (pair) => !state.ref || pair.names.includes(state.ref)
+    const active = matches.active.filter(related)
+    const dismissed = matches.dismissed.filter(related)
+    const container = $('#lm-suggestions')
+    const limit = matchMedia('(max-width:759px)').matches ? 1 : 2
+    const more = active.length - limit
+    function person(name) {
+      const memories = byPerson(name)
+      const latest = memories[0]
+      return `<div class="lm-sample">
+        <strong>${esc(name)}</strong><span>${count(memories.length)}</span>
+        <small>${esc(displayDate(latest))} · ${esc(latest.title)}</small>
+      </div>`
+    }
+    function card({ names: pair, reason }, index) {
+      const together = byPerson(pair[0]).some((story) => story.people.includes(pair[1]))
+      return `<article class="lm-match" aria-label="${esc(pair.join(' · '))}">
+        <p class="lm-reason">${icon('search', 15)}${esc(reason)}</p>
+        ${pair.map(person).join('')}
+        ${together ? '<p class="le-mini">Both names appear together in a memory.</p>' : ''}
+        <div class="lm-pair-actions">
+          <button type="button" data-dismiss="${index}">Different people</button>
+          <button type="button" data-pair="${index}" class="le-ghost">Select pair ${icon('arrow', 15)}</button>
+        </div>
+      </article>`
+    }
+    const list = state.allMatches ? active : active.slice(0, limit)
+    container.innerHTML = `
+      ${
+        active.length
+          ? `<details id="lm-found" ${state.showMatches === false ? '' : 'open'}>
+        <summary>Suggested matches <span>${active.length}</span></summary>
+        <p class="le-mini">Select a pair to review. Nothing merges until you confirm.</p>
+        <div class="lm-cards">${list.map(card).join('')}</div>
+        ${more > 0 ? action('more', state.allMatches ? 'Show fewer' : 'Show all ' + active.length + ' matches', 'le-link') : ''}
+      </details>`
+          : `<p class="le-mini">${dismissed.length ? 'No more suggested matches.' : 'No suggested matches. You can still choose names below.'}</p>`
+      }
+      ${
+        dismissed.length
+          ? `<details id="lm-dismissed" ${state.showDismissed ? 'open' : ''}>
+        <summary>Different people (${dismissed.length})</summary>
+        ${dismissed
+          .map(
+            ({ names }, index) => `<div class="lm-ignored">
+          <span>${names.map(esc).join(' · ')}</span><button type="button" class="le-link" data-restore="${index}">Restore</button>
+        </div>`,
+          )
+          .join('')}
+      </details>`
+          : ''
+      }
+      <p class="lm-feedback" role="alert">${esc(state.matchError)}</p>`
+    state.matchError = ''
+    container.onclick = (event) => {
+      const button = event.target.closest('button')
+      if (!button) return
+      const { pair, dismiss, restore } = button.dataset
+      if (pair != null) {
+        state.showMatches = false
+        state.showDismissed = false
+        selectPair(active[pair].names)
+      } else if (button.id === 'lm-more') {
+        state.allMatches = !state.allMatches
+        state.showMatches = true
+        showSuggestions(selectPair)
+        if (!state.allMatches) $('#lm-found').scrollIntoView({ block: 'start' })
+      } else if (dismiss != null || restore != null) {
+        state.showDismissed = Boolean($('#lm-dismissed')?.open)
+        button.textContent = 'Saving…'
+        markPair(
+          revision,
+          restore != null ? dismissed[restore].names : active[dismiss].names,
+          restore != null,
+        )
+      }
+    }
+    for (const [id, field] of [
+      ['#lm-found', 'showMatches'],
+      ['#lm-dismissed', 'showDismissed'],
+    ]) {
+      const group = $(id)
+      if (group)
+        group.ontoggle = () => {
+          if (group.isConnected) state[field] = group.open
+        }
+    }
+  }
   function choose() {
     if (state.rename) {
       root.innerHTML = `<section class="lm-review le-length">
@@ -43,7 +135,7 @@ window.JournalMergeView = function ({
       return
     }
     const last = data.lastPeopleMerge
-    root.innerHTML = `<div class="lm-choose">
+    root.innerHTML = `<section id="lm-suggestions" aria-label="Possible duplicates"></section><div class="lm-choose">
       <section>
         <h2>Which names belong to one person?</h2>
         <label class="lm-search">${icon('search', 18)}<input type="search" id="lm-search" aria-label="Search people" placeholder="Search by name" autocomplete="off" spellcheck="false" value="${esc(state.filter)}"></label>
@@ -51,7 +143,7 @@ window.JournalMergeView = function ({
       </section>
       <section class="lm-summary">
         <div class="lm-selection">
-          <h3 id="lm-total" aria-live="polite"></h3>
+          <h3 id="lm-total" tabindex="-1" aria-live="polite"></h3>
           <div id="lm-chips"></div>
           <label class="le-field">Name to keep<select id="lm-keep"></select></label>
           <label class="le-field" id="lm-new" hidden>New display name<input id="lm-custom" autocomplete="off" placeholder="Full name" value="${esc(state.custom)}"></label>
@@ -67,6 +159,7 @@ window.JournalMergeView = function ({
     function filter() {
       const q = search.value.trim().toLowerCase()
       const matches = people.filter((name) => name.toLowerCase().includes(q))
+      if (!q) matches.sort((a, b) => Number(names.has(b)) - Number(names.has(a)))
       choices.innerHTML =
         matches
           .map((name) => {
@@ -133,6 +226,17 @@ window.JournalMergeView = function ({
     }
     $('#lm-review').onclick = () => review(false)
     if (last) $('#lm-undo').onclick = () => review(true)
+    showSuggestions((pair) => {
+      names.clear()
+      for (const name of pair) names.add(name)
+      state.keep = pair[0]
+      state.custom = state.filter = ''
+      state.useCustom = false
+      choose()
+      scrollTop()
+      $('#lm-total').focus({ preventScroll: true })
+      $('.lm-selection').scrollIntoView({ block: 'nearest' })
+    })
     filter()
     selection()
     if (state.mergeMessage) {
@@ -143,14 +247,22 @@ window.JournalMergeView = function ({
   function review(undo) {
     let plan
     try {
-      plan = undo ? PeopleMerge.undo(data) : state.rename ? PeopleMerge.rename(data, state.ref, state.custom ?? state.ref) : PeopleMerge.plan(data, [...names], state.keep || state.custom)
+      plan = undo
+        ? PeopleMerge.undo(data)
+        : state.rename
+          ? PeopleMerge.rename(data, state.ref, state.custom ?? state.ref)
+          : PeopleMerge.plan(data, [...names], state.keep || state.custom)
     } catch (e) {
       error(e.message)
       return
     }
     const visible = plan.changes.filter((c) => get(c.id))
     const privateCount = plan.changes.length - visible.length
-    const title = undo ? 'Restore the original names?' : state.rename ? 'Rename to ' + plan.keep + '?' : 'Keep ' + plan.keep + '?'
+    const title = undo
+      ? 'Restore the original names?'
+      : state.rename
+        ? 'Rename to ' + plan.keep + '?'
+        : 'Keep ' + plan.keep + '?'
     const caption = undo ? 'Original names' : state.rename ? 'Current name' : 'Selected names'
     const affected = count(plan.changes.length)
     const undoNotice =

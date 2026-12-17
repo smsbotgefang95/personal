@@ -964,7 +964,155 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
 
 ;
 'use strict'
-// Selection is local to this visit. Only the review screen can submit a change.
+// Suggestions are evidence for review. No spelling is changed or linked here.
+const PeopleSuggestions = (() => {
+  const suffix = /^(?:jr|sr|jnr|snr|junior|senior|ii|iii|iv|v|2nd|3rd|4th|5th)$/
+  const role = /^(?:mom|mum|mama|dad|papa|mother|father|grandma|grandpa|sister|brother|aunt|auntie|uncle|cousin|son|daughter|wife|husband|family|mr|mrs|miss|doctor|professor)$/
+  const familiar = new Map([
+    ['bob', 'robert'], ['bobby', 'robert'], ['bill', 'william'], ['billy', 'william'],
+    ['jim', 'james'], ['jimmy', 'james'], ['liz', 'elizabeth'], ['beth', 'elizabeth'],
+    ['mike', 'michael'], ['dave', 'david'], ['tony', 'anthony'], ['andy', 'andrew'],
+    ['steve', 'stephen'], ['kate', 'katherine'], ['tom', 'thomas'], ['nick', 'nicholas'],
+  ])
+  const fold = (name) => name.normalize('NFKD').toLowerCase()
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/['’]/g, '')
+  const compact = (text) => text.replace(/[\p{P}\p{Z}\s]/gu, '')
+  function describe(name, stories) {
+    const folded = fold(name)
+    const key = compact(folded)
+    const han = (key.match(/\p{Script=Han}/gu) || []).join('')
+    const parts = folded.replace(/\p{Script=Han}+/gu, ' ').split(/[\p{P}\p{Z}\s]+/u).filter(Boolean)
+    const ending = suffix.test(parts.at(-1)) ? parts.pop() : ''
+    const latin = parts.length > 0 && parts.every((word) => /^\p{Script=Latin}+$/u.test(word))
+    const first = parts[0], last = parts.at(-1)
+    const order = [...parts].sort().join(' ')
+    const natural = !/\p{L}/u.test(name) || !/\p{Cased}/u.test(name) ||
+      (/^\p{Lu}/u.test(name.trim().replace(/^\p{Script=Han}+\s*/u, '')) && /\p{Ll}/u.test(name))
+    return { name, stories, key, han, parts, first, last, order, ending, latin, natural }
+  }
+  function preferred(a, b) {
+    if (a.natural !== b.natural) return a.natural ? a : b
+    return a.stories.length >= b.stories.length ? a : b
+  }
+  function shortFor(short, full) {
+    return familiar.get(short) === full ||
+      (short === 'steve' && full === 'steven') ||
+      (short.length >= 3 && full.length >= short.length + 2 && full.startsWith(short))
+  }
+  // A single bounded operation, never a distance matrix. Endpoints anchor
+  // substitutions so that close relatives such as Julie and Julia stay apart.
+  function typo(x, y, standalone) {
+    if (x.length > y.length) return typo(y, x, standalone)
+    if (x.length < (standalone ? 5 : 4) || y.length > 32 || y.length - x.length > 1 || x[0] !== y[0]) return
+    let i = 0
+    while (i < x.length && x[i] === y[i]) i++
+    if (x.length === y.length && i + 1 < x.length && x[i] === y[i + 1] &&
+        x[i + 1] === y[i] && x.slice(i + 2) === y.slice(i + 2))
+      return 'Two neighboring letters are swapped.'
+    if (x.length < 5 || x.at(-1) !== y.at(-1)) return
+    if (x.length < y.length && x.slice(i) === y.slice(i + 1) && (!standalone || y[i] === y[i - 1]))
+      return 'One spelling has an extra letter.'
+    if (!standalone && i >= 2 && x.slice(i + 1) === y.slice(i + 1))
+      return 'One letter differs in an otherwise matching name.'
+  }
+  const attendees = (story) => Array.isArray(story.people) ? story.people : []
+  function together(a, b) {
+    const ids = new Set(a.stories.map((s) => s.id).filter(Boolean))
+    return b.stories.some((s) => ids.has(s.id) || attendees(s).includes(a.name))
+  }
+  function sharedContact(a, b) {
+    const contacts = new Set(a.stories.flatMap(attendees))
+    contacts.delete(a.name)
+    contacts.delete(b.name)
+    return b.stories.some((s) => attendees(s).some((name) => contacts.has(name)))
+  }
+  function find(people, byPerson) {
+    const profiles = people.map((name) => describe(name, byPerson(name)))
+    const ranked = []
+    const candidates = new Map()
+    function add(a, b, rank, reason, best = preferred(a, b)) {
+      const other = best === a ? b : a
+      ranked.push({ rank, names: [best.name, other.name], reason })
+    }
+    // Only suggest an expansion when there is a single plausible identity.
+    function expansion(short, full, rank, reason) {
+      if (!candidates.has(short)) candidates.set(short, [])
+      candidates.get(short).push({ full, rank, reason })
+    }
+    function compare(a, b) {
+      if (a.key === b.key && Array.from(a.key).length >= 2) {
+        const reason = a.name.toLowerCase() === b.name.toLowerCase()
+          ? 'Only capitalization differs.'
+          : compact(a.name.toLowerCase()) === compact(b.name.toLowerCase())
+            ? 'Same spelling with different spacing or punctuation.'
+            : 'Same spelling after normalizing accents and characters.'
+        return add(a, b, 100, reason)
+      }
+      if (a.han || b.han) {
+        if (a.han && b.han && a.han !== b.han) return
+        const [mixed, other] = a.han && a.latin ? [a, b] : [b, a]
+        if (!mixed.han || !mixed.latin || Array.from(mixed.han).length < 2) return
+        if (other.key === mixed.han)
+          return expansion(other, mixed, 98, 'Exact Chinese name in a bilingual entry.')
+        if (mixed.ending !== other.ending || !other.latin || mixed.order !== other.order) return
+        if (other.han) return add(a, b, 98, 'Same Chinese and Latin names in a different order.')
+        if (mixed.parts.length >= 2)
+          return expansion(other, mixed, 97, 'Exact full Latin name in a bilingual entry.')
+        return
+      }
+      if (!a.latin || !b.latin || a.ending !== b.ending || role.test(a.first) || role.test(b.first)) return
+      if (a.order === b.order && a.parts.every((part) => part.length > 1))
+        return add(a, b, 95, 'Same name parts in a different order.')
+      if (a.parts.length > b.parts.length) return compare(b, a)
+      if (a.parts.length < b.parts.length) {
+        if (a.first !== b.first || a.first.length < 3 || b.last.length < 2) return
+        if (a.parts.length === 1 && !b.ending)
+          return expansion(a, b, 65, 'This first name matches one full name.')
+        if (a.parts.length === 2 && a.last === b.last)
+          return expansion(a, b, 89, 'Same first and last names, one omits the middle name.')
+        return
+      }
+      const single = a.parts.length === 1
+      if (!single && a.first !== b.first && a.last !== b.last) return
+      const different = []
+      for (let i = 0; i < a.parts.length; i++) if (a.parts[i] !== b.parts[i]) different.push(i)
+      if (!different.length) return
+      const i = different[0]
+      const [short, full] = a.parts[i].length <= b.parts[i].length ? [a, b] : [b, a]
+      const initials = (j) => short.parts[j].length === 1 && full.parts[j].length > 1 &&
+        full.parts[j].startsWith(short.parts[j])
+      if (!single && different.every(initials) && a.parts.some((part, j) => part === b.parts[j] && part.length >= 2))
+        return expansion(short, full, 80, 'The initials match and the other name parts agree.')
+      if (different.length !== 1) return
+      const x = short.parts[i], y = full.parts[i]
+      if (!single && i === 0 && a.last.length >= 2 && shortFor(x, y))
+        return expansion(short, full, 82, 'Same surname and a possible short form of the first name.')
+      const reason = typo(x, y, single)
+      if (reason && !together(a, b)) add(a, b, 75, reason)
+    }
+    for (let i = 0; i < profiles.length; i++)
+      for (let j = i + 1; j < profiles.length; j++) compare(profiles[i], profiles[j])
+    for (const [short, possible] of candidates) {
+      // An unsuffixed name is still ambiguous when a relative uses Jr., III, etc.
+      const family = !short.han && short.parts.length === 1 &&
+        profiles.some((p) => p.first === short.first && p.ending !== short.ending)
+      const ambiguous = possible.length > 1 || family
+      const specific = ambiguous ? possible.filter(({ full }) => sharedContact(short, full)) : possible
+      if (specific.length !== 1) continue
+      const { full, rank, reason } = specific[0]
+      if (rank < 90 && together(short, full)) continue
+      add(short, full, rank, ambiguous ? 'Matching name and a shared contact distinguish this entry.' : reason, full)
+    }
+    return ranked.sort((a, b) => b.rank - a.rank).map(({ names, reason }) => ({ names, reason }))
+  }
+  return { find }
+})()
+if (typeof window !== 'undefined') window.PeopleSuggestions = PeopleSuggestions
+if (typeof module !== 'undefined') module.exports = PeopleSuggestions
+
+;
+'use strict'
+// Choosing names is local. Only the review screen can change memory tags.
 window.JournalMergeView = function ({
   root,
   state,
@@ -972,6 +1120,9 @@ window.JournalMergeView = function ({
   revision,
   people,
   byPerson,
+  displayDate,
+  matches,
+  markPair,
   get,
   esc,
   icon,
@@ -989,6 +1140,95 @@ window.JournalMergeView = function ({
     $('#lm-error').scrollIntoView({ block: 'nearest' })
   }
   const alert = '<p id="lm-error" role="alert"></p>'
+  function showSuggestions(selectPair) {
+    const related = (pair) => !state.ref || pair.names.includes(state.ref)
+    const active = matches.active.filter(related)
+    const dismissed = matches.dismissed.filter(related)
+    const container = $('#lm-suggestions')
+    const limit = matchMedia('(max-width:759px)').matches ? 1 : 2
+    const more = active.length - limit
+    function person(name) {
+      const memories = byPerson(name)
+      const latest = memories[0]
+      return `<div class="lm-sample">
+        <strong>${esc(name)}</strong><span>${count(memories.length)}</span>
+        <small>${esc(displayDate(latest))} · ${esc(latest.title)}</small>
+      </div>`
+    }
+    function card({ names: pair, reason }, index) {
+      const together = byPerson(pair[0]).some((story) => story.people.includes(pair[1]))
+      return `<article class="lm-match" aria-label="${esc(pair.join(' · '))}">
+        <p class="lm-reason">${icon('search', 15)}${esc(reason)}</p>
+        ${pair.map(person).join('')}
+        ${together ? '<p class="le-mini">Both names appear together in a memory.</p>' : ''}
+        <div class="lm-pair-actions">
+          <button type="button" data-dismiss="${index}">Different people</button>
+          <button type="button" data-pair="${index}" class="le-ghost">Select pair ${icon('arrow', 15)}</button>
+        </div>
+      </article>`
+    }
+    const list = state.allMatches ? active : active.slice(0, limit)
+    container.innerHTML = `
+      ${
+        active.length
+          ? `<details id="lm-found" ${state.showMatches === false ? '' : 'open'}>
+        <summary>Suggested matches <span>${active.length}</span></summary>
+        <p class="le-mini">Select a pair to review. Nothing merges until you confirm.</p>
+        <div class="lm-cards">${list.map(card).join('')}</div>
+        ${more > 0 ? action('more', state.allMatches ? 'Show fewer' : 'Show all ' + active.length + ' matches', 'le-link') : ''}
+      </details>`
+          : `<p class="le-mini">${dismissed.length ? 'No more suggested matches.' : 'No suggested matches. You can still choose names below.'}</p>`
+      }
+      ${
+        dismissed.length
+          ? `<details id="lm-dismissed" ${state.showDismissed ? 'open' : ''}>
+        <summary>Different people (${dismissed.length})</summary>
+        ${dismissed
+          .map(
+            ({ names }, index) => `<div class="lm-ignored">
+          <span>${names.map(esc).join(' · ')}</span><button type="button" class="le-link" data-restore="${index}">Restore</button>
+        </div>`,
+          )
+          .join('')}
+      </details>`
+          : ''
+      }
+      <p class="lm-feedback" role="alert">${esc(state.matchError)}</p>`
+    state.matchError = ''
+    container.onclick = (event) => {
+      const button = event.target.closest('button')
+      if (!button) return
+      const { pair, dismiss, restore } = button.dataset
+      if (pair != null) {
+        state.showMatches = false
+        state.showDismissed = false
+        selectPair(active[pair].names)
+      } else if (button.id === 'lm-more') {
+        state.allMatches = !state.allMatches
+        state.showMatches = true
+        showSuggestions(selectPair)
+        if (!state.allMatches) $('#lm-found').scrollIntoView({ block: 'start' })
+      } else if (dismiss != null || restore != null) {
+        state.showDismissed = Boolean($('#lm-dismissed')?.open)
+        button.textContent = 'Saving…'
+        markPair(
+          revision,
+          restore != null ? dismissed[restore].names : active[dismiss].names,
+          restore != null,
+        )
+      }
+    }
+    for (const [id, field] of [
+      ['#lm-found', 'showMatches'],
+      ['#lm-dismissed', 'showDismissed'],
+    ]) {
+      const group = $(id)
+      if (group)
+        group.ontoggle = () => {
+          if (group.isConnected) state[field] = group.open
+        }
+    }
+  }
   function choose() {
     if (state.rename) {
       root.innerHTML = `<section class="lm-review le-length">
@@ -1008,7 +1248,7 @@ window.JournalMergeView = function ({
       return
     }
     const last = data.lastPeopleMerge
-    root.innerHTML = `<div class="lm-choose">
+    root.innerHTML = `<section id="lm-suggestions" aria-label="Possible duplicates"></section><div class="lm-choose">
       <section>
         <h2>Which names belong to one person?</h2>
         <label class="lm-search">${icon('search', 18)}<input type="search" id="lm-search" aria-label="Search people" placeholder="Search by name" autocomplete="off" spellcheck="false" value="${esc(state.filter)}"></label>
@@ -1016,7 +1256,7 @@ window.JournalMergeView = function ({
       </section>
       <section class="lm-summary">
         <div class="lm-selection">
-          <h3 id="lm-total" aria-live="polite"></h3>
+          <h3 id="lm-total" tabindex="-1" aria-live="polite"></h3>
           <div id="lm-chips"></div>
           <label class="le-field">Name to keep<select id="lm-keep"></select></label>
           <label class="le-field" id="lm-new" hidden>New display name<input id="lm-custom" autocomplete="off" placeholder="Full name" value="${esc(state.custom)}"></label>
@@ -1032,6 +1272,7 @@ window.JournalMergeView = function ({
     function filter() {
       const q = search.value.trim().toLowerCase()
       const matches = people.filter((name) => name.toLowerCase().includes(q))
+      if (!q) matches.sort((a, b) => Number(names.has(b)) - Number(names.has(a)))
       choices.innerHTML =
         matches
           .map((name) => {
@@ -1098,6 +1339,17 @@ window.JournalMergeView = function ({
     }
     $('#lm-review').onclick = () => review(false)
     if (last) $('#lm-undo').onclick = () => review(true)
+    showSuggestions((pair) => {
+      names.clear()
+      for (const name of pair) names.add(name)
+      state.keep = pair[0]
+      state.custom = state.filter = ''
+      state.useCustom = false
+      choose()
+      scrollTop()
+      $('#lm-total').focus({ preventScroll: true })
+      $('.lm-selection').scrollIntoView({ block: 'nearest' })
+    })
     filter()
     selection()
     if (state.mergeMessage) {
@@ -1108,14 +1360,22 @@ window.JournalMergeView = function ({
   function review(undo) {
     let plan
     try {
-      plan = undo ? PeopleMerge.undo(data) : state.rename ? PeopleMerge.rename(data, state.ref, state.custom ?? state.ref) : PeopleMerge.plan(data, [...names], state.keep || state.custom)
+      plan = undo
+        ? PeopleMerge.undo(data)
+        : state.rename
+          ? PeopleMerge.rename(data, state.ref, state.custom ?? state.ref)
+          : PeopleMerge.plan(data, [...names], state.keep || state.custom)
     } catch (e) {
       error(e.message)
       return
     }
     const visible = plan.changes.filter((c) => get(c.id))
     const privateCount = plan.changes.length - visible.length
-    const title = undo ? 'Restore the original names?' : state.rename ? 'Rename to ' + plan.keep + '?' : 'Keep ' + plan.keep + '?'
+    const title = undo
+      ? 'Restore the original names?'
+      : state.rename
+        ? 'Rename to ' + plan.keep + '?'
+        : 'Keep ' + plan.keep + '?'
     const caption = undo ? 'Original names' : state.rename ? 'Current name' : 'Selected names'
     const affected = count(plan.changes.length)
     const undoNotice =
@@ -1342,7 +1602,68 @@ window.JournalMergeView = function ({
   }
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2><div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div><div class="le-entries">${people().map(personRow).join('')}</div>`
+    const count = matches().active.length
+    const suggestion = count
+      ? btn(
+          'merge',
+          `<span>${I('people', 19)}${num(count, 'possible duplicate')}</span><span>Review ${I('right', 16)}</span>`,
+          'lm-notice',
+        )
+      : ''
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2><div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
+  }
+  // Only names indexed from the visible timeline participate. A decision is
+  // about an unordered pair and follows either person's subsequent rename.
+  let suggestions
+  const pairKey = (pair) => JSON.stringify([...pair].sort())
+  function matches() {
+    if (suggestions) return suggestions
+    const data = replica.cache.data
+    const ignored = new Map()
+    for (const pair of data.ignoredPeoplePairs || []) {
+      const names = pair.map((name) => PeopleMerge.resolve(data, name))
+      if (names[0] !== names[1] && names.every((name) => personMap.has(name)))
+        ignored.set(pairKey(names), { names })
+    }
+    const active = PeopleSuggestions.find(people(), byPerson).filter(
+      (match) => !ignored.has(pairKey(match.names)),
+    )
+    suggestions = { active, dismissed: [...ignored.values()] }
+    return suggestions
+  }
+  async function markPair(revision, pair, restore) {
+    if (saving) return
+    saving = true
+    app.inert = true
+    const offset = scroller.scrollTop
+    try {
+      const data = replica.cache.data
+      const previous = data.ignoredPeoplePairs || []
+      const ignoredPeoplePairs = restore
+        ? previous.filter(
+            (saved) => pairKey(saved.map((name) => PeopleMerge.resolve(data, name))) !== pairKey(pair),
+          )
+        : [...previous, pair]
+      await replica.applyReviewed(revision, { ...data, ignoredPeoplePairs })
+      if (!restore && pair.every((name) => state.names.has(name))) {
+        state.names.delete(pair.find((name) => name !== state.ref))
+        state.keep = ''
+        state.useCustom = false
+        state.custom = ''
+      }
+      state.showMatches = true
+      notify(restore ? 'Removed from Different people' : 'Marked as different people')
+    } catch (error) {
+      state.matchError = /^Your journal changed/.test(error.message)
+        ? 'Your journal changed. Check the latest names and try again.'
+        : 'Couldn’t confirm your choice. Check sync before trying again.'
+    } finally {
+      saving = false
+      app.inert = false
+    }
+    render(offset)
+    const feedback = $('.lm-feedback:not(:empty)')
+    if (feedback) feedback.scrollIntoView({ block: 'nearest' })
   }
   function formerNames(name) {
     return (replica.cache.data.peopleAliases || [])
@@ -1731,6 +2052,7 @@ window.JournalMergeView = function ({
   }
   function rebuild() {
     const { data } = replica.view
+    suggestions = undefined
     reflections = data.reflections
     meta.clear()
     stories = data.events
@@ -1932,6 +2254,9 @@ window.JournalMergeView = function ({
         data: replica.view.data,
         revision: replica.cache.revision,
         people: personIndex,
+        matches: state.rename ? null : matches(),
+        markPair,
+        displayDate,
         byPerson,
         get,
         esc,

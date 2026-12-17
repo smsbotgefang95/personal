@@ -567,3 +567,86 @@ test('a stale merge cannot retry automatically against a different set of people
   assert.equal(server.revision, 8)
   assert.deepEqual(server.data, original)
 })
+
+test('bilingual suggestions show context before review and sync only an explicit choice', async (t) => {
+  const data = fixture()
+  data.events[0].people = 'Chen Yu 陈雨'
+  data.events[1].people = '陈雨'
+  data.events[2].people = 'T. Lane'
+  data.events[3].people = 'Tony Lane'
+  data.events[4].people = 'Toby Lane'
+  const original = structuredClone(data)
+  const { get, select, click, server, wait } = await screen(t, { phone: true, data })
+  await click('people')
+  assert.match(get('.lm-notice').textContent, /1 possible duplicate/)
+  get('.lm-notice').click()
+  assert.match(get('.lm-reason').textContent, /Chinese name/)
+  assert.match(get('.lm-match').textContent, /Walk <b>outside<\/b>/)
+  assert.equal(select('.lm-match b'), null)
+  assert.doesNotMatch(get('#lm-suggestions').textContent, /Tony|Toby|Archived visit|Excluded/)
+  assert.equal(select('#lm-names input:checked'), null)
+  get('[data-pair]').click()
+  assert.equal(get('#lm-keep').value, 'Chen Yu 陈雨')
+  assert.equal(get('#lm-found').open, false)
+  assert.equal(server.revision, 7)
+  get('#lm-found').open = true
+  get('[data-dismiss]').click()
+  await wait(() => !!select('#lm-dismissed'), 'saving different people')
+  assert.equal(get('#lm-review').disabled, true)
+  assert.equal(server.revision, 8)
+  assert.deepEqual(server.data, { ...original, ignoredPeoplePairs: [['Chen Yu 陈雨', '陈雨']] })
+  const other = await screen(t, { data: structuredClone(server.data) })
+  await other.click('people')
+  assert.equal(other.select('.lm-notice'), null)
+  await other.click('merge')
+  assert.equal(other.select('[data-pair]'), null)
+  other.get('#lm-dismissed').open = true
+  other.get('[data-restore]').click()
+  await other.wait(() => !!other.select('[data-pair]'), 'restoring pair')
+  assert.deepEqual(other.server.data, { ...original, ignoredPeoplePairs: [] })
+  other.get('[data-pair]').click()
+  other.get('#lm-review').click()
+  assert.equal(other.server.revision, 8)
+  other.get('#lm-confirm').click()
+  await other.wait(() => !!other.select('[data-do="person"]'), 'return to People')
+  assert.equal(other.server.revision, 9)
+  assert.equal(other.select('.lm-notice'), null)
+  const expected = structuredClone(original.events)
+  expected[1].people = 'Chen Yu 陈雨'
+  assert.deepEqual(other.server.data.events, expected)
+})
+
+test('a stale Different people action cannot overwrite a newer journal revision', async (t) => {
+  const data = fixture()
+  data.events[0].people = 'Claire Wood'
+  data.events[2].people = 'CLAIRE WOOD'
+  const { server, get, click, wait } = await screen(t, { data })
+  await click('people')
+  await click('merge')
+  server.beforePush = (newer) => { newer.events[0].notes = 'Saved elsewhere' }
+  get('[data-dismiss]').click()
+  await wait(() => get('.lm-feedback').textContent.trim(), 'suggestion conflict')
+  assert.match(get('.lm-feedback').textContent, /journal changed/)
+  assert.equal(server.data.ignoredPeoplePairs, undefined)
+  assert.equal(server.data.events[0].notes, 'Saved elsewhere')
+  assert.deepEqual(server.log.filter((r) => r.method === 'POST').map((r) => r.status), [409])
+})
+
+test('a dismissed pair follows a rename, and a device can undo the dismissal independently', async (t) => {
+  const data = fixture()
+  data.events[0].people = 'Jamie Lane'
+  data.events[2].people = 'JAMIE LANE'
+  data.ignoredPeoplePairs = [['Former spelling', 'Jamie Lane']]
+  data.peopleAliases = [['Former spelling', 'JAMIE LANE']]
+  const { server, get, select, click, wait } = await screen(t, { data })
+  await click('people')
+  await click('merge')
+  assert.equal(select('[data-pair]'), null)
+  const ignored = get('#lm-dismissed')
+  assert.doesNotMatch(ignored.textContent, /Former spelling/)
+  ignored.open = true
+  get('[data-restore]').click()
+  await wait(() => !!select('[data-pair]'), 'renamed pair')
+  assert.deepEqual(server.data.ignoredPeoplePairs, [])
+  assert.deepEqual(server.data.peopleAliases, data.peopleAliases)
+})

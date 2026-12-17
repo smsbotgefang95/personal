@@ -467,3 +467,121 @@ for (const phone of [false, true]) {
     assert.deepEqual(data().events, original.events)
   })
 }
+
+// Synthetic suggestions use the same in-memory bridge as the merge tests above.
+async function suggestionScreen(t, phone) {
+  const device = await screen(t, phone)
+  const { select, click, remote } = device
+  await remote((d) => {
+    d.events[0].people = 'Jamie Lane, Robin Woods'
+    d.events[1].people = 'JAMIE LANE'
+    d.events[1].notes = 'JAMIE LANE · 保留原文'
+    d.events[2].people = 'Emery Bell'
+    d.events[3].people = 'ROBIN WOODS'
+    d.events.push({ id: 'archived', area: 'Social', date: '2021-06-01', archived: true, people: 'EMERY BELL' })
+    d.reflections['2024-04'] = 'A walk with Jamie Lane'
+  })
+  const original = copy(device.data())
+  const press = async (selector) => {
+    const button = select(selector)
+    assert.ok(button, 'Missing suggestion control ' + selector)
+    button.click()
+    await new Promise((done) => setImmediate(done))
+  }
+  const pair = '#lm-suggestions .lm-match'
+  const preview = async () => {
+    await press(pair + ' [data-pair]')
+    const selected = [...select('#lm-names').querySelectorAll('input[type="checkbox"]:checked')]
+    assert.deepEqual(selected.map((el) => el.value).sort(), ['JAMIE LANE', 'Jamie Lane'])
+    const keep = select('#lm-keep')
+    keep.value = 'Jamie Lane'
+    keep.dispatchEvent(new keep.ownerDocument.defaultView.Event('change', { bubbles: true }))
+    await press('#lm-review')
+    assert.ok(select('#lm-confirm'))
+    assert.deepEqual(device.bridge.pushes, [], 'Selecting or reviewing a suggested pair must not write')
+    assert.deepEqual(device.cache().data, original)
+  }
+  await click('people')
+  await click('merge')
+  assert.ok(select(pair), 'Expected a suggestion for the two visible spellings')
+  assert.match(select(pair).textContent, /Jamie Lane/)
+  assert.match(select(pair).textContent, /JAMIE LANE/)
+  assert.equal(select('#lm-suggestions').querySelectorAll('.lm-match').length, 1)
+  assert.doesNotMatch(select('#lm-suggestions').textContent, /ROBIN WOODS|EMERY BELL/)
+  assert.deepEqual(device.bridge.pushes, [])
+  return { ...device, original, press, pair, preview }
+}
+
+for (const phone of [false, true]) {
+  const platform = phone ? 'iPhone' : 'Mac'
+  test(platform + ' suggested pair replaces manual selections, previews, cancels, merges and undoes', async (t) => {
+    const { original, select, preview, press, click, bridge, data, cache } = await suggestionScreen(t, phone)
+    await press('#lm-names input[value="Robin Woods"]')
+    await preview()
+    await click('back')
+    assert.deepEqual(data(), original)
+    assert.deepEqual(bridge.pushes, [])
+    await click('merge')
+    await preview()
+    await press('#lm-confirm')
+    const expected = copy(original.events)
+    expected[1].people = 'Jamie Lane'
+    assert.deepEqual(data().events, expected)
+    assert.deepEqual(data().reflections, original.reflections)
+    assert.deepEqual(data().peopleAliases, [['JAMIE LANE', 'Jamie Lane']])
+    assert.deepEqual(bridge.pushes.map((p) => p.revision), [2])
+    await click('merge')
+    assert.equal(select('#lm-suggestions .lm-match'), null)
+    await press('#lm-undo')
+    assert.equal(bridge.pushes.length, 1)
+    await press('#lm-confirm')
+    assert.deepEqual(bridge.pushes.map((p) => p.revision), [2, 3])
+    assert.deepEqual(data().events, original.events)
+    assert.deepEqual(data().peopleAliases ?? [], [])
+    assert.deepEqual(cache().data, data())
+    assert.deepEqual(cache().pending, [])
+    await click('merge')
+    assert.ok(select('#lm-suggestions .lm-match [data-pair]'))
+  })
+}
+
+test('marking two people as different and restoring their suggestion never edits memories', async (t) => {
+  const { original, pair, select, press, click, bridge, data, cache } = await suggestionScreen(t, true)
+  await press(pair + ' [data-dismiss]')
+  assert.deepEqual(bridge.pushes.map((p) => p.revision), [2])
+  assert.deepEqual(data().events, original.events)
+  assert.deepEqual(data().reflections, original.reflections)
+  assert.deepEqual(data().peopleAliases ?? [], [])
+  assert.deepEqual(cache().data, data())
+  await click('back')
+  await click('merge')
+  assert.equal(select(pair), null)
+  const dismissed = select('#lm-dismissed')
+  assert.ok(dismissed)
+  dismissed.open = true
+  assert.match(dismissed.textContent, /Jamie Lane/)
+  assert.match(dismissed.textContent, /JAMIE LANE/)
+  await press('#lm-dismissed [data-restore]')
+  assert.deepEqual(bridge.pushes.map((p) => p.revision), [2, 3])
+  assert.ok(select(pair + ' [data-pair]'))
+  assert.equal(select('#lm-dismissed [data-restore]'), null)
+  assert.deepEqual(data().events, original.events)
+  assert.deepEqual(data().reflections, original.reflections)
+  assert.deepEqual(cache().data, data())
+  assert.deepEqual(cache().pending, [])
+})
+
+test('a suggested merge reviewed before another device changed the names cannot overwrite it', async (t) => {
+  const { original, preview, press, bridge, data, cache } = await suggestionScreen(t, false)
+  await preview()
+  bridge.beforePush = (d) => {
+    d.events[1].people = 'Another person'
+    d.events[1].notes = 'Changed on the phone'
+  }
+  bridge.beforePush(original)
+  await press('#lm-confirm')
+  assert.deepEqual(bridge.pushes.map((p) => p.revision), [2])
+  assert.deepEqual(data(), original)
+  assert.deepEqual(cache().data, original)
+  assert.deepEqual(cache().pending, [])
+})
