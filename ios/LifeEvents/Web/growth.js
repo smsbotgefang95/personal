@@ -282,6 +282,10 @@ window.PersonalGrowth = (()=>{
         if(x.lesson.trim() && x.raw.lessonApplication)
           for(const item of versions(x.raw.lessonApplication)) add(item.date,'Lessons',item.status+' · '+x.lesson,'growthLesson',x.id)
       }
+      for(const r of Object.values(data.valuesLibrary||{})) {
+        if(r.kind==='annotation'&&!visible.some(x=>'entry:'+x.id===r.id)) continue
+        for(const v of versions(r)) add(v.date,'Values & principles',(v.moment||v.status||'Reflection')+' · '+v.title,'pvDetail',r.id)
+      }
       const sorted=rows.sort((a,b)=>b.date.localeCompare(a.date))
       const years=unique(sorted.map(x=>x.date.slice(0,4)))
       const types=unique(sorted.flatMap(x=>x.type.split(' · ')))
@@ -338,7 +342,7 @@ window.PersonalGrowth = (()=>{
       const history=saved?versions(saved).reverse().map(v=>`<article><h4>${esc(v.date)} · ${esc(v.status)}</h4>
         ${v.theme?note(v.theme):''}${v.note?`<p class="pg-text">${esc(v.note)}</p>`:''}
         ${choices.filter(([key])=>v.evidence.includes(key)).map(([,name,act,id])=>link(act,name,id)).join('')}</article>`).join(''):''
-      return card(x.title,`<p class="pg-text">${esc(x.lesson)}</p>`+link('read','Open original entry',x.id))+
+      return card(x.title,`<p class="pg-text">${esc(x.lesson)}</p>`+link('read','Open original entry',x.id)+link('pvLesson','Create principle',x.id))+
         `<form id="pg-lesson" class="le-form">
         <label class="le-field">Application status<select name="status">${stages.map(s=>`<option${s===a.status?' selected':''}>${s}</option>`).join('')}</select></label>
         ${note('Recognized · noticed it. Practicing · trying it. Applied · put it into practice. Integrated · now a habit.')}

@@ -1832,3 +1832,109 @@ for(const phone of [false,true]){
     assert.equal(data().events.length,4)
   })
 }
+
+for (const phone of [false,true]) test('Apple Journal media opens only the selected entry original on '+(phone?'phone':'Mac'), async t => {
+  const {select,click,remote} = await screen(t,phone)
+  const name = 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE.mov'
+  await remote(d => {
+    d.events[0].appleResources = ['../Resources/'+name,'../Resources/../../private.mov']
+    d.events[1].appleResources = ['../Resources/'+name.replace('mov','jpeg')]
+  })
+  const handler = select('main').ownerDocument.defaultView.webkit.messageHandlers.journal
+  const post = handler.postMessage
+  const calls = []
+  handler.postMessage = input => {
+    if (!input.op.startsWith('media')) return post(input)
+    calls.push([input.op, input.name])
+    return Promise.resolve('YWJj')
+  }
+  await click('read','first')
+  assert.equal(select('.le-media').children.length,1)
+  assert.equal(select('.le-media img').hidden,false)
+  select('.le-media button').click()
+  assert.deepEqual(calls,[['mediaPreview',name],['mediaOpen',name]])
+})
+
+for (const phone of [false,true]) test('Values library, origins, alignment, decisions, moments and integrity '+phone,async t=>{
+  const {click,field,select,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>{
+    Object.assign(d.events[0],{lesson:'Plan ahead',decision:true,expected:'Time',actual:'More time'})
+    d.goals={'goal-a':{title:'Long walk',changed:'2024-01-01',status:'Active',history:[],linkedIds:[]}}
+  })
+  const original=copy(data().events)
+  await click('year')
+  await click('values')
+  for(const name of ['core','rules','align','choices','living','integrity']){
+    await click('pvPage',name)
+    assert.ok(select('.pv-page'))
+    assert.doesNotMatch(select('.pv-page').textContent,/Excluded/)
+    await click('back')
+  }
+  assert.equal(bridge.pushes.length,0)
+  await click('pvPage','core')
+  const library=()=>Object.values(data().valuesLibrary)
+  for(let i=0;i<6;i++){
+    await click('pvNew','value')
+    field('title','Care '+i)
+    select('[name=core]').click()
+    await click('pvSave')
+    if(i===5){
+      assert.match(select('.le-error').textContent,/Five/)
+      select('[name=core]').click()
+      await click('pvSave')
+    }
+    assert.equal(library().length,i+1)
+  }
+  const id=library()[0].id
+  await click('pvEdit',id)
+  field('definition','Supporting family')
+  await click('pvSave')
+  assert.equal(library()[0].history.length,1)
+  await click('year')
+  await click('lessons')
+  await click('pvLesson','first')
+  assert.equal(select('[name=title]').value,'Plan ahead')
+  select('[name=refs]').click()
+  await click('pvSave')
+  assert.equal(library().at(-1).origin,'entry:first')
+  await click('year')
+  await click('values')
+  await click('pvPage','align')
+  await click('pvEdit','goal:goal-a')
+  select('[name=refs]').click()
+  await click('pvSave')
+  assert.match(select('.pv-page').textContent,/active goals or commitments · 1/)
+  await click('back')
+  await click('pvPage','choices')
+  await click('pvEdit','entry:first')
+  select('[name=refs]').click()
+  field('impact-'+id,'Positive')
+  field('moment','Lived my value')
+  field('reflection','I showed up')
+  await click('pvSave')
+  await click('back')
+  await click('pvPage','living')
+  assert.match(select('.pv-page').textContent,/Lived my value/)
+  await click('back')
+  await click('pvPage','integrity')
+  await click('pvReview',id)
+  field('score','8')
+  await click('pvSave')
+  assert.match(select('.pv-page').textContent,/8\/10/)
+  await click('pvDetail',id)
+  assert.match(select('.pv-page').textContent,/I showed up/)
+  assert.deepEqual(data().events,original)
+})
+
+test('All longer guided reviews open integrity and return to the selected period',async t=>{
+  const {click,select,bridge}=await screen(t,true)
+  await click('year')
+  for(const kind of ['Monthly','Quarterly','Yearly']){
+    await click('guide',kind)
+    await click('pvPage','integrity')
+    assert.ok(select('.pv-page'))
+    await click('back')
+    assert.ok(select('.le-guide'))
+  }
+  assert.equal(bridge.pushes.length,0)
+})

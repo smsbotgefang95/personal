@@ -191,6 +191,7 @@ window.LifeJournalWeb = (() => {
   function decide(conflict, type) {
     const text = (x) => (x == null || x === '' ? '(empty)' : typeof x === 'string' ? x : JSON.stringify(x))
     el('web-field').textContent = type === "priorities" ? "Choose which Life Balance priorities to keep." :
+      type === "values" ? "Review this values or principles change." :
       type === "focus" ? "Choose which daily or weekly plan to keep." :
       type === "dashboardSetting" ? "Choose which dashboard change to keep." :
       type === "goal" ? "Choose which version of this vision or goal to keep." :

@@ -1,4 +1,48 @@
 import SwiftUI
+import QuickLook
+import ImageIO
+import AVFoundation
+
+private enum JournalMedia {
+    static func file(_ name: String) -> URL? {
+        let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 2, UUID(uuidString: String(parts[0])) != nil,
+              ["jpeg","png","heic","gif","mov","mp4"].contains(parts[1]) else { return nil }
+        #if os(macOS)
+        let folder = URL.applicationSupportDirectory.appending(path: "LifeEvents/AppleMedia")
+        #else
+        let folder = URL.applicationSupportDirectory.appending(path: "AppleMedia")
+        #endif
+        let url = folder.appendingPathComponent(name)
+        guard url.resolvingSymlinksInPath().deletingLastPathComponent().path == folder.resolvingSymlinksInPath().path,
+              (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
+        return url
+    }
+
+    static func preview(_ url: URL) async throws -> String {
+        let image: CGImage
+        if ["mov","mp4"].contains(url.pathExtension) {
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 720, height: 720)
+            image = try await generator.image(at: .zero).image
+        } else {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 720
+                  ] as CFDictionary) else { throw JournalError.storage }
+            image = thumb
+        }
+        let bytes = NSMutableData()
+        guard let output = CGImageDestinationCreateWithData(bytes, "public.jpeg" as CFString, 1, nil) else { throw JournalError.storage }
+        CGImageDestinationAddImage(output, image, nil)
+        guard CGImageDestinationFinalize(output) else { throw JournalError.storage }
+        return bytes.base64EncodedString()
+    }
+}
+
 import WebKit
 import Network
 #if os(iOS)
@@ -135,6 +179,7 @@ private struct JournalWindow: View {
             host.sceneChanged(.active)
         }
 #endif
+        .quickLookPreview($host.mediaURL)
         .sheet(isPresented: $host.pairing, onDismiss: { host.endPairing(false) }) {
             PairDevice(host: host)
         }
@@ -324,6 +369,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     }
 
     @Published var loadFailed = false
+    @Published var mediaURL: URL?
     @Published var pairing = false
     private var pairingReply: ((Any?, String?) -> Void)?
     private weak var webView: WKWebView?
@@ -403,6 +449,22 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
               message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url),
               let input = message.body as? [String: Any], let op = input["op"] as? String else {
             replyHandler(nil, "invalid")
+            return
+        }
+        if op == "mediaPreview" || op == "mediaOpen" {
+            guard let name = input["name"] as? String, let url = JournalMedia.file(name) else {
+                replyHandler(nil, "missing")
+                return
+            }
+            if op == "mediaOpen" {
+                if active { mediaURL = url }
+                replyHandler(true, nil)
+            } else {
+                Task {
+                    do { replyHandler(try await JournalMedia.preview(url), nil) }
+                    catch { replyHandler(nil, "preview") }
+                }
+            }
             return
         }
         if op == "pair" {
