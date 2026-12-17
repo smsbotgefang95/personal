@@ -981,13 +981,42 @@
   function refForm() {
     return create()
   }
+  let snapshot
+  if (!browser) replica.onVerified = async () => {
+    snapshot = null
+    try {
+      const result = await native({ op: 'dashboard' })
+      if (result?.status === 200 && result.value?.rows)
+        snapshot = { ...result.value, fetched: Date.now() }
+    } catch { /* Metadata outages must never interrupt journal sync. */ }
+  }
+  function dashboard(verified) {
+    const d = snapshot
+    const age = d ? (Date.now() - d.fetched) / 1000 : Infinity
+    let full = !!verified && d?.server === replica.cache.revision && age >= 0 && age < 120 && navigator.onLine !== false
+    const time = t => t ? esc(new Date(t * 1000).toLocaleString()) : 'Unknown'
+    const devices = ['mac', 'iphone'].map(key => {
+      const row = d?.rows[key]
+      const stale = row && (age < 0 || d.now - row.checked + age >= 120)
+      const state = !row ? 'Unknown' : row.revision < d.server ? 'Behind' :
+        !row.clean ? 'Pending changes' : stale ? 'Stale' :
+        row.success === row.checked && row.revision === d.server ? 'Confirmed' : 'Unverified'
+      if (state !== 'Confirmed') full = false
+      return `<h3>${key === 'mac' ? 'Mac' : 'iPhone'} · ${esc(row?.revision ?? '—')} · ${state}${stale && state !== 'Stale' ? ' (stale)' : ''}</h3>
+        <p>Last successful sync · ${time(row?.success)}<br>Silent push received · ${time(row?.received)}</p>`
+    }).join('')
+    return `<section class="le-block"><h2>Sync Dashboard</h2>
+      ${full ? '<strong style="color:#197447">✓ Fully synchronized</strong>' : '<strong>Sync unconfirmed</strong>'}
+      <p>Server revision ${esc(d?.server ?? '—')} · Checked ${time(d?.now)}</p>${devices}
+      <p>Reports expire after two minutes. An offline device may have newer edits.</p></section>`
+  }
   function syncView() {
     const { data, conflicts } = replica.view,
       cache = replica.cache
     conflictSnapshot = conflicts
     const verified = replica.mode === 'Up to date' && !cache.pending.length &&
       replica.serverRevision === cache.revision && replica.lastSync
-    cover('Journal sync', verified ? 'Fully synchronized at last check' :
+    cover('Journal sync', verified ? 'Local copy up to date' :
       cache.pending.length && replica.mode === 'Up to date' ? 'Changes pending' : replica.mode)
     const receipt = replica.background
     const status = browser ? '' : `<p>Local revision ${cache.revision} · Last server revision ${replica.serverRevision ?? 'Unknown'}</p>
@@ -1017,7 +1046,7 @@
           `<section class="le-saved"><h3>${esc(get(c.id)?.title || c.id)} · ${esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
-    return `<div class="le-length le-sync">${summary}${status}<p>${esc(when)}</p>
+    return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
  <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
  ${browser ? '' : `<details class="le-cue"><summary>Verify locked sync</summary>
  <p>This locks the journal and queues one labeled test entry for background sync. It goes directly to Recently deleted and stays recoverable in the archive.</p>
@@ -1464,6 +1493,12 @@
   })
   theme.addEventListener('change', landscape)
   new ResizeObserver(landscape).observe($('#le-cover'))
+  window.addEventListener('offline', () => { snapshot = null; if (state.view === 'sync') updated() })
+  setInterval(() => {
+    if (snapshot && state.view === 'sync' && !document.hidden &&
+        Object.values(snapshot.rows).some(r => snapshot.now - r.checked + (Date.now()-snapshot.fetched)/1000 >= 120)
+        && document.querySelector('.le-sync strong')?.textContent.includes('Fully synchronized')) updated()
+  }, 1000)
   window.addEventListener('online', () => replica.sync())
   setInterval(
     () => {

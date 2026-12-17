@@ -65,6 +65,7 @@ async function screen(t, phone, drafts) {
             return { ok: true }
           }
           if (bridge.offline) return { status: 0 }
+          if (msg.op === 'dashboard') return {status:200, value:bridge.dashboard}
           if (msg.op === 'push') {
             bridge.pushes.push(copy(msg))
             if (bridge.beforePush) {
@@ -904,4 +905,20 @@ test('locked sync check leaves one recoverable probe for the native worker', asy
   const probe=cache().pending[0].fields
   assert.ok(probe.archived && probe.deletedAt && probe.area)
   assert.match(probe.title,/^Locked sync test/)
+})
+
+for (const phone of [true, false]) test('dashboard requires two fresh confirmations phone='+phone, async t => {
+  const {click,bridge,select}=await screen(t,phone)
+  await click('sync')
+  const status = () => select('.le-sync').textContent
+  assert.doesNotMatch(status(), /Fully synchronized/)
+  const row = {revision:1, clean:true, checked:500, success:500}
+  bridge.dashboard = {now:500,server:1,rows:{mac:row,iphone:{...row}}}
+  await click('retry')
+  assert.match(status(), /Fully synchronized/)
+  for (const changes of [{revision:0},{checked:300},{clean:false},{success:499}]) {
+    bridge.dashboard.rows.iphone = {...row,...changes}
+    await click('retry')
+    assert.doesNotMatch(status(), /Fully synchronized/)
+  }
 })

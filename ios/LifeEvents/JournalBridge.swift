@@ -133,14 +133,14 @@ struct JournalTransport {
                 ["kind":"registerPush", "environment":environment, "token":token])
         }
         if let action {
-            guard let kind = action["kind"] as? String, ["history", "backup", "code"].contains(kind),
+            guard let kind = action["kind"] as? String, ["history", "backup", "code", "dashboard"].contains(kind),
                   push == nil else { throw JournalError.invalid }
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("1", forHTTPHeaderField: "X-Life-Action")
             var fields = ["kind": kind]
             if kind == "history" { fields["id"] = action["id"] as? String }
-            request.httpBody = try JSONSerialization.data(withJSONObject: fields)
+            request.httpBody = try JSONSerialization.data(withJSONObject: kind == "dashboard" ? action : fields)
         }
         if let push {
             guard let version = Self.revision(push["revision"]), let journal = push["data"] as? [String: Any],
@@ -259,6 +259,19 @@ actor JournalBridge {
     private var nativeRevision = 0
     private var receiptURL: URL { directory.appending(path: "BackgroundSync.json") }
 
+    private var latest: [String: Any]?
+    private func report(_ remote: [String: Any], key: String) async throws -> [String: Any] {
+        guard let disk = try read(includeDrafts: false)["cache"] as? [String: Any],
+              let revision = JournalTransport.revision(disk["revision"]),
+              revision == JournalTransport.revision(remote["revision"]),
+              let document = disk["data"] as? NSDictionary,
+              document.isEqual(remote["data"]),
+              let pending = disk["pending"] as? [Any] else { throw JournalError.storage }
+        return try await transport.request(key: key, action: [
+            "kind":"dashboard", "revision":revision, "clean":pending.isEmpty,
+            "received":UserDefaults.standard.integer(forKey:"lastSilentReceipt")])
+    }
+
     func registerPush(_ token: Data) async throws -> Bool {
         guard let key = try keychain.read(silent: true) else { return false }
         let response = try await transport.request(key: key, registration: token)
@@ -277,6 +290,7 @@ actor JournalBridge {
               let prior = JournalTransport.revision(local["revision"]), prior > 0 else { return false }
         let remote = try await transport.request(key: key)
         guard generation == start, !Task.isCancelled, remote["status"] as? Int == 200 else { return false }
+        var confirmed = remote
         var plan = try Self.reconcile(local, remote, web: web)
         guard let base = plan["cache"] as? [String: Any] else { return false }
         var uploaded = false
@@ -286,6 +300,7 @@ actor JournalBridge {
             // A competing writer or expired task leaves the durable queue for retry.
             guard generation == start, answer["status"] as? Int == 200 else { return false }
             plan = try Self.reconcile(base, answer, web: web, acknowledging: true)
+            confirmed = answer
             uploaded = true
         }
         try Task.checkCancellation()
@@ -314,6 +329,7 @@ actor JournalBridge {
                                    "time":receipt["time"]!, "locked":locked && lockToken == unlockCount]
         }
         try store(JSONSerialization.data(withJSONObject: receipt), to: receiptURL)
+        _ = try? await report(confirmed, key: key)
         return revision != prior
     }
 
@@ -416,14 +432,18 @@ actor JournalBridge {
         case "write":
             try write(input)
             return ["ok": true]
-        case "pull", "push", "service":
+        case "pull", "push", "service", "dashboard":
             guard canWrite else { throw JournalError.storage }
             do {
                 guard let credential = try keychain.importIfNeeded(from: bootstrap) else {
                     return ["status": 401, "error": "unauthorized"]
                 }
-                return try await transport.request(key: credential, push: op == "push" ? input : nil,
+                if op == "dashboard", let latest { return try await report(latest, key: credential) }
+                guard op != "dashboard", input["kind"] as? String != "dashboard" else { throw JournalError.invalid }
+                let result = try await transport.request(key: credential, push: op == "push" ? input : nil,
                                                    action: op == "service" ? input : nil)
+                if op != "service", result["status"] as? Int == 200 { latest = result }
+                return result
             } catch let error as JournalError {
                 return ["status": 0, "error": error.rawValue]
             } catch {

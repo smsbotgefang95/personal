@@ -250,6 +250,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     }
 
     func receivePush(background: Bool) async throws -> Bool {
+        UserDefaults.standard.set(Int(Date().timeIntervalSince1970), forKey:"lastSilentReceipt")
         checkTimeout()
         if active && !locked {
             command("sync")

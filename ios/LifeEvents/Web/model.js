@@ -287,6 +287,7 @@ const Journal = (() => {
           this.serverRevision = this.cache.revision
           this.mode = 'Up to date'
           this.lastSync = Date.now()
+          await this.onVerified?.()
         },
       )
       this.busy = operation.catch(() => {})
@@ -349,6 +350,7 @@ const Journal = (() => {
           this.serverRevision = this.cache.revision
           this.mode = 'Up to date'
           this.lastSync = Date.now()
+          await this.onVerified?.()
           return
         }
         const answer = await this.call({ op: 'push', revision: cache.revision, data })

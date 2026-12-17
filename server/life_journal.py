@@ -445,6 +445,42 @@ def register_push(root, label, fields):
     return 200, {"registered": True}
 
 
+def dashboard(root, label, fields):
+    names = ("iphone", "mac")
+    paired = devices(root)
+    if label not in names or label not in paired:
+        return 403, {"error": "native_required"}
+    now = int(time.time())
+    revision = load(root)["revision"]
+    path = root / "sync-dashboard.json"
+    try:
+        saved = read(path)
+    except FileNotFoundError:
+        saved = {}
+    rows = {}
+    for name in names:
+        item = saved.get(name, {})
+        if name in paired and item.get("binding") == paired[name]:
+            rows[name] = item
+    row = rows.setdefault(label, {"binding": paired[label]})
+    version = fields.get("revision")
+    push = fields.get("received", 0)
+    if (type(version) is not int or not 0 < version <= revision or
+            type(push) is not int or not 0 <= push <= now + 60 or
+            type(fields.get("clean")) is not bool):
+        return 400, {"error": "invalid_ack"}
+    if version >= row.get("revision", 0):
+        row.update(revision=version, checked=now, clean=fields["clean"])
+        if fields["clean"] and version == revision:
+            row["success"] = now
+    row["received"] = max(row.get("received", 0), push)
+    if rows != saved or row.get("checked") == now:
+        write(path, rows)
+    return 200, {"server": revision, "now": now, "device": label,
+                 "rows": {name: {k: v for k, v in item.items() if k != "binding"}
+                          for name, item in rows.items()}}
+
+
 def private_action(root, label, request, fields, web):
     kind = fields.get("kind")
     if web:
@@ -463,6 +499,8 @@ def private_action(root, label, request, fields, web):
             access["active"] = 0 if kind == "lock" else int(time.time())
             write(path, access)
             return 200, {"minutes": access["minutes"], "seconds": remaining(access)}
+    elif kind == "dashboard":
+        return dashboard(root, label, fields)
     elif kind == "registerPush":
         return register_push(root, label, fields)
     elif kind == "code":

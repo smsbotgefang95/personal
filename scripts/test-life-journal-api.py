@@ -95,6 +95,23 @@ class JournalTests(unittest.TestCase):
         return subprocess.run([sys.executable, "-B", str(SERVER / "life_journal.py"), *args],
                               input=stdin, capture_output=True, timeout=10)
 
+    def test_dashboard(self):
+        self.assertEqual(self.push()[0], 200)
+        def ack(token, **fields):
+            return self.request("POST", token=token, extras=[("X-Life-Action", "1")],
+                                data=dict({"kind":"dashboard","revision":1,"clean":True}, **fields))
+        self.assertEqual(ack(None)[0], 401)
+        self.assertEqual(ack(TOKEN, revision=2)[0], 400)
+        self.request(token=SECOND)
+        self.assertEqual(set(ack(TOKEN)[1]["rows"]), {"mac"})
+        rows = ack(SECOND, clean=False)[1]["rows"]
+        self.assertNotIn("success", rows["iphone"])
+        rows = ack(SECOND, received=123)[1]["rows"]
+        self.assertEqual(rows["iphone"]["received"], 123)
+        self.assertEqual(rows["mac"]["received"], 0)
+        self.assertNotIn("binding", str(rows))
+        self.assertIn("success", rows["iphone"])
+
     def test_push_only_for_paired_devices_and_confirmed_peer_saves(self):
         fields = {"kind":"registerPush", "token":"7f"*32, "environment":"development"}
         def enroll(**kwargs):
