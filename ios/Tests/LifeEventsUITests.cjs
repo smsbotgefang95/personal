@@ -782,6 +782,8 @@ test('dashboard counts secondary tags and drills into the selected month', async
   })
   await click('areas')
   changeControl(select('#le-areaMonth'),'04')
+  assert.equal(select('.le-stats label:first-of-type .le-picker span').textContent, 'April')
+  assert.equal(select('.le-stats label:last-of-type .le-picker span').textContent, '2024')
   assert.equal(action('monthArea','6').textContent,'1')
   assert.equal(select('[aria-label="Social, 2 in 2024"]').textContent,'2')
   await click('monthArea','6')
