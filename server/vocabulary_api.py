@@ -2053,7 +2053,7 @@ def add_water_entry(incoming, now=None):
         payload = water_history()
         # Imported IDs never came through the add route. Even a pending
         # deletion that settles during a retry cannot make them new again.
-        if entry["id"] in payload.get("browserIds", []):
+        if entry["id"] in payload.get("browserIds", []) or entry["id"] in payload.get("browserCopies", {}):
             return 409, {"ok": False, "error": "browser_entry_already_processed"}
         day_total, entry = change_water(payload, entry)
     return 200, {"ok": True, "entry": entry, "totalMl": day_total, "message": f"Logged {entry['amountMl']} milliliters of water. Today's total is {day_total} milliliters."}
@@ -2071,14 +2071,15 @@ def hydration_item(entry):
 
 def retired_browser_ids(payload):
     # A tab with an old local copy must not recreate a drink after a phone
-    # deletion. Only the original IDs survive, never the deleted details.
-    return sorted(set(payload.get("browserIds", [])) - {e["id"] for e in payload["entries"]})
+    # deletion or separate a pair the user chose to count once.
+    deleted = set(payload.get("browserIds", [])) - {e["id"] for e in payload["entries"]}
+    return sorted(deleted.union(payload.get("browserCopies", {})))
 
 
 def browser_water_candidates(body):
-    if not isinstance(body, dict) or body.get("mode") not in ("preview", "import"):
+    if not isinstance(body, dict) or body.get("mode") not in ("preview", "import", "combine"):
         raise ValueError
-    applying = body["mode"] == "import"
+    applying = body["mode"] != "preview"
     if set(body) != ({"mode", "entries", "expected"} if applying else {"mode", "entries"}):
         raise ValueError
     if not isinstance(body["entries"], list) or not body["entries"]:
@@ -2104,7 +2105,7 @@ def browser_water_candidates(body):
     if applying and (not isinstance(expected, dict) or set(expected) != set(grouped) or
                      any(not isinstance(t, str) or not re.fullmatch("[0-9a-f]{64}", t) for t in expected.values())):
         raise ValueError
-    return grouped, expected
+    return grouped, expected, body["mode"] == "combine"
 
 
 def browser_water_rows(days):
@@ -2129,13 +2130,25 @@ def browser_water_rows(days):
     return result
 
 
-def sync_browser_water(grouped, expected):
+def browser_water_pair(entries, excess):
+    # Only offer a choice if exactly one pair has identical local times
+    # and amounts and that one extra copy accounts for the entire gap.
+    matches = {}
+    for entry in entries:
+        key = (entry["time"], entry["amountMl"])
+        matches.setdefault(key, []).append(entry)
+    repeats = [group for group in matches.values() if len(group) > 1]
+    if len(repeats) == 1 and len(repeats[0]) == 2 and repeats[0][0]["amountMl"] == excess:
+        return sorted(repeats[0], key=lambda e: (e["createdAt"], e["id"]))
+
+
+def sync_browser_water(grouped, expected, combine=False):
     # Unlike logging a new drink this operation never modifies a sheet row.
     # The saved calendar total must already include all candidate drinks.
     # Do not recover pending writes as a side effect here.
     with WATER_LOG_LOCK:
         payload = load_water_log_payload(strict=True)
-        known = set(payload.get("browserIds", []))
+        known = set(payload.get("browserIds", [])).union(payload.get("browserCopies", {}))
         saved = {}
         for e in payload["entries"]:
             saved.setdefault(e["date"], []).append(e)
@@ -2179,17 +2192,33 @@ def sync_browser_water(grouped, expected):
             if any((e["time"], e["amountMl"]) in shared for e in entries):
                 result["reason"] = "possible_duplicate"
                 continue
-            if itemized > total:
-                result["reason"] = "amount_mismatch"
-                continue
             # A manual stop can differ from the latest timed drink. Keep
             # both as recorded, and invalidate previews when either changes.
             token = hydration_revision([total, stop, current, sorted(entries, key=lambda e: e["id"])])
+            if itemized > total:
+                pair = browser_water_pair(entries, itemized - total)
+                if not pair:
+                    result["reason"] = "amount_mismatch"
+                    continue
+                keep, copy = pair
+                if not combine:
+                    result.update(reason="repeated_pair", token=token, keepId=keep["id"], copyId=copy["id"],
+                                  repeatTime=copy["time"], repeatMl=copy["amountMl"])
+                    continue
+            elif combine:
+                result["reason"] = "changed"
+                continue
             if expected is None:
                 result.update(status="ready", token=token)
             elif expected[day] != token:
                 result["reason"] = "changed"
             else:
+                if combine:
+                    # Retain the complete second record for recovery, outside
+                    # the active history. Save both sides in one atomic file.
+                    payload.setdefault("browserCopies", {})[copy["id"]] = {"entry": copy, "keptId": keep["id"]}
+                    entries = [e for e in entries if e["id"] != copy["id"]]
+                    itemized = total
                 added.extend(entries)
                 stops = payload.setdefault("legacyStops", {})
                 if total == itemized or not stop:
@@ -2934,11 +2963,11 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(size)
             if len(raw) != size:
                 raise ValueError
-            grouped, expected = browser_water_candidates(parse_unique_json(raw))
+            grouped, expected, combine = browser_water_candidates(parse_unique_json(raw))
         except (ValueError, OverflowError, RecursionError):
             return error(400, "invalid_browser_water")
         try:
-            result = sync_browser_water(grouped, expected)
+            result = sync_browser_water(grouped, expected, combine)
         except (OSError, ValueError, RuntimeError):
             return error(502, "history_unavailable")
         self.send_json(200, result, cors=False)

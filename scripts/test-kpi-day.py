@@ -809,6 +809,52 @@ class DayTest(unittest.TestCase):
         self.assertEqual(self.browser_sync(items, expected)[DAY]["status"], "review")
         self.assertEqual(len(self.request(path=WATER)["entries"]), 1)
 
+    def test_browser_water_repeat_needs_separate_choice_and_keeps_copy(self):
+        self.row["water"] = 500
+        keep = {**BROWSER_DRINK, "amountMl": 250}
+        duplicate = {**keep, "id": "water-1797465600001-cafe", "createdAt": "2026-12-17T00:00:00.001Z"}
+        other = {**keep, "id": "water-1797465600002-beef", "time": "14:01"}
+        items = [duplicate, other, keep]
+        preview = self.browser_sync(items)[DAY]
+        self.assertEqual((preview["status"], preview["reason"], preview["copyId"], preview["keepId"]),
+                         ("review", "repeated_pair", duplicate["id"], keep["id"]))
+        tokens = {DAY: preview["token"]}
+        self.assertEqual(self.browser_sync(items, tokens)[DAY]["status"], "review")
+        combine = {"mode": "combine", "entries": items, "expected": tokens}
+        self.row["water"] = 750  # Both events really could have happened.
+        self.assertEqual(self.browser_sync(items)[DAY]["status"], "ready")
+        self.assertEqual(self.request(combine, path=BROWSER_SYNC)["days"][0]["status"], "review")
+        self.row["water"] = 500
+        self.assertEqual(self.request({**combine, "expected": {DAY: "0"*64}}, path=BROWSER_SYNC)["days"][0]["status"], "review")
+        self.assertEqual(self.request(path=WATER)["entries"], [])
+        self.assertEqual(self.request(combine, path=BROWSER_SYNC)["days"][0]["status"], "imported")
+        self.assertEqual(self.request(combine, path=BROWSER_SYNC)["days"][0]["status"], "known")
+        self.assertEqual(self.writes, 0)
+        result = self.request(path=WATER, key=PAIRED)
+        self.assertEqual(result["retiredBrowserIds"], [duplicate["id"]])
+        self.assertEqual([e["id"] for e in result["entries"]], [other["id"], keep["id"]])
+        archive = API.load_water_log_payload()["browserCopies"][duplicate["id"]]
+        self.assertEqual(archive, {"entry": {**duplicate, "source": "site"}, "keptId": keep["id"]})
+        self.assertNotIn("browserCopies", result)
+        self.request(duplicate, path=WATER, status=409)
+        self.rows[NEXT_DAY] = None
+        self.move_drink(result["entries"][1], amountMl=250, time="14:05")
+        self.assert_balance(DAY, "250", "14:01")
+        self.assert_balance(NEXT_DAY, "250", "14:05")
+        self.assertEqual(self.request(combine, path=BROWSER_SYNC)["days"][0]["status"], "known")
+        self.assertEqual(len(self.request(path=WATER)["entries"]), 2)
+
+    def test_browser_water_ambiguous_repeats_never_combined(self):
+        self.row["water"] = 500
+        items = [{**BROWSER_DRINK, "id": f"water-1797465600000-face{i}", "amountMl": 250} for i in range(4)]
+        self.assertEqual(self.browser_sync(items[:3])[DAY]["reason"], "amount_mismatch")
+        for e in items[2:]:
+            e["time"] = "09:00"
+        self.assertEqual(self.browser_sync(items)[DAY]["reason"], "amount_mismatch")
+        self.row["water"] = 490
+        self.assertEqual(self.browser_sync(items[:3])[DAY]["reason"], "amount_mismatch")
+        self.assertFalse(API.WATER_LOG_DATA_PATH.exists())
+
     def test_browser_sync_keeps_pending_water_operations_untouched(self):
         expected = {DAY: self.browser_sync([BROWSER_DRINK])[DAY]["token"]}
         self.fail = "before"

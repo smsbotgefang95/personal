@@ -1531,6 +1531,7 @@ const browserOnlyWater = e => !e.synced && !e.source && !e.revision;
 let browserWaterPlan = null;
 let browserWaterBusy = false;
 let browserWaterSummary = null;
+let retiredBrowserWater = new Set();
 
 function browserWaterEntries() {
   return readWaterLog().filter(browserOnlyWater)
@@ -1550,7 +1551,9 @@ function renderBrowserWaterPanel() {
   panel.hidden = !entries.length && !browserWaterSummary;
   button.hidden = !connected || !entries.length;
   button.disabled = false;
-  button.textContent = browserWaterPlan ? 'Sync ' + drinkCount(browserWaterPlan.entries.length) + ' to My Health' : 'Check older drinks';
+  button.textContent = !browserWaterPlan ? 'Check older drinks'
+    : browserWaterPlan.pairs.length ? 'Count each pair once and sync ' + drinkCount(browserWaterPlan.entries.length - browserWaterPlan.pairs.length)
+    : 'Sync ' + drinkCount(browserWaterPlan.entries.length) + ' to My Health';
   document.getElementById('browserWaterStatus').textContent = browserWaterSummary?.message ||
     (connected ? drinkCount(entries.length) + ' saved here. Check these against the saved totals and last drink times before syncing to My Health.'
       : 'Connect Daily to check these drinks against the saved totals.');
@@ -1563,11 +1566,14 @@ function renderBrowserWaterPanel() {
     pending: 'A previous save is still pending.',
     changed: 'History changed. Check again.'
   };
-  document.getElementById('browserWaterReview').innerHTML = (browserWaterSummary?.review || []).map(day => {
+  const details = [...(browserWaterPlan?.pairs || []), ...(browserWaterSummary?.review || [])];
+  document.getElementById('browserWaterReview').innerHTML = details.map(day => {
     const balance = Number.isInteger(day.savedMl) && Number.isInteger(day.itemizedMl)
       ? ' Saved ' + day.savedMl + ' mL, drinks ' + day.itemizedMl + ' mL.' : '';
+    const reason = day.reason === 'repeated_pair' ? 'Two ' + day.repeatMl + ' mL drinks at ' + day.repeatTime + '.'
+      : reasons[day.reason] || 'Check this day before syncing.';
     return '<div><button type="button" data-review-day="' + escapeHtml(day.date) + '">' + escapeHtml(day.date) + '</button> · ' +
-      escapeHtml((reasons[day.reason] || 'Check this day before syncing.') + balance) + '</div>';
+      escapeHtml(reason + balance) + '</div>';
   }).join('');
 }
 document.getElementById('browserWaterReview').addEventListener('click', event => {
@@ -1627,7 +1633,7 @@ async function syncBrowserWater() {
     let remainders = 0, separateStops = 0;
     for (const [index, batch] of batches.entries()) {
       const days = new Set(batch.map(e => e.date));
-      const body = { mode: plan ? 'import' : 'preview', entries: batch };
+      const body = { mode: !plan ? 'preview' : plan.pairs.length ? 'combine' : 'import', entries: batch };
       if (plan) body.expected = Object.fromEntries([...days].map(date => [date, plan.tokens.get(date)]));
       if (batches.length > 1) status.textContent = (plan ? 'Syncing' : 'Checking') + ' older drinks · ' + (index + 1) + ' of ' + batches.length;
       const result = await hydrationApi('water', 'POST', body, 'browser-sync');
@@ -1644,22 +1650,32 @@ async function syncBrowserWater() {
       if (days.size) throw new Error('Missing day');
     }
     if (plan) {
-      await confirmBrowserWater(entries, review);
+      await confirmBrowserWater(plan, review);
     } else {
       if (snapshot !== JSON.stringify(browserWaterEntries())) throw new Error('History changed');
+      // Never include a possible repeat in an ordinary import. Present the
+      // exact dates, amounts and times for a separate, explicit decision.
+      const pairs = ready.size ? [] : review.filter(day => day.reason === 'repeated_pair' &&
+        /^[0-9a-f]{64}$/.test(day.token) && day.copyId !== day.keepId &&
+        [day.copyId, day.keepId].every(id => entries.some(e => e.id === id && e.date === day.date &&
+          e.time === day.repeatTime && e.amountMl === day.repeatMl)));
+      for (const pair of pairs) ready.set(pair.date, pair.token);
+      const unresolved = review.filter(day => !pairs.includes(day));
       const matched = entries.filter(e => ready.has(e.date));
-      if (matched.length) browserWaterPlan = { entries: matched, tokens: ready, snapshot };
-      const message = drinkCount(matched.length) + (matched.length === 1 ? ' fits' : ' fit') + ' the saved totals across ' + ready.size + (ready.size === 1 ? ' day.' : ' days.') +
+      if (matched.length) browserWaterPlan = { entries: matched, tokens: ready, snapshot, pairs };
+      const message = pairs.length
+        ? 'Counting each identical pair once matches the saved totals. Sync will keep a recovery copy of each extra record and leave totals and stop times unchanged.'
+        : drinkCount(matched.length) + (matched.length === 1 ? ' fits' : ' fit') + ' the saved totals across ' + ready.size + (ready.size === 1 ? ' day.' : ' days.') +
         ' Sync keeps daily totals and stop times unchanged.' +
         (remainders ? ' Additional untimed water stays on ' + remainders + (remainders === 1 ? ' day.' : ' days.') : '') +
         (separateStops ? ' Separate stop times stay on ' + separateStops + (separateStops === 1 ? ' day.' : ' days.') : '');
-      browserWaterSummary = { snapshot, message: message + browserWaterReviewText(review), review };
+      browserWaterSummary = { snapshot, message: message + browserWaterReviewText(unresolved), review: unresolved };
     }
   } catch {
     // A lost reply might mean a whole batch is already committed. Read the
     // authoritative IDs before offering another check, never repeat the write.
     let confirmed = false;
-    if (plan) confirmed = await confirmBrowserWater(plan.entries, review).catch(() => false);
+    if (plan) confirmed = await confirmBrowserWater(plan, review).catch(() => false);
     if (!confirmed) browserWaterSummary = { snapshot: JSON.stringify(browserWaterEntries()), review,
       message: 'Could not confirm every drink. Use Sync Daily, then check any remaining older drinks again.' };
   } finally {
@@ -1674,13 +1690,15 @@ function browserWaterReviewText(review) {
   return ' ' + review.length + (review.length === 1 ? ' day needs' : ' days need') + ' review. Those drinks stay in this browser.';
 }
 
-async function confirmBrowserWater(entries, review) {
+async function confirmBrowserWater({ entries, pairs }, review) {
   if (!await syncWaterLogFromServer()) throw new Error('Refresh required');
   const shared = new Set(readWaterLog().filter(e => e.synced && /^[0-9a-f]{64}$/.test(e.revision)).map(e => e.id));
   const confirmed = entries.filter(e => shared.has(e.id)).length;
-  if (entries.some(e => !shared.has(e.id) && !review.some(day => day.date === e.date))) throw new Error('Unconfirmed drink');
+  const archived = new Set(pairs.filter(day => shared.has(day.keepId) && retiredBrowserWater.has(day.copyId)).map(day => day.copyId));
+  if (entries.some(e => !shared.has(e.id) && !archived.has(e.id) && !review.some(day => day.date === e.date))) throw new Error('Unconfirmed drink');
   browserWaterSummary = { snapshot: JSON.stringify(browserWaterEntries()), review,
-    message: drinkCount(confirmed) + ' synced to My Health. Daily totals and stop times stayed the same.' + browserWaterReviewText(review) };
+    message: drinkCount(confirmed) + ' synced to My Health. Daily totals and stop times stayed the same.' +
+      (archived.size ? ' Extra records kept for recovery · ' + archived.size + '.' : '') + browserWaterReviewText(review) };
   return true;
 }
 
@@ -1693,6 +1711,7 @@ async function syncWaterLogFromServer(refreshDays = true) {
   // drink after it was deleted or replace one that changed days on the phone.
   const previous = readWaterLog();
   const retired = new Set(remote.retiredBrowserIds || []);
+  retiredBrowserWater = retired;
   const local = previous.filter(entry => !entry.synced && !entry.source && !retired.has(entry.id));
   const merged = new Map(local.map(entry => [entry.id, entry]));
   for (const entry of remote.entries) merged.set(entry.id, { ...entry, synced: true });

@@ -588,6 +588,37 @@ async function browserWaterOpenInTwoTabs() {
   }
 }
 
+async function browserWaterPairChoice() {
+  const { ctx, el, date, server, click, requests, token } = browserWaterSetup();
+  const first = browserDrink(date, '09:00', 250);
+  const second = { ...first, id: first.id + 'eb' };
+  const last = browserDrink(date, '11:00', 250);
+  const items = [first, second, last];
+  ctx.writeWaterLog(items);
+  server.browserSync = ({ mode }) => {
+    const day = { date, count: 3, savedMl: 500, itemizedMl: 750, reason: 'repeated_pair', repeatTime: '09:00',
+      repeatMl: 250, status: 'review', token: token(date), copyId: second.id, keepId: first.id };
+    if (mode === 'combine') {
+      for (const record of [first, last]) server.drinks.push({ ...record, source: 'site', revision: 'a'.repeat(64) });
+      server.retiredBrowserIds.push(second.id);
+      throw Error('Reply lost');
+    }
+    return response({ ok: true, days: [day] });
+  };
+  await click();
+  assert.match(el('syncBrowserWaterBtn').textContent, /Count each pair once and sync 2 drinks/);
+  assert.match(el('browserWaterReview').innerHTML, /Two 250 mL drinks at 09:00/);
+  assert.equal(server.drinks.length, 0);
+  await click();
+  assert.deepEqual(requests().map(r => r.mode), ['preview', 'combine']);
+  assert.equal(ctx.waterTotalForDate(date), 500);
+  assert.match(el('browserWaterStatus').textContent, /2 drinks synced.*recovery.*1/);
+  ctx.writeWaterLog(items);
+  await ctx.syncWaterLogFromServer();
+  assert.equal(ctx.waterTotalForDate(date), 500);
+  assert.equal(ctx.readWaterLog().length, 2);
+}
+
 async function lastWaterDeletion() {
   for (const connected of [true, false]) {
     const { ctx, el, date, fields, server, calls } = setup(connected);
@@ -1239,6 +1270,7 @@ async function disconnected() {
   await browserWaterBatches();
   await browserWaterRecovery();
   await browserWaterOpenInTwoTabs();
+  await browserWaterPairChoice();
   await lastWaterDeletion();
   await browserOnlyWaterClear();
   await waterDeletionRefresh();
