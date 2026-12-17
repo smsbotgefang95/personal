@@ -156,30 +156,67 @@
     input.closest('label').after(row)
     input.setAttribute('autocomplete','off')
     input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
-    if ((isJournalEditor() || state.view === "edit") && options.length) {
+    let search
+    const query = () => search?.value.trim().replace(/^[#＃]+/, '').trim().toLowerCase() || ''
+    function addTag(name) {
+      search.value = ''
+      input.value = Journal.entryTags(input.value + ',' + name).join(', ') + ', '
+      input.dispatchEvent(new Event('input', {bubbles:true}))
+    }
+    if ((isJournalEditor() || state.view === 'edit') && options.length) {
+      const group = document.createElement('div')
+      group.className = 'le-field'
+      group.style.gridTemplateColumns = 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))'
+      search = document.createElement('input')
+      search.type = 'search'
+      search.placeholder = 'Search saved tags…'
+      search.autocomplete = 'off'
+      search.setAttribute('aria-label', 'Search saved tags')
       const picker = document.createElement('select')
-      picker.className = 'le-select'
       picker.setAttribute('aria-label', 'Add a saved tag')
-      picker.add(new Option('Choose a saved tag…', ''))
-      picker.options[0].disabled = true
-      for (const {name} of options) picker.add(new Option(name, name))
-      row.before(picker)
+      group.append(search, picker)
+      row.before(group)
+      const prompt = new Option('Choose a saved tag…', '')
+      prompt.disabled = true
+      const items = options.map(({name,key}) => ({key, option:new Option(name,name)}))
+      let previousTerm
       function refreshPicker() {
         const used = new Set(Journal.entryTags(input.value).map(name => name.toLowerCase()))
-        options.forEach(({key}, i) => { picker.options[i + 1].disabled = used.has(key) })
+        const term = query()
+        const matches = items.filter(o => o.key.includes(term))
+        const count = matches.filter(o => !used.has(o.key)).length
+        picker.disabled = !count
+        prompt.text = !matches.length ? 'No matching tags' : !count ? 'Already added'
+          : term ? count + (count === 1 ? ' match' : ' matches') : 'Choose a saved tag…'
+        if (term !== previousTerm) {
+          picker.replaceChildren(prompt, ...matches.map(item => item.option))
+          previousTerm = term
+        }
+        for (const {key,option} of matches) option.disabled = used.has(key)
         picker.selectedIndex = 0
       }
       picker.addEventListener('change', () => {
-        if (!picker.value) return
-        input.value = Journal.entryTags(input.value + ',' + picker.value).join(', ') + ', '
-        input.dispatchEvent(new Event('input', {bubbles:true}))
+        if (picker.value) addTag(picker.value)
+      })
+      search.addEventListener('input', event => {
+        event.stopPropagation()
+        refreshPicker()
+        suggest()
+      })
+      search.addEventListener('keydown', event => {
+        if (event.isComposing || event.key !== 'Enter') return
+        event.preventDefault()
+        const available = [...picker.options].filter(o => !o.disabled)
+        const exact = available.find(o => o.value.toLowerCase() === query())
+        if (query() && (exact || available.length === 1)) addTag((exact || available[0]).value)
       })
       input.addEventListener('input', refreshPicker)
       refreshPicker()
     }
     function suggest() {
       const parts = input.value.split(/[,，]/)
-      const term = parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
+      const filtering = query()
+      const term = filtering || parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
       const used = new Set(Journal.entryTags(parts.join(',')).map(s => s.toLowerCase()))
       const matches = options.filter(o => !used.has(o.key) && o.key.includes(term))
       row.replaceChildren()
@@ -189,6 +226,7 @@
         button.className = 'le-hashtag'
         button.textContent = '#' + name
         button.onclick = () => {
+          if (filtering) return addTag(name)
           input.value = Journal.entryTags([...parts,name].join(',')).join(', ') + ', '
           input.dispatchEvent(new Event('input',{bubbles:true}))
           input.focus()

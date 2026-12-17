@@ -1107,6 +1107,16 @@ for (const phone of [false, true]) test('web journal saves multiple saved tags w
   const option = name => [...picker.options].find(o => o.value === name)
   assert.ok(option('Humor').disabled)
   for (const name of ['家庭', 'Travel']) {
+    const search = get('[aria-label="Search saved tags"]')
+    const filter = value => {
+      search.value = value
+      search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    }
+    filter('zzzzz')
+    assert.ok(picker.disabled)
+    filter(name.slice(-2).toUpperCase())
+    assert.equal(picker.options.length,2)
+    assert.equal(picker.disabled,false)
     assert.equal(option(name).disabled, false)
     picker.value = name
     picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change', { bubbles: true }))
@@ -1130,6 +1140,16 @@ test('existing entry can add a saved tag without changing its type', async t => 
   await click('read','first')
   await click('edit')
   const picker = get('select[aria-label="Add a saved tag"]')
+  const search = get('[aria-label="Search saved tags"]')
+  const filter = value => {
+    search.value = value
+    search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  filter('zzzzz')
+  assert.ok(picker.disabled)
+  filter('#rAV')
+  assert.equal(picker.options.length,2)
+  assert.equal(picker.disabled,false)
   picker.value = 'Travel'
   picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
   await click('save')
