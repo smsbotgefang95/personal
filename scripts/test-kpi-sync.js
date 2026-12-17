@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'kpi-dashboard.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '.fixtures', 'kpi-dashboard.html.txt'), 'utf8');
 const script = html.slice(html.indexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'));
 new vm.Script(script);
 const source = script.slice(0, script.lastIndexOf('\nrenderQuickUrineLog();'));

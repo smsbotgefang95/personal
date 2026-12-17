@@ -44,12 +44,17 @@ def tag(item):
     return [f'If-Match: "{item["revision"]}"']
 
 
-class Handler(API.Handler):
+class ProductionHandler(API.Handler):
     def setup(self):
         self.rfile, self.wfile = self.request
 
     def finish(self):
         pass
+
+
+class Handler(ProductionHandler):
+    # Exercise historical storage and migration logic only in synthetic tests.
+    parse_request = API.BaseHTTPRequestHandler.parse_request
 
 
 class DayTest(unittest.TestCase):
@@ -161,6 +166,14 @@ class DayTest(unittest.TestCase):
         self.assertNotIn(KEY.encode(), raw)
         self.assertNotIn(PAIRED.encode(), raw)
         return json.loads(raw)
+
+    def test_retired_endpoints(self):
+        from unittest.mock import patch
+        with patch.dict(globals(), Handler=ProductionHandler):
+            for path in (DAILY + "?date=" + DAY, WATER, URINE, BROWSER_SYNC, WATER + "/item", URINE + "/item"):
+                for verb in ("GET", "POST", "PUT", "DELETE", "OPTIONS"):
+                    result = self.request(path=path, verb=verb, status=410)
+                    self.assertEqual(result["error"], "health_tracker_retired")
 
     def test_access_denied(self):
         for path in (DAILY + "?date=" + DAY, SLEEP, WATER, URINE):

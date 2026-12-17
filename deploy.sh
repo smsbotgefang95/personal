@@ -54,7 +54,7 @@ echo "🧹 Cleaning and copying pages to web root..."
 sudo mkdir -p "$WEB_ROOT"
 # Native sources and the bundled itinerary are not website assets.
 # Retire the former public Life Events file. The private journal lives outside both trees.
-rsync -av --delete --filter='H /data/life-events.json' --exclude='/ios/' --exclude='/macos/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
+rsync -av --delete --filter='H /data/life-events.json' --filter='H /scripts/.fixtures/kpi-dashboard.html.txt' --filter='H /server/vocabulary_api.py' --exclude='/ios/' --exclude='/macos/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
 
 echo "📚 Preparing shared vocabulary data..."
 mkdir -p "$DATA_DIR"
@@ -402,34 +402,12 @@ server {
         proxy_set_header X-Forwarded-Proto \$scheme;
     }
 
-    location = /api/kpi-day {
-        client_max_body_size 16k;
-        access_log off;
-        proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
-
-    location ^~ /api/urine-entries {
-        client_max_body_size 16k;
-        proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
-
-    location ^~ /api/water-entries {
-        client_max_body_size 16k;
-        proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
+    # The native tracker uses local storage. Keep old bookmarks and shortcuts
+    # from reaching the shared API or being served cached dashboard content.
+    location = /kpi-dashboard.html { return 410; }
+    location = /api/kpi-day { access_log off; return 410; }
+    location ^~ /api/urine-entries { access_log off; return 410; }
+    location ^~ /api/water-entries { access_log off; return 410; }
 
     location = /api/smart-shopping {
         client_max_body_size 64m;
@@ -549,56 +527,9 @@ if not re.search(r"location\s+=\s+/api/life-journal\s*\{", text):
 
 """ + marker, 1)
 
-if "location ^~ /api/urine-entries" not in text:
-    urine_location = """
-    location ^~ /api/urine-entries {
-        client_max_body_size 16k;
-        proxy_pass http://127.0.0.1:8016;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-"""
-    marker = "    location = /api/smart-shopping {"
-    if marker not in text:
-        raise SystemExit("missing nginx insertion point for /api/urine-entries")
-    text = text.replace(marker, urine_location + marker, 1)
-
-if "location ^~ /api/water-entries" not in text:
-    water_location = """
-    location ^~ /api/water-entries {
-        client_max_body_size 16k;
-        proxy_pass http://127.0.0.1:8016;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-"""
-    marker = "    location = /api/smart-shopping {"
-    if marker not in text:
-        raise SystemExit("missing nginx insertion point for /api/water-entries")
-    text = text.replace(marker, water_location + marker, 1)
-
-if not re.search(r"location\s+=\s+/api/kpi-day\s*\{", text):
-    marker = "    location ^~ /api/water-entries {"
-    if marker not in text:
-        raise SystemExit("missing nginx insertion point for /api/kpi-day")
-    text = text.replace(marker, """    location = /api/kpi-day {
-        client_max_body_size 16k;
-        access_log off;
-        proxy_pass http://127.0.0.1:8016;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-""" + marker, 1)
+for retired in ("= /kpi-dashboard.html", "= /api/kpi-day", "^~ /api/urine-entries", "^~ /api/water-entries"):
+    if not re.search(r"location\s+" + re.escape(retired) + r"\s*\{[^}]*return 410;", text):
+        raise SystemExit(f"missing retired route {retired}")
 
 for endpoint, limit in (("books", "8m"), ("books/assist", "256k"), ("time-entries", "16m"), ("time-entries/tracker", "16k"), ("smart-shopping", "64m"), ("citizenship/word-progress", "64k"), ("logic/progress", "512k"), ("logic/open", "48k")):
     pattern = re.compile(r"(location = /api/" + re.escape(endpoint) + r" \{)([^}]*)(\})")

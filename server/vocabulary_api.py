@@ -2832,6 +2832,17 @@ def travel_snapshot(incoming=None, *, editor=False):
 class Handler(BaseHTTPRequestHandler):
     server_version = "VocabularyAPI/1.0"
 
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        path = self.path.split("?", 1)[0]
+        if any(path == route or path.startswith(route + "/")
+               for route in (KPI_DAY_PATH, "/api/water-entries", "/api/urine-entries")):
+            self.close_connection = True
+            self.send_json(410, {"ok": False, "error": "health_tracker_retired"}, cors=False)
+            return False
+        return True
+
     def send_json(self, status, payload, *, cors=True, travel_access=None, conditional=False, set_cookie=None):
         body = json.dumps(payload, ensure_ascii=False, separators=None if cors else (",", ":")).encode("utf-8")
         if conditional:
