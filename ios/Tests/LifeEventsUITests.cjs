@@ -2070,6 +2070,7 @@ for (const phone of [true,false]) test('review untagged journals across years an
   assert.equal(action('untagged').textContent, 'Untagged (1) · All years')
   assert.match(action('untagged').getAttribute('aria-label'), /Review journal entries/)
   await click('untagged')
+  assert.equal(select('.le-block .le-missing-tag[data-value="older"]').textContent, 'Add tags')
   await click('edit','older')
   field('entryTags',' # ,， ')
   await click('save')

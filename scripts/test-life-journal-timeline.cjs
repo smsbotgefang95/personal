@@ -1137,7 +1137,9 @@ for (const phone of [false, true]) test('compact review link includes earlier ye
   const { get, click } = await screen(t, { phone, data })
   assert.equal(get('.le-filters + .le-tag-review').textContent, 'Untagged (1) · All years')
   await click('untagged')
-  assert.ok(get('[data-do="edit"][data-value="older"]'))
+  assert.equal(get('.le-block .le-missing-tag[data-value="older"]').textContent, 'Add tags')
+  await click('edit', 'older')
+  assert.ok(get('[name=entryTags]'))
 })
 
 for (const phone of [false, true]) test('web journal saves multiple saved tags with typed tags, phone=' + phone, async t => {

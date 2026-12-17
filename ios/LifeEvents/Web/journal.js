@@ -1988,7 +1988,7 @@
       const list = untagged()
       cover('Untagged journal entries', list.length + ' across all years')
       return '<div class="le-length">' + (list.length ? list.map(x =>
-        '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-hashtag',x.id) + '</article>'
+        '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-missing-tag',x.id) + '</article>'
       ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
     },
     entryTag() {
