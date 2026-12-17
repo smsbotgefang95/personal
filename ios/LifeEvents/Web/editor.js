@@ -1,0 +1,100 @@
+'use strict'
+window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode }) {
+  const raw = mode === 'new' ? null : story?.raw
+  const yearly = raw && Journal.isYearly(raw)
+  const initialAreas = [...(selected || [])]
+  const initial = {}
+  function field(name, label, placeholder = '', rows = 0) {
+    let value = raw?.[name] ?? ''
+    if (name === 'date' && !raw) value = today
+    if (name === 'reflection') value = text ?? ''
+    if (name === 'lesson' && /^Imported from Google Sheet tab "/.test(value)) value = ''
+    if (name === 'action' && value === 'Review and decide the next concrete action.') value = ''
+    if (name === 'people' && Array.isArray(value)) value = value.join(', ')
+    const date = name === 'date' || name === 'endDate'
+    const type = date && (!value || Journal.validDate(value)) ? 'date' : 'text'
+    // Native text controls normalize newlines. Keep untouched source values verbatim.
+    initial[name] = String(value).replace(/\r\n?|\n/g, rows ? '\n' : '')
+    const attrs = `name="${name}" placeholder="${esc(placeholder)}"`
+    const input = rows
+      ? `<textarea ${attrs} rows="${rows}">\n${esc(initial[name])}</textarea>`
+      : `<input ${attrs} type="${type}" value="${esc(initial[name])}">`
+    return `<label class="le-field">${label}${input}</label>`
+  }
+  function lessonFields() {
+    return (
+      field('lesson', 'What did I learn?', '', mode === 'lesson' ? 6 : 3) +
+      field('action', 'What will I do next?', 'One small step…', 2)
+    )
+  }
+  function content() {
+    if (mode === 'lesson' || mode === 'reflect') {
+      cover('Reflection')
+      const prompt =
+        period?.length === 4
+          ? 'Which choice would you make again, and why?'
+          : 'What would you make time for again?'
+      return (
+        `<h3>${esc(mode === 'lesson' ? story.title : period.replace(/-00$/, ' · Yearly notes'))}</h3>` +
+        (mode === 'lesson' ? lessonFields() : field('reflection', prompt, '', 8))
+      )
+    }
+    cover(raw ? 'Edit event' : 'New event')
+    return `${field('title', 'What happened?', 'A moment worth remembering…')}
+   <div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
+   ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}
+   ${field('people', 'People', 'Separate names with commas')}
+   <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+   ${field('notes', 'Notes', 'What stood out?', 5)}
+   <details><summary>Topic and reflection</summary><div class="le-form le-cue">
+    ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${lessonFields()}
+   </div></details>`
+  }
+  const html = `<div class="le-length"><form id="le-editor" class="le-form">
+  <p class="le-error" role="alert"></p>${content()}</form></div>`
+  function save() {
+    const controls = document.getElementById('le-editor').elements
+    const fields = {}
+    for (const [key, original] of Object.entries(initial)) {
+      const value = controls.namedItem(key).value
+      if (value !== original || mode === 'new') fields[key] = value
+    }
+    if (mode === 'reflect') {
+      if (!('reflection' in fields)) return null
+      if (!fields.reflection.trim()) throw new Error('Write a reflection before saving.')
+      return Journal.reflection(period, text || null, fields.reflection)
+    }
+    if (mode !== 'lesson') {
+      const values = { ...initial, ...fields }
+      if ((!raw || 'title' in fields || 'notes' in fields) && !values.title.trim() && !values.notes.trim())
+        throw new Error('Give this event a title or add a note.')
+      if ('date' in fields || 'endDate' in fields || (yearly && controls.namedItem('exactDate').checked)) {
+        if (!Journal.validDate(values.date)) throw new Error('Enter a valid date.')
+        if (values.endDate && !Journal.validDate(values.endDate))
+          throw new Error('Enter a valid end date or leave it empty.')
+        if (values.endDate && values.endDate < values.date)
+          throw new Error('The end date must be on or after the start date.')
+        if (yearly && ('date' in fields || controls.namedItem('exactDate').checked)) fields.exactDate = true
+      }
+      if (
+        !raw ||
+        initialAreas.length !== selected.length ||
+        initialAreas.some((i) => !selected.includes(i))
+      ) {
+        if (!selected.length) throw new Error('Choose at least one life area.')
+        const names = selected.map((i) => areas[i])
+        fields.area = names.includes(raw?.area) ? raw.area : names[0]
+        fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
+      }
+      if (!raw)
+        fields.id =
+          'life-' +
+          Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(
+            '',
+          )
+    }
+    const op = Journal.patch(raw, fields)
+    return Object.keys(op.fields).length ? op : null
+  }
+  return { html, save }
+}

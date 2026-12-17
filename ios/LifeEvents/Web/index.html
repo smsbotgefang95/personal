@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Life Events</title>
+<link rel="stylesheet" href="journal.css">
+<script src="model.js" defer></script>
+<script src="landscape.js" defer></script>
+<script src="editor.js" defer></script>
+<script src="journal.js" defer></script>
+</head>
+<body>
+<div id="le-journal" aria-label="Life Events">
+  <header class="le-top">
+    <div class="le-leading"></div>
+    <button type="button" class="le-logo" data-do="timeline" aria-label="Life Events home">
+      <svg viewBox="0 0 40 38" aria-hidden="true">
+        <circle fill="#e4a258" cx="20" cy="10" r="6.7"/>
+        <path fill="currentColor" d="M2 8c10 0 16 7 17 18C10 24 3 20 2 8Zm36 0c-10 0-16 7-17 18C30 24 37 20 38 8Z"/>
+        <path fill="currentColor" opacity=".7" d="M1 21q10 1 18 9v5Q4 32 1 21Zm38 0Q29 22 21 30v5q15-3 18-14Z"/>
+      </svg>Life Events
+    </button>
+    <span class="le-navtitle"></span>
+    <div class="le-tools"></div>
+  </header>
+  <aside id="le-banner" aria-live="polite"></aside>
+  <div id="le-scroll">
+  <div id="le-cover" aria-label="Journal cover">
+    <canvas aria-hidden="true" width="2048" height="320"></canvas>
+    <div id="le-heading"></div>
+  </div>
+  <main id="le-content"><p>Opening your journal…</p></main>
+  </div>
+  <div id="le-status" role="status"></div>
+  <nav aria-label="Journal"></nav>
+  <div class="le-safe" aria-hidden="true"></div>
+  <template id="le-supper">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 248" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+  <linearGradient id="ledSky" x2="0" y2="1">
+    <stop stop-color="#102f37"/><stop offset="1" stop-color="#547976"/>
+  </linearGradient>
+  <radialGradient id="ledTable" cx=".36" cy=".18" r=".78">
+    <stop stop-color="#fff1bd"/><stop offset=".33" stop-color="#eab074"/><stop offset="1" stop-color="#b66643"/>
+  </radialGradient>
+  <linearGradient id="ledClay">
+    <stop stop-color="#dea463"/><stop offset=".22" stop-color="#b56543"/><stop offset=".79" stop-color="#733c34"/><stop offset="1" stop-color="#552f2c"/>
+  </linearGradient>
+  <linearGradient id="ledBrass">
+    <stop stop-color="#884637"/><stop offset=".33" stop-color="#ffd787"/><stop offset=".42" stop-color="#da8b47"/><stop offset=".8" stop-color="#924934"/><stop offset="1" stop-color="#f4ac5d"/>
+  </linearGradient>
+  <linearGradient id="ledWax">
+    <stop stop-color="#ffc578"/><stop offset=".35" stop-color="#ffecae"/><stop offset="1" stop-color="#cc7748"/>
+  </linearGradient>
+  <radialGradient id="ledShine">
+    <stop stop-color="#fffdbc"/><stop offset=".12" stop-color="#ffce69" stop-opacity=".9"/><stop offset=".3" stop-color="#ff9b3a" stop-opacity=".5"/><stop offset="1" stop-color="#ff992b" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="ledStipple" width="21" height="17" patternUnits="userSpaceOnUse">
+    <path fill="#602e22" d="m1 2 3-1-1 2zm11 10h3l-2 1zm-7-4 5-1-4 2zm11-3 2-2v2z"/>
+    <path fill="#ffe2a6" d="m1 13 4-1-2 2zm12-9 1-1 1 2zm-4 11 3-1-1 2zm9-5 2-1v2z"/>
+  </pattern>
+  <g id="ledBulb">
+    <circle r="15" fill="url(#ledShine)" opacity=".6"/>
+    <ellipse rx="2.8" ry="3.6" fill="#ffe8a9"/>
+  </g>
+  <g id="ledFlame">
+    <circle r="86" fill="url(#ledShine)" opacity=".84"/>
+    <path fill="#ffda6a" d="M-1 10C-12 6-2-4 1-15 0-6 13 8-1 10Z"/>
+    <path fill="#ffffda" d="M0 9Q-7 7 1-8Q8 7 0 9"/>
+    <path d="M0 16Q1 11-1 8" fill="none" stroke="#854635" stroke-width="1.6"/>
+  </g>
+  <g id="ledStem">
+    <ellipse cx="0" cy="20" rx="27" ry="5" fill="#8e432c" opacity=".42"/>
+    <path d="M-10-24Q-9-9-4-8C-6 1-2 8-18 12Q-35 19 0 20Q35 18 18 12C3 9 6 2 4-8Q11-12 10-24Z" fill="url(#ledBrass)"/>
+    <path d="M-14-35Q-16-18-1-18Q15-18 14-35Z" fill="url(#ledBrass)"/>
+    <path d="M-15-33Q0-31 15-33M-18 14Q-11 17-3 16" stroke="#ffda8c" stroke-width="2.2" fill="none"/>
+  </g>
+  <g id="ledGlass">
+    <ellipse cx="4" cy="96" rx="22" ry="4.5" fill="#723629" opacity=".48"/>
+    <path d="M-20 0C-25 19-35 44-4 54C0 58-1 80-3 87Q-4 90-17 91C-29 98 28 98 17 91Q3 90 3 86C2 78 0 58 4 54C33 44 25 22 20 0Z" fill="#ffda98" fill-opacity=".19" stroke="#ffd292" stroke-width="1.4"/>
+    <path d="M-23 25Q-25 47 0 52Q24 46 23 25Z" fill="#782938"/>
+    <path d="M-19 29Q-10 44 15 41Q3 54-9 48Q-20 44-19 29" fill="#511f30"/>
+    <ellipse cy="25" rx="23" ry="3.7" fill="#b54a41"/>
+    <g fill="none" stroke="#ffedba" stroke-linecap="round">
+      <ellipse cy="0" rx="20" ry="3.4" stroke-width="1.6"/>
+      <path d="M-16 6Q-20 17-20 28M-19 34l2 4" stroke-width="3"/>
+      <path d="M18 37Q17 41 13 43M0 55V76M-16 93l10 1" stroke-width="1.6"/>
+    </g>
+  </g>
+  <clipPath id="ledLattice"><ellipse cx="217" cy="172" rx="76" ry="25"/></clipPath>
+</defs>
+<path d="M0 0H480V248H0Z" fill="#492f2e"/>
+<path d="M46 0H437V126H46Z" fill="url(#ledSky)"/>
+<path fill="#30575a" d="M40 50L85 68Q124 71 172 65T258 58Q296 67 337 59T442 50V130H40Z"/>
+<path fill="#173b3e" d="M46 81L104 71L128 84L171 83L201 93L201 73L225 60L244 73L243 94L272 90L272 66L291 55L310 66V87L350 72L371 78L411 49L443 84V133H43Z"/>
+<path d="M191 80h5v6h-5zm18-5h4v6h-4zm12 0h4v5h-4zm57-5h5v6h-5zm18 1h4v5h-4zm-38 27h5v4h-5zm77-15h4v6h-4z" fill="#eebb79" opacity=".84"/>
+<path d="M81 0H96V120H81ZM247 0H259V120H247ZM401 0H414V120H401ZM45 117H440V132H45Z" fill="#1e302f"/>
+<path d="M82 0V116H395M248 0V116" fill="none" stroke="#a66a40" stroke-width="3"/>
+<path d="M55 0Q199 80 411-3" fill="none" stroke="#152d30" stroke-width="2.2"/>
+<use href="#ledBulb" x="74" y="13"/><use href="#ledBulb" x="108" y="27"/>
+<use href="#ledBulb" x="155" y="38"/><use href="#ledBulb" x="191" y="42"/>
+<use href="#ledBulb" x="229" y="43"/><use href="#ledBulb" x="274" y="39"/>
+<use href="#ledBulb" x="316" y="30"/><use href="#ledBulb" x="353" y="21"/>
+<use href="#ledBulb" x="393" y="10"/>
+<path fill="#944631" d="M0 0H81Q69 51 39 88L58 143H0ZM480 0H413Q425 56 453 96L444 145H480Z"/>
+<path fill="#c66b3c" d="M20 0H54Q47 48 25 81Q36 41 20 0ZM67 0H80Q69 49 35 88Q62 42 67 0ZM413 0H440Q438 52 454 84Q424 51 413 0Z"/>
+<path fill="#6d362c" d="M1 0Q20 53 14 84L25 132H0ZM480 130H463Q477 83 458 0H480Z"/>
+<path d="M0 135Q267 123 480 136V248H0Z" fill="url(#ledTable)"/>
+<path fill="#b46446" opacity=".49" d="M0 228L117 128H146L48 248H0ZM222 127H244L302 248H242ZM348 129H368L480 182V231Z"/>
+<path opacity=".4" fill="#ffdb96" d="M0 156L480 163V172L0 164ZM0 196L480 205V221L0 213Z"/>
+<path d="M102 134L0 210M181 130L124 253M325 134L459 248M0 176L480 183M0 236L439 247" fill="none" stroke="#fce2a3" opacity=".5" stroke-width="2"/>
+<ellipse cx="413" cy="154" rx="65" ry="9" fill="#783b2e" opacity=".5"/>
+<g fill="none" stroke="#9b8043" stroke-width="2.6">
+  <path d="M414 97Q390 16 313 9M416 102Q410 10 439-6M409 100Q441 53 491 32M408 94Q389 62 350 55M421 81Q458 62 481 77M406 77Q376 45 366 9"/>
+</g>
+<path fill="#305549" d="M375 37Q333 39 317 19Q363 18 375 37ZM392 55Q376 16 394 2Q407 29 392 55ZM415 64Q428 23 453 14Q448 49 415 64ZM428 76Q451 49 484 53Q464 73 428 76ZM401 80Q372 58 347 78Q377 88 401 80ZM419 79Q450 74 475 102Q433 100 419 79Z"/>
+<path fill="#8d9a60" d="M363 29Q351 8 331 3Q351 2 363 29ZM418 47Q416 23 425 15Q427 26 418 47ZM449 57Q464 26 476 30Q468 49 449 57ZM396 72Q357 53 356 46Q378 46 396 72ZM406 73Q391 59 407 37Q416 55 406 73Z"/>
+<path fill="#d5492c" d="M358 6a7 7 0 1 0 14 0a7 7 0 1 0-14 0M367 17a6 6 0 1 0 12 0a6 6 0 1 0-12 0M350 16a6 6 0 1 0 12 0a6 6 0 1 0-12 0M344 54a7 7 0 1 0 14 0a7 7 0 1 0-14 0M353 62a5 5 0 1 0 10 0a5 5 0 1 0-10 0M436 58a7 7 0 1 0 14 0a7 7 0 1 0-14 0M449 52a6 6 0 1 0 12 0a6 6 0 1 0-12 0"/>
+<path d="M384 79Q411 74 435 79L433 100C461 123 451 142 436 153Q410 159 384 152C368 140 359 112 386 99Z" fill="url(#ledClay)"/>
+<path d="M384 81Q408 85 436 80M370 124Q408 136 448 124M371 131Q409 142 448 131" fill="none" stroke="#edb172" stroke-width="3"/>
+<path d="M388 103Q379 109 378 118" stroke="#ffda8d" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M142 55Q148 51 157 54V109H142Z" fill="url(#ledWax)"/>
+<use href="#ledStem" x="149" y="140"/>
+<use href="#ledFlame" x="149" y="38"/>
+<path d="M86 86Q93 81 101 85V139H86Z" fill="url(#ledWax)"/>
+<use href="#ledStem" x="93" y="167"/>
+<use href="#ledFlame" x="93" y="69"/>
+<use href="#ledGlass" x="326" y="78"/>
+<use href="#ledGlass" transform="translate(30 101) scale(1.18)"/>
+<path d="M430 163L517 188L403 256H301Z" fill="#24463f"/>
+<path d="M429 161L472 174L365 248H296Z" fill="#486552"/>
+<path d="M448 171L332 250M451 176L343 250" stroke="#d6b579" stroke-width="2.5" fill="none"/>
+<g fill="#ffcf80" transform="translate(413 185) rotate(52)">
+  <path d="M-8 0H-6V17H-3V0H-1V17H2V0H4V17H6V0H8V20Q7 24 2 27L4 95Q0 104-4 95L-2 27Q-7 24-8 20Z"/>
+  <path d="M17 97L18 43Q11 16 22 1Q25-3 25 6V97Q21 101 17 97"/>
+</g>
+<ellipse cx="226" cy="204" rx="119" ry="35" fill="#713526" opacity=".54"/>
+<ellipse cx="216" cy="191" rx="121" ry="40" fill="#8b5437"/>
+<ellipse cx="216" cy="187" rx="123" ry="40" fill="#ffe8bb"/>
+<ellipse cx="216" cy="187" rx="114" ry="35" fill="none" stroke="#ce9760" stroke-width="2"/>
+<ellipse cx="219" cy="188" rx="96" ry="29" fill="#ba754c"/>
+<path fill="url(#ledBrass)" d="M130 172Q217 195 304 172L294 196C277 214 160 220 139 195Z"/>
+<ellipse cx="217" cy="173" rx="87" ry="30" fill="#b45727"/>
+<ellipse cx="217" cy="171" rx="84" ry="29" fill="#ffbc65" stroke="#d7813b" stroke-width="6" stroke-dasharray="2 8" stroke-linecap="round"/>
+<ellipse cx="217" cy="172" rx="76" ry="25" fill="#8f3421"/>
+<g clip-path="url(#ledLattice)" fill="none" stroke-width="7">
+  <path d="M97 191L206 137M125 194L235 140M151 196L261 142M178 198L288 144M206 200L314 146M235 201L342 147" stroke="#dd7936"/>
+  <path d="M98 150L212 203M126 148L239 201M153 146L266 199M179 144L292 197M206 142L319 195M233 140L346 193" stroke="#eca147"/>
+  <path d="M121 148L242 201M164 151L253 193M203 139L301 185M159 191L245 149M211 196L283 160" stroke="#ffce70" stroke-width="2"/>
+</g>
+<path d="M180 153Q212 143 256 152M167 193Q193 201 217 200" stroke="#ffdf8f" fill="none" stroke-width="3" stroke-linecap="round"/>
+<path d="M-11 249Q14 210 77 227Q34 231 30 248M49 249Q68 222 132 237Q84 241 83 249M19 245Q6 197-5 193V248" fill="#27493f"/>
+<path d="M4 243Q31 209 57 206Q39 232 4 243M76 248Q121 224 145 244Z" fill="#69804e"/>
+<g fill="#b93723"><circle cx="40" cy="237" r="11"/><circle cx="59" cy="243" r="10"/><circle cx="54" cy="225" r="9"/></g>
+<path d="M33 234l5-3m11-8 3-2m1 21 4-4" stroke="#f9ae5f" stroke-linecap="round" stroke-width="3"/>
+<path d="M0 0H480V248H0Z" fill="url(#ledStipple)" opacity=".13"/>
+</svg>
+  </template>
+</div>
+</body>
+</html>

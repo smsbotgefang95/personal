@@ -1,0 +1,331 @@
+// node --test ios/Tests/LifeEventsSyncTests.cjs
+// Exercise the app's own replica against isolated, JSON-only copies on two devices.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { createHash, webcrypto } = require('node:crypto')
+const { Replica, patch, reflection, hidden, isYearly } = require('../LifeEvents/Web/model.js')
+if (!globalThis.crypto) globalThis.crypto = webcrypto
+
+const copy = (value) => JSON.parse(JSON.stringify(value))
+const imported = {
+  id: 'sheet-import-1',
+  date: '2024-12-31',
+  area: 'Social',
+  sourceColumn: '聚会',
+  notes: '  Together\n一起喝茶  ',
+  people: 'Alex, Casey',
+  impact: 1,
+  importance: 4,
+  tags: 'test, imported',
+  extra: { history: ['α', '原文'] },
+}
+const created = {
+  id: 'new-walk',
+  date: '2026-05-10',
+  area: 'Health',
+  areas: ['Health', 'Social'],
+  title: 'A walk',
+  notes: '沿湖散步',
+  people: 'Alex',
+  sourceColumn: 'Walking',
+}
+const sample = {
+  events: [
+    imported,
+    { id: 'hidden', date: '2025-01-02', area: 'Social', sourceColumn: 'Quiet' },
+    { id: 'old', date: '2025-03-08', area: 'Health', archived: true },
+  ],
+  reflections: { 2024: 'Original thought' },
+  deletedImportIds: ['sheet-import-87'],
+  hiddenTopicRows: { Social: ['Quiet'] },
+  topicOrderByArea: { Social: ['聚会', 'Quiet'] },
+  future: { keep: ['未知', 1, false] },
+}
+
+function journal(data = sample) {
+  const server = { revision: data ? 1 : 0, data: copy(data), attempts: [], conflicts: 0 }
+  const snapshot = (status) => copy({ status, revision: server.revision, data: server.data })
+  function device() {
+    const state = { disk: null, online: true, paired: true }
+    const bridge = async (message) => {
+      // An actual WebKit bridge cannot share mutable object references with JS.
+      const req = copy(message)
+      if (req.op === 'read') return { cache: copy(state.disk), paired: state.paired }
+      if (req.op === 'write') {
+        if (state.full) return { ok: false }
+        state.disk = req.cache
+        return { ok: true }
+      }
+      if (!state.online) return { status: 0 }
+      if (!state.paired) return { status: 401 }
+      if (req.op === 'pull') return snapshot(200)
+      if (req.op !== 'push') throw Error('Unexpected bridge operation')
+      server.attempts.push(req.revision)
+      const before = state.beforePush
+      state.beforePush = null
+      if (before) await before()
+      if (req.revision !== server.revision) {
+        server.conflicts++
+        return snapshot(409)
+      }
+      if (state.rejectPush) return { status: state.rejectPush }
+      server.data = req.data
+      server.revision++
+      if (state.dropReply) {
+        state.dropReply = false
+        return { status: 0 }
+      }
+      return snapshot(200)
+    }
+    state.launch = async () => {
+      const replica = new Replica(bridge)
+      await replica.sync()
+      return replica
+    }
+    return state
+  }
+  return { server, mac: device(), phone: device() }
+}
+
+test('first load waits for transfer, and a blank client cannot overwrite a journal', async () => {
+  const { mac, server } = journal(null)
+  const app = await mac.launch()
+  assert.equal(app.mode, 'Waiting for the first transfer')
+  assert.throws(() => app.enqueue(patch(null, created)))
+  assert.deepEqual(server.attempts, [])
+  server.data = copy(sample)
+  server.revision = 1
+  await app.sync()
+  assert.deepEqual(app.view.data, sample)
+  assert.ok(isYearly(imported))
+  assert.ok(hidden(sample.events[1], sample))
+  assert.equal(mac.disk.stats.visible, 1)
+  const ids = sample.events.map((e) => e.id).sort()
+  assert.equal(mac.disk.stats.idsSha256, createHash('sha256').update(JSON.stringify(ids)).digest('hex'))
+  assert.equal(mac.disk.stats.events, 3)
+})
+
+test('offline multi-area event, bookmark and reflection survive restart and reach the other device', async () => {
+  const { mac, phone, server } = journal()
+  const desktop = await mac.launch()
+  let mobile = await phone.launch()
+  phone.online = false
+  await Promise.all([
+    mobile.enqueue(patch(null, created)),
+    mobile.enqueue(patch(imported, { bookmarked: true })),
+    mobile.enqueue(reflection('2026-05', null, 'More time outside')),
+  ])
+  await mobile.sync()
+  assert.equal(mobile.mode, 'Offline')
+  assert.equal(phone.disk.stats.pending, 3)
+  assert.deepEqual(server.data, sample)
+  mobile = await phone.launch()
+  const expected = copy(sample)
+  expected.events.push(created)
+  expected.events[0].bookmarked = true
+  expected.reflections['2026-05'] = 'More time outside'
+  assert.deepEqual(mobile.view.data, expected)
+  phone.online = true
+  await mobile.sync()
+  await desktop.sync()
+  assert.deepEqual(desktop.view.data, expected)
+  assert.deepEqual(server.data, expected)
+  assert.equal(phone.disk.stats.pending, 0)
+  assert.deepEqual(server.attempts, [1])
+  assert.deepEqual((await phone.launch()).view.data, expected)
+})
+
+test('a real revision race rebases disjoint field edits and preserves every original field', async () => {
+  const { mac, phone, server } = journal()
+  const a = await mac.launch(),
+    b = await phone.launch()
+  await a.enqueue(patch(imported, { notes: 'Edited on Mac' }))
+  await b.enqueue(patch(imported, { action: 'Call Alex' }))
+  // Mac posts after the phone reads revision 1 but before its POST reaches the server.
+  phone.beforePush = () => a.sync()
+  await b.sync()
+  await a.sync()
+  assert.equal(server.conflicts, 1)
+  assert.deepEqual(server.attempts, [1, 1, 2])
+  const expected = copy(sample)
+  Object.assign(expected.events[0], { notes: 'Edited on Mac', action: 'Call Alex' })
+  assert.deepEqual(a.view.data, expected)
+  assert.deepEqual(b.view.data, expected)
+  assert.deepEqual(server.data, expected)
+  assert.equal(b.cache.pending.length, 0)
+})
+
+test('an overlapping field pauses sync across restart and resolving it does not discard unrelated edits', async () => {
+  const { mac, phone, server } = journal()
+  const a = await mac.launch()
+  let b = await phone.launch()
+  await a.enqueue(patch(imported, { notes: 'Mac', lesson: 'Mac lesson' }))
+  await b.enqueue(patch(imported, { notes: 'Phone', action: 'Phone action' }))
+  await a.sync()
+  await b.sync()
+  b = await phone.launch()
+  assert.equal(b.mode, 'Review overlapping edits')
+  assert.deepEqual(b.view.conflicts, [
+    { index: 0, id: imported.id, field: 'notes', other: 'Mac', mine: 'Phone' },
+  ])
+  assert.deepEqual(server.attempts, [1])
+  await b.choose(0, false)
+  await b.sync()
+  await a.sync()
+  assert.deepEqual(a.view.data.events[0], {
+    ...imported,
+    notes: 'Mac',
+    lesson: 'Mac lesson',
+    action: 'Phone action',
+  })
+  assert.equal(b.cache.pending.length, 0)
+})
+
+test('choosing local event text and remote reflection retains both decisions', async () => {
+  const { mac, phone, server } = journal()
+  const a = await mac.launch(),
+    b = await phone.launch()
+  for (const [app, text] of [
+    [a, 'Mac'],
+    [b, 'Phone'],
+  ]) {
+    await app.enqueue(patch(imported, { notes: text }))
+    await app.enqueue(reflection('2024', sample.reflections['2024'], text))
+  }
+  await a.sync()
+  await b.sync()
+  assert.deepEqual(
+    b.view.conflicts.map((x) => x.field),
+    ['notes', null],
+  )
+  await b.choose(0, true)
+  await b.choose(0, false)
+  await b.sync()
+  assert.equal(server.data.events[0].notes, 'Phone')
+  assert.equal(server.data.reflections['2024'], 'Mac')
+  assert.equal(b.view.conflicts.length, 0)
+})
+
+test('a lost acknowledgement followed by restart neither duplicates a new event nor retries a committed write', async () => {
+  const { phone, server } = journal()
+  const a = await phone.launch()
+  await a.enqueue(patch(null, created))
+  phone.dropReply = true
+  await a.sync()
+  assert.equal(phone.disk.pending.length, 1)
+  const b = await phone.launch()
+  assert.equal(b.cache.pending.length, 0)
+  assert.deepEqual(server.attempts, [1])
+  assert.deepEqual(
+    b.view.data.events.filter((e) => e.id === created.id),
+    [created],
+  )
+})
+
+test('an offline create and subsequent edits sent together are recognized after losing the acknowledgement', async () => {
+  const { phone, server } = journal()
+  const a = await phone.launch()
+  phone.online = false
+  await a.enqueue(patch(null, created))
+  await a.enqueue(patch(a.view.data.events.at(-1), { bookmarked: true, notes: 'Revised while offline' }))
+  const expected = copy(a.view.data)
+  phone.online = true
+  phone.dropReply = true
+  await a.sync()
+  assert.equal(phone.disk.pending.length, 2)
+  assert.deepEqual(server.data, expected)
+  const b = await phone.launch()
+  assert.deepEqual(b.view.conflicts, [])
+  assert.deepEqual(b.view.data, expected)
+  assert.equal(phone.disk.pending.length, 0)
+  assert.deepEqual(server.attempts, [1])
+})
+
+test('an edit saved while sending remains queued until its own acknowledgement', async () => {
+  const { phone, server } = journal()
+  const a = await phone.launch()
+  await a.enqueue(patch(imported, { notes: 'First' }))
+  phone.beforePush = () => a.enqueue(patch(a.view.data.events[0], { notes: 'Second' }))
+  await a.sync()
+  assert.deepEqual(server.attempts, [1, 2])
+  assert.equal(server.data.events[0].notes, 'Second')
+  assert.equal(phone.disk.stats.pending, 0)
+})
+
+test('a failed disk write and a newer incomplete server snapshot cannot replace the last good cache', async () => {
+  const { phone, server } = journal()
+  const a = await phone.launch()
+  phone.full = true
+  await assert.rejects(a.enqueue(patch(imported, { notes: 'Unsaved' })))
+  assert.deepEqual(a.view.data, sample)
+  phone.full = false
+  await a.enqueue(patch(imported, { notes: 'Saved' }))
+  const disk = copy(phone.disk)
+  server.data.events.pop()
+  server.revision++
+  await a.sync()
+  assert.equal(a.mode, 'Sync interrupted')
+  assert.deepEqual(phone.disk, disk)
+  assert.equal(a.view.data.events[0].notes, 'Saved')
+  assert.deepEqual(server.attempts, [])
+})
+
+test('expired device access and refused saves leave the queued reflection recoverable', async () => {
+  const { phone, server } = journal()
+  const a = await phone.launch()
+  await a.enqueue(reflection('2024', sample.reflections['2024'], 'Keep these notes'))
+  const pending = copy(phone.disk.pending)
+  phone.paired = false
+  await a.sync()
+  assert.equal(a.paired, false)
+  assert.deepEqual(phone.disk.pending, pending)
+  phone.paired = true
+  phone.rejectPush = 422
+  const b = await phone.launch()
+  assert.equal(b.mode, 'Sync paused to protect existing records')
+  assert.deepEqual(server.data, sample)
+  assert.deepEqual(phone.disk.pending, pending)
+  phone.rejectPush = null
+  await b.sync()
+  assert.equal(server.data.reflections['2024'], 'Keep these notes')
+  assert.equal(phone.disk.pending.length, 0)
+})
+
+test('a revision rollback, mismatched same revision or duplicate event IDs cannot replace a good snapshot', async () => {
+  const { mac, server } = journal()
+  const app = await mac.launch()
+  server.revision = 2
+  await app.sync()
+  const good = copy(mac.disk)
+  server.revision = 1
+  await app.sync()
+  assert.deepEqual(mac.disk, good)
+  server.revision = 2
+  server.data.events[0].notes = 'Impossible new text'
+  await app.sync()
+  assert.deepEqual(mac.disk, good)
+  server.revision = 3
+  server.data.events.push(copy(imported))
+  await app.sync()
+  assert.deepEqual(mac.disk, good)
+  assert.deepEqual(app.view.data, sample)
+  assert.deepEqual(server.attempts, [])
+})
+
+test('a colliding ID with different content is not a successful acknowledgement', async () => {
+  const { mac, phone, server } = journal()
+  const a = await mac.launch(),
+    b = await phone.launch()
+  await a.enqueue(patch(null, created))
+  await b.enqueue(patch(null, { ...created, title: 'Separate memory' }))
+  await a.sync()
+  await b.sync()
+  assert.equal(b.cache.pending.length, 1)
+  assert.equal(b.view.conflicts[0].field, 'id')
+  assert.equal(b.view.conflicts[0].mine.title, 'Separate memory')
+  assert.equal(server.data.events.at(-1).title, created.title)
+  assert.deepEqual(server.attempts, [1])
+  await b.sync()
+  assert.equal(b.cache.pending.length, 1)
+  assert.equal(b.view.conflicts[0].field, 'id')
+})

@@ -1,0 +1,149 @@
+// Standalone offline checks. Run from the repository root on a Mac with Xcode.
+//   work="$(mktemp -d)"
+//   xcrun swiftc -module-cache-path "$work/Modules" ios/LifeEvents/JournalBridge.swift ios/Tests/LifeEventsBridgeTests.swift -o "$work/check-life-events"
+//   "$work/check-life-events"
+//
+// The session intercepts every request. Cache tests use their own temporary
+// directory and an invalid bootstrap file to avoid accessing the real Keychain.
+import Foundation
+
+private let fixtureKey = String(repeating: "a", count: 64)
+private let unauthorizedKey = String(repeating: "b", count: 64)
+private let malformedReplyKey = String(repeating: "c", count: 64)
+
+private final class JournalStub: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        precondition(request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal")
+        precondition(request.value(forHTTPHeaderField: "Cache-Control") == "no-store")
+        precondition(request.value(forHTTPHeaderField: "Accept") == "application/json")
+        let status: Int
+        let body: String
+        switch request.value(forHTTPHeaderField: "Authorization") {
+        case "Bearer " + fixtureKey:
+            if request.httpMethod == "POST" {
+                precondition(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+                status = 409
+            } else {
+                precondition(request.httpMethod == "GET")
+                status = 200
+            }
+            body = #"{"revision":6,"data":{"marker":"测试"}}"#
+        case "Bearer " + unauthorizedKey:
+            status = 401
+            body = #"{"error":"never forward raw server text to the page"}"#
+        case "Bearer " + malformedReplyKey:
+            status = 200
+            body = #"{"revision":true,"data":{}}"#
+        default:
+            preconditionFailure("Unexpected authentication header")
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+@main
+struct LifeEventsBridgeTests {
+    static func main() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [JournalStub.self]
+        let transport = JournalTransport(configuration: configuration)
+        try await checkTransport(transport)
+        try await checkStorage(transport)
+        print("Life Events offline bridge checks passed")
+    }
+
+    private static func checkTransport(_ transport: JournalTransport) async throws {
+        let response = try await transport.request(key: fixtureKey)
+        precondition(response["status"] as? Int == 200 && response["revision"] as? Int == 6)
+        precondition((response["data"] as? [String: String])?["marker"] == "测试")
+
+        let conflict = try await transport.request(key: fixtureKey, push: ["revision": 5, "data": ["marker": "draft"]])
+        precondition(conflict["status"] as? Int == 409 && conflict["revision"] as? Int == 6)
+        precondition((conflict["data"] as? [String: String])?["marker"] == "测试")
+
+        let denied = try await transport.request(key: unauthorizedKey)
+        precondition(denied["status"] as? Int == 401 && denied["error"] as? String == "unauthorized")
+        do {
+            _ = try await transport.request(key: malformedReplyKey)
+            preconditionFailure("Accepted a boolean revision from the service")
+        } catch JournalError.response {}
+
+        for key in ["", fixtureKey.uppercased(), fixtureKey + "\r\n", String(fixtureKey.dropLast())] {
+            do {
+                _ = try await transport.request(key: key)
+                preconditionFailure("Accepted a malformed device key")
+            } catch JournalError.unauthorized {}
+        }
+        let invalidVersions: [Any] = [true, ["key": "value"], -2, NSNull(), 2.9, "3", 9_007_199_254_740_992]
+        for version in invalidVersions {
+            do {
+                _ = try await transport.request(key: fixtureKey, push: ["revision": version, "data": ["marker": "测试"]])
+                preconditionFailure("Accepted an invalid revision")
+            } catch JournalError.invalid {}
+        }
+        let oversized = ["note": String(repeating: "x", count: JournalTransport.maxBytes)]
+        let result = try await transport.request(key: fixtureKey, push: ["revision": 6, "data": oversized])
+        precondition(result["status"] as? Int == 413)
+    }
+
+    private static func checkStorage(_ transport: JournalTransport) async throws {
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appending(path: "LifeEventsTests-\(UUID().uuidString)")
+        try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: folder) }
+        let bootstrap = folder.appending(path: "Device.key")
+        let journal = folder.appending(path: "Journal.json")
+        let receipt = folder.appending(path: "Status.json")
+        try Data([1]).write(to: bootstrap)
+        let bridge = JournalBridge(directory: folder, transport: transport)
+        let cache: [String: Any] = [
+            "stats": ["events": 999, "revision": 6, "idsSha256": fixtureKey, "unexpected": "private"],
+            "data": ["marker": "测试", "events": [["id": "entry/2"]]],
+            "pending": [["type": "create", "id": "entry/1"]]
+        ]
+        try await checkWriteBlocked(bridge, cache: cache)
+        let blank = try await bridge.handle("read", input: [:])
+        precondition(blank["cache"] is NSNull && blank["paired"] as? Bool == false)
+        precondition(manager.fileExists(atPath: bootstrap.path), "A failed key import removed its input")
+        let write = try await bridge.handle("write", input: ["cache": cache])
+        precondition(write["ok"] as? Bool == true)
+        let read = try await bridge.handle("read", input: [:])
+        let restored = read["cache"] as? NSDictionary
+        precondition(restored?.isEqual(to: cache) == true)
+
+        let status = try JSONSerialization.jsonObject(with: Data(contentsOf: receipt)) as! [String: Any]
+        // SHA-256 of ["entry/1","entry/2"] including the pending creation.
+        let digest = "d746f8a17c51d94f8d25d3efca7c936822d92577e39b0fd58d188d5d142a8adb"
+        precondition(status["events"] as? Int == 2 && status["revision"] as? Int == 6)
+        precondition(status["idsSha256"] as? String == digest && status.count == 3)
+        for (file, permissions) in [(folder, 0o700), (journal, 0o600), (receipt, 0o600)] {
+            let attributes = try manager.attributesOfItem(atPath: file.path)
+            precondition(attributes[.posixPermissions] as? Int == permissions)
+        }
+
+        let badBytes = Data("corrupt".utf8)
+        try badBytes.write(to: journal)
+        do {
+            _ = try await bridge.handle("read", input: [:])
+            preconditionFailure("Accepted a corrupt cache")
+        } catch {}
+        try await checkWriteBlocked(bridge, cache: cache)
+        let retained = try Data(contentsOf: journal)
+        precondition(retained == badBytes, "Replaced a corrupt file")
+    }
+
+    private static func checkWriteBlocked(_ bridge: JournalBridge, cache: [String: Any]) async throws {
+        do {
+            _ = try await bridge.handle("write", input: ["cache": cache])
+            preconditionFailure("Allowed a write without a successful read")
+        } catch JournalError.invalid {}
+    }
+}
