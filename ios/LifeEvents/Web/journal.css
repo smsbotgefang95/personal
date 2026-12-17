@@ -2566,3 +2566,28 @@ body {
 #le-journal #ls-results button { text-align:left; white-space:normal; overflow-wrap:anywhere; max-width:100% }
 #le-journal .ls-page .lc-copy strong { white-space:normal; -webkit-line-clamp:unset }
 #le-journal .ls-page .lc-box > div { min-width:0 }
+
+#le-journal .le-tag-picker {
+  min-width: 0;
+  gap: 0;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+#le-journal .le-tag-picker button {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 9px 12px;
+  color: var(--ink);
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+#le-journal .le-tag-picker > button::after { content: '⌄'; float: right; color: var(--pine) }
+#le-journal .le-tag-picker > button[aria-expanded=true]::after { transform: rotate(180deg) }
+#le-journal #le-tag-panel { padding: 0 8px 8px }
+#le-journal .le-tag-results { max-height: min(32vh, 240px); overflow-y: auto; overscroll-behavior: contain }
+#le-journal .le-tag-picker [hidden] { display: none }
+#le-journal .le-tag-results button:disabled { opacity: .6 }
+#le-journal .le-tag-results button:disabled::after { content: ' ✓' }
+#le-journal .le-tag-results button:enabled:is(:hover,:focus-visible) { background: var(--edge) }
