@@ -301,8 +301,20 @@
     )
   }
   function areaView() {
+    const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
+      stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
+    const period = state.year + '-' + month
+    const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
     cover('Life areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2><p class="le-mini">Each memory counts in every area you tagged.</p></div>${yearSelect()}</div><div class="le-entries">${areas.map((_, i) => areaRow(i)).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
+    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2><p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
+      <div class="le-stats"><strong>Life area</strong>${pick('areaMonth', choices, month, 'Dashboard month', m => names[Number(m) - 1].slice(0, 3))}${yearSelect()}
+      ${areas.map((name,i) => {
+        const list = allByYear().filter(x => x.tags.includes(i))
+        const count = list.filter(x => x.period === period).length
+        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(paintKey[i % paintKey.length][3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
+          btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
+          btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
+      }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
   }
   function filtered() {
     const { view, ref } = state
@@ -312,7 +324,7 @@
       ? byPerson(ref)
       : topic
         ? byTopic(ref)
-        : allByYear().filter((x) => x.tags.includes(+ref))
+        : byPeriod(state.areaMonth ? state.year + '-' + state.areaMonth : state.year).filter((x) => x.tags.includes(+ref))
     const head = mode || topic ? ref : areas[+ref]
     const sub =
       mode && list.length
@@ -320,9 +332,127 @@
         : memories(list.length) +
           (topic
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
-            : ' in ' + state.year)
+            : ' in ' + (state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year))
     cover(head, sub)
-    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+  }
+  function anniversaries() {
+    const now = today()
+    const matches = stories.filter(x => !meta.has(x.id) && x.date < now && x.date.slice(5) === now.slice(5))
+    if (!matches.length) return ''
+    return `<section class="le-look"><h3>On this day</h3>${matches.map(x =>
+      `<div class="le-anniversary"><strong>${num(+now.slice(0,4) - +x.date.slice(0,4), 'year')} ago</strong>
+        ${compact(x)}${link('respond', 'Write a reflection', x.id)}</div>`).join('')}</section>`
+  }
+
+  const prompts = {
+    Weekly: ['What made me happy?', 'What challenged me?', 'What did I learn?', 'What would I do differently?'],
+    Monthly: ['Which moments mattered most?', 'Which relationships did I nurture?', 'What deserves more attention next month?'],
+    Yearly: ['Which events changed my year?', 'What milestones did I reach?', 'Which memories do I treasure?', 'What did I learn?', 'How have I changed?'],
+  }
+  // UTC here represents calendar dates only. Daylight saving must not shorten a week.
+  function reviewPeriod(kind, date) {
+    const d = new Date(date + 'T00:00:00Z')
+    const iso = () => d.toISOString().slice(0, 10)
+    if (kind === 'Weekly') {
+      d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7)
+      const start = iso()
+      d.setUTCDate(d.getUTCDate() + 6)
+      const short = value => mo(value).slice(0, 3) + ' ' + Number(value.slice(8))
+      const end = iso()
+      const first = short(start) + (start.slice(0, 4) === end.slice(0, 4) ? '' : ', ' + start.slice(0, 4))
+      return { kind, start, end, label: first + ' – ' + short(end) + ', ' + end.slice(0, 4) }
+    }
+    const year = date.slice(0, 4)
+    if (kind === 'Yearly') return { kind, start: year + '-01-01', end: year + '-12-31', label: year }
+    d.setUTCMonth(d.getUTCMonth() + 1, 0)
+    return { kind, start: date.slice(0, 7) + '-01', end: iso(), label: monthLabel(date.slice(0, 7)) }
+  }
+  function reviewEntries(period) {
+    return stories.filter(x => !x.raw.reviewPeriod && (meta.has(x.id)
+      ? period.kind === 'Yearly' && x.period.startsWith(period.start.slice(0, 4))
+      : x.date >= period.start && x.date <= period.end))
+  }
+  function guide() {
+    const period = reviewPeriod(state.ref, state.anchor)
+    const list = reviewEntries(period)
+    const saved = stories.filter(x => x.raw.reviewPeriod?.kind === period.kind &&
+      x.raw.reviewPeriod.start === period.start)
+    cover('Journal review', period.label)
+    return `<div class="le-length">
+      <div class="le-filters">${Object.keys(prompts).map(k =>
+        btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')}</div>
+      <label class="le-field">Choose a date in the period<input type="date" id="le-anchor" value="${state.anchor}"></label>
+      <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
+      ${saved.map(x => compact(x)).join('')}
+      ${btn('begin', saved.length ? 'Write another review' : 'Write ' + period.kind.toLowerCase() + ' review', 'le-ghost')}
+      </section>${list.map(x => compact(x, true)).join('')}</div>`
+  }
+
+  function connections(x) {
+    const related = stories.filter(y => y !== x && (x.raw.linkedIds?.includes(y.id) || y.raw.linkedIds?.includes(x.id)))
+    return `<section class="le-cue"><div class="le-split"><h3>Linked memories</h3>${link('respond', 'Write a reflection', x.id)}</div>
+      ${related.map(y => compact(y)).join('')}
+      <p class="le-mini">Use Edit to link a memory. To remove a link, edit the entry that added it.</p></section>`
+  }
+  const centers = {lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const statuses = ['Open','Deferred','Completed','Abandoned']
+  function decisionInfo(x) {
+    const r=x.raw
+    if (!r.decision) return ''
+    return `<section class="le-reflect"><h3>Decision · ${esc(r.reviewStatus || 'Open')}</h3>
+      ${[['Reason',r.reason],['Expected',r.expected],['Review date',r.reviewDate],['Actual',r.actual],['Would I do it again?',r.again]].filter(([,v])=>v).map(([k,v])=>`<p><strong>${k}</strong> · ${esc(v)}</p>`).join('')}
+      ${link('edit','Review decision',x.id)}</section>`
+  }
+  function center(){
+    const lessons=state.view==='lessons', decisions=state.view==='decisions'
+    cover(centers[state.view], 'Across all years')
+    const rows=[]
+    const counts=new Map()
+    for(const x of stories){
+      const key=x.lesson.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!。]+$/,'')
+      if(lessons){
+        if(x.lesson.trim()){
+          counts.set(key,(counts.get(key)||0)+1)
+          rows.push({x,key,text:x.lesson})
+        }
+      }else{
+        if(!decisions && x.next.trim()) rows.push({x,text:x.next,field:'actionStatus'})
+        if(x.raw.decision) rows.push({x,text:'Review decision',field:'reviewStatus'})
+      }
+    }
+    const options=(items,current)=>items.map(v=>`<option ${v===current?'selected':''} value="${esc(v)}">${esc(v)}</option>`).join('')
+    const pickFilter=(key,title,values)=>`<select class="le-select" aria-label="${title}" data-filter="${key}"><option value="">${title}</option>${options(uniq(values),state[key])}</select>`
+    if (!lessons) rows.sort((a,b)=> {
+      const date = row => row.field==='reviewStatus' ? row.x.raw.reviewDate || '9999' : '9999'
+      return date(a).localeCompare(date(b))
+    })
+    const items=rows.map(r=>r.x)
+    const controls=lessons?`<label class="le-field">Search lessons<input type="search" id="le-lesson-query" value="${esc(state.query||'')}"></label>
+      <div class="le-pair">${pickFilter('areaFilter','All life areas',items.flatMap(x=>x.tags.map(i=>areas[i])))}
+      ${pickFilter('personFilter','All people',items.flatMap(x=>x.people).sort())}</div>
+      <div class="le-pair">${pickFilter('yearFilter','All years',items.map(x=>x.period.slice(0,4)))}
+      ${pickFilter('kindFilter','All lessons',['Bookmarked','Recurring'])}</div>`:
+      `${decisions?btn('decide','New decision','le-go'):''}${pickFilter('statusFilter','All statuses',statuses)}`
+    const cards=rows.filter(({x,key,field})=> lessons?
+      (!state.areaFilter||x.tags.some(i=>areas[i]===state.areaFilter)) &&
+      (!state.personFilter||x.people.includes(state.personFilter)) &&
+      (!state.yearFilter||x.period.startsWith(state.yearFilter)) &&
+      (!state.kindFilter||(state.kindFilter==='Recurring'?counts.get(key)>1:x.fav)) &&
+      [x.lesson,x.title].join(' ').toLowerCase().includes((state.query||'').trim().toLowerCase()):
+      !state.statusFilter || (x.raw[field]||'Open')===state.statusFilter
+    ).map(({x,key,text,field})=>{
+      const review=field==='reviewStatus'
+      const due=review && x.raw.reviewDate
+      return `<article class="le-block">${tags(x)}<p class="le-mini">${esc(displayDate(x))} · ${link('read',x.title,x.id)}</p>
+      ${decisions?decisionInfo(x):`<h3>${esc(text)}</h3>`}
+      ${lessons?`<div class="le-row">${btn('bookmark',x.fav?'Bookmarked':'Bookmark','le-ghost',x.id)}
+      ${counts.get(key)>1?esc(counts.get(key))+' occurrences':''}</div>`:
+      `<div class="le-row">${due&&!decisions?link('edit',((x.raw.reviewStatus||'Open')==='Open' && due<=today() ? 'Due · ':'Review · ')+due,x.id):''}
+      <label>Status <select class="le-select" data-status="${field}" data-id="${esc(x.id)}">${options(statuses,x.raw[field]||'Open')}</select></label></div>`}
+      </article>`
+    })
+    return `<div class="le-length le-form le-center">${controls}<div id="le-center-results">${cards.join('')||'<p>No matching entries.</p>'}</div></div>`
   }
   function review() {
     const list = allByYear(),
@@ -342,7 +472,8 @@
       totals(list),
       true,
     )
-    return `<div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
+    return `<section class="le-row le-centers">${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Write a journal review</h3><div class="le-row">${Object.keys(prompts).map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>
+    <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
  <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
  ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
  <aside class="le-rail"><div><div class="le-rhead le-split">Life areas ${link('areas', 'See all')}</div>${topAreas
@@ -397,7 +528,7 @@
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}
+    return `<div class="le-length le-detail"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}${decisionInfo(x)}
  <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
  ${
    x.topic && more.length
@@ -407,6 +538,7 @@
          .join('')}</div>`
      : ''
  }
+ ${connections(x)}
  <details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
@@ -466,7 +598,9 @@
     areas: areaView,
     people: directory,
     merge: mergePeople,
+    lessons:center, decisions:center, follow:center,
     year: review,
+    guide,
     compare,
     person: filtered,
     topic: filtered,
@@ -538,6 +672,7 @@
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
+      ...centers, guide: 'Journal review',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -720,7 +855,9 @@
   }
   let filter = 'all'
   const filters = { all: 'All', event: 'Life Events', journal: 'Journal', favorites: 'Favorites' }
+  let timelineDay
   function timeline() {
+    timelineDay = today()
     const p = state.period,
       list = byPeriod(p).filter((x) => filter === 'all' ||
         (filter === 'favorites' ? x.fav : x.journal === (filter === 'journal')))
@@ -734,8 +871,8 @@
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + resume : ''}${arr.join('')}</section>`
-    if (!browser && /iPhone/.test(window.navigator?.userAgent || "")) return stream(show) + reflect(p)
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
     return `<div class="le-grid">${stream(show)}<aside class="le-rail">${flash}${reflect(p)}</aside></div>`
@@ -834,7 +971,9 @@
       period,
       text: reflections[period],
       today: today(),
-      journal, draft, draftLocation,
+      journal, draft, draftLocation, seed: state.seed,
+      candidates: stories.filter(x => x !== item),
+      prompts, reviewEntries,
       mode,
     })
     return editor.html
@@ -846,7 +985,15 @@
     const { data, conflicts } = replica.view,
       cache = replica.cache
     conflictSnapshot = conflicts
-    cover('Journal sync', replica.mode)
+    const verified = replica.mode === 'Up to date' && !cache.pending.length &&
+      replica.serverRevision === cache.revision && replica.lastSync
+    cover('Journal sync', verified ? 'Fully synchronized at last check' :
+      cache.pending.length && replica.mode === 'Up to date' ? 'Changes pending' : replica.mode)
+    const receipt = replica.background
+    const status = browser ? '' : `<p>Local revision ${cache.revision} · Last server revision ${replica.serverRevision ?? 'Unknown'}</p>
+      <p>Pending uploads ${cache.pending.length} · Pending downloads ${verified ? '0 at last check' : 'Checking on next sync'}</p>
+      <p>Background sync · ${replica.paired ? 'Automatic when available' : 'Connect device first'}</p>
+      ${receipt?.time ? `<p>Last background check · ${esc(new Date(receipt.time).toLocaleString())} · Revision ${esc(receipt.revision)}</p>` : ''}`
     const summary = cache.revision
       ? `<section class="le-block"><h2>${memories(stories.length)}</h2><p>${data.events.filter((x) => Journal.hidden(x, data) && !x.archived).length} hidden · ${data.events.filter((x) => x.archived).length} archived · Revision ${cache.revision}</p><p>${num(cache.pending.length, 'change')} waiting to sync</p></section>`
       : ''
@@ -870,8 +1017,11 @@
           `<section class="le-saved"><h3>${esc(get(c.id)?.title || c.id)} · ${esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
-    return `<div class="le-length le-sync">${summary}<p>${esc(when)}</p>
+    return `<div class="le-length le-sync">${summary}${status}<p>${esc(when)}</p>
  <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
+ ${browser ? '' : `<details class="le-cue"><summary>Verify locked sync</summary>
+ <p>This locks the journal and queues one labeled test entry for background sync. It goes directly to Recently deleted and stays recoverable in the archive.</p>
+ ${btn('verifyLock','Lock and send test','le-ghost')}</details>`}
  ${review}${recovery.controls()}${trash}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
  ${browser ? '<button type="button" class="le-ghost" id="web-signout">Disconnect browser</button>' : ''}</div>`
   }
@@ -1040,6 +1190,19 @@
       await replica.sync()
       return
     }
+    if (action === 'verifyLock' && !browser && state.view === 'sync') {
+      if (!replica.paired || !replica.cache.revision || replica.cache.pending.length || replica.busy)
+        return notify('Finish syncing before testing.')
+      saving = true
+      try {
+        const id = 'life-' + crypto.randomUUID()
+        const fields = {id, date:today(), area:'Intellectual', title:'Locked sync test · ' + id.slice(5,13),
+          archived:true, deletedAt:new Date().toISOString()}
+        await replica.enqueue(Journal.patch(null,fields))
+        await native({op:'privacy',action:'lock'})
+      } finally { saving = false }
+      return
+    }
     if (action === 'pair') {
       const reply = await native({ op: 'pair' })
       if (reply.paired) await replica.sync()
@@ -1057,6 +1220,25 @@
         case 'compose':
           change('compose')
           break
+        case 'guide': {
+          const now = today()
+          const anchor = state.anchor || (state.year === now.slice(0, 4) ? now :
+            (stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.date || state.year + '-01-01'))
+          if (state.view !== 'guide') change('guide', value)
+          state.ref = value
+          state.anchor = anchor
+          break
+        }
+        case 'begin':
+        case 'respond': {
+          if (drafts.new) return notify('Finish or discard your current journal draft first.')
+          const seed = action === 'begin' ? { reviewPeriod: reviewPeriod(state.ref, state.anchor) } : { linkedIds: [value] }
+          change('new', 'journal')
+          state.seed = seed
+          render()
+          autosave()
+          return
+        }
         case 'write':
           if (state.view === 'compose') undo()
           change('new', 'journal')
@@ -1123,10 +1305,32 @@
           if (!browser) replica.sync()
           return
         }
+        case 'decide':
+          change('new')
+          state.seed={decision:true}
+          break
+        case 'lessons':
+        case 'decisions':
+        case 'follow':
+          change(action)
+          if(action==='follow') state.statusFilter='Open'
+          break
+        case 'actionStatus':
+        case 'reviewStatus': {
+          const [id,status]=value
+          const item=get(id)
+          if(!item || !statuses.includes(status)) return
+          await replica.enqueue(Journal.patch(item.raw,{[action]:status}))
+          rebuild()
+          render(scroller.scrollTop)
+          if(!browser) replica.sync()
+          return
+        }
         case 'bookmark': {
           const x = get(value)
           if (!x) return
           await replica.enqueue(Journal.patch(x.raw, { bookmarked: !x.fav }))
+          if(state.view==='lessons') render(scroller.scrollTop)
           notify(x.fav ? 'Bookmark removed' : 'Bookmarked')
           if (!browser) replica.sync()
           return
@@ -1149,6 +1353,12 @@
           if (state.view === 'compose') undo()
           change('new', state.view === 'area' ? state.ref : value)
           break
+        case 'monthArea': {
+          const month = $('#le-areaMonth').value
+          change('area', value, 'areas')
+          state.areaMonth = month
+          break
+        }
         case 'area': {
           const source = state.view === 'read' ? get(state.ref) : null
           change(action, value, 'areas')
@@ -1190,6 +1400,13 @@
     run('save')
   })
   app.addEventListener('input', (event) => {
+    if(event.target.id==='le-lesson-query'){
+      state.query=event.target.value
+      const temp=document.createElement('div')
+      temp.innerHTML=center()
+      $('#le-center-results').replaceWith(temp.querySelector('#le-center-results'))
+      return
+    }
     if (event.target.id === 'le-query') {
       search = event.target.value
       state.limit = 5
@@ -1198,13 +1415,25 @@
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    const data=event.target.dataset
+    if(data.filter){
+      state[data.filter]=value
+      render()
+      return
+    }
+    if(data.status) return run(data.status,[data.id,value])
+    if (id === 'le-anchor') {
+      if (Journal.validDate(value)) state.anchor = value
+      render()
+      return
+    }
     if (id === 'le-only') {
       flagged = checked
       results()
       return
     }
     const type = id.slice(3)
-    if (!['year', 'period', 'axis', 'first', 'second'].includes(type)) return
+    if (!['areaMonth', 'year', 'period', 'axis', 'first', 'second'].includes(type)) return
     jump(type, value)
     if (type === 'axis') {
       delete state.first
@@ -1218,8 +1447,15 @@
     state.flash = 0
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
+  function refreshDay() {
+    if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
+      render(scroller.scrollTop)
+  }
+  document.addEventListener('visibilitychange', refreshDay)
   window.addEventListener('journal-command', (e) => {
-    if (e.detail === 'active' || e.detail === 'sync') replica.sync()
+    if (e.detail === 'active') refreshDay()
+    if (!browser && e.detail === 'active') replica.resume()
+    else if (e.detail === 'active' || e.detail === 'sync') replica.sync()
     else if (e.detail === 'new') run('compose')
     else if (e.detail === 'search') run('search')
   })
@@ -1231,6 +1467,7 @@
   window.addEventListener('online', () => replica.sync())
   setInterval(
     () => {
+      refreshDay()
       if (!document.hidden && replica.paired && !replica.busy) replica.sync()
     },
     browser ? 30000 : 60000,

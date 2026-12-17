@@ -1,6 +1,8 @@
 import Foundation
 import Security
 import CryptoKit
+import JavaScriptCore
+import LocalAuthentication
 
 enum JournalError: String, Error {
     case storage, keychain, invalid, unauthorized, offline, response
@@ -30,8 +32,13 @@ private struct DeviceKey {
         value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
-    func read() throws -> String? {
+    func read(silent: Bool = false) throws -> String? {
         var request = query
+        if silent {
+            let context = LAContext()
+            context.interactionNotAllowed = true
+            request[kSecUseAuthenticationContext as String] = context
+        }
         request[kSecReturnData as String] = true
         var item: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &item)
@@ -105,12 +112,26 @@ struct JournalTransport {
         return revision
     }
 
-    func request(key: String, push: [String: Any]? = nil, action: [String: Any]? = nil) async throws -> [String: Any] {
+    func request(key: String, push: [String: Any]? = nil, action: [String: Any]? = nil, registration: Data? = nil) async throws -> [String: Any] {
         guard DeviceKey.valid(key) else { throw JournalError.unauthorized }
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
         request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        if let registration {
+            guard action == nil, push == nil, (16...256).contains(registration.count) else { throw JournalError.invalid }
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("1", forHTTPHeaderField: "X-Life-Action")
+            let token = registration.map { String(format:"%02x", $0) }.joined()
+            #if APNS_PRODUCTION
+            let environment = "production"
+            #else
+            let environment = "development"
+            #endif
+            request.httpBody = try JSONSerialization.data(withJSONObject:
+                ["kind":"registerPush", "environment":environment, "token":token])
+        }
         if let action {
             guard let kind = action["kind"] as? String, ["history", "backup", "code"].contains(kind),
                   push == nil else { throw JournalError.invalid }
@@ -144,7 +165,7 @@ struct JournalTransport {
         guard status == 200 || status == 409 else {
             return ["status": status, "error": [401, 403].contains(status) ? "unauthorized" : "unavailable"]
         }
-        if action != nil {
+        if action != nil || registration != nil {
             guard status == 200, bytes.count <= Self.maxBytes * 3,
                   let result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
             else { throw JournalError.response }
@@ -198,7 +219,105 @@ actor JournalBridge {
         }
     }
 
-    private func read() throws -> [String: Any] {
+    // No WebKit, host objects, JS callbacks, or draft access. Only bundled code runs.
+    static func reconcile(_ local: [String: Any], _ remote: [String: Any],
+                          web: URL, acknowledging: Bool = false) throws -> [String: Any] {
+        guard let js = JSContext() else { throw JournalError.invalid }
+        js.evaluateScript("var window = {};")
+        for file in ["merge.js", "model.js"] {
+            js.evaluateScript(try String(contentsOf: web.appendingPathComponent(file), encoding: .utf8))
+            guard js.exception == nil else { throw JournalError.invalid }
+        }
+        let plan = js.evaluateScript("""
+        (function(input, ack) {
+          const [base, remote] = JSON.parse(input)
+          Journal.validate(base)
+          if (!Array.isArray(base.pending)) throw Error()
+          if (ack && (remote.revision !== base.revision + 1 ||
+              !Journal.equal(Journal.project(base).data,remote.data))) throw Error()
+          const cache = Journal.rebase(base,remote,ack ? base.pending.length : 0)
+          const view = Journal.project(cache)
+          const clean = !view.conflicts.length
+          cache.stats = {revision:cache.revision, pending:cache.pending.length,
+            visible:view.data.events.filter(e=>!e.archived && !Journal.hidden(e,view.data)).length}
+          return JSON.stringify({cache,clean,push:clean && cache.pending.length ?
+              {revision:cache.revision,data:view.data} : null})
+        })
+        """)
+        let bytes = try JSONSerialization.data(withJSONObject: [local,remote])
+        guard let result = plan?.call(withArguments: [String(decoding: bytes, as: UTF8.self), acknowledging]),
+              js.exception == nil, let text = result.toString(),
+              let output = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+        else { throw JournalError.invalid }
+        return output
+    }
+
+    private var refreshing = false
+    private var unlockCount = 0
+    func journalOpened() { unlockCount += 1 }
+    private var generation = 0
+    private var nativeRevision = 0
+    private var receiptURL: URL { directory.appending(path: "BackgroundSync.json") }
+
+    func registerPush(_ token: Data) async throws -> Bool {
+        guard let key = try keychain.read(silent: true) else { return false }
+        let response = try await transport.request(key: key, registration: token)
+        return (response["value"] as? [String:Any])?["registered"] as? Bool == true
+    }
+
+    func refresh(locked: Bool, trigger: String) async throws -> Bool {
+        guard !refreshing, let web = Bundle.main.url(forResource: "model", withExtension: "js", subdirectory: "Web")?.deletingLastPathComponent(),
+              let key = try keychain.read(silent: true) else { return false }
+        refreshing = true
+        defer { refreshing = false }
+        let start = generation
+        let lockToken = unlockCount
+        let original = try read(includeDrafts: false)
+        guard let local = original["cache"] as? [String: Any],
+              let prior = JournalTransport.revision(local["revision"]), prior > 0 else { return false }
+        let remote = try await transport.request(key: key)
+        guard generation == start, !Task.isCancelled, remote["status"] as? Int == 200 else { return false }
+        var plan = try Self.reconcile(local, remote, web: web)
+        guard let base = plan["cache"] as? [String: Any] else { return false }
+        var uploaded = false
+        if let push = plan["push"] as? [String: Any] {
+            try Task.checkCancellation()
+            let answer = try await transport.request(key: key, push: push)
+            // A competing writer or expired task leaves the durable queue for retry.
+            guard generation == start, answer["status"] as? Int == 200 else { return false }
+            plan = try Self.reconcile(base, answer, web: web, acknowledging: true)
+            uploaded = true
+        }
+        try Task.checkCancellation()
+        guard let next = plan["cache"] as? [String: Any],
+              let revision = JournalTransport.revision(next["revision"]) else { return false }
+        if revision != prior || uploaded {
+            try write(["cache":next])
+            nativeRevision = revision
+        }
+        var receipt: [String: Any] = ["revision":revision,"from":prior,"locked":locked && lockToken == unlockCount,
+            "trigger":trigger,"uploaded":uploaded,"clean":plan["clean"] as? Bool == true,
+            "time":Int(Date().timeIntervalSince1970 * 1000)]
+        // Retain the latest locked transfer in each direction across idle polls.
+        let previous = (try? Data(contentsOf: receiptURL)).flatMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [String:Any]
+        }
+        for field in ["lockedUpload", "lockedDownload", "lastPush"] {
+            if let last = previous?[field] as? [String:Any] { receipt[field] = last }
+        }
+        if locked && lockToken == unlockCount, let pulled = JournalTransport.revision(remote["revision"]) {
+            if pulled > prior { receipt["lockedDownload"] = ["from":prior,"revision":pulled,"trigger":trigger,"time":receipt["time"]!] }
+            if uploaded { receipt["lockedUpload"] = ["from":pulled,"revision":revision,"trigger":trigger,"time":receipt["time"]!] }
+        }
+        if trigger.hasPrefix("silentPush") {
+            receipt["lastPush"] = ["from":prior,"revision":revision,"trigger":trigger,
+                                   "time":receipt["time"]!, "locked":locked && lockToken == unlockCount]
+        }
+        try store(JSONSerialization.data(withJSONObject: receipt), to: receiptURL)
+        return revision != prior
+    }
+
+    private func read(includeDrafts: Bool = true) throws -> [String: Any] {
         canWrite = false
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -216,7 +335,7 @@ actor JournalBridge {
             result["cache"] = object
         }
         // Drafts are local only. An unreadable draft must not block the journal.
-        if fm.fileExists(atPath: drafts.path) {
+        if includeDrafts && fm.fileExists(atPath: drafts.path) {
             if let info = try? drafts.resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey, .isRegularFileKey]),
                info.isSymbolicLink == false, info.isRegularFile == true,
                let size = info.fileSize, size <= cacheLimit,
@@ -227,7 +346,11 @@ actor JournalBridge {
             }
         }
         // A locked or unprovisioned Keychain must not hide locally saved edits.
-        result["paired"] = (try? keychain.importIfNeeded(from: bootstrap)) != nil
+        if includeDrafts, let bytes = try? Data(contentsOf: receiptURL),
+           let receipt = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] {
+            result["background"] = receipt
+        }
+        if includeDrafts { result["paired"] = (try? keychain.importIfNeeded(from: bootstrap)) != nil }
         canWrite = true
         return result
     }
@@ -244,9 +367,11 @@ actor JournalBridge {
     private func write(_ input: [String: Any]) throws {
         guard canWrite, let object = input["cache"] as? [String: Any],
               !object.isEmpty, JSONSerialization.isValidJSONObject(object) else { throw JournalError.invalid }
+        guard (JournalTransport.revision(object["revision"]) ?? 0) >= nativeRevision else { throw JournalError.storage }
         let data = try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
         guard data.count <= cacheLimit else { throw JournalError.storage }
         try store(data, to: cache)
+        generation += 1
 
         // Optional, nonessential receipt for verifying installation. Never copy
         // an event, person, title, error message or device key to this file.
@@ -278,6 +403,9 @@ actor JournalBridge {
     func handle(_ op: String, input: [String: Any]) async throws -> [String: Any] {
         switch op {
         case "read": return try read()
+        case "resume":
+            let snapshot = try read()
+            return ["cache": snapshot["cache"] ?? NSNull(), "background": snapshot["background"] ?? NSNull()]
         case "drafts":
             guard canWrite, let value = input["value"] as? String else { throw JournalError.storage }
             let data = Data(value.utf8)

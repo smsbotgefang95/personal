@@ -1,10 +1,74 @@
 import SwiftUI
 import WebKit
 import LocalAuthentication
+import Network
+#if os(iOS)
+import BackgroundTasks
+#endif
+
+// The push contains no journal data. Register through the native transport only.
+// Both signed desktop/device development builds use the sandbox APNs entitlement.
+#if os(iOS)
+@MainActor
+private final class PushDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        JournalHost.shared.registerPush(token)
+    }
+
+    func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
+        JournalHost.shared.retryPushRegistration()
+        JournalHost.shared.refresh("protectedData")
+    }
+
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable:Any],
+                     fetchCompletionHandler completion: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard (userInfo["aps"] as? [String:Any])?["content-available"] as? Int == 1,
+              application.isProtectedDataAvailable else { completion(.noData); return }
+        let background = application.applicationState == .background
+        let work = Task {
+            do {
+                let changed = try await JournalHost.shared.receivePush(background: background)
+                completion(changed ? .newData : .noData)
+            } catch { completion(.failed) }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(23))
+            work.cancel()
+        }
+    }
+}
+#else
+@MainActor
+private final class PushDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApplication.shared.registerForRemoteNotifications()
+    }
+
+    func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        JournalHost.shared.registerPush(token)
+    }
+
+    func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String:Any]) {
+        guard (userInfo["aps"] as? [String:Any])?["content-available"] as? Int == 1 else { return }
+        Task { _ = try? await JournalHost.shared.receivePush(background: !application.isActive) }
+    }
+}
+#endif
 
 @main
 struct LifeEventsApp: App {
-    @StateObject private var host = JournalHost()
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
+    #else
+    @NSApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
+    #endif
+    @StateObject private var host = JournalHost.shared
 
     var body: some Scene {
 #if os(macOS)
@@ -26,6 +90,9 @@ struct LifeEventsApp: App {
 #else
         WindowGroup {
             JournalWindow(host: host)
+        }
+        .backgroundTask(.appRefresh(JournalHost.refreshID)) {
+            await host.scheduledRefresh()
         }
 #endif
     }
@@ -162,6 +229,107 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     @Published private(set) var locked = true
     @Published private(set) var authenticating = false
     @Published private(set) var authError: String?
+    static let shared = JournalHost()
+    private var tokenToRegister: Data?
+    private var registering = false
+
+    func registerPush(_ token: Data) {
+        tokenToRegister = token
+        retryPushRegistration()
+    }
+
+    func retryPushRegistration() {
+        guard !registering, let token = tokenToRegister else { return }
+        registering = true
+        Task {
+            let registered = (try? await bridge.registerPush(token)) == true
+            registering = false
+            if tokenToRegister != token { retryPushRegistration() }
+            else if registered { tokenToRegister = nil }
+        }
+    }
+
+    func receivePush(background: Bool) async throws -> Bool {
+        checkTimeout()
+        if active && !locked {
+            command("sync")
+            return false
+        }
+        if let job { await job.value }
+        try Task.checkCancellation()
+        let changed = try await bridge.refresh(locked: locked, trigger: background ? "silentPushBackground" : "silentPush")
+        if active && !locked { command("active") }
+        return changed
+    }
+
+    private let network = NWPathMonitor()
+    private var offline = false
+    private var ticker: Task<Void,Never>?
+    private var job: Task<Void,Never>?
+
+    override init() {
+        super.init()
+        network.pathUpdateHandler = { [weak self] path in
+            Task { @MainActor in
+                guard let self else { return }
+                let reconnect = self.offline && path.status == .satisfied
+                self.offline = path.status != .satisfied
+                if reconnect { self.refresh("reconnected") }
+            }
+        }
+        network.start(queue: DispatchQueue(label:"LifeEvents.reachability"))
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                #if os(macOS)
+                try? await Task.sleep(for: .seconds(300))
+                #else
+                try? await Task.sleep(for: .seconds(60))
+                #endif
+                self?.refresh("timer")
+            }
+        }
+    }
+
+    #if os(iOS)
+    static let refreshID = "com.homehomehooray.personal.LifeEvents.refresh"
+    func schedule() {
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+    func scheduledRefresh() async {
+        schedule()
+        guard UIApplication.shared.isProtectedDataAvailable, locked || !active else { return }
+        _ = try? await bridge.refresh(locked: locked, trigger: "scheduled")
+    }
+    #endif
+
+    func refresh(_ trigger: String) {
+        retryPushRegistration()
+        if active && !locked {
+            if trigger == "reconnected" { command("sync") }
+            return
+        }
+        guard job == nil else { return }
+        #if os(iOS)
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
+        let lease = UIApplication.shared.beginBackgroundTask(withName: "Journal sync") { [weak self] in
+            self?.job?.cancel()
+        }
+        #endif
+        job = Task { [weak self] in
+            defer {
+                #if os(iOS)
+                if lease != .invalid { UIApplication.shared.endBackgroundTask(lease) }
+                #endif
+                self?.job = nil
+            }
+            guard let self, locked || !active else { return }
+            _ = try? await bridge.refresh(locked: locked, trigger: trigger)
+            if active && !locked { command("active") }
+        }
+    }
+
     private var active = false
     private var context: LAContext?
     private var hasLoaded = false
@@ -180,16 +348,30 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         context = nil
         authenticating = false
         webView?.isHidden = true
+        let newlyLocked = !locked
         locked = true
+        if newlyLocked {
+            if let running = job {
+                Task { await running.value; if locked { refresh("lock") } }
+            } else { refresh("lock") }
+        }
         if pairing { endPairing(false) }
     }
 
     func sceneChanged(_ phase: ScenePhase) {
         active = phase == .active
+        if active { retryPushRegistration() }
         if phase == .background && authenticating { lock() }
         checkTimeout()
         webView?.isHidden = locked || !active
         if active && !locked { command("active") }
+        else if active { refresh("activation") }
+        #if os(iOS)
+        if phase == .background {
+            schedule()
+            refresh("background")
+        }
+        #endif
     }
 
     func unlock() {
@@ -206,12 +388,16 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             let allowed = (try? await challenge.evaluatePolicy(.deviceOwnerAuthentication,
                 localizedReason: "Unlock your private Life Events journal")) == true
             guard context === challenge else { return }
-            authenticating = false
-            context = nil
             guard allowed else {
+                authenticating = false
+                context = nil
                 authError = "Journal locked. Try again when ready."
                 return
             }
+            await bridge.journalOpened()
+            guard context === challenge else { return }
+            authenticating = false
+            context = nil
             lastInput = .now
             locked = false
             webView?.isHidden = !active
@@ -269,6 +455,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         let reply = pairingReply
         pairingReply = nil
         pairing = false
+        if paired { retryPushRegistration() }
         reply?(["paired": paired], nil)
     }
 
@@ -332,7 +519,9 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         }
         Task {
             do {
-                replyHandler(try await bridge.handle(op, input: input), nil)
+                let result = try await bridge.handle(op, input: input)
+                if locked && op != "write" && op != "drafts" { replyHandler(nil, "locked"); return }
+                replyHandler(result, nil)
             } catch let error as JournalError {
                 replyHandler(nil, error.rawValue)
             } catch {

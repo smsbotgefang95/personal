@@ -1,6 +1,50 @@
 'use strict'
-window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation }) {
+window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, prompts, reviewEntries }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
+  const decision = raw?.decision || seed?.decision
+  const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
+  const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
+  function guidance() {
+    if (!review || !Object.hasOwn(prompts, review.kind)) return ''
+    const list = reviewEntries(review)
+    return `<section class="le-look"><h3>${esc(review.kind)} review · ${esc(review.label)}</h3>
+      <p class="le-mini">Optional prompts</p><ul>${prompts[review.kind].map(q => `<li>${esc(q)}</li>`).join('')}</ul>
+      <details><summary>Revisit memories (${list.length})</summary><div class="le-sources">
+      ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
+      </div></details></section>`
+  }
+  function linkPicker() {
+    if (!['edit','new'].includes(mode)) return ''
+    return `<details class="le-links" ${linked.size ? 'open' : ''}><summary>Linked memories</summary>
+      <div id="le-picked"></div><label class="le-field">Find a memory<input id="le-link-query" type="search" placeholder="Date, title, person or text"></label>
+      <div class="le-sources" id="le-options"></div></details>`
+  }
+  function mountLinks() {
+    const query = document.getElementById('le-link-query')
+    const picked = document.getElementById('le-picked')
+    const options = document.getElementById('le-options')
+    function rows() {
+      const term = query.value.trim().toLowerCase()
+      const row = x => `<button type="button" data-link="${esc(x.id)}" aria-pressed="${linked.has(x.id)}">
+        <span>${esc(x.date)} · ${esc(x.title)}</span><strong>${linked.has(x.id) ? 'Remove' : 'Link'}</strong></button>`
+      picked.innerHTML = candidates.filter(x => linked.has(x.id)).map(row).join('')
+      const matches = candidates.filter(x => !linked.has(x.id) &&
+        [x.date,x.title,x.note,...x.people].join(' ').toLowerCase().includes(term))
+      options.innerHTML = matches.slice(0,15).map(row).join('') ||
+        '<p class="le-mini">No matching memories</p>'
+    }
+    query.addEventListener('input', rows)
+    query.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault() })
+    query.closest('details').addEventListener('click', e => {
+      const button = e.target.closest('button[data-link]')
+      if (!button) return
+      const id = button.dataset.link
+      if (!linked.delete(id)) linked.add(id)
+      rows()
+      query.form.dispatchEvent(new Event('input', { bubbles:true }))
+    })
+    rows()
+  }
   const yearly = raw && Journal.isYearly(raw)
   const initialAreas = draft ? draft.originalAreas.map((name) => areas.indexOf(name)) : [...(selected || [])]
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
@@ -15,12 +59,13 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   }
   function field(name, label, placeholder = '', rows = 0) {
     let value = raw?.[name] ?? ''
+    if (name === 'title' && !raw && review) value = review.kind + ' review · ' + review.label
     if (name === 'date' && !raw) value = today
     if (name === 'entryTime' && !raw) value = new Date(createdAt).toTimeString().slice(0, 5)
     if (name === 'reflection') value = text ?? ''
     if (name === 'lesson' && /^Imported from Google Sheet tab "/.test(value)) value = ''
     if (name === 'action' && value === 'Review and decide the next concrete action.') value = ''
-    const date = name === 'date' || name === 'endDate'
+    const date = name === 'date' || name === 'endDate' || name === 'reviewDate'
     const type = name === 'entryTime' ? 'time' : date && (!value || Journal.validDate(value)) ? 'date' : 'text'
     // Native text controls normalize newlines. Keep untouched source values verbatim.
     initial[name] = String(value).replace(/\r\n?|\n/g, rows ? '\n' : '')
@@ -51,29 +96,36 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (journal) {
       cover(raw ? 'Edit journal entry' : 'Write in Journal')
       return `<div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>
+        ${guidance()}
         ${field('notes', 'Journal', 'What’s on your mind?', 10)}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
         <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
-        <details ${raw?.title || draft?.fields.title ? 'open' : ''}><summary>Title, people and topic</summary>
+        <details ${review || raw?.title || draft?.fields.title ? 'open' : ''}><summary>Title, people and topic</summary>
         <div class="le-form le-cue">${field('title', 'Title (optional)')}
         <div id="le-people"></div>
         ${field('sourceColumn', 'Topic')}</div></details>
         <details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`
     }
-    cover(raw ? 'Edit event' : 'New event')
-    return `${field('title', 'What happened?', 'A moment worth remembering…')}
+    cover(decision ? 'Decision Journal' : raw ? 'Edit event' : 'New event')
+    if (decision) initial.again = raw?.again || ''
+    return `${field('title', decision ? 'Decision' : 'What happened?', decision ? 'What did you decide?' : 'A moment worth remembering…')}
    <div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}
    <div id="le-people"></div>
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+   ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
+   ${field('reviewDate','Review date')}
+   <h3>Review</h3>${field('actual','Actual outcome','',3)}
+   <label class="le-field">Would I do it again?<select name="again">${['','Yes','With changes','No'].map(v => `<option value="${v}" ${initial.again===v?'selected':''}>${v || 'Undecided'}</option>`).join('')}</select></label>
+   ${lessonFields()}` : ''}
    ${field('notes', 'Notes', 'What stood out?', 5)}
    <details><summary>Topic and reflection</summary><div class="le-form le-cue">
-    ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${lessonFields()}
+    ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${decision ? '' : lessonFields()}
    </div></details>`
   }
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
-  <p class="le-error" role="alert"></p>${content()}</form></div>`
+  <p class="le-error" role="alert"></p>${content()}${linkPicker()}</form></div>`
   let picker
   const personWarning = 'Choose a person, add the name, or clear the search.'
   function needsFirstBullet(text) {
@@ -207,6 +259,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   function mount(names, aliases) {
     const container = document.getElementById('le-people')
     if (!container) return
+    mountLinks()
     const notes = document.querySelector('#le-editor textarea[name="notes"]')
     if (draft) {
       for (const name of Object.keys(initial))
@@ -258,6 +311,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const controls = document.getElementById('le-editor').elements
     return {
       id: raw?.id ?? ensureId(), createdAt, base: raw,
+      linkedIds: [...linked], reviewPeriod: review,
       fields: Object.fromEntries(Object.keys(initial).map((key) => [key, controls.namedItem(key).value])),
       people: picker.value(), areas: selected.map((i) => areas[i]),
       originalAreas: initialAreas.map((i) => areas[i]),
@@ -276,6 +330,8 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       return Journal.reflection(period, text || null, fields.reflection)
     }
     if (mode !== 'lesson') {
+      if (!Journal.equal([...linked], raw?.linkedIds ?? [])) fields.linkedIds = [...linked]
+      if (!raw && review) fields.reviewPeriod = review
       if (!picker.validate()) {
         if (journal) document.getElementById('le-people').closest('details').open = true
         throw new Error(personWarning)
@@ -283,6 +339,13 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       const value = picker.value()
       if (!raw || value !== (raw.people ?? '')) fields.people = value
       const values = { ...initial, ...fields }
+      if (decision) {
+        if (!values.title.trim()) throw new Error('Enter your decision.')
+        if (!Journal.validDate(values.reviewDate)) throw new Error('Choose a review date.')
+        if (!raw) fields.decision = true
+        if (values.actual.trim() && values.again && ('actual' in fields || 'again' in fields)) fields.reviewStatus = 'Completed'
+        else if ('reviewDate' in fields || 'actual' in fields || 'again' in fields) fields.reviewStatus = 'Open'
+      }
       if (journal && !values.notes.trim()) throw new Error('Write something in your journal before saving.')
       if (journal && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.entryTime)) throw new Error('Enter a valid time.')
       if ((!raw || 'title' in fields || 'notes' in fields) && !values.title.trim() && !values.notes.trim())
@@ -310,6 +373,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         if (journal) Object.assign(fields, { entryType: 'journal', createdAt })
       }
     }
+    if (raw?.actionStatus && 'action' in fields) fields.actionStatus = 'Open'
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }

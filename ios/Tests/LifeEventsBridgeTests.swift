@@ -57,7 +57,35 @@ private final class JournalStub: URLProtocol {
 
 @main
 struct LifeEventsBridgeTests {
+    static func checkBackgroundPlan() throws {
+        let web = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("ios/LifeEvents/Web")
+        func data(_ title: String, _ note: String) -> [String: Any] {
+            ["events":[["id":"one","date":"2026-12-15","area":"Health","title":title,"notes":note]],
+             "deletedImportIds":[],"topicOrderByArea":[:],"hiddenTopicRows":[:],"reflections":[:]]
+        }
+        let edit: [String: Any] = ["type":"event","id":"one","before":["title":"old"],"fields":["title":"mine"]]
+        let local: [String: Any] = ["revision":1,"data":data("old",""),"pending":[edit]]
+        let remote: [String: Any] = ["revision":2,"data":data("old","other")]
+        let plan = try JournalBridge.reconcile(local, remote, web:web)
+        let pending = plan["cache"] as! [String:Any]
+        let push = plan["push"] as! [String:Any]
+        precondition((push["data"] as! NSDictionary).isEqual(to:data("mine","other")))
+        let reply: [String:Any] = ["revision":3,"data":push["data"]!]
+        for ack in [false,true] {
+            let result = try JournalBridge.reconcile(pending,reply,web:web,acknowledging:ack)
+            let cache = result["cache"] as! [String:Any]
+            precondition((cache["pending"] as! [Any]).isEmpty && result["push"] is NSNull)
+        }
+        let conflict = try JournalBridge.reconcile(local,["revision":2,"data":data("theirs","")],web:web)
+        precondition(conflict["clean"] as? Bool == false && conflict["push"] is NSNull)
+        do {
+            _ = try JournalBridge.reconcile(pending,local,web:web)
+            preconditionFailure("Accepted rollback")
+        } catch JournalError.invalid {}
+    }
+
     static func main() async throws {
+        try checkBackgroundPlan()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [JournalStub.self]
         let transport = JournalTransport(configuration: configuration)
@@ -71,6 +99,15 @@ struct LifeEventsBridgeTests {
         precondition(response["status"] as? Int == 200 && response["revision"] as? Int == 6)
         precondition((response["data"] as? [String: String])?["marker"] == "测试")
 
+        _ = try await transport.request(key: fixtureKey, registration: Data(repeating: 1, count: 32))
+        do {
+            _ = try await transport.request(key: fixtureKey, action: ["kind":"registerPush"])
+            preconditionFailure("Web view must not register a push destination")
+        } catch JournalError.invalid {}
+        do {
+            _ = try await transport.request(key: fixtureKey, registration: Data())
+            preconditionFailure("Accepted empty push token")
+        } catch JournalError.invalid {}
         let action = try await transport.request(key: fixtureKey, action: ["kind": "code"])
         precondition((action["value"] as? [String: Any])?["code"] as? String == "43218765")
         do {

@@ -63,6 +63,7 @@ const Journal = (() => {
     'entryTime',
     'area',
     'areas',
+    'linkedIds',
     'sourceColumn',
     'title',
     'notes',
@@ -70,6 +71,7 @@ const Journal = (() => {
     'lesson',
     'action',
     'bookmarked',
+    'decision', 'reason', 'expected', 'reviewDate', 'actual', 'again', 'actionStatus', 'reviewStatus',
     'archived',
     'deletedAt',
     'exactDate',
@@ -217,7 +219,8 @@ const Journal = (() => {
       return project(this.cache)
     }
     async load() {
-      const { cache, paired, drafts } = await this.call({ op: 'read' })
+      const { cache, paired, drafts, background } = await this.call({ op: 'read' })
+      this.background = background
       this.drafts = drafts
       if (!this.ready && cache) {
         validate(cache)
@@ -243,6 +246,22 @@ const Journal = (() => {
       this.tail = work.catch(() => {})
       return work
     }
+    resume() {
+      // Serialize adoption with local commits. Keep the current editor and drafts.
+      const task = this.tail.then(async () => {
+        const result = await this.call({ op: 'resume' })
+        this.background = result?.background
+        const next = result?.cache
+        if (!next || next.revision <= this.cache.revision) return
+        validate(next)
+        project(next)
+        this.cache = next
+        this.mode = 'Checking for changes'
+        this.changed()
+      })
+      this.tail = task.catch(() => {})
+      return this.tail.then(() => this.sync())
+    }
     enqueue(p) {
       check(this.ready && this.cache.revision > 0)
       return this.commit((c) => ({ ...c, pending: [...c.pending, p] }))
@@ -265,6 +284,7 @@ const Journal = (() => {
         },
         async (answer) => {
           await this.commit((c) => rebase(c, answer))
+          this.serverRevision = this.cache.revision
           this.mode = 'Up to date'
           this.lastSync = Date.now()
         },
@@ -315,6 +335,7 @@ const Journal = (() => {
         this.mode = 'Waiting for the first transfer'
         return
       }
+      this.serverRevision = remote.revision
       await this.commit((c) => rebase(c, remote))
       for (let i = 0; i < 5; i++) {
         await this.tail
@@ -325,12 +346,14 @@ const Journal = (() => {
           return
         }
         if (!cache.pending.length) {
+          this.serverRevision = this.cache.revision
           this.mode = 'Up to date'
           this.lastSync = Date.now()
           return
         }
         const answer = await this.call({ op: 'push', revision: cache.revision, data })
         if (answer.status === 409) {
+          this.serverRevision = answer.revision
           await this.commit((c) => rebase(c, answer))
           continue
         }

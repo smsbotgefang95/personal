@@ -363,3 +363,22 @@ test('a colliding ID with different content is not a successful acknowledgement'
   assert.equal(b.cache.pending.length, 1)
   assert.equal(b.view.conflicts[0].field, 'id')
 })
+
+test('resume adopts locked sync even offline without replaying a confirmed patch',async()=>{
+  const local={revision:5,data:{events:[imported],reflections:{},deletedImportIds:[],hiddenTopicRows:{},topicOrderByArea:{}},pending:[]}
+  const newer=copy(local)
+  newer.revision++
+  newer.data.events[0].title='Updated remotely'
+  const replica=new Replica(async msg=>{
+    if(msg.op==='read')return {paired:true,cache:local,drafts:'unchanged'}
+    if(msg.op==='resume')return {cache:newer,background:{revision:6}}
+    assert.equal(msg.op,'pull')
+    return {status:0}
+  })
+  await replica.load()
+  await replica.resume()
+  assert.equal(replica.cache.revision,6)
+  assert.equal(replica.cache.data.events[0].title,'Updated remotely')
+  assert.equal(replica.mode,'Offline')
+  assert.equal(replica.drafts,'unchanged')
+})

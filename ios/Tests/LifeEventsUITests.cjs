@@ -696,6 +696,14 @@ test('a suggested merge reviewed before another device changed the names cannot 
   assert.deepEqual(cache().pending, [])
 })
 
+test('iPhone keeps a single timeline and older memories remain searchable', async (t) => {
+  const { select, click, action } = await screen(t, true)
+  assert.ok(select('.le-stream'))
+  assert.equal(select('.le-stream ~ .le-stream, .le-flash'), null)
+  await click('search')
+  assert.ok(action('read', 'older'))
+})
+
 test('native draft stays local through restart and saves offline as a single classified journal entry', async (t) => {
   const first = await screen(t, true)
   await first.click('compose')
@@ -736,4 +744,164 @@ test('native privacy controls use the host and never sync a code or timeout as a
   assert.equal(bridge.locked, true)
   assert.doesNotMatch(JSON.stringify(cache()), /01234567/)
   assert.equal(bridge.pushes.length, 0)
+})
+
+function changeControl(input, value) {
+  input.value = value
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('change', { bubbles: true }))
+}
+
+test('On this day uses local dates and links a new reflection in both directions', async t => {
+  const {remote, select, click, field, data, action} = await screen(t, true)
+  const now = new Date()
+  const date = String(now.getFullYear()-4) + '-' + [now.getMonth()+1,now.getDate()].map(n => String(n).padStart(2,'0')).join('-')
+  await remote(d => {
+    d.events[0].date = date
+    d.events[3].date = date
+    d.events.push({...d.events[0], id:'gone', archived:true})
+  })
+  assert.match(select('.le-anniversary').textContent, /4 years ago/)
+  assert.equal(action('respond','hidden'), null)
+  assert.equal(action('respond','gone'), null)
+  await click('respond','first')
+  field('notes','Remembering the walk')
+  await click('choose','0')
+  await click('save')
+  const reflection = data().events.at(-1)
+  assert.deepEqual(reflection.linkedIds,['first'])
+  await click('read','first')
+  assert.ok(action('read',reflection.id))
+  await remote(d => { d.events.at(-1).archived = true })
+  assert.equal(action('read',reflection.id),null)
+})
+
+test('dashboard counts secondary tags and drills into the selected month', async t => {
+  const {remote, select, click, action} = await screen(t, false)
+  await remote(d => {
+    d.events[0].areas = ['Health','Social']
+    d.events.push({...d.events[0], date:'2024-03-05', id:'march'})
+  })
+  await click('areas')
+  changeControl(select('#le-areaMonth'),'04')
+  assert.equal(action('monthArea','6').textContent,'1')
+  assert.equal(select('[aria-label="Social, 2 in 2024"]').textContent,'2')
+  await click('monthArea','6')
+  assert.ok(action('read','first'))
+  assert.equal(action('read','march'),null)
+})
+
+test('review boundaries, draft restart, mandatory area and saved review discovery', async t => {
+  const {click,select,remote,bridge} = await screen(t,true)
+  await remote(d => {
+    for (const date of ['2024-12-29','2024-12-30','2025-01-05','2025-01-06'])
+      d.events.push({...d.events[0],id:date,date})
+  })
+  await click('year')
+  await click('guide','Weekly')
+  changeControl(select('#le-anchor'),'2025-01-01')
+  const count = () => select('.le-look .le-mini').textContent
+  assert.match(count(),/^2 memories/)
+  await click('guide','Monthly')
+  changeControl(select('#le-anchor'),'2024-12-31')
+  assert.match(count(),/^2 memories/)
+  await click('guide','Yearly')
+  assert.match(count(),/^3 memories/)
+  await click('begin')
+  assert.match(select('.le-look').textContent,/milestones/)
+  const resumed = await screen(t,true,bridge.drafts)
+  await resumed.click('write')
+  resumed.field('notes','I started walking again.')
+  await resumed.click('save')
+  assert.match(resumed.select('.le-error').textContent,/life area/)
+  await resumed.click('choose','0')
+  await resumed.click('save')
+  const saved = resumed.data().events.at(-1)
+  assert.equal(saved.reviewPeriod.start,'2024-01-01')
+  assert.equal(saved.entryType,'journal')
+  await resumed.click('year')
+  await resumed.click('guide','Yearly')
+  changeControl(resumed.select('#le-anchor'),'2024-05-01')
+  assert.ok(resumed.action('read',saved.id))
+})
+
+test('manual event links are editable without changing the target', async t => {
+  const {click,select,data,action} = await screen(t,false)
+  await click('read','first')
+  await click('edit')
+  assert.equal(select('[data-link="hidden"]'),null)
+  select('[data-link="older"]').click()
+  await click('save')
+  assert.deepEqual(data().events[0].linkedIds,['older'])
+  assert.deepEqual(data().events[2],fixtures[2])
+  assert.ok(action('read','older'))
+  await click('edit')
+  select('[data-link="older"]').click()
+  await click('save')
+  assert.deepEqual(data().events[0].linkedIds,[])
+})
+
+for (const phone of [true,false]) test('Phase 3A review workflow phone='+phone, async t=>{
+  const {click,field,select,remote,data,action}=await screen(t,phone)
+  const change=async (selector,value,type='change')=>{
+    const el=select(selector)
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event(type,{bubbles:true}))
+    await new Promise(resolve=>setImmediate(resolve))
+  }
+  await remote(d=>{
+    for(const x of d.events) x.lesson='Rest first.'
+    d.events[1].archived=true
+    d.events[0].action='Plan walk'
+  })
+  await click('year')
+  await click('lessons')
+  assert.match(select('#le-center-results').textContent,/2 occurrences/)
+  await change('[data-filter=yearFilter]','2024')
+  assert.ok(!action('read','older'))
+  await change('#le-lesson-query','zzzz','input')
+  assert.ok(!action('read','first'))
+  await change('#le-lesson-query','Rest','input')
+  await click('bookmark','first')
+  assert.ok(data().events[0].bookmarked)
+  await click('back')
+  await click('decisions')
+  await click('decide')
+  field('title','Walk daily')
+  field('reason','Enjoy nature')
+  field('expected','Fresh air')
+  field('reviewDate','2027-03-01')
+  field('action','Get shoes')
+  await click('save')
+  assert.match(select('.le-error').textContent,/life area/)
+  await click('choose','0')
+  await click('save')
+  const decision=()=>data().events.find(x=>x.decision)
+  assert.equal(decision().reason,'Enjoy nature')
+  await click('back')
+  await click('year')
+  await click('follow')
+  await change('[data-status=reviewStatus]','Deferred')
+  assert.equal(decision().reviewStatus,'Deferred')
+  assert.match(select('#le-center-results').textContent,/Get shoes/)
+  await change('[data-filter=statusFilter]','Deferred')
+  await click('edit',decision().id)
+  field('again','With changes')
+  field('actual','More time outdoors')
+  field('lesson','Start small')
+  await click('save')
+  assert.equal(decision().reviewStatus,'Completed')
+  assert.equal(decision().again,'With changes')
+})
+
+test('locked sync check leaves one recoverable probe for the native worker', async t => {
+  const {click,bridge,cache,select}=await screen(t,true)
+  await click('sync')
+  assert.match(select('.le-sync').textContent,/Last server revision 1/)
+  await click('verifyLock')
+  assert.equal(bridge.locked,true)
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(cache().pending.length,1)
+  const probe=cache().pending[0].fields
+  assert.ok(probe.archived && probe.deletedAt && probe.area)
+  assert.match(probe.title,/^Locked sync test/)
 })

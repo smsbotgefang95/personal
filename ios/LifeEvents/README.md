@@ -2,6 +2,13 @@
 
 Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or Mac. The SwiftUI host embeds the same local timeline and editor on both platforms. A signed build with a stable bundle identifier and signing identity keeps each installation connected through Keychain. For device builds, select the Personal development team in Xcode. Use a matching Apple Development identity for Mac releases. The website deployment excludes `ios/`.
 
+## Reflection and rediscovery
+
+- Timeline → All shows On this day when a visible memory matches today's local month and day in an earlier year. Year-only notes do not produce anniversaries. Write a reflection starts a linked journal draft. Finish or discard an existing new draft first.
+- Life areas counts each memory once per tagged area. Choose the month and year, then select a count for that period or an area name for its full year. Year-only notes count toward the year.
+- Review → Weekly, Monthly or Yearly lets you pick a date inside the period. Weeks run Monday through Sunday. Expand Revisit memories during writing. Prompts are optional and never inserted into your text. Reviews require a life area and save as ordinary journal entries dated when written, with the reviewed period retained separately. Previous reviews appear above the matching period, outside the source list. Existing quick reflections remain available.
+- In the editor, expand Linked memories and search by date, title, person or text. Links appear on both entries. Remove a link by editing the entry that created it. IDs are stored on that entry only. Archiving or hiding either memory suppresses the connection without deleting it.
+
 ## Using the journal
 
 People lists possible duplicates automatically. Open **Merge people** to compare the spellings, counts and a recent memory for each. **Select pair** fills in the two names and a suggested spelling to keep. Check the affected memories and confirm before anything is merged. **Different people** hides only that suggestion across your devices. Open the Different people list and choose **Restore** to reconsider it. Changing this list requires a connection and leaves the events and latest merge undo intact.
@@ -104,3 +111,27 @@ For a replacement Mac, use Python with the installer’s cryptography dependency
 ### Phase 2A checks
 
 Run the existing offline checks and `python3 ios/tools/test-life-backups.py` in an isolated environment with the installer’s cryptography dependency. Tests use synthetic data and mock SSH. Before installation, run the original workspace's icon verification script against the release checkout. For a signed rollout, check actual device authentication, cancel and retry, the inactive cover, idle relock, browser unlock, and the live backup receipt. Verify the Mac Dock tile and the icon returned by `xcrun devicectl device info appIcon` after installation.
+
+## Phase 3A · Review
+
+All three views use visible, unarchived memories across all years. No import or migration is required.
+
+- Lessons Library searches lesson text and source titles. Filter by life area, person, year, bookmark or recurring wording. Bookmarks belong to the source memory. Repetition counts ignore case, whitespace differences and final periods or exclamation marks.
+- Decision Journal stores a decision as an event with a required life area and review date. Its title is the decision. Entering an actual outcome and a repeat choice completes the review. Change the status to reopen it.
+- Follow-up Center starts with open items. Use All statuses to see deferred, completed and abandoned items. Reviews are ordered by review date. Each next step has its own status, which resets when its text changes.
+
+## 1.7.1 · Locked journal sync
+
+An already paired native app can synchronize a readable cache with the journal locked. The worker uses the bundled model and merge code in JavaScriptCore with no web view, UI bridge or draft access. It checks the remote revision, preserves the durable queue on failed uploads, and leaves overlapping edits for authenticated review. Unlocking adopts the newer cache without replacing the open editor. A successful foreground check reports the server revision at that time. Zero pending uploads alone says nothing about unseen remote changes.
+
+- Mac checks every five minutes while running and locked or inactive. Sleep and quitting suspend checks.
+- iPhone checks on lock, activation, background transition and network recovery when available. While suspended, iOS controls app refresh. A locked phone cannot use the device-only credential. The journal can remain locked when the phone is unlocked.
+- Journal sync → Verify locked sync → Lock and send test queues one synthetic, already deleted entry and locks the journal. The native worker sends it. It remains recoverable. BackgroundSync.json keeps revision numbers, times, triggers and status flags for the last check and latest locked transfers. No entry content, credentials or IDs are in this receipt.
+
+## 1.7.2 · Silent refresh
+
+Both native apps register with Apple on launch. Only paired native credentials can associate a token with the Personal service. The token stays outside the WebKit journal, export, backup and history. The server stores it with restricted permissions in the private journal directory. An authenticated save queues a content-free wakeup to other registered devices. APNs learns the app topic, routing token and timing. The payload contains only the Apple content-available flag. The notification grants no journal access.
+
+Use automatic signing with the Push Notifications capability. These direct development installs use development APNs. For distribution, set APNS_PRODUCTION in Swift active compilation conditions and verify the signed environment on both targets. The server uses the existing APNS_TEAM_ID, APNS_KEY_ID and APNS_KEY_PATH service settings. Keep the key outside both Git and the web root. Check scope for the Life Events topic and environment. Do not print tokens or key contents.
+
+The server coalesces bursts, limits each recipient to three attempts per rolling hour, retries temporary failures once, and drops invalid destinations. Its in-memory wakeup queue can be lost across a restart. Existing periodic and foreground sync remain available. An accepted server receipt only proves APNs accepted the request. To verify background delivery, compare the server save with the phone's BackgroundSync.json lastPush from a silentPushBackground trigger and check the saved revision without opening the app. Physical device lock still protects Keychain and journal files. iOS may defer or suppress pushes, especially after force-quit, under power restrictions or when background refresh is disabled.
