@@ -55,12 +55,93 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   <p class="le-error" role="alert"></p>${content()}</form></div>`
   let picker
   const personWarning = 'Choose a person, add the name, or clear the search.'
+  // A textarea can indent newly typed lines differently from loaded lines in
+  // WebKit. Give each paragraph its own first line and keep form data plain.
+  function mountNoteLines(notes) {
+    if (!document.queryCommandSupported?.('insertText')) return false
+    const box = document.createElement('div')
+    box.className = 'le-note-editor'
+    box.contentEditable = 'true'
+    box.setAttribute('role', 'textbox')
+    box.setAttribute('aria-label', 'Notes')
+    box.setAttribute('aria-multiline', 'true')
+    box.setAttribute('data-placeholder', notes.placeholder)
+    const normalizeMarkers = (text) => text.replace(/^[ \t]*(•|[-*](?=[ \t]))[ \t]*/gm, '$1 ')
+    const mark = (row) => {
+      row.classList.toggle('le-bulleted', /^[•*-] /.test(row.textContent))
+    }
+    for (const line of notes.value.split('\n')) {
+      const row = document.createElement('div')
+      row.textContent = normalizeMarkers(line)
+      if (!line) row.append(document.createElement('br'))
+      box.append(row)
+    }
+    notes.hidden = true
+    notes.after(box)
+    function sync() {
+      for (const row of box.children) mark(row)
+      // A final <br> in an empty paragraph is a caret placeholder.
+      const rows = Array.from(box.childNodes)
+      const plain = rows.every((row) => row.nodeName === 'DIV' &&
+        (!row.querySelector('*') || row.innerHTML === '<br>'))
+        ? rows.map((row) => row.textContent).join('\n')
+        : box.innerText
+      box.classList.toggle('le-empty', !plain)
+      return plain
+    }
+    const original = sync()
+    box.addEventListener('input', () => {
+      const plain = sync()
+      notes.value = plain === original ? initial.notes : plain
+    })
+    // Prevent pasted markup, links and images from entering the journal.
+    box.addEventListener('paste', (event) => {
+      event.preventDefault()
+      const text = normalizeMarkers(event.clipboardData.getData('text/plain'))
+      document.execCommand('insertText', false, text)
+    })
+    box.addEventListener('drop', (event) => event.preventDefault())
+    function paragraph(node) {
+      return (node.nodeType === 1 ? node : node.parentElement)?.closest('.le-note-editor > div')
+    }
+    let inserting = false
+    box.addEventListener('beforeinput', (event) => {
+      if (inserting) return
+      if (event.inputType.startsWith('format')) event.preventDefault()
+      if (event.isComposing || !event.cancelable ||
+          !['insertLineBreak', 'insertParagraph'].includes(event.inputType)) return
+      const selection = window.getSelection()
+      if (!selection.rangeCount) return
+      const range = selection.getRangeAt(0)
+      const row = paragraph(range.startContainer)
+      event.preventDefault()
+      if (row && range.collapsed && row.textContent.trim() === '•') {
+        range.selectNodeContents(row)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        document.execCommand('delete')
+        return
+      }
+      const tail = range.cloneRange()
+      tail.collapse(false)
+      const end = paragraph(tail.startContainer)
+      if (end) tail.setEndAfter(end)
+      const marked = /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(tail.toString())
+      inserting = true
+      try {
+        document.execCommand('insertText', false, marked ? '\n' : '\n• ')
+      } finally {
+        inserting = false
+      }
+    })
+    return true
+  }
   function mount(names, aliases) {
     const container = document.getElementById('le-people')
     if (!container) return
     const notes = document.querySelector('#le-editor textarea[name="notes"]')
     // Use the native input event so Return also works on the iPhone keyboard.
-    notes.addEventListener('input', (event) => {
+    if (!mountNoteLines(notes)) notes.addEventListener('input', (event) => {
       if (event.isComposing || !['insertLineBreak', 'insertParagraph'].includes(event.inputType)) return
       const pos = notes.selectionStart
       const value = notes.value

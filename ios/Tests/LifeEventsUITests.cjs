@@ -343,6 +343,27 @@ for (const phone of [false, true]) {
     assert.equal(cache().stats.visible, 3)
     assert.deepEqual(data().events[0], { ...fixtures[0], archived: false })
   })
+  test(platform + ' gives each Notes bullet an independent paragraph and saves plain text', async (t) => {
+    const { select, click, remote, data } = await screen(t, phone)
+    const source = '• 庆祝乔迁之喜\n  • 在家里请朋友吃饭\n\n• Another long line'
+    await remote((d) => { d.events[0].notes = source })
+    const doc = select('.le-story').ownerDocument
+    doc.queryCommandSupported = (name) => name === 'insertText'
+    const markers = doc.querySelectorAll('.le-story .le-note .le-marker')
+    assert.equal(markers.length, 3)
+    assert.equal(markers[1].previousSibling.textContent.endsWith('\n'), true)
+    await click('read', 'first')
+    await click('edit')
+    const box = select('.le-note-editor')
+    assert.equal(box.querySelectorAll(':scope > .le-bulleted').length, 3)
+    assert.equal(box.children[1].textContent, '• 在家里请朋友吃饭')
+    assert.equal(select('[name="notes"]').value, source)
+    box.lastChild.textContent += ' <test>'
+    box.dispatchEvent(new doc.defaultView.InputEvent('input', { bubbles: true }))
+    await click('save')
+    assert.equal(data().events[0].notes, source.replace('  •', '•') + ' <test>')
+  })
+
   test(platform + ' continues Notes bullets on Return and exits an empty bullet', async (t) => {
     const { select, click, data } = await screen(t, phone)
     await click('read', 'first')

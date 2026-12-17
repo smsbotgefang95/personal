@@ -144,7 +144,7 @@
       return line.replace(/^(\s*)/, '$1• ')
     }).join('\n')
   const noteHTML = (text) =>
-    esc(bulletNotes(text)).replace(/^([ \t]*)(•[ \t]*|[-*][ \t]+)/gm, '$1<span class="le-marker">$2</span>')
+    esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const entry = (x) =>
     `<article class="le-story" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', noteHTML(x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   function compact(x, show = false, lesson = false) {

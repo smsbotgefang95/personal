@@ -674,7 +674,7 @@
   font-weight: 570;
   color: var(--body);
 }
-#le-journal .le-field :is(input, textarea, select),
+#le-journal .le-field :is(input, textarea, select, .le-note-editor),
 #le-journal .le-select {
   width: 100%;
   padding: 10px 12px;
@@ -689,9 +689,25 @@
 #le-journal .le-field :is(input, textarea)::placeholder {
   color: var(--sub);
 }
-/* Keep every bullet flush left across textarea implementations. */
-#le-journal .le-field textarea[name="notes"] {
-  text-indent: 0;
+#le-journal .le-note-editor {
+  min-width: 0;
+  min-height: calc(7.25em + 22px);
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  position: relative;
+}
+#le-journal .le-note-editor.le-empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: var(--sub);
+  pointer-events: none;
+}
+#le-journal .le-note-editor > .le-bulleted {
+  padding-inline-start: 0.69em;
+  text-indent: -0.69em;
 }
 #le-journal .le-field textarea {
   resize: vertical;
@@ -1445,7 +1461,7 @@
     font: 15px/1.5 var(--sans);
     margin-bottom: 12px;
   }
-  #le-journal .le-field :is(input, textarea, select),
+  #le-journal .le-field :is(input, textarea, select, .le-note-editor),
   #le-journal .le-select {
     font-size: 16px;
     min-height: 45px;
@@ -1819,7 +1835,7 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  #le-journal .le-field :is(input, textarea, select) {
+  #le-journal .le-field :is(input, textarea, select, .le-note-editor) {
     font-size: 16px;
   }
   #le-journal .le-field input[type='date'] {
@@ -1853,16 +1869,14 @@ body {
   margin-bottom: 10px;
 }
 
-@media (max-width: 759px) {
-  /* Keep a single inline flow so timeline previews still clamp at three lines. */
-  #le-journal :is(.le-note, .le-quote):has(> .le-marker) {
-    padding-inline-start: 0.85em;
-  }
-  #le-journal .le-marker {
-    display: inline-block;
-    width: 0.85em;
-    margin-inline-start: -0.85em;
-    text-align: start;
-    white-space: normal;
-  }
+/* Keep a single inline flow so timeline previews still clamp at three lines. */
+#le-journal :is(.le-note, .le-quote):has(> .le-marker) {
+  padding-inline-start: 0.85em;
+}
+#le-journal .le-marker {
+  display: inline-block;
+  width: 0.85em;
+  margin-inline-start: -0.85em;
+  text-align: start;
+  white-space: normal;
 }
