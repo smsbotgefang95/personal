@@ -2,7 +2,7 @@
 {
 	archiveVersion = 1;
 	classes = {};
-	objectVersion = 57;
+	objectVersion = 56;
 	objects = {
 /* Begin PBXBuildFile section */
 		B11000000000000000000001 /* LifeEventsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11000000000000000000001; };
