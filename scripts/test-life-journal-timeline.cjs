@@ -672,6 +672,9 @@ test('journal draft survives reload, requires an area and retries the same ID af
   await first.click('compose')
   await first.click('write')
   const notes = '你好 <b>world</b>\n\nA new paragraph.'
+  const title = first.get('#le-editor [name="title"]')
+  assert.equal(title.closest('details'), null)
+  assert.ok(title.compareDocumentPosition(first.get('[name="notes"]')) & 4)
   first.field('notes', notes)
   first.field('date', '2024-04-10')
   first.field('entryTime', '21:42')

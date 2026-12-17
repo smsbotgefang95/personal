@@ -884,12 +884,13 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (journal) {
       cover(raw ? 'Edit journal entry' : 'Write in Journal')
       return `<div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>
+        ${field('title', 'Title (optional)')}
         ${field('notes', 'Journal', 'What’s on your mind?', 10)}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
         <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
-        <details ${raw?.title || draft?.fields.title ? 'open' : ''}><summary>Title, people and topic</summary>
-        <div class="le-form le-cue">${field('title', 'Title (optional)')}
+        <details ${raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
+        <div class="le-form le-cue">
         <div id="le-people"></div>
         ${field('sourceColumn', 'Topic')}</div></details>
         <details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`
