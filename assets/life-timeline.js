@@ -157,6 +157,16 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if (p.type === 'legacy') {
+        const v=p.value, other=data.lifeStory?.[p.id]??null
+        check(v.id===p.id && validDate(v.date) && typeof v.title==='string' && v.title.trim() &&
+          ['chapters','turns','achievements','challenges','wisdom','letters'].includes(v.kind) &&
+          Array.isArray(v.refs) && v.refs.every(r=>typeof r==='string') &&
+          (!v.end || (validDate(v.end)&&v.end>=v.date)) && (!v.revisit || validDate(v.revisit)))
+        if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
+        data.lifeStory={...data.lifeStory,[p.id]:v}
+        continue
+      }
       if (p.type === 'relationship') {
         const v=p.value, other=data.relationships?.[p.id]??null
         check(v.id===p.id && validDate(v.date) && Array.isArray(v.history) &&
@@ -1154,7 +1164,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
           <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
-        ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
+        ${field('entryTags', 'Tags (required) · separate with commas', 'Travel, family time, gratitude')}
         <details ${raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
         <div class="le-form le-cue">
         <div id="le-people"></div>
@@ -1441,6 +1451,10 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         const names = selected.map((i) => areas[i])
         fields.area = names.includes(raw?.area) ? raw.area : names[0]
         fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
+      }
+      if (journal && !Journal.entryTags(values.entryTags).length) {
+        controls.namedItem('entryTags').focus()
+        throw new Error('Add at least one tag before saving.')
       }
       if (!raw) {
         fields.id = ensureId()
@@ -2064,7 +2078,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 ;
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
-  relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
   supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
@@ -2204,7 +2218,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
+    return lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
       ${action('dashOpen','Start reflection','calendar')}${action('people','People')}</div></div>`
@@ -2858,7 +2872,7 @@ window.LifeFocus = function lifeFocus({
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
     return box('My morning',summary+open('fwTrack','Update follow-through'))+
-      form(answers(evening)+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
+      form(answers(evening)+'<label class="le-field">Tags (required) · separate with commas<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
   function track() {
@@ -2968,13 +2982,15 @@ window.LifeFocus = function lifeFocus({
       const responses=read(evening)
       if(!responses.some(Boolean)) return warn('Answer at least one reflection question.')
       if(date>now||saved||data.events.some(e=>e.id==='daily-'+date)) return warn('Check the saved entry for this date.')
+      const entryTags=Journal.entryTags(field('entryTags')).join(', ')
+      if(!entryTags) return warn('Add at least one tag before saving.')
       const area=field('area')
       const questions=(qs,values)=>qs.flatMap((q,i)=>values?.[i]?[q+'\n'+values[i]]:[])
       const notes=[...intentions.map(x=>x.title+' · '+x.status+(x.to?' → '+x.to:'')),
         ...questions(morning,day?.answers),...questions(evening,responses)].join('\n\n')
       const time=new Date()
       const entry={id:'daily-'+date,date,focusDate:date,title:'Daily reflection · '+longdate(date),notes,entryType:'journal',
-        area,areas:[area],lesson:responses[4],entryTime:time.toTimeString().slice(0,5),createdAt:time.toISOString()}
+        entryTags,area,areas:[area],lesson:responses[4],entryTime:time.toTimeString().slice(0,5),createdAt:time.toISOString()}
       if(!area||Journal.hidden(entry,data)) return warn('Choose a visible life area.')
       if(!await savePlanEdit(Journal.patch(null,entry))) return
       await clear()
@@ -3565,6 +3581,231 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
 }
 
 ;
+'use strict'
+// Life stories own only the author's writing. Resolve links from the current
+// visible journal so hidden memories, renamed people and edits stay in sync.
+window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources,now,esc,btn,link,I,cover,
+  planId,drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify}) {
+  const sections={
+    chapters:['My Life Chapters','Places, people and years that shaped me','book','New chapter'],
+    turns:['Life Turning Points','Decisions and changes in direction','sun','Add turning point'],
+    achievements:['My Life Achievements','Small victories and major milestones','check','Add achievement'],
+    challenges:['Challenges, Resilience & Recovery','Difficult seasons and the support I found','leaf','Reflect privately'],
+    wisdom:['My Wisdom & Legacy','Life lessons and family traditions','grid','Add wisdom'],
+    letters:['Letters to My Future Self & Loved Ones','Private letters to revisit in my own time','calendar','Write a letter']
+  }
+  const prompts={
+    chapters:{end:'End date · leave blank for an ongoing chapter',place:'Where did I live?',people:'Who mattered to me?',events:'What happened during these years?',struggles:'Challenges I faced',wins:'What I achieved',lesson:'What I learned',change:'How did this chapter change me?'},
+    turns:{event:'What happened?',before:'What was life like before?',decision:'What decision did I make?',after:'What changed afterward?',cost:'What did it cost me?',gain:'What did I gain?',today:'Would I make the same choice today?'},
+    achievements:{category:'Area of life',win:'What did I accomplish?',steps:'How did I get there?',meaning:'Why does this matter to me?',people:'Who helped me along the way?'},
+    challenges:{event:'What happened?',feelings:'How did I feel?',recovery:'How did I get through it?',people:'Who helped me?',strength:'What strengths did I discover?',advice:'What would I tell my younger self?',ongoing:'What am I still working through?'},
+    wisdom:{topic:'Theme',message:'What do I want to pass on?',origin:'Which experience taught me this?',tradition:'What family story or tradition do I want to preserve?',remember:'What do I hope my children remember?'},
+    letters:{recipient:'To',body:'My letter',revisit:'Optional date to revisit',seen:'I have revisited this letter'}
+  }
+  const choices={
+    category:['Family','Career','Financial','Health','Character','Relationships','Personal growth','Contribution','Other'],
+    topic:['Life','Marriage','Parenting','Money','Business','Mistakes to learn from','Family traditions','Family stories','Other']
+  }
+  const db=data.lifeStory||{}, id=state.ref, dk='ls:'+id
+  const list=()=>Object.values(db).sort((a,b)=>b.date.localeCompare(a.date))
+  const includes=(chapter,s)=>s.date>=chapter.date&&s.date<=(chapter.end||now)
+  const note=t=>'<p class="le-mini">'+esc(t)+'</p>'
+  const row=h=>'<div class="le-row">'+h+'</div>'
+  const box=(title,h)=>'<article class="lc-box"><h3>'+esc(title)+'</h3>'+h+'</article>'
+  const wrap=h=>'<div class="le-length pg pv-page ls-page le-form">'+h+'</div>'
+  const button=(a,t,v='')=>btn(a,esc(t),'le-ghost',v)
+  const open=(x,prefix='')=>link('lsOpen',prefix+x.title,x.id)
+  const ready=x=>x.kind==='letters'&&x.revisit&&x.revisit<=now&&!x.seen
+  const dateLine=x=>x.date+(x.kind==='chapters'?' – '+(x.end||'Present'):'')
+  function related(key){
+    const linked=Object.values(db).filter(x=>!['letters','challenges'].includes(x.kind)&&x.refs.includes(key))
+    const completed=key.startsWith('goal:')?data.goals?.[key.slice(5)]:key.startsWith('plan:')?data.commitments?.[key.slice(5)]?.plan:null
+    const add=completed?.status==='Completed'&&!linked.some(x=>x.kind==='achievements')
+    return linked.map(x=>open(x,'Life story · ')).join('')+(add?link('lsAchieve','Record as achievement',key):'')
+  }
+  function catalog(){
+    const map=new Map()
+    for(const x of list()) if(x.id!==id&&x.kind!=='letters')
+      map.set('story:'+x.id,{type:sections[x.kind][0],title:x.title,action:'lsOpen',ref:x.id})
+    for(const p of people) map.set('person:'+p,{type:'Person',title:p,action:'person',ref:p})
+    for(const x of Object.values(data.valuesLibrary||{})) if(['value','principle'].includes(x.kind))
+      map.set('pv:'+x.id,{type:x.kind,title:x.title,action:'pvDetail',ref:x.id})
+    for(const [key,s] of sources()){
+      if(key.startsWith('item:')) continue
+      const status=key.startsWith('goal:')?data.goals?.[s.ref]?.status:data.commitments?.[s.ref]?.plan?.status
+      const label=[s.date,s.title,status].filter(Boolean).join(' · ')
+      map.set(key,{...s,title:label,type:s.story?.journal&&s.type==='Memory'?'Journal':s.type})
+    }
+    return map
+  }
+  const canonical=k=>k.startsWith('person:')?'person:'+PeopleMerge.normalize(data,k.slice(7)):k
+  const refs=x=>[...new Set(x.refs.map(canonical))]
+  function sourcePicker(){
+    const query=document.querySelector('#ls-search')?.value.trim().toLowerCase()||''
+    const type=document.querySelector('#ls-type')?.value||''
+    const selected=state.selected
+    const names=[...selected].map(k=>button('lsRemove','Remove · '+(state.catalog.get(k)?.title||'Unavailable link'),k))
+    const results=[]
+    for(const [key,s] of state.catalog){
+      if(selected.has(key)||type&&type!==s.type) continue
+      if(query&&![s.title,s.story?.lesson,s.story?.note].some(t=>t?.toLowerCase().includes(query))) continue
+      results.push(link('lsAdd',s.type+' · '+s.title,key))
+      if(results.length===20) break
+    }
+    return row(names.join(''))+(results.length?results.join('')+ (results.length===20?note('First 20 matches · narrow the search to see more.'):''):note('No matching sources.'))
+  }
+  function field(k,label,x){
+    const v=x[k]||''
+    if(k==='seen') return '<label class="fw-choice"><input type="checkbox" name="seen" '+(v?'checked':'')+'>'+esc(label)+'</label>'
+    const control=choices[k]?'<select name="'+k+'"><option value="">Optional</option>'+choices[k].map(t=>'<option '+(t===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>':
+      ['date','end','revisit','title','recipient'].includes(k)?'<input type="'+(['title','recipient'].includes(k)?'text':'date')+'" name="'+k+'" value="'+esc(v)+'">':
+      '<textarea name="'+k+'" rows="'+(k==='body'?12:3)+'">'+esc(v)+'</textarea>'
+    return '<label class="le-field">'+esc(label)+control+'</label>'
+  }
+  function editor(){
+    const x=drafts[dk]?.fields||state.initial
+    state.catalog=catalog()
+    state.selected=new Set(refs(x))
+    cover(sections[x.kind][0],state.base?'Edit entry':sections[x.kind][3])
+    const types=[...new Set([...state.catalog.values()].map(s=>s.type))]
+    return wrap('<form id="ls-form" class="le-form">'+
+      Object.entries({title:'Title',date:x.kind==='chapters'?'Start date':'Date',...prompts[x.kind]}).map(([k,l])=>field(k,l,x)).join('')+
+      '<details class="pg-fold"><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
+      note(x.kind==='chapters'?'Memories in these dates appear automatically. Select favorites to feature their photos and videos.':'Choose existing records to keep their original details and media.')+
+      '<label class="le-field">Source type<select id="ls-type"><option value="">All sources</option>'+types.map(t=>'<option>'+esc(t)+'</option>').join('')+'</select></label>'+
+      '<label class="le-field">Find a person, date, title or lesson<input id="ls-search" type="search"></label><div id="ls-results">'+sourcePicker()+'</div></details>'+
+      '<p class="le-mini" role="status" id="ls-status"></p>'+row(btn('lsSave','Save','le-go')+button('back','Back')+button('lsDiscard','Discard draft'))+'</form>')
+  }
+  function read(){
+    const f=new FormData(document.querySelector('#ls-form'))
+    const x={...state.initial,...Object.fromEntries(f),refs:[...state.selected]}
+    if(x.kind==='letters') x.seen=f.has('seen')
+    return x
+  }
+  function refreshPicker(){
+    document.querySelector('#ls-count').textContent=state.selected.size
+    document.querySelector('#ls-results').innerHTML=sourcePicker()
+  }
+  async function input(el){
+    if(el?.id==='ls-search'||el?.id==='ls-type') return refreshPicker()
+    const status=document.querySelector('#ls-status')
+    state.confirmDiscard=false
+    document.querySelector('[data-do=lsDiscard]').textContent='Discard draft'
+    drafts[dk]={fields:read(),base:state.base,id:'',areas:[],originalAreas:[]}
+    status.textContent=await persistDrafts()?'Draft saved':'Draft storage unavailable. Save before leaving.'
+  }
+  function detail(x){
+    if(!x){cover('My Life Story','');return wrap(note('This entry is unavailable.'))}
+    cover(x.title,dateLine(x))
+    const index=catalog(), selected=refs(x)
+    const links=selected.map(k=>{
+      const s=index.get(k)
+      if(!s) return note('Linked source unavailable')
+      return '<div>'+link(s.action,s.type+' · '+s.title,s.ref)+(s.story?mediaGrid(s.story.raw):'')+'</div>'
+    }).join('')
+    const text=Object.entries(prompts[x.kind]).filter(([k])=>k!=='end'&&x[k])
+      .map(([k,l])=>box(l,'<p class="ls-text">'+esc(k==='seen'?'Yes':x[k])+'</p>')).join('')
+    let timeline=''
+    if(x.kind==='chapters'){
+      const moments=stories.filter(s=>includes(x,s)&&!selected.includes('entry:'+s.id))
+      const limit=state.limit||12
+      timeline=box('Memories from this chapter',moments.slice(0,limit).map(s=>'<div>'+link('read',s.date+' · '+s.title,s.id)+mediaGrid(s.raw)+'</div>').join('')+
+        (moments.length>limit?button('lsMore','Earlier memories'):'')||note('No additional memories in these dates.'))
+    }
+    return wrap(row(button('lsEdit','Edit',x.id)+related('story:'+x.id))+text+
+      (links?box(x.kind==='chapters'?'Favorites & connections':'Connections',links):'')+timeline)
+  }
+  function page(){
+    if(state.view==='lsEditor') return editor()
+    if(state.view==='lsDetail') return detail(db[id])
+    const home=state.view==='legacy'
+    const resume=Object.entries(drafts).filter(([k,d])=>k.startsWith('ls:')&&(home||d.fields.kind===id))
+      .map(([k,d])=>link('lsEdit','Continue draft · '+sections[d.fields.kind][0]+' · '+d.fields.date,k.slice(3))).join('')
+    if(home){
+      cover('My Life Story & Legacy','The experiences I want to remember')
+      return wrap('<div class="pg-menu">'+Object.entries(sections).map(([k,[t,d,i]])=>btn('lsPage',
+        '<span class="lc-token">'+I(i,20)+'</span><span class="lc-copy"><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>'+resume)
+    }
+    const [title,desc,,add]=sections[id]
+    cover(title,desc)
+    const hints={
+      chapters:'Chapters can overlap. Choose dates to bring together memories, photos and videos from those years.',
+      turns:'Which decision changed your direction? Link a decision or memory and look back at what changed.',
+      achievements:'Celebrate a small victory or a major milestone. Link a completed goal or commitment.',
+      challenges:'Write only what feels useful. These reflections stay off your dashboard.',
+      wisdom:'What would you like your family to know about life, love, money or a tradition you treasure?',
+      letters:'Write to yourself or someone you love. Revisit dates are optional. Letters are never sent.'
+    }
+    const entries=list().filter(x=>x.kind===id)
+    return wrap(row(btn('lsNew',esc(add),'le-go',id))+resume+note(hints[id])+
+      (entries.map(x=>box(dateLine(x),open(x)+(ready(x)?note('Ready to revisit'):'')+
+        (x.category||x.topic||x.place?note(x.category||x.topic||x.place):''))).join('')||
+        box('Where to begin',({
+          chapters:['A place I called home','A new beginning','The years I built something'],
+          achievements:['A personal first','A goal I completed','A difference I made for someone'],
+          letters:['My future self in five years','My children as adults','Someone who changed my life']
+        }[id]||Object.values(prompts[id]).slice(0,3)).map(note).join(''))))
+  }
+  function dashboard(){
+    const entries=list(), chapter=entries.find(x=>x.kind==='chapters'&&x.date<=now&&(!x.end||x.end>=now))
+    const pick=xs=>xs[Math.floor(Date.parse(now)/86400000)%xs.length]
+    const parts=chapter?[open(chapter,'Current chapter · ')]:[]
+    for(const [k,label] of [['turns','Turning point'],['achievements','Achievement'],['wisdom','Wisdom']]){
+      const x=pick(entries.filter(x=>x.kind===k&&x.date<=now))
+      if(x) parts.push(open(x,label+' · '))
+    }
+    const letter=entries.find(ready)
+    if(letter) parts.push(link('lsOpen','A letter is ready to revisit',letter.id))
+    const past=pick(entries.filter(x=>x.kind==='chapters'&&x.end&&x.end<now))
+    const moment=past&&pick(stories.filter(s=>includes(past,s)))
+    if(moment) parts.push(link('read',past.title+' · '+moment.title,moment.id))
+    return '<section class="lc-box pv-summary">'+link('legacy','My Life Story & Legacy')+
+      (parts.length?row(parts.join('')):note('Collect chapters, lessons and letters in your own time.'))+'</section>'
+  }
+  async function act(a,v){
+    if(a==='lsPage') change('lsSection',v)
+    else if(a==='lsOpen') change('lsDetail',v)
+    else if(a==='lsMore') state.limit=(state.limit||12)+12
+    else if(a==='lsAdd'||a==='lsRemove'){
+      if(a==='lsAdd') state.selected.add(v)
+      else state.selected.delete(v)
+      refreshPicker()
+      return input()
+    } else if(a==='lsEdit'||a==='lsNew'||a==='lsAchieve'){
+      const key=a==='lsEdit'?v:planId('story'), draft=drafts['ls:'+key]
+      change('lsEditor',key)
+      const next=getState()
+      next.base=draft?draft.base:db[key]||null
+      next.initial=draft?.fields||next.base||{kind:v,id:key,date:now,refs:[]}
+      if(a==='lsAchieve'){
+        const source=v.startsWith('goal:')?data.goals[v.slice(5)]:data.commitments[v.slice(5)].plan
+        next.initial={kind:'achievements',id:key,title:source.title,date:source.changed||now,refs:[v]}
+      }
+    } else if(a==='lsSave'||a==='lsDiscard'){
+      const status=document.querySelector('#ls-status')
+      if(a==='lsSave'){
+        const x=read()
+        x.title=x.title.trim()
+        if(!x.title||!Journal.validDate(x.date)) return status.textContent='Enter a title and a valid date.'
+        if(x.end&&(!Journal.validDate(x.end)||x.end<x.date)) return status.textContent='Choose an end date on or after the start.'
+        if(x.revisit&&!Journal.validDate(x.revisit)) return status.textContent='Choose a valid revisit date.'
+        if(x.kind==='letters'&&!x.body.trim()) return status.textContent='Write your letter before saving.'
+        if(!await savePlanEdit({type:'legacy',id,before:state.base,value:x})) return
+      } else if(!state.confirmDiscard){
+        state.confirmDiscard=true
+        document.querySelector('[data-do=lsDiscard]').textContent='Confirm discard'
+        return
+      }
+      delete drafts[dk]
+      if(draftsReadable&&!await persistDrafts()) notify('Could not clear the stored draft.')
+      undo()
+    }
+    render()
+  }
+  return {page,act,input,related,dashboard}
+}
+
+;
 ;(() => {
   'use strict'
   const app = document.getElementById('le-journal'),
@@ -3705,8 +3946,49 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     const hour = Number(t.slice(0, 2))
     return 'Journal · ' + (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
   }
+  const untagged = () => ordered().filter(x => x.journal && !x.entryTags.length)
+  function mountTagSuggestions() {
+    const input = main.querySelector('input[name="entryTags"]')
+    if (!input) return
+    const counts = new Map()
+    for (const x of stories) for (const name of x.entryTags) {
+      const key = name.toLowerCase()
+      if (!counts.has(key)) counts.set(key, {name, key, count: 0})
+      counts.get(key).count++
+    }
+    const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
+    const row = document.createElement('div')
+    row.className = 'le-row le-tag-options'
+    row.setAttribute('role','group')
+    row.setAttribute('aria-label','Suggested tags')
+    input.closest('label').after(row)
+    input.setAttribute('autocomplete','off')
+    input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
+    function suggest() {
+      const parts = input.value.split(/[,，]/)
+      const term = parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
+      const used = new Set(Journal.entryTags(parts.join(',')).map(s => s.toLowerCase()))
+      const matches = options.filter(o => !used.has(o.key) && o.key.includes(term))
+      row.replaceChildren()
+      for (const {name} of matches.slice(0,6)) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'le-hashtag'
+        button.textContent = '#' + name
+        button.onclick = () => {
+          input.value = Journal.entryTags([...parts,name].join(',')).join(', ') + ', '
+          input.dispatchEvent(new Event('input',{bubbles:true}))
+          input.focus()
+        }
+        row.append(button)
+      }
+      row.hidden = !row.childElementCount
+    }
+    input.addEventListener('input',suggest)
+    suggest()
+  }
   function tags(x) {
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-topic', name)).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-hashtag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-hashtag le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   const peerRow = (x) =>
     x.people.length
@@ -3724,7 +4006,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => x.journal ? esc(text) : noteHTML(text)
   const entry = (x) =>
-    `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', prose(x, x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', prose(x, x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   function compact(x, show = false, lesson = false) {
     return btn(
       'read',
@@ -3868,6 +4150,10 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     )
   }
   function areaView() {
+    // Keep original indices for the counts, icons and drill-down links.
+    const rows = Array.from(areas.entries()).filter(([, name]) => name !== 'Apple Journal')
+    const character = rows.findIndex(([, name]) => name === 'Character')
+    if (character > 1) rows.splice(1, 0, rows.splice(character, 1)[0])
     const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
@@ -3877,7 +4163,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
-      ${areas.map((name,i) => {
+      ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
         return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(paintKey[i % paintKey.length][3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
@@ -5090,7 +5376,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     undo()
     render()
   }
-  const centers = {relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -5222,17 +5508,20 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
   }
   function mediaGrid(raw) {
     if (!window.webkit?.messageHandlers?.journal || !Array.isArray(raw.appleResources)) return ''
-    const items = raw.appleResources.map((path, i) => {
+    let position = 0
+    const items = raw.appleResources.map(path => {
       const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
-      const label = (video ? '▶ Video ' : 'Photo ') + (i + 1)
+      const label = (video ? '▶ Video ' : 'Photo ') + (++position)
       return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
     }).join('')
     return items ? `<div class="le-media">${items}</div>` : ''
   }
 
-  async function loadMedia(main) {
+  let mediaObserver
+  function loadMedia(main) {
+    mediaObserver?.disconnect()
     const buttons = main.querySelectorAll('.le-media button')
     for (const button of buttons) {
       button.onclick = async () => {
@@ -5240,7 +5529,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         catch { button.querySelector('span').textContent = 'Unavailable on this device' }
       }
     }
-    for (const button of buttons) {
+    async function preview(button) {
       if (!button.isConnected) return
       try {
         const image = button.querySelector('img')
@@ -5248,6 +5537,20 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         image.hidden = false
       } catch { /* The original can still open if thumbnail generation fails. */ }
     }
+    if (!buttons.length) return
+    if (!window.IntersectionObserver) {
+      buttons.forEach(preview)
+      return
+    }
+    let queue = Promise.resolve()
+    mediaObserver = new IntersectionObserver((entries, observer) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue
+        observer.unobserve(target)
+        queue = queue.then(() => preview(target))
+      }
+    }, { rootMargin: '400px 0px' })
+    buttons.forEach(button => mediaObserver.observe(button))
   }
 
   function detail() {
@@ -5326,6 +5629,12 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function legacy() {
+    return window.LifeLegacy({state,getState:()=>state,data:replica.view.data,stories,people:people(),mediaGrid,
+      sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
+      change,undo,render,savePlanEdit,notify})
+  }
+  const legacyPage=()=>legacy().page()
   function relationships() {
     return window.LifeRelationships({state,getState:()=>state,data:replica.view.data,stories,people:people(),byPerson,
       sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,persistDrafts,
@@ -5338,7 +5647,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       change,undo,render,savePlanEdit,notify})
   }
   let relatedValues
-  const valueLinks=key=>(relatedValues??=lifeValues()).related(key)
+  const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)
   const valuesPage=()=>lifeValues().page()
   function lifeFocus() {
     return window.LifeFocus({connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
@@ -5348,7 +5657,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -5367,6 +5676,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const renderers = {
+    legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
@@ -5385,6 +5695,13 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     guide,
     compare,
     person: filtered,
+    untagged() {
+      const list = untagged()
+      cover('Untagged journal entries', list.length + ' across all years')
+      return '<div class="le-length">' + (list.length ? list.map(x =>
+        '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-hashtag',x.id) + '</article>'
+      ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
+    },
     entryTag() {
       const list = ordered().filter(x => x.entryTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
       cover('#' + state.ref, memories(list.length))
@@ -5452,6 +5769,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
+      lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
       fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
       sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
@@ -5460,7 +5778,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      entryTag: 'Tag',
+      untagged: 'Untagged journal entries', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -5673,7 +5991,11 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         (filter === 'favorites' ? x.fav : x.journal === (filter === 'journal')))
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
+    const missing = untagged().length
+    const reviewTags = missing && ['all','journal'].includes(filter)
+      ? btn('untagged', 'Review untagged journal entries · ' + missing + ' across all years', 'le-ghost le-tag-review') : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('ls:')) return link('lsEdit','Continue life story draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('rc:')) return link('rcEdit','Continue relationship draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('values:')) return link('pvEdit','Continue values draft · '+(draft.fields.title||draft.fields.date),key.slice(7))
       if (key.startsWith('focus:')) {
@@ -5689,7 +6011,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -5874,7 +6196,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -5904,7 +6226,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    if (saving || editor) return
+    if (saving || editor || state.view==='lsEditor') return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -5965,6 +6287,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
       links.ontoggle = () => { if (links.isConnected) state.sourcesOpen = links.open }
@@ -6062,6 +6385,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if(action.startsWith('ls')) return legacy().act(action,value)
     if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
     if(action.startsWith('fw')) return lifeFocus().act(action,value)
@@ -6454,6 +6778,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
           state.links = new Set(state.values.linkedIds || [])
           break
         case 'goalSave': return saveGoal()
+        case 'legacy':
         case 'relationships':
         case 'values':
         case 'growth':
@@ -6528,6 +6853,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
           break
         case 'sync':
         case 'read':
+        case 'untagged':
         case 'entryTag':
         case 'topic':
         case 'edit':
@@ -6551,6 +6877,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='ls-form') return run('lsSave')
     if (event.target.id==='rc-form') return run('rcSave')
     if (event.target.id==='pv-form') return run('pvSave')
     if (event.target.id==='fw-form') return run('fwSave')
@@ -6560,6 +6887,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#ls-form')) return legacy().input(event.target)
     if (event.target.closest('#rc-form')) return relationships().remember()
     if (event.target.id==='rc-person') return run('rcPerson',event.target.value)
     if (event.target.id==='pv-find'||event.target.id==='pv-source') return lifeValues().search()

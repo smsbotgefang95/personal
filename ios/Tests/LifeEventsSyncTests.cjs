@@ -517,3 +517,31 @@ test('Values retries, independent edits and a concurrent sixth core selection',a
   assert.equal(Object.keys(server.data.valuesLibrary).length,6)
   assert.deepEqual(server.data.events,sample.events)
 })
+
+test('Life story retries and concurrent edits preserve both originals',async()=>{
+  const {mac,phone,server}=journal()
+  const a=await mac.launch(),b=await phone.launch()
+  const add=id=>({type:'legacy',id,before:null,value:{id,title:'原文',kind:'chapters',date:'2020-01-01',refs:['entry:sheet-import-1']}})
+  mac.online=false
+  await a.enqueue(add('a'))
+  await a.sync()
+  assert.equal(a.cache.pending.length,1)
+  await b.enqueue(add('b'))
+  await b.sync()
+  mac.online=true
+  mac.dropReply=true
+  await a.sync()
+  await a.sync()
+  await b.sync()
+  assert.equal(Object.keys(server.data.lifeStory).length,2)
+  const edit=title=>({...add('a'),before:add('a').value,value:{...add('a').value,title}})
+  await a.enqueue(edit('First'))
+  await b.enqueue(edit('Second'))
+  await b.sync()
+  await a.sync()
+  assert.equal(a.view.conflicts.length,1)
+  await a.choose(0,false)
+  await a.sync()
+  assert.equal(a.cache.data.lifeStory.a.title,'Second')
+  assert.deepEqual(server.data.events,sample.events)
+})

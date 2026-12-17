@@ -167,7 +167,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
           <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
-        ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
+        ${field('entryTags', 'Tags (required) · separate with commas', 'Travel, family time, gratitude')}
         <details ${raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
         <div class="le-form le-cue">
         <div id="le-people"></div>
@@ -454,6 +454,10 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         const names = selected.map((i) => areas[i])
         fields.area = names.includes(raw?.area) ? raw.area : names[0]
         fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
+      }
+      if (journal && !Journal.entryTags(values.entryTags).length) {
+        controls.namedItem('entryTags').focus()
+        throw new Error('Add at least one tag before saving.')
       }
       if (!raw) {
         fields.id = ensureId()
