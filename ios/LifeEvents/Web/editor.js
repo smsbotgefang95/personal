@@ -12,7 +12,6 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (name === 'reflection') value = text ?? ''
     if (name === 'lesson' && /^Imported from Google Sheet tab "/.test(value)) value = ''
     if (name === 'action' && value === 'Review and decide the next concrete action.') value = ''
-    if (name === 'people' && Array.isArray(value)) value = value.join(', ')
     const date = name === 'date' || name === 'endDate'
     const type = date && (!value || Journal.validDate(value)) ? 'date' : 'text'
     // Native text controls normalize newlines. Keep untouched source values verbatim.
@@ -45,7 +44,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     return `${field('title', 'What happened?', 'A moment worth remembering…')}
    <div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}
-   ${field('people', 'People', 'Separate names with commas')}
+   <div id="le-people"></div>
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
    ${field('notes', 'Notes', 'What stood out?', 5)}
    <details><summary>Topic and reflection</summary><div class="le-form le-cue">
@@ -54,6 +53,17 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   }
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
   <p class="le-error" role="alert"></p>${content()}</form></div>`
+  let picker
+  const personWarning = 'Choose a person, add the name, or clear the search.'
+  function mount(names) {
+    const container = document.getElementById('le-people')
+    if (!container) return
+    picker = window.JournalPeople.mount(container, { value: raw?.people ?? '', names })
+    container.addEventListener('input', () => {
+      const warning = container.closest('form').querySelector('.le-error')
+      if (warning.textContent === personWarning) warning.textContent = ''
+    })
+  }
   function save() {
     const controls = document.getElementById('le-editor').elements
     const fields = {}
@@ -67,6 +77,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       return Journal.reflection(period, text || null, fields.reflection)
     }
     if (mode !== 'lesson') {
+      if (!picker.validate()) throw new Error(personWarning)
+      const value = picker.value()
+      if (!raw || value !== (raw.people ?? '')) fields.people = value
       const values = { ...initial, ...fields }
       if ((!raw || 'title' in fields || 'notes' in fields) && !values.title.trim() && !values.notes.trim())
         throw new Error('Give this event a title or add a note.')
@@ -100,5 +113,5 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, save }
+  return { html, mount, save }
 }

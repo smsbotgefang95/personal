@@ -48,11 +48,6 @@
     eventEnergy: document.getElementById("eventEnergy"),
     eventPattern: document.getElementById("eventPattern"),
     eventPeople: document.getElementById("eventPeople"),
-    addPersonBtn: document.getElementById("addPersonBtn"),
-    newPersonEditor: document.getElementById("newPersonEditor"),
-    newPersonName: document.getElementById("newPersonName"),
-    confirmPersonBtn: document.getElementById("confirmPersonBtn"),
-    cancelPersonBtn: document.getElementById("cancelPersonBtn"),
     eventTags: document.getElementById("eventTags"),
     eventNotes: document.getElementById("eventNotes"),
     eventLesson: document.getElementById("eventLesson"),
@@ -119,6 +114,7 @@
     busy = false,
     reading,
     pairingUntil = 0;
+  let peopleEditor;
   let reflectionBase, reflectionPeriod;
   const same = (a, b) => {
     if (a === b) return true;
@@ -495,7 +491,8 @@
     if (
       busy ||
       reflectionDirty() ||
-      (!els.eventWorkspace.hidden && draftInitial && !same(eventFromForm(), draftInitial))
+      (!els.eventWorkspace.hidden && draftInitial &&
+        (node("le-person-query")?.value.trim() || !same(eventFromForm(), draftInitial)))
     ) {
       event.preventDefault();
       event.returnValue = true;
@@ -680,7 +677,6 @@
     els.eventArea.innerHTML = AREAS.map((area) => `<option value="${area}">${area}</option>`).join("");
     els.filterArea.innerHTML = `<option value="all">All areas</option>${AREAS.map((area) => `<option value="${area}">${area}</option>`).join("")}`;
     updateEventSourceColumnOptions();
-    updateEventPeopleOptions();
     updateEventTagOptions();
     updateColumnOptions();
     updatePeopleOptions();
@@ -750,9 +746,6 @@
     const trigger = container.querySelector(".people-trigger");
     if (!menu || !trigger) return;
     const willOpen = menu.hidden;
-    document.querySelectorAll(".people-multiselect").forEach((node) => {
-      if (node !== container) closePeopleMenu(node);
-    });
     menu.hidden = !willOpen;
     trigger.setAttribute("aria-expanded", String(willOpen));
   }
@@ -775,38 +768,6 @@
       if (allInput) allInput.checked = true;
     }
     updatePeopleTrigger(els.filterPeople, "All people");
-  }
-
-  function updateEventPeopleOptions(selectedValue = "") {
-    const options = eventPeopleOptions();
-    const selectedValues = peopleList(selectedValue);
-    const allOptions = [...new Set([...selectedValues, ...options])];
-    renderPeopleCheckboxes(els.eventPeople, allOptions, selectedValues);
-    updatePeopleTrigger(els.eventPeople);
-  }
-
-  function closeNewPersonEditor() {
-    els.newPersonEditor.hidden = true;
-    els.addPersonBtn.setAttribute("aria-expanded", "false");
-    els.newPersonName.value = "";
-    els.newPersonName.setCustomValidity("");
-  }
-
-  function addEventPerson() {
-    const name = personDisplayName(els.newPersonName.value.replace(/\s+/g, " ").trim());
-    if (!name || /[,，]/.test(name)) {
-      els.newPersonName.setCustomValidity("Enter one person’s name without commas.");
-      els.newPersonName.reportValidity();
-      return;
-    }
-    const selected = selectedCheckboxValues(els.eventPeople);
-    const existingOptions = Array.from(els.eventPeople.querySelectorAll("input[type='checkbox']")).map(
-      (input) => input.value,
-    );
-    const existingName = existingOptions.find((option) => option.toLocaleLowerCase() === name.toLocaleLowerCase());
-    updateEventPeopleOptions([...new Set([...selected, existingName || name])].join(", "));
-    closeNewPersonEditor();
-    els.eventPeople.querySelector(".people-trigger").focus();
   }
 
   function eventTagOptions() {
@@ -1089,7 +1050,7 @@
       importance: Number(els.eventImportance.value),
       energy: els.eventEnergy.value,
       pattern: els.eventPattern.value,
-      people: selectedCheckboxValues(els.eventPeople).join(", "),
+      people: peopleEditor.value(),
       tags: els.eventTags.value.trim() || area.toLowerCase(),
       sourceColumn,
       lesson: cleanBulletField(els.eventLesson.value),
@@ -1102,7 +1063,6 @@
   }
 
   function fillForm(event) {
-    closeNewPersonEditor();
     document.getElementById("eventFormTitle").textContent = event.id ? "Edit event" : "New event";
     draft = event.id ? event : null;
     els.eventId.value = event.id || uniqueId();
@@ -1115,7 +1075,11 @@
     els.eventImportance.value = String(event.importance || 3);
     els.eventEnergy.value = event.energy || "Neutral";
     els.eventPattern.value = event.pattern || "One-time";
-    updateEventPeopleOptions(event.people || "");
+    peopleEditor = window.JournalPeople.mount(els.eventPeople, {
+      value: event.people || "",
+      names: eventPeopleOptions(),
+      label: "People involved",
+    });
     updateEventTagOptions(event.tags || "");
     els.eventNotes.value = event.notes || "";
     seedBulletField(els.eventNotes);
@@ -1825,6 +1789,7 @@
 
   els.eventForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!peopleEditor.validate()) return;
     const next = eventFromForm();
     if (next.endDate && next.endDate < next.date) {
       showToast("End date must be on or after the start date.");
@@ -1892,58 +1857,18 @@
     rememberTimelineViewState();
   });
 
-  els.addPersonBtn.addEventListener("click", () => {
-    if (!els.newPersonEditor.hidden) {
-      closeNewPersonEditor();
-      return;
-    }
-    closePeopleMenu(els.eventPeople);
-    els.newPersonEditor.hidden = false;
-    els.addPersonBtn.setAttribute("aria-expanded", "true");
-    els.newPersonName.focus();
-  });
-  els.confirmPersonBtn.addEventListener("click", addEventPerson);
-  els.cancelPersonBtn.addEventListener("click", () => {
-    closeNewPersonEditor();
-    els.addPersonBtn.focus();
-  });
-  els.newPersonName.addEventListener("input", () => els.newPersonName.setCustomValidity(""));
-  els.newPersonName.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      addEventPerson();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      closeNewPersonEditor();
-      els.addPersonBtn.focus();
-    }
-  });
-
-  els.eventPeople.addEventListener("change", () => {
-    updatePeopleTrigger(els.eventPeople);
-  });
-
-  [els.filterPeople, els.eventPeople].forEach((container) => {
-    container.addEventListener("click", (event) => {
-      const trigger = event.target.closest(".people-trigger");
-      if (trigger) {
-        togglePeopleMenu(container);
-        return;
-      }
-      if (event.target.matches("input[type='checkbox']") && container === els.eventPeople) {
-        updatePeopleTrigger(els.eventPeople);
-      }
-    });
+  els.filterPeople.addEventListener("click", (event) => {
+    if (event.target.closest(".people-trigger")) togglePeopleMenu(els.filterPeople);
   });
 
   document.addEventListener("click", (event) => {
     if (event.target.closest(".people-multiselect")) return;
-    document.querySelectorAll(".people-multiselect").forEach(closePeopleMenu);
+    closePeopleMenu(els.filterPeople);
   });
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    document.querySelectorAll(".people-multiselect").forEach(closePeopleMenu);
+    closePeopleMenu(els.filterPeople);
   });
 
   function setFiltersOpen(open) {

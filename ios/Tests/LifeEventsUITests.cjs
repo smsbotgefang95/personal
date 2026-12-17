@@ -86,8 +86,92 @@ async function screen(t, phone) {
   await settle()
   return { select, click, field, action, remote, data: () => data, cache: () => cache }
 }
+function peoplePicker(select) {
+  const query = select('#le-person-query[role="combobox"]')
+  assert.ok(query, 'People search is available in the event editor')
+  const w = query.ownerDocument.defaultView
+  const search = (value) => {
+    query.focus()
+    query.value = value
+    query.dispatchEvent(new w.Event('input', { bubbles: true }))
+  }
+  const key = (key) =>
+    query.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  const options = () => [...select('#le-person-options').querySelectorAll('[role="option"]')]
+  const tags = () =>
+    [...select('#le-person-tags').querySelectorAll('button[aria-label^="Remove "]')].map((button) =>
+      button.getAttribute('aria-label').slice('Remove '.length),
+    )
+  return { search, key, options, tags }
+}
 for (const phone of [false, true]) {
   const platform = phone ? 'iPhone' : 'Mac'
+  test(platform + ' finds existing people and adds unique typed tags to a new memory', async (t) => {
+    const { select, click, field, data, cache } = await screen(t, phone)
+    await click('new')
+    field('title', 'Shared walk')
+    field('date', '2024-04-23')
+    await click('choose', '0')
+    const { search, options, tags, key } = peoplePicker(select)
+    assert.deepEqual(tags(), [])
+    search('perS')
+    const matches = options().filter((option) => option.textContent.includes('Test person'))
+    assert.equal(matches.length, 1, 'Two memories with the same person give one suggestion')
+    matches[0].click()
+    assert.deepEqual(tags(), ['Test person'])
+    search('小林')
+    key('Enter')
+    search('小林')
+    key('Enter')
+    assert.deepEqual(tags(), ['Test person', '小林'])
+    assert.deepEqual(data().events, fixtures, 'Typing Enter edits tags without submitting the form')
+    await click('save')
+    const created = data().events.at(-1)
+    assert.equal(created.title, 'Shared walk')
+    assert.deepEqual(created.people.split(/[,，]/).map((name) => name.trim()), ['Test person', '小林'])
+    assert.deepEqual(data().events.slice(0, -1), fixtures)
+    assert.deepEqual(cache().data, data())
+    assert.equal(cache().pending.length, 0)
+    await click('edit')
+    assert.deepEqual(peoplePicker(select).tags(), ['Test person', '小林'])
+  })
+  test(platform + ' cancels people edits, preserves original formatting and syncs only the edited memory', async (t) => {
+    const { select, click, field, remote, data, cache } = await screen(t, phone)
+    await remote((d) => {
+      d.events[0].people = '  Test person ，   Alex Friend  '
+      d.events[2].people = 'Test person, Pat Friend'
+    })
+    const before = copy(data().events)
+    await click('read', 'first')
+    await click('edit')
+    const original = peoplePicker(select)
+    assert.deepEqual(original.tags(), ['Test person', 'Alex Friend'])
+    select('#le-person-tags button[aria-label="Remove Test person"]').click()
+    assert.deepEqual(original.tags(), ['Alex Friend'])
+    await click('back')
+    assert.deepEqual(data().events, before)
+    await click('edit')
+    assert.deepEqual(peoplePicker(select).tags(), ['Test person', 'Alex Friend'])
+    field('notes', 'A longer walk')
+    await click('save')
+    assert.deepEqual(data().events[0], { ...before[0], notes: 'A longer walk' })
+    await click('edit')
+    const { search, options, tags, key } = peoplePicker(select)
+    select('#le-person-tags button[aria-label="Remove Test person"]').click()
+    search('pat')
+    assert.ok(options().some((option) => option.textContent.includes('Pat Friend')))
+    assert.ok(options().every((option) => !option.textContent.includes('Test person')))
+    key('ArrowDown')
+    key('Enter')
+    assert.deepEqual(tags(), ['Alex Friend', 'Pat Friend'])
+    await click('save')
+    const edited = data().events[0]
+    assert.deepEqual(edited.people.split(/[,，]/).map((name) => name.trim()), ['Alex Friend', 'Pat Friend'])
+    assert.deepEqual(edited, { ...before[0], notes: 'A longer walk', people: edited.people })
+    assert.deepEqual(data().events.slice(1), before.slice(1))
+    assert.deepEqual(cache().data, data())
+    assert.equal(cache().pending.length, 0)
+  })
   test(platform + ' archives and restores without losing fields or IDs', async (t) => {
     const { click, data, cache } = await screen(t, phone)
     await click('read', 'first')

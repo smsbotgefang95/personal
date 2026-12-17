@@ -346,33 +346,15 @@
     resize: vertical;
   }
 
-  .people-label-row,
-  .new-person-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .add-person-button {
-    background: none;
-    border: 0;
-    color: var(--accent);
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.78rem;
-    font-weight: 600;
-    padding: 0;
-  }
-
-  .new-person-editor {
-    display: grid;
-    gap: 6px;
-  }
-
-  .new-person-editor[hidden] {
-    display: none;
+  #eventPeople {
+    grid-column: 1 / -1;
+    min-width: 0;
+    --lp-bg: var(--surface-3);
+    --lp-text: var(--text);
+    --lp-accent: var(--accent);
+    --lp-tint: var(--accent-light);
+    --lp-muted: var(--muted);
+    --lp-border: var(--border);
   }
 
   .people-multiselect {
@@ -793,6 +775,7 @@
   }
 </style>
 <link rel="stylesheet" href="assets/site-nav.css?v=20261216-rows">
+<link rel="stylesheet" href="assets/life-people.css?v=ed138496f276">
 </head>
 <body>
 <site-nav active-page="life"></site-nav>
@@ -1041,21 +1024,7 @@
                   <option value="Watch">Watch</option>
                 </select>
               </div>
-              <div class="field">
-                <div class="people-label-row">
-                  <label id="eventPeopleLabel" for="eventPeopleButton">People Involved</label>
-                  <button id="addPersonBtn" class="add-person-button" type="button" aria-expanded="false" aria-controls="newPersonEditor">+ Add person</button>
-                </div>
-                <div id="eventPeople" class="people-multiselect" role="group" aria-labelledby="eventPeopleLabel"></div>
-                <div id="newPersonEditor" class="new-person-editor" hidden>
-                  <label for="newPersonName">Person’s name</label>
-                  <input id="newPersonName" type="text" placeholder="Enter a name" autocomplete="off" />
-                  <div class="new-person-actions">
-                    <button id="confirmPersonBtn" class="add-person-button" type="button">Add</button>
-                    <button id="cancelPersonBtn" class="add-person-button" type="button">Cancel</button>
-                  </div>
-                </div>
-              </div>
+              <div id="eventPeople"></div>
               <input id="eventTags" type="hidden" />
               <div class="field full">
                 <label for="eventNotes">Notes</label>
@@ -1114,6 +1083,7 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/life-journal-web.js?v=20261217-sync"></script>
+<script src="assets/life-people.js?v=8cb1c5fed4f2"></script>
+<script src="assets/life-journal-web.js?v=c8f262cb5c13"></script>
 </body>
 </html>

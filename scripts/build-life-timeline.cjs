@@ -14,6 +14,8 @@ function emit(name, content) {
   } else fs.writeFileSync(path.join(root, name), content)
 }
 const header = '/* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */\n'
+emit('assets/life-people.css', header + shared('people.css'))
+emit('assets/life-people.js', header + shared('people.js'))
 emit('assets/life-timeline.css', header + shared('journal.css'))
 emit(
   'assets/life-timeline.js',
@@ -30,5 +32,12 @@ emit(
   'life-events.html',
   shell
     .replace(block, (_, start, end) => start + ui.replace('id="le-journal"', 'id="le-journal" hidden') + end)
-    .replace(/(assets\/life-(?:timeline|browser)\.(?:js|css))(?:\?v=\w+)?/g, version),
+    .replace(/(assets\/life-(?:timeline|browser|people)\.(?:js|css))(?:\?v=\w+)?/g, version),
+)
+emit(
+  'life-events-table.html',
+  read('life-events-table.html').replace(
+    /(assets\/life-(?:people|journal-web)\.(?:js|css))(?:\?v=[\w-]+)?/g,
+    version,
+  ),
 )

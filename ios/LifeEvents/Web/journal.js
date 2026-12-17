@@ -507,12 +507,7 @@
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })
-    const people = uniq(
-      (raw.people || '')
-        .split(/[,，]/)
-        .map((p) => p.trim())
-        .filter(Boolean),
-    )
+    const people = uniq(window.JournalPeople.split(raw.people))
     const generated = [year, date].some((prefix) => raw.title === prefix + ' ' + area + ' - ' + topic)
     const line = note
       .trim()
@@ -717,6 +712,7 @@
         $('.le-tools').insertAdjacentHTML('beforeend', btn('new', I('plus', 18) + 'New event', 'le-go'))
     }
     main.innerHTML = renderers[v]()
+    editor?.mount(personIndex)
     banner()
     if (v === 'search') results()
     scroller.scrollTop = offset
@@ -731,7 +727,8 @@
     } catch (error) {
       const warning = $('.le-error')
       warning.textContent = error.message
-      warning.scrollIntoView({ block: 'center' })
+      const invalid = $('#le-person-query[aria-invalid="true"]')
+      ;(invalid || warning).scrollIntoView({ block: 'center' })
       return
     }
     if (!op) {

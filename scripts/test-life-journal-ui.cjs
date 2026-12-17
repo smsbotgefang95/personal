@@ -12,6 +12,7 @@ const { JSDOM, VirtualConsole } = require('jsdom')
 
 const source = (file) => readFileSync(resolve(__dirname, '..', file), 'utf8')
 const html = source('life-events-table.html')
+const peopleApp = source('assets/life-people.js')
 const app = source('assets/life-journal-web.js')
 const requestId = 'ab'.repeat(12)
 const mobile = {
@@ -43,7 +44,7 @@ function fixture() {
   })
 }
 
-function openPage(t, { locked = false } = {}) {
+function openPage(t, { locked = false, data = fixture() } = {}) {
   const errors = []
   const virtualConsole = new VirtualConsole().on('jsdomError', (error) => errors.push(error))
   const dom = new JSDOM(html, {
@@ -65,7 +66,7 @@ function openPage(t, { locked = false } = {}) {
     },
   })
 
-  const server = { revision: 7, data: fixture(), requests: [], locked }
+  const server = { revision: 7, data, requests: [], locked }
   window.confirm = () => true
   const snapshot = () => ({ revision: server.revision, data: server.data })
   window.fetch = async (url, init = {}) => {
@@ -92,7 +93,7 @@ function openPage(t, { locked = false } = {}) {
       assert.equal(mode, 'web')
       if (server.locked) return respond(401, { error: 'device_required' })
       if (method === 'GET') return respond(200, {
-        ...snapshot(), directory: { known: ['Casey', 'Alex'], topics: [['Social', '聚会']] },
+        ...snapshot(), directory: { known: ['Casey', 'Alex'], aliases: { Al: 'Alex' }, topics: [['Social', '聚会']] },
       })
       assert.equal(method, 'POST')
       assert.match(headers.get('Content-Type'), /^application\/json/)
@@ -140,7 +141,9 @@ function openPage(t, { locked = false } = {}) {
     assert.equal(get('#eventId').value, id)
   }
   const save = () => click('#eventForm [type="submit"]')
-  assert.ok(find('script[src^="assets/life-journal-web.js"]'))
+  assert.ok(find('link[rel="stylesheet"][href^="assets/life-people.css"]'))
+  assert.ok(find('script[src^="assets/life-people.js"] + script[src^="assets/life-journal-web.js"]'))
+  vm.runInContext(peopleApp, dom.getInternalVMContext(), { filename: 'assets/life-people.js' })
   vm.runInContext(app, dom.getInternalVMContext(), { filename: 'assets/life-journal-web.js' })
   return { window, server, find, get, click, fill, wait, showSocial, edit, save }
 }
@@ -204,6 +207,48 @@ test('mobile notes and topics open in the editor without exposing archived or hi
   assert.equal(after.length, events.length)
 })
 
+test('People filter still uses checkboxes and editing notes preserves original aliases', async (t) => {
+  const data = fixture()
+  const original = 'Al， Casey'
+  data.events[0].people = original
+  const { server, find, get, click, showSocial, edit, fill, save, wait } = openPage(t, { data })
+  await showSocial()
+  click('#filterPeopleButton')
+  assert.equal(get('#filterPeopleMenu').hidden, false)
+  click('#filterPeople input[value="Alex"]')
+  assert.equal(get('#filterPeople input[value="all"]').checked, false)
+  assert.ok(find('[data-entry="' + mobile.id + '"]'))
+  assert.equal(find('[data-entry="' + imported.id + '"]'), null)
+  click('#filterPeople input[value="all"]')
+  assert.ok(find('[data-entry="' + imported.id + '"]'))
+  edit(mobile.id)
+  fill('#eventNotes', 'Edited')
+  save()
+  await wait(() => server.revision === 8, 'note saved')
+  assert.equal(server.data.events.find((entry) => entry.id === mobile.id).people, original)
+})
+
+test('the editor removes tags, blocks unconfirmed text and adds a new name with Enter', async (t) => {
+  const { window, server, get, click, showSocial, edit, fill, save, wait } = openPage(t)
+  await showSocial()
+  edit(mobile.id)
+  click('#le-person-tags [aria-label="Remove Alex"]')
+  const query = get('#le-person-query')
+  fill('#le-person-query', 'Jordan')
+  save()
+  assert.equal(server.requests.filter((x) => x.method === 'POST').length, 0)
+  assert.equal(window.document.activeElement, query)
+  query.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  assert.ok(get('#le-person-tags [aria-label="Remove Jordan"]'))
+  assert.equal(query.value, '')
+  assert.equal(server.requests.filter((x) => x.method === 'POST').length, 0)
+  save()
+  await wait(() => server.revision === 8, 'people edited')
+  const expected = fixture()
+  expected.events[0].people = 'Casey, Jordan'
+  assert.deepEqual(server.data, expected)
+})
+
 test('Archive preserves the entire imported record, with no deletion marker', async (t) => {
   const { window, server, get, find, click, showSocial, wait } = openPage(t)
   await showSocial()
@@ -232,6 +277,11 @@ test('a new web event uses the selected area and is added once to the shared jou
   fill('#eventSourceColumn', '聚会')
   fill('#eventTitle', 'Morning tea')
   fill('#eventNotes', '茶与点心')
+  get('#le-person-query').focus()
+  fill('#le-person-query', 'ale')
+  assert.match(get('#le-person-options [role="option"]').textContent, /Alex/)
+  click('#le-person-options [role="option"]')
+  assert.ok(get('#le-person-tags [aria-label="Remove Alex"]'))
   click('#eventBookmarked')
   click('#eventOtherAreas [value="Health"]')
   save()
@@ -244,6 +294,7 @@ test('a new web event uses the selected area and is added once to the shared jou
   assert.equal(added[0].bookmarked, true)
   assert.equal(added[0].sourceColumn, '聚会')
   assert.equal(added[0].notes, '茶与点心')
+  assert.equal(added[0].people, 'Alex')
   assert.deepEqual(server.data.events.filter((x) => x.id !== added[0].id), fixture().events)
 })
 

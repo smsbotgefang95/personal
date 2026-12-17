@@ -79,8 +79,8 @@ function transport(server, errors) {
   }
 }
 
-async function screen(t, { phone = false, locked = false } = {}) {
-  const server = { data: fixture(), revision: 7, locked, log: [] }
+async function screen(t, { phone = false, locked = false, data = fixture() } = {}) {
+  const server = { data, revision: 7, locked, log: [] }
   const errors = []
   const dom = new JSDOM(read('life-events.html'), {
     url: 'https://example.test/life-events.html', runScripts: 'outside-only', pretendToBeVisual: true,
@@ -168,6 +168,127 @@ async function screen(t, { phone = false, locked = false } = {}) {
   await wait(() => locked ? !get('#web-gate').hidden && server.log.length > 0 : ready(), 'journal startup')
   return { server, select, get, click, field, focus, edit, wait, ready }
 }
+
+function peoplePicker(get) {
+  const query = get('#le-person-query[role="combobox"]')
+  const w = query.ownerDocument.defaultView
+  const names = () => Array.from(get('#le-person-tags').querySelectorAll('button[aria-label^="Remove "]'),
+    (button) => button.getAttribute('aria-label').slice('Remove '.length))
+  const options = () => Array.from(get('#le-person-options').querySelectorAll('[role="option"]'))
+  const type = (value) => {
+    query.focus()
+    query.value = value
+    query.dispatchEvent(new w.Event('input', { bubbles: true }))
+  }
+  const key = (key) => {
+    query.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  }
+  const paste = (text) => {
+    query.focus()
+    const event = new w.Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } })
+    // jsdom doesn't insert clipboard text when the browser's default action is allowed.
+    if (query.dispatchEvent(event)) {
+      query.setRangeText(text, query.selectionStart, query.selectionEnd, 'end')
+      query.dispatchEvent(new w.InputEvent('input', {
+        bubbles: true, inputType: 'insertFromPaste', data: text,
+      }))
+    }
+  }
+  return { query, names, options, type, key, paste }
+}
+
+test('phone event picker adds an existing person by tap and a new name with Enter', async (t) => {
+  const { server, click, get, field } = await screen(t, { phone: true })
+  await click('new')
+  field('title', 'A walk with friends')
+  field('date', '2024-04-23')
+  await click('choose', '0')
+  const picker = peoplePicker(get)
+  assert.deepEqual(picker.names(), [])
+  picker.type('tEsT')
+  const matches = picker.options().filter((el) => el.textContent.includes('Test person'))
+  assert.equal(matches.length, 1, 'A person from multiple memories should appear only once')
+  matches[0].click()
+  assert.deepEqual(picker.names(), ['Test person'])
+  assert.equal(picker.query.value, '')
+  picker.type('林小雨')
+  picker.key('Enter')
+  assert.deepEqual(picker.names(), ['Test person', '林小雨'])
+  assert.equal(server.revision, 7, 'Choosing a person must not submit the form')
+  await click('save')
+  assert.equal(server.revision, 8)
+  const added = server.data.events.find((e) => e.title === 'A walk with friends')
+  assert.equal(added.people, 'Test person, 林小雨')
+  assert.deepEqual(server.data.events.filter((e) => e.id !== added.id), fixture().events)
+  await click('edit')
+  assert.deepEqual(peoplePicker(get).names(), ['Test person', '林小雨'])
+})
+
+test('a partial person search keeps the draft open until the user chooses a suggestion', async (t) => {
+  const { server, click, get, field } = await screen(t)
+  await click('new')
+  field('title', 'Keyboard selection')
+  field('date', '2024-04-23')
+  await click('choose', '0')
+  const picker = peoplePicker(get)
+  picker.type('Tes')
+  await click('save')
+  assert.ok(get('#le-editor .le-error').textContent.trim())
+  assert.equal(get('#le-person-query').value, 'Tes')
+  assert.equal(get('#le-editor [name="title"]').value, 'Keyboard selection')
+  assert.equal(server.log.some((r) => r.method === 'POST'), false)
+  picker.query.focus()
+  picker.key('ArrowDown')
+  picker.key('Enter')
+  assert.deepEqual(picker.names(), ['Test person'])
+  assert.equal(picker.query.value, '')
+  await click('save')
+  assert.equal(server.data.events.find((e) => e.title === 'Keyboard selection').people, 'Test person')
+})
+
+test('mixed comma paste deduplicates names and removing one tag preserves unrelated edits', async (t) => {
+  const { server, edit, get, click } = await screen(t)
+  await edit()
+  const picker = peoplePicker(get)
+  assert.deepEqual(picker.names(), ['Test person'])
+  picker.paste('Morgan Lee， 王小明, TEST PERSON, mOrGaN lee， Jordan')
+  assert.deepEqual(picker.names(), ['Test person', 'Morgan Lee', '王小明', 'Jordan'])
+  get('#le-person-tags button[aria-label="Remove Morgan Lee"]').click()
+  assert.deepEqual(picker.names(), ['Test person', '王小明', 'Jordan'])
+  server.beforePush = (data) => {
+    data.events[0].notes = '另一个设备上的笔记'
+    data.events[0].bookmarked = true
+  }
+  const expected = fixture()
+  server.beforePush(expected)
+  expected.events[0].people = 'Test person, 王小明, Jordan'
+  await click('save')
+  assert.deepEqual(server.data, expected)
+})
+
+test('cancelling person edits and changing only the title preserves the original people string', async (t) => {
+  const data = fixture()
+  data.events[0].people = '  Test person， 李老师 , Alex  '
+  const original = structuredClone(data)
+  const { server, edit, get, click, field } = await screen(t, { data })
+  await edit()
+  const picker = peoplePicker(get)
+  assert.deepEqual(picker.names(), ['Test person', '李老师', 'Alex'])
+  get('#le-person-tags button[aria-label="Remove Test person"]').click()
+  picker.type('Taylor')
+  picker.key('Enter')
+  assert.deepEqual(picker.names(), ['李老师', 'Alex', 'Taylor'])
+  await click('back')
+  assert.deepEqual(server.data, original)
+  assert.equal(server.revision, 7)
+  await click('edit')
+  assert.deepEqual(peoplePicker(get).names(), ['Test person', '李老师', 'Alex'])
+  field('title', 'Only the title changed')
+  await click('save')
+  original.events[0].title = 'Only the title changed'
+  assert.deepEqual(server.data, original)
+})
 
 for (const phone of [false, true]) {
   test((phone ? 'Phone' : 'Desktop') + ' timeline opens, navigates, edits, and adds a shared memory', async (t) => {

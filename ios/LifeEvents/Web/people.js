@@ -1,0 +1,251 @@
+'use strict'
+// One picker per event form. Nothing is written to the journal until the form saves.
+window.JournalPeople = (() => {
+  const clean = (name) => name.trim().replace(/\s+/g, ' ')
+  const key = (name) => clean(name).normalize('NFC').toLowerCase()
+  const split = (text) =>
+    String(text || '')
+      .split(/[,，\r\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+  function mount(container, { value = '', names = [], label = 'People' } = {}) {
+    const original = split(value)
+    const selected = new Map()
+    const directory = new Map()
+    for (const name of original) if (!selected.has(key(name))) selected.set(key(name), name)
+    for (const name of [...selected.values(), ...names]) {
+      if (key(name) && !directory.has(key(name))) directory.set(key(name), name)
+    }
+    const initial = [...selected.values()].join(', ')
+    let active = -1,
+      results = [],
+      composing = false,
+      touchingList = false
+    // Only static markup here. Names and searches are always inserted as text.
+    container.innerHTML = `<div class="lp-picker">
+      <label for="le-person-query"></label>
+      <div id="le-person-tags" role="group" aria-label="Selected people"></div>
+      <span id="le-person-hint" aria-live="polite"></span>
+      <div class="lp-find">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
+        <input id="le-person-query" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="done" placeholder="Search or add a name" aria-expanded="false" aria-autocomplete="list" aria-controls="le-person-options" aria-describedby="le-person-hint">
+        <button class="lp-clear" type="button" aria-label="Clear people search" hidden>×</button>
+        <div id="le-person-options" role="listbox" aria-label="Name suggestions" hidden></div>
+      </div>
+    </div>`
+    const root = container.firstElementChild
+    const find = (selector) => root.querySelector(selector)
+    const input = find('input'),
+      list = find('[role="listbox"]'),
+      tags = find('#le-person-tags')
+    const hint = find('#le-person-hint'),
+      clear = find('.lp-clear')
+    find('label').textContent = label
+    // Keep room for suggestions when a phone keyboard shrinks the visible page.
+    function keepVisible() {
+      if (!input.isConnected || list.hidden) return
+      const viewport = window.visualViewport
+      const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight
+      const rect = input.getBoundingClientRect()
+      if (rect.bottom + Math.min(list.offsetHeight + 8, 145) > bottom)
+        input.scrollIntoView({ block: 'center' })
+    }
+    function close() {
+      window.visualViewport?.removeEventListener('resize', keepVisible)
+      list.hidden = true
+      input.setAttribute('aria-expanded', 'false')
+      input.removeAttribute('aria-activedescendant')
+      active = -1
+      touchingList = false
+    }
+    function clearMessage() {
+      hint.textContent = ''
+      input.removeAttribute('aria-invalid')
+    }
+    function changed() {
+      renderTags()
+      clearMessage()
+      root.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    function renderTags() {
+      tags.replaceChildren()
+      for (const [id, name] of selected) {
+        const tag = document.createElement('span')
+        const caption = document.createElement('span')
+        caption.textContent = name
+        const remove = document.createElement('button')
+        remove.type = 'button'
+        remove.textContent = '×'
+        remove.setAttribute('aria-label', 'Remove ' + name)
+        remove.addEventListener('click', (event) => {
+          const idx = [...selected.keys()].indexOf(id)
+          selected.delete(id)
+          close()
+          changed()
+          hint.textContent = name + ' removed'
+          setTimeout(() => {
+            if (hint.textContent === name + ' removed') hint.textContent = ''
+          }, 1600)
+          if (event.detail === 0) {
+            const remaining = tags.querySelectorAll('button')
+            ;(remaining[idx] || remaining[idx - 1] || input).focus()
+          }
+        })
+        tag.append(caption, remove)
+        tags.append(tag)
+      }
+    }
+    function add(names) {
+      for (const name of names) {
+        const id = key(name)
+        if (!id || selected.has(id)) continue
+        if (!directory.has(id)) directory.set(id, clean(name))
+        selected.set(id, directory.get(id))
+      }
+      input.value = ''
+      clear.hidden = true
+      changed()
+      input.focus({ preventScroll: true })
+      close()
+    }
+    function highlight(index) {
+      active = index
+      for (const [i, option] of Array.from(list.children).entries()) {
+        option.setAttribute('aria-selected', String(i === index))
+      }
+      if (index < 0) input.removeAttribute('aria-activedescendant')
+      else {
+        const option = list.children[index]
+        input.setAttribute('aria-activedescendant', option.id)
+        option.scrollIntoView({ block: 'nearest' })
+      }
+    }
+    function suggest() {
+      const typed = clean(input.value),
+        term = key(typed)
+      clear.hidden = !input.value
+      results = []
+      for (const [id, name] of directory) {
+        if (!selected.has(id) && id.includes(term)) results.push({ name, prefix: id.startsWith(term) })
+      }
+      results.sort((a, b) => Number(b.prefix) - Number(a.prefix))
+      const exact = directory.get(term)
+      if (exact && !selected.has(term)) {
+        results = [{ name: exact }, ...results.filter((o) => o.name !== exact)]
+      }
+      if (term && !exact) results.splice(3, 0, { name: typed, create: true })
+      list.replaceChildren()
+      for (const [i, result] of results.entries()) {
+        const option = document.createElement('div')
+        option.setAttribute('role', 'option')
+        option.id = 'lp-person-' + i
+        if (result.create) option.className = 'lp-create'
+        const leading = document.createElement('span')
+        leading.setAttribute('aria-hidden', 'true')
+        leading.textContent = result.create ? '+' : Array.from(result.name)[0].toUpperCase()
+        const text = document.createElement('span')
+        text.textContent = result.create ? 'Add “' + result.name + '”' : result.name
+        option.append(leading, text)
+        option.onclick = () => add([result.name])
+        list.append(option)
+      }
+      if (selected.has(term)) hint.textContent = 'Already added'
+      if (!results.length) return close()
+      if (list.hidden) {
+        list.hidden = false
+        window.visualViewport?.addEventListener('resize', keepVisible)
+        requestAnimationFrame(keepVisible)
+      }
+      list.scrollTop = 0
+      input.setAttribute('aria-expanded', 'true')
+      highlight(-1)
+    }
+    function inputChanged(event) {
+      if (composing || event?.isComposing) return
+      clearMessage()
+      if (/[,，\r\n]/.test(input.value)) add(split(input.value))
+      else suggest()
+    }
+    input.addEventListener('input', inputChanged)
+    input.addEventListener('compositionstart', () => {
+      composing = true
+    })
+    input.addEventListener('compositionend', () => {
+      composing = false
+      inputChanged()
+    })
+    input.addEventListener('paste', (event) => {
+      const text = event.clipboardData?.getData('text/plain')
+      if (!text || !/[,，\r\n]/.test(text)) return
+      event.preventDefault()
+      add(split(input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd)))
+    })
+    input.addEventListener('focus', suggest)
+    input.addEventListener('click', () => {
+      if (list.hidden) suggest()
+    })
+    input.addEventListener('keydown', (event) => {
+      if (composing || event.isComposing || event.keyCode === 229) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!list.hidden) close()
+        else if (input.value) clear.click()
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        if (list.hidden) suggest()
+        if (!results.length) return
+        const up = event.key === 'ArrowUp'
+        highlight(
+          active < 0
+            ? up
+              ? results.length - 1
+              : 0
+            : (active + (up ? -1 : 1) + results.length) % results.length,
+        )
+      } else if (event.key === 'Enter') {
+        event.preventDefault()
+        event.stopPropagation()
+        const name = clean(input.value)
+        if (active >= 0) add([results[active].name])
+        else if (name) add([name])
+        else close()
+      }
+    })
+    // Keep focus while clicking or scrolling results. On touch WebKit, blur can
+    // precede the synthesized click, so don't unmount its target on pointerdown.
+    list.addEventListener('mousedown', (event) => event.preventDefault())
+    list.addEventListener('pointerdown', () => {
+      touchingList = true
+    })
+    for (const type of ['pointerup', 'pointercancel'])
+      list.addEventListener(type, () => {
+        touchingList = false
+      })
+    input.addEventListener('blur', () => {
+      if (!touchingList) close()
+    })
+    clear.onclick = () => {
+      input.value = ''
+      clearMessage()
+      input.focus()
+      suggest()
+    }
+    renderTags()
+    return {
+      value() {
+        const joined = [...selected.values()].join(', ')
+        return joined === initial ? value : joined
+      },
+      validate() {
+        if (!clean(input.value)) return true
+        input.focus()
+        suggest()
+        input.setAttribute('aria-invalid', 'true')
+        hint.textContent = 'Choose a name, add it, or clear the search before saving.'
+        return false
+      },
+    }
+  }
+  return { mount, split }
+})()
