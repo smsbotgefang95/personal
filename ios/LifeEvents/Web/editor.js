@@ -4,6 +4,8 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   const yearly = raw && Journal.isYearly(raw)
   const initialAreas = [...(selected || [])]
   const initial = {}
+  // A retry after an interrupted acknowledgement must refer to the same memory.
+  let draftId
   function field(name, label, placeholder = '', rows = 0) {
     let value = raw?.[name] ?? ''
     if (name === 'date' && !raw) value = today
@@ -86,12 +88,14 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         fields.area = names.includes(raw?.area) ? raw.area : names[0]
         fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
       }
-      if (!raw)
-        fields.id =
+      if (!raw) {
+        draftId ??=
           'life-' +
           Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(
             '',
           )
+        fields.id = draftId
+      }
     }
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null

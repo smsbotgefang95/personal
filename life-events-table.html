@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Table view · Life Events</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<script src="assets/site-nav.js?v=20261216-rows" defer></script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101720;
+    --surface: #141e29;
+    --surface-2: #1b2633;
+    --surface-3: #283544;
+    --text: #f0f4f8;
+    --muted: #a6b4c4;
+    --dim: #7e90a3;
+    --border: #2b3847;
+    --divider: #243140;
+    --accent: #70e1c3;
+    --accent-light: #183932;
+    --green: #70e1c3;
+    --green-soft: #12332b;
+    --warm: #edbc74;
+    --warm-soft: #322519;
+    --slate: #94a3b8;
+    --danger: #ff969b;
+    --danger-soft: #392128;
+    --good: var(--green);
+    --good-bg: var(--green-soft);
+    --bad: var(--danger);
+    --bad-bg: var(--danger-soft);
+    --warn: var(--warm);
+    --warn-bg: var(--warm-soft);
+    --neutral: var(--slate);
+    --shadow: 0 12px 36px #0004;
+    --topic-width: clamp(125px, 12vw, 180px);
+  }
+
+  * { box-sizing: border-box; }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button {
+    border: 0;
+    cursor: pointer;
+  }
+
+  main {
+    max-width: 1720px;
+    margin: 0 auto;
+    padding: 0 clamp(16px, 3vw, 52px) 48px;
+  }
+
+  h1, h2, h3, p { margin: 0; }
+  h1 { color: var(--text); font-size: 1.4rem; letter-spacing: -.035em; font-weight: 650; }
+  .icons { position: absolute; width: 0; height: 0; }
+  svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  button, summary, select { cursor: pointer; }
+  button { background: transparent; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .topbar, .breadcrumb, .insight-tabs, .area-option-bar, .tool-group,
+  .picker-label, .tool-button, summary, #modeSwitch, #modeSwitch button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .topbar {
+    min-height: 76px;
+    border-bottom: 1px solid var(--border);
+    gap: 30px;
+    font-size: .92rem;
+  }
+  .breadcrumb { margin-right: auto; color: var(--muted); }
+  .breadcrumb a { color: inherit; text-decoration: none; }
+  .breadcrumb a[href="life-events.html"] { color: var(--accent); }
+  .breadcrumb a:hover, summary:hover, .tool-button:hover { color: var(--text); }
+  .right { transform: rotate(-90deg); color: var(--dim); }
+  .insight-tabs { gap: 24px; }
+  .insight-tab { color: var(--muted); padding: 10px 0; font-weight: 500; }
+  .insight-tab.active, .insight-tab:hover { color: var(--text); }
+  .insight-tab.active { font-weight: 650; }
+  .picker { position: relative; }
+  summary { list-style: none; min-height: 36px; }
+  summary::-webkit-details-marker { display: none; }
+  .popup {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    z-index: 50;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    padding: 6px;
+    border-radius: 11px;
+    box-shadow: var(--shadow);
+    color: var(--text);
+    font-size: .9rem;
+    max-height: min(440px, 62vh);
+    overflow: auto;
+    max-width: calc(100vw - 32px);
+  }
+  .popup button, .popup a {
+    display: block;
+    text-align: left;
+    padding: 8px 11px;
+    border-radius: 6px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .popup button:hover, .popup a:hover { background: var(--surface-3); }
+  .popup button:disabled { opacity: .3; cursor: default; }
+  .year-picker .popup { width: 236px; }
+  .year-picker button { width: 100%; }
+  .year-picker [aria-pressed=true] { color: var(--accent); }
+  .year-fields { display: flex; gap: 10px; margin: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .year-fields label { flex: 1; color: var(--muted); font-size: .82rem; }
+  .manage-picker .popup { width: 310px; }
+  .manage-picker h3 { font-size: .9rem; padding: 8px; }
+  .manage-row { display: flex; align-items: center; gap: 2px; padding: 4px 0 4px 8px; border-top: 1px solid var(--border); }
+  .manage-row span { margin-right: auto; overflow-wrap: anywhere; }
+  .manage-row button { font-size: .8rem; padding: 7px 9px; color: var(--muted); }
+  .manage-row [data-restore-topic] { color: var(--accent); }
+
+  .btn {
+    align-items: center;
+    border-radius: 7px;
+    display: inline-flex;
+    font-size: 0.9rem;
+    font-weight: 700;
+    gap: 7px;
+    justify-content: center;
+    min-height: 38px;
+    padding: 9px 13px;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    box-shadow: none;
+    color: #082820;
+  }
+
+  .btn-secondary {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+
+  .btn-danger {
+    background: var(--bad-bg);
+    color: var(--bad);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .shell-grid {
+    display: grid;
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+  }
+
+  .panel-head {
+    align-items: start;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    padding: 16px 18px;
+  }
+
+  .panel-head h2 {
+    font-size: 1.05rem;
+  }
+
+  .panel-head p {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-top: 3px;
+  }
+
+  .panel-body {
+    padding: 18px;
+  }
+
+  .guidance-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .insight-pane {
+    display: none;
+  }
+
+  .insight-pane.active {
+    display: block;
+  }
+
+  .guidance {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--neutral);
+    border-radius: 8px;
+    min-height: 176px;
+    padding: 14px;
+  }
+
+  .guidance.good { border-left-color: var(--good); }
+  .guidance.bad { border-left-color: var(--bad); }
+  .guidance.warn { border-left-color: var(--warn); }
+  .guidance.action { border-left-color: var(--accent); }
+
+  .guidance h3 {
+    font-size: 0.95rem;
+    margin-bottom: 10px;
+  }
+
+  .guidance-list {
+    display: grid;
+    gap: 9px;
+  }
+
+  .guidance-item {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 10px;
+  }
+
+  .guidance-item strong {
+    display: block;
+    font-size: 0.92rem;
+    margin-bottom: 3px;
+  }
+
+  .guidance-item span {
+    color: var(--muted);
+    display: block;
+    font-size: 0.82rem;
+  }
+
+  .empty-text {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .stats-row {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0 0 14px;
+  }
+
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .stat .label {
+    color: var(--muted);
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .stat .value {
+    font-size: 1.65rem;
+    font-weight: 600;
+    line-height: 1;
+    margin-top: 7px;
+  }
+
+  .field {
+    display: grid;
+    gap: 5px;
+  }
+
+  .field label {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    min-height: 38px;
+    outline: 0;
+    padding: 8px 10px;
+    width: 100%;
+  }
+
+  .field textarea {
+    min-height: 86px;
+    resize: vertical;
+  }
+
+  .people-label-row,
+  .new-person-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .add-person-button {
+    background: none;
+    border: 0;
+    color: var(--accent);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0;
+  }
+
+  .new-person-editor {
+    display: grid;
+    gap: 6px;
+  }
+
+  .new-person-editor[hidden] {
+    display: none;
+  }
+
+  .people-multiselect {
+    position: relative;
+  }
+
+  .people-trigger {
+    align-items: center;
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    justify-content: space-between;
+    min-height: 38px;
+    padding: 8px 10px;
+    text-align: left;
+    width: 100%;
+  }
+
+  .people-trigger::after {
+    border-bottom: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    content: "";
+    height: 8px;
+    margin-left: 10px;
+    transform: rotate(45deg) translateY(-2px);
+    width: 8px;
+  }
+
+  .people-trigger:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-light);
+    outline: 0;
+  }
+
+  .people-menu {
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    display: grid;
+    gap: 4px;
+    left: 0;
+    max-height: 230px;
+    min-width: 100%;
+    overflow: auto;
+    padding: 8px;
+    position: absolute;
+    top: calc(100% + 4px);
+    /* Clears the sticky timeline header stack while staying below modal dialogs. */
+    z-index: 36;
+  }
+
+  .people-menu[hidden] {
+    display: none;
+  }
+
+  .people-check {
+    align-items: center;
+    color: var(--text);
+    display: flex;
+    font-size: 0.86rem;
+    gap: 7px;
+    line-height: 1.2;
+    min-width: max-content;
+    padding: 3px 2px;
+  }
+
+  .people-check span {
+    font-weight: 400;
+  }
+
+  .people-check:has(input[value="all"]) span {
+    font-weight: 600;
+  }
+
+  .people-check input {
+    accent-color: var(--accent);
+    flex: 0 0 auto;
+    height: 14px;
+    margin: 0;
+    min-height: 0;
+    padding: 0;
+    width: auto;
+  }
+
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-light);
+  }
+
+  .form-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  #eventForm .form-grid {
+    align-items: end;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+
+  #eventForm .field {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .field.full {
+    grid-column: 1 / -1;
+  }
+
+  .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+
+  #reviewTools {
+    position: sticky;
+    top: 0;
+    z-index: 12;
+    background: var(--bg);
+    font-size: .89rem;
+  }
+  .area-tabs {
+    display: flex;
+    gap: clamp(4px, calc(2.3vw - 22px), 18px);
+    padding-block: 8px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    border-bottom: 1px solid var(--border);
+  }
+  .area-tab {
+    color: var(--muted);
+    padding: 7px 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    border-radius: 7px;
+    outline-offset: -2px;
+  }
+  .area-tab:hover { color: var(--text); }
+  .area-tab.active {
+    color: var(--area-color, var(--accent));
+    font-weight: 650;
+    outline-color: currentColor;
+  }
+  .area-tab[data-area-tab="Health"] { --area-color: #22c55e; }
+  .area-tab[data-area-tab="Intellectual"] { --area-color: #f97316; }
+  .area-tab[data-area-tab="Career"] { --area-color: #3b82f6; }
+  .area-tab[data-area-tab="Financial"] { --area-color: #eab308; }
+  .area-tab[data-area-tab="Family"],
+  .area-tab[data-area-tab="Life Vision"] { --area-color: #818cf8; }
+  .area-tab[data-area-tab="Love"] { --area-color: #ef4444; }
+  .area-tab[data-area-tab="Parent"] { --area-color: #ec4899; }
+  .area-tab[data-area-tab="Social"] { --area-color: #f472b6; }
+  .area-tab[data-area-tab="Emotional"] { --area-color: #14b8a6; }
+  .area-tab[data-area-tab="Character"] { --area-color: #94a3b8; }
+  .area-tab[data-area-tab="Spiritual"] { --area-color: #c084fc; }
+  .area-tab[data-area-tab="Quality of Life"] { --area-color: #cbd5e1; }
+  .area-option-bar { padding: 15px 0; color: var(--muted); flex-wrap: wrap; }
+  .area-option-bar, .tool-group { gap: 20px; }
+  .tool-group { color: var(--text); }
+  .picker-label, .tool-button, #modeSwitch button { min-height: 36px; padding: 0; }
+  .picker-label { position: relative; min-width: 0; }
+  .picker-label svg { position: absolute; right: 0; }
+  .picker-label svg:first-child { left: 0; }
+  .picker-label select {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 8px 21px 8px 0;
+    min-width: 0;
+    max-width: 220px;
+    field-sizing: content;
+    text-overflow: ellipsis;
+  }
+  #areaOptionSelect { padding-left: 25px; }
+  option { background: var(--surface); color: var(--text); }
+  .picker-label svg, .year-picker svg { color: var(--muted); }
+  .tool-button[aria-expanded=true], .tool-button:has(#filterCount:not([hidden])), .manage-picker[open] { color: var(--accent); }
+  #filterCount { background: var(--accent-light); border-radius: 5px; padding: 0 6px; }
+  #timelineSummary { color: var(--muted); font-size: .82rem; }
+  #modeSwitch {
+    margin-left: auto;
+    border-radius: 10px;
+    padding: 3px;
+    background: var(--surface-2);
+    gap: 3px;
+  }
+  #modeSwitch button { min-height: 33px; border-radius: 7px; padding: 0 13px; font-size: .86rem; font-weight: 500; }
+  #modeSwitch button[aria-pressed=true] { color: var(--text); background: var(--surface-3); box-shadow: 0 1px 4px #0002; }
+  #modeSwitch button:hover { color: var(--text); }
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(155px,1fr));
+    align-items: end;
+    gap: 14px;
+    padding: 4px 0 20px;
+  }
+  .filters .field { min-width: 0; }
+  .filters input, .filters select, .filters .people-trigger { font-size: .9rem; min-width: 0; }
+  .people-trigger span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .people-menu { max-width: min(340px, calc(100vw - 32px)); }
+  .empty-text, .comparison-hint { color: var(--muted); font-size: .9rem; }
+  #eventList > .empty-text { padding: 42px 14px; text-align: center; background: var(--surface-2); border-radius: 9px; }
+  .topic-header-scroll {
+    overflow: hidden;
+    position: sticky;
+    top: var(--tools-height, 0px);
+    z-index: 5;
+    background: var(--surface-2);
+    border-radius: 8px 8px 0 0;
+  }
+  .topic-body-scroll, .comparison-scroll { overflow-x: auto; scrollbar-color: var(--dim) var(--bg); }
+  .topic-header, .topic-row {
+    display: grid;
+    min-width: calc(var(--topic-width) + var(--year-count) * 273px);
+    grid-template-columns: var(--topic-width) repeat(var(--year-count), minmax(273px,1fr));
+  }
+  .topic-row { border-bottom: 1px solid var(--border); }
+  .topic-corner, .topic-label, .year-label {
+    font-size: .95rem;
+    padding: 12px 20px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .topic-corner, .topic-label { left: 0; position: sticky; z-index: 2; }
+  .topic-corner { background: var(--surface-2); color: var(--muted); font-size: .9rem; font-weight: 500; }
+  .topic-label { background: var(--bg); padding-top: 20px; font-size: 1rem; }
+  .category-card, .year-label { border-left: 1px solid var(--divider); }
+  .category-card { min-width: 0; }
+  .category-card.empty::after { content: "—"; display: block; padding: 18px 20px; color: var(--dim); }
+  .category-title { display: none; }
+  .cell-entry { margin: 0 20px; padding: 14px 0 19px; overflow-wrap: anywhere; }
+  .cell-entry + .cell-entry { border-top: 1px solid var(--divider); }
+  .cell-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .cell-date, .cell-meta { color: var(--muted); font-size: .82rem; }
+  .entry-more { color: var(--muted); border-radius: 6px; font-size: 1rem; height: 28px; width: 34px; letter-spacing: 1px; line-height: 1; margin-right: -8px; white-space: nowrap; padding: 0; }
+  .entry-more:hover, .entry-more[aria-expanded=true] { background: var(--surface-3); color: var(--text); }
+  #entryMenu { position: fixed; width: 135px; }
+  #entryMenu button { width: 100%; }
+  #entryMenu [data-delete] { color: var(--danger); }
+  .cell-content { font-size: .95rem; line-height: 1.7; white-space: pre-wrap; color: #dce5ee; }
+  .cell-content > * + * { margin-top: 6px; }
+  .note-heading { margin-right: 9px; color: var(--muted); }
+  .note-list { padding-left: 1em; }
+  .note-list li::marker { color: var(--dim); font-size: .8em; }
+  .note-list li + li { margin-top: 4px; }
+  .cell-content strong { color: var(--text); font-weight: 650; }
+  .cell-meta { margin-top: 8px; }
+  .comparison-table {
+    table-layout: fixed;
+    border-spacing: 0;
+    width: 100%;
+    min-width: calc(160px + var(--year-count) * 118px);
+  }
+  .comparison-table :is(th,td) { text-align: left; border-bottom: 1px solid var(--border); padding: 16px 20px; overflow-wrap: anywhere; }
+  .comparison-table th { font-size: .92rem; font-weight: 500; }
+  .comparison-table th:first-child { width: clamp(160px,20vw,275px); position: sticky; left: 0; background: var(--bg); }
+  .comparison-table tbody tr:first-child th { background: var(--surface-2); font-weight: 600; padding-block: 12px; }
+  .comparison-table td { font-weight: 550; }
+  .comparison-table .no-value { font-weight: 400; color: var(--dim); }
+  .comparison-hint { margin: 16px 0; font-size: .82rem; }
+
+  .area-list,
+  .tag-list {
+    display: grid;
+    gap: 8px;
+  }
+
+  .rank-row {
+    align-items: center;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 1fr auto;
+  }
+
+  .rank-bar {
+    background: var(--surface-3);
+    border-radius: 999px;
+    height: 8px;
+    overflow: hidden;
+  }
+
+  .rank-fill {
+    background: var(--accent);
+    height: 100%;
+  }
+
+  .rank-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+
+  .rank-score {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .import-input {
+    display: none;
+  }
+
+
+  #journalGate,.journal-dialog {
+    max-width:min(480px,94vw); padding:24px; border:1px solid var(--border);
+    border-radius:16px; color:var(--text); background:var(--surface); box-shadow:var(--shadow);
+  }
+  #journalGate { margin:10vh auto; }
+  #journalGate p,.journal-dialog p { margin:12px 0; color:var(--muted); }
+  #journalRequest:not(:empty) {display:block; margin-bottom:18px; color:var(--accent); font-size:1rem; overflow-wrap:anywhere;}
+  .journal-dialog { width:480px; max-height:90dvh; }
+  .journal-dialog::backdrop { background:#030913bb; }
+  .journal-actions, #journalArchive>div, .journal-tools {display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .journal-tools {gap:0;flex-wrap:nowrap;color:var(--accent);white-space:nowrap;}
+  .journal-tools button {font-size:.83rem; min-height:38px; padding:5px;}
+  .journal-tools button:hover {color:var(--text);}
+  #journalSyncNow {font-size:1.2rem;}
+  #journalStatus {text-decoration:underline dotted;text-underline-offset:4px;}
+  .journal-dialog .journal-actions {justify-content:space-between; margin-top:18px;}
+  .journal-dialog .field {margin-top:18px;}
+  .journal-dialog pre {white-space:pre-wrap; max-height:22vh; overflow:auto; padding:14px; background:var(--bg); overflow-wrap:anywhere; font:inherit;}
+  #journalArchive>div {justify-content:space-between;margin:10px 0;overflow-wrap:anywhere;}
+  #journalArchiveBlock {margin-top:16px;}
+  #journalReceipt {color:var(--accent);}
+  #journalGate button:disabled,.journal-dialog button:disabled {opacity:.45;}
+  #eventOtherAreas {display:flex; flex-wrap:wrap; gap:8px 16px;}
+  #eventOtherAreas label,#eventBookmarkLabel {display:inline-flex;align-items:center;gap:6px;cursor:pointer;}
+  #eventOtherAreas input,#eventBookmarked {width:16px;height:16px;accent-color:var(--accent);margin:0;}
+  @media(max-width:1100px){.topbar{gap:14px;flex-wrap:wrap;padding-block:12px;}}
+  .toast {
+    background: #0f172a;
+    border-radius: 7px;
+    bottom: 20px;
+    box-shadow: var(--shadow);
+    color: #ffffff;
+    display: none;
+    font-size: 0.9rem;
+    left: 50%;
+    max-width: min(460px, calc(100vw - 32px));
+    padding: 10px 14px;
+    position: fixed;
+    transform: translateX(-50%);
+    z-index: 30;
+  }
+
+  .toast.show {
+    display: block;
+  }
+
+  @media (max-width: 940px) {
+    .topbar, .insight-tabs, .area-option-bar, .tool-group { gap: 15px; }
+    .breadcrumb { gap: 6px; }
+    .breadcrumb a:first-child, .breadcrumb .right:first-of-type { display: none; }
+    #timelineSummary { display: none; }
+    .guidance-grid { grid-template-columns: 1fr; }
+    .manage-picker .popup { left: auto; right: 0; }
+    .picker-label select { max-width: 165px; }
+  }
+
+  @media (max-width: 720px) {
+    .topbar { padding: 14px 0 0; flex-wrap: wrap; gap: 8px; }
+    h1 { font-size: 1.2rem; }
+    .insight-tabs { order: 3; width: 100%; gap: 24px; }
+    .insight-tab { font-size: .88rem; }
+    #reviewTools { position: static; }
+    .area-tabs { padding-block: 5px; }
+    .area-tab { padding-inline: 9px; min-height: 44px; }
+    .area-option-bar { gap: 8px 16px; padding: 12px 0; position: relative; }
+    .area-option-bar .picker { position: static; }
+    .area-option-bar .popup { top: 50px; }
+    .year-picker .popup { right: 0; left: auto; }
+    .tool-group { width: 100%; justify-content: space-between; gap: 10px; }
+    #areaOptionSelect { max-width: min(44vw,230px); }
+    #insightTools select { max-width: 40vw; }
+    .manage-picker .popup { left: 0; top: 100%; right: auto; }
+    #modeSwitch { gap: 1px; }
+    #modeSwitch button { font-size: .8rem; padding: 0 9px; gap: 5px; }
+    #modeSwitch svg { width: 15px; }
+    #reviewTools:has(.picker[open]) { z-index: 37; position: relative; }
+    .stats-row, .filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .form-grid, #eventForm .form-grid { grid-template-columns: minmax(0,1fr); }
+    .panel-head { flex-direction: column; }
+    .topic-header-scroll, .category-card.empty { display: none; }
+    .topic-body-scroll { overflow: visible; }
+    .topic-row { display: block; border: 0; min-width: 0; }
+    .topic-label { position: sticky; top: 0; padding: 9px 12px; background: var(--surface-2); border-radius: 6px; }
+    .category-card { border: 0; }
+    .category-title { display: flex; justify-content: space-between; padding: 14px 12px 0; font-weight: 600; font-size: .92rem; }
+    .category-count { display: none; }
+    .cell-entry { margin: 0 12px; padding: 3px 0 14px; }
+    .category-card + .category-card { border-top: 1px solid var(--divider); }
+    .comparison-table { min-width: calc(112px + var(--year-count) * 83px); }
+    .comparison-table th:first-child { width: 112px; }
+    .comparison-table :is(th,td) { padding: 12px 8px; font-size: .88rem; }
+    .people-menu { max-width: calc(100vw - 36px); }
+  }
+  @media (max-width: 370px) {
+    #modeSwitch svg, .tool-button svg { display: none; }
+    .area-option-bar { gap: 7px; }
+    .tool-group { font-size: .8rem; }
+    .filters { grid-template-columns: minmax(0,1fr); }
+  }
+  @media (pointer: coarse) {
+    .entry-more, summary, .tool-button, .popup button, #modeSwitch button { min-height: 42px; }
+    .entry-more { min-width: 42px; }
+  }
+</style>
+<link rel="stylesheet" href="assets/site-nav.css?v=20261216-rows">
+</head>
+<body>
+<site-nav active-page="life"></site-nav>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+  <symbol id="filter" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+  <symbol id="notes" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 8h4m-4 4h4m-4 4h4m4-8h5m-5 4h5"/></symbol>
+  <symbol id="compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M4 6h9M4 12h8M4 18h6m5-1 5-5 2 2-5 5-3 1z"/></symbol>
+</svg>
+<section id="journalGate" aria-labelledby="journalGateTitle">
+  <h1 id="journalGateTitle">Life Events</h1>
+  <p id="journalGateMessage" role="status">Connecting to your private journal…</p>
+  <code id="journalRequest"></code>
+  <div class="journal-actions">
+    <button type="button" class="btn btn-primary" id="journalPair" hidden>Connect this browser</button>
+    <button type="button" class="btn btn-ghost" id="journalRetry">Check connection</button>
+  </div>
+  <noscript>Enable JavaScript to open your journal.</noscript>
+</section>
+<main id="journalPage" hidden>
+  <header class="topbar">
+    <div class="breadcrumb">
+      <a href="index.html">Home</a>
+      <svg class="right"><use href="#down"/></svg>
+      <a href="life-events.html">Journal</a>
+      <svg class="right"><use href="#down"/></svg>
+      <h1>Table view</h1>
+    </div>
+    <div class="insight-tabs" role="group" aria-label="Life event views">
+      <button class="insight-tab active" id="timelineTab" type="button" aria-pressed="true" aria-controls="timelinePanel">Table</button>
+      <button class="insight-tab" id="guidanceTab" type="button" aria-pressed="false" aria-controls="guidancePane" data-insight-tab="guidance">Insights</button>
+      <button class="insight-tab" id="areaTab" type="button" aria-pressed="false" aria-controls="areaPane" data-insight-tab="area">Area signals</button>
+    </div>
+    <div class="journal-tools">
+      <button type="button" id="journalSyncNow" title="Sync now" aria-label="Sync now">↻</button>
+      <button type="button" id="journalStatus" aria-haspopup="dialog" aria-controls="journalPanel" aria-live="polite">Connecting…</button>
+    </div>
+    <button class="btn btn-primary" id="newEventBtn" type="button" aria-controls="eventWorkspace"><svg><use href="#plus"/></svg>New event</button>
+  </header>
+
+  <div id="reviewTools">
+    <nav class="area-tabs" id="areaTabs" aria-label="Life areas"></nav>
+    <div class="area-option-bar">
+      <div class="tool-group" id="timelineTools">
+        <label class="picker-label">
+          <svg><use href="#folder"/></svg>
+          <select id="areaOptionSelect" aria-label="Topic"></select>
+          <svg><use href="#down"/></svg>
+        </label>
+        <details class="picker year-picker">
+          <summary aria-label="Select years"><svg><use href="#calendar"/></svg><span id="yearLabel">Recent years</span><svg><use href="#down"/></svg></summary>
+          <div class="popup">
+            <button type="button" data-years="recent">Recent years</button>
+            <button type="button" data-years="all">All years</button>
+            <div class="year-fields">
+              <label class="field">From<select id="yearFrom"></select></label>
+              <label class="field">To<select id="yearTo"></select></label>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="tool-group" id="insightTools" hidden>
+        <label class="picker-label"><select id="filterArea" aria-label="Area for insights"></select><svg><use href="#down"/></svg></label>
+        <label class="picker-label"><select id="filterColumn" aria-label="Topic for insights"></select><svg><use href="#down"/></svg></label>
+      </div>
+      <button id="filterToggle" class="tool-button" type="button" aria-controls="filters" aria-expanded="false">
+        <svg><use href="#filter"/></svg>Filters<span id="filterCount" hidden></span>
+      </button>
+      <details class="picker manage-picker">
+        <summary title="Manage topics" aria-label="Manage topics"><svg><use href="#settings"/></svg></summary>
+        <div class="popup"><h3>Manage topics</h3><div id="topicManager"></div></div>
+      </details>
+      <span id="timelineSummary" role="status"></span>
+      <div id="modeSwitch" role="group" aria-label="Timeline display">
+        <button type="button" data-mode="notes" aria-pressed="true"><svg><use href="#notes"/></svg>Notes</button>
+        <button type="button" data-mode="compare" aria-pressed="false"><svg><use href="#compare"/></svg>Compare</button>
+      </div>
+    </div>
+  </div>
+  <div class="filters" id="filters" hidden>
+    <div class="field">
+      <label id="filterPeopleLabel" for="filterPeopleButton">People</label>
+      <div id="filterPeople" class="people-multiselect" role="group" aria-labelledby="filterPeopleLabel"></div>
+    </div>
+    <div class="field">
+      <label for="filterImpact">Impact</label>
+      <select id="filterImpact">
+        <option value="all">All impact</option>
+        <option value="positive">Positive</option>
+        <option value="negative">Negative</option>
+        <option value="neutral">Neutral</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="filterTime">Timeframe</label>
+      <select id="filterTime">
+        <option value="all">All time</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+        <option value="365">Last 12 months</option>
+        <option value="custom">Custom dates</option>
+      </select>
+    </div>
+    <div class="field custom-date" hidden>
+      <label for="filterStartDate">From</label>
+      <input id="filterStartDate" type="date" />
+    </div>
+    <div class="field custom-date" hidden>
+      <label for="filterEndDate">To</label>
+      <input id="filterEndDate" type="date" />
+    </div>
+    <div class="field">
+      <label for="filterPattern">Recommendation</label>
+      <select id="filterPattern">
+        <option value="all">All types</option>
+        <option value="Repeat more">Repeat more</option>
+        <option value="Reduce">Reduce</option>
+        <option value="Watch">Watch</option>
+        <option value="One-time">One-time</option>
+      </select>
+    </div>
+    <button id="clearFilters" type="button" class="btn btn-secondary">Clear filters</button>
+  </div>
+
+  <section id="timelinePanel" aria-labelledby="timelineTab">
+    <div id="eventList"></div>
+  </section>
+
+  <section class="stats-row" id="statsRow" aria-label="Life event summary" hidden>
+    <div class="stat"><div class="label">Events</div><div class="value" id="totalEvents">0</div></div>
+    <div class="stat"><div class="label">Positive</div><div class="value" id="positiveEvents">0</div></div>
+    <div class="stat"><div class="label">Needs Attention</div><div class="value" id="watchEvents">0</div></div>
+    <div class="stat"><div class="label">Open Actions</div><div class="value" id="openActions">0</div></div>
+  </section>
+
+  <section class="panel" id="insightsPanel" aria-labelledby="insightsTitle" hidden>
+    <div class="panel-head">
+      <div>
+        <h2 id="insightsTitle">Insights</h2>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="insight-pane" id="guidancePane" role="region" aria-labelledby="guidanceTab">
+        <div class="guidance-grid">
+          <div class="guidance good">
+            <h3>Do More</h3>
+            <div class="guidance-list" id="doMoreList"></div>
+          </div>
+          <div class="guidance bad">
+            <h3>Do Less</h3>
+            <div class="guidance-list" id="doLessList"></div>
+          </div>
+          <div class="guidance warn">
+            <h3>Watch</h3>
+            <div class="guidance-list" id="watchList"></div>
+          </div>
+          <div class="guidance action">
+            <h3>Next Actions</h3>
+            <div class="guidance-list" id="nextActionList"></div>
+          </div>
+        </div>
+      </div>
+      <div class="insight-pane" id="areaPane" role="region" aria-labelledby="areaTab">
+        <div class="area-list" id="areaSignals"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="shell-grid" id="eventWorkspace" style="margin-top:18px;" hidden>
+    <div>
+      <section class="panel" id="eventFormPanel" aria-labelledby="eventFormTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="eventFormTitle">Log Event</h2>
+            <p>Use this for important events, decisions, problems, milestones, and repeated patterns.</p>
+          </div>
+        </div>
+        <div class="panel-body">
+          <form id="eventForm">
+            <input id="eventId" type="hidden" />
+            <div class="form-grid">
+              <div class="field">
+                <label for="eventDate">Date</label>
+                <input id="eventDate" type="date" required />
+              </div>
+              <div class="field">
+                <label for="eventEndDate">End Date</label>
+                <input id="eventEndDate" type="date" />
+              </div>
+              <div class="field">
+                <label for="eventArea">Area</label>
+                <select id="eventArea" required></select>
+              </div>
+              <div class="field">
+                <label for="eventSourceColumn">Topic</label>
+                <select id="eventSourceColumn"></select>
+              </div>
+              <div class="field full">
+                <label>Other life areas</label>
+                <div id="eventOtherAreas"></div>
+                <label id="eventBookmarkLabel"><input id="eventBookmarked" type="checkbox">Bookmark this memory</label>
+              </div>
+              <div class="field full">
+                <label for="eventTitle">Event Title</label>
+                <input id="eventTitle" type="text" placeholder="What happened?" />
+              </div>
+              <div class="field">
+                <label for="eventImpact">Impact Score</label>
+                <select id="eventImpact" required>
+                  <option value="2">+2 Strong positive</option>
+                  <option value="1">+1 Positive</option>
+                  <option value="0">0 Neutral</option>
+                  <option value="-1">-1 Negative</option>
+                  <option value="-2">-2 Strong negative</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="eventImportance">Importance</label>
+                <select id="eventImportance" required>
+                  <option value="5">5 Critical</option>
+                  <option value="4">4 High</option>
+                  <option value="3" selected>3 Medium</option>
+                  <option value="2">2 Low</option>
+                  <option value="1">1 Minor</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="eventEnergy">Energy Effect</label>
+                <select id="eventEnergy" required>
+                  <option value="Energizing">Energizing</option>
+                  <option value="Neutral" selected>Neutral</option>
+                  <option value="Draining">Draining</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="eventPattern">Pattern Type</label>
+                <select id="eventPattern" required>
+                  <option value="One-time" selected>One-time</option>
+                  <option value="Repeat more">Repeat more</option>
+                  <option value="Reduce">Reduce</option>
+                  <option value="Watch">Watch</option>
+                </select>
+              </div>
+              <div class="field">
+                <div class="people-label-row">
+                  <label id="eventPeopleLabel" for="eventPeopleButton">People Involved</label>
+                  <button id="addPersonBtn" class="add-person-button" type="button" aria-expanded="false" aria-controls="newPersonEditor">+ Add person</button>
+                </div>
+                <div id="eventPeople" class="people-multiselect" role="group" aria-labelledby="eventPeopleLabel"></div>
+                <div id="newPersonEditor" class="new-person-editor" hidden>
+                  <label for="newPersonName">Person’s name</label>
+                  <input id="newPersonName" type="text" placeholder="Enter a name" autocomplete="off" />
+                  <div class="new-person-actions">
+                    <button id="confirmPersonBtn" class="add-person-button" type="button">Add</button>
+                    <button id="cancelPersonBtn" class="add-person-button" type="button">Cancel</button>
+                  </div>
+                </div>
+              </div>
+              <input id="eventTags" type="hidden" />
+              <div class="field full">
+                <label for="eventNotes">Notes</label>
+                <textarea id="eventNotes" placeholder="• Context, cause, result, or what you noticed."></textarea>
+              </div>
+              <div class="field full">
+                <label for="eventLesson">Lesson Learned</label>
+                <textarea id="eventLesson" placeholder="• What should this teach you?"></textarea>
+              </div>
+              <div class="field full">
+                <label for="eventAction">Next Action</label>
+                <textarea id="eventAction" rows="2" placeholder="The specific follow-up, if any"></textarea>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-ghost" id="cancelEditBtn" type="button">Cancel</button>
+              <button class="btn btn-primary" type="submit">Save Event</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+    </div>
+
+    <div hidden>
+      <div id="tagSignals"></div>
+      <div id="peopleSignals"></div>
+    </div>
+  </div>
+
+</main>
+<div class="popup" id="entryMenu" role="group" aria-label="Event actions" hidden>
+  <button type="button" data-edit>Edit</button>
+  <button type="button" data-delete>Archive</button>
+</div>
+<dialog class="journal-dialog" id="journalPanel" aria-labelledby="journalTitle" hidden>
+  <h2 id="journalTitle">Private journal</h2>
+  <p id="journalReceipt"></p>
+  <p id="lastChecked" role="status"></p>
+  <p>This page checks for changes every 30 seconds while open. Your Mac and iPhone check when you open the app and every minute while active.</p>
+  <label class="field">Reflection period<select id="journalPeriod"></select></label>
+  <label class="field">Reflection<textarea id="journalReflection" rows="4"></textarea></label>
+  <button type="button" class="btn btn-ghost" id="journalReflectionSave">Save reflection</button>
+  <details id="journalArchiveBlock"><summary>Archived memories</summary><div id="journalArchive"></div></details>
+  <div class="journal-actions"><button type="button" class="btn btn-ghost" id="journalSignOut">Disconnect browser</button><button type="button" class="btn btn-primary" id="journalClose">Done</button></div>
+</dialog>
+<dialog class="journal-dialog" id="journalConflict" aria-labelledby="journalConflictTitle" hidden>
+  <h2 id="journalConflictTitle">Two edits to <span id="journalConflictName"></span></h2>
+  <p>This browser</p><pre id="journalMine"></pre>
+  <p>Latest synced version</p><pre id="journalRemote"></pre>
+  <div class="journal-actions">
+    <button type="button" class="btn btn-ghost" id="journalKeepEditing">Keep editing</button>
+    <button type="button" class="btn btn-ghost" id="journalKeepRemote">Use synced</button>
+    <button type="button" class="btn btn-primary" id="journalKeepMine">Use mine</button>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/life-journal-web.js?v=20261217-sync"></script>
+</body>
+</html>

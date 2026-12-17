@@ -65,7 +65,7 @@ function paint(canvas, season = 'fall', small = false) {
   const light = ctx.createRadialGradient(sx, sy, 7, sx, sy, 158)
   light.addColorStop(0, night ? '#fdc1978a' : '#fff5beee')
   light.addColorStop(1, '#fff3b400')
-  rect(500, -110, 400, 310, light)
+  rect(sx - 160, sy - 160, 320, 320, light)
   if (night)
     for (let j = 0; j < 90; j++) dot(320 + rand() * 710, rand() * 54 - 15, rand() * 0.8, 0.55, '#fffae4b0')
   for (let j = 0; j < 27; j++) {

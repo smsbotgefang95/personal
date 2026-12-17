@@ -1,0 +1,1826 @@
+/* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */
+'use strict'
+// Preserve the source document, including fields from legacy and newer clients.
+// A pending patch includes the values seen by its editor. It stays on disk
+// until the server confirms it, even after a timeout or process restart.
+const Journal = (() => {
+  const equal = (a, b) => {
+    if (a === b) return true
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
+      return false
+    return (
+      Object.keys(a).length === Object.keys(b).length &&
+      Object.keys(a).every((k) => Object.hasOwn(b, k) && equal(a[k], b[k]))
+    )
+  }
+  function check(test) {
+    if (!test) throw new Error('Invalid Life Events snapshot')
+  }
+  const blank = () => ({
+    events: [],
+    reflections: {},
+    deletedImportIds: [],
+    hiddenTopicRows: {},
+    topicOrderByArea: {},
+  })
+  const initial = () => ({ revision: 0, data: blank(), pending: [] })
+  const validDate = (d) =>
+    typeof d === 'string' &&
+    /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(d) &&
+    !isNaN(Date.parse(d)) &&
+    new Date(d).toISOString().startsWith(d)
+  const isYearly = (e) => /^sheet-import-\d+$/.test(e.id) && /-12-31$|-01-01$/.test(e.date) && !e.exactDate
+  function validate(s) {
+    check(Number.isSafeInteger(s.revision) && s.revision >= 0)
+    const d = s.data
+    check(
+      d &&
+        Array.isArray(d.events) &&
+        Array.isArray(d.deletedImportIds) &&
+        d.reflections &&
+        d.topicOrderByArea &&
+        d.hiddenTopicRows,
+    )
+    check(s.revision === 0 || d.events.length)
+    const ids = new Set()
+    for (const x of d.events) {
+      check(x && typeof x.id === 'string' && x.id.length && typeof x.date === 'string' && !ids.has(x.id))
+      ids.add(x.id)
+    }
+    return s
+  }
+  function hidden(e, data) {
+    const column = e.sourceColumn || 'Manual entry'
+    return (
+      (e.area === 'Parent' && ['视频', '妈妈'].includes(column)) ||
+      data.hiddenTopicRows[e.area]?.includes?.(column) ||
+      (data.deletedImportIds.includes(e.id) && !(e.area === 'Parent' && column === '健康'))
+    )
+  }
+  const knownFields = [
+    'date',
+    'endDate',
+    'area',
+    'areas',
+    'sourceColumn',
+    'title',
+    'notes',
+    'people',
+    'lesson',
+    'action',
+    'bookmarked',
+    'archived',
+    'exactDate',
+  ]
+  function patch(event, fields) {
+    if (!event) return { type: 'create', id: fields.id, fields }
+    check(Object.keys(fields).every((k) => knownFields.includes(k)))
+    const delta = Object.entries(fields).filter(([key, value]) => !equal(value, event[key]))
+    return {
+      type: 'event',
+      id: event.id,
+      fields: Object.fromEntries(delta),
+      before: Object.fromEntries(delta.map(([key]) => [key, event[key] ?? null])),
+    }
+  }
+  function reflection(period, old, text) {
+    check(/^\d{4}(-\d\d)?$/.test(period))
+    return { type: 'reflection', id: period, before: old ?? null, text }
+  }
+  function project(cache) {
+    const data = {
+      ...cache.data,
+      reflections: { ...cache.data.reflections },
+      events: cache.data.events.slice(),
+    }
+    const lookup = new Map(data.events.map((x, i) => [x.id, i]))
+    const conflicts = []
+    const clash = (index, p, field, other, mine) => conflicts.push({ index, id: p.id, field, other, mine })
+    for (const [index, p] of cache.pending.entries()) {
+      if (p.type === 'reflection') {
+        const other = data.reflections[p.id] ?? null
+        if (other !== p.before && other !== p.text) clash(index, p, null, other, p.text)
+        data.reflections[p.id] = p.text
+        continue
+      }
+      const pos = lookup.get(p.id)
+      if (p.type === 'create') {
+        if (pos === undefined) {
+          lookup.set(p.id, data.events.length)
+          data.events.push(p.fields)
+        } else if (!equal(p.fields, data.events[pos])) clash(index, p, 'id', data.events[pos], p.fields)
+      } else {
+        check(p.type === 'event' && pos !== undefined)
+        const row = data.events[pos]
+        for (const [field, value] of Object.entries(p.fields)) {
+          check(knownFields.includes(field))
+          const other = row[field] ?? null
+          if (!equal(other, p.before[field]) && !equal(other, value)) clash(index, p, field, other, value)
+        }
+        data.events[pos] = { ...row, ...p.fields }
+      }
+    }
+    return { data, conflicts }
+  }
+  function resolve(cache, index, useLocal) {
+    const conflict = project(cache).conflicts[index]
+    check(conflict)
+    const queue = cache.pending.map((p) => ({ ...p }))
+    const p = queue[conflict.index],
+      key = conflict.field
+    if (key === null) {
+      if (useLocal) p.before = conflict.other
+      else queue.splice(conflict.index, 1)
+    } else if (key === 'id') {
+      check(!useLocal)
+      queue.splice(conflict.index, 1)
+    } else if (useLocal) {
+      p.before = { ...p.before, [key]: conflict.other }
+    } else {
+      p.fields = { ...p.fields }
+      delete p.fields[key]
+      if (!Object.keys(p.fields).length) queue.splice(conflict.index, 1)
+    }
+    return { ...cache, pending: queue }
+  }
+  function rebase(cache, remote, ack = 0) {
+    validate(remote)
+    check(remote.revision >= cache.revision)
+    if (remote.revision === cache.revision) check(equal(remote.data, cache.data))
+    const newIDs = new Set(remote.data.events.map((e) => e.id))
+    check(cache.data.events.every((e) => newIDs.has(e.id)))
+    const next = { revision: remote.revision, data: remote.data, pending: cache.pending.slice(ack) }
+    if (!next.pending.length) return next
+    if (!ack) {
+      const prior = project(cache)
+      if (!prior.conflicts.length && equal(prior.data, remote.data)) return { ...next, pending: [] }
+    }
+    const view = project(next)
+    // An acknowledged write may have reached the server even when the device
+    // lost its connection before seeing the response.
+    if (!view.conflicts.length && equal(view.data, next.data)) next.pending = []
+    return next
+  }
+  async function stats(cache) {
+    const view = project(cache).data
+    const ids = view.events.map((e) => e.id).sort()
+    const receipt = {
+      revision: cache.revision,
+      events: ids.length,
+      pending: cache.pending.length,
+      visible: view.events.filter((e) => !hidden(e, view) && !e.archived).length,
+    }
+    if (globalThis.crypto?.subtle) {
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ids)))
+      receipt.idsSha256 = Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')
+    }
+    return receipt
+  }
+  class Replica {
+    constructor(bridge, onChange = () => {}) {
+      this.call = bridge
+      this.changed = onChange
+      this.tail = Promise.resolve()
+      this.cache = initial()
+      this.ready = false
+      this.paired = false
+      this.mode = 'Opening journal'
+      this.busy = null
+    }
+    get view() {
+      return project(this.cache)
+    }
+    async load() {
+      const { cache, paired } = await this.call({ op: 'read' })
+      if (!this.ready && cache) {
+        validate(cache)
+        check(Array.isArray(cache.pending))
+        project(cache)
+        this.cache = cache
+      }
+      this.paired = paired === true
+      this.ready = true
+      this.mode = this.paired ? 'Checking for changes' : 'Connect this device'
+    }
+    // Serialize local commits. No disk save waits for a network round trip.
+    commit(update) {
+      const work = this.tail.then(async () => {
+        const next = update(this.cache)
+        if (!next || equal(next, this.cache)) return
+        const receipt = await stats(next)
+        const saved = await this.call({ op: 'write', cache: { ...next, stats: receipt } })
+        check(saved?.ok)
+        this.cache = next
+        this.changed()
+      })
+      this.tail = work.catch(() => {})
+      return work
+    }
+    enqueue(p) {
+      check(this.ready && this.cache.revision > 0)
+      return this.commit((c) => ({ ...c, pending: [...c.pending, p] }))
+    }
+    choose(index, local) {
+      return this.commit((c) => resolve(c, index, local))
+    }
+    sync() {
+      if (!this.busy) {
+        this.busy = this.exchange()
+          .catch(() => {
+            this.mode = 'Sync interrupted'
+          })
+          .finally(() => {
+            this.busy = null
+            this.changed()
+            if (this.again) {
+              this.again = false
+              this.sync()
+            }
+          })
+      } else this.again = true
+      return this.busy
+    }
+    failed(r) {
+      if (r.status === 401 || r.status === 403) {
+        this.paired = false
+        this.mode = 'Reconnect this device'
+      } else if (r.status === 413) this.mode = 'Journal exceeds sync limit'
+      else if (r.status === 422) this.mode = 'Sync paused to protect existing records'
+      else this.mode = r.status === 0 ? 'Offline' : 'Sync unavailable'
+    }
+    async exchange() {
+      if (!this.ready || !this.paired) await this.load()
+      if (!this.paired) return
+      this.mode = 'Syncing…'
+      const remote = await this.call({ op: 'pull' })
+      if (remote.status !== 200) return this.failed(remote)
+      if (remote.data === null) {
+        this.mode = 'Waiting for the first transfer'
+        return
+      }
+      await this.commit((c) => rebase(c, remote))
+      for (let i = 0; i < 5; i++) {
+        await this.tail
+        const cache = this.cache
+        const { data, conflicts } = project(cache)
+        if (conflicts.length) {
+          this.mode = 'Review overlapping edits'
+          return
+        }
+        if (!cache.pending.length) {
+          this.mode = 'Up to date'
+          this.lastSync = Date.now()
+          return
+        }
+        const answer = await this.call({ op: 'push', revision: cache.revision, data })
+        if (answer.status === 409) {
+          await this.commit((c) => rebase(c, answer))
+          continue
+        }
+        if (answer.status !== 200) return this.failed(answer)
+        check(answer.revision === cache.revision + 1 && equal(data, answer.data))
+        await this.commit((c) => rebase(c, answer, cache.pending.length))
+      }
+      this.mode = 'Retrying changes'
+    }
+  }
+  return {
+    Replica,
+    patch,
+    reflection,
+    project,
+    rebase,
+    resolve,
+    validate,
+    initial,
+    equal,
+    validDate,
+    isYearly,
+    hidden,
+  }
+})()
+if (typeof module !== 'undefined') module.exports = Journal
+
+;
+'use strict'
+function paint(canvas, season = 'fall', small = false) {
+  const app = document.getElementById('le-journal')
+  const ctx = canvas.getContext('2d')
+  const night =
+    getComputedStyle(app).getPropertyValue('color-scheme').trim() === 'dark' ||
+    (getComputedStyle(app).getPropertyValue('color-scheme').includes('light') &&
+      getComputedStyle(app).getPropertyValue('color-scheme').includes('dark') &&
+      matchMedia('(prefers-color-scheme: dark)').matches)
+  const spring = season === 'spring',
+    winter = season === 'winter',
+    summer = season === 'summer',
+    warm = !spring && !winter && !summer
+  const ratio = Math.min(6.65, Math.max(1.85, canvas.clientWidth / Math.max(canvas.clientHeight, 1)))
+  const W = small ? 480 : Math.round(ratio * 160),
+    H = small ? 248 : 160
+  canvas.width = W * 2
+  canvas.height = H * 2
+  const mobile = ratio < 4.15
+  const scale = small ? 1.46 : mobile ? Math.min(1.05, ratio * 0.28) : Math.min(1, ratio / 6.15)
+  ctx.setTransform(
+    2 * scale,
+    0,
+    0,
+    2 * scale,
+    2 * (W - (small ? 866 : mobile ? 953 : 1024) * scale),
+    2 * (H - 160 * scale),
+  )
+  let seed = warm ? 74 : spring ? 868 : winter ? 341 : 460
+  const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
+  function fill(col) {
+    ctx.fillStyle = col
+    ctx.fill()
+  }
+  function dot(x, y, a, b, col, angle = 0) {
+    ctx.beginPath()
+    ctx.ellipse(x, y, a, b, angle, 0, 6.284)
+    fill(col)
+  }
+  function rect(x, y, w, h, c) {
+    ctx.fillStyle = c
+    ctx.fillRect(x, y, w, h)
+  }
+  function path(pts, c) {
+    ctx.beginPath()
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+    ctx.closePath()
+    fill(c)
+  }
+  function grad(y, y2, colors) {
+    const g = ctx.createLinearGradient(0, y, 0, y2)
+    colors.forEach((c, i) => g.addColorStop(i / (colors.length - 1), c))
+    return g
+  }
+  const sky = night
+    ? ['#182b44', '#495e74', '#c17c70', '#ffb06d']
+    : winter
+      ? ['#a6cbc9', '#c3d9d7', '#f7e4d0', '#fae7c8']
+      : warm
+        ? ['#f3cdb0', '#ffdfb3', '#ffe5bb', '#ffdfac']
+        : ['#a4ccce', '#c6dbcd', '#ffe3b6', '#ffdaab']
+  rect(-500, -180, 1800, 430, grad(-12, 91, sky))
+  const sx = small || !mobile ? 705 : 779,
+    sy = small || !mobile ? 49 : 22
+  const light = ctx.createRadialGradient(sx, sy, 7, sx, sy, 158)
+  light.addColorStop(0, night ? '#fdc1978a' : '#fff5beee')
+  light.addColorStop(1, '#fff3b400')
+  rect(sx - 160, sy - 160, 320, 320, light)
+  if (night)
+    for (let j = 0; j < 90; j++) dot(320 + rand() * 710, rand() * 54 - 15, rand() * 0.8, 0.55, '#fffae4b0')
+  for (let j = 0; j < 27; j++) {
+    let x = 220 + rand() * 860,
+      y = rand() * 68 - 13
+    for (let i = 0; i < 16; i++)
+      dot(
+        x + rand() * 72,
+        y + rand() * 5,
+        rand() * 44,
+        rand() * 1.35 + 0.15,
+        night ? '#eedfc512' : '#fff8d934',
+      )
+  }
+  dot(sx, sy, 20, 20, night ? '#ffe4b3' : '#fffddf')
+  const layers = night
+    ? ['#98696a', '#805a60', '#524855', '#344553', '#20333c', '#182c36']
+    : winter
+      ? ['#d3bba8', '#c5aea1', '#97a6a3', '#728f8d', '#3d6568', '#294e52']
+      : warm
+        ? ['#edb086', '#dd956d', '#bd755a', '#808063', '#486b5e', '#28524e']
+        : ['#daa78b', '#c09e7c', '#939974', '#68836b', '#427164', '#2d574b']
+  function ridge(points, color, rough = 1.4, flat = 132) {
+    const list = []
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x0, y0] = points[i],
+        [x1, y1] = points[i + 1]
+      for (let x = x0; x < x1; x += 1.35) {
+        const f = (x - x0) / (x1 - x0)
+        list.push([
+          x,
+          y0 +
+            (y1 - y0) * f +
+            rough *
+              (rand() -
+                0.5 +
+                Math.sin(x * 0.17) / 3 +
+                Math.sin(x * 0.052) * 0.66 +
+                Math.cos(x * 0.412) * 0.15),
+        ])
+      }
+    }
+    path([...list, [1120, flat], [-100, flat]], color)
+    return list
+  }
+  ridge(
+    [
+      [-100, 18],
+      [359, 48],
+      [478, 31],
+      [505, 41],
+      [537, 37],
+      [616, 59],
+      [637, 52],
+      [660, 57],
+      [696, 69],
+      [763, 45],
+      [783, 50],
+      [840, 23],
+      [895, 47],
+      [1010, 20],
+      [1120, 28],
+    ],
+    layers[0],
+    1.9,
+  )
+  ridge(
+    [
+      [-100, 20],
+      [390, 21],
+      [472, 43],
+      [502, 40],
+      [577, 59],
+      [605, 56],
+      [667, 75],
+      [750, 62],
+      [805, 53],
+      [846, 62],
+      [871, 49],
+      [911, 43],
+      [958, 22],
+      [1120, 10],
+    ],
+    layers[1],
+    2,
+  )
+  ridge(
+    [
+      [-100, 19],
+      [360, 41],
+      [451, 59],
+      [534, 53],
+      [579, 63],
+      [598, 71],
+      [692, 85],
+      [752, 65],
+      [804, 74],
+      [853, 55],
+      [892, 52],
+      [969, 27],
+      [1120, 0],
+    ],
+    layers[2],
+    1.6,
+  )
+  function pine(x, y, h, c) {
+    const w = h * (0.126 + 0.085 * rand())
+    rect(x - h * 0.015, y - h * 0.94, h * 0.03, h * 0.96, c)
+    let left = [],
+      right = []
+    for (let i = 0; i < 17; i++) {
+      let m = i / 17,
+        t = y - h + h * m * 0.9,
+        br = w * (0.19 + m * 0.84)
+      for (const [line, sign] of [
+        [left, -1],
+        [right, 1],
+      ]) {
+        line.push(
+          [x + br * sign * rand() * 0.54, t],
+          [x + br * sign * (0.65 + rand() * 0.6), t + h * 0.08 * rand()],
+          [x + br * sign * 0.69, t + h * 0.03],
+        )
+      }
+    }
+    path([[x, y - h], ...left, ...right.reverse()], c)
+  }
+  const l3 = ridge(
+    [
+      [-100, 21],
+      [380, 25],
+      [475, 63],
+      [520, 62],
+      [557, 75],
+      [584, 76],
+      [629, 84],
+      [668, 89],
+      [748, 83],
+      [785, 82],
+      [828, 72],
+      [864, 71],
+      [909, 50],
+      [944, 54],
+      [1003, 26],
+      [1120, 21],
+    ],
+    layers[3],
+    2.2,
+  )
+  for (const [x, y] of l3) if (rand() < 0.85) pine(x, y + 2, rand() * 6 + 1, layers[3])
+  const l4 = ridge(
+    [
+      [-100, 17],
+      [356, 44],
+      [460, 63],
+      [535, 76],
+      [604, 94],
+      [686, 99],
+      [756, 91],
+      [818, 87],
+      [882, 67],
+      [946, 50],
+      [1052, 36],
+      [1120, 31],
+    ],
+    layers[4],
+    1.4,
+  )
+  for (const [x, y] of l4) if (rand() < 0.64) pine(x, y + 1, rand() * 10 + 1, layers[4])
+  rect(
+    -50,
+    95,
+    1200,
+    120,
+    grad(
+      94,
+      172,
+      night ? ['#c6997d', '#796364', '#394759', '#233d4c'] : ['#fee0ae', '#ecc490', '#97ada1', '#33716e'],
+    ),
+  )
+  for (let i = 0; i < 770; i++) {
+    let x = 240 + rand() * 830,
+      y = 96 + rand() * 65
+    rect(x, y, 1 + rand() * (y - 88) * 0.51, rand() * 0.85, rand() < 0.51 ? '#fffbc452' : '#164d5329')
+  }
+  for (let j = 0; j < 100; j++) {
+    let y = rand() * 62
+    rect(
+      sx + (rand() - 0.5) * (y + 26) - 5,
+      95 + y,
+      1 + rand() * 20,
+      rand() * 0.95,
+      night ? '#fbd4a39c' : '#fffbcbce',
+    )
+  }
+  function bank(points, c, bottom) {
+    path([...points, [points.at(-1)[0], bottom], [points[0][0], bottom]], c)
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x, y] = points[i],
+        [X, Y] = points[i + 1]
+      for (let j = x; j < X; j += 1 + rand() * 3)
+        pine(j, y + ((Y - y) * (j - x)) / (X - x) + 2, 2 + rand() * (bottom - y) * 0.9, c)
+    }
+  }
+  bank(
+    [
+      [120, 44],
+      [415, 59],
+      [493, 85],
+      [574, 101],
+      [627, 105],
+      [637, 107],
+    ],
+    layers[4],
+    107,
+  )
+  bank(
+    [
+      [760, 104],
+      [813, 97],
+      [875, 86],
+      [975, 69],
+      [1110, 45],
+    ],
+    layers[4],
+    104,
+  )
+  for (let i = 0; i < 150; i++) {
+    const x = rand() < 0.5 ? 370 + rand() * 250 : 779 + rand() * 259
+    rect(x, 106 + rand() * 14, rand() * 24, rand() * 0.88, night ? '#1e374368' : '#366c5d57')
+  }
+  const deep = night ? '#102630' : '#1e4946'
+  bank(
+    [
+      [135, 40],
+      [339, 68],
+      [395, 89],
+      [450, 105],
+      [520, 117],
+      [568, 121],
+      [578, 125],
+    ],
+    layers[5],
+    126,
+  )
+  bank(
+    [
+      [796, 124],
+      [846, 115],
+      [915, 95],
+      [985, 64],
+      [1120, 54],
+    ],
+    layers[5],
+    125,
+  )
+  function maple(x, y, r, color, shine) {
+    path(
+      [
+        [x - 1, y],
+        [x + r * 0.08, y - r * 2.2],
+        [x + 1.9, y],
+      ],
+      deep,
+    )
+    for (let j = 0; j < 27; j++) {
+      const a = rand() * 6.284,
+        d = Math.sqrt(rand()) * 0.74 * r,
+        xx = x + d * Math.cos(a),
+        yy = y - r * 1.51 + d * 1.1 * Math.sin(a)
+      dot(xx, yy, r * 0.41, r * 0.4, color)
+      for (let k = 0; k < 7; k++)
+        dot(
+          xx + (rand() - 0.5) * r * 0.9,
+          yy + (rand() - 0.5) * r * 0.9,
+          r * 0.15,
+          r * 0.17,
+          k < 4 && yy < y - r * 1.53 ? shine : color,
+        )
+    }
+  }
+  const leaves = night
+    ? ['#774238', '#a35340', '#b36642', '#e29355']
+    : warm
+      ? ['#a4472c', '#ce632f', '#e68b34', '#f5b44b']
+      : winter
+        ? ['#628586', '#8dacaa', '#acc3bd', '#f2ece2']
+        : spring
+          ? ['#5c813f', '#91a05a', '#d08c79', '#fbd2b6']
+          : ['#386448', '#5a863f', '#80a658', '#a1b85a']
+  for (let i = 0; i < 17; i++)
+    maple(858 + rand() * 163, 120 + rand() * 8, rand() * 16 + 5, ...leaves.slice(rand() > 0.5 ? 0 : 2))
+  // A cottage on the shore
+  rect(846, 106, 26, 12, night ? '#724032' : '#bc6037')
+  path(
+    [
+      [872, 106],
+      [880, 96],
+      [889, 106],
+      [889, 118],
+      [872, 118],
+    ],
+    night ? '#b35f34' : '#ffce83',
+  )
+  path(
+    [
+      [841, 107],
+      [850, 94],
+      [881, 94],
+      [872, 107],
+    ],
+    deep,
+  )
+  path(
+    [
+      [870, 107],
+      [881, 93],
+      [892, 107],
+      [889, 107],
+      [881, 97],
+      [873, 107],
+    ],
+    deep,
+  )
+  rect(858, 90, 3, 9, deep)
+  for (let j = 0; j < 3; j++) rect(849 + 7 * j, 110, 3, 4, '#ffe19a')
+  rect(878, 106, 5, 6, '#fff5b2')
+  rect(863, 113, 5, 5, '#3b3430')
+  for (let i = 0; i < 45; i++)
+    dot(860 + Math.sin(i / 10) * 4 + rand() * 4, 89 - i * 0.53, 1 + rand() * 3, rand() * 2, '#fff2cd1a')
+  path(
+    [
+      [714, 161],
+      [829, 128],
+      [892, 117],
+      [951, 93],
+      [1036, 86],
+      [1066, 183],
+    ],
+    deep,
+  )
+  path(
+    [
+      [106, 175],
+      [119, 78],
+      [421, 108],
+      [541, 144],
+      [654, 162],
+    ],
+    deep,
+  )
+  for (let k = 0; k < 2; k++) {
+    for (let i = 0; i < 16; i++) {
+      const x = k ? 915 + rand() * 144 : 296 + rand() * 184
+      pine(x, 151 + rand() * 30, 60 + rand() * 99, k ? deep : layers[5])
+    }
+  }
+  for (let i = 0; i < 13; i++) {
+    const x = 812 + rand() * 203
+    const t = rand() < 0.65 ? 0 : 2
+    maple(x, 184, 7 + rand() * 22, leaves[t], leaves[t + 1])
+  }
+  for (let j = 0; j < 8; j++)
+    maple(376 + rand() * 133, 182, rand() * 21 + 10, ...leaves.slice(rand() > 0.4 ? 0 : 2))
+  pine(914, 177, 99, deep)
+  pine(894, 172, 85, deep)
+  pine(953, 163, 133, deep)
+  pine(465, 171, 92, deep)
+  pine(496, 166, 66, deep)
+  pine(537, 178, 47, deep)
+  for (const [x, y, s] of mobile
+    ? [
+        [851, -9, 1.11],
+        [822, 2, 0.76],
+        [867, -22, 0.8],
+        [882, -10, 0.74],
+      ]
+    : [
+        [620, 27, 1.05],
+        [599, 34, 0.72],
+        [638, 18, 0.75],
+        [657, 29, 0.54],
+      ]) {
+    ctx.strokeStyle = night ? '#322e35' : '#594233'
+    ctx.lineWidth = 1.18 * s
+    ctx.beginPath()
+    ctx.moveTo(x - 7 * s, y - 2 * s)
+    ctx.quadraticCurveTo(x - 2 * s, y - 2 * s, x, y + s * 2)
+    ctx.quadraticCurveTo(x + s * 1.8, y - 3 * s, x + s * 6, y - 4 * s)
+    ctx.stroke()
+  }
+  const grain = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  for (let i = 0; i < grain.data.length; i += 4) {
+    const value = (rand() + rand() - 1) * 14
+    grain.data[i] += value
+    grain.data[i + 1] += value
+    grain.data[i + 2] += value
+  }
+  ctx.putImageData(grain, 0, 0)
+}
+
+;
+'use strict'
+window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode }) {
+  const raw = mode === 'new' ? null : story?.raw
+  const yearly = raw && Journal.isYearly(raw)
+  const initialAreas = [...(selected || [])]
+  const initial = {}
+  // A retry after an interrupted acknowledgement must refer to the same memory.
+  let draftId
+  function field(name, label, placeholder = '', rows = 0) {
+    let value = raw?.[name] ?? ''
+    if (name === 'date' && !raw) value = today
+    if (name === 'reflection') value = text ?? ''
+    if (name === 'lesson' && /^Imported from Google Sheet tab "/.test(value)) value = ''
+    if (name === 'action' && value === 'Review and decide the next concrete action.') value = ''
+    if (name === 'people' && Array.isArray(value)) value = value.join(', ')
+    const date = name === 'date' || name === 'endDate'
+    const type = date && (!value || Journal.validDate(value)) ? 'date' : 'text'
+    // Native text controls normalize newlines. Keep untouched source values verbatim.
+    initial[name] = String(value).replace(/\r\n?|\n/g, rows ? '\n' : '')
+    const attrs = `name="${name}" placeholder="${esc(placeholder)}"`
+    const input = rows
+      ? `<textarea ${attrs} rows="${rows}">\n${esc(initial[name])}</textarea>`
+      : `<input ${attrs} type="${type}" value="${esc(initial[name])}">`
+    return `<label class="le-field">${label}${input}</label>`
+  }
+  function lessonFields() {
+    return (
+      field('lesson', 'What did I learn?', '', mode === 'lesson' ? 6 : 3) +
+      field('action', 'What will I do next?', 'One small step…', 2)
+    )
+  }
+  function content() {
+    if (mode === 'lesson' || mode === 'reflect') {
+      cover('Reflection')
+      const prompt =
+        period?.length === 4
+          ? 'Which choice would you make again, and why?'
+          : 'What would you make time for again?'
+      return (
+        `<h3>${esc(mode === 'lesson' ? story.title : period.replace(/-00$/, ' · Yearly notes'))}</h3>` +
+        (mode === 'lesson' ? lessonFields() : field('reflection', prompt, '', 8))
+      )
+    }
+    cover(raw ? 'Edit event' : 'New event')
+    return `${field('title', 'What happened?', 'A moment worth remembering…')}
+   <div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
+   ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}
+   ${field('people', 'People', 'Separate names with commas')}
+   <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+   ${field('notes', 'Notes', 'What stood out?', 5)}
+   <details><summary>Topic and reflection</summary><div class="le-form le-cue">
+    ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${lessonFields()}
+   </div></details>`
+  }
+  const html = `<div class="le-length"><form id="le-editor" class="le-form">
+  <p class="le-error" role="alert"></p>${content()}</form></div>`
+  function save() {
+    const controls = document.getElementById('le-editor').elements
+    const fields = {}
+    for (const [key, original] of Object.entries(initial)) {
+      const value = controls.namedItem(key).value
+      if (value !== original || mode === 'new') fields[key] = value
+    }
+    if (mode === 'reflect') {
+      if (!('reflection' in fields)) return null
+      if (!fields.reflection.trim()) throw new Error('Write a reflection before saving.')
+      return Journal.reflection(period, text || null, fields.reflection)
+    }
+    if (mode !== 'lesson') {
+      const values = { ...initial, ...fields }
+      if ((!raw || 'title' in fields || 'notes' in fields) && !values.title.trim() && !values.notes.trim())
+        throw new Error('Give this event a title or add a note.')
+      if ('date' in fields || 'endDate' in fields || (yearly && controls.namedItem('exactDate').checked)) {
+        if (!Journal.validDate(values.date)) throw new Error('Enter a valid date.')
+        if (values.endDate && !Journal.validDate(values.endDate))
+          throw new Error('Enter a valid end date or leave it empty.')
+        if (values.endDate && values.endDate < values.date)
+          throw new Error('The end date must be on or after the start date.')
+        if (yearly && ('date' in fields || controls.namedItem('exactDate').checked)) fields.exactDate = true
+      }
+      if (
+        !raw ||
+        initialAreas.length !== selected.length ||
+        initialAreas.some((i) => !selected.includes(i))
+      ) {
+        if (!selected.length) throw new Error('Choose at least one life area.')
+        const names = selected.map((i) => areas[i])
+        fields.area = names.includes(raw?.area) ? raw.area : names[0]
+        fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
+      }
+      if (!raw) {
+        draftId ??=
+          'life-' +
+          Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(
+            '',
+          )
+        fields.id = draftId
+      }
+    }
+    const op = Journal.patch(raw, fields)
+    return Object.keys(op.fields).length ? op : null
+  }
+  return { html, save }
+}
+
+;
+;(() => {
+  'use strict'
+  const app = document.getElementById('le-journal'),
+    $ = (s) => app.querySelector(s)
+  const heading = $('#le-heading'),
+    main = $('#le-content'),
+    info = $('#le-status')
+  const scroller = $('#le-scroll')
+  let toast
+  function notify(text) {
+    clearTimeout(toast)
+    info.textContent = text
+    if (text)
+      toast = setTimeout(() => {
+        info.textContent = ''
+      }, 2100)
+  }
+  const icons = {
+    sync: 'M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6',
+    grid: 'M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1ZM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z',
+    journal:
+      'M5.5 3H19q1 0 1 1v16q0 1-1 1H5.5Q3 21 3 18.5v-13Q3 3 5.5 3ZM8 3v18M3 7H1.8M3 12H1.8M3 17H1.8M12 7.5h4',
+    calendar: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 2v5m10-5v5M3 10h18m-13 5 2.8 2.6L16 13',
+    plus: 'M12 5v14M5 12h14',
+    left: 'm15 6-6 6 6 6',
+    right: 'm9 6 6 6-6 6',
+    down: 'm6 9 6 6 6-6',
+    arrow: 'M4 12h16m-6-6 6 6-6 6',
+    back: 'M20 12H4m6-6-6 6 6 6',
+    close: 'm6 6 12 12M6 18 18 6',
+    search: 'M17 10.5a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 1 1 13.5 0Zm-2 4.75 5.5 5.5',
+    bookmark: 'M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21V5Z',
+    people:
+      'M15 20v-1a4.5 4.5 0 0 0-4.5-4.5H6A4 4 0 0 0 2 18.6V20M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.6 3.6 0 0 1 0 7m2 3a5 5 0 0 1 4 5v1',
+    clock: 'M3 11a9 9 0 1 1 2.4 7M3 5v6h6m3-4v5l3 2',
+    pen: 'm4 16 12-12q1.5-1.5 3 0l1 1q1.5 1.5 0 3L8 20l-5 1 1-5Zm10-10 4 4M13 21h8',
+    sun: 'M12 2v3M2 12h3m14 0h3m-10 7v3M5 5l2 2M5 19l2-2M17 7l2-2m-2 12 2 2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0Z',
+    heart: 'M12 21 3.7 12.6C-1.8 6 7 0 12 6.5 17 0 25.8 6 20.3 12.6L12 21Z',
+    health: 'M2 12h5l3-9 4 18 3-9h5',
+    book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
+    work: 'M4 7h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM8 7V5q0-2 2-2h4q2 0 2 2v2M2 12q9 4 20 0m-10 0v3',
+    money: 'M19 8V4L5 5a2 2 0 0 0 0 4h16v11H5q-2 0-2-2V7m18 6h-4v3h4',
+    home: 'M2 11 12 3l10 8M5 10v10h5v-6h4v6h5V10',
+    leaf: 'M3 21 14 10m-8 9C1 4 15 7 21 3c0 9-1 18-15 16Z',
+    star: 'M12 2Q12 12 2 13q10 0 10 9 0-9 10-9Q12 12 12 2Zm7 0v6m-3-3h6',
+    check: 'M4 12l5 5L20 6',
+    compare: 'M3 4h18v16H3ZM12 4v16',
+  }
+  const I = (key, size = 17) =>
+    `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
+  const esc = (x) =>
+    String(x ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;')
+  const btn = (act, html, cls = '', val = '', attr = '') =>
+    `<button type="button" class="${cls} cursor-interaction" data-do="${act}" data-value="${esc(val)}" ${attr}>${html}</button>`
+  const iconBtn = (act, ico, label, val = '', size = 18, cls = 'le-icon', attr = '') =>
+    btn(act, I(ico, size), cls, val, `aria-label="${esc(label)}" ${attr}`)
+  const defaultAreas = [
+    'Health',
+    'Intellectual',
+    'Career',
+    'Financial',
+    'Love',
+    'Parent',
+    'Social',
+    'Emotional',
+    'Spiritual',
+    'Quality of Life',
+  ]
+  const paintKey = [
+    ['#40ac86', '#19765e', '#80e0b8', 'health'],
+    ['#a18ad3', '#7151a1', '#d8bcff', 'book'],
+    ['#6b9de3', '#325fa0', '#9cc6ff', 'work'],
+    ['#a7af56', '#646f1b', '#d6dd8e', 'money'],
+    ['#df7189', '#b0375a', '#ffa3bf', 'heart'],
+    ['#db8361', '#944625', '#ffb597', 'home'],
+    ['#dd769d', '#a73765', '#ffb0d2', 'people'],
+    ['#9687cd', '#6f54a3', '#c6bfff', 'leaf'],
+    ['#8297c5', '#485792', '#bdd2ff', 'star'],
+    ['#e7a642', '#885406', '#ffcb76', 'sun'],
+  ]
+  const ac = (a) =>
+    `--dot:${paintKey[a % paintKey.length][0]};--tint:light-dark(${paintKey[a % paintKey.length][1]},${paintKey[a % paintKey.length][2]})`
+  const navs = { timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
+  const uniq = (arr) => [...new Set(arr)]
+  const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
+  const memories = (n) => num(n, 'memory', 'memories')
+  const ordered = () => stories
+  const years = () => uniq(months().map((m) => m.slice(0, 4)))
+  const months = () => monthIndex
+  const byPeriod = (p) => ordered().filter((x) => x.period.startsWith(p))
+  const byPerson = (p) => personMap.get(p) || []
+  const byTopic = (t) => ordered().filter((x) => x.topic === t)
+  const people = () => personIndex
+  const names = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ]
+  const mo = (p) => names[Number(p.slice(5, 7)) - 1] || 'Yearly notes'
+  const monthLabel = (p) => mo(p) + ' ' + p.slice(0, 4)
+  const longdate = (d) => mo(d) + ' ' + Number(d.slice(8)) + ', ' + d.slice(0, 4)
+  const day = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })
+  const totals = (items) =>
+    memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
+  const get = (id) => stories.find((x) => x.id === id)
+  const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
+  const tag = (a) =>
+    btn('area', I(paintKey[a % paintKey.length][3], 14) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
+  const star = (x) =>
+    iconBtn(
+      'bookmark',
+      'bookmark',
+      x.fav ? 'Remove bookmark' : 'Bookmark this memory',
+      x.id,
+      18,
+      'le-icon le-star',
+      `aria-pressed="${x.fav}"`,
+    )
+  function tags(x) {
+    return `<div class="le-meta"><div class="le-cats">${x.tags.map(tag).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+  }
+  const peerRow = (x) =>
+    x.people.length
+      ? `<div class="le-peers">${I('people', 16)}${x.people.map((p) => btn('person', esc(p), 'le-person', p, `aria-label="${esc(p)}"`)).join('')}</div>`
+      : ''
+  const entry = (x) =>
+    `<article class="le-story" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', esc(x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+  function compact(x, show = false, lesson = false) {
+    return btn(
+      'read',
+      `<span><span class="le-mini">${esc(displayDate(x))}</span><span class="le-name">${esc(x.title)}</span>${show ? `<span class="le-quote">${esc(lesson ? x.lesson || x.next : x.note)}</span>` : ''}</span>${I('right', 16)}`,
+      'le-compact',
+      x.id,
+    )
+  }
+  const pick = (id, values, value, aria, fn = (v) => v, custom = false) =>
+    `<select id="le-${id}" class="${custom ? '' : 'le-select'}" aria-label="${aria}">${values.map((v) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(fn(v))}</option>`).join('')}</select>`
+  const periodChooser = (type, values, active, fn, what) =>
+    `<div class="le-datebar"><h1><label class="le-picker"><span aria-hidden="true">${esc(fn(active))}</span>${I('down', 19)}${pick(type, values, active, 'Choose ' + what, fn, true)}</label></h1><div class="le-when">${iconBtn('earlier', 'left', 'Previous recorded ' + what, type, 17, 'le-circle', values.indexOf(active) === values.length - 1 ? 'disabled' : '')}${iconBtn('later', 'right', 'Next recorded ' + what, type, 17, 'le-circle', !values.indexOf(active) ? 'disabled' : '')}</div></div>`
+  const cover = (title, sub, custom = false) => {
+    heading.innerHTML =
+      (custom ? title : `<h1>${esc(title)}</h1>`) + (sub ? `<p class="le-deck">${esc(sub)}</p>` : '')
+  }
+  const yearSelect = () => pick('year', years(), state.year, 'Year')
+  const allByYear = () => byPeriod(state.year)
+  const link = (a, t, v = '') => btn(a, esc(t) + I('arrow', 15), 'le-link', v)
+  function reflect(period) {
+    const note = reflections[period]
+    const month = period.length === 7
+    const prompt = month
+      ? 'What would you make time for again?'
+      : 'Which choice would you make again, and why?'
+    return `<div class="le-reflect"><div class="le-rhead le-row">${I('pen', 16)}${month ? mo(period) : period} reflection</div><p>${esc(note || prompt)}</p>${link('reflect', note ? 'Edit reflection' : 'Write a reflection', period)}</div>`
+  }
+  function personRow(person, index) {
+    const entries = byPerson(person)
+    return btn(
+      'person',
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0].title)}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      'le-entry',
+      person,
+    )
+  }
+  function directory() {
+    cover('People', num(people().length, 'person', 'people') + ' in your journal')
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}</div><div class="le-entries">${people().map(personRow).join('')}</div>`
+  }
+  function areaRow(a, tiny = false) {
+    const items = allByYear().filter((x) => x.tags.includes(a))
+    return btn(
+      'area',
+      `<span class="le-bubble" style="${ac(a)}">${I(paintKey[a % paintKey.length][3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
+      'le-entry',
+      a,
+      `aria-label="${esc(areas[a])}, ${memories(items.length)}"`,
+    )
+  }
+  function areaView() {
+    cover('Life areas', totals(allByYear()) + ' in ' + state.year)
+    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2><p class="le-mini">Each memory counts in every area you tagged.</p></div>${yearSelect()}</div><div class="le-entries">${areas.map((_, i) => areaRow(i)).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
+  }
+  function filtered() {
+    const { view, ref } = state
+    const mode = view === 'person',
+      topic = view === 'topic'
+    const list = mode
+      ? byPerson(ref)
+      : topic
+        ? byTopic(ref)
+        : allByYear().filter((x) => x.tags.includes(+ref))
+    const head = mode || topic ? ref : areas[+ref]
+    const sub =
+      mode && list.length
+        ? 'Last recorded together · ' + displayDate(list[0])
+        : memories(list.length) +
+          (topic
+            ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
+            : ' in ' + state.year)
+    cover(head, sub)
+    return `<div class="le-length"><div class="le-split"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}</h2>${mode ? label(memories(list.length), true) : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+  }
+  function review() {
+    const list = allByYear(),
+      favs = list.filter((x) => x.fav),
+      insights = list.filter((x) => x.lesson || x.next)
+    const featured = favs.length ? favs : list.slice(0, 3)
+    const topAreas = areas
+      .map((a, i) => [i, list.filter((x) => x.tags.includes(i)).length])
+      .filter((a) => a[1])
+      .sort((a, b) => b[1] - a[1])
+    const monthly = Object.keys(reflections)
+      .sort()
+      .reverse()
+      .filter((d) => d.length === 7 && d.startsWith(state.year) && reflections[d])
+    cover(
+      periodChooser('year', years(), state.year, (x) => x + ' in review', 'year'),
+      totals(list),
+      true,
+    )
+    return `<div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
+ <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
+ ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
+ <aside class="le-rail"><div><div class="le-rhead le-split">Life areas ${link('areas', 'See all')}</div>${topAreas
+   .slice(0, 4)
+   .map(([i]) => areaRow(i, true))
+   .join('')}</div>${reflect(state.year)}</aside></div>`
+  }
+  function compare() {
+    const axis = state.axis ?? 'all'
+    const set =
+      axis === 'all'
+        ? ordered()
+        : axis.startsWith('t:')
+          ? byTopic(axis.slice(2))
+          : ordered().filter((x) => x.tags.includes(Number(axis.slice(2))))
+    const options = [
+      'all',
+      ...uniq(
+        ordered()
+          .map((x) => x.topic)
+          .filter(Boolean),
+      ).map((t) => 't:' + t),
+      ...areas.map((a, i) => 'a:' + i),
+    ]
+    const labelKey = (k) =>
+      k === 'all'
+        ? 'All memories'
+        : k.startsWith('t:')
+          ? 'Topic · ' + k.slice(2)
+          : 'Area · ' + areas[+k.slice(2)]
+    const ys = uniq(set.map((x) => x.date.slice(0, 4)))
+    const first = state.first ?? (ys.includes(state.year) ? state.year : ys[0] || state.year)
+    const second = state.second ?? ys.find((y) => y !== first) ?? years().find((y) => y !== first) ?? first
+    const pair = [first, second]
+      .map((y, i) => {
+        const entries = set.filter((x) => x.period.startsWith(y))
+        const story = (x) =>
+          compact(x, true) +
+          (x.lesson || x.next
+            ? `<div class="le-reflect">${x.lesson ? label('What I learned') + '<p>' + esc(x.lesson) + '</p>' : ''}${x.next ? label('Next step') + '<p>' + esc(x.next) + '</p>' : ''}</div>`
+            : '')
+        return `<section class="le-block"><div class="le-split">${pick(i ? 'second' : 'first', years(), y, i ? 'Second year' : 'First year')}${label(memories(entries.length), true)}</div>${entries.length ? entries.map(story).join('') : `<p class="le-mini le-cue">No matching memories in ${esc(y)}.</p>`}</section>`
+      })
+      .join('')
+    cover('Compare years', 'Follow a topic or life area over time')
+    return `<div class="le-compare"><div class="le-split le-headrow"><h2>Then and now</h2>${pick('axis', options, axis, 'Topic or area', labelKey)}</div><div class="le-pair">${pair}</div></div>`
+  }
+  function detail() {
+    const x = get(state.ref)
+    cover(
+      displayDate(x),
+      meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
+    )
+    const more = byTopic(x.topic).filter((s) => s.id !== x.id)
+    return `<div class="le-length le-detail"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div><h2>${esc(x.title)}</h2>${x.note ? `<p class="le-note">${esc(x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}
+ <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
+ ${
+   x.topic && more.length
+     ? `<div class="le-cue"><div class="le-split"><h3>More on ${esc(x.topic)}</h3>${link('topic', 'See all', x.topic)}</div>${more
+         .slice(0, 2)
+         .map((v) => compact(v))
+         .join('')}</div>`
+     : ''
+ }
+ <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
+  }
+  const choice = (i) =>
+    btn(
+      'choose',
+      `<span></span>${esc(areas[i])}${selected.includes(i) ? I('check', 13) : ''}`,
+      'le-choice',
+      i,
+      `aria-pressed="${selected.includes(i)}" style="${ac(i)}"`,
+    )
+  function find() {
+    const only = state.ref === 'person'
+    cover(only ? 'Find a person' : 'Search memories', '')
+    return `<div class="le-length"><div class="le-form"><label class="le-field">${only ? 'Name' : 'Memory, topic, person or year'}<input type="search" id="le-query" placeholder="${only ? 'Name' : 'Search in English or Chinese'}" value="${esc(search)}"></label>${only ? '' : `<label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}<div id="le-found" aria-live="polite"></div></div></div>`
+  }
+  function results() {
+    const q = search.trim().toLowerCase()
+    const person = state.ref === 'person'
+    const list = person
+      ? people().filter((p) => p.toLowerCase().includes(q))
+      : ordered().filter(
+          (x) =>
+            (!flagged || x.fav) &&
+            [
+              x.title,
+              x.note,
+              x.detail,
+              x.date,
+              x.topic,
+              ...x.people,
+              x.lesson,
+              x.next,
+              ...x.tags.map((a) => areas[a]),
+            ]
+              .join(' ')
+              .toLowerCase()
+              .includes(q),
+        )
+    $('#le-found').innerHTML =
+      label(person ? num(list.length, 'person', 'people') : memories(list.length), true) +
+      (person
+        ? `<div class="le-entries">${list.map(personRow).join('')}</div>`
+        : list
+            .slice(0, state.limit || 5)
+            .map((x) => compact(x))
+            .join('') +
+          (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
+  }
+  const renderers = {
+    sync: syncView,
+    edit: create,
+    timeline,
+    areas: areaView,
+    people: directory,
+    year: review,
+    compare,
+    person: filtered,
+    topic: filtered,
+    area: filtered,
+    read: detail,
+    lesson: refForm,
+    reflect: refForm,
+    new: create,
+    search: find,
+  }
+  let lastPaint = '',
+    theme = matchMedia('(prefers-color-scheme: dark)')
+  function landscape() {
+    const banner = $('#le-cover canvas')
+    const m = Number(state.period.slice(5, 7)),
+      season =
+        state.tab === 'timeline'
+          ? m === 12 || m <= 2
+            ? 'winter'
+            : m <= 5
+              ? 'spring'
+              : m <= 8
+                ? 'summer'
+                : 'fall'
+          : 'fall'
+    const key = [
+      banner.clientWidth,
+      banner.clientHeight,
+      season,
+      theme.matches,
+      getComputedStyle(app).colorScheme,
+    ].join('-')
+    if (key !== lastPaint && banner.clientWidth) {
+      paint(banner, season)
+      lastPaint = key
+    }
+    const thumb = $('canvas[data-art]')
+    if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
+  }
+  function phoneChrome(v) {
+    const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
+    const child = !Object.hasOwn(navs, v)
+    app.dataset.view = v
+    app.toggleAttribute('data-child', child)
+    app.toggleAttribute('data-edit', editor)
+    const iconsFor = { timeline: 'journal', people: 'people', areas: 'grid', year: 'calendar' }
+    const labels = { timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Review' }
+    const buttons = Object.keys(labels).map((k) =>
+      btn(k, I(iconsFor[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
+    )
+    buttons.splice(2, 0, iconBtn('new', 'plus', 'New event', '', 28, 'le-add'))
+    $('nav').innerHTML = buttons.join('')
+    const title = {
+      edit: 'Edit event',
+      sync: 'Journal sync',
+      new: 'New event',
+      lesson: 'Reflection',
+      reflect: 'Reflection',
+      person: 'People',
+      read: 'Memory',
+      topic: 'Topic',
+      area: 'Life areas',
+      compare: 'Year in review',
+      search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
+    }
+    $('.le-navtitle').textContent = title[v] || ''
+    $('.le-leading').innerHTML = child
+      ? btn('back', editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
+      : ''
+    $('.le-tools').innerHTML = editor
+      ? btn('save', v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
+      : v === 'search' || v === 'sync'
+        ? ''
+        : child
+          ? iconBtn('search', 'search', 'Search journal', '', 21)
+          : iconBtn('sync', 'sync', 'Journal sync', '', 20) +
+            iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
+            iconBtn(
+              'search',
+              'search',
+              v === 'people' ? 'Find a person' : 'Search journal',
+              v === 'people' ? 'person' : '',
+              22,
+            )
+  }
+  function change(view, ref = '', tab = state.tab) {
+    if (history.length > 16) history.shift()
+    history.push({ ...state, offset: scroller.scrollTop })
+    state = { view, ref, tab, period: state.period, year: state.year, flash: state.flash }
+  }
+  function undo() {
+    state = history.pop() || {
+      view: state.tab,
+      tab: state.tab,
+      period: state.period,
+      year: state.year,
+      flash: state.flash,
+      ref: '',
+    }
+  }
+  function home(tab) {
+    if (state.view === 'timeline' && tab !== 'timeline') state.year = state.period.slice(0, 4)
+    if (tab === 'timeline' && state.period.slice(0, 4) !== state.year)
+      state.period = months().find((m) => m.startsWith(state.year)) || months()[0]
+    history = []
+    state = { view: tab, ref: '', tab, period: state.period, year: state.year, flash: state.flash }
+  }
+  function jump(type, p) {
+    state[type] = p
+    if (type === 'period') state.year = p.slice(0, 4)
+  }
+
+  const narrow = matchMedia('(max-width:759px)')
+  const today = () => {
+    const now = new Date()
+    return new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  }
+  let state = { view: 'timeline', tab: 'timeline', period: '', year: '', ref: '', flash: 0 }
+  let history = [],
+    selected = [],
+    search = '',
+    flagged = false,
+    stories = [],
+    areas = defaultAreas.slice(),
+    meta = new Set()
+  let monthIndex = [],
+    personIndex = [],
+    personMap = new Map(),
+    reflections = {},
+    archive = [],
+    editor = null,
+    saving = false
+  let renderedCache,
+    firstLoad = true,
+    conflictSnapshot = []
+  const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
+  const browser = window.LifeJournalWeb
+  const replica = browser ? browser.create(updated) : new Journal.Replica(native, updated)
+  function displayDate(x) {
+    if (!x) return ''
+    if (meta.has(x.id)) return x.period.slice(0, 4) + ' · Yearly note'
+    const end = x.raw.endDate
+    return longdate(x.date) + (end !== x.date && Journal.validDate(end) ? ' – ' + longdate(end) : '')
+  }
+  function story(raw) {
+    const { id, date, area } = raw
+    const topic = raw.sourceColumn || ''
+    const note = raw.notes || ''
+    const yearly = Journal.isYearly(raw) || !Journal.validDate(date)
+    if (yearly) meta.add(id)
+    const year = /^\d{4}/.test(date) ? date.slice(0, 4) : '0000'
+    const period = yearly ? year + '-00' : date.slice(0, 7)
+    const tags = uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean)).map((name) => {
+      if (!areas.includes(name)) areas.push(name)
+      return areas.indexOf(name)
+    })
+    const people = uniq(
+      (raw.people || '')
+        .split(/[,，]/)
+        .map((p) => p.trim())
+        .filter(Boolean),
+    )
+    const generated = [year, date].some((prefix) => raw.title === prefix + ' ' + area + ' - ' + topic)
+    const line = note
+      .trim()
+      .split('\n')[0]
+      .replace(/^[\s•*-]+/, '')
+    const short = Array.from(line).slice(0, 56).join('')
+    const title = (!generated && raw.title) || short + (line !== short ? '…' : '') || topic || area
+    return {
+      raw,
+      id,
+      date,
+      period,
+      tags,
+      topic,
+      title,
+      note,
+      people,
+      fav: !!raw.bookmarked,
+      lesson: /^Imported from Google Sheet tab /.test(raw.lesson) ? '' : raw.lesson || '',
+      next: raw.action === 'Review and decide the next concrete action.' ? '' : raw.action || '',
+    }
+  }
+  function rebuild() {
+    const { data } = replica.view
+    reflections = data.reflections
+    meta.clear()
+    stories = data.events
+      .filter((e) => !e.archived && !Journal.hidden(e, data))
+      .map(story)
+      .sort((a, b) => b.period.localeCompare(a.period) || b.date.localeCompare(a.date))
+    personMap.clear()
+    for (const x of stories)
+      for (const name of x.people) {
+        if (!personMap.has(name)) personMap.set(name, [])
+        personMap.get(name).push(x)
+      }
+    personIndex = [...personMap.keys()].sort(
+      (a, b) => byPerson(b).length - byPerson(a).length || a.localeCompare(b),
+    )
+    monthIndex = uniq([
+      ...stories.map((x) => x.period),
+      ...Object.keys(reflections).filter((k) => /^\d{4}-(0\d|1[012])$/.test(k)),
+    ])
+      .sort()
+      .reverse()
+    if (!monthIndex.length) monthIndex = [today().slice(0, 7)]
+    if (!months().includes(state.period))
+      state.period = months().find((p) => p <= today() && !p.endsWith('-00')) || months()[0]
+    if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
+    renderedCache = replica.cache
+  }
+  function flashcard(list) {
+    const previous = stories.filter((x) => x.period.slice(0, 4) < state.year)
+    if (!previous.length) return ''
+    const peers = new Set(list.flatMap((x) => x.people)),
+      topics = new Set(list.map((x) => x.topic).filter(Boolean))
+    const score = (x) =>
+      (x.period.slice(5) === state.period.slice(5) ? 3 : 0) +
+      (x.people.some((p) => peers.has(p)) ? 2 : 0) +
+      (topics.has(x.topic) ? 1 : 0)
+    archive = previous.sort((a, b) => score(b) - score(a))
+    const x = archive[state.flash % archive.length]
+    const dinner = /聚餐|晚饭|晚餐|dinner|supper/i.test(x.title + ' ' + x.note)
+    const illustration = dinner
+      ? $('#le-supper').innerHTML
+      : `<canvas data-art="${['fall', 'spring', 'summer', 'winter'][state.flash % 4]}" aria-hidden="true"></canvas>`
+    const art = btn('read', illustration, 'le-art', x.id, `aria-label="Read ${esc(x.title)}"`)
+    const title = `<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>`
+    const next = archive.length > 1
+    if (narrow.matches)
+      return `<section class="le-flash" aria-label="Looking back">${art}<div class="le-caption"><div class="le-kicker">${I('clock', 15)}Looking back · ${x.period.slice(0, 4)}</div>${title}</div>${next ? iconBtn('nextflash', 'right', 'Next memory', '', 18, 'le-next') : ''}</section>`
+    const controls = next
+      ? iconBtn('prevflash', 'left', 'Previous memory', '', 15) +
+        iconBtn('nextflash', 'right', 'Next memory', '', 15)
+      : ''
+    const more = x.people.length
+      ? link('person', 'See memories with ' + x.people[0], x.people[0])
+      : link('read', 'Revisit memory', x.id)
+    return `<section class="le-flash"><div class="le-split"><div class="le-row le-rhead">${I('clock', 17)}Looking back</div><div class="le-when">${controls}</div></div>${art}<div class="le-caption"><div class="le-kicker">${esc(displayDate(x))}</div>${title}${more}</div></section>`
+  }
+  function timeline() {
+    const p = state.period,
+      list = byPeriod(p)
+    cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
+    const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
+    if (!show.length) show.push(`<div class="le-empty">${link('new', 'Add a memory')}</div>`)
+    const stream = (arr) => `<section aria-label="Memories" class="le-stream">${arr.join('')}</section>`
+    const flash = flashcard(list)
+    if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1)) + reflect(p)
+    return `<div class="le-grid">${stream(show)}<aside class="le-rail">${flash}${reflect(p)}</aside></div>`
+  }
+  function create() {
+    const mode = state.view
+    const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
+    selected = item ? [...item.tags] : state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
+    const period = mode === 'reflect' ? state.ref : state.period
+    editor = window.JournalEditor({
+      esc,
+      btn,
+      choice,
+      cover,
+      areas,
+      selected,
+      story: item,
+      period,
+      text: reflections[period],
+      today: today(),
+      mode,
+    })
+    return editor.html
+  }
+  function refForm() {
+    return create()
+  }
+  function syncView() {
+    const { data, conflicts } = replica.view,
+      cache = replica.cache
+    conflictSnapshot = conflicts
+    cover('Journal sync', replica.mode)
+    const summary = cache.revision
+      ? `<section class="le-block"><h2>${memories(stories.length)}</h2><p>${data.events.filter((x) => Journal.hidden(x, data) && !x.archived).length} hidden · ${data.events.filter((x) => x.archived).length} archived · Revision ${cache.revision}</p><p>${num(cache.pending.length, 'change')} waiting to sync</p></section>`
+      : ''
+    const when = replica.lastSync ? 'Last synced ' + new Date(replica.lastSync).toLocaleString() : ''
+    const archived = data.events.filter((e) => e.archived && !e.duplicateOf && !Journal.hidden(e, data))
+    const restore = archived.length
+      ? `<details class="le-cue"><summary>Archived memories (${archived.length})</summary>${archived.map((e) => `<div class="le-split le-cue"><span>${esc(e.date.slice(0, 4))} · ${esc(e.title || e.notes?.slice(0, 60) || e.area)}</span>${btn('restore', 'Restore', 'le-ghost', e.id)}</div>`).join('')}</details>`
+      : ''
+    const value = (x) =>
+      esc(x == null || x === '' ? 'Empty' : typeof x === 'object' ? JSON.stringify(x) : String(x))
+    const review = conflicts
+      .map(
+        (c, i) =>
+          `<section class="le-saved"><h3>${esc(get(c.id)?.title || c.id)} · ${esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+      )
+      .join('')
+    return `<div class="le-length le-sync">${summary}<p>${esc(when)}</p>
+ <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
+ ${review}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
+ ${browser ? '<button type="button" class="le-ghost" id="web-signout">Disconnect browser</button>' : ''}</div>`
+  }
+  function banner() {
+    const el = $('#le-banner')
+    if (!replica.cache.revision || state.view === 'sync') {
+      el.innerHTML = ''
+      return
+    }
+    const pending = replica.cache.pending.length
+    const trouble = !['Up to date', 'Syncing…', 'Checking for changes'].includes(replica.mode)
+    const message = replica.view.conflicts.length
+      ? 'Review overlapping edits'
+      : trouble
+        ? replica.mode
+        : pending
+          ? 'Saved on this device'
+          : ''
+    el.innerHTML = message ? btn('sync', esc(message) + I('right', 14), 'le-link') : ''
+  }
+  function updated() {
+    if (!replica.ready) {
+      main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
+      return
+    }
+    if (saving || editor) return
+    if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
+      const before = scroller.scrollTop
+      const focused = $('#le-query') === document.activeElement
+      const caret = focused ? $('#le-query').selectionStart : null
+      rebuild()
+      if (firstLoad && replica.cache.revision) {
+        firstLoad = false
+        home('timeline')
+      }
+      render(before)
+      if (focused && $('#le-query')) {
+        $('#le-query').focus({ preventScroll: true })
+        $('#le-query').setSelectionRange(caret, caret)
+      }
+    } else banner()
+  }
+  function render(offset = 0) {
+    if (renderedCache !== replica.cache) rebuild()
+    if (!months().includes(state.period))
+      state.period = months().find((p) => p.startsWith(state.year)) || months()[0]
+    if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
+    const hasData = !!replica.cache.revision
+    const v = hasData ? state.view : 'sync'
+    if (v === 'read' && !get(state.ref)) {
+      home('timeline')
+      return render()
+    }
+    editor = null
+    phoneChrome(v)
+    app.toggleAttribute('data-start', !hasData)
+    const nav = $('nav')
+    if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
+    else {
+      $('.le-top').insertBefore(nav, $('.le-tools'))
+      nav.innerHTML = Object.entries(navs)
+        .map(([id, name]) => btn(id, name, '', '', state.tab === id ? 'aria-current="page"' : ''))
+        .join('')
+      if (!app.hasAttribute('data-child'))
+        $('.le-tools').insertAdjacentHTML('beforeend', btn('new', I('plus', 18) + 'New event', 'le-go'))
+    }
+    main.innerHTML = renderers[v]()
+    banner()
+    if (v === 'search') results()
+    scroller.scrollTop = offset
+    requestAnimationFrame(landscape)
+  }
+
+  async function save() {
+    if (!editor || saving) return
+    let op
+    try {
+      op = editor.save()
+    } catch (error) {
+      const warning = $('.le-error')
+      warning.textContent = error.message
+      warning.scrollIntoView({ block: 'center' })
+      return
+    }
+    if (!op) {
+      undo()
+      render(state.offset)
+      return
+    }
+    if (op.type !== 'reflection' && Journal.hidden({ ...get(op.id)?.raw, ...op.fields }, replica.view.data)) {
+      notify('This topic is hidden. Choose another topic to keep the memory visible.')
+      return
+    }
+    saving = true
+    try {
+      await replica.enqueue(op)
+    } catch {
+      if (browser) browser.showFailure()
+      else notify('Couldn’t save on this device. Your draft is still open.')
+      return
+    } finally {
+      saving = false
+    }
+    rebuild()
+    if (op.type === 'create' && get(op.id)) {
+      home('timeline')
+      jump('period', get(op.id).period)
+      change('read', op.id)
+    } else undo()
+    render(state.offset)
+    notify(browser ? 'Journal updated' : 'Saved on this device')
+    if (!browser) replica.sync()
+  }
+  async function act(action, value = '') {
+    if (saving) return
+    if (action === 'retry') {
+      notify('Checking for changes…')
+      await replica.sync()
+      return
+    }
+    if (action === 'pair') {
+      const reply = await native({ op: 'pair' })
+      if (reply.paired) await replica.sync()
+      return
+    }
+    if (!replica.cache.revision) return
+    let offset = 0
+    if (editor && !['back', 'save', 'choose'].includes(action)) return
+    if (Object.hasOwn(navs, action)) home(action)
+    else
+      switch (action) {
+        case 'back':
+          undo()
+          offset = state.offset || 0
+          break
+        case 'save':
+          return save()
+        case 'choose': {
+          const i = Number(value),
+            pos = selected.indexOf(i)
+          if (pos >= 0) selected.splice(pos, 1)
+          else selected.push(i)
+          $('#le-choices').innerHTML = areas.map((_, n) => choice(n)).join('')
+          return
+        }
+        case 'earlier':
+        case 'later': {
+          const items = value === 'period' ? months() : years()
+          const next = items[items.indexOf(state[value]) + (action === 'earlier' ? 1 : -1)]
+          if (next) jump(value, next)
+          state.flash = 0
+          break
+        }
+        case 'prevflash':
+        case 'nextflash':
+          state.flash = (state.flash + (action === 'prevflash' ? -1 : 1) + archive.length) % archive.length
+          offset = scroller.scrollTop
+          break
+        case 'search':
+        case 'marks':
+          search = ''
+          flagged = action === 'marks'
+          change('search', value)
+          render()
+          if (!flagged) $('#le-query').focus()
+          return
+        case 'more':
+          state.limit = (state.limit || 5) + 25
+          results()
+          return
+        case 'archive':
+        case 'restore': {
+          const raw = replica.view.data.events.find((e) => e.id === value)
+          if (!raw || raw.duplicateOf) return
+          const archived = action === 'archive'
+          await replica.enqueue(Journal.patch(raw, { archived }))
+          notify(archived ? 'Archived · Restore in Journal sync' : 'Memory restored')
+          if (!browser) replica.sync()
+          return
+        }
+        case 'bookmark': {
+          const x = get(value)
+          if (!x) return
+          await replica.enqueue(Journal.patch(x.raw, { bookmarked: !x.fav }))
+          notify(x.fav ? 'Bookmark removed' : 'Bookmarked')
+          if (!browser) replica.sync()
+          return
+        }
+        case 'compare':
+          change('compare')
+          state.axis = value ? 't:' + value : 'all'
+          break
+        case 'mine':
+        case 'theirs':
+          if (!Journal.equal(conflictSnapshot, replica.view.conflicts)) {
+            render()
+            notify('The synced version changed. Please review it again.')
+            return
+          }
+          await replica.choose(Number(value), action === 'mine')
+          replica.sync()
+          return
+        case 'new':
+          change('new', state.view === 'area' ? state.ref : value)
+          break
+        case 'area': {
+          const source = state.view === 'read' ? get(state.ref) : null
+          change(action, value, 'areas')
+          if (source) state.year = source.period.slice(0, 4)
+          break
+        }
+        case 'person':
+          change(action, value, 'people')
+          break
+        case 'sync':
+        case 'read':
+        case 'topic':
+        case 'edit':
+        case 'lesson':
+        case 'reflect':
+          change(action, value)
+          break
+        default:
+          return
+      }
+    render(offset)
+  }
+  const run = (action, value) =>
+    act(action, value).catch(() => {
+      if (browser) browser.showFailure()
+      else notify('Couldn’t finish. Try again on this device.')
+    })
+  app.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-do]')
+    if (button && !button.disabled) run(button.dataset.do, button.dataset.value)
+  })
+  app.addEventListener('submit', (event) => {
+    event.preventDefault()
+    run('save')
+  })
+  app.addEventListener('input', (event) => {
+    if (event.target.id === 'le-query') {
+      search = event.target.value
+      state.limit = 5
+      results()
+    }
+  })
+  app.addEventListener('change', (event) => {
+    const { id, value, checked } = event.target
+    if (id === 'le-only') {
+      flagged = checked
+      results()
+      return
+    }
+    const type = id.slice(3)
+    if (!['year', 'period', 'axis', 'first', 'second'].includes(type)) return
+    jump(type, value)
+    if (type === 'axis') {
+      delete state.first
+      delete state.second
+    }
+    if (type === 'first' || type === 'second') {
+      const other = type === 'first' ? 'second' : 'first'
+      const current = $('#le-' + other).value
+      state[other] = current === value ? event.target.querySelector('option[selected]')?.value : current
+    }
+    state.flash = 0
+    render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
+  })
+  window.addEventListener('journal-command', (e) => {
+    if (e.detail === 'active' || e.detail === 'sync') replica.sync()
+    else if (e.detail === 'search' || e.detail === 'new') run(e.detail)
+  })
+  narrow.addEventListener('change', () => {
+    if (!editor && replica.ready) render(scroller.scrollTop)
+  })
+  theme.addEventListener('change', landscape)
+  new ResizeObserver(landscape).observe($('#le-cover'))
+  window.addEventListener('online', () => replica.sync())
+  setInterval(() => {
+    if (!document.hidden && replica.paired && !replica.busy) replica.sync()
+  }, browser ? 30000 : 60000)
+  async function start() {
+    try {
+      await replica.load()
+    } catch {
+      updated()
+      return
+    }
+    updated()
+    if (replica.paired && !browser) replica.sync()
+  }
+  start()
+})()

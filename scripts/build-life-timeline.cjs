@@ -1,0 +1,34 @@
+// Publish only the UI shared with the native apps. Keep the Swift bridge,
+// signing files, browser adapter, and platform security policies separate.
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const crypto = require('node:crypto')
+const root = path.resolve(__dirname, '..')
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8')
+const shared = (name) => read('ios/LifeEvents/Web/' + name)
+const checking = process.argv.includes('--check')
+function emit(name, content) {
+  if (checking) {
+    if (read(name) !== content) throw new Error('Run node scripts/build-life-timeline.cjs to refresh ' + name)
+  } else fs.writeFileSync(path.join(root, name), content)
+}
+const header = '/* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */\n'
+emit('assets/life-timeline.css', header + shared('journal.css'))
+emit(
+  'assets/life-timeline.js',
+  header + ['model.js', 'landscape.js', 'editor.js', 'journal.js'].map(shared).join('\n;\n'),
+)
+
+const block = /(<!-- Shared journal [^>]+-->)[\s\S]*?(<!-- End shared journal -->)/
+const shell = read('life-events.html')
+const ui = shared('index.html').split('<body>')[1].split('</body>')[0]
+if (!block.test(shell) || !ui.includes('id="le-journal"')) throw new Error('Missing shared journal shell')
+const version = (_, asset) =>
+  asset + '?v=' + crypto.createHash('sha256').update(read(asset)).digest('hex').slice(0, 12)
+emit(
+  'life-events.html',
+  shell
+    .replace(block, (_, start, end) => start + ui.replace('id="le-journal"', 'id="le-journal" hidden') + end)
+    .replace(/(assets\/life-(?:timeline|browser)\.(?:js|css))(?:\?v=\w+)?/g, version),
+)

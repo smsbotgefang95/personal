@@ -1,0 +1,1851 @@
+/* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */
+#le-journal {
+  --paper: light-dark(#fffefa, #131e24);
+  --ink: light-dark(#202f2c, #ecf2f3);
+  --pine: light-dark(#196557, #7ddbc1);
+  --soft: light-dark(#f6f5ed, #1b2930);
+  --shade: light-dark(#ebf3ee, #223c3b);
+  --sub: light-dark(#68746f, #a2b4bc);
+  --body: light-dark(#46544f, #cad5da);
+  --edge: light-dark(#e5e7df, #2a3b45);
+  --leaf: light-dark(#e2f0e7, #244038);
+  --gold: light-dark(#bb6526, #ffbd76);
+  --ct: light-dark(#fffefa, #132d2b);
+  --dusk: light-dark(#faf2e0, #1a2932);
+  --sky: light-dark(#fff9ec, #202f38);
+  --book: Georgia, 'Songti SC', serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+  --gutter: clamp(20px, 3.5cqw, 36px);
+  --title: var(--book);
+  --radius: 15px;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  width: 100%;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  color: var(--ink);
+  font: 14px/1.45 var(--sans);
+  text-align: left;
+  overflow-wrap: anywhere;
+  letter-spacing: 0;
+}
+#le-journal * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+#le-journal :is(h1, h2, h3, h4, p) {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+#le-journal h1,
+#le-journal h2,
+#le-journal h3,
+.le-title {
+  font-family: var(--title);
+  font-weight: 500;
+  line-height: 1.17;
+  letter-spacing: -0.024em;
+  text-wrap: pretty;
+}
+#le-journal h1 {
+  font-size: clamp(26px, 3.85cqw, 41px);
+}
+#le-journal h2 {
+  font-size: clamp(21px, 2.4cqw, 26px);
+}
+#le-journal h3 {
+  font-size: clamp(19px, 2.12cqw, 23px);
+}
+#le-journal :is(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+#le-journal button {
+  border: 0;
+  background: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: inherit;
+  gap: 7px;
+  line-height: 1.35;
+  max-width: 100%;
+  cursor: pointer;
+  border-radius: 6px;
+  transition:
+    color 0.14s,
+    background 0.14s;
+}
+#le-journal button:hover {
+  color: var(--pine);
+}
+#le-journal button:disabled {
+  opacity: 0.37;
+  cursor: default;
+}
+#le-journal .le-i {
+  width: var(--isz, 17px);
+  height: var(--isz, 17px);
+  display: block;
+  flex: none;
+}
+#le-journal .le-top,
+#le-journal nav,
+#le-journal .le-tools,
+#le-journal .le-row,
+#le-journal .le-split,
+#le-journal .le-meta,
+#le-journal .le-cats,
+#le-journal .le-when,
+#le-journal .le-peers,
+#le-journal .le-datebar,
+#le-journal footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#le-journal :is(.le-top, .le-split, .le-meta, footer) {
+  justify-content: space-between;
+}
+#le-journal .le-top {
+  padding: 0 var(--gutter);
+  min-height: 69px;
+  gap: 8px;
+}
+#le-journal .le-logo {
+  font: 600 23px/1.1 var(--book);
+  letter-spacing: -1.1px;
+  gap: 9px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+#le-journal .le-logo svg {
+  width: 32px;
+  height: 32px;
+  color: var(--pine);
+}
+#le-journal nav {
+  align-self: stretch;
+  gap: clamp(14px, 2.6cqw, 29px);
+}
+#le-journal nav button {
+  position: relative;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 500;
+  align-self: stretch;
+  border-radius: 0;
+}
+#le-journal nav button[aria-current] {
+  color: var(--pine);
+  font-weight: 650;
+}
+#le-journal nav button[aria-current]:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: currentColor;
+  border-radius: 2px 2px 0 0;
+}
+#le-journal .le-icon,
+#le-journal .le-circle {
+  width: 33px;
+  height: 33px;
+  color: var(--sub);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+#le-journal .le-icon:hover,
+#le-journal .le-ghost:hover {
+  color: var(--pine);
+  background: var(--shade);
+}
+#le-journal .le-tools {
+  gap: 14px;
+}
+#le-journal .le-tools > .le-icon {
+  color: var(--ink);
+}
+#le-journal .le-go {
+  background: var(--pine);
+  color: var(--ct);
+  font-size: 13.5px;
+  font-weight: 600;
+  min-height: 38px;
+  border-radius: 22px;
+  padding: 9px 17px;
+  white-space: nowrap;
+}
+#le-journal .le-go:hover {
+  filter: brightness(1.1);
+  color: var(--ct);
+}
+#le-journal .le-ghost {
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 22px;
+  color: var(--pine);
+  border: 1px solid var(--edge);
+  font-size: 13px;
+  font-weight: 550;
+  background: var(--paper);
+}
+#le-journal .le-link {
+  font-weight: 580;
+  color: var(--pine);
+  font-size: 13px;
+  gap: 6px;
+}
+#le-journal :is(.le-link, .le-person, .le-open, .le-topic):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+#le-cover {
+  overflow: hidden;
+  position: relative;
+  background: linear-gradient(105deg, var(--sky), var(--dusk));
+  min-height: clamp(126px, 15.5cqw, 160px);
+  display: flex;
+  align-items: center;
+  padding: 20px var(--gutter);
+  isolation: isolate;
+}
+#le-cover canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+}
+#le-cover:after {
+  content: '';
+  background: linear-gradient(
+    90deg,
+    var(--sky) 0%,
+    color-mix(in srgb, var(--sky) 98%, transparent) 23%,
+    color-mix(in srgb, var(--sky) 81%, transparent) 34%,
+    transparent 58%
+  );
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+#le-heading {
+  max-width: 65%;
+}
+#le-journal .le-datebar {
+  gap: 14px;
+}
+#le-journal .le-when {
+  gap: 5px;
+}
+#le-journal .le-circle {
+  background: color-mix(in srgb, var(--paper) 76%, transparent);
+  width: 29px;
+  height: 29px;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #241e1610;
+}
+#le-journal .le-circle:enabled:hover {
+  background: var(--paper);
+  color: var(--pine);
+}
+#le-journal .le-deck {
+  font-size: 14px;
+  margin-top: 8px;
+  color: var(--body);
+}
+#le-journal .le-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  max-width: 100%;
+  cursor: pointer;
+}
+#le-journal .le-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font: 16px var(--sans);
+}
+#le-journal .le-picker:focus-within {
+  outline: auto;
+}
+#le-content {
+  padding: 26px var(--gutter) 20px;
+  min-height: 360px;
+}
+#le-journal .le-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(225px, 27cqw, 275px);
+  gap: clamp(22px, 3.8cqw, 40px);
+  align-items: start;
+}
+#le-journal .le-stream {
+  position: relative;
+}
+#le-journal .le-story {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: clamp(20px, 3.2cqw, 35px);
+  position: relative;
+}
+#le-journal .le-story .le-date {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding-top: 3px;
+  line-height: 1.05;
+  gap: 5px;
+  color: var(--body);
+  font: 500 27px/1.03 var(--book);
+  letter-spacing: -1px;
+}
+#le-journal .le-story .le-date small,
+#le-journal .le-kicker {
+  font: 600 11px/1.35 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--sub);
+}
+#le-journal .le-story .le-date small {
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+#le-journal .le-story:not(:last-child):before {
+  position: absolute;
+  content: '';
+  top: 14px;
+  bottom: -15px;
+  left: calc(46px + clamp(10px, 1.6cqw, 17.5px) - 3px);
+  width: 1px;
+  background: var(--edge);
+}
+#le-journal .le-story:after {
+  position: absolute;
+  content: '';
+  top: 12px;
+  left: calc(46px + clamp(10px, 1.6cqw, 17.5px) - 7px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 0 4px var(--paper);
+}
+#le-journal .le-item {
+  padding-bottom: 20px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--edge);
+}
+#le-journal .le-story:last-of-type .le-item {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 5px;
+}
+#le-journal .le-meta {
+  gap: 6px;
+  flex-wrap: nowrap;
+  margin-bottom: 5px;
+}
+#le-journal .le-cats {
+  gap: 6px;
+}
+#le-journal .le-topic {
+  font-size: 12px;
+  margin-left: 3px;
+  color: var(--sub);
+}
+#le-journal .le-tag {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--tint);
+  background: color-mix(in srgb, var(--dot) 15%, var(--paper));
+  border-radius: 8px;
+  padding: 4px 9px;
+  line-height: 1.35;
+  gap: 5px;
+}
+#le-journal .le-tag:hover,
+#le-journal .le-tag[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--tint);
+  color: var(--tint);
+}
+#le-journal .le-star {
+  color: var(--sub);
+  margin-right: -5px;
+}
+#le-journal .le-star[aria-pressed='true'] {
+  color: var(--gold);
+}
+#le-journal .le-star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+#le-journal .le-open {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  display: inline;
+  text-align: left;
+  line-height: inherit;
+}
+#le-journal .le-note {
+  margin-top: 7px;
+  font-size: 14px;
+  line-height: 1.64;
+  color: var(--body);
+  white-space: pre-line;
+}
+#le-journal .le-peers {
+  margin-top: 12px;
+  gap: 4px 8px;
+  line-height: 1.3;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+#le-journal .le-person {
+  color: var(--pine);
+  font-size: 13px;
+  font-weight: 510;
+}
+#le-journal .le-person + .le-person:before {
+  content: '·';
+  font-weight: 400;
+  color: var(--sub);
+}
+#le-journal .le-insight {
+  margin-top: 12px;
+  display: flex;
+  gap: 7px;
+  color: var(--pine);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.5;
+  align-items: flex-start;
+}
+#le-journal .le-insight svg {
+  margin-top: 2px;
+}
+#le-journal .le-rail {
+  display: grid;
+  gap: 21px;
+}
+#le-journal .le-flash {
+  position: relative;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: 0 3px 10px #1a160b06;
+  overflow: hidden;
+}
+#le-journal .le-rhead {
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -0.2px;
+}
+#le-journal .le-flash .le-split {
+  padding: 10px 12px 10px 17px;
+  gap: 3px;
+}
+#le-journal .le-rhead svg {
+  color: var(--pine);
+}
+#le-journal .le-flash .le-when {
+  gap: 0;
+}
+#le-journal .le-flash .le-icon {
+  color: var(--body);
+  width: 27px;
+  height: 27px;
+}
+#le-journal .le-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 480/248;
+  overflow: hidden;
+  border-radius: 0;
+}
+#le-journal .le-art svg,
+#le-journal .le-art canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#le-journal .le-caption {
+  padding: 16px 18px 18px;
+}
+#le-journal .le-caption h3 {
+  margin: 5px 0 13px;
+  font-size: 20px;
+}
+#le-journal .le-caption .le-kicker {
+  color: var(--gold);
+}
+#le-journal .le-reflect {
+  background: var(--shade);
+  border-radius: var(--radius);
+  padding: 17px 18px;
+  color: var(--pine);
+}
+#le-journal .le-reflect p {
+  font: 500 18px/1.32 var(--title);
+  letter-spacing: -0.26px;
+  margin: 10px 0 14px;
+  color: var(--ink);
+}
+#le-journal footer {
+  font-size: 11.5px;
+  color: var(--sub);
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--edge);
+}
+#le-journal #le-status {
+  color: var(--pine);
+}
+#le-journal .le-mini {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#le-journal .le-back {
+  margin: 0 0 15px;
+}
+#le-journal .le-headrow {
+  margin-bottom: 20px;
+  gap: 12px;
+}
+#le-journal .le-headrow .le-mini {
+  margin-top: 5px;
+}
+#le-journal .le-length {
+  max-width: 710px;
+  margin: 0 auto;
+}
+#le-journal .le-entries {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 4cqw;
+}
+#le-journal .le-entry {
+  display: flex;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+}
+#le-journal .le-entry:hover .le-name {
+  color: var(--pine);
+}
+#le-journal .le-entry .le-copy {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+#le-journal .le-name {
+  font-size: 15.5px;
+  font-weight: 560;
+}
+#le-journal .le-entry .le-mini {
+  font-size: 12.5px;
+}
+#le-journal .le-bubble {
+  display: inline-flex;
+  width: 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: color-mix(in srgb, var(--dot) 15%, var(--paper));
+  color: var(--tint);
+  border-radius: 50%;
+  font: 500 21px/1.2 var(--book);
+}
+#le-journal .le-unit {
+  min-width: 24px;
+  font-size: 17px;
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#le-journal .le-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+#le-journal .le-compare .le-pair > .le-block {
+  padding-top: 15px;
+  border-top: 1px solid var(--edge);
+}
+#le-journal .le-compare .le-reflect {
+  margin: 9px 0 15px;
+  padding: 14px 16px 3px;
+}
+#le-journal .le-block {
+  padding: 18px 0;
+  border-top: 1px solid var(--edge);
+}
+#le-journal .le-block:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+#le-journal .le-block h3 {
+  margin-bottom: 12px;
+}
+#le-journal .le-block .le-note {
+  margin: 6px 0 12px;
+}
+#le-journal .le-block .le-link {
+  margin-top: 8px;
+}
+#le-journal .le-detail h2 {
+  font-size: clamp(23px, 3.3cqw, 32px);
+  margin-top: 9px;
+}
+#le-journal .le-detail .le-note {
+  font-size: 15px;
+  line-height: 1.75;
+  margin-top: 15px;
+}
+#le-journal .le-detail .le-peers {
+  margin-bottom: 22px;
+}
+#le-journal :is(.le-detail, .le-compare) .le-reflect {
+  margin-top: 22px;
+}
+#le-journal .le-detail .le-reflect p,
+#le-journal .le-compare .le-reflect p {
+  font: 14px/1.65 var(--sans);
+}
+#le-journal .le-cue {
+  margin-top: 20px;
+}
+#le-journal .le-compact {
+  padding: 13px 0;
+  text-align: left;
+  border-radius: 0;
+  border-bottom: 1px solid var(--edge);
+  gap: 12px;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+#le-journal .le-compact > .le-i {
+  color: var(--sub);
+}
+#le-journal .le-compact .le-name {
+  display: block;
+  margin: 3px 0;
+}
+#le-journal .le-compact .le-mini {
+  font-size: 12px;
+}
+#le-journal .le-compact .le-quote {
+  display: block;
+  font-size: 14px;
+  color: var(--body);
+  line-height: 1.55;
+  margin-top: 4px;
+}
+#le-journal .le-form {
+  display: grid;
+  gap: 18px;
+}
+#le-journal .le-field {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 570;
+  color: var(--body);
+}
+#le-journal .le-field :is(input, textarea, select),
+#le-journal .le-select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font: 14px/1.45 var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  max-width: 100%;
+  box-shadow: 0 1px 3px #18170a06;
+}
+#le-journal .le-field :is(input, textarea)::placeholder {
+  color: var(--sub);
+}
+#le-journal .le-field textarea {
+  resize: vertical;
+  min-height: 86px;
+}
+#le-journal .le-select {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 26px 8px 10px;
+}
+#le-journal .le-choice {
+  padding: 7px 11px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  font-size: 13px;
+  gap: 6px;
+  min-height: 34px;
+  border-radius: 22px;
+}
+#le-journal .le-choice[aria-pressed='true'] {
+  background: var(--leaf);
+  border-color: var(--pine);
+  color: var(--pine);
+}
+#le-journal .le-choice > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+#le-journal .le-choicegrid {
+  gap: 8px;
+}
+#le-journal .le-error {
+  color: light-dark(#b33c36, #ffa194);
+  font-size: 13px;
+}
+#le-journal .le-error:empty {
+  display: none;
+}
+#le-journal .le-saved {
+  padding: 18px;
+  background: var(--soft);
+  border-radius: var(--radius);
+  margin-top: 18px;
+}
+#le-journal .le-review .le-reflect {
+  margin-top: 20px;
+}
+#le-journal .le-review .le-rail {
+  gap: 16px;
+}
+#le-journal .le-review .le-entry {
+  padding: 10px 0;
+}
+#le-journal .le-review .le-bubble {
+  width: 30px;
+  height: 30px;
+}
+#le-journal .le-review .le-name {
+  font-size: 14px;
+}
+#le-journal .le-group {
+  margin: 18px 0 6px;
+}
+#le-journal .le-empty {
+  padding: 25px 0;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+#le-journal .le-more {
+  justify-content: center;
+  display: flex;
+  margin-top: 10px;
+}
+#le-journal .le-inline {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 500;
+}
+#le-journal .le-inline input {
+  accent-color: var(--pine);
+  width: 16px;
+  height: 16px;
+}
+@container (max-width:815px) {
+  #le-journal .le-top {
+    min-height: 61px;
+    gap: 5px;
+  }
+  #le-journal .le-logo {
+    font-size: 20px;
+    gap: 5px;
+  }
+  #le-journal .le-logo svg {
+    width: 27px;
+    height: 27px;
+  }
+  #le-journal nav {
+    gap: 16px;
+  }
+  #le-journal nav button {
+    font-size: 13px;
+  }
+  #le-journal .le-tools {
+    gap: 7px;
+  }
+  #le-journal .le-go {
+    padding: 8px 13px;
+  }
+  #le-journal .le-grid {
+    grid-template-columns: minmax(0, 1fr) 214px;
+    gap: 22px;
+  }
+  #le-journal .le-story {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 28px;
+  }
+  #le-journal .le-story:not(:last-child):before {
+    left: 46px;
+  }
+  #le-journal .le-story:after {
+    left: 42px;
+  }
+  #le-journal .le-caption,
+  #le-journal .le-reflect {
+    padding: 15px;
+  }
+  #le-journal .le-rhead {
+    font-size: 13px;
+    gap: 6px;
+  }
+  #le-journal .le-flash .le-split {
+    padding: 9px 7px 9px 13px;
+  }
+  #le-journal .le-caption h3 {
+    font-size: 18px;
+  }
+}
+@container (max-width:759px) {
+  #le-journal .le-top {
+    padding-top: 12px;
+    gap: 8px;
+  }
+  #le-journal nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  #le-journal nav button {
+    min-height: 41px;
+  }
+  #le-journal .le-grid {
+    grid-template-columns: 1fr;
+  }
+  #le-journal .le-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+  }
+  #le-journal .le-review .le-rail {
+    grid-template-columns: 1fr;
+  }
+  #le-journal .le-entries {
+    grid-template-columns: 1fr;
+  }
+  #le-heading {
+    max-width: 80%;
+  }
+  #le-cover:after {
+    background: linear-gradient(
+      90deg,
+      var(--sky) 0%,
+      color-mix(in srgb, var(--sky) 89%, transparent) 37%,
+      transparent 82%
+    );
+  }
+  #le-content {
+    padding-top: 19px;
+  }
+  #le-journal .le-title {
+    letter-spacing: -0.4px;
+  }
+  #le-journal .le-kicker {
+    font-size: 10.5px;
+  }
+  #le-journal .le-meta {
+    margin-bottom: 4px;
+  }
+  #le-journal .le-datebar {
+    gap: 10px;
+  }
+  #le-journal .le-deck {
+    font-size: 13px;
+  }
+  #le-journal .le-pair {
+    gap: 14px;
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width:500px) {
+  #le-journal .le-top,
+  #le-journal footer,
+  #le-content,
+  #le-cover {
+    padding-inline: 15px;
+  }
+  #le-journal .le-tools {
+    gap: 4px;
+  }
+  #le-journal .le-rail {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  #le-journal .le-story {
+    grid-template-columns: 31px minmax(0, 1fr);
+    gap: 22px;
+  }
+  #le-journal .le-story .le-date {
+    font-size: 23px;
+  }
+  #le-journal .le-story:not(:last-child):before {
+    left: 40px;
+  }
+  #le-journal .le-story:after {
+    left: 36px;
+  }
+  #le-journal .le-caption h3 {
+    font-size: 21px;
+  }
+  #le-journal .le-flash .le-split {
+    padding-inline: 15px;
+  }
+  #le-journal .le-go {
+    font-size: 13px;
+    min-height: 35px;
+  }
+  #le-journal .le-datebar {
+    align-items: flex-start;
+    gap: 8px;
+  }
+  #le-journal .le-deck {
+    font-size: 12.5px;
+    max-width: 200px;
+    line-height: 1.55;
+  }
+  #le-heading {
+    max-width: 79%;
+  }
+  #le-journal .le-when {
+    gap: 3px;
+  }
+  #le-journal .le-circle {
+    width: 25px;
+    height: 25px;
+  }
+  #le-journal .le-logo {
+    font-size: 19px;
+  }
+  #le-journal .le-tag {
+    font-size: 11.5px;
+    padding: 4px 7px;
+  }
+  #le-journal .le-note {
+    font-size: 13.5px;
+  }
+  #le-journal .le-kicker {
+    letter-spacing: 0.8px;
+  }
+  #le-journal nav button {
+    font-size: 12.5px;
+  }
+  #le-journal .le-datebar h1 {
+    font-size: 24px;
+  }
+  #le-journal .le-art {
+    aspect-ratio: 2.25;
+  }
+  #le-journal .le-art svg {
+    height: auto;
+  }
+}
+@container (max-width:360px) {
+  #le-journal .le-logo svg {
+    width: 22px;
+    height: 22px;
+  }
+  #le-journal .le-logo {
+    font-size: 18px;
+  }
+  #le-journal .le-tools {
+    gap: 1px;
+  }
+  #le-journal .le-go {
+    padding: 7px 10px;
+    gap: 3px;
+  }
+  #le-journal nav button {
+    font-size: 11.7px;
+  }
+  #le-journal .le-story {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 10px;
+  }
+  #le-journal .le-story .le-date small {
+    letter-spacing: 0.4px;
+  }
+  #le-journal .le-story:after,
+  #le-journal .le-story:before {
+    display: none;
+  }
+  #le-journal .le-meta {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 759px) {
+  #le-journal .le-top {
+    padding: 0 11px 3px var(--gutter);
+    min-height: 52px;
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0;
+    background: var(--paper);
+    position: relative;
+  }
+  #le-journal .le-logo {
+    min-height: 44px;
+    font-size: 23px;
+    gap: 8px;
+    letter-spacing: -0.9px;
+  }
+  #le-journal .le-logo svg {
+    width: 30px;
+    height: 30px;
+  }
+  #le-journal .le-tools {
+    gap: 0;
+    flex-wrap: nowrap;
+  }
+  #le-journal .le-tools .le-icon {
+    width: 44px;
+    height: 44px;
+  }
+  #le-journal .le-leading,
+  #le-journal .le-navtitle {
+    display: none;
+  }
+  #le-journal[data-child] .le-top {
+    border-bottom: 1px solid var(--edge);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    padding: 0 11px 4px;
+    min-height: 49px;
+  }
+  #le-journal[data-child] .le-logo {
+    display: none;
+  }
+  #le-journal[data-child] .le-leading {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  #le-journal[data-child] .le-navtitle {
+    display: block;
+    text-align: center;
+    font-weight: 625;
+    letter-spacing: -0.25px;
+    font-size: 16px;
+  }
+  #le-journal[data-child] .le-tools {
+    justify-content: flex-end;
+  }
+  #le-journal .le-header-link {
+    min-height: 44px;
+    padding: 0 5px;
+    color: var(--pine);
+    font-weight: 500;
+    font-size: 16px;
+    gap: 0;
+  }
+  #le-journal button.le-header-save {
+    font-weight: 650;
+    padding-inline: 10px;
+  }
+  #le-journal[data-edit] nav,
+  #le-journal .le-back {
+    display: none;
+  }
+  #le-journal #le-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    scroll-padding: 10px;
+    -webkit-overflow-scrolling: touch;
+  }
+  #le-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  #le-cover {
+    min-height: clamp(147px, 43cqw, 168px);
+    padding: 14px var(--gutter) 62px;
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  #le-cover:after {
+    background: radial-gradient(
+      ellipse 105% 90% at 0% 0%,
+      light-dark(#fff7e7, #212f3c) 2%,
+      light-dark(#fff6dded, #1a2a3bea) 24%,
+      light-dark(#fff3d9a1, #172c3f97) 53%,
+      transparent 82%
+    );
+  }
+  #le-heading {
+    max-width: 100%;
+  }
+  #le-journal .le-datebar {
+    display: block;
+  }
+  #le-journal .le-datebar .le-when {
+    display: none;
+  }
+  #le-journal .le-datebar h1,
+  #le-heading h1 {
+    font-size: clamp(25px, 7.9cqw, 32px);
+    line-height: 1.17;
+    letter-spacing: -1px;
+  }
+  #le-journal .le-datebar .le-picker {
+    min-height: 44px;
+    gap: 9px;
+  }
+  #le-journal .le-picker .le-i {
+    stroke-width: 2.2;
+  }
+  #le-journal .le-deck {
+    margin-top: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink);
+    max-width: 100%;
+    font-weight: 450;
+    letter-spacing: -0.11px;
+  }
+  #le-journal:not([data-view='timeline']) #le-cover {
+    min-height: 117px;
+    padding-bottom: 25px;
+  }
+  #le-journal:not([data-view='timeline']) #le-cover:after {
+    background: linear-gradient(
+      90deg,
+      var(--sky),
+      color-mix(in srgb, var(--sky) 84%, transparent) 43%,
+      transparent 94%
+    );
+  }
+  #le-journal:not([data-view='timeline']) .le-deck {
+    margin-top: 4px;
+    max-width: 245px;
+  }
+  #le-journal:is([data-edit], [data-view='search']) #le-cover {
+    display: none;
+  }
+  #le-journal[data-view='read'] #le-cover,
+  #le-journal[data-view='person'] #le-cover {
+    min-height: 108px;
+    padding: 18px var(--gutter);
+  }
+  #le-journal[data-view='read'] #le-heading h1 {
+    font-size: 25px;
+  }
+  #le-journal[data-view='read'] #le-heading .le-deck {
+    max-width: 235px;
+  }
+  #le-content {
+    padding: 18px var(--gutter) 27px;
+    min-height: 0;
+  }
+  #le-journal[data-view='timeline'] #le-content {
+    padding-top: 14px;
+  }
+  #le-journal .le-stream .le-story {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    gap: 23px;
+  }
+  #le-journal .le-story .le-date {
+    margin-top: 5px;
+    color: var(--body);
+    font-size: 26px;
+  }
+  #le-journal .le-story .le-date small {
+    font-size: 11px;
+    letter-spacing: 0.9px;
+  }
+  #le-journal .le-story:not(:last-child):before {
+    display: block;
+    left: 45px;
+    top: 21px;
+    bottom: -22px;
+  }
+  #le-journal .le-story:after {
+    display: block;
+    left: 41px;
+    top: 17px;
+  }
+  #le-journal .le-item {
+    padding-bottom: 11px;
+    margin-bottom: 9px;
+    border-bottom: 1px solid var(--edge);
+  }
+  #le-journal .le-story:last-of-type .le-item {
+    border-bottom: 0;
+    padding-bottom: 2px;
+    margin-bottom: 0;
+  }
+  #le-journal .le-meta {
+    margin: 0;
+    min-height: 43px;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  #le-journal .le-star {
+    margin-right: -10px;
+    width: 43px;
+    height: 43px;
+  }
+  #le-journal .le-cats {
+    gap: 3px 6px;
+    padding: 8px 0 5px;
+    align-items: center;
+  }
+  #le-journal .le-cats .le-tag,
+  #le-journal .le-cats .le-topic {
+    min-height: 26px;
+    font-size: 12px;
+    line-height: 1.2;
+    position: relative;
+  }
+  #le-journal .le-cats .le-topic {
+    margin: 0 0 0 3px;
+    padding: 0;
+    color: var(--sub);
+    font-weight: 500;
+  }
+  #le-journal .le-cats .le-tag {
+    padding: 5px 9px;
+    border-radius: 7px;
+  }
+  #le-journal .le-cats .le-tag:after,
+  #le-journal .le-cats .le-topic:after {
+    content: '';
+    position: absolute;
+    inset: -4px -2px;
+  }
+  #le-journal .le-story h3 {
+    font-size: clamp(20px, 5.8cqw, 23px);
+    letter-spacing: -0.55px;
+    line-height: 1.21;
+  }
+  #le-journal .le-story h3 .le-open {
+    display: block;
+    position: relative;
+  }
+  #le-journal .le-story h3 .le-open:after {
+    content: '';
+    position: absolute;
+    inset: -5px 0 -5px;
+  }
+  #le-journal .le-story .le-note {
+    font-size: 15px;
+    line-height: 1.6;
+    letter-spacing: -0.12px;
+    margin: 7px 0 0;
+    text-wrap: pretty;
+  }
+  #le-journal .le-story .le-texttap {
+    display: block;
+    color: var(--body);
+    width: 100%;
+    text-align: left;
+    font-weight: 400;
+  }
+  #le-journal .le-peers {
+    margin-top: 3px;
+    gap: 1px 0;
+    color: var(--sub);
+    align-items: center;
+  }
+  #le-journal .le-peers .le-i {
+    margin-right: 6px;
+  }
+  #le-journal .le-peers .le-person {
+    min-height: 43px;
+    font-size: 13.5px;
+    padding: 0 3px;
+    gap: 6px;
+  }
+  #le-journal .le-insight {
+    align-items: center;
+    min-height: 40px;
+    margin-top: 2px;
+  }
+  #le-journal .le-caption h3 {
+    font-size: 18px;
+  }
+  #le-journal .le-flash {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    min-height: 110px;
+    background: var(--soft);
+    border: 0;
+    box-shadow: none;
+    border-radius: 17px;
+    margin: 9px 0 15px;
+    padding: 0;
+    position: relative;
+  }
+  #le-journal .le-flash .le-art {
+    width: 33%;
+    flex: none;
+    aspect-ratio: auto;
+    overflow: hidden;
+    position: relative;
+  }
+  #le-journal .le-art svg,
+  #le-journal .le-art canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    position: absolute;
+    inset: 0;
+  }
+  #le-journal .le-caption {
+    padding: 12px 6px 13px 15px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 6px;
+    flex: 1;
+  }
+  #le-journal .le-caption h3 {
+    font-size: clamp(16px, 4.9cqw, 19px);
+    line-height: 1.2;
+    letter-spacing: -0.35px;
+    font-weight: 500;
+    margin: 0;
+    text-wrap: balance;
+  }
+  #le-journal .le-caption .le-kicker {
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    text-transform: none;
+    letter-spacing: 0.01px;
+    font: 580 12px/1.4 var(--sans);
+  }
+  #le-journal .le-flash .le-next {
+    width: 42px;
+    align-self: stretch;
+    color: var(--sub);
+  }
+  #le-journal .le-flash .le-next:hover {
+    color: var(--pine);
+  }
+  #le-journal .le-flash .le-archive-link {
+    font-size: 12.5px;
+    color: var(--pine);
+    font-weight: 540;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  #le-journal .le-reflect {
+    margin-top: 18px;
+    padding: 17px 18px 12px;
+  }
+  #le-journal .le-reflect p {
+    margin-bottom: 7px;
+    font-size: 19px;
+  }
+  #le-journal .le-reflect .le-link {
+    min-height: 39px;
+  }
+  #le-journal .le-reflect .le-rhead {
+    font-size: 14px;
+  }
+  #le-journal .le-entry {
+    min-height: 69px;
+    gap: 11px;
+    padding-block: 14px;
+  }
+  #le-journal .le-entry .le-name {
+    font-size: 16px;
+  }
+  #le-journal .le-mini,
+  #le-journal .le-entry .le-mini,
+  #le-journal .le-compact .le-mini {
+    font-size: 13px;
+  }
+  #le-journal .le-compact {
+    min-height: 57px;
+    padding-block: 16px;
+  }
+  #le-journal .le-compact .le-name {
+    font-weight: 590;
+    font-size: 16px;
+  }
+  #le-journal .le-compact .le-quote {
+    font-size: 15px;
+    line-height: 1.58;
+  }
+  #le-journal .le-headrow {
+    margin-bottom: 8px;
+  }
+  #le-journal .le-review .le-reflect {
+    margin: 0;
+  }
+  #le-journal .le-review .le-block {
+    padding-bottom: 8px;
+  }
+  #le-journal .le-review .le-block .le-compact:last-child {
+    border-bottom: 0;
+  }
+  #le-journal .le-detail .le-note {
+    font-size: 16px;
+  }
+  #le-journal .le-detail .le-peers {
+    margin: 6px 0;
+  }
+  #le-journal .le-detail h2 {
+    font-size: 26px;
+    margin-top: 4px;
+  }
+  #le-journal .le-compare .le-reflect p {
+    font: 15px/1.5 var(--sans);
+    margin-bottom: 12px;
+  }
+  #le-journal .le-field :is(input, textarea, select),
+  #le-journal .le-select {
+    font-size: 16px;
+    min-height: 45px;
+  }
+  #le-journal .le-field {
+    font-size: 14px;
+  }
+  #le-journal .le-form {
+    gap: 15px;
+  }
+  #le-journal .le-choicegrid {
+    gap: 7px;
+  }
+  #le-journal .le-choice {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+  #le-journal .le-ghost,
+  #le-journal .le-go {
+    min-height: 42px;
+    font-size: 14px;
+  }
+  #le-journal .le-form summary {
+    min-height: 42px;
+    padding-top: 8px;
+    font-size: 15px;
+    color: var(--pine);
+  }
+  #le-journal button.le-link {
+    min-height: 42px;
+    font-size: 14px;
+  }
+  #le-journal .le-error:not(:empty) {
+    font-size: 14px;
+    padding: 10px;
+    background: var(--soft);
+    border-radius: 12px;
+  }
+  #le-journal #le-status {
+    position: absolute;
+    bottom: 92px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 92%;
+    width: max-content;
+    color: var(--paper);
+    background: var(--ink);
+    font-weight: 540;
+    border-radius: 23px;
+    box-shadow: 0 3px 8px #0001;
+    font-size: 13px;
+    text-align: center;
+    z-index: 4;
+    pointer-events: none;
+  }
+  #le-status:not(:empty) {
+    padding: 12px 18px;
+  }
+  #le-journal nav {
+    order: 0;
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.95fr 1fr 1fr;
+    align-items: center;
+    gap: 0;
+    padding: 7px 5px 0;
+    background: var(--paper);
+    border-top: 1px solid var(--edge);
+    width: 100%;
+    box-shadow: 0 -4px 18px -10px #181a1518;
+    z-index: 2;
+  }
+  #le-journal nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    font-size: 11px;
+    letter-spacing: -0.15px;
+    font-weight: 510;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    border-radius: 12px;
+  }
+  #le-journal nav button[aria-current]:after {
+    display: none;
+  }
+  #le-journal nav button[aria-current] .le-i {
+    stroke-width: 2.05;
+  }
+  #le-journal nav .le-add {
+    width: 51px;
+    height: 51px;
+    min-height: 0;
+    justify-self: center;
+    border-radius: 50%;
+    background: var(--pine);
+    color: var(--ct);
+    box-shadow: 0 3px 8px #13473926;
+    align-self: center;
+  }
+  #le-journal nav .le-add:hover {
+    filter: brightness(1.1);
+  }
+  @container (max-width:355px) {
+    #le-journal .le-story .le-date {
+      font-size: 24px;
+    }
+    #le-journal .le-stream .le-story {
+      grid-template-columns: 30px 1fr;
+      gap: 17px;
+    }
+    #le-journal .le-story:after {
+      left: 34px;
+      width: 7px;
+      height: 7px;
+    }
+    #le-journal .le-story:not(:last-child):before {
+      left: 37px;
+    }
+    #le-journal .le-story .le-date small {
+      letter-spacing: 0.3px;
+    }
+    #le-journal .le-story .le-note {
+      font-size: 14px;
+    }
+    #le-journal .le-peers .le-person {
+      font-size: 12.5px;
+      gap: 4px;
+      padding-inline: 2px;
+    }
+    #le-journal .le-peers .le-i {
+      display: none;
+    }
+    #le-journal .le-logo {
+      font-size: 21px;
+    }
+    #le-journal .le-flash .le-next {
+      width: 35px;
+    }
+    #le-journal .le-caption {
+      padding-left: 10px;
+      padding-right: 0;
+    }
+    #le-journal .le-caption .le-kicker {
+      font-size: 11.5px;
+    }
+    #le-journal nav button {
+      font-size: 10.5px;
+    }
+    #le-journal nav .le-add {
+      width: 46px;
+      height: 46px;
+    }
+    #le-journal .le-cats .le-tag {
+      padding: 5px 7px;
+      font-size: 11.5px;
+    }
+  }
+}
+
+/* The system owns the window, status bar and home indicator. */
+:root {
+  color-scheme: light dark;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  background: light-dark(#fffefa, #131e24);
+  -webkit-text-size-adjust: 100%;
+}
+#le-journal {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  overflow: hidden;
+}
+#le-journal .le-safe {
+  height: env(safe-area-inset-bottom);
+  flex: none;
+}
+#le-journal .le-top {
+  flex: none;
+  flex-wrap: nowrap;
+}
+#le-journal button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+#le-cover,
+#le-content {
+  width: 100%;
+}
+#le-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-bottom: 48px;
+}
+#le-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#le-banner {
+  background: var(--shade);
+  color: var(--pine);
+  text-align: center;
+  flex: none;
+}
+#le-banner:not(:empty) button {
+  padding: 5px 10px;
+  min-height: 34px;
+}
+#le-journal .le-sync p {
+  margin: 12px 0;
+  color: var(--body);
+}
+#le-journal .le-sync blockquote {
+  white-space: pre-wrap;
+  margin: 10px 0 18px;
+}
+#le-journal .le-sync .le-mini {
+  margin-top: 28px;
+}
+#le-journal .le-form summary {
+  cursor: pointer;
+  color: var(--pine);
+  font-weight: 550;
+}
+#le-journal .le-error:not(:empty) {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+#le-journal .le-story button.le-texttap,
+#le-journal .le-compact .le-quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#le-journal .le-detail .le-note,
+#le-journal .le-reflect p {
+  white-space: pre-wrap;
+}
+#le-journal .le-detail-header > .le-meta {
+  flex: 1;
+  margin: 0;
+}
+#le-journal .le-choicegrid {
+  display: flex;
+  flex-wrap: wrap;
+}
+#le-journal .le-split .le-select {
+  max-width: min(65vw, 400px);
+}
+#le-journal[data-start] :is(nav, .le-leading, .le-tools, #le-banner) {
+  display: none;
+}
+#le-journal[data-start] .le-top {
+  display: flex;
+  justify-content: center;
+}
+#le-journal[data-start] .le-navtitle {
+  display: none;
+}
+#le-journal[data-start] .le-logo {
+  display: flex;
+}
+#le-journal[data-edit] #le-status {
+  bottom: 22px;
+}
+@media (min-width: 760px) {
+  #le-journal :is(.le-leading, .le-navtitle) {
+    display: none;
+  }
+  #le-journal[data-child] :is(.le-logo, nav) {
+    display: none;
+  }
+  #le-journal[data-child]:not([data-start]) .le-leading {
+    display: flex;
+  }
+  #le-journal[data-child] .le-navtitle {
+    display: block;
+    font-weight: 600;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #le-journal .le-header-link {
+    color: var(--pine);
+    font-weight: 570;
+    min-height: 40px;
+  }
+  #le-journal button.le-header-save {
+    background: var(--pine);
+    color: var(--ct);
+    padding: 6px 22px;
+    border-radius: 24px;
+  }
+  #le-journal :is(nav, .le-tools) {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  #le-journal .le-tools {
+    gap: clamp(4px, 1vw, 12px);
+  }
+  #le-journal #le-status:not(:empty) {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--paper);
+    background: var(--ink);
+    font-weight: 540;
+    border-radius: 24px;
+    padding: 12px 20px;
+    z-index: 4;
+    pointer-events: none;
+  }
+  #le-journal .le-story button.le-texttap {
+    font: 15px/1.6 var(--sans);
+    margin: 6px 0;
+    color: var(--body);
+  }
+  #le-journal .le-tools .le-go {
+    gap: 6px;
+  }
+  #le-heading {
+    margin-left: max(0px, 50% - 564px);
+  }
+}
+@media (min-width: 760px) and (max-width: 940px) {
+  #le-journal nav {
+    gap: 13px;
+  }
+  #le-journal .le-top {
+    padding-inline: 16px;
+  }
+  #le-journal .le-tools .le-go {
+    padding: 7px 10px;
+  }
+}
+@media (max-width: 759px) {
+  #le-journal {
+    --gutter: clamp(16px, 4.6vw, 24px);
+    font-size: 15px;
+  }
+  #le-journal .le-form .le-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #le-journal .le-field :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  #le-journal .le-field input[type='date'] {
+    min-height: 45px;
+    appearance: none;
+    display: block;
+  }
+  #le-journal .le-logo {
+    font-size: clamp(18px, 5.7vw, 23px);
+  }
+  #le-journal .le-top .le-tools .le-icon {
+    width: clamp(38px, 11vw, 44px);
+  }
+  #le-journal .le-choicegrid {
+    gap: 7px;
+  }
+  #le-journal .le-datebar h1 {
+    font-size: clamp(23px, 7vw, 31px);
+  }
+  #le-journal .le-top {
+    min-height: 54px;
+  }
+}
+
+#le-journal summary {
+  cursor: pointer;
+  color: var(--pine);
+  padding: 10px 0;
+}
+#le-journal details .le-mini {
+  margin-bottom: 10px;
+}

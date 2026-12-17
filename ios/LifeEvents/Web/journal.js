@@ -273,7 +273,7 @@
           (x.lesson || x.next
             ? `<div class="le-reflect">${x.lesson ? label('What I learned') + '<p>' + esc(x.lesson) + '</p>' : ''}${x.next ? label('Next step') + '<p>' + esc(x.next) + '</p>' : ''}</div>`
             : '')
-        return `<section class="le-block"><div class="le-split">${pick(i ? 'second' : 'first', years(), y, i ? 'Second year' : 'First year')}${label(memories(entries.length), true)}</div>${entries.length ? entries.map(story).join('') : `<p class="le-mini le-cue">No matching memories in ${y}.</p>`}</section>`
+        return `<section class="le-block"><div class="le-split">${pick(i ? 'second' : 'first', years(), y, i ? 'Second year' : 'First year')}${label(memories(entries.length), true)}</div>${entries.length ? entries.map(story).join('') : `<p class="le-mini le-cue">No matching memories in ${esc(y)}.</p>`}</section>`
       })
       .join('')
     cover('Compare years', 'Follow a topic or life area over time')
@@ -296,7 +296,7 @@
          .join('')}</div>`
      : ''
  }
- <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it on both devices. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
+ <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
   const choice = (i) =>
     btn(
@@ -487,7 +487,8 @@
     firstLoad = true,
     conflictSnapshot = []
   const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
-  const replica = new Journal.Replica(native, updated)
+  const browser = window.LifeJournalWeb
+  const replica = browser ? browser.create(updated) : new Journal.Replica(native, updated)
   function displayDate(x) {
     if (!x) return ''
     if (meta.has(x.id)) return x.period.slice(0, 4) + ' · Yearly note'
@@ -649,7 +650,8 @@
       .join('')
     return `<div class="le-length le-sync">${summary}<p>${esc(when)}</p>
  <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
- ${review}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. Changes save on this device first.</p></div>`
+ ${review}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
+ ${browser ? '<button type="button" class="le-ghost" id="web-signout">Disconnect browser</button>' : ''}</div>`
   }
   function banner() {
     const el = $('#le-banner')
@@ -745,20 +747,21 @@
     try {
       await replica.enqueue(op)
     } catch {
-      notify('Couldn’t save on this device. Your draft is still open.')
+      if (browser) browser.showFailure()
+      else notify('Couldn’t save on this device. Your draft is still open.')
       return
     } finally {
       saving = false
     }
     rebuild()
-    if (op.type === 'create') {
+    if (op.type === 'create' && get(op.id)) {
       home('timeline')
       jump('period', get(op.id).period)
       change('read', op.id)
     } else undo()
     render(state.offset)
-    notify('Saved on this device')
-    replica.sync()
+    notify(browser ? 'Journal updated' : 'Saved on this device')
+    if (!browser) replica.sync()
   }
   async function act(action, value = '') {
     if (saving) return
@@ -824,7 +827,7 @@
           const archived = action === 'archive'
           await replica.enqueue(Journal.patch(raw, { archived }))
           notify(archived ? 'Archived · Restore in Journal sync' : 'Memory restored')
-          replica.sync()
+          if (!browser) replica.sync()
           return
         }
         case 'bookmark': {
@@ -832,7 +835,7 @@
           if (!x) return
           await replica.enqueue(Journal.patch(x.raw, { bookmarked: !x.fav }))
           notify(x.fav ? 'Bookmark removed' : 'Bookmarked')
-          replica.sync()
+          if (!browser) replica.sync()
           return
         }
         case 'compare':
@@ -875,7 +878,10 @@
     render(offset)
   }
   const run = (action, value) =>
-    act(action, value).catch(() => notify('Couldn’t finish. Try again on this device.'))
+    act(action, value).catch(() => {
+      if (browser) browser.showFailure()
+      else notify('Couldn’t finish. Try again on this device.')
+    })
   app.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-do]')
     if (button && !button.disabled) run(button.dataset.do, button.dataset.value)
@@ -925,7 +931,7 @@
   window.addEventListener('online', () => replica.sync())
   setInterval(() => {
     if (!document.hidden && replica.paired && !replica.busy) replica.sync()
-  }, 60000)
+  }, browser ? 30000 : 60000)
   async function start() {
     try {
       await replica.load()
@@ -934,7 +940,7 @@
       return
     }
     updated()
-    if (replica.paired) replica.sync()
+    if (replica.paired && !browser) replica.sync()
   }
   start()
 })()

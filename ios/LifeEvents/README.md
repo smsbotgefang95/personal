@@ -23,13 +23,19 @@ Each installation needs its own random 32-byte secret represented as 64 lowercas
 
 Click Connect this browser on the Life Events page in the intended browser profile. Verify the request ID in that tab. Within ten minutes, use `python3 server/life_journal.py approve-web REQUEST_ID LABEL` as the Personal service user on the server. Pick a unique label for this browser. Only the browser holding the matching secure cookie receives access. Use Disconnect browser or `python3 server/life_journal.py revoke-web LABEL` to end the session. Sessions expire after 180 days. Pair again on expiry or after clearing cookies.
 
-The web table loads only the private server copy. It checks on focus and every 30 seconds while visible. Online saves wait for server confirmation and preserve unrelated fields. If a save fails, keep the tab open and retry. Browser-only entries from before this switch remain in the old local storage as a backup. The transfer page requires a paired browser and never writes to the server.
+The website opens the same timeline as the apps. Table view keeps the original topic and year filters, insights and area signals. Both views use the private server copy and the same browser pairing. Each checks on focus and every 30 seconds while visible. Online saves wait for server confirmation and preserve unrelated fields. If a save fails, keep the tab open and retry. Browser-only entries from before this switch remain in the old local storage as a backup. The transfer page requires a paired browser and never writes to the server.
 
 The original import and display options live in a separate private file. To provision it on a fresh server, pipe the verified output from the release checkout over SSH. The installer only accepts the pinned historical package and never replaces the journal.
 
 ```sh
 node -e "process.stdout.write(JSON.stringify(require('./scripts/life-events-export.cjs').webResources()))" | ssh personal-prod 'cd /home/dev1/personal && python3 server/life_journal.py install-web-data'
 ```
+
+## Shared timeline on the web
+
+The site uses `life-events.html` for the journal and `life-events-table.html` for the table. The browser adapter in `assets/life-browser.js` keeps edits in memory and uses the same revision and field comparison logic as the native apps. It waits for server confirmation and reuses the draft ID across retries. The browser does not persist journal contents.
+
+After editing the UI in `ios/LifeEvents/Web`, the website wrapper, or the browser adapter and styles, run `node scripts/build-life-timeline.cjs`. It updates the shared markup in `life-events.html`, the generated `assets/life-timeline.js` and `.css`, and their cache keys. Only presentation code and the journal model are bundled. The website and app keep separate network policies.
 
 ## Offline checks
 
@@ -38,7 +44,8 @@ Run from the repository root. The UI tests use jsdom with a synthetic journal an
 ```sh
 work="$(mktemp -d)"
 npm install --ignore-scripts --prefix "$work" jsdom@26.1.0
-NODE_PATH="$work/node_modules" node --test ios/Tests/LifeEvents*Tests.cjs scripts/test-life-events-transfer.cjs scripts/test-life-journal-ui.cjs
+node scripts/build-life-timeline.cjs --check
+NODE_PATH="$work/node_modules" node --test ios/Tests/LifeEvents*Tests.cjs scripts/test-life-events-transfer.cjs scripts/test-life-journal-ui.cjs scripts/test-life-journal-timeline.cjs
 python3 scripts/test-life-journal-api.py
 python3 scripts/test-life-journal-browser.py
 xcrun swiftc -module-cache-path "$work/Modules" ios/LifeEvents/JournalBridge.swift ios/Tests/LifeEventsBridgeTests.swift -o "$work/check-life-events"

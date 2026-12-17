@@ -11,7 +11,7 @@ const vm = require('node:vm')
 const { JSDOM, VirtualConsole } = require('jsdom')
 
 const source = (file) => readFileSync(resolve(__dirname, '..', file), 'utf8')
-const html = source('life-events.html')
+const html = source('life-events-table.html')
 const app = source('assets/life-journal-web.js')
 const requestId = 'ab'.repeat(12)
 const mobile = {
@@ -47,7 +47,7 @@ function openPage(t, { locked = false } = {}) {
   const errors = []
   const virtualConsole = new VirtualConsole().on('jsdomError', (error) => errors.push(error))
   const dom = new JSDOM(html, {
-    url: 'https://example.test/life-events.html',
+    url: 'https://example.test/life-events-table.html',
     runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole,
   })
   const { window } = dom
