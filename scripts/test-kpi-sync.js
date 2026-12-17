@@ -65,7 +65,20 @@ function setup(connected = true) {
     if (action === 'getData') return response(server.rows || [{ date, ...fields }]);
     if (action === 'getForDate') return response({ found: true, ...fields });
     if (action === 'update') {
-      for (const key of Object.keys(fields)) fields[key] = searchParams.get(key);
+      calls.at(-1).params = Object.fromEntries(searchParams);
+      if (searchParams.has('previousWater')) {
+        if (server.rejectClear || searchParams.get('previousWater') !== fields.water ||
+            searchParams.get('previousStopWaterTime') !== ctx.timeInputValue(fields.stopWaterTime)) {
+          return response({ success: false, message: 'Water changed on another device.' });
+        }
+        if (!server.keepWater) fields.water = '';
+        if (!server.keepStop) fields.stopWaterTime = '';
+        return response({ success: true });
+      }
+      for (const key of Object.keys(fields)) {
+        const value = searchParams.get(key);
+        if (value) fields[key] = value; // Legacy sheet updates ignore blank parameters.
+      }
       return response({ success: true });
     }
     if (pathname === '/api/kpi-day') {
@@ -95,8 +108,15 @@ function setup(connected = true) {
       if (server.dropReply) { server.dropReply = false; throw new Error('Reply lost'); }
     }
     if (method === 'DELETE') {
-      if (water) fields.water = String(Number(fields.water) - entries[index].amountMl);
-      entries.splice(index, 1);
+      const [deleted] = entries.splice(index, 1);
+      if (water) {
+        const total = Number(fields.water) - deleted.amountMl;
+        fields.water = total ? String(total) : '';
+        if (!total) fields.stopWaterTime = '';
+        else if (fields.stopWaterTime === deleted.time) {
+          fields.stopWaterTime = entries.filter(e => e.date === deleted.date).map(e => e.time).sort().pop() || '';
+        }
+      }
     }
     return response({ ok: true, entry: body, totalMl: Number(fields.water) });
   };
@@ -318,6 +338,144 @@ async function drinks() {
   assert.equal(ctx.readWaterLog()[0].id, 'browser');
 }
 
+async function lastWaterDeletion() {
+  for (const connected of [true, false]) {
+    const { ctx, el, date, fields, server, calls } = setup(connected);
+    const earlier = { id: 'earlier', date, time: '10:10', amountMl: 200 };
+    const later = { id: 'later', date, time: '14:45', amountMl: 400 };
+    if (connected) {
+      server.drinks.push(earlier, later);
+      await ctx.syncWaterLogFromServer();
+    } else {
+      ctx.writeWaterLog([earlier, later]);
+    }
+    await Promise.all([ctx.loadData(), ctx.onDateChange()]);
+    el('sleepScore').value = '91';
+    await ctx.deleteWaterEntry(later.id);
+    await flush();
+    assert.equal(el('water').value, '200');
+    assert.equal(el('stopWaterTime').value, '10:10');
+    assert.equal(el('sleepScore').value, '91');
+    assert.equal(ctx.waterSavedTotalForDate(date), 200);
+    if (!connected) fields.stopWaterTime = '5:30 PM'; // Stale legacy value without an event.
+    await ctx.deleteWaterEntry(earlier.id);
+    await flush();
+    assert.equal(fields.water, '');
+    assert.equal(fields.stopWaterTime, '');
+    assert.equal(fields.sleepScore, '82');
+    assert.equal(el('water').value, '');
+    assert.equal(el('stopWaterTime').value, '');
+    assert.deepEqual({ ...ctx.entryEdits() }, { sleepScore: '91' });
+    assert.equal(ctx.waterSavedTotalForDate(date), null);
+    assert.equal(ctx.readWaterLog().length, 0);
+    assert.equal(ctx.localStorage.getItem('kpiWaterIntakeLog.v1'), '[]');
+    assert.match(el('waterLogTotal').textContent, /0 mL$/);
+    assert.match(el('waterHistorySummary').textContent, /0 drinks · 0 mL/);
+    assert.equal(calls.filter(c => c.method === 'DELETE').length, connected ? 2 : 0);
+    const updates = calls.filter(c => c.action === 'update');
+    assert.equal(updates.length, connected ? 0 : 2);
+    if (!connected) {
+      assert.equal(updates[0].params.water, '200');
+      assert.ok(!('previousWater' in updates[0].params), 'partial deletion remains a normal update');
+      const clear = updates[1].params;
+      assert.equal(clear.water, '0');
+      assert.equal(clear.stopWaterTime, '');
+      assert.equal(clear.previousWater, '200');
+      assert.equal(clear.previousStopWaterTime, '17:30');
+      assert.equal(calls[calls.indexOf(updates[1]) + 1].action, 'getForDate', 'verify both blank fields after update');
+      assert.ok(calls.every(call => !call.pathname.startsWith('/api/')));
+    }
+    await ctx.submitEntry();
+    assert.equal(fields.sleepScore, '91');
+    assert.equal(fields.water, '');
+    assert.equal(fields.stopWaterTime, '');
+  }
+}
+
+async function browserOnlyWaterClear() {
+  for (const [water, stopWaterTime] of [['', ''], ['250', ''], ['', '12:00']]) {
+    const { ctx, fields, date, calls, el } = setup(false);
+    Object.assign(fields, { water, stopWaterTime });
+    ctx.writeWaterLog([{ id: 'local', date, time: '12:00', amountMl: 250 }]);
+    await ctx.deleteWaterEntry('local');
+    assert.equal(ctx.readWaterLog().length, 0);
+    assert.equal(el('waterHistoryStatus').className, 'ok');
+    assert.equal(fields.water, '');
+    assert.equal(fields.stopWaterTime, '');
+    const updates = calls.filter(call => call.action === 'update');
+    assert.equal(updates.length, water || stopWaterTime ? 1 : 0);
+    if (updates.length) {
+      assert.equal(updates[0].params.previousWater, water);
+      assert.equal(updates[0].params.previousStopWaterTime, stopWaterTime);
+    }
+  }
+  for (const failure of ['rejectClear', 'keepWater', 'keepStop']) {
+    const { ctx, date, server, el } = setup(false);
+    server[failure] = true;
+    ctx.writeWaterLog([{ id: 'local', date, time: '14:45', amountMl: 600 }]);
+    await ctx.deleteWaterEntry('local');
+    assert.equal(el('waterHistoryStatus').className, 'err', failure);
+    assert.equal(ctx.readWaterLog()[0].id, 'local', failure);
+  }
+  for (const changes of [{ water: '' }, { water: '', stopWaterTime: '', sleepScore: '94' }]) {
+    const { ctx, date, fields, calls } = setup(false);
+    await ctx.saveDay(date, fields, changes);
+    const update = calls.find(call => call.action === 'update');
+    assert.ok(!('previousWater' in update.params), 'no guarded clear for unrelated edits or a retained stop time');
+  }
+  const { ctx, fields, date, el } = setup();
+  ctx.writeWaterLog([{ id: 'local', date, time: '14:45', amountMl: 600 }]);
+  const original = ctx.fetch;
+  ctx.fetch = (url, options) => options?.method === 'POST'
+    ? response({ ok: true, date, fields }) : original(url, options);
+  await ctx.deleteWaterEntry('local');
+  assert.equal(el('waterHistoryStatus').className, 'err');
+  assert.equal(ctx.readWaterLog()[0].id, 'local', 'retain local entry on an unconfirmed clear');
+}
+
+async function waterDeletionRefresh() {
+  const { ctx, el, date, fields, server } = setup();
+  const drink = { id: 'one', date, time: '14:45', amountMl: 600, source: 'iphone' };
+  server.drinks.push(drink);
+  await Promise.all([ctx.syncWaterLogFromServer(), ctx.loadData(), ctx.onDateChange()]);
+  el('minutesAwake').value = '15';
+  const oldCache = ctx.localStorage.getItem('kpiWaterIntakeLog.v1');
+  const original = ctx.fetch;
+  ctx.fetch = async (url, options) => {
+    if (options?.method === 'DELETE') return original(url, options);
+    throw new Error('Readback interrupted');
+  };
+  await ctx.deleteWaterEntry(drink.id);
+  assert.equal(ctx.waterSavedTotalForDate(date), null, 'clear the cached total on a confirmed delete');
+  assert.equal(el('water').value, '');
+  assert.equal(el('stopWaterTime').value, '');
+  assert.deepEqual({ ...ctx.entryEdits() }, { minutesAwake: '15' });
+
+  // A stale event cache can remain on a second device after deletion.
+  const reload = setup();
+  Object.assign(reload.fields, fields);
+  reload.ctx.localStorage.setItem('kpiWaterIntakeLog.v1', oldCache);
+  await reload.ctx.onDateChange();
+  assert.equal(reload.el('water').value, '');
+  assert.equal(reload.el('stopWaterTime').value, '');
+  await reload.ctx.syncWaterLogFromServer();
+  assert.equal(reload.ctx.readWaterLog().length, 0);
+
+  // A phone delete must refresh the already-open browser editor on sync.
+  ctx.fetch = original;
+  Object.assign(fields, { water: '600', stopWaterTime: '14:45' });
+  server.drinks.push(drink);
+  await Promise.all([ctx.syncWaterLogFromServer(), ctx.loadData(), ctx.onDateChange()]);
+  assert.equal(el('water').value, '600');
+  server.drinks.length = 0;
+  Object.assign(fields, { water: '', stopWaterTime: '' });
+  await ctx.syncWaterLogFromServer();
+  assert.equal(el('water').value, '');
+  assert.equal(el('stopWaterTime').value, '');
+  assert.equal(ctx.waterSavedTotalForDate(date), null);
+  assert.deepEqual({ ...ctx.entryEdits() }, { minutesAwake: '15' });
+}
+
 async function visits() {
   const { ctx, calls, date, server } = setup();
   ctx.writeUrineLog([{ id: 'browser', date, time: '04:30', volumeMl: 200, source: 'site' }]);
@@ -356,6 +514,9 @@ async function disconnected() {
   await overlappingReads();
   await periodAndWaterGuard();
   await drinks();
+  await lastWaterDeletion();
+  await browserOnlyWaterClear();
+  await waterDeletionRefresh();
   await visits();
   await disconnected();
   console.log('KPI browser sync tests passed');

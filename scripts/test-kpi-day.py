@@ -78,16 +78,28 @@ class DayTest(unittest.TestCase):
                 return io.BytesIO(b"<html>unavailable</html>")
         else:
             self.assertEqual(action, "update")
-            self.assertEqual(set(query), (FIELDS - {"sleepTracked"}) | {"date"})
             self.writes += 1
             if self.fail == "before":
                 raise TimeoutError(url)
-            self.row = query
+            if "previousWater" in query:
+                self.assertEqual(set(query), {"date", "previousWater", "previousStopWaterTime", "water", "stopWaterTime"})
+                if self.fail == "racing_drink":
+                    self.row.update(water="500", stopWaterTime="3:12 PM")
+                if (str(self.row["water"]) != query["previousWater"] or
+                        API.kpi_clock(self.row["stopWaterTime"]) != query["previousStopWaterTime"]):
+                    return io.BytesIO(b'{"success":false}')
+                self.row["water"] = "" if query["water"] == "0" else query["water"]
+                if self.fail != "ignored_stop":
+                    self.row["stopWaterTime"] = ""
+                result = {"success": True, "waterUpdated": True}
+            else:
+                self.assertEqual(set(query), (FIELDS - {"sleepTracked"}) | {"date"})
+                self.row = query
+                result = {"success": True}
             if self.fail == "after":
                 raise TimeoutError(url)
             if self.fail == "mismatch":
                 self.row["badMood"] = "Yes"
-            result = {"success": True}
         return io.BytesIO(json.dumps(result).encode())
 
     def request(self, body=None, *, status=200, path=None, key=KEY, headers=(), verb=None):
@@ -274,6 +286,73 @@ class DayTest(unittest.TestCase):
         self.assertEqual(self.row["stopWaterTime"], "3:20 PM")
         self.request(verb="DELETE", path=WATER + "/test-id")
         self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("450", "2:05 PM"))
+
+    def test_last_delete_and_earlier_replacement(self):
+        self.row.update(water="", stopWaterTime="")
+        self.request(DRINK, path=WATER)
+        self.request({**DRINK, "id": "later", "time": "16:30"}, path=WATER)
+        self.assertEqual(self.request(verb="DELETE", path=WATER + "/later")["totalMl"], 150)
+        self.assertEqual(self.request()["fields"]["stopWaterTime"], "10:32")
+        self.row["stopWaterTime"] = "Sat Dec 30 1899 10:32:00 GMT-0500 (Eastern Standard Time)"
+        others = {k: v for k, v in self.row.items() if k not in ("water", "stopWaterTime")}
+        self.assertEqual(self.request(verb="DELETE", path=WATER + "/test-id")["totalMl"], 0)
+        self.assertEqual(self.row, {**others, "water": "", "stopWaterTime": ""})
+        self.assertEqual(self.request(path=WATER)["entries"], [])
+        self.assertEqual(API.load_water_log_payload()["pending"], {})
+        self.assertFalse(self.request(verb="DELETE", path=WATER + "/test-id")["deleted"])
+        self.request({**DRINK, "id": "new", "time": "07:15"}, path=WATER)
+        self.assertEqual(self.request()["fields"]["stopWaterTime"], "07:15")
+
+    def test_last_delete_keeps_legacy_amount_without_a_time(self):
+        self.row.update(stopWaterTime="")
+        self.request(DRINK, path=WATER)
+        self.assertEqual(self.request(verb="DELETE", path=WATER + "/test-id")["totalMl"], 450)
+        self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("450", ""))
+
+    def test_delete_lost_response(self):
+        self.row.update(water="", stopWaterTime="")
+        self.request(DRINK, path=WATER)
+        self.fail = "after"
+        self.request(verb="DELETE", path=WATER + "/test-id", status=502)
+        self.fail = None
+        self.assertEqual(self.request(verb="DELETE", path=WATER + "/test-id")["totalMl"], 0)
+        self.assertEqual(self.writes, 2)
+        self.assertEqual(API.load_water_log_payload()["pending"], {})
+
+    def test_delete_never_confirms_a_stale_stop(self):
+        self.row.update(water="", stopWaterTime="")
+        self.request(DRINK, path=WATER)
+        self.fail = "ignored_stop"
+        self.request(verb="DELETE", path=WATER + "/test-id", status=502)
+        self.assertEqual(len(self.request(path=WATER)["entries"]), 1)
+
+    def test_delete_fails_closed_if_sheet_changes(self):
+        self.row.update(water="", stopWaterTime="")
+        self.request(DRINK, path=WATER)
+        self.fail = "racing_drink"
+        self.request(verb="DELETE", path=WATER + "/test-id", status=502)
+        self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("500", "3:12 PM"))
+        self.assertEqual(len(self.request(path=WATER)["entries"]), 1)
+
+    def test_retry_old_pending_zero_with_stale_time(self):
+        self.row.update(water="", stopWaterTime="")
+        self.request(DRINK, path=WATER)
+        payload = API.load_water_log_payload()
+        payload["pending"][DAY] = {"id": DRINK["id"], "entry": None,
+                                   "before": ["150", "10:32"], "after": ["0", ""]}
+        API.write_water_log(payload)
+        self.row.update(water=0, stopWaterTime="2:30 PM")
+        self.request(verb="DELETE", path=WATER + "/test-id", status=502)
+        self.assertEqual(self.row["stopWaterTime"], "2:30 PM")
+        self.row.update(stopWaterTime="10:32 AM")
+        self.assertEqual(self.request(verb="DELETE", path=WATER + "/test-id")["totalMl"], 0)
+        self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("", ""))
+        self.assertEqual(API.load_water_log_payload()["pending"], {})
+
+    def test_browser_only_last_drink(self):
+        fields = self.request()["fields"]
+        response = self.request({"date": DAY, "base": fields, "changes": {"water": "", "stopWaterTime": ""}})
+        self.assertEqual(response["fields"], {**fields, "water": "", "stopWaterTime": ""})
 
     def test_water_total_cannot_erase_itemized_volume(self):
         self.request(DRINK, path=WATER)

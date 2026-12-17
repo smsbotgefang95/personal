@@ -1790,6 +1790,23 @@ def kpi_save(day, fields):
     return saved
 
 
+def save_water_reduction(day, before, remaining):
+    # Apps Script skips empty fields on general check-ins. A reduction with no
+    # remaining drink time updates only P:Q and compares the previous pair
+    # under its writer lock. A final deletion stores two truly empty cells.
+    response = kpi_api_request({
+        "action": "update", "date": day, "previousWater": before["water"],
+        "previousStopWaterTime": before["stopWaterTime"],
+        "water": remaining or "0", "stopWaterTime": "",
+    })
+    if response.get("success") is not True or response.get("waterUpdated") is not True:
+        raise RuntimeError("Water changed or the worksheet could not confirm the update")
+    saved = kpi_fields(day)
+    if saved["water"] != remaining or saved["stopWaterTime"] != "":
+        raise RuntimeError("Could not verify the remaining water and empty stop time")
+    return saved
+
+
 def validate_kpi_changes(base, changes):
     if not isinstance(base, dict) or not isinstance(changes, dict) or not changes.keys() <= base.keys() <= KPI_FIELDS:
         raise ValueError
@@ -1832,7 +1849,10 @@ def kpi_day(day, changes=None, base=None):
                         return 422, {"ok": False, "error": "water_below_entries",
                                      "message": "The total is lower than your logged drinks. Correct individual drinks in Water history."}
             updated = {**current, **changes}
-            if any(updated[k] != current[k] for k in KPI_SHEET_FIELDS):
+            if (changes.keys() <= {"water", "stopWaterTime"} and changes.get("water") == ""
+                    and not updated["stopWaterTime"] and (current["water"] or current["stopWaterTime"])):
+                current.update(save_water_reduction(day, current, ""))
+            elif any(updated[k] != current[k] for k in KPI_SHEET_FIELDS):
                 saved = kpi_save(day, {k: updated[k] for k in KPI_SHEET_FIELDS})
                 current.update(saved)
             if updated["sleepTracked"] != current["sleepTracked"]:
@@ -1855,6 +1875,18 @@ def settle_water(payload, day, current):
     if not pending:
         return
     observed = [current["water"], current["stopWaterTime"]]
+    # Older final deletions wrote numeric 0 and left the previous time behind.
+    # Recover only an exact interrupted deletion of the sole item, never a
+    # manually entered zero, a changed timestamp or a remaining legacy balance.
+    if pending["entry"] is None and pending["after"] == ["0", ""] and observed != pending["before"]:
+        items = [e for e in payload["entries"] if e["date"] == day]
+        if (len(items) != 1 or items[0]["id"] != pending["id"]
+                or pending["before"][0] != str(items[0]["amountMl"])
+                or observed[0] not in ("0", "") or observed[1] not in ("", pending["before"][1])):
+            raise RuntimeError("Check water history before retrying")
+        if observed != ["", ""]:
+            current.update(save_water_reduction(day, current, ""))
+        observed = pending["after"] = ["", ""]
     if observed == pending["after"]:
         entries = [item for item in payload["entries"] if item["id"] != pending["id"]]
         if pending["entry"]:
@@ -1870,8 +1902,8 @@ def settle_water(payload, day, current):
 def change_water(payload, entry, *, original=None, delete=False):
     day = entry["date"]
     current = kpi_fields(day)
-    total = water_milliliters(current["water"])
     settle_water(payload, day, current)
+    total = water_milliliters(current["water"])
     matched = next((item for item in payload["entries"] if item["id"] == entry["id"]), None)
     same_entry = matched and all(matched[k] == entry[k] for k in ("date", "time", "amountMl"))
     if (matched is None and delete) or (same_entry and not delete):
@@ -1894,7 +1926,7 @@ def change_water(payload, entry, *, original=None, delete=False):
     if not delete:
         stop = max(stop, entry["time"])
     total = max(0, max(itemized, total) - (original["amountMl"] if original else 0) + (0 if delete else entry["amountMl"]))
-    updated = {**current, "water": str(total), "stopWaterTime": stop if total else ""}
+    updated = {**current, "water": str(total) if total else "", "stopWaterTime": stop if total else ""}
     # One private intent per day. Only confirmed entries appear in GET.
     payload.setdefault("pending", {})[day] = {
         "id": entry["id"], "entry": None if delete else entry,
@@ -1902,7 +1934,10 @@ def change_water(payload, entry, *, original=None, delete=False):
         "after": [updated["water"], updated["stopWaterTime"]],
     }
     write_water_log(payload)
-    saved = kpi_save(day, updated) if updated != current else current
+    if delete and not updated["stopWaterTime"] and updated != current:
+        saved = save_water_reduction(day, current, updated["water"])
+    else:
+        saved = kpi_save(day, updated) if updated != current else current
     settle_water(payload, day, saved)
     return total, entry
 

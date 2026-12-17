@@ -1379,9 +1379,11 @@ async function syncWaterLogFromServer() {
   if (revision !== waterRevision || !Array.isArray(remote.entries)) return false;
   // Legacy site drinks were written to the browser without a source. Their
   // volume is already in the daily total. Never upload them as new drinks.
-  const local = readWaterLog().filter(entry => !entry.synced && !entry.source);
+  const previous = readWaterLog();
+  const local = previous.filter(entry => !entry.synced && !entry.source);
   const merged = new Map(local.map(entry => [entry.id, entry]));
   for (const entry of remote.entries) merged.set(entry.id, { ...entry, synced: true });
+  const removed = previous.filter(entry => !merged.has(entry.id));
   writeWaterLog([...merged.values()]);
   // A refresh may confirm a drink whose POST response was lost. The next
   // drink of the same size should then get a new ID.
@@ -1396,6 +1398,11 @@ async function syncWaterLogFromServer() {
   renderTodayWaterLog();
   renderWaterHistory();
   renderFluidComparisonChart();
+  // A phone deletion can leave an older calendar total in the dashboard
+  // and the open editor even after the individual event has disappeared.
+  if (removed.length) {
+    await Promise.all([loadData(), removed.some(entry => entry.date === loadedEntryDate) && onDateChange()]);
+  }
   return true;
 }
 
@@ -1440,10 +1447,13 @@ function hasMetricValue(value) {
 }
 
 function applyLocalHydrationForDate(dateStr) {
-  const total = waterTotalForDate(dateStr);
+  // A day read can finish before hydration sync removes a deleted phone
+  // entry from the cache. Only browser-only drinks may fill a blank day.
+  const local = waterEntriesForDate(dateStr).filter(entry => !entry.synced && !entry.source);
+  const total = local.reduce((sum, entry) => sum + waterNumber(entry.amountMl), 0);
   if (!total) return false;
   document.getElementById('water').value = String(total);
-  const stopTime = latestWaterEntryTimeForDate(dateStr);
+  const stopTime = local[0].time;
   if (stopTime) document.getElementById('stopWaterTime').value = timeInputValue(stopTime);
   return true;
 }
@@ -1455,11 +1465,6 @@ function setSavedTodayWaterFromRows(rows) {
     ? Number(todayRow.water)
     : 0;
   if (!Number.isFinite(savedTodayWaterMl)) savedTodayWaterMl = 0;
-}
-
-function latestWaterEntryTimeForDate(dateStr) {
-  const entries = waterEntriesForDate(dateStr);
-  return entries.length ? entries[0].time : '';
 }
 
 function setWaterLogStatus(message, type = '') {
@@ -1574,21 +1579,39 @@ async function changeBrowserWater(date, oldEntry, newEntry) {
   const fields = await readDay(date);
   const total = Math.max(waterNumber(fields.water), waterTotalForDate(date));
   const delta = waterNumber(newEntry?.amountMl) - waterNumber(oldEntry?.amountMl);
-  const changes = { water: String(Math.max(0, total + delta)) };
+  const nextTotal = Math.max(0, total + delta);
+  // A purely local final drink needs no shared write.
+  if (!nextTotal && !hasWaterValue(fields.water) && !fields.stopWaterTime && !urineAdminKey()) return 0;
+  const changes = { water: nextTotal ? String(nextTotal) : '' };
   const times = waterEntriesForDate(date).filter(e => e.id !== oldEntry?.id).map(e => e.time);
   if (newEntry) times.push(newEntry.time);
   if (fields.stopWaterTime && fields.stopWaterTime !== oldEntry?.time) times.push(fields.stopWaterTime);
-  const stop = times.sort().pop() || '';
-  if (stop !== fields.stopWaterTime) changes.stopWaterTime = stop;
+  const stop = nextTotal ? times.sort().pop() || '' : '';
+  if (!nextTotal || stop !== fields.stopWaterTime) changes.stopWaterTime = stop;
   const result = await saveDay(date, fields, changes);
   if (result.conflict) throw new Error('Water changed on another device. Refresh and review the total.');
+  if (!nextTotal && (hasWaterValue(result.fields.water) || result.fields.stopWaterTime)) {
+    throw new Error('Daily could not confirm the deletion. Refresh and try again.');
+  }
   return Number(result.fields.water);
 }
 
 function refreshWaterDay(date, total) {
   if (hasWaterValue(total)) {
     const row = lastLoadedRows.find(item => item.date === date);
-    if (row) row.water = total;
+    // DELETE returns a numeric zero, but an empty calendar day has two
+    // blank fields. Update the cache even if the follow-up reads fail.
+    if (total === 0) {
+      if (row) row.water = row.stopWaterTime = '';
+      if (loadedEntryDate === date && entryInitial) {
+        const edits = entryEdits();
+        for (const key of ['water', 'stopWaterTime']) {
+          if (key in edits) continue;
+          document.getElementById(key).value = entryInitial[key] = entryBase[key] = '';
+          if (dayConflict) dayConflict.fields[key] = '';
+        }
+      }
+    } else if (row) row.water = total;
     if (date === todayStr) {
       savedTodayWaterLoaded = true;
       savedTodayWaterMl = total;
@@ -1596,8 +1619,8 @@ function refreshWaterDay(date, total) {
   }
   renderWaterHistory();
   renderTodayWaterLog();
-  if (loadedEntryDate === date) onDateChange();
   loadData();
+  if (loadedEntryDate === date) return onDateChange();
 }
 
 async function addWater(date, amount, time, fromHistory) {
@@ -1672,7 +1695,7 @@ async function changeWaterEntry(entry, replacement) {
     const remaining = readWaterLog().filter(item => item.id !== entry.id);
     if (replacement) remaining.push(replacement);
     writeWaterLog(remaining);
-    refreshWaterDay(entry.date, total);
+    await refreshWaterDay(entry.date, total);
   } finally {
     waterSavePending = false;
   }
@@ -1793,6 +1816,16 @@ async function saveDay(date, before, changes) {
   if (conflictingKeys(latest, base, changes).length) return { fields: latest, conflict: true };
   const fields = { ...latest, ...changes };
   const params = new URLSearchParams({ action: 'update', date, ...fields });
+  const clearWater = changes.water === '' && fields.stopWaterTime === '' &&
+    Object.keys(changes).every(key => key === 'water' || key === 'stopWaterTime') &&
+    (hasWaterValue(latest.water) || latest.stopWaterTime);
+  if (clearWater) {
+    // The legacy update uses a guarded zero to clear both saved cells.
+    params.set('water', '0');
+    params.set('stopWaterTime', '');
+    params.set('previousWater', latest.water);
+    params.set('previousStopWaterTime', latest.stopWaterTime);
+  }
   if (fields.stopWaterTime) {
     const [hour, minute] = fields.stopWaterTime.split(':');
     params.set('stopWaterTime', (Number(hour) % 12 || 12) + ':' + minute + (Number(hour) >= 12 ? ' PM' : ' AM'));
@@ -1800,6 +1833,11 @@ async function saveDay(date, before, changes) {
   const res = await fetch(API + '?' + params.toString(), { cache: 'no-store' });
   const data = await res.json();
   if (!res.ok || !data.success) throw new Error(data.message || 'Save failed.');
+  if (clearWater) {
+    const saved = await readDay(date);
+    if (hasWaterValue(saved.water) || saved.stopWaterTime) throw new Error('Could not confirm the deletion. Refresh and try again.');
+    return { fields: saved, conflict: false };
+  }
   return { fields, conflict: false };
 }
 
