@@ -916,9 +916,15 @@ for (const phone of [true, false]) test('dashboard requires two fresh confirmati
   bridge.dashboard = {now:500,server:1,rows:{mac:row,iphone:{...row}}}
   await click('retry')
   assert.match(status(), /Fully synchronized/)
-  for (const changes of [{revision:0},{checked:300},{clean:false},{success:499}]) {
+  for (const [changes, expected] of [
+    [{revision:0}, /Awaiting synchronization/],
+    [{checked:380,success:380}, /Last confirmed synchronized/],
+    [{clean:false}, /Awaiting synchronization/],
+    [{success:499}, /Confirmation unavailable/],
+  ]) {
     bridge.dashboard.rows.iphone = {...row,...changes}
     await click('retry')
+    assert.match(status(), expected)
     assert.doesNotMatch(status(), /Fully synchronized/)
   }
 })

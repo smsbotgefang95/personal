@@ -993,22 +993,35 @@
   function dashboard(verified) {
     const d = snapshot
     const age = d ? (Date.now() - d.fetched) / 1000 : Infinity
-    let full = !!verified && d?.server === replica.cache.revision && age >= 0 && age < 120 && navigator.onLine !== false
+    let matched = d?.server === replica.cache.revision
+    let waiting = replica.cache.pending.length > 0 || replica.cache.revision < d?.server
+    let fresh = !!verified && age >= 0 && age < 120 && navigator.onLine !== false
     const time = t => t ? esc(new Date(t * 1000).toLocaleString()) : 'Unknown'
     const devices = ['mac', 'iphone'].map(key => {
       const row = d?.rows[key]
-      const stale = row && (age < 0 || d.now - row.checked + age >= 120)
-      const state = !row ? 'Unknown' : row.revision < d.server ? 'Behind' :
-        !row.clean ? 'Pending changes' : stale ? 'Stale' :
-        row.success === row.checked && row.revision === d.server ? 'Confirmed' : 'Unverified'
-      if (state !== 'Confirmed') full = false
-      return `<h3>${key === 'mac' ? 'Mac' : 'iPhone'} · ${esc(row?.revision ?? '—')} · ${state}${stale && state !== 'Stale' ? ' (stale)' : ''}</h3>
+      const behind = row && row.revision < d.server
+      const confirmed = row?.clean === true && row.success > 0 &&
+        row.success === row.checked && row.revision === d.server
+      const recent = confirmed && row.checked <= d.now && d.now - row.checked + age < 120
+      if (behind || row?.clean === false) waiting = true
+      if (!confirmed) matched = false
+      if (!recent) fresh = false
+      const state = !row ? 'Unknown' : behind ? 'Behind' : !row.clean ? 'Pending changes' :
+        !confirmed ? 'Unverified' : recent ? 'Confirmed' : 'Last confirmed'
+      return `<h3>${key === 'mac' ? 'Mac' : 'iPhone'} · ${esc(row?.revision ?? '—')} · ${state}</h3>
         <p>Last successful sync · ${time(row?.success)}<br>Silent push received · ${time(row?.received)}</p>`
     }).join('')
+    const status = waiting ? '<strong style="color:#956000">● Awaiting synchronization</strong>' :
+      !matched ? '<strong>Confirmation unavailable</strong>' :
+      fresh ? '<strong style="color:#197447">✓ Fully synchronized</strong>' :
+      '<strong style="color:#656565">○ Last confirmed synchronized</strong>'
+    const detail = waiting ? 'A revision is behind or changes are waiting to upload.' :
+      !matched ? 'Sync now to check both devices.' :
+      'Both devices confirmed this revision by ' + time(Math.max(d.rows.mac.success, d.rows.iphone.success)) +
+        (fresh ? '.' : '. Newer offline edits may still be waiting.')
     return `<section class="le-block"><h2>Sync Dashboard</h2>
-      ${full ? '<strong style="color:#197447">✓ Fully synchronized</strong>' : '<strong>Sync unconfirmed</strong>'}
-      <p>Server revision ${esc(d?.server ?? '—')} · Checked ${time(d?.now)}</p>${devices}
-      <p>Reports expire after two minutes. An offline device may have newer edits.</p></section>`
+      ${status}<p>${detail}</p>
+      <p>Server revision ${esc(d?.server ?? '—')} · Checked ${time(d?.now)}</p>${devices}</section>`
   }
   function syncView() {
     const { data, conflicts } = replica.view,
@@ -1493,7 +1506,7 @@
   })
   theme.addEventListener('change', landscape)
   new ResizeObserver(landscape).observe($('#le-cover'))
-  window.addEventListener('offline', () => { snapshot = null; if (state.view === 'sync') updated() })
+  window.addEventListener('offline', () => { if (state.view === 'sync') updated() })
   setInterval(() => {
     if (snapshot && state.view === 'sync' && !document.hidden &&
         Object.values(snapshot.rows).some(r => snapshot.now - r.checked + (Date.now()-snapshot.fetched)/1000 >= 120)
