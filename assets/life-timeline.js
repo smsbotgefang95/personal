@@ -157,6 +157,19 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if (p.type==='book'||p.type==='reading') {
+        const group=p.type==='book'?'lifeBooks':'bookReading'
+        const v=p.value, other=data[group]?.[p.id]??null
+        check(v.id===p.id && /^book-[a-f0-9]{32}$/.test(p.id))
+        if(p.type==='book') {
+          check(typeof v.title==='string'&&v.title.trim()&&Array.isArray(v.chapters)&&
+            v.chapters.every(c=>typeof c.title==='string'&&Array.isArray(c.items)&&
+              c.items.every(i=>typeof i.key==='string'&&Array.isArray(i.media))))
+        } else check(typeof v.page==='string'&&Array.isArray(v.marks))
+        if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
+        data[group]={...data[group],[p.id]:v}
+        continue
+      }
       if (p.type === 'legacy') {
         const v=p.value, other=data.lifeStory?.[p.id]??null
         check(v.id===p.id && validDate(v.date) && typeof v.title==='string' && v.title.trim() &&
@@ -2078,7 +2091,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 ;
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
-  legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
   supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
@@ -2218,7 +2231,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
+    return lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
       ${action('dashOpen','Start reflection','calendar')}${action('people','People')}</div></div>`
@@ -3803,6 +3816,327 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
     render()
   }
   return {page,act,input,related,dashboard}
+}
+
+;
+'use strict'
+// Only book-specific writing and stable source keys are saved. Resolve the
+// current sources on every view, respecting journal visibility and merges.
+window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,now,esc,btn,link,cover,
+  planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}){
+  const books=data.lifeBooks||{}, reading=data.bookReading||{}, id=state.ref, dk='bk:'+id
+  const styles=['Classic Memoir','Family Photo Book','Letters & Wisdom']
+  const seasons=['spring','summer','fall','winter']
+  const clone=x=>JSON.parse(JSON.stringify(x))
+  const blank=()=>({id:planId('chapter'),title:'',intro:'',items:[]})
+  const fresh=()=>({id:planId('book'),title:'',subtitle:'',dedication:'',intro:'',season:'fall',
+    style:styles[0],status:'In progress',chapters:[blank()]})
+  const sample={title:'The Long Way Home',subtitle:'回家的路',season:'summer',style:styles[0],
+    dedication:'For the ones who always waited at the gate.',intro:'Sample book · These pages are fictional and stay outside your library.',
+    chapters:[{id:'gate',title:'At the garden gate',intro:'We took the long way home on Sundays. Grandpa knew where the figs grew over the wall, and I knew which stones would wobble under our feet.',items:[]},
+      {id:'light',title:'一盏灯 · A light in the window',intro:'天黑了，厨房的灯亮了。外婆把两双筷子摆在碗边，笑着说：“回来啦。”\n\nThe kitchen light came on at dusk. Two pairs of chopsticks waited beside the bowls.',items:[]}]}
+  const row=h=>'<div class="le-row">'+h+'</div>'
+  const note=t=>'<p class="le-mini">'+esc(t)+'</p>'
+  const prose=t=>t?'<p class="bk-prose">'+esc(t)+'</p>':''
+  const control=(a,t,v='',primary=false)=>btn(a,esc(t),primary?'le-go':'le-ghost',v)
+  const field=(label,k,v,area=false)=>'<label class="le-field">'+esc(label)+(area?
+    '<textarea rows="3" name="'+k+'">'+esc(v)+'</textarea>':'<input name="'+k+'" value="'+esc(v)+'">')+'</label>'
+  const select=(label,k,v,options)=>'<label class="le-field">'+esc(label)+'<select name="'+k+'">'+options.map(t=>
+    '<option value="'+esc(t)+'" '+(v===t?'selected':'')+'>'+esc(t[0].toUpperCase()+t.slice(1))+'</option>').join('')+'</select></label>'
+  const view=h=>'<div class="le-length pg pv-page le-form bk-page">'+h+'</div>'
+  const art=s=>'<canvas aria-hidden="true" data-season="'+(seasons.includes(s)?s:'fall')+'"></canvas>'
+  const jacket=b=>'<div class="bk-jacket bk-style'+styles.indexOf(b.style)+'">'+art(b.season)+
+    '<strong>'+esc(b.title||'Untitled')+'</strong><span>'+esc(b.subtitle)+'</span></div>'
+  const byRecent=()=>Object.values(books).sort((a,b)=>(reading[b.id]?.opened||0)-(reading[a.id]?.opened||0)||b.updated-a.updated)
+  const resume=b=>control('bkRead',reading[b.id]?'Continue reading':'Read',b.id,true)
+  function dashboard(){
+    const list=byRecent()
+    return '<section class="lc-box pv-summary">'+row(link('bookshelf','My Bookshelf')+control('bkNew','Create book'))+
+      (list.length?'<div class="bk-mini">'+list.slice(0,3).map(b=>btn('bkRead',jacket(b),'bk-cover-button',b.id)).join('')+'</div>'+
+        row(resume(list[0])+note(list[0].title)) : link('bkSample','Read a sample book'))+'</section>'
+  }
+  function shelf(){
+    cover('My Bookshelf','Your private collection')
+    const all=byRecent(), filter=state.filter||'All'
+    const list=all.filter(b=>filter==='All'||b.status===filter||filter==='Recent'&&reading[b.id])
+    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+link('bkYear','Start a '+now.slice(0,4)+' yearbook'))+
+      Object.keys(drafts).filter(k=>k.startsWith('bk:')).map(k=>link('bkEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(3))).join('')+
+      (all.length?row(['All','In progress','Completed','Recent'].map(t=>control('bkFilter',t,t,t===filter)).join('')):'')+
+      '<div class="bk-shelf">'+list.map(b=>'<article>'+btn('bkRead',jacket(b),'bk-cover-button',b.id)+
+        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id))+'</article>').join('')+'</div>'+
+      (!all.length?'<article class="bk-example">'+jacket(sample)+'<div><h2>Start with a story</h2>'+note('Choose memories, arrange chapters and add your own words. The originals stay in your journal.')+
+        link('bkSample','Open this sample')+'</div></article>':!list.length?note('No books in this view yet.'):''))
+  }
+  let index
+  function sources(){
+    if(index) return index
+    index=new Map()
+    function put(key,type,title,date,text,extra={}){
+      index.set(key,{key,type,title,date:date||'',text,...extra})
+    }
+    for(const s of stories){
+      const media=(s.raw.appleResources||[])
+      put('entry:'+s.id,s.raw.reviewPeriod?'Reflections':s.journal?'Journal':'Memories',s.title,s.date,
+        s.note===s.title?'':s.note,{favorite:s.fav,media:Array.isArray(media)?media.filter(p=>/^\.\.\/Resources\/[a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4)$/i.test(p)):[]})
+      if(s.lesson) put('lesson:'+s.id,'Lessons',s.title,s.date,s.lesson)
+    }
+    const labels={chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',
+      shared:'Shared experiences',value:'Values',principle:'Principles'}
+    const omit=new Set(['id','kind','date','updated','title','person','status','origin','revisit','rank','period','stage'])
+    for(const [prefix,records] of [['life',data.lifeStory],['relationship',data.relationships],['value',data.valuesLibrary]]){
+      for(const x of Object.values(records||{})){
+        if(prefix==='value'&&!['value','principle'].includes(x.kind)) continue
+        const text=Object.entries(x).filter(([k,v])=>!omit.has(k)&&typeof v==='string'&&v.trim()).map(([,v])=>v).join('\n\n')
+        const type=labels[x.kind]||'Relationships'
+        const person=x.person&&PeopleMerge.normalize(data,x.person)
+        put(prefix+':'+x.id,type,[person,x.title].filter(Boolean).join(' · ')||type,x.date,text)
+      }
+    }
+    for(const [period,text] of Object.entries(data.reflections||{})) if(typeof text==='string'&&text.trim())
+      put('reflection:'+period,'Reflections',period+' reflection',period,text)
+    return index
+  }
+  const book=state.book, chapter=book?.chapters[state.active]
+  function results(){
+    const q=(state.query||'').trim().toLowerCase(), type=state.type||'All sources'
+    const used=new Set(book.chapters.flatMap(c=>c.items.map(i=>i.key)))
+    const matches=[...sources().values()].filter(s=>!used.has(s.key)&&
+      (type==='All sources'||s.type===type||type==='Favorites'&&s.favorite||type==='Photos & videos'&&s.media?.length)&&
+      (!q||[s.title,s.date,s.text].some(t=>t?.toLowerCase().includes(q))))
+    const limit=state.limit||15
+    return matches.slice(0,limit).map(s=>link('bkAdd',[s.date,s.type,s.title].filter(Boolean).join(' · '),s.key)).join('')+
+      (matches.length>limit?control('bkMore','More results'):'')||note('No more matching sources.')
+  }
+  const moveButtons=(kind,i,n)=> (i?control('bkUp'+kind,'Move up',i):'')+(i+1<n?control('bkDown'+kind,'Move down',i):'')
+  function itemCard(item,i){
+    const s=sources().get(item.key)
+    return '<article class="lc-box"><h3>'+esc(s?.title||'Source unavailable')+'</h3>'+note(s?[s.type,s.date].join(' · '):'This page is omitted while its source is unavailable.')+
+      (s?.media||[]).map((path,m)=>{
+        const chosen=item.media.find(a=>a.path===path)
+        const k=i+'-'+m
+        return '<label class="fw-choice"><input type="checkbox" name="include-'+k+'" '+(chosen?'checked':'')+'>Include media '+(m+1)+'</label>'+
+          mediaGrid({appleResources:[path]})+field('Caption '+(m+1),'caption-'+k,chosen?.caption)
+      }).join('')+row(moveButtons('Item',i,chapter.items.length)+control('bkRemove','Remove from book',i))+'</article>'
+  }
+  function builder(){
+    cover('Book Builder','Private draft · Your sources stay unchanged')
+    const types=['All sources','Favorites','Photos & videos',...new Set([...sources().values()].map(s=>s.type))]
+    return view('<form class="le-form" id="bk-form">'+row(control('bkSave','Save book','',true)+control('bkPreview','Preview')+control('bkDiscard','Discard draft'))+
+      '<p class="le-mini" role="status" id="bk-status"></p>'+
+      field('Book title','title',book.title)+field('Subtitle','subtitle',book.subtitle)+
+      '<div class="bk-pair">'+select('Cover landscape','season',book.season,seasons)+select('Design','style',book.style,styles)+'</div>'+
+      select('Book status','status',book.status,['In progress','Completed'])+
+      field('Dedication','dedication',book.dedication,true)+field('Introduction','intro',book.intro,true)+
+      '<h2>Chapters</h2>'+note('Drag the handle or use the move buttons. Select a chapter to edit its pages.')+
+      '<div id="bk-order">'+book.chapters.map((c,i)=>'<div class="bk-order" data-chapter="'+i+'"><span class="bk-grip" aria-hidden="true">⠿</span>'+
+        control('bkChapter',(i+1)+' · '+(c.title||'Untitled'),i,i===state.active)+row(moveButtons('Chapter',i,book.chapters.length))+'</div>').join('')+'</div>'+
+      row(control('bkAppend','Add chapter')+control('bkSort','Chronological order')+(book.chapters.length>1?control('bkDrop','Remove chapter'):''))+
+      '<h2 id="bk-chapter">Chapter '+(state.active+1)+'</h2>'+field('Chapter title','chapterTitle',chapter.title)+field('Chapter introduction','chapterIntro',chapter.intro,true)+
+      chapter.items.map(itemCard).join('')+'<h3 id="bk-picker">Add to this chapter</h3>'+
+      note('Choose individual sources. Change which photos or videos appear and add captions above.')+
+      select('Source type','sourceType',state.type||'All sources',types)+
+      '<label class="le-field">Search titles, dates and text<input name="query" type="search" value="'+esc(state.query)+'"></label>'+
+      '<div id="bk-results">'+results()+'</div>'+row(control('bkSave','Save book','',true)+control('bkPreview','Preview'))+'</form>')
+  }
+  function read(){
+    const f=new FormData(document.querySelector('#bk-form'))
+    for(const k of ['title','subtitle','season','style','status','dedication','intro']) book[k]=f.get(k)
+    chapter.title=f.get('chapterTitle')
+    chapter.intro=f.get('chapterIntro')
+    chapter.items.forEach((item,i)=>{
+      const media=sources().get(item.key)?.media||[]
+      item.media=item.media.filter(a=>!media.includes(a.path))
+      media.forEach((path,m)=>{
+        const key=i+'-'+m
+        if(f.has('include-'+key)) item.media.push({path,caption:f.get('caption-'+key)})
+      })
+    })
+  }
+  async function remember(){
+    drafts[dk]={fields:clone(book),base:state.base,active:state.active,id:'',areas:[],originalAreas:[]}
+    const status=document.querySelector('#bk-status')
+    const saved=await persistDrafts()
+    if(status) status.textContent=saved?'Draft saved on this device':'Draft storage unavailable. Save the book before leaving.'
+    if(!saved) notify('Draft storage unavailable. Save the book before leaving.')
+  }
+  function input(el){
+    if(['query','sourceType'].includes(el.name)){
+      state[el.name==='query'?'query':'type']=el.value
+      state.limit=15
+      document.querySelector('#bk-results').innerHTML=results()
+      return
+    }
+    if(state.confirm){
+      document.querySelector('[data-do=bkDiscard]').textContent='Discard draft'
+      const drop=document.querySelector('[data-do=bkDrop]')
+      if(drop) drop.textContent='Remove chapter'
+    }
+    state.confirm=''
+    read()
+    return remember()
+  }
+  function pages(b){
+    const list=[{id:'cover',title:b.title||'Untitled',front:true}]
+    for(const [i,c] of b.chapters.entries()){
+      list.push({id:c.id,title:c.title||'Chapter '+(i+1),intro:c.intro,number:i+1})
+      for(const item of c.items){
+        const s=sources().get(item.key)
+        if(s) list.push({id:item.key,title:s.title,source:s,item})
+      }
+    }
+    return list
+  }
+  function reader(){
+    const b=state.preview||books[id]
+    cover('Reading Mode',state.sample?'Sample book':state.preview?'Draft preview':b?.title)
+    if(!b) return view(note('Book unavailable.'))
+    const list=pages(b), progress=state.progress||reading[id]||{marks:[]}
+    const n=Math.max(0,list.findIndex(p=>p.id===progress.page)), p=list[n]
+    const marked=progress.marks.includes(p.id)
+    let body
+    if(p.front) body=jacket(b)+prose(b.dedication)+prose(b.intro)
+    else if(p.number) body=art(b.season)+note('Chapter '+p.number)+'<h2>'+esc(p.title)+'</h2>'+prose(p.intro)
+    else {
+      const s=p.source
+      const media=p.item.media.filter(m=>s.media?.includes(m.path)).map(m=>'<figure>'+mediaGrid({appleResources:[m.path]})+'<figcaption>'+esc(m.caption)+'</figcaption></figure>').join('')
+      body=note(s.date)+'<h2>'+esc(s.title)+'</h2>'+(b.style===styles[1]?media+prose(s.text):prose(s.text)+media)
+    }
+    const nav=()=>row((n?control('bkGo','Previous',list[n-1].id):'')+note('Page '+(n+1)+' of '+list.length)+
+      (n<list.length-1?control('bkGo','Next page',list[n+1].id,true):control('bkGo','Front cover','cover')))
+    const toc=only=>list.map((page,i)=>only&&!progress.marks.includes(page.id)?'':link('bkGo',(i+1)+' · '+page.title,page.id)).join('')
+    return view(row(control('bkMode',state.dark?'Light mode':'Dark mode')+control('bkMark',marked?'Remove bookmark':'Bookmark'))+
+      '<details class="pg-fold"><summary>Contents & bookmarks</summary><div class="bk-toc">'+(toc(true)?'<h3>Bookmarks</h3>'+toc(true):'')+
+      '<h3>Contents</h3>'+toc(false)+'</div></details>'+nav()+
+      '<article class="bk-paper bk-style'+styles.indexOf(b.style)+(state.dark?' bk-night':'')+'">'+body+'</article>'+nav())
+  }
+  function page(){
+    if(state.view==='bkReader') return reader()
+    if(state.view==='bkBuilder') return builder()
+    return shelf()
+  }
+  function reorder(from,to){
+    const active=chapter.id
+    const [c]=book.chapters.splice(from,1)
+    book.chapters.splice(to,0,c)
+    state.active=book.chapters.findIndex(c=>c.id===active)
+  }
+  function mount(root){
+    for(const canvas of root.querySelectorAll('canvas[data-season]')) if(canvas.clientWidth) paint(canvas,canvas.dataset.season,true)
+    for(const handle of root.querySelectorAll('.bk-grip')){
+      handle.onpointerdown=e=>{
+        e.preventDefault()
+        handle.setPointerCapture(e.pointerId)
+        handle.classList.add('bk-moving')
+      }
+      handle.onpointermove=e=>{
+        if(!handle.hasPointerCapture(e.pointerId)) return
+        const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-chapter]')
+        for(const row of root.querySelectorAll('[data-chapter]')) row.classList.toggle('bk-target',row===target)
+        if(e.clientY<scroller.getBoundingClientRect().top+45) scroller.scrollTop-=18
+        if(e.clientY>scroller.getBoundingClientRect().bottom-45) scroller.scrollTop+=18
+      }
+      handle.onlostpointercapture=()=>{
+        handle.classList.remove('bk-moving')
+        root.querySelector('.bk-target')?.classList.remove('bk-target')
+      }
+      handle.onpointerup=e=>{
+        const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-chapter]')
+        if(!target||!root.contains(handle)) return
+        read()
+        reorder(Number(handle.parentElement.dataset.chapter),Number(target.dataset.chapter))
+        remember()
+        render(scroller.scrollTop)
+      }
+    }
+  }
+  async function act(a,v){
+    if(a==='bkFilter') state.filter=v
+    else if(['bkNew','bkEdit','bkYear'].includes(a)){
+      const initial=a==='bkEdit'?books[v]:fresh()
+      const key=a==='bkEdit'?v:initial.id, draft=drafts['bk:'+key]
+      change('bkBuilder',key)
+      const next=getState()
+      next.base=draft?draft.base:books[key]||null
+      next.book=clone(draft?.fields||initial)
+      next.active=draft?.active||0
+      if(a==='bkYear'){next.book.title=now.slice(0,4)+' Yearbook';next.query=now.slice(0,4)}
+    } else if(['bkPreview','bkRead','bkSample'].includes(a)){
+      if(a==='bkPreview') read()
+      if(a==='bkRead'&&books[v]){
+        const before=reading[v]||null
+        const value={id:v,page:'cover',marks:[],...before,opened:Date.now()}
+        if(!await savePlanEdit({type:'reading',id:v,before,value})) notify('Reading without saving your recent activity.')
+      }
+      change('bkReader',v)
+      const next=getState()
+      next.sample=a==='bkSample'
+      next.preview=a==='bkPreview'?clone(book):a==='bkSample'?sample:null
+      next.dark=matchMedia('(prefers-color-scheme: dark)').matches
+    } else if(a==='bkMode') state.dark=!state.dark
+    else if(a==='bkGo'||a==='bkMark'){
+      const before=reading[id]||null
+      const x=state.progress||before||{id,page:'cover',marks:[]}
+      const list=pages(state.preview||books[id])
+      const page=a==='bkGo'?v:list.find(p=>p.id===x.page)?.id||'cover'
+      const marks=new Set(x.marks)
+      if(a==='bkMark') marks.has(page)?marks.delete(page):marks.add(page)
+      const value={id,page,marks:[...marks],opened:Date.now()}
+      if(state.preview) state.progress=value
+      else if(!await savePlanEdit({type:'reading',id,before,value})) return
+    } else {
+      read()
+      const i=Number(v), delta=a.startsWith('bkUp')?-1:1
+      if(a==='bkMore'){
+        state.limit=(state.limit||15)+15
+        document.querySelector('#bk-results').innerHTML=results()
+        return
+      }
+      if(a==='bkSave'||a==='bkDiscard'){
+        if(a==='bkSave'){
+          if(!book.title.trim()) return notify('Enter a book title.')
+          if(!await savePlanEdit({type:'book',id,before:state.base,value:{...book,updated:Date.now()}})) return
+        } else if(state.confirm!==a){
+          state.confirm=a
+          document.querySelector('[data-do=bkDiscard]').textContent='Confirm discard'
+          return
+        }
+        delete drafts[dk]
+        if(!await persistDrafts()) notify('Could not clear the local draft.')
+        undo()
+        render()
+        return
+      }
+      if(a==='bkAdd'){
+        const s=sources().get(v)
+        if(!s||book.chapters.some(c=>c.items.some(j=>j.key===v))) return
+        chapter.items.push({key:v,media:(s.media||[]).map(path=>({path,caption:''}))})
+      } else if(a==='bkRemove') chapter.items.splice(i,1)
+      else if(a==='bkAppend'){book.chapters.push(blank());state.active=book.chapters.length-1}
+      else if(a==='bkChapter') state.active=i
+      else if(a==='bkDrop'){
+        if(state.confirm!==a){
+          state.confirm=a
+          document.querySelector('[data-do=bkDrop]').textContent='Confirm removal'
+          return
+        }
+        book.chapters.splice(state.active,1)
+        state.active=0
+      } else if(a==='bkSort'){
+        const date=item=>sources().get(item.key)?.date||'9999'
+        for(const c of book.chapters) c.items.sort((a,b)=>date(a).localeCompare(date(b)))
+        book.chapters.sort((a,b)=>date(a.items[0]||{}).localeCompare(date(b.items[0]||{})))
+        state.active=book.chapters.indexOf(chapter)
+      } else if(a.endsWith('Chapter')) reorder(i,i+delta)
+      else if(a.endsWith('Item')) chapter.items.splice(i+delta,0,chapter.items.splice(i,1)[0])
+      state.confirm=''
+      if(a!=='bkChapter') void remember()
+      render(scroller.scrollTop)
+      if(['bkAppend','bkChapter'].includes(a)) document.querySelector('#bk-chapter').scrollIntoView()
+      return
+    }
+    render()
+  }
+  return {page,act,mount,input,dashboard}
 }
 
 ;
@@ -5460,7 +5794,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
     undo()
     render()
   }
-  const centers = {legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -5713,6 +6047,11 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function bookshelf() {
+    return window.LifeBookshelf({state,getState:()=>state,data:replica.view.data,stories,mediaGrid,scroller,
+      now:today(),esc,btn,link,cover,planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
+  }
+  const bookPage=()=>bookshelf().page()
   function legacy() {
     return window.LifeLegacy({state,getState:()=>state,data:replica.view.data,stories,people:people(),mediaGrid,
       sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
@@ -5741,7 +6080,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -5760,6 +6099,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const renderers = {
+    bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
@@ -5853,6 +6193,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
+      bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
       fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
@@ -6079,6 +6420,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
     const reviewTags = missing && ['all','journal'].includes(filter)
       ? btn('untagged', 'Review untagged journal entries · ' + missing + ' across all years', 'le-ghost le-tag-review') : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('bk:')) return link('bkEdit','Continue book draft · '+(draft.fields.title||'Untitled'),key.slice(3))
       if (key.startsWith('ls:')) return link('lsEdit','Continue life story draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('rc:')) return link('rcEdit','Continue relationship draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('values:')) return link('pvEdit','Continue values draft · '+(draft.fields.title||draft.fields.date),key.slice(7))
@@ -6280,7 +6622,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -6310,7 +6652,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    if (saving || editor || state.view==='lsEditor') return
+    if (saving || editor || ['lsEditor','bkBuilder'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -6368,6 +6710,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
     relatedValues=null
     main.innerHTML = renderers[v]()
     void loadMedia(main)
+    if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
@@ -6469,6 +6812,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
     if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
@@ -6862,6 +7206,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
           state.links = new Set(state.values.linkedIds || [])
           break
         case 'goalSave': return saveGoal()
+        case 'bookshelf':
         case 'legacy':
         case 'relationships':
         case 'values':
@@ -6961,6 +7306,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='bk-form') return run('bkSave')
     if (event.target.id==='ls-form') return run('lsSave')
     if (event.target.id==='rc-form') return run('rcSave')
     if (event.target.id==='pv-form') return run('pvSave')
@@ -6971,6 +7317,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
     if (event.target.closest('#ls-form')) return legacy().input(event.target)
     if (event.target.closest('#rc-form')) return relationships().remember()
     if (event.target.id==='rc-person') return run('rcPerson',event.target.value)

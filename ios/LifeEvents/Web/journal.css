@@ -2567,6 +2567,59 @@ body {
 #le-journal .ls-page .lc-copy strong { white-space:normal; -webkit-line-clamp:unset }
 #le-journal .ls-page .lc-box > div { min-width:0 }
 
+/* Bookshelf and the reading surface use the journal's local type and landscapes. */
+#le-journal .bk-page { --book:Georgia,'Songti SC','Life Song',serif; container-type:inline-size }
+#le-journal .bk-page :is(button,input,select,textarea), #le-journal .bk-mini button {
+  max-width:100%; white-space:normal; overflow-wrap:anywhere
+}
+#le-journal :is(.bk-shelf,.bk-mini,.bk-pair,.bk-example) { display:grid; gap:18px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#le-journal .bk-shelf { grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:28px }
+#le-journal .bk-shelf article { display:grid; gap:12px; align-content:start }
+#le-journal .bk-mini { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+#le-journal .bk-example { align-items:center; background:var(--soft); padding:clamp(12px,4cqw,30px); border-radius:16px }
+#le-journal .bk-example .le-mini { margin-block:14px }
+#le-journal .bk-cover-button { width:100%; display:block; background:none; border:none; padding:0 }
+#le-journal .bk-jacket {
+  width:100%; max-width:285px; margin:auto; min-height:240px; background:#184a43; color:#fff7de;
+  border-radius:3px 12px 12px 3px; box-shadow:0 7px 14px #2d271926,inset 7px 0 #0002,inset 8px 0 #fee6ab55;
+  display:flex; flex-direction:column; justify-content:center; gap:14px; padding:24px 16px 26px 22px;
+  text-align:center; font:700 22px/1.26 Georgia,'Songti SC','Life Song',serif; overflow-wrap:anywhere
+}
+#le-journal .bk-jacket canvas { width:100%; height:auto; aspect-ratio:1.94; border:1px solid #f1d69299 }
+#le-journal .bk-jacket span { font-size:14px; color:#f5deb5; font-weight:500 }
+#le-journal .bk-jacket.bk-style1 { background:#263f59; padding:12px 12px 24px 16px }
+#le-journal .bk-jacket.bk-style2 { background:#783d2b }
+#le-journal .bk-mini .bk-jacket { min-height:125px; padding:10px 6px 12px 11px; font-size:14px }
+#le-journal .bk-mini .bk-jacket span { display:none }
+#le-journal .bk-order { display:flex; align-items:center; gap:8px; flex-wrap:wrap; border-bottom:1px solid var(--edge); padding-block:10px }
+#le-journal .bk-order .le-row { margin-left:auto }
+#le-journal .bk-grip { touch-action:none; cursor:grab; font-size:26px; color:var(--pine); padding:4px 9px; user-select:none; -webkit-user-select:none }
+#le-journal .bk-moving { cursor:grabbing }
+#le-journal .bk-target { background:var(--shade); outline:2px solid var(--pine) }
+#le-journal :is(#bk-results,.bk-toc) { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; max-height:45vh; overflow:auto }
+#le-journal .bk-paper {
+  background:#fffaeb; color:#352e25; border-radius:4px 14px 14px 4px; border:1px solid #95836840;
+  box-shadow:inset 10px 0 16px #a7885612,0 6px 16px #2316060d; padding:clamp(18px,6cqw,56px);
+  display:grid; grid-template-columns:minmax(0,1fr); gap:22px; align-content:start; min-height:48vh;
+  font:18px/1.85 var(--book); overflow-wrap:anywhere
+}
+#le-journal .bk-paper.bk-night { background:#15232a; color:#f8ecd4 }
+#le-journal .bk-paper :is(h2,.le-mini,figcaption) { color:inherit }
+#le-journal .bk-paper h2 { font:700 clamp(24px,5cqw,38px)/1.23 var(--book) }
+#le-journal .bk-paper > canvas { width:100%; height:clamp(105px,25cqw,220px); object-fit:cover }
+#le-journal .bk-paper .bk-prose { white-space:pre-wrap; font:inherit }
+#le-journal .bk-paper.bk-style2 .bk-prose { line-height:2.1; padding-inline:3%; border-left:2px solid #b98b54 }
+#le-journal .bk-paper figure { margin:0 }
+#le-journal .bk-paper figcaption { text-align:center; font-size:15px; white-space:pre-wrap }
+#le-journal .bk-paper .le-media { grid-template-columns:minmax(0,1fr) }
+#le-journal .bk-paper .le-media button { width:100%; max-height:none }
+#le-journal .bk-paper .le-media img:not([hidden]) { width:100%; height:auto; object-fit:contain; max-height:64vh }
+#le-journal .bk-paper.bk-style1 { padding:16px; text-align:center }
+@container(max-width:430px) {
+  #le-journal .bk-pair, #le-journal .bk-example { grid-template-columns:minmax(0,1fr) }
+  #le-journal .bk-example .bk-jacket { max-width:185px; min-height:180px; font-size:19px }
+}
+
 #le-journal .le-tag-picker {
   min-width: 0;
   gap: 0;
