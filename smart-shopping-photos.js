@@ -129,6 +129,54 @@ window.SMART_LIST_PHOTOS = [
     "overrideCustomPhoto": true
   },
   {
+    "name": "Kale",
+    "file": "kale-transparent.png",
+    "source": "https://cdn.shopify.com/s/files/1/0336/7167/5948/products/image-of-organic-kale-organics-28657615077420.jpg?v=1628107768",
+    "sourcePage": "https://www.melissas.com/products/organic-kale",
+    "credit": "Melissa’s Produce product photo; transparent background prepared with OpenAI ImageGen",
+    "overrideCustomPhoto": true
+  },
+  {
+    "name": "Kale 羽衣甘蓝",
+    "file": "kale-transparent.png",
+    "source": "https://cdn.shopify.com/s/files/1/0336/7167/5948/products/image-of-organic-kale-organics-28657615077420.jpg?v=1628107768",
+    "sourcePage": "https://www.melissas.com/products/organic-kale",
+    "credit": "Melissa’s Produce product photo; transparent background prepared with OpenAI ImageGen",
+    "overrideCustomPhoto": true
+  },
+  {
+    "name": "羽衣甘蓝",
+    "file": "kale-transparent.png",
+    "source": "https://cdn.shopify.com/s/files/1/0336/7167/5948/products/image-of-organic-kale-organics-28657615077420.jpg?v=1628107768",
+    "sourcePage": "https://www.melissas.com/products/organic-kale",
+    "credit": "Melissa’s Produce product photo; transparent background prepared with OpenAI ImageGen",
+    "overrideCustomPhoto": true
+  },
+  {
+    "name": "Curly Endive",
+    "file": "curly-endive-transparent.png",
+    "source": "https://cdn.shopify.com/s/files/1/0336/7167/5948/products/image-of-frisee-vegetables-14764408209452.jpg?v=1616901674",
+    "sourcePage": "https://www.melissas.com/products/frisee",
+    "credit": "Melissa’s Produce product photo; transparent background prepared with OpenAI ImageGen",
+    "overrideCustomPhoto": true
+  },
+  {
+    "name": "Curly Endive 苦菊",
+    "file": "curly-endive-transparent.png",
+    "source": "https://cdn.shopify.com/s/files/1/0336/7167/5948/products/image-of-frisee-vegetables-14764408209452.jpg?v=1616901674",
+    "sourcePage": "https://www.melissas.com/products/frisee",
+    "credit": "Melissa’s Produce product photo; transparent background prepared with OpenAI ImageGen",
+    "overrideCustomPhoto": true
+  },
+  {
+    "name": "苦菊",
+    "file": "curly-endive-transparent.png",
+    "source": "https://cdn.shopify.com/s/files/1/0336/7167/5948/products/image-of-frisee-vegetables-14764408209452.jpg?v=1616901674",
+    "sourcePage": "https://www.melissas.com/products/frisee",
+    "credit": "Melissa’s Produce product photo; transparent background prepared with OpenAI ImageGen",
+    "overrideCustomPhoto": true
+  },
+  {
     "name": "Sunny Fruit Dried Apricots",
     "file": "costco-apricots-transparent.png",
     "source": "https://gdx-assets.costco.com/adobe/assets/urn%3Aaaid%3Aaem%3A454dedb4-6bc8-48cf-94a0-be2919f1d483/as/1856165__1.avif?fit=contain&height=1024&width=1024",
@@ -137,15 +185,36 @@ window.SMART_LIST_PHOTOS = [
     "overrideCustomPhoto": true
   },
   {
-    "name": "烟台苹果",
-    "file": "yantai-apples-square.png",
-    "credit": "AI-generated with OpenAI ImageGen"
+    "name": "绿葡萄",
+    "file": "green-grapes-transparent.png",
+    "source": "https://www.instacart.com/assets/domains/product-image/file/large_cb24a152-64cf-4e05-9452-9f7a6bbee032.jpeg",
+    "sourcePage": "https://sameday.costco.com/store/costco/products/3331322-thompson-grapes-bag-3-lb",
+    "credit": "Costco Same-Day product photo"
+  },
+  {
+    "name": "Green Grapes 绿葡萄",
+    "file": "green-grapes-transparent.png",
+    "source": "https://www.instacart.com/assets/domains/product-image/file/large_cb24a152-64cf-4e05-9452-9f7a6bbee032.jpeg",
+    "sourcePage": "https://sameday.costco.com/store/costco/products/3331322-thompson-grapes-bag-3-lb",
+    "credit": "Costco Same-Day product photo"
+  },
+  {
+    "name": "油豆角",
+    "file": "northeast-oil-beans-transparent.png",
+    "source": "https://img01.yzcdn.cn/upload_files/2026/01/28/Fsjl9KHqFIrwwz82n9Gl6AUv0mNL.jpg",
+    "sourcePage": "https://detail.youzan.com/show/goods?alias=3nqidr87cywog&from_source=gbox_seo",
+    "credit": "Exact 东北油豆 supermarket product photo; transparent cutout created with OpenAI ImageGen"
   },
   {
     "name": "鲳鱼",
     "file": "silver-pomfret-square.png",
     "source": "AI-generated transparent silver pomfret cutout",
     "credit": "OpenAI ImageGen"
+  },
+  {
+    "name": "烟台苹果",
+    "file": "yantai-apples-square.png",
+    "credit": "AI-generated with OpenAI ImageGen"
   },
   {
     "name": "Baking powder",
@@ -328,6 +397,12 @@ window.SMART_LIST_PHOTOS = [
   {
     "name": "Strawberries 草莓",
     "file": "costco-strawberries-27003.avif",
+    "source": "https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:9a841f64-74f7-402f-9bca-1e1651101054/as/27003-inc__1.avif?width=1024&height=1024&fit=contain",
+    "sourcePage": "https://www.costco.com/p/-/strawberries-2-lbs/100441726"
+  },
+  {
+    "name": "草莓",
+    "file": "strawberries-transparent.png",
     "source": "https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:9a841f64-74f7-402f-9bca-1e1651101054/as/27003-inc__1.avif?width=1024&height=1024&fit=contain",
     "sourcePage": "https://www.costco.com/p/-/strawberries-2-lbs/100441726"
   },
