@@ -25,6 +25,23 @@ window.JournalMergeView = function ({
   }
   const alert = '<p id="lm-error" role="alert"></p>'
   function choose() {
+    if (state.rename) {
+      root.innerHTML = `<section class="lm-review le-length">
+        <div class="lm-selection">
+          <label class="le-field">Display name<input id="lm-custom" autocomplete="off" value="${esc(state.custom ?? state.ref)}"></label>
+          <p>Rename this person across all memories. Titles and notes stay unchanged.</p>
+          ${action('review', 'Review changes ' + icon('arrow', 16))}
+        </div>${alert}</section>`
+      const input = $('#lm-custom')
+      input.oninput = () => {
+        state.custom = input.value
+        $('#lm-error').textContent = ''
+      }
+      $('#lm-review').onclick = () => review(false)
+      if (state.mergeMessage) error(state.mergeMessage)
+      state.mergeMessage = ''
+      return
+    }
     const last = data.lastPeopleMerge
     root.innerHTML = `<div class="lm-choose">
       <section>
@@ -40,7 +57,7 @@ window.JournalMergeView = function ({
           <label class="le-field" id="lm-new" hidden>New display name<input id="lm-custom" autocomplete="off" placeholder="Full name" value="${esc(state.custom)}"></label>
           ${action('review', 'Review changes ' + icon('arrow', 16))}
         </div>
-        ${last ? `<div class="lm-last"><span class="le-mini">Last merge</span><strong>${esc(last.keep)}</strong>${action('undo', 'Undo last merge', 'le-link')}</div>` : ''}
+        ${last ? `<div class="lm-last"><span class="le-mini">${last.names?.length === 1 ? 'Last rename' : 'Last merge'}</span><strong>${esc(last.keep)}</strong>${action('undo', last.names?.length === 1 ? 'Undo last rename' : 'Undo last merge', 'le-link')}</div>` : ''}
         ${alert}
       </section>
     </div>`
@@ -126,19 +143,19 @@ window.JournalMergeView = function ({
   function review(undo) {
     let plan
     try {
-      plan = undo ? PeopleMerge.undo(data) : PeopleMerge.plan(data, [...names], state.keep || state.custom)
+      plan = undo ? PeopleMerge.undo(data) : state.rename ? PeopleMerge.rename(data, state.ref, state.custom ?? state.ref) : PeopleMerge.plan(data, [...names], state.keep || state.custom)
     } catch (e) {
       error(e.message)
       return
     }
     const visible = plan.changes.filter((c) => get(c.id))
     const privateCount = plan.changes.length - visible.length
-    const title = undo ? 'Restore the original names?' : 'Keep ' + plan.keep + '?'
-    const caption = undo ? 'Original names' : 'Selected names'
+    const title = undo ? 'Restore the original names?' : state.rename ? 'Rename to ' + plan.keep + '?' : 'Keep ' + plan.keep + '?'
+    const caption = undo ? 'Original names' : state.rename ? 'Current name' : 'Selected names'
     const affected = count(plan.changes.length)
     const undoNotice =
       !undo && data.lastPeopleMerge
-        ? '<p class="le-mini">This replaces the previous undo. Only the latest merge can be undone.</p>'
+        ? '<p class="le-mini">This replaces the previous undo. Only the latest rename or merge can be undone.</p>'
         : ''
     root.innerHTML = `<section class="lm-review le-length">
       <div class="lm-selection">
@@ -149,7 +166,7 @@ window.JournalMergeView = function ({
         ${privateCount ? `<p class="le-mini">Includes ${count(privateCount)} outside the timeline. Hidden and archived memories will stay that way.</p>` : ''}
         ${undoNotice}
       </div>
-      <div class="lm-actions">${action('edit', 'Go back', 'le-ghost')}${action('confirm', undo ? 'Restore names' : 'Merge people')}</div>
+      <div class="lm-actions">${action('edit', 'Go back', 'le-ghost')}${action('confirm', undo ? 'Restore names' : state.rename ? 'Save name' : 'Merge people')}</div>
       ${alert}
       ${visible.length ? '<h3>Memories that will change</h3>' : ''}
       ${visible

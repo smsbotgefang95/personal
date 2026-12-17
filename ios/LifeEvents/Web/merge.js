@@ -74,17 +74,24 @@ const PeopleMerge = (() => {
     return map
   }
   function plan(data, names, keep) {
+    return prepare(data, names, keep, false)
+  }
+  function rename(data, name, keep) {
+    return prepare(data, [name], keep, true)
+  }
+  function prepare(data, names, keep, editing) {
     const previous = aliases(data.peopleAliases)
     const known = directory(data, previous)
     if (!Array.isArray(names)) throw new Error('Select at least two people.')
     names = [...new Set(names.map(nameOf))]
-    if (names.length < 2) throw new Error('Select at least two different names.')
+    if (!editing && names.length < 2) throw new Error('Select at least two different names.')
     if (names.some((name) => !known.has(name)))
       throw new Error('The selected people have changed. Review the names and try again.')
     keep = nameOf(keep)
+    if (editing && keep === names[0]) throw new Error("Enter a different name.")
     const owner = previous.get(keep) ?? keep
     if (!names.includes(owner) && (known.has(owner) || [...previous.values()].includes(owner)))
-      throw new Error('That name belongs to another person. Select that person too or choose a new name.')
+      throw new Error(editing ? 'That name belongs to another person. Choose a different name or use Merge people.' : 'That name belongs to another person. Select that person too or choose a new name.')
 
     const merged = mergeMap(previous, names, keep)
     const target = new Map([...merged].filter(([, to]) => to === keep))
@@ -152,7 +159,7 @@ const PeopleMerge = (() => {
     const next = { ...data, events, peopleAliases, lastPeopleMerge: null }
     return { data: next, changes, names, keep }
   }
-  return { split, resolve, list, plan, undo, normalize }
+  return { split, resolve, list, plan, rename, undo, normalize }
 })()
 if (typeof window !== 'undefined') window.PeopleMerge = PeopleMerge
 if (typeof module !== 'undefined') module.exports = PeopleMerge

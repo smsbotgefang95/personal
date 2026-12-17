@@ -413,3 +413,28 @@ for (const phone of [false, true]) {
     assert.equal(cache().pending.length, 0)
   })
 }
+for (const phone of [false, true]) {
+  test((phone ? 'iPhone' : 'Mac') + ' reviews and reverses a person rename', async (t) => {
+    const { select, click, press, bridge, data, original } = await mergeScreen(t, phone)
+    await click('people')
+    await click('person', '小林')
+    await click('rename')
+    const input = select('#lm-custom')
+    assert.equal(input.value, '小林')
+    for (const name of ['Lin', 'Lin Chen']) {
+      input.value = name
+      input.dispatchEvent(new input.ownerDocument.defaultView.Event('input'))
+      await press('review')
+      if (name === 'Lin') assert.match(select('#lm-error').textContent, /another person/)
+    }
+    assert.equal(bridge.pushes.length, 0)
+    await press('confirm')
+    assert.equal(data().events[0].people, 'Test person, Lin Chen, Lin')
+    assert.equal(data().events[1].people, 'Lin Chen')
+    assert.equal(data().events[0].notes, original.events[0].notes)
+    await click('merge')
+    await press('undo')
+    await press('confirm')
+    assert.deepEqual(data().events, original.events)
+  })
+}

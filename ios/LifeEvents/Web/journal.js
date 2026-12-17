@@ -186,7 +186,8 @@
       .map(([old]) => old)
   }
   function mergePeople() {
-    cover('Merge people', 'Bring memories together under one name')
+    if (state.rename) cover('Edit Person', state.ref)
+    else cover('Merge people', 'Bring memories together under one name')
     return '<div id="le-merge"></div>'
   }
   async function confirmMerge(revision, plan, reverting) {
@@ -242,7 +243,7 @@
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + state.year)
     cover(head, sub)
-    return `<div class="le-length"><div class="le-split"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}</h2>${mode ? btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref) : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   function review() {
     const list = allByYear(),
@@ -438,7 +439,7 @@
     $('nav').innerHTML = buttons.join('')
     const title = {
       edit: 'Edit event',
-      merge: 'Merge people',
+      merge: state.rename ? 'Edit Person' : 'Merge people',
       sync: 'Journal sync',
       new: 'New event',
       lesson: 'Reflection',
@@ -924,8 +925,10 @@
         case 'person':
           change(action, value, 'people')
           break
+        case 'rename':
         case 'merge':
           change('merge', value, 'people')
+          state.rename = action === 'rename'
           break
         case 'sync':
         case 'read':
