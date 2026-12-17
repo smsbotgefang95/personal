@@ -343,6 +343,39 @@ for (const phone of [false, true]) {
     assert.equal(cache().stats.visible, 3)
     assert.deepEqual(data().events[0], { ...fixtures[0], archived: false })
   })
+  test(platform + ' bullets pasted lines without doubling the current marker', async (t) => {
+    const { select, click } = await screen(t, phone)
+    const doc = select('.le-story').ownerDocument
+    doc.queryCommandSupported = (name) => name === 'insertText'
+    await click('new')
+    const box = select('.le-note-editor')
+    const row = box.firstChild
+    function paste(prefix, text) {
+      row.textContent = prefix
+      const range = doc.createRange()
+      range.selectNodeContents(row)
+      range.collapse(false)
+      const selection = doc.defaultView.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      let inserted
+      doc.execCommand = (command, _, value) => {
+        assert.equal(command, 'insertText')
+        inserted = value
+      }
+      const event = new doc.defaultView.Event('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } })
+      box.dispatchEvent(event)
+      assert.ok(event.defaultPrevented)
+      return prefix + inserted
+    }
+    assert.equal(paste('', '聚餐\r\n  • Already marked\n\nThird'), '• 聚餐\n• Already marked\n\n• Third')
+    assert.equal(paste('• ', '• Fourth\nFifth'), '• Fourth\n• Fifth')
+    assert.equal(paste('• Existing', 'One\nTwo'), '• Existing\n• One\n• Two')
+    assert.equal(paste('• Existing', ' text'), '• Existing text')
+    assert.equal(paste('', '- One\n* Two\n3. Three'), '- One\n* Two\n3. Three')
+  })
+
   test(platform + ' starts an empty note with one bullet after input commits', async (t) => {
     const { select, click } = await screen(t, phone)
     const doc = select('.le-story').ownerDocument

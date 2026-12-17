@@ -58,6 +58,20 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   function needsFirstBullet(text) {
     return /\S/.test(text) && !/^\s*(?:•|[-*](?:\s|$)|\d+[.)]\s)/.test(text)
   }
+  const normalizeMarkers = (text) => text.replace(/^[ \t]*(•|[-*](?=[ \t]))[ \t]*/gm, '$1 ')
+  function pastedNotes(text, prefix) {
+    const lines = normalizeMarkers(text.replace(/\r\n?|[\u2028\u2029]/g, '\n')).split('\n')
+    if (lines.length === 1) return lines[0]
+    return lines.map((line, index) => {
+      if (!line.trim()) return ''
+      const item = line.trimStart()
+      if (!index && /^\s*(?:[•*-]|\d+[.)])\s*$/.test(prefix)) {
+        return (/\s$/.test(prefix) ? '' : ' ') + item.replace(/^[•*-]\s+/, '')
+      }
+      const separator = !index && prefix.trim() ? '\n' : ''
+      return separator + (needsFirstBullet(item) ? '• ' : '') + item
+    }).join('\n')
+  }
   // A textarea can indent newly typed lines differently from loaded lines in
   // WebKit. Give each paragraph its own first line and keep form data plain.
   function mountNoteLines(notes) {
@@ -69,7 +83,6 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     box.setAttribute('aria-label', 'Notes')
     box.setAttribute('aria-multiline', 'true')
     box.setAttribute('data-placeholder', notes.placeholder)
-    const normalizeMarkers = (text) => text.replace(/^[ \t]*(•|[-*](?=[ \t]))[ \t]*/gm, '$1 ')
     const mark = (row) => {
       row.classList.toggle('le-bulleted', /^[•*-] /.test(row.textContent))
     }
@@ -112,8 +125,19 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     // Prevent pasted markup, links and images from entering the journal.
     box.addEventListener('paste', (event) => {
       event.preventDefault()
-      const text = normalizeMarkers(event.clipboardData.getData('text/plain'))
-      document.execCommand('insertText', false, text)
+      const text = event.clipboardData?.getData('text/plain')
+      const selection = window.getSelection()
+      if (!text || !selection.rangeCount) return
+      const before = selection.getRangeAt(0).cloneRange()
+      before.collapse(true)
+      const row = paragraph(before.startContainer)
+      if (row) before.setStart(row, 0)
+      inserting = true
+      try {
+        document.execCommand('insertText', false, pastedNotes(text, before.toString()))
+      } finally {
+        inserting = false
+      }
     })
     box.addEventListener('drop', (event) => event.preventDefault())
     function paragraph(node) {
@@ -158,6 +182,14 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     // Use the native input event so Return also works on the iPhone keyboard.
     if (!mountNoteLines(notes)) {
       let empty = !notes.value.trim()
+      notes.addEventListener('paste', (event) => {
+        const text = event.clipboardData?.getData('text/plain')
+        if (!text || !/[\r\n\u2028\u2029]/.test(text)) return
+        event.preventDefault()
+        const prefix = notes.value.slice(0, notes.selectionStart).split('\n').pop()
+        notes.setRangeText(pastedNotes(text, prefix), notes.selectionStart, notes.selectionEnd, 'end')
+        notes.dispatchEvent(new Event('input', { bubbles: true }))
+      })
       function startNote(event) {
         if (event.isComposing) return
         if (empty && (event.type === 'compositionend' || event.inputType?.startsWith('insert')) &&
