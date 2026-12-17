@@ -4321,12 +4321,17 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
         button.onclick = () => {
           input.value = Journal.entryTags(input.value + ',' + name).join(', ') + ', '
           input.dispatchEvent(new Event('input', {bubbles:true}))
-          closePicker(true)
+          // Move focus before disabling the chosen button so focusout
+          // doesn't dismiss the picker on keyboard selection.
+          search.focus({preventScroll:true})
+          const filtered = Boolean(query())
+          search.value = ''
+          refreshPicker(filtered)
         }
         results.append(button)
         return {key,button}
       })
-      function refreshPicker() {
+      function refreshPicker(resetScroll = true) {
         const used = new Set(Journal.entryTags(input.value).map(name => name.toLowerCase()))
         const term = query()
         for (const {key,button} of items) {
@@ -4334,7 +4339,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
           button.disabled = used.has(key)
         }
         panel.lastElementChild.hidden = items.some(item => !item.button.hidden)
-        results.scrollTop = 0
+        if (resetScroll) results.scrollTop = 0
       }
       function closePicker(restoreFocus) {
         panel.hidden = true
