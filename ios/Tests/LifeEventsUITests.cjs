@@ -2035,6 +2035,7 @@ for (const phone of [false, true]) {
     await click('save')
     assert.equal(data().events[0].entryTags, 'Weekend, 家庭, Family time')
     assert.equal(data().events[0].area, 'Health')
+    assert.equal(select('.le-cats .le-tag.le-entry-tag').textContent, '#Weekend')
     await click('entryTag', 'Weekend')
     assert.match(select("body").textContent, /Walk/)
     assert.doesNotMatch(select("body").textContent, /Dinner together/)

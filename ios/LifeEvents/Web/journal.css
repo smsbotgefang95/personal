@@ -2531,6 +2531,13 @@ body {
 .le-story .le-media button:only-child { grid-column:1/-1; aspect-ratio:4/3; max-width:460px }
 .le-story .le-media img:not([hidden]) { height:100%; object-fit:cover }
 
+#le-journal .le-entry-tag {
+  --dot: var(--pine);
+  --tint: var(--pine);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 #le-journal .le-hashtag {
   display: inline-flex;
   align-items: center;
