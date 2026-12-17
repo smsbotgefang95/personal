@@ -345,11 +345,7 @@
         ${compact(x)}${link('respond', 'Write a reflection', x.id)}</div>`).join('')}</section>`
   }
 
-  const prompts = {
-    Weekly: ['What made me happy?', 'What challenged me?', 'What did I learn?', 'What would I do differently?'],
-    Monthly: ['Which moments mattered most?', 'Which relationships did I nurture?', 'What deserves more attention next month?'],
-    Yearly: ['Which events changed my year?', 'What milestones did I reach?', 'Which memories do I treasure?', 'What did I learn?', 'How have I changed?'],
-  }
+  const reviewKinds = ['Weekly', 'Monthly', 'Yearly']
   // UTC here represents calendar dates only. Daylight saving must not shorten a week.
   function reviewPeriod(kind, date) {
     const d = new Date(date + 'T00:00:00Z')
@@ -373,22 +369,160 @@
       ? period.kind === 'Yearly' && x.period.startsWith(period.start.slice(0, 4))
       : x.date >= period.start && x.date <= period.end))
   }
-  function guide() {
-    const period = reviewPeriod(state.ref, state.anchor)
+  const ratingScales = {
+    mood: ['Difficult', 'Low', 'Neutral', 'Good', 'Great'],
+    energy: ['Very low', 'Low', 'Normal', 'High', 'Very high'],
+  }
+  function adjacentReview(period, direction) {
+    const date = new Date((direction < 0 ? period.start : period.end) + 'T00:00:00Z')
+    date.setUTCDate(date.getUTCDate() + direction)
+    const anchor = date.toISOString().slice(0, 10)
+    return Journal.validDate(anchor) ? anchor : null
+  }
+
+  // Count an area or person once per visible memory. Ties keep the most recent first.
+  function mentions(list, names) {
+    const counts = new Map()
+    for (const entry of list)
+      for (const name of new Set(names(entry))) counts.set(name, (counts.get(name) || 0) + 1)
+    return [...counts].sort((a,b) => b[1] - a[1])
+  }
+  function reflectionQuestions(period, list) {
+    const highlight = list.find(x => x.fav) || list.find(x => ['Great','Good'].includes(x.raw.mood)) || list[0]
+    const hard = list.find(x => ['Low','Difficult'].includes(x.raw.mood))
+    const lesson = list.find(x => x.lesson.trim())
+    const person = mentions(list, x => x.people)[0]?.[0]
+    const area = mentions(list, x => x.tags.map(i => areas[i]))[0]?.[0]
+    const moment = x => '“' + Array.from(x.title).slice(0, 60).join('') + (Array.from(x.title).length > 60 ? '…' : '') + '”'
+    const questions = {
+      Weekly: [
+        ['Highlight', highlight ? `What stands out when you revisit ${moment(highlight)}?` : 'Which moment would you like to remember?'],
+        ['Challenge', hard ? `What helped or would have helped during ${moment(hard)}?` : 'What felt hard this week, and what helped?'],
+        ['Lesson', lesson ? `How could you apply the lesson from ${moment(lesson)} next week?` : 'What did you learn that you could try next week?'],
+      ],
+      Monthly: [
+        ['Mood', hard ? `What was happening around ${moment(hard)} that you want to understand better?` : 'When did you feel most at ease this month?'],
+        ['Energy', list.some(x => x.raw.energy && x.raw.mood) ? 'Looking at entries with both ratings, when did your mood and energy differ?' : 'What gave you energy, and what drained it?'],
+        ['Life areas', area ? `What did you make time for in ${area}? What would you change next month?` : 'Which part of life deserves more time next month?'],
+      ],
+      Yearly: [
+        ['Milestones', highlight ? `Which milestones shaped your year? Where does ${moment(highlight)} fit?` : 'Which milestones shaped your year?'],
+        ['Relationships', person ? `What do you remember about time with ${person}? How has that relationship changed?` : 'Which relationships mattered to you this year?'],
+        ['Growth', lesson ? `What changed in you after ${moment(lesson)}?` : 'What can you do now that felt difficult a year ago?'],
+      ],
+    }
+    return questions[period.kind]
+  }
+  function ratingAverage(list, key) {
+    const scores = list.map(x => ratingScales[key].indexOf(x.raw[key]) + 1).filter(Boolean)
+    return scores.length ? (scores.reduce((a,b) => a+b, 0) / scores.length).toFixed(1) + '/5 · ' + num(scores.length,'rating') : 'Unrated'
+  }
+  function monthlyPatterns(period, list) {
+    if (period.kind !== 'Monthly' || !list.length) return ''
+    const weeks = new Map()
+    for (const x of list) {
+      const start = reviewPeriod('Weekly',x.date).start
+      if (!weeks.has(start)) weeks.set(start,[])
+      weeks.get(start).push(x)
+    }
+    const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Mood</th><th scope="col">Energy</th></tr></thead>
+      <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${esc(key)}</th>
+        <td>${ratingAverage(items,'mood')}</td><td>${ratingAverage(items,'energy')}</td></tr>`).join('')}</tbody></table>`
+    const byArea = mentions(list,x=>x.tags).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
+    return `<details class="le-revisit le-history"><summary>Ratings by week and life area</summary>
+      <p class="le-mini">Weeks start Monday. Only dates in this month count. An entry can have several areas.</p>
+      ${table('Week of',[...weeks].reverse().map(([start,entries])=>[mo(start).slice(0,3)+' '+Number(start.slice(8)),entries]))}
+      ${byArea.length ? table('Area',byArea) : ''}
+    </details>`
+  }
+  function reviewSummary(period) {
     const list = reviewEntries(period)
     const saved = stories.filter(x => x.raw.reviewPeriod?.kind === period.kind &&
       x.raw.reviewPeriod.start === period.start)
-    cover('Journal review', period.label)
-    return `<div class="le-length">
-      <div class="le-filters">${Object.keys(prompts).map(k =>
-        btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')}</div>
-      <label class="le-field">Choose a date in the period<input type="date" id="le-anchor" value="${state.anchor}"></label>
-      <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
-      ${saved.map(x => compact(x)).join('')}
-      ${btn('begin', saved.length ? 'Write another review' : 'Write ' + period.kind.toLowerCase() + ' review', 'le-ghost')}
-      </section>${list.map(x => compact(x, true)).join('')}</div>`
+    const legacyKey = period.kind === 'Weekly' ? '' : period.start.slice(0, period.kind === 'Yearly' ? 4 : 7)
+    const legacy = legacyKey && reflections[legacyKey]
+    const ranked = names => mentions(list, names).slice(0, 3).map(([name,n]) => name + ' (' + n + ')').join(' · ') || '—'
+    const stats = {
+      Memories: String(list.length),
+      Mood: ratingAverage(list,'mood'),
+      Energy: ratingAverage(list,'energy'),
+      'Top areas': ranked(x => x.tags.map(i => areas[i])),
+      People: ranked(x => x.people),
+    }
+    return { period, list, saved, legacy, stats }
   }
-
+  function reviewNotes({ saved, legacy }) {
+    return saved.map(x => `<article class="le-recap">${compact(x)}
+      <p>${esc(x.note)}</p>
+      ${x.lesson ? '<p><strong>Lesson</strong> · ' + esc(x.lesson) + '</p>' : ''}
+      ${x.next ? '<p><strong>Next step · ' + esc(x.raw.actionStatus || 'Open') + '</strong> · ' + esc(x.next) + '</p>' : ''}
+      </article>`).join('') + (legacy ? `<article class="le-recap"><strong>Earlier reflection</strong><p>${esc(legacy)}</p></article>` : '')
+  }
+  function comparison(current) {
+    const { period } = current
+    const anchor = state.otherDate || adjacentReview(period, -1)
+    if (!anchor) return ''
+    const other = reviewSummary(reviewPeriod(period.kind, anchor))
+    const pairs = [other,current]
+    const same = other.period.start === period.start
+    return `<section class="le-history">
+      <label class="le-field">Compare with the ${period.kind === 'Weekly' ? 'week' : period.kind === 'Monthly' ? 'month' : 'year'} containing
+        <input type="date" id="le-other-date" value="${anchor}"></label>
+      ${same ? '<p>Choose a different period.</p>' : `
+        <table><thead><tr><th scope="col">Recorded</th>${pairs.map(s => `<th scope="col">${esc(s.period.label)}</th>`).join('')}</tr></thead>
+        <tbody>${Object.keys(current.stats).map(key => `<tr><th scope="row">${key}</th>${pairs.map(s => `<td>${esc(s.stats[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        <p class="le-mini">Averages use recorded ratings only. Counts show entries per tag. Periods may be incomplete.</p>
+        <h3>Reflections over time</h3>
+        <div class="le-review-pair">${pairs.map(s => `<section><strong>${esc(s.period.label)}</strong>
+          ${reviewNotes(s) || '<p>No saved reflection.</p>'}
+          ${reviewSources(s.list)}</section>`).join('')}</div>
+        <p>What changed between these periods? Which next step still matters?</p>
+      `}
+    </section>`
+  }
+  function reviewSources(list) {
+    if (!list.length) return ''
+    return `<details class="le-revisit"><summary>Revisit ${memories(list.length)}</summary>
+      ${list.map(x => ratings(x) + compact(x, true) + (x.lesson ? '<p>Lesson · ' + esc(x.lesson) + '</p>' : '')).join('')}
+      </details>`
+  }
+  function reviewKey(period) {
+    // Older builds kept a single new-entry draft, including reviews.
+    const old = drafts.new?.reviewPeriod
+    if (old?.kind === period.kind && old.start === period.start) return 'new'
+    return 'review:' + period.kind + ':' + period.start
+  }
+  function guide() {
+    const period = reviewPeriod(state.ref, state.anchor)
+    const summary = reviewSummary(period)
+    const { list, saved, stats } = summary
+    const resume = drafts[reviewKey(period)]
+    const title = resume ? 'Continue draft' : saved.length ? 'Write another review' : 'Write ' + period.kind.toLowerCase() + ' review'
+    const shift = (dir, icon, name) => btn('shiftReview', I(icon), 'le-ghost', dir, `aria-label="${name} period"`)
+    cover('Guided reflection', period.label)
+    return `<div class="le-length le-guide">
+      <div class="le-filters">${reviewKinds.map(k =>
+        btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')}</div>
+      <div class="le-period-nav">${shift(-1,'left','Previous')}
+        <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
+        ${shift(1,'right','Next')}</div>
+      <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
+        <div class="le-row">${btn('begin', title, 'le-go')}
+        ${btn('compareReviews', state.comparing ? 'Close comparison' : 'Compare periods', 'le-ghost', '', `aria-expanded="${!!state.comparing}"`)}</div>
+      </section>
+      ${state.comparing ? comparison(summary) : `
+        <section class="le-questions"><h3>Questions to explore</h3>
+          ${reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${esc(q)}</span>${I('pen')}`, 'le-question', String(i))).join('')}
+        </section>
+        ${list.length ? `<section class="le-recap"><h3>Recorded this period</h3>
+          ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${esc(v)}</p>`).join('')}
+          <p class="le-mini">Only recorded ratings count. Area and people counts use tagged entries.</p>
+          ${monthlyPatterns(period,list)}${reviewSources(list)}</section>` : '<p>No memories recorded yet. You can still write a reflection.</p>'}
+        ${saved.length || summary.legacy ? '<h3>Saved reflections</h3>' + reviewNotes(summary) : ''}
+      `}
+      ${link('follow', 'Open Follow-up Center')}
+    </div>`
+  }
   function connections(x) {
     const related = stories.filter(y => y !== x && (x.raw.linkedIds?.includes(y.id) || y.raw.linkedIds?.includes(x.id)))
     return `<section class="le-cue"><div class="le-split"><h3>Linked memories</h3>${link('respond', 'Write a reflection', x.id)}</div>
@@ -445,8 +579,8 @@
         '<p>Tap a year or month. Darker cells have more entries within each grid. Year-only memories count only toward years.</p>'+
         (selected?detail(selected[0],selected[1]).replace("<details>","<details open>"):''):'')}
       <p>Monthly averages use recorded ratings only. Counts follow each score. Missing months are skipped.</p>
-      ${section('Mood · Difficult (1) to Great (5)',trend('mood',['Difficult','Low','Neutral','Good','Great']))}
-      ${section('Energy · Very low (1) to Very high (5)',trend('energy',['Very low','Low','Normal','High','Very high']))}
+      ${section('Mood · Difficult (1) to Great (5)',trend('mood',ratingScales.mood))}
+      ${section('Energy · Very low (1) to Very high (5)',trend('energy',ratingScales.energy))}
       <p>Positive means Great or Good. Difficult includes Low. Areas and people are tags on those entries, without inferring causes.</p>
       ${section('Life areas · Positive',rank(positive,areaNames))}
       ${section('Life areas · Difficult',rank(difficult,areaNames))}
@@ -535,7 +669,7 @@
       totals(list),
       true,
     )
-    return `<section class="le-row le-centers">${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Write a journal review</h3><div class="le-row">${Object.keys(prompts).map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>
+    return `<section class="le-row le-centers">${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>
     <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
  <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
  ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
@@ -601,6 +735,7 @@
          .join('')}</div>`
      : ''
  }
+ ${x.raw.reviewPeriod && x.next ? link('follow','Follow-up Center · ' + (x.raw.actionStatus || 'Open')) : ''}
  ${connections(x)}
  <details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
@@ -676,6 +811,8 @@
       cover('New entry')
       return `<div class="le-length le-form le-compose">
         ${btn('write', I('pen', 22) + (drafts.new ? 'Continue journal draft' : 'Write in Journal'), 'le-ghost')}
+        ${Object.entries(drafts).filter(([k,d]) => k.startsWith('review:') && d.reviewPeriod)
+          .map(([k,d]) => btn('resumeReview', 'Continue ' + esc(d.reviewPeriod.kind.toLowerCase()) + ' review · ' + esc(d.reviewPeriod.label), 'le-ghost', k)).join('')}
         ${btn('new', I('calendar', 22) + 'Add Life Event', 'le-ghost')}</div>`
     },
     search: find,
@@ -727,7 +864,7 @@
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
       sync: 'Journal sync',
-      new: state.ref === 'journal' ? 'Write in Journal' : 'New event',
+      new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
       person: 'People',
@@ -735,7 +872,7 @@
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
-      ...centers, guide: 'Journal review',
+      ...centers, guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -927,6 +1064,8 @@
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('review:') && draft.reviewPeriod)
+        return link('resumeReview', 'Continue ' + draft.reviewPeriod.kind.toLowerCase() + ' review · ' + draft.reviewPeriod.label, key)
       if (key === 'new') return link('write', 'Continue journal draft')
       if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
       return ''
@@ -1015,7 +1154,7 @@
     const mode = state.view
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
     const journal = isJournalEditor()
-    if (journal) draftKey = item ? 'edit:' + item.id : 'new'
+    if (journal) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
     const draft = draftKey && drafts[draftKey]
     if (draft) {
       for (const name of [...draft.originalAreas, ...draft.areas])
@@ -1036,7 +1175,7 @@
       today: today(),
       journal, draft, draftLocation, seed: state.seed,
       candidates: stories.filter(x => x !== item),
-      prompts, reviewEntries,
+      reflectionQuestions, reviewKinds, reviewEntries,
       mode,
     })
     return editor.html
@@ -1210,7 +1349,7 @@
     if (draftKey) {
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
-      $('#le-editor [name="notes"]').focus({ preventScroll: true })
+      if (!editor.guided) $('#le-editor [name="notes"]').focus({ preventScroll: true })
     }
     if (v === 'merge')
       window.JournalMergeView({
@@ -1314,14 +1453,31 @@
           const anchor = state.anchor || (state.year === now.slice(0, 4) ? now :
             (stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.date || state.year + '-01-01'))
           if (state.view !== 'guide') change('guide', value)
+          delete state.otherDate
           state.ref = value
           state.anchor = anchor
           break
         }
-        case 'begin':
+        case 'shiftReview': {
+          const date = adjacentReview(reviewPeriod(state.ref, state.anchor), Number(value))
+          if (date) state.anchor = date
+          delete state.otherDate
+          break
+        }
+        case 'compareReviews':
+          state.comparing = !state.comparing
+          break
+        case 'resumeReview':
+        case 'begin': {
+          const period = action === 'begin' ? reviewPeriod(state.ref, state.anchor) : drafts[value]?.reviewPeriod
+          if (!period || !reviewKinds.includes(period.kind)) return
+          change('new', 'journal')
+          state.seed = { reviewPeriod: period, promptIndex: value === '' || action === 'resumeReview' ? undefined : Number(value) }
+          break
+        }
         case 'respond': {
           if (drafts.new) return notify('Finish or discard your current journal draft first.')
-          const seed = action === 'begin' ? { reviewPeriod: reviewPeriod(state.ref, state.anchor) } : { linkedIds: [value] }
+          const seed = { linkedIds: [value] }
           change('new', 'journal')
           state.seed = seed
           render()
@@ -1516,8 +1672,14 @@
       return
     }
     if(data.status) return run(data.status,[data.id,value])
-    if (id === 'le-anchor') {
-      if (Journal.validDate(value)) state.anchor = value
+    if (id === 'le-other-date' || id === 'le-anchor') {
+      if (Journal.validDate(value)) {
+        if (id === 'le-other-date') state.otherDate = value
+        else {
+          state.anchor = value
+          delete state.otherDate
+        }
+      }
       render()
       return
     }

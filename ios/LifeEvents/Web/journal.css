@@ -2039,3 +2039,72 @@ body {
 #le-journal .le-heat button,#le-journal .le-heat span {text-align:center;padding:9px 0;border-radius:9px;background:#8881;font-size:14px}
 #le-journal .le-heat button {background:rgb(211 125 44 / var(--density));color:inherit}
 #le-journal .le-dashboard meter {width:28%;margin:0 8px}
+
+/* Guided reflection */
+#le-journal :is(.le-guide, .le-writing, .le-next-step) { overflow-wrap: anywhere }
+#le-journal .le-guide .le-filters { margin-bottom: 12px }
+#le-journal .le-period-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  max-width: 360px;
+  margin: auto;
+}
+#le-journal .le-period-nav input[type="date"] {
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  padding: 0 6px;
+  overflow: hidden;
+  background: var(--paper);
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  min-width: 0;
+  width: 100%;
+  text-align: center;
+}
+#le-journal .le-period-nav > *, #le-journal .le-guide button { min-height: 42px }
+#le-journal .le-guide .le-look { background: var(--shade); border-color: var(--pine) }
+#le-journal .le-guide .le-look h3 { font: 24px var(--book) }
+#le-journal .le-guide .le-look button { white-space: normal; flex: 1 1 auto }
+#le-journal .le-question {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 14px 0;
+  gap: 16px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--edge);
+}
+#le-journal .le-question strong {
+  display: block;
+  font-size: 13px;
+  color: var(--pine);
+  margin-bottom: 3px;
+}
+#le-journal .le-question svg { flex: none; color: var(--pine) }
+#le-journal .le-writing button[aria-pressed=true] { background: var(--pine); color: var(--ct) }
+#le-journal .le-writing [data-prompt] { font: 19px/1.4 var(--book) }
+#le-journal .le-writing [hidden] { display: none }
+#le-journal .le-next-step, #le-journal .le-recap {
+  background: var(--soft);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 16px 0;
+}
+#le-journal .le-guide p { line-height: 1.5; margin: 8px 0 }
+#le-journal .le-recap p { white-space: pre-wrap }
+#le-journal .le-revisit { margin: 12px 0 }
+#le-journal .le-revisit summary { color: var(--pine); font-weight: 600; padding: 8px 0; cursor: pointer }
+#le-journal .le-history table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 16px }
+#le-journal .le-history :is(th,td) {
+  font-size: 14px;
+  vertical-align: top;
+  text-align: left;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--edge);
+}
+#le-journal .le-history thead { background: var(--shade); color: var(--pine) }
+#le-journal .le-history th:first-child { width: 25% }
+#le-journal .le-history h3 { margin: 24px 0 14px }
+#le-journal .le-review-pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)) }

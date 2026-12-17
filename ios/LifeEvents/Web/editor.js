@@ -1,16 +1,21 @@
 'use strict'
-window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, prompts, reviewEntries }) {
+window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
+  const guided = journal && reviewKinds.includes(review?.kind)
+  let promptIndex = seed?.promptIndex ?? draft?.promptIndex ?? 0
   function guidance() {
-    if (!review || !Object.hasOwn(prompts, review.kind)) return ''
+    if (!guided) return ''
     const list = reviewEntries(review)
-    return `<section class="le-look"><h3>${esc(review.kind)} review · ${esc(review.label)}</h3>
-      <p class="le-mini">Optional prompts</p><ul>${prompts[review.kind].map(q => `<li>${esc(q)}</li>`).join('')}</ul>
+    const questions = reflectionQuestions(review, list)
+    return `<section class="le-look le-writing"><h3>${esc(review.kind)} review · ${esc(review.label)}</h3>
+      <div class="le-row">${questions.map(([label],i) => `<button type="button" class="le-ghost" data-question="${i}" aria-pressed="${i===promptIndex}">${label}</button>`).join('')}</div>
+      ${questions.map(([,q],i) => `<p data-prompt="${i}" ${i===promptIndex?'':'hidden'}>${esc(q)}</p>`).join('')}
+      <p class="le-mini">Switch questions as you write. Only your words are saved.</p>
       <details><summary>Revisit memories (${list.length})</summary><div class="le-sources">
-      ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
+      ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.raw.mood && 'Mood · '+x.raw.mood, x.raw.energy && 'Energy · '+x.raw.energy, x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
       </div></details></section>`
   }
   function linkPicker() {
@@ -90,6 +95,10 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       field('action', 'What will I do next?', 'One small step…', 2)
     )
   }
+  function checkIn() {
+    return rating('mood','Mood',['Great','Good','Neutral','Low','Difficult']) +
+      rating('energy','Energy',['Very high','High','Normal','Low','Very low'])
+  }
   function content() {
     if (mode === 'lesson' || mode === 'reflect') {
       cover('Reflection')
@@ -103,21 +112,23 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       )
     }
     if (journal) {
-      cover(raw ? 'Edit journal entry' : 'Write in Journal')
+      cover(guided ? review.label : raw ? 'Edit journal entry' : 'Write in Journal')
       return `<div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>
         ${field('title', 'Title (required)')}
-        ${rating("mood","Mood",["Great","Good","Neutral","Low","Difficult"])}
-        ${rating("energy","Energy",["Very high","High","Normal","Low","Very low"])}
+        ${guided ? '' : checkIn()}
         ${guidance()}
         ${field('notes', 'Journal', 'What’s on your mind?', 10)}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
         <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
-        <details ${review || raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
+        ${guided ? `<section class="le-form le-next-step">${lessonFields()}
+          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
+          <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
+        <details ${raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
         <div class="le-form le-cue">
         <div id="le-people"></div>
         ${field('sourceColumn', 'Topic')}</div></details>
-        <details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`
+        ${guided ? '' : `<details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`}`
     }
     cover(decision ? 'Decision Journal' : raw ? 'Edit event' : 'New event')
     if (decision) initial.again = raw?.again || ''
@@ -277,6 +288,18 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       for (const name of Object.keys(initial))
         notes.form.elements.namedItem(name).value = draft.fields[name] ?? initial[name]
     }
+    if (guided) {
+      const panel = notes.form.querySelector('.le-writing')
+      panel.addEventListener('click', event => {
+        const button = event.target.closest('[data-question]')
+        if (!button) return
+        promptIndex = Number(button.dataset.question)
+        for (const tab of panel.querySelectorAll('[data-question]'))
+          tab.setAttribute('aria-pressed', String(tab === button))
+        for (const text of panel.querySelectorAll('[data-prompt]'))
+          text.hidden = Number(text.dataset.prompt) !== promptIndex
+      })
+    }
     // Use the native input event so Return also works on the iPhone keyboard.
     if (!journal && !mountNoteLines(notes)) {
       let empty = !notes.value.trim()
@@ -323,7 +346,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const controls = document.getElementById('le-editor').elements
     return {
       id: raw?.id ?? ensureId(), createdAt, base: raw,
-      linkedIds: [...linked], reviewPeriod: review,
+      linkedIds: [...linked], reviewPeriod: review, promptIndex: guided ? promptIndex : undefined,
       fields: Object.fromEntries(Object.keys(initial).map((key) => [key, controls.namedItem(key).value])),
       people: picker.value(), areas: selected.map((i) => areas[i]),
       originalAreas: initialAreas.map((i) => areas[i]),
@@ -390,5 +413,5 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot }
+  return { html, mount, save, snapshot, guided }
 }
