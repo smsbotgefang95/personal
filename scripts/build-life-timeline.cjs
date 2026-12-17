@@ -14,6 +14,16 @@ function emit(name, content) {
   } else fs.writeFileSync(path.join(root, name), content)
 }
 const header = '/* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */\n'
+for (const file of ['SourceHanSerifCN-Bold.otf', 'LICENSE.txt']) {
+  const source = fs.readFileSync(path.join(root, 'ios/LifeEvents/Web/fonts', file))
+  const dest = path.join(root, 'assets/fonts', file)
+  if (checking) {
+    if (!source.equals(fs.readFileSync(dest))) throw new Error('Stale timeline font asset: ' + file)
+  } else {
+    fs.mkdirSync(path.dirname(dest), { recursive: true })
+    fs.writeFileSync(dest, source)
+  }
+}
 emit('assets/life-people.css', header + shared('people.css'))
 emit('assets/life-people.js', header + shared('people.js'))
 emit('assets/life-merge.js', header + shared('merge.js'))

@@ -1928,7 +1928,15 @@ body {
   font-size: 13px;
   color: var(--sub);
 }
+@font-face {
+  font-family: 'Life Song';
+  src: url('fonts/SourceHanSerifCN-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2FFFF;
+}
 #le-journal[data-view='timeline'] .le-stream .le-story h3 {
+  font-family: Georgia, 'Songti SC', 'Life Song', serif;
   font-weight: 700;
   font-size: 16px;
   letter-spacing: -0.024em;
