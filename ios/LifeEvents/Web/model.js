@@ -91,6 +91,18 @@ const Journal = (() => {
     check(/^\d{4}(-\d\d)?$/.test(period))
     return { type: 'reflection', id: period, before: old ?? null, text }
   }
+  function validTargets(targets) {
+    if (!targets || typeof targets !== 'object' || Array.isArray(targets)) return false
+    const values = Object.values(targets)
+    return !values.length || (values.every(v => Number.isInteger(v) && v>=0 && v<=100) &&
+      values.reduce((a,b)=>a+b,0) === 100)
+  }
+  // Resolve the allocation as one edit. Combining percentages field by field
+  // could silently make two individually valid plans add up to more than 100.
+  function priorities(before, targets) {
+    check(validTargets(before) && validTargets(targets))
+    return { type:'priorities', id:'Life Balance priorities', before, targets }
+  }
   function project(cache) {
     const data = {
       ...cache.data,
@@ -101,6 +113,13 @@ const Journal = (() => {
     const conflicts = []
     const clash = (index, p, field, other, mine) => conflicts.push({ index, id: p.id, field, other, mine })
     for (const [index, p] of cache.pending.entries()) {
+      if (p.type === 'priorities') {
+        check(validTargets(p.targets))
+        const other = data.balanceTargets ?? {}
+        if (!equal(other,p.before) && !equal(other,p.targets)) clash(index,p,null,other,p.targets)
+        data.balanceTargets = p.targets
+        continue
+      }
       if (p.type === 'reflection') {
         const other = data.reflections[p.id] ?? null
         if (other !== p.before && other !== p.text) clash(index, p, null, other, p.text)
@@ -371,6 +390,8 @@ const Journal = (() => {
     publishReviewed,
     patch,
     reflection,
+    priorities,
+    validTargets,
     project,
     rebase,
     resolve,

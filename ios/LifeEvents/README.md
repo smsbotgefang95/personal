@@ -2,6 +2,14 @@
 
 Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or Mac. The SwiftUI host embeds the same local timeline and editor on both platforms. A signed build with a stable bundle identifier and signing identity keeps each installation connected through Keychain. For device builds, select the Personal development team in Xcode. Use a matching Apple Development identity for Mac releases. The website deployment excludes `ios/`.
 
+## Life Balance
+
+Open **Review → Life Balance**. The 30, 90 and 365 day windows end today and compare against the same number of calendar days immediately before them. Only visible, dated memories with at least one area count. Year-only notes and future dates are excluded.
+
+A memory tagged with two areas contributes half its share to each. It appears in both entry lists and its ratings count once per area. Energy effects from older events are counted separately from energy levels. Select a donut slice or area card to inspect the two periods. **Few or none** shows areas with zero or one memory in the current period. Unrated entries have no effect on mood or energy averages.
+
+**Set priorities** accepts optional whole percentages totaling 100. Blank areas have no target. Use **Clear all** and **Save priorities** to remove targets. The saved allocation syncs with the journal as a single setting. If two offline edits conflict, choose one allocation in Journal sync. No memories or ratings are added by this setting.
+
 ## Reflection and rediscovery
 
 - Timeline → All shows On this day when a visible memory matches today's local month and day in an earlier year. Year-only notes do not produce anniversaries. Write a reflection starts a linked journal draft. Finish or discard an existing new draft first.

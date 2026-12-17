@@ -188,9 +188,9 @@ window.LifeJournalWeb = (() => {
 
   // Resolve each changed field against the exact values seen by the editor.
   // If a second device saves again, the next revision check repeats the comparison.
-  function decide(conflict) {
+  function decide(conflict, type) {
     const text = (x) => (x == null || x === '' ? '(empty)' : typeof x === 'string' ? x : JSON.stringify(x))
-    el('web-field').textContent =
+    el('web-field').textContent = type === "priorities" ? "Choose which Life Balance priorities to keep." :
       'Choose which version of this ' + (conflict.field || 'reflection') + ' to keep.'
     el('web-mine').textContent = text(conflict.mine)
     el('web-remote').textContent = text(conflict.other)
@@ -230,7 +230,7 @@ window.LifeJournalWeb = (() => {
         let proposed = { revision, data, pending }
         let view = Journal.project(proposed)
         while (view.conflicts.length) {
-          const answer = await decide(view.conflicts[0])
+          const answer = await decide(view.conflicts[0], operation.type)
           if (answer === null) throw new Error('cancel')
           proposed = Journal.resolve(proposed, 0, answer)
           view = Journal.project(proposed)

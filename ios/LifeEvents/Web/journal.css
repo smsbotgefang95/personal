@@ -2108,3 +2108,151 @@ body {
 #le-journal .le-history th:first-child { width: 25% }
 #le-journal .le-history h3 { margin: 24px 0 14px }
 #le-journal .le-review-pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)) }
+
+/* Life Balance */
+#le-journal .le-balance { overflow-wrap: anywhere }
+#le-journal .le-balance .le-filters { margin-bottom: 12px }
+#le-journal .le-balance .le-filters button { min-height: 40px }
+#le-journal .le-balance p, #le-journal .le-baseline {
+  color: var(--body);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 9px 0;
+}
+#le-journal .le-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 42%) 1fr;
+  align-items: center;
+  padding: 16px clamp(10px, 4cqw, 34px);
+  gap: clamp(10px, 4cqw, 38px);
+  border-radius: 20px 20px 0 0;
+  background: var(--soft);
+}
+#le-journal .le-ring {
+  width: 100%;
+  max-width: 216px;
+  margin: auto;
+  position: relative;
+}
+#le-journal .le-ring svg { width: 100%; display: block; height: auto }
+#le-journal .le-ring path {
+  fill: var(--dot);
+  stroke: var(--soft);
+  stroke-width: 1.4;
+  cursor: pointer;
+  pointer-events: all;
+}
+#le-journal .le-ring path:hover { fill: var(--tint) }
+#le-journal .le-ring div {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: var(--body);
+  font-size: clamp(11px, 3cqw, 14px);
+}
+#le-journal .le-ring strong { font: clamp(23px,7cqw,40px)/1.15 var(--book); color: var(--ink) }
+#le-journal .le-overview h3 { margin-bottom: 4px; font-size: 19px }
+#le-journal .le-key {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+  min-height: 43px;
+  padding: 5px 0;
+}
+#le-journal .le-key:last-child { border-bottom: 0 }
+#le-journal .le-key i { width: 10px; height: 10px; border-radius: 50%; background: var(--dot) }
+#le-journal .le-baseline {
+  margin: 0 0 12px;
+  padding: 12px;
+  text-align: center;
+  border-radius: 0 0 20px 20px;
+  background: var(--shade);
+  color: var(--pine);
+  font-weight: 550;
+}
+#le-journal .le-balance-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 22px;
+}
+#le-journal .le-balance-actions button { min-height: 42px }
+#le-journal .le-balance-actions [aria-pressed=true] { color: var(--ct); background: var(--pine) }
+#le-journal .le-balance-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,310px),1fr));
+  gap: 12px;
+}
+#le-journal .le-balance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--soft);
+  border-radius: 16px;
+  color: var(--body);
+  font-size: 13px;
+}
+#le-journal .le-balance-card:hover { outline: 1px solid var(--tint) }
+#le-journal .le-balance-line, #le-journal .le-emotions {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#le-journal .le-balance-line:first-child { font-size: 16px; color: var(--ink) }
+#le-journal .le-balance-line strong { margin-right: auto }
+#le-journal .le-balance-line b { color: var(--tint) }
+#le-journal .le-track {
+  position: relative;
+  height: 7px;
+  border-radius: 7px;
+  width: 100%;
+  background: var(--edge);
+}
+#le-journal .le-track span { display: block; background: var(--dot); height: 100%; border-radius: 7px }
+#le-journal .le-track i { position: absolute; width: 2px; height: 13px; top: -3px; margin-left: -1px; background: var(--ink) }
+#le-journal .le-emotions { border-top: 1px solid var(--edge); padding-top: 8px }
+#le-journal .le-target-total {
+  position: sticky;
+  top: 0;
+  background: var(--shade);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+#le-journal .le-target-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 8px;
+}
+#le-journal .le-target-row input {
+  width: 76px;
+  margin-left: auto;
+  border: 1px solid var(--edge);
+  font-size: 16px;
+  background: var(--soft);
+  text-align: center;
+  padding: 10px;
+  border-radius: 12px;
+}
+@container (max-width: 450px) {
+  #le-journal .le-key { font-size: 13px; gap: 5px }
+  #le-journal .le-overview { gap: 10px; padding: 12px }
+  #le-journal .le-baseline { font-size: 13px }
+}
+#le-journal .le-effects { display: block; flex-basis: 100%; text-align: left; color: var(--pine); line-height: 1.5 }

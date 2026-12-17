@@ -529,8 +529,20 @@
       ${related.map(y => compact(y)).join('')}
       <p class="le-mini">Use Edit to link a memory. To remove a link, edit the entry that added it.</p></section>`
   }
+  // The earlier event form recorded effect, not the writer's energy level.
+  const energyEffects = ['Energizing','Neutral','Draining']
+  function effectSummary(items) {
+    const parts = energyEffects.flatMap(label => {
+      const n = items.filter(x=>x.raw.energy === label).length
+      return n ? [n + ' ' + label.toLowerCase()] : []
+    })
+    return parts.length ? '<span class="le-effects">Energy effect · ' + parts.join(' · ') + '</span>' : ''
+  }
   function ratings(x) {
-    const values = ['mood','energy'].filter(k=>x.raw[k]).map(k=>k+' · '+esc(x.raw[k]))
+    const values = ['mood','energy'].filter(k=>x.raw[k]).map(k=>{
+      const label = k==='mood' ? 'Mood' : energyEffects.includes(x.raw.energy) ? 'Energy effect' : 'Energy level'
+      return label+' · '+esc(x.raw[k])
+    })
     return values.length ? '<p class="le-mini">'+values.join('　')+'</p>' : ''
   }
   function insightsView() {
@@ -592,7 +604,146 @@
         rank(decisions,x=>[x.raw.again || 'Unanswered']))}
     </div>`
   }
-  const centers = {insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  // The two windows contain the same number of local calendar days, even across DST.
+  // A tagged entry contributes one unit in total, divided across its distinct areas.
+  function balanceData(days) {
+    const end = today()
+    const ago = n => {
+      const d = new Date(end + 'T00:00:00Z')
+      d.setUTCDate(d.getUTCDate() - n)
+      return d.toISOString().slice(0, 10)
+    }
+    const stored = replica.view.data.balanceTargets
+    const targets = Journal.validTargets(stored) ? stored : {}
+    const names = uniq([...defaultAreas, ...stories.flatMap(x => x.tags.map(i => areas[i])), ...Object.keys(targets)])
+    const rows = names.map((name,index) => ({
+      name, index, target: Object.hasOwn(targets,name) ? targets[name] : null,
+      now: [], prior: [], weights: {now:0, prior:0},
+    }))
+    const byName = new Map(rows.map(row => [row.name,row]))
+    const counts = {now:0, prior:0}
+    const start = ago(days - 1), previous = ago(days * 2 - 1)
+    for (const x of stories) {
+      if (meta.has(x.id) || !x.tags.length || x.date < previous || x.date > end) continue
+      const key = x.date >= start ? 'now' : 'prior'
+      counts[key]++
+      for (const i of x.tags) {
+        const row = byName.get(areas[i])
+        row[key].push(x)
+        row.weights[key] += 1 / x.tags.length
+      }
+    }
+    for (const row of rows) {
+      row.share = counts.now ? 100 * row.weights.now / counts.now : null
+      row.before = counts.prior ? 100 * row.weights.prior / counts.prior : null
+    }
+    const range = (a,b) => {
+      const short = d => mo(d).slice(0,3) + ' ' + Number(d.slice(8))
+      return short(a) + (a.slice(0,4) === b.slice(0,4) ? '' : ', '+a.slice(0,4)) + ' – ' + short(b) + ', ' + b.slice(0,4)
+    }
+    return {rows,counts,days,end,range:range(start,end),previous:range(previous,ago(days)),targets}
+  }
+
+  function percentage(n) {
+    if (n === null) return '—'
+    if (n > 0 && n < 0.1) return '&lt;0.1%'
+    return Number(n.toFixed(1)) + '%'
+  }
+  function balanceChart(active, count) {
+    // Annular paths leave the center and every other segment independently tappable.
+    const point = (angle,r) => [100 + Math.sin(angle)*r,100 - Math.cos(angle)*r].join(' ')
+    let start = 0
+    const slices = active.map(row => {
+      const end = start + Math.PI * row.share / 50
+      const large = row.share > 50 ? 1 : 0
+      const shape = active.length === 1
+        ? 'M100 5a95 95 0 1 1 0 190a95 95 0 1 1 0 -190 M100 34a66 66 0 1 1 0 132a66 66 0 1 1 0 -132'
+        : `M${point(start,95)} A95 95 0 ${large} 1 ${point(end,95)} L${point(end,66)} A66 66 0 ${large} 0 ${point(start,66)}Z`
+      start = end
+      return `<path data-do="balanceArea" data-value="${esc(row.name)}" style="${ac(row.index)}"
+        fill-rule="evenodd" d="${shape}"><title>${esc(row.name)} · ${percentage(row.share)}</title></path>`
+    }).join('')
+    return `<div class="le-ring"><svg viewBox="0 0 200 200" aria-hidden="true">
+      ${slices || '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--edge)" stroke-width="28"/>'}
+      </svg><div><strong>${count}</strong>${count===1?'memory':'memories'}</div></div>`
+  }
+  function balanceView() {
+    const report = balanceData(state.days || 30)
+    const {rows,counts,days,range,previous,targets} = report
+    state.asOf = report.end
+    const ranked = [...rows].sort((a,b) => b.share - a.share || b.before - a.before)
+    const active = ranked.filter(r => r.now.length)
+    const gaps = ranked.filter(r => r.now.length <= 1)
+    cover('Life Balance',range)
+    const legend = active.slice(0,3).map(r => btn('balanceArea',
+      `<i></i><span>${esc(r.name)}</span><strong>${percentage(r.share)}</strong>`,
+      'le-key',r.name,`style="${ac(r.index)}"`)).join('')
+    const card = r => {
+      const target = r.target === null ? '' : `<span>Target ${r.target}%</span>`
+      return btn('balanceArea',`<span class="le-balance-line"><strong>${esc(r.name)}</strong>
+        <b>${percentage(r.share)}</b>${I('right',15)}</span>
+        <span class="le-track"><span style="width:${r.share || 0}%"></span>
+        ${r.target === null ? '' : `<i style="left:${r.target}%"></i>`}</span>
+        <span class="le-balance-line">${memories(r.now.length)} · Previous ${percentage(r.before)} ${target}</span>
+        <span class="le-emotions"><span>Mood · ${ratingAverage(r.now,'mood')}</span>
+        <span>Energy level · ${ratingAverage(r.now,'energy')}</span>${effectSummary(r.now)}</span>`,
+        'le-balance-card',r.name,`style="${ac(r.index)}"`)
+    }
+    return `<div class="le-length le-balance">
+      <div class="le-filters" role="group" aria-label="Period ending today">
+        ${[30,90,365].map(n=>btn('balanceDays',n+' days','',n,`aria-pressed="${n===days}"`)).join('')}</div>
+      <section class="le-overview">${balanceChart(active,counts.now)}
+        <div>${legend ? '<h3>Top areas</h3>'+legend : '<h3>No tagged memories</h3><p>Try a longer period.</p>'}</div>
+      </section>
+      <div class="le-baseline">Previous · ${previous} · ${memories(counts.prior)}</div>
+      <p>Shares describe your recorded memories. Each memory is split equally among its areas.</p>
+      <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}
+        ${btn('balanceGaps',`Few or none (${gaps.length})`,'le-ghost','',`aria-pressed="${!!state.gaps}"`)}</div>
+      <h3>${state.gaps?'One or no memories':'All life areas'}</h3>
+      <p>Choose a slice or area to see the entries. Averages use recorded ratings only.</p>
+      <div class="le-balance-cards">${(state.gaps ? gaps : ranked).map(card).join('') || 'Every area has at least two memories.'}</div>
+      <details class="le-revisit"><summary>How Life Balance works</summary>
+      <p>The last ${days} days include today. Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
+      <p>Each recorded rating counts once in each tagged area. Mood runs from Difficult (1) to Great (5). Energy levels run from Very low (1) to Very high (5). Older event effects are counted separately. A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
+    </div>`
+  }
+  function balanceAreaView() {
+    const report = balanceData(state.days)
+    state.asOf = report.end
+    cover(state.ref,'Life Balance · '+state.days+' days')
+    const row = report.rows.find(r => r.name === state.ref)
+    if (!row) return '<p>This area is no longer visible.</p>'
+    const period = (label,range,items,share) => `<section class="le-block">
+      <h3>${label} · ${percentage(share)}</h3>
+      <p>${range} · ${memories(items.length)}</p>
+      <p>Mood · ${ratingAverage(items,'mood')}<br>Energy level · ${ratingAverage(items,'energy')}</p>
+      ${effectSummary(items)}
+      ${items.map(x=>ratings(x)+compact(x)).join('')}</section>`
+    return `<div class="le-length le-balance">
+      ${row.target===null ? '' : '<p>Personal target · '+esc(row.target)+'%</p>'}
+      ${period('Current',report.range,row.now,row.share)}
+      ${period('Previous',report.previous,row.prior,row.before)}</div>`
+  }
+  function priorityStatus() {
+    const values = Object.values(state.inputs).filter(v=>v!=='')
+    const sum = values.reduce((s,v)=>s+Number(v),0)
+    const valid = values.every(v=>/^\d{1,3}$/.test(v) && Number(v)<=100)
+    if (!valid) return {message:'Use whole percentages from 0 to 100.'}
+    if (!values.length) return {message:'No targets set', targets:{}}
+    const message = sum + '% of 100%' + (sum<100?' · '+(100-sum)+'% left':sum>100?' · '+(sum-100)+'% over':'')
+    if (sum!==100) return {message}
+    return {message,targets:Object.fromEntries(Object.entries(state.inputs).filter(([,v])=>v!=='').map(([k,v])=>[k,Number(v)]))}
+  }
+  function priorityEditor() {
+    cover('Personal priorities','Life Balance')
+    return `<div class="le-length le-balance"><p>Choose the share you want for each area. Use whole percentages totaling 100. Leave areas blank to skip them. Saved targets sync with your journal.</p>
+      <div class="le-target-total" role="status">${priorityStatus().message}</div>
+      <div class="le-balance-cards">${Object.entries(state.inputs).map(([name,v])=>
+        `<label class="le-target-row"><span>${esc(name)}</span><input inputmode="numeric" type="text" maxlength="3" placeholder="—" data-goal="${esc(name)}" value="${esc(v)}">%</label>`).join('')}</div>
+      <div class="le-balance-actions">${btn('saveTargets','Save priorities','le-go')}${btn('clearTargets','Clear all','le-ghost')}</div>
+      <p>Clear all and save to remove your targets. Back cancels unsaved changes.</p></div>`
+  }
+  const centers = {balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -796,6 +947,7 @@
     areas: areaView,
     people: directory,
     merge: mergePeople,
+    balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:center,
     year: review,
     guide,
@@ -872,7 +1024,7 @@
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
-      ...centers, guide: 'Guided reflection',
+      ...centers, balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -1258,7 +1410,7 @@
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(get(c.id)?.title || c.id)} · ${esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -1558,6 +1710,53 @@
           state.heat=value
           state.heatYear=value.slice(0,4)
           break
+        case 'balanceDays':
+          if (![30,90,365].includes(Number(value))) return
+          state.days = Number(value)
+          break
+        case 'balanceGaps':
+          state.gaps = !state.gaps
+          offset = scroller.scrollTop
+          break
+        case 'balanceArea': {
+          const days = state.days || 30
+          change('balanceArea',value)
+          state.days = days
+          break
+        }
+        case 'priorities': {
+          const report = balanceData(state.days || 30)
+          change('priorities')
+          state.original = report.targets
+          state.inputs = Object.fromEntries(report.rows.map(r=>[r.name,String(r.target ?? '')]))
+          break
+        }
+        case 'clearTargets':
+          for (const name of Object.keys(state.inputs)) state.inputs[name] = ''
+          offset = scroller.scrollTop
+          break
+        case 'saveTargets': {
+          const {targets,message} = priorityStatus()
+          if (!targets) return notify(message)
+          if (!Journal.equal(state.original,targets)) {
+            saving = true
+            main.inert = true
+            try {
+              await replica.enqueue(Journal.priorities(state.original,targets))
+            } catch {
+              if (browser) browser.showFailure()
+              else notify('Could not save priorities. Try again.')
+              return
+            } finally {
+              main.inert = false
+              saving = false
+            }
+            if (!browser) replica.sync()
+          }
+          undo()
+          break
+        }
+        case 'balance':
         case "insights":
         case 'lessons':
         case 'decisions':
@@ -1642,7 +1841,7 @@
       else notify('Couldn’t finish. Try again on this device.')
     })
   app.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-do]')
+    const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled) run(button.dataset.do, button.dataset.value)
   })
   app.addEventListener('submit', (event) => {
@@ -1650,6 +1849,11 @@
     run('save')
   })
   app.addEventListener('input', (event) => {
+    if (state.view === 'priorities' && event.target.hasAttribute('data-goal')) {
+      state.inputs[event.target.dataset.goal] = event.target.value
+      $('.le-target-total').textContent = priorityStatus().message
+      return
+    }
     if(event.target.id==='le-lesson-query'){
       state.query=event.target.value
       const temp=document.createElement('div')
@@ -1704,6 +1908,8 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
+    if (['balance','balanceArea'].includes(state.view) && !document.hidden && state.asOf !== today())
+      render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)
   }

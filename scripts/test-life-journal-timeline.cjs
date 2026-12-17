@@ -878,3 +878,24 @@ for (const phone of [false,true]) test('guided web reflection compares prior not
   await click('follow')
   assert.match(get('#le-center-results').textContent, /Plan a trail walk/)
 })
+
+for (const phone of [false,true]) test('Life Balance web priorities preserve entries during a competing device save, phone='+phone, async t=>{
+  const {click,get,server,wait} = await screen(t,{phone})
+  await click('year')
+  await click('balance')
+  await click('balanceDays','90')
+  assert.equal(get('[data-value="90"]').getAttribute('aria-pressed'),'true')
+  await click('priorities')
+  const goal = get('[data-goal="Health"]')
+  goal.value = '100'
+  goal.dispatchEvent(new goal.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.equal(server.revision,7)
+  server.beforePush = data => {data.balanceTargets = {Social:100}}
+  await click('saveTargets')
+  await wait(()=>get('#web-conflict').open,'priority conflict')
+  assert.match(get('#web-field').textContent,/Life Balance priorities/)
+  get(phone?'#web-use-remote':'#web-use-mine').click()
+  await wait(()=>!!get('#le-content').querySelector('.le-ring'),'saved targets')
+  assert.deepEqual(server.data.balanceTargets,phone?{Social:100}:{Health:100})
+  assert.deepEqual(server.data.events,fixture().events)
+})
