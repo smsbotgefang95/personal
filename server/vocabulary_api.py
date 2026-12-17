@@ -1596,6 +1596,10 @@ def clean_urine_log_payload(value):
         entry = clean_urine_entry(item)
         if not entry or entry["id"] in seen:
             continue
+        # Older logs can lack creation metadata. A new timestamp on every
+        # read would make the same record appear to have been edited.
+        if not clean_time_text(item.get("createdAt"), 40):
+            entry["createdAt"] = ""
         seen.add(entry["id"])
         entries.append(entry)
     entries.sort(key=lambda item: (item["date"], item["time"], item["createdAt"]))
@@ -1676,6 +1680,8 @@ def load_water_log_payload():
     for item in incoming:
         entry = clean_water_entry(item)
         if entry and entry["id"] not in seen:
+            if not clean_time_text(item.get("createdAt"), 40):
+                entry["createdAt"] = ""
             seen.add(entry["id"])
             entries.append(entry)
     entries.sort(key=lambda item: (item["date"], item["time"], item["createdAt"]))
@@ -1899,12 +1905,20 @@ def settle_water(payload, day, current):
     write_water_log(payload)
 
 
-def change_water(payload, entry, *, original=None, delete=False):
+class HydrationConflict(Exception):
+    pass
+
+
+def change_water(payload, entry, *, original=None, delete=False, conditional=False):
     day = entry["date"]
     current = kpi_fields(day)
     settle_water(payload, day, current)
     total = water_milliliters(current["water"])
     matched = next((item for item in payload["entries"] if item["id"] == entry["id"]), None)
+    # A lost spreadsheet reply may have advanced or removed the matched row.
+    # Recheck it before even treating an apparent replay as a successful edit.
+    if conditional and matched != original:
+        raise HydrationConflict
     same_entry = matched and all(matched[k] == entry[k] for k in ("date", "time", "amountMl"))
     if (matched is None and delete) or (same_entry and not delete):
         return total, matched
@@ -1950,6 +1964,75 @@ def add_water_entry(incoming, now=None):
         payload = load_water_log_payload()
         day_total, entry = change_water(payload, entry)
     return 200, {"ok": True, "entry": entry, "totalMl": day_total, "message": f"Logged {entry['amountMl']} milliliters of water. Today's total is {day_total} milliliters."}
+
+
+def hydration_revision(entry):
+    canonical = json.dumps(entry, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def hydration_item(entry):
+    # Revisions describe a response. Never add them to the entries on disk.
+    return {**entry, "revision": hydration_revision(entry)}
+
+
+def hydration_edit(kind, original, incoming, *, legacy):
+    volume = "amountMl" if kind == "water" else "volumeMl"
+    editable = {"time", volume}
+    if kind == "urine":
+        editable.update(("color", "urgency"))
+    if not isinstance(incoming, dict):
+        raise ValueError
+    if legacy:
+        # Older dashboards submit the whole cached object and may edit a
+        # subset. Never copy its immutable fields or cache flags into storage.
+        fixed = {"id", "source", "createdAt", "date"}
+        if (not editable.intersection(incoming) or set(incoming) - editable - fixed - {"synced", "revision"}
+                or any(incoming[k] != original[k] for k in fixed.intersection(incoming))):
+            raise ValueError
+    elif set(incoming) != editable:
+        raise ValueError
+    updated = {**original, **{k: incoming[k] for k in editable if k in incoming}}
+    if not isinstance(updated["time"], str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", updated["time"], re.ASCII):
+        raise ValueError
+    if type(updated[volume]) is not int or not (1 if kind == "water" else 5) <= updated[volume] <= 5000:
+        raise ValueError
+    if kind == "urine":
+        # Keep older dictation labels when changing just time or volume.
+        if updated["color"] not in ("", "Colorless", "Pale yellow", "Yellow", "Dark yellow", original["color"]):
+            raise ValueError
+        if updated["urgency"] not in ("", "Mild", "Moderate", "Strong", original["urgency"]):
+            raise ValueError
+    return updated
+
+
+def mutate_hydration(kind, entry_id, edits, revision, *, legacy):
+    water = kind == "water"
+    with WATER_LOG_LOCK if water else URINE_LOG_LOCK:
+        payload = load_water_log_payload() if water else load_urine_log_payload()
+        original = next((e for e in payload["entries"] if e["id"] == entry_id), None)
+        if revision and (original is None or not hmac.compare_digest(revision, hydration_revision(original))):
+            raise HydrationConflict
+        delete = edits is None
+        if original is None:
+            if delete:
+                return 200, {"ok": True, "deleted": False, "totalMl": None}
+            return 404, {"ok": False, "error": "entry_not_found"}
+        entry = original if delete else hydration_edit(kind, original, edits, legacy=legacy)
+        total = None
+        if water:
+            total, entry = change_water(payload, entry, original=original, delete=delete,
+                                        conditional=revision is not None)
+        elif delete or original != entry:
+            payload["entries"] = [e for e in payload["entries"] if e["id"] != entry_id]
+            if not delete:
+                payload["entries"].append(entry)
+                payload["entries"].sort(key=lambda item: (item["date"], item["time"], item["createdAt"]))
+            payload["updatedAt"] = utc_iso_now()
+            write_urine_log(payload)
+        if delete:
+            return 200, {"ok": True, "deleted": True, "totalMl": total}
+        return 200, {"ok": True, "entry": hydration_item(entry), "totalMl": total}
 
 
 def load_smart_shopping_payload():
@@ -2521,21 +2604,72 @@ class Handler(BaseHTTPRequestHandler):
         path = LOGIC_PROGRESS_DATA_PATH.with_name(LOGIC_PROGRESS_DATA_PATH.stem + "-open.json")
         return logic_open.handle(self, path, TIME_ENTRIES_ADMIN_KEY, atomic_write)
 
-    def daily_authorized(self, kind, key):
+    def daily_authorized(self, kind, key, *, item=False):
         if not key.strip():
             self.send_json(503, {"ok": False, "error": "sync_unavailable"}, cors=False)
             return False
         supplied = self.headers.get_all(f"X-{kind.title()}-Log-Admin-Key", [])
         if len(supplied) == 1:
             if hmac.compare_digest(supplied[0].encode(), key.encode()):
-                return True
-            if self.command in ("GET", "POST") and WATER_LOG_ADMIN_KEY == URINE_LOG_ADMIN_KEY:
+                return "admin"
+            if (item or self.command in ("GET", "POST")) and WATER_LOG_ADMIN_KEY == URINE_LOG_ADMIN_KEY:
                 digest = hmac.digest(WATER_LOG_ADMIN_KEY.encode(), b"personal/my-health/daily/v1", "sha256")
                 if hmac.compare_digest(supplied[0].encode(), base64.urlsafe_b64encode(digest).rstrip(b"=")):
-                    return True
+                    return "daily"
         self.send_json(401, {"ok": False, "error": "admin_key_required",
                              "message": "The Personal site private key is required."}, cors=False)
         return False
+
+    def hydration_item_request(self):
+        def error(status, reason):
+            return self.send_json(status, {"ok": False, "error": reason}, cors=False)
+
+        # Only these two item routes can use the paired key for edits.
+        route = re.fullmatch(r"/api/(water|urine)-entries/([A-Za-z0-9_-][A-Za-z0-9_.~-]{0,159})", self.path)
+        if not route or self.command not in ("PUT", "DELETE"):
+            return error(400, "invalid_entry_id")
+        kind, entry_id = route.groups()
+        key = WATER_LOG_ADMIN_KEY if kind == "water" else URINE_LOG_ADMIN_KEY
+        role = self.daily_authorized(kind, key, item=True)
+        if not role:
+            return
+        tags = self.headers.get_all("If-Match", [])
+        if not tags and role == "daily":
+            return error(428, "revision_required")
+        if tags and (len(tags) != 1 or not re.fullmatch(r'"[0-9a-f]{64}"', tags[0])):
+            return error(400, "invalid_revision")
+        revision = tags[0][1:-1] if tags else None
+        try:
+            edits = None
+            lengths = self.headers.get_all("Content-Length", [])
+            if "Transfer-Encoding" in self.headers or len(lengths) > 1:
+                raise ValueError
+            if self.command == "PUT":
+                if len(self.headers.get_all("Content-Type", [])) != 1 or self.headers.get_content_type() != "application/json":
+                    return error(415, "json_required")
+                if not lengths or not lengths[0].isdecimal():
+                    raise ValueError
+                length = int(lengths[0])
+                if length > 16 * 1024:
+                    return error(413, "payload_too_large")
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise ValueError
+                edits = parse_unique_json(raw)
+                if not isinstance(edits, dict):
+                    raise ValueError
+            elif lengths and lengths != ["0"]:
+                raise ValueError
+            status, result = mutate_hydration(kind, entry_id, edits, revision, legacy=role == "admin")
+        except HydrationConflict:
+            return error(412, "entry_changed")
+        except LegacyWaterError:
+            return self.send_json(422, LegacyWaterError.response, cors=False)
+        except (RecursionError, ValueError):
+            return error(400, "invalid_entry")
+        except (OSError, RuntimeError):
+            return error(502, "kpi_update_failed") if kind == "water" else error(503, "history_unavailable")
+        self.send_json(status, result, cors=False)
 
     def kpi_day_request(self):
         def error(status, reason):
@@ -2901,7 +3035,7 @@ class Handler(BaseHTTPRequestHandler):
                 payload = load_water_log_payload()
             except (OSError, ValueError, RuntimeError):
                 return self.send_json(503, {"ok": False, "error": "history_unavailable"})
-            self.send_json(200, {"entries": payload["entries"], "updatedAt": payload["updatedAt"]})
+            self.send_json(200, {"entries": [hydration_item(e) for e in payload["entries"]], "updatedAt": payload["updatedAt"]})
             return
         if path == "/api/urine-entries":
             if not self.daily_authorized("urine", URINE_LOG_ADMIN_KEY):
@@ -2910,7 +3044,7 @@ class Handler(BaseHTTPRequestHandler):
                 payload = load_urine_log_payload()
             except (OSError, ValueError, RuntimeError):
                 return self.send_json(503, {"ok": False, "error": "history_unavailable"})
-            self.send_json(200, payload)
+            self.send_json(200, {"entries": [hydration_item(e) for e in payload["entries"]], "updatedAt": payload["updatedAt"]})
             return
         if path == "/api/time-entries":
             if TIME_ENTRIES_ADMIN_KEY and self.headers.get("X-Time-Tracking-Admin-Key") != TIME_ENTRIES_ADMIN_KEY:
@@ -2943,47 +3077,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.life_journal_request()
         if path in BOOKS_PATHS:
             return self.books_request(path)
-        for kind, key, cleaner, lock, loader, writer in (
-            ("water", WATER_LOG_ADMIN_KEY, clean_water_entry, WATER_LOG_LOCK, load_water_log_payload, write_water_log),
-            ("urine", URINE_LOG_ADMIN_KEY, clean_urine_entry, URINE_LOG_LOCK, load_urine_log_payload, write_urine_log),
-        ):
-            prefix = f"/api/{kind}-entries/"
-            if not path.startswith(prefix):
-                continue
-            if not self.daily_authorized(kind, key):
-                return
-            entry_id = urllib.parse.unquote(path.removeprefix(prefix))
-            try:
-                length = int(self.headers.get("Content-Length", "0"))
-                incoming = json.loads(self.rfile.read(min(length, 16384)).decode("utf-8"))
-                with lock:
-                    payload = loader()
-                    original = next((e for e in payload["entries"] if e["id"] == entry_id), None)
-                    if original is None:
-                        self.send_json(404, {"ok": False, "error": "entry_not_found"})
-                        return
-                    fields = ("time", "amountMl") if kind == "water" else ("time", "volumeMl", "color", "urgency")
-                    entry = cleaner({**original, **{k: incoming[k] for k in fields if k in incoming}})
-                    if entry is None:
-                        self.send_json(400, {"ok": False, "error": "invalid_entry"})
-                        return
-                    total = None
-                    if kind == "water":
-                        total, entry = change_water(payload, entry, original=original)
-                    else:
-                        payload["entries"] = [entry if e["id"] == entry_id else e for e in payload["entries"]]
-                        payload["updatedAt"] = utc_iso_now()
-                        writer(payload)
-            except LegacyWaterError:
-                return self.send_json(422, LegacyWaterError.response, cors=False)
-            except (ValueError, TypeError, KeyError):
-                self.send_json(400, {"ok": False, "error": "invalid_json"})
-                return
-            except (OSError, RuntimeError):
-                self.send_json(502, {"ok": False, "error": "kpi_update_failed"})
-                return
-            self.send_json(200, {"ok": True, "entry": entry, "totalMl": total})
-            return
+        if path.startswith(("/api/water-entries/", "/api/urine-entries/")):
+            return self.hydration_item_request()
         prefix = "/api/citizenship/question-progress/"
         if not path.startswith(prefix):
             self.send_error(404)
@@ -3016,50 +3111,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.life_journal_request()
         if path in BOOKS_PATHS:
             return self.books_request(path)
-        water_prefix = "/api/water-entries/"
-        if path.startswith(water_prefix):
-            if not self.daily_authorized("water", WATER_LOG_ADMIN_KEY):
-                return
-            entry_id = clean_time_text(urllib.parse.unquote(path.removeprefix(water_prefix)), 160)
-            if not entry_id:
-                self.send_json(400, {"ok": False, "error": "invalid_entry_id"})
-                return
-            try:
-                with WATER_LOG_LOCK:
-                    payload = load_water_log_payload()
-                    entry = next((item for item in payload["entries"] if item["id"] == entry_id), None)
-                    if entry:
-                        total, _ = change_water(payload, entry, original=entry, delete=True)
-                    else:
-                        total = None
-            except LegacyWaterError:
-                return self.send_json(422, LegacyWaterError.response, cors=False)
-            except (OSError, ValueError, RuntimeError):
-                self.send_json(502, {"ok": False, "error": "kpi_update_failed"})
-                return
-            self.send_json(200, {"ok": True, "deleted": entry is not None, "totalMl": total})
-            return
-        urine_prefix = "/api/urine-entries/"
-        if path.startswith(urine_prefix):
-            if not self.daily_authorized("urine", URINE_LOG_ADMIN_KEY):
-                return
-            entry_id = clean_time_text(urllib.parse.unquote(path.removeprefix(urine_prefix)), 160)
-            if not entry_id:
-                self.send_json(400, {"ok": False, "error": "invalid_entry_id"})
-                return
-            try:
-                with URINE_LOG_LOCK:
-                    payload = load_urine_log_payload()
-                    original_count = len(payload["entries"])
-                    payload["entries"] = [entry for entry in payload["entries"] if entry["id"] != entry_id]
-                    deleted = len(payload["entries"]) != original_count
-                    if deleted:
-                        payload["updatedAt"] = utc_iso_now()
-                        write_urine_log(payload)
-            except (OSError, ValueError, RuntimeError):
-                return self.send_json(503, {"ok": False, "error": "history_unavailable"})
-            self.send_json(200, {"ok": True, "deleted": deleted})
-            return
+        if path.startswith(("/api/water-entries/", "/api/urine-entries/")):
+            return self.hydration_item_request()
         prefix = "/api/citizenship/question-progress/"
         if not path.startswith(prefix):
             self.send_error(404)
@@ -3112,6 +3165,8 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, RuntimeError):
                 self.send_json(502, {"ok": False, "error": "kpi_update_failed"})
                 return
+            if status == 200:
+                response["entry"] = hydration_item(response["entry"])
             self.send_json(status, response)
             return
         if path == "/api/urine-entries":
@@ -3130,6 +3185,8 @@ class Handler(BaseHTTPRequestHandler):
                 status, response = add_urine_entry(incoming)
             except (OSError, ValueError, RuntimeError):
                 return self.send_json(503, {"ok": False, "error": "history_unavailable"})
+            if status == 200:
+                response["entry"] = hydration_item(response["entry"])
             self.send_json(status, response)
             return
         if path == "/api/time-command":

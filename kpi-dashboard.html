@@ -731,17 +731,55 @@ function updateHydrationSyncControls() {
       : `Urine sync failed: ${urineSyncError} ${connected ? 'Tap Sync now to retry.' : 'Tap Connect urine sync to enter your private key.'} Showing only entries saved on this device.`;
 }
 
-async function urineApi(method = 'GET', payload = null, entryId = '') {
+async function hydrationApi(kind, method = 'GET', payload = null, entryId = '', revision = '') {
   const key = urineAdminKey();
-  if (!key) throw Object.assign(new Error('Connect Siri & Sync first.'), { status: 401 });
-  const options = { method, redirect: 'error', headers: { 'X-Urine-Log-Admin-Key': key }, cache: 'no-store' };
+  if (!key) throw Object.assign(new Error('Connect Daily first.'), { status: 401 });
+  const water = kind === 'water';
+  const api = water ? WATER_API : URINE_API;
+  const headers = { [water ? 'X-Water-Log-Admin-Key' : 'X-Urine-Log-Admin-Key']: key };
+  const options = { method, redirect: 'error', headers, cache: 'no-store' };
+  const mutation = method === 'PUT' || method === 'DELETE';
+  if (mutation && revision) {
+    if (!/^[0-9a-f]{64}$/.test(revision)) throw new Error('Sync Daily to refresh this entry.');
+    headers['If-Match'] = '"' + revision + '"';
+  }
   if (payload) {
-    options.headers['Content-Type'] = 'application/json';
+    headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(payload);
   }
-  const response = await fetch(URINE_API + (entryId ? '/' + encodeURIComponent(entryId) : ''), options);
-  if (!response.ok) throw Object.assign(new Error(response.status === 401 ? 'The private key was not accepted.' : `Urine sync returned HTTP ${response.status}.`), { status: response.status });
+  const response = await fetch(api + (entryId ? '/' + encodeURIComponent(entryId) : ''), options);
+  if (mutation && (response.status === 412 || response.status === 404)) {
+    // Never replay a stale mutation with the newer revision.
+    const refreshed = await (water ? syncWaterLogFromServer() : syncUrineLogFromServer()).catch(() => false);
+    const message = refreshed ? 'This entry changed or was deleted on another device. Review the updated history.'
+      : 'This entry changed or was deleted on another device. Use Sync Daily to refresh history.';
+    throw Object.assign(new Error(message), { status: 412 });
+  }
+  if (!response.ok) throw Object.assign(new Error(response.status === 401 ? 'The private key was not accepted.' :
+    (water ? 'Water' : 'Urine') + ' sync returned HTTP ' + response.status + '.'), { status: response.status });
   return response.json();
+}
+
+function hydrationEventChanged(kind, before, after) {
+  if (!before || !after || before.date !== after.date || before.time !== after.time) return true;
+  if (before.revision && after.revision && before.revision !== after.revision) return true;
+  return kind === 'water' ? before.amountMl !== after.amountMl
+    : before.volumeMl !== after.volumeMl || before.color !== after.color || before.urgency !== after.urgency;
+}
+
+function checkOpenHydrationEdit(kind, merged) {
+  const target = hydrationEditTarget;
+  if (target?.kind !== kind || target.stale || !document.getElementById('hydrationEditDialog').open) return;
+  const current = merged.get(target.entry.id);
+  if (hydrationEventChanged(kind, target.entry, current)) {
+    target.stale = true;
+    document.getElementById('hydrationEditSave').disabled = true;
+    document.getElementById('hydrationEditStatus').textContent =
+      'This entry changed or was deleted on another device. Close this editor and review the updated history.';
+  } else if (!target.entry.revision && current.revision) {
+    // An older cached entry was confirmed unchanged. Use its first revision.
+    target.entry = current;
+  }
 }
 
 async function syncUrineLogFromServer() {
@@ -750,7 +788,7 @@ async function syncUrineLogFromServer() {
   updateHydrationSyncControls();
   try {
     const revision = ++urineRevision;
-    const remote = await urineApi();
+    const remote = await hydrationApi('urine');
     if (!Array.isArray(remote.entries)) throw new Error('Incomplete urine history.');
     if (revision !== urineRevision) {
       urineSyncState = 'ready';
@@ -762,6 +800,7 @@ async function syncUrineLogFromServer() {
     const merged = new Map(local.map(entry => [entry.id, entry]));
     for (const entry of remote.entries) merged.set(entry.id, { ...entry, synced: true });
     writeUrineLog([...merged.values()]);
+    checkOpenHydrationEdit('urine', merged);
     urineSyncState = 'ready';
     urineSyncError = '';
     renderQuickUrineLog();
@@ -822,10 +861,9 @@ async function connectUrineSync(newKey = '') {
       try { localStorage.setItem(URINE_ADMIN_KEY_STORAGE, key); }
       catch { hydrationCacheUnavailable = true; }
     }
-    await Promise.all([syncUrineLogFromServer(), syncWaterLogFromServer()]);
+    await Promise.all([syncUrineLogFromServer(), syncWaterLogFromServer(false)]);
     if (dailyDialog.open) dailyDialog.close();
-    loadData();
-    if (loadedEntryDate) onDateChange();
+    await Promise.all([loadData(), loadedEntryDate && onDateChange()]);
   } catch (error) {
     if (!newKey) {
       urineSyncState = error.status === 401 ? 'unauthorized' : 'error';
@@ -845,7 +883,7 @@ async function saveUrineEntryRemote(entry) {
   if (!urineAdminKey() || pendingUrineIds.has(entry.id)) return;
   pendingUrineIds.add(entry.id);
   try {
-    const result = await urineApi('POST', { ...entry, source: entry.source || 'site' });
+    const result = await hydrationApi('urine', 'POST', { ...entry, source: entry.source || 'site' });
     if (!result.ok || result.entry?.id !== entry.id) throw new Error('Entry could not be confirmed.');
     writeUrineLog(readUrineLog().map(item => item.id === entry.id ? { ...result.entry, synced: true } : item));
     renderUrineLog(document.getElementById('urineHistoryTitle').dataset.trackingDate || currentTrackingDateStr());
@@ -878,7 +916,8 @@ document.getElementById('hydrationDetailTable').addEventListener('click', event 
   const kind = button.dataset.kind;
   const entry = (kind === 'water' ? readWaterLog() : readUrineLog()).find(e => e.id === button.dataset.entryId);
   if (!entry) return;
-  hydrationEditTarget = { kind, entry };
+  hydrationEditTarget = { kind, entry, stale: false };
+  document.getElementById('hydrationEditSave').disabled = false;
   document.getElementById('hydrationEditTitle').textContent = `Edit ${kind} · ${entry.date}`;
   document.getElementById('hydrationEditTime').value = entry.time;
   document.getElementById('hydrationEditVolume').value = kind === 'water' ? entry.amountMl : entry.volumeMl;
@@ -907,8 +946,9 @@ document.getElementById('hydrationDetailTable').addEventListener('click', event 
 });
 document.getElementById('hydrationEditForm').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!hydrationEditTarget) return;
-  const { kind, entry } = hydrationEditTarget;
+  const target = hydrationEditTarget;
+  if (!target || target.stale || document.getElementById('hydrationEditSave').disabled) return;
+  const { kind, entry } = target;
   const amount = Math.round(Number(document.getElementById('hydrationEditVolume').value));
   const next = { ...entry, time: document.getElementById('hydrationEditTime').value,
     ...(kind === 'water' ? { amountMl: amount } : { volumeMl: amount, color: document.getElementById('hydrationEditColor').value, urgency: document.getElementById('hydrationEditUrgency').value }) };
@@ -921,18 +961,26 @@ document.getElementById('hydrationEditForm').addEventListener('submit', async ev
       await changeWaterEntry(entry, next);
     } else {
       if (pendingUrineIds.has(entry.id)) throw new Error('This entry is still saving.');
-      if (entry.synced) await urineApi('PUT', next, entry.id);
-      writeUrineLog(readUrineLog().map(e => e.id === entry.id ? next : e));
+      let saved = next;
+      if (entry.synced) {
+        const { time, volumeMl, color, urgency } = next;
+        const result = await hydrationApi('urine', 'PUT', { time, volumeMl, color, urgency }, entry.id, entry.revision);
+        if (!result.ok || result.entry?.id !== entry.id) throw new Error('Please refresh your urine history.');
+        saved = { ...result.entry, synced: true };
+      }
+      writeUrineLog(readUrineLog().map(e => e.id === entry.id ? saved : e));
       renderQuickUrineLog();
-      renderUrineLog();
+      renderUrineLog(document.getElementById('urineHistoryTitle').dataset.trackingDate || currentTrackingDateStr());
     }
     renderFluidComparisonChart();
     renderHydrationDetails();
-    document.getElementById('hydrationEditDialog').close();
+    if (hydrationEditTarget === target) document.getElementById('hydrationEditDialog').close();
   } catch (error) {
-    status.textContent = 'Could not save: ' + error.message;
+    if (hydrationEditTarget !== target) return;
+    if (error.status === 412) target.stale = true;
+    status.textContent = target.stale ? error.message + ' Close this editor before trying again.' : 'Could not save. ' + error.message;
   } finally {
-    button.disabled = false;
+    if (hydrationEditTarget === target) button.disabled = target.stale;
   }
 });
 
@@ -1259,7 +1307,7 @@ async function deleteUrineEntry(id) {
   if (!entry || pendingUrineIds.has(id)) return;
   if (entry.synced) {
     try {
-      await urineApi('DELETE', null, id);
+      await hydrationApi('urine', 'DELETE', null, id, entry.revision);
     } catch (error) {
       document.getElementById('urineLogStatus').textContent = error.message;
       document.getElementById('urineLogStatus').className = 'err';
@@ -1359,23 +1407,10 @@ function writeWaterLog(entries) {
   cacheSyncedHydration(WATER_LOG_KEY, entries);
 }
 
-async function waterApi(method = 'GET', payload = null, entryId = '') {
-  const key = urineAdminKey();
-  if (!key) throw Object.assign(new Error('Connect Siri & Sync first.'), { status: 401 });
-  const options = { method, redirect: 'error', headers: { 'X-Water-Log-Admin-Key': key }, cache: 'no-store' };
-  if (payload) {
-    options.headers['Content-Type'] = 'application/json';
-    options.body = JSON.stringify(payload);
-  }
-  const response = await fetch(WATER_API + (entryId ? '/' + encodeURIComponent(entryId) : ''), options);
-  if (!response.ok) throw Object.assign(new Error(response.status === 401 ? 'The private key was not accepted.' : `Water sync returned HTTP ${response.status}.`), { status: response.status });
-  return response.json();
-}
-
-async function syncWaterLogFromServer() {
+async function syncWaterLogFromServer(refreshDays = true) {
   if (!urineAdminKey()) return false;
   const revision = ++waterRevision;
-  const remote = await waterApi();
+  const remote = await hydrationApi('water');
   if (revision !== waterRevision || !Array.isArray(remote.entries)) return false;
   // Legacy site drinks were written to the browser without a source. Their
   // volume is already in the daily total. Never upload them as new drinks.
@@ -1383,8 +1418,16 @@ async function syncWaterLogFromServer() {
   const local = previous.filter(entry => !entry.synced && !entry.source);
   const merged = new Map(local.map(entry => [entry.id, entry]));
   for (const entry of remote.entries) merged.set(entry.id, { ...entry, synced: true });
-  const removed = previous.filter(entry => !merged.has(entry.id));
+  const before = new Map(previous.map(entry => [entry.id, entry]));
+  const changedDates = new Set();
+  for (const [id, entry] of before) {
+    if (hydrationEventChanged('water', entry, merged.get(id))) changedDates.add(entry.date);
+  }
+  for (const [id, entry] of merged) {
+    if (hydrationEventChanged('water', before.get(id), entry)) changedDates.add(entry.date);
+  }
   writeWaterLog([...merged.values()]);
+  checkOpenHydrationEdit('water', merged);
   // A refresh may confirm a drink whose POST response was lost. The next
   // drink of the same size should then get a new ID.
   if (pendingDrink && !waterSavePending && merged.get(pendingDrink.entry.id)?.synced) {
@@ -1392,16 +1435,16 @@ async function syncWaterLogFromServer() {
     const status = pendingDrink.fromHistory ? setWaterHistoryStatus : setWaterLogStatus;
     pendingDrink = null;
     status('Confirmed ' + confirmed.amountMl + ' mL at ' + confirmed.time + '.', 'ok');
-    loadData();
+    changedDates.add(confirmed.date);
   }
   updateHydrationSyncControls();
   renderTodayWaterLog();
   renderWaterHistory();
   renderFluidComparisonChart();
-  // A phone deletion can leave an older calendar total in the dashboard
-  // and the open editor even after the individual event has disappeared.
-  if (removed.length) {
-    await Promise.all([loadData(), removed.some(entry => entry.date === loadedEntryDate) && onDateChange()]);
+  // Events keep their IDs when edited. Read the authoritative daily total
+  // and stop time, including amounts that have no individual timestamp.
+  if (refreshDays && changedDates.size) {
+    await Promise.all([loadData(), changedDates.has(loadedEntryDate) && onDateChange()]);
   }
   return true;
 }
@@ -1648,7 +1691,7 @@ async function addWater(date, amount, time, fromHistory) {
     let total;
     if (connected) {
       pendingDrink = { signature, entry, fromHistory };
-      const result = await waterApi('POST', { ...entry, source: 'site' });
+      const result = await hydrationApi('water', 'POST', { ...entry, source: 'site' });
       if (!result.ok || result.entry?.id !== entry.id) throw new Error('Drink could not be confirmed.');
       total = result.totalMl;
       entry = { ...result.entry, synced: true };
@@ -1685,8 +1728,9 @@ async function changeWaterEntry(entry, replacement) {
   try {
     let total;
     if (entry.synced || entry.source) {
-      const result = await waterApi(replacement ? 'PUT' : 'DELETE', replacement, entry.id);
-      if (!result.ok) throw new Error('Please refresh your water history.');
+      const body = replacement ? { time: replacement.time, amountMl: replacement.amountMl } : null;
+      const result = await hydrationApi('water', replacement ? 'PUT' : 'DELETE', body, entry.id, entry.revision);
+      if (!result.ok || (replacement && result.entry?.id !== entry.id)) throw new Error('Please refresh your water history.');
       total = result.totalMl;
       if (replacement) replacement = { ...result.entry, synced: true };
     } else {

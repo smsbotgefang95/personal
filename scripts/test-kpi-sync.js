@@ -14,7 +14,8 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function element() {
   return {
-    style: {}, dataset: {}, children: [], value: '', textContent: '', hidden: false, disabled: false,
+    style: {}, dataset: {}, children: [], options: [], value: '', textContent: '', hidden: false, disabled: false,
+    add(option) { this.options.push(option); },
     addEventListener(name, fn) { if (name === "close") this.onclose = fn; else this[name] = fn; },
     appendChild(child) { this.children.push(child); },
     querySelectorAll() { return this.children; },
@@ -28,6 +29,7 @@ function setup(connected = true) {
   const storage = new Map(connected ? [['personal.timeTracking.adminKey.v1', 'test-key']] : []);
   let timer;
   const ctx = vm.createContext({
+    Option: class { constructor(text, value) { this.text = text; this.value = value; this.dataset = {}; } },
     URLSearchParams, AbortSignal, ChartDataLabels: {}, Chart: class {
       static defaults = { font: {}, plugins: { legend: {} } };
       constructor(el, options) { el.chart = options.data; }
@@ -41,6 +43,7 @@ function setup(connected = true) {
   });
   vm.runInContext(source, ctx);
   const renderDashboard = ctx.render;
+  const renderDetails = ctx.renderHydrationDetails;
   ctx.render = ctx.renderFluidComparisonChart = ctx.renderHydrationDetails = () => {};
   const date = ctx.localDateStr();
   el('entryDate').value = date;
@@ -49,12 +52,15 @@ function setup(connected = true) {
     workout: 'NA', water: 600, stopWaterTime: '2:45 PM' }) };
   const calls = [];
   const server = { fields, drinks: [], visits: [], flags: {} };
+  let revisionNumber = 0;
+  const nextRevision = () => (++revisionNumber).toString(16).padStart(64, '0');
   ctx.fetch = async (url, options = {}) => {
     const { pathname, searchParams } = new URL(url, 'https://test.invalid');
     const method = options.method || 'GET';
     const body = options.body && JSON.parse(options.body);
     const action = searchParams.get('action');
-    calls.push({ pathname, action, method, body, flags: searchParams.get('sleepTracked') });
+    const ifMatch = options.headers?.['If-Match'];
+    calls.push({ pathname, action, method, body, ifMatch, flags: searchParams.get('sleepTracked') });
     if (pathname.startsWith('/api/')) {
       const key = pathname.includes('urine') ? 'X-Urine-Log-Admin-Key' : 'X-Water-Log-Admin-Key';
       assert.equal(options.headers[key], 'test-key');
@@ -102,10 +108,21 @@ function setup(connected = true) {
     const entries = water ? server.drinks : server.visits;
     if (method === 'GET') return response({ entries });
     const index = entries.findIndex(e => e.id === (body?.id || pathname.split('/').pop()));
+    if (ifMatch && (index < 0 || ifMatch !== '"' + entries[index].revision + '"')) {
+      return response({ ok: false, error: 'stale_entry' }, 412);
+    }
     if (method === 'POST' && index < 0) {
-      entries.push(body);
+      entries.push({ ...body, revision: nextRevision() });
       if (water) fields.water = String(Number(fields.water) + body.amountMl);
       if (server.dropReply) { server.dropReply = false; throw new Error('Reply lost'); }
+    }
+    if (method === 'PUT') {
+      const original = entries[index];
+      entries[index] = { ...original, ...body, revision: nextRevision() };
+      if (water) {
+        fields.water = String(Number(fields.water) - original.amountMl + body.amountMl);
+        fields.stopWaterTime = entries.filter(e => e.date === original.date).map(e => e.time).sort().pop();
+      }
     }
     if (method === 'DELETE') {
       const [deleted] = entries.splice(index, 1);
@@ -118,9 +135,12 @@ function setup(connected = true) {
         }
       }
     }
-    return response({ ok: true, entry: body, totalMl: Number(fields.water) });
+    return response({ ok: true, entry: method === 'DELETE' ? undefined : entries[index] || entries.at(-1),
+      totalMl: Number(fields.water) });
   };
-  return { ctx, el, date, fields, server, calls, renderDashboard, focus: () => { ctx.window.focus(); timer(); } };
+  return { ctx, el, date, fields, server, calls, renderDashboard, renderDetails,
+    focus: () => { ctx.window.focus(); timer(); },
+    visibility: () => { ctx.document.visibilitychange(); timer(); } };
 }
 
 async function connectDaily() {
@@ -493,6 +513,136 @@ async function visits() {
   assert.equal(calls.filter(c => c.method === 'POST').length, 1);
 }
 
+async function hydrationChanges() {
+  const { ctx, el, date, fields, server, visibility, renderDetails, calls } = setup();
+  const visitDay = ctx.currentTrackingDateStr();
+  el('waterHistoryDialog').open = true;
+  ctx.renderFluidComparisonChart = () => renderDetails();
+  server.drinks.push({ id: 'drink', date, time: '14:45', amountMl: 600, revision: 'a'.repeat(64) });
+  server.visits.push({ id: 'visit', date: visitDay, time: '07:00', volumeMl: 250, revision: 'a'.repeat(64) });
+  await ctx.onDateChange();
+  await ctx.refreshSyncedHydrationLogs();
+  el('sleepScore').value = '90';
+  for (const [index, refresh] of [ctx.refreshSyncedHydrationLogs, ctx.connectUrineSync, visibility].entries()) {
+    const amount = 400 - index * 100;
+    const time = '1' + index + ':30';
+    const revision = 'bcd'[index].repeat(64);
+    Object.assign(server.drinks[0], { amountMl: amount, time, revision });
+    Object.assign(fields, { water: String(amount), stopWaterTime: time });
+    Object.assign(server.visits[0], { time, volumeMl: amount + 5, color: 'Yellow', urgency: 'Mild', revision });
+    await refresh();
+    await flush();
+    assert.equal(el('water').value, String(amount));
+    assert.equal(el('stopWaterTime').value, time);
+    assert.equal(ctx.waterSavedTotalForDate(date), amount);
+    assert.equal(el('waterLogTotal').textContent, 'Today saved: ' + amount + ' mL');
+    assert.ok(el('waterHistorySummary').textContent.includes('1 drink · ' + amount + ' mL'));
+    assert.equal(el('urineLogTotal').textContent, 'Urine saved: ' + (amount + 5) + ' mL');
+    assert.ok(el('urineLogList').innerHTML.includes(time + ' · ' + (amount + 5) + ' mL'));
+    assert.ok(el('hydrationDetailTable').innerHTML.includes('Yellow · Mild urgency'));
+    assert.deepEqual({ ...ctx.entryEdits() }, { sleepScore: '90' });
+  }
+  server.visits = [];
+  await ctx.refreshSyncedHydrationLogs();
+  assert.match(el('urineHistoryTitle').textContent, /0 visits · 0 mL/);
+  assert.match(el('urineLogTotal').title, /^0 visits/);
+  assert.ok(!el('hydrationDetailTable').innerHTML.includes('Yellow'));
+  assert.ok(calls.every(call => call.method === 'GET'));
+}
+
+async function eventGuards(kind) {
+  const { ctx, el, date, fields, server, calls } = setup();
+  const water = kind === 'water';
+  const events = water ? server.drinks : server.visits;
+  const amountKey = water ? 'amountMl' : 'volumeMl';
+  const read = water ? ctx.readWaterLog : ctx.readUrineLog;
+  const remove = water ? ctx.deleteWaterEntry : ctx.deleteUrineEntry;
+  const first = 'a'.repeat(64), changed = 'b'.repeat(64), latest = 'c'.repeat(64);
+  const mutations = () => calls.filter(call => ['PUT', 'DELETE'].includes(call.method));
+  const dialog = el('hydrationEditDialog');
+  const open = () => el('hydrationDetailTable').click({
+    target: { closest: () => ({ dataset: { kind, entryId: 'one' } }) }
+  });
+  const save = () => el('hydrationEditForm').submit({ preventDefault() {} });
+  const update = (revision, amount) => {
+    Object.assign(events[0], { revision, [amountKey]: amount });
+    if (water) fields.water = String(amount);
+  };
+  events.push({ id: 'one', date, time: '14:45', [amountKey]: 600, revision: first });
+  await ctx.refreshSyncedHydrationLogs();
+
+  // A changed event discovered while the editor is open keeps the draft but disables stale saves.
+  open();
+  el('hydrationEditVolume').value = '330';
+  update(changed, 250);
+  await ctx.refreshSyncedHydrationLogs();
+  assert.equal(el('hydrationEditSave').disabled, true);
+  assert.match(el('hydrationEditStatus').textContent, /another device/);
+  assert.equal(el('hydrationEditVolume').value, '330');
+  await save();
+  assert.equal(mutations().length, 0);
+  dialog.close();
+
+  // If the phone races a save before the next poll, the server rejects the old revision.
+  open();
+  el('hydrationEditVolume').value = '325';
+  update(latest, 225);
+  await save();
+  assert.equal(mutations().length, 1);
+  assert.equal(mutations()[0].ifMatch, '"' + changed + '"');
+  assert.equal(dialog.open, true);
+  assert.match(el('hydrationEditStatus').textContent, /another device/);
+  assert.equal(el('hydrationEditSave').disabled, true);
+  assert.equal(el('hydrationEditVolume').value, '325');
+  assert.equal(read()[0][amountKey], 225);
+  assert.equal(events[0][amountKey], 225);
+  dialog.close();
+
+  // Reopening fetches the current value. Successful PUT must cache the returned revision.
+  open();
+  assert.equal(Number(el('hydrationEditVolume').value), 225);
+  el('hydrationEditVolume').value = '320';
+  el('hydrationEditTime').value = '15:30';
+  await save();
+  assert.equal(dialog.open, false, el('hydrationEditStatus').textContent);
+  const put = mutations().at(-1);
+  assert.equal(put.ifMatch, '"' + latest + '"');
+  assert.deepEqual(put.body, water ? { time: '15:30', amountMl: 320 }
+    : { time: '15:30', volumeMl: 320, color: '', urgency: '' });
+  const edited = read()[0].revision;
+  assert.equal(edited, events[0].revision);
+  assert.notEqual(edited, latest);
+
+  // Failed DELETE refreshes the entry and never silently retries.
+  update(first, 345);
+  await remove('one');
+  assert.equal(mutations().length, 3);
+  assert.equal(mutations().at(-1).ifMatch, '"' + edited + '"');
+  assert.equal(mutations().at(-1).body, undefined);
+  assert.equal(read()[0][amountKey], 345);
+  assert.match(el(water ? 'waterHistoryStatus' : 'urineLogStatus').textContent, /another device/);
+  await remove('one');
+  assert.equal(mutations().at(-1).ifMatch, '"' + first + '"');
+  assert.equal(read().length, 0);
+  assert.equal(events.length, 0);
+
+  // Old clients cached no revision. They remain editable before the first modern sync.
+  events.push({ id: 'one', date, time: '08:30', [amountKey]: 225 });
+  if (water) Object.assign(fields, { water: '225', stopWaterTime: '08:30' });
+  await ctx.refreshSyncedHydrationLogs();
+  open();
+  el('hydrationEditVolume').value = '235';
+  await save();
+  assert.equal(mutations().at(-1).ifMatch, undefined);
+  assert.equal(events[0][amountKey], 235);
+  assert.equal(read()[0][amountKey], 235);
+  open();
+  events.length = 0;
+  await ctx.refreshSyncedHydrationLogs();
+  assert.equal(el('hydrationEditSave').disabled, true);
+  assert.match(el('hydrationEditStatus').textContent, /deleted/);
+}
+
 async function disconnected() {
   const { ctx, el, fields, calls } = setup(false);
   await ctx.onDateChange();
@@ -518,6 +668,9 @@ async function disconnected() {
   await browserOnlyWaterClear();
   await waterDeletionRefresh();
   await visits();
+  await hydrationChanges();
+  await eventGuards('water');
+  await eventGuards('urine');
   await disconnected();
   console.log('KPI browser sync tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

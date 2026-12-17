@@ -3,6 +3,7 @@
 
 import base64
 import concurrent.futures
+import hashlib
 import hmac
 import http.client
 import importlib.util
@@ -30,6 +31,13 @@ HEADER = "X-Water-Log-Admin-Key"
 FIELDS = set("workout workoutNotes stretch footbath massage badMood moodReason wakeOnTime "
              "sleepOnTime sleepTracked sleepScore minutesAwake lateSleepReason water stopWaterTime nightUrination".split())
 DRINK = {"date": DAY, "time": "10:32", "amountMl": 150, "id": "test-id", "source": "My Health"}
+VISIT = {"date": DAY, "time": "05:15", "volumeMl": 180, "id": "urine-visit", "source": "site",
+         "color": "Pale yellow", "urgency": "Mild"}
+PAIRED = base64.urlsafe_b64encode(hmac.digest(KEY.encode(), b"personal/my-health/daily/v1", "sha256")).decode().rstrip("=")
+
+
+def tag(item):
+    return [f'If-Match: "{item["revision"]}"']
 
 
 class Handler(API.Handler):
@@ -64,6 +72,7 @@ class DayTest(unittest.TestCase):
     def upstream(self, url, **kwargs):
         self.assertTrue(API.WATER_LOG_LOCK.locked())
         self.assertNotIn(KEY, url)
+        self.assertNotIn(PAIRED, url)
         query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True))
         self.assertEqual(query["date"], DAY)
         action = query.pop("action")
@@ -119,12 +128,14 @@ class DayTest(unittest.TestCase):
         output.seek(0)
         response = http.client.HTTPResponse(SimpleNamespace(makefile=lambda mode: output))
         response.begin()
-        self.assertEqual(response.status, status)
+        self.assertIn(response.status, status if isinstance(status, tuple) else (status,))
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
         if path.startswith(DAILY):
             self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
         raw = response.read()
         self.assertNotIn(b"test.invalid", raw)
+        self.assertNotIn(KEY.encode(), raw)
+        self.assertNotIn(PAIRED.encode(), raw)
         return json.loads(raw)
 
     def test_access_denied(self):
@@ -137,20 +148,119 @@ class DayTest(unittest.TestCase):
         self.assertEqual(self.reads, 0)
 
     def test_daily_credential_scope(self):
-        digest = hmac.digest(KEY.encode(), b"personal/my-health/daily/v1", "sha256")
-        token = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+        token = PAIRED
         self.request(key=token)
         self.request({"date": DAY, "base": {"sleepTracked": ""}, "changes": {"sleepTracked": "No"}}, key=token)
         self.assertEqual(self.request(path=SLEEP, key=token)["sleepTracked"], {DAY: "No"})
         for path, event in ((WATER, DRINK), (URINE, {"id": "test-id", "volumeMl": 250})):
             self.request(event, path=path, key=token)
-            self.request({}, path=path + "/test-id", verb="PUT", key=token, status=401)
-            self.request(path=path + "/test-id", verb="DELETE", key=token, status=401)
+            self.request({}, path=path + "/test-id", verb="PUT", key=token, status=428)
+            self.request(path=path + "/test-id", verb="DELETE", key=token, status=428)
             self.assertEqual(len(self.request(path=path, key=token)["entries"]), 1)
         with patch.object(API, "URINE_LOG_ADMIN_KEY", "other"):
             for path in (DAILY + "?date=" + DAY, SLEEP, WATER, URINE):
                 self.request(path=path, key=token, status=401)
             self.request(path=SLEEP, key=KEY)
+            for path in (WATER, URINE):
+                self.request(path=path + "/test-id", verb="DELETE", key=token, status=401)
+
+    def test_paired_conditional_item_lifecycle(self):
+        self.row.update(water="", stopWaterTime="")
+        for path, event, body, store in [
+            (WATER, DRINK, {"time": "15:00", "amountMl": 200}, API.WATER_LOG_DATA_PATH),
+            (URINE, VISIT, {"time": "06:23", "volumeMl": 300, "urgency": "Strong", "color": ""}, API.URINE_LOG_DATA_PATH),
+        ]:
+            original = self.request(event, path=path, key=PAIRED)["entry"]
+            item = path + "/" + original["id"]
+            self.assertEqual(self.request(path=path)["entries"], [original])
+            row = json.loads(store.read_text())["entries"][0]
+            canonical = json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+            self.assertEqual(original, dict(row, revision=hashlib.sha256(canonical).hexdigest()))
+            edit = self.request(body, path=item, verb="PUT", headers=tag(original), key=PAIRED)
+            self.assertEqual(edit["totalMl"], 200 if path == WATER else None)
+            self.assertNotEqual(edit["entry"]["revision"], original["revision"])
+            self.assertEqual(edit["entry"], {**original, **body, "revision": edit["entry"]["revision"]})
+            self.assertEqual(self.request(path=path)["entries"], [edit["entry"]])
+            self.assertNotIn('"revision"', store.read_text())
+            if path == WATER:
+                self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("200", "3:00 PM"))
+            for grant in (KEY, PAIRED):
+                self.request(body, path=item, verb="PUT", headers=tag(original), key=grant, status=412)
+                self.request(path=item, verb="DELETE", headers=tag(original), key=grant, status=412)
+            self.assertEqual(self.request(path=path)["entries"], [edit["entry"]])
+            removed = self.request(path=item, verb="DELETE", headers=tag(edit["entry"]), key=PAIRED)
+            self.assertEqual(removed, {"ok": True, "deleted": True, "totalMl": 0 if path == WATER else None})
+            if path == WATER:
+                self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("", ""))
+            self.request(path=item, verb="DELETE", headers=tag(edit["entry"]), key=PAIRED, status=412)
+            self.request(body, path=item, verb="PUT", headers=tag(edit["entry"]), key=PAIRED, status=412)
+            self.assertEqual(self.request(path=path)["entries"], [])
+
+    def test_reject_bad_hydration_paths_headers_and_bodies(self):
+        original = self.request(DRINK, path=WATER)["entry"]
+        endpoint = WATER + "/" + original["id"]
+        for invalid in ("", ".", "..", "../test-id", "a/b", "%2ftest-id", "test-id?other=1", "x"*161):
+            self.request(path=WATER + "/" + invalid, verb="DELETE", headers=tag(original), key=PAIRED, status=400)
+        for malformed in (tag(original)*2, ["If-Match: *"], ["If-Match: " + original["revision"]],
+                          ['If-Match: "' + "A"*64 + '"'], ['If-Match: "x"'], tag(original) + ["Transfer-Encoding: chunked"]):
+            self.request(path=endpoint, verb="DELETE", headers=malformed, key=PAIRED, status=400)
+        self.request(path=endpoint, verb="DELETE", headers=tag(original) + [HEADER + ": wrong"], key=PAIRED, status=401)
+        self.request({}, path=endpoint, verb="DELETE", headers=tag(original), key=PAIRED, status=400)
+        self.request({}, path=endpoint, verb="PUT", headers=tag(original)+["Content-Length: 2"], key=PAIRED, status=400)
+        body = {"time": "10:45", "amountMl": 200}
+        for bad in [b'null', b'{"time":"09:00","amountMl":150,"amountMl":800}', b'[]', {}, {"time": "12:10"},
+                    {**body, "date": DAY}, {**body, "time": "24:00"}, {**body, "time": "7:30"},
+                    *({**body, "amountMl": v} for v in (False, 0, None, "102", 1.5, 5001))]:
+            self.request(bad, path=endpoint, verb="PUT", headers=tag(original), key=PAIRED, status=400)
+        self.assertEqual(self.request(path=WATER)["entries"], [original])
+        self.assertEqual(self.writes, 1)
+
+    def test_legacy_site_and_unrecognized_urine_labels(self):
+        original = self.request({**VISIT, "color": "Amber"}, path=URINE)["entry"]
+        endpoint = URINE + "/" + original["id"]
+        edits = {"time": "05:45", "volumeMl": 250, "color": "Amber", "urgency": "Mild"}
+        for invalid in ({"color": "Red"}, {"urgency": "urgent"}, {"volumeMl": 4}, {"color": []}):
+            self.request({**edits, **invalid}, path=endpoint, verb="PUT", headers=tag(original), key=PAIRED, status=400)
+        edited = self.request(edits, path=endpoint, verb="PUT", headers=tag(original), key=PAIRED)["entry"]
+        self.assertEqual(edited["color"], "Amber")
+        self.request({**edited, "date": "2026-12-16"}, path=endpoint, verb="PUT", status=400)
+        updated = self.request({**edited, "synced": True, "color": "Yellow"}, path=endpoint, verb="PUT")["entry"]
+        self.assertEqual(updated["color"], "Yellow")
+        self.assertNotIn("synced", updated)
+        self.assertTrue(self.request(path=endpoint, verb="DELETE")["deleted"])
+
+    def test_pending_water_update_does_not_accept_a_stale_revision(self):
+        item = WATER + "/" + DRINK["id"]
+        entry = self.request(DRINK, path=WATER)["entry"]
+        self.fail = "after"
+        self.request({"amountMl": 300, "time": "17:05"}, path=item, verb="PUT", headers=tag(entry), key=PAIRED, status=502)
+        self.fail = None
+        self.request(path=item, verb="DELETE", headers=tag(entry), key=PAIRED, status=412)
+        fresh, = self.request(path=WATER)["entries"]
+        self.assertEqual((fresh["amountMl"], self.row["water"], self.writes), (300, "750", 2))
+        self.assertEqual(API.load_water_log_payload()["pending"], {})
+        self.assertTrue(self.request(path=item, verb="DELETE", headers=tag(fresh), key=PAIRED)["deleted"])
+
+    def test_parallel_edits_use_one_revision_once(self):
+        original = self.request(DRINK, path=WATER)["entry"]
+        def edit(amount):
+            return self.request({"time": "15:20", "amountMl": amount}, path=WATER + "/test-id",
+                                verb="PUT", headers=tag(original), key=PAIRED, status=(200, 412))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(edit, (200, 300)))
+        self.assertEqual(sum(r["ok"] for r in results), 1)
+        self.assertEqual(self.writes, 2)
+
+    def test_legacy_revision_stable_until_created_at_changes(self):
+        for path, event, store in ((WATER, DRINK, API.WATER_LOG_DATA_PATH), (URINE, VISIT, API.URINE_LOG_DATA_PATH)):
+            store.write_text(json.dumps({"entries": [event]}))
+            first, = self.request(path=path)["entries"]
+            self.assertEqual(first["createdAt"], "")
+            self.assertEqual(self.request(path=path)["entries"], [first])
+            store.write_text(json.dumps({"entries": [dict(event, createdAt=DAY + "T11:12:13Z")]}))
+            current, = self.request(path=path)["entries"]
+            self.assertNotEqual(first["revision"], current["revision"])
+            self.request(path=path + "/" + event["id"], verb="DELETE", headers=tag(first), key=PAIRED, status=412)
 
     def test_sleep_overlay_private_and_independent(self):
         self.assertEqual(self.request(path=SLEEP), {"ok": True, "sleepTracked": {}})
