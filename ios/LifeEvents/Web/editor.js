@@ -155,24 +155,24 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     }
     if (journal) {
       cover(guided ? review.label : raw ? 'Edit journal entry' : 'Write in Journal')
-      return `<div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>
-        ${field('title', 'Title (required)')}
-        ${guided ? '' : checkIn()}
+      return `${field('title', 'Title (required)')}
         ${guidance()}
         ${field('notes', quarterly?'Reflection (required)':'Journal', 'What’s on your mind?', 10)}
+        ${field('entryTags', 'Tags (required) · separate with commas', 'Travel, family time, gratitude')}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
         <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+        ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
           <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
-        ${field('entryTags', 'Tags (required) · separate with commas', 'Travel, family time, gratitude')}
         <details ${raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
         <div class="le-form le-cue">
         <div id="le-people"></div>
         ${field('sourceColumn', 'Topic')}</div></details>
-        ${guided ? '' : `<details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`}`
+        ${guided ? '' : `<details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`}
+        <div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>`
     }
     cover(decision ? 'Decision Journal' : raw ? 'Edit event' : 'New event')
     if (decision) initial.outcomeMatch = raw?.outcomeMatch || ''
