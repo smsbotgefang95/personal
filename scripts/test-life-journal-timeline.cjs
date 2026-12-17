@@ -1093,3 +1093,31 @@ for(const phone of [true,false]) test('Daily planning and a single private refle
   await click('back')
   assert.ok(get('[data-do=read][data-value="daily-'+date+'"]'))
 })
+
+for (const phone of [false, true]) test('web journal saves multiple saved tags with typed tags, phone=' + phone, async t => {
+  const data = fixture()
+  data.events[0].entryTags = 'Humor, Travel, 家庭, A, B, C, D, E'
+  const { get, field, click, server } = await screen(t, { phone, data })
+  await click('compose')
+  await click('write')
+  field('title', 'Travel notes')
+  field('notes', 'Family vacation')
+  field('entryTags', 'Custom, humor')
+  const picker = get('select[aria-label="Add a saved tag"]')
+  const option = name => [...picker.options].find(o => o.value === name)
+  assert.ok(option('Humor').disabled)
+  for (const name of ['家庭', 'Travel']) {
+    assert.equal(option(name).disabled, false)
+    picker.value = name
+    picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change', { bubbles: true }))
+    assert.equal(picker.selectedIndex, 0)
+    assert.ok(option(name).disabled)
+  }
+  await click('choose', '0')
+  await click('save')
+  assert.equal(server.data.events.at(-1).entryTags, 'Custom, humor, 家庭, Travel')
+  await click('edit')
+  assert.equal(get('[name=entryTags]').value, 'Custom, humor, 家庭, Travel')
+  field('entryTags', 'Custom, humor, 家庭')
+  assert.equal([...get('select[aria-label="Add a saved tag"]').options].find(o => o.value === 'Travel').disabled, false)
+})
