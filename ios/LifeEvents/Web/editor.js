@@ -74,7 +74,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   function field(name, label, placeholder = '', rows = 0) {
     let value = raw?.[name] ?? ''
     if (name === 'title' && !raw && review) value = review.kind + ' review · ' + review.label
-    if (!raw && !draft && ['title','action'].includes(name) && seed?.[name]) value=seed[name]
+    if (!raw && !draft && ['title','action','notes'].includes(name) && seed?.[name]) value=seed[name]
     if (name === 'date' && !raw) value = today
     if (name === 'entryTime' && !raw) value = new Date(createdAt).toTimeString().slice(0, 5)
     if (name === 'reflection') value = text ?? ''

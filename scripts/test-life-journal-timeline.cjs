@@ -951,3 +951,55 @@ for (const phone of [false,true]) test('Personal Commitments web save, completio
   assert.equal(Object.keys(record.log).length,1)
   assert.equal(JSON.stringify(server.data.events),events)
 })
+
+for (const phone of [false,true]) test('Closed week keeps original goal and journal preview is opt-in '+phone, async t=>{
+  const data = fixture()
+  const plan = {title:'Walking',purpose:'',frequency:'Weekly',target:2,start:'2020-01-01',end:'',linkedIds:[],status:'Active'}
+  data.commitments = {'plan-ab':{plan}}
+  const {click,get,server} = await screen(t,{phone,data})
+  const events = JSON.stringify(server.data.events)
+  await click('year')
+  await click('commitments')
+  await click('adjust')
+  get('[name=q0]').value = 'Fresh air'
+  get('[name=decision]').value = 'Increase'
+  await click('planSave')
+  assert.match(get('.le-error').textContent,/direction/)
+  get('[name=target]').value = 3
+  await click('planSave')
+  const saved = server.data.commitments['plan-ab'].plan
+  assert.equal(saved.target,3)
+  assert.equal(saved.history[0].target,2)
+  assert.match(Object.values(saved.reviews)[0].notes,/Target 2 · Actual 0/)
+  await click('publishPlan')
+  assert.match(get('[name=notes]').value,/Fresh air/)
+  assert.equal(JSON.stringify(server.data.events),events)
+})
+
+for (const [decision,status] of Object.entries({Continue:'Active',Pause:'Paused',Complete:'Completed',Retire:'Abandoned',Reduce:'Active'}))
+test('Monthly review '+decision+' keeps evidence and requires explicit journal save', async t=>{
+  const data = fixture()
+  const plan = {title:'Walking',purpose:'',frequency:'Daily',target:2,start:'2020-01-01',end:'',linkedIds:[],status:'Active'}
+  const date = new Date()
+  date.setDate(0)
+  const day = new Date(date-date.getTimezoneOffset()*60000).toISOString().slice(0,10)
+  data.commitments = {'plan-ab':{plan,log:{'log-ab':{date:day,note:'At the lake'}}}}
+  const {click,get,server} = await screen(t,{phone:true,data})
+  const count = server.data.events.length
+  await click('year')
+  await click('commitments')
+  await click('adjust','plan-ab:Monthly:'+day.slice(0,8)+'01')
+  get('[name=decision]').value = decision
+  get('[name=target]').value = 1
+  await click('planSave')
+  const saved = server.data.commitments['plan-ab']
+  assert.equal(saved.plan.status,status)
+  assert.equal(saved.plan.target,decision==='Reduce'?1:2)
+  assert.equal(saved.log['log-ab'].note,'At the lake')
+  assert.ok(Object.values(saved.plan.reviews)[0].notes.includes('Target '+2*date.getDate()+' · Actual 1'))
+  await click('publishPlan')
+  assert.equal(server.data.events.length,count)
+  await click('choose','0')
+  await click('save')
+  assert.equal(server.data.events.length,count+1)
+})

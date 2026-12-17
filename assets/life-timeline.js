@@ -987,7 +987,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   function field(name, label, placeholder = '', rows = 0) {
     let value = raw?.[name] ?? ''
     if (name === 'title' && !raw && review) value = review.kind + ' review · ' + review.label
-    if (!raw && !draft && ['title','action'].includes(name) && seed?.[name]) value=seed[name]
+    if (!raw && !draft && ['title','action','notes'].includes(name) && seed?.[name]) value=seed[name]
     if (name === 'date' && !raw) value = today
     if (name === 'entryTime' && !raw) value = new Date(createdAt).toTimeString().slice(0, 5)
     if (name === 'reflection') value = text ?? ''
@@ -2808,6 +2808,67 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       (pending.length?`<details open><summary>Possible matches · ${pending.length}</summary>${pending.map(row).join('')}</details>`:'') +
       (ignored.length?`<details><summary>Ignored · ${ignored.length}</summary>${ignored.map(row).join('')}</details>`:'')
   }
+  const prompts = ['What went well?', 'What got in the way?', 'Is this still important to you?', 'What would you do differently?']
+  const choices = {Continue:'Active', Increase:'Active', Reduce:'Active', Pause:'Paused', Complete:'Completed', Retire:'Abandoned'}
+  function termsOf(p) {
+    const {start,end,status,target,frequency} = p
+    return {start,end,status,target,frequency}
+  }
+  function preserveTerms(before,after) {
+    if (before && !Journal.equal(termsOf(before),termsOf(after))) {
+      after.history = [...(before.history || []),{until:today(),...termsOf(before)}]
+    }
+    return after
+  }
+  function resultFor(p,logs,period) {
+    let target = 0
+    const entries = logs.filter(([,x])=>x.date>=period.start && x.date<=period.end)
+    const versions = [...(p.history || []),p]
+    for (let day=period.start; day && day<=period.end; day=adjacentReview({end:day},1)) {
+      const v = versions.find(x=>!x.until || day<x.until)
+      if (day<v.start || (v.end && day>v.end) || v.status!=='Active') continue
+      const span = v.frequency==='Daily'?null:reviewPeriod(v.frequency,day)
+      target += v.target / (span ? 1+(Date.parse(span.end)-Date.parse(span.start))/86400000 : 1)
+    }
+    const actual = entries.length
+    const goal = target ? Number(target.toFixed(3)) : 0
+    const summary = 'Target '+goal+' · Actual '+actual+(goal?' · '+Math.round(100*actual/target)+'%':'')
+    return {summary,entries,goal,actual}
+  }
+  function trends(id,p,logs,now) {
+    const first = [p.start,...(p.history||[]).map(v=>v.start),...logs.map(([,x])=>x.date)].sort()[0]
+    return ['Weekly','Monthly','Yearly'].map(kind=>{
+      let period = reviewPeriod(kind,now)
+      const rows = []
+      for (let i=0;i<12 && period && period.end>=first;i++) {
+        const {summary,entries,goal} = resultFor(p,logs,period)
+        const key = kind+':'+period.start
+        const saved = p.reviews?.[key]
+        const evidence = entries.map(([,x])=>'<p>'+longdate(x.date)+' · '+(x.sourceId && get(x.sourceId)?link('read',get(x.sourceId).title,x.sourceId):esc(x.note||'Manual completion'))+'</p>').join('')
+        rows.push(`<div class="le-log"><details><summary>${period.label}${i?'':' · In progress'}<br>${summary}</summary>
+          ${evidence || '<p>No recorded completions.</p>'}</details>
+          ${saved?`<details><summary>Reviewed · ${esc(saved.choice)}</summary><p class="le-note">${esc(saved.notes)}</p>
+          <p>Preview a personal reflection. Only Save in the journal editor adds it to Life Events.</p>
+          ${btn('publishPlan','Preview journal reflection','le-ghost',id+':'+key)}</details>`:
+          i && kind!=='Yearly' && (goal || entries.length)?btn('adjust','Review & adjust','le-ghost',id+':'+key):''}</div>`)
+        const previous = adjacentReview(period,-1)
+        period = previous && reviewPeriod(kind,previous)
+      }
+      return `<details><summary>${kind} progress</summary>${rows.join('')||'Tracking begins on '+longdate(p.start)+'.'}</details>`
+    }).join('')
+  }
+  function adjustment() {
+    const p = state.original
+    cover('Review & Adjustment',p.title)
+    return `<form id="le-plan-form" class="le-length le-form le-plans">
+      <h3>${esc(p.title)} · ${state.periodInfo.label}</h3><p>${state.result.summary}</p>
+      <p>Optional reflection</p>
+      ${prompts.map((q,i)=>`<label class="le-field">${q}<textarea rows="2" name="q${i}">${esc(state.values['q'+i]||'')}</textarea></label>`).join('')}
+      <label class="le-field">From today · currently ${p.target} / ${p.frequency.toLowerCase()} (${p.status})<select name="decision">${Object.keys(choices).map(x=>`<option ${x===state.values.decision?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label class="le-field">New target for Increase or Reduce<input type="number" name="target" value="${esc(state.values.target)}"></label>
+      <p>Reviews stay with this commitment. You can choose to share one with your journal later.</p>
+      <p class="le-error" role="alert"></p>${btn('planSave','Save review','le-go')}${btn('back','Cancel','le-ghost')}</form>`
+  }
   function planCard(id,record,now) {
     const p = record.plan
     const {logs,review} = progress(record,now)
@@ -2831,6 +2892,12 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         ${active && now >= p.start ? btn('planLog',phase === 'Ended' ? 'Log past completion' : 'Log completion','le-go',id) : ''}
         ${btn('planEdit','Edit commitment','le-ghost',id)}
       </div>
+      ${p.reviews ? `<details><summary>Saved reviews · ${Object.keys(p.reviews).length}</summary>
+        ${Object.entries(p.reviews).reverse().map(([key,r])=>`<section><p class="le-note">${esc(r.notes)}</p>
+        ${btn('publishPlan','Preview journal reflection','le-ghost',id+':'+key)}</section>`).join('')}</details>` : ''}
+      <h3>Progress trends</h3>
+      <p class="le-mini">Last 12 periods including this one. Targets reflect active days, prorated across calendar periods. Open a date for evidence. Review a finished week or month below.</p>
+      ${trends(id,p,logs,now)}
       ${evidenceView(id,review)}
       <details><summary>Completion history · ${logs.length}</summary>
         ${logs.map(([key,x])=>`<div class="le-log"><b>${longdate(x.date)}</b>
@@ -2852,6 +2919,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     cover('Personal Commitments','Across all years')
     return `<div class="le-length le-plans">
       <h2>Progress Tracking</h2>
+      <p><strong>Commitment Review &amp; Adjustment</strong></p>
+      <p class="le-mini">Each finished week and month is ready to review automatically. Explore weekly, monthly and yearly trends, reflect or adjust your plan.</p>
       <p class="le-mini">Review journal matches by keyword. Confirm only completed activities. A manual log covers that date and takes priority over matches.</p>
       <div class="le-balance-actions">${btn('planNew','New commitment','le-go')}
         ${btn('patterns','Explore patterns','le-ghost') }${btn('lessons','Review lessons','le-ghost')}</div>
@@ -2939,7 +3008,22 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     const values = Object.fromEntries(new FormData($('#le-plan-form')))
     const id = state.ref
     let operation
-    if (state.view === 'planLog') {
+    if (state.view === 'adjustment') {
+      const p = state.original
+      const record = planRecords()[id]
+      if (!Journal.equal(p,record.plan) || !Journal.equal(state.result,resultFor(p,progress(record,today()).logs,state.periodInfo)))
+        return fail('Progress changed. Reopen the review to see the latest results.')
+      const choice = values.decision
+      const target = ['Increase','Reduce'].includes(choice)?Number(values.target):p.target
+      if (!Number.isInteger(target) || target<1 || target>9999 || (choice==='Increase' && target<=p.target) || (choice==='Reduce' && target>=p.target))
+        return fail('Choose a whole target from 1 to 9,999 in the direction selected.')
+      if (choices[choice]==='Active' && p.end && p.end<today()) return fail('Extend the end date in Edit commitment before continuing.')
+      const notes = [state.periodInfo.label,state.result.summary,...prompts.map((q,i)=>values['q'+i].trim()?q+'\n'+values['q'+i].trim():''),
+        choice+' · '+p.frequency+' · '+p.target+' → '+target+' · '+today()].filter(Boolean).join('\n\n')
+      const review = {choice,notes,title:p.title,linkedIds:[...new Set([...p.linkedIds,...state.result.entries.map(([,x])=>x.sourceId).filter(Boolean)])]}
+      const next = {...p,target,status:choices[choice],reviews:{...p.reviews,[state.key]:review}}
+      operation = Journal.commitment(id,p,preserveTerms(p,next))
+    } else if (state.view === 'planLog') {
       const p = planRecords()[id].plan
       if (!Journal.equal(p,state.original)) return fail('This commitment changed. Reopen it before logging.')
       if (!Journal.validDate(values.date) || values.date < p.start || values.date > today() ||
@@ -2954,7 +3038,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         return fail('Choose a start date and an optional end date on or after it.')
       const plan = {...state.original,title:title.trim(),purpose:purpose.trim(),target,frequency,start,end,status,
         linkedIds:[...state.links]}
-      if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,plan)
+      if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,preserveTerms(state.original,plan))
     }
     if (operation && !await savePlanEdit(operation)) return
     undo()
@@ -3167,7 +3251,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     areas: areaView,
     people: directory,
     merge: mergePeople,
-    commitments: commitmentsView, planEditor, planLog: planEditor,
+    commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
     patterns: patternsView, balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:center,
     year: review,
@@ -3245,7 +3329,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
-      planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
+      adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
       ...centers, balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
@@ -4027,6 +4111,26 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
           state.logId = planId('log')
           state.latest = p.end && p.end<today() ? p.end : today()
           state.values = {date:state.latest,note:''}
+          break
+        }
+        case 'publishPlan':
+        case 'adjust': {
+          const [id,kind,start] = value.split(':')
+          const record = planRecords()[id]
+          const key = kind+':'+start
+          const saved = record.plan.reviews?.[key]
+          if (action==='publishPlan') {
+            if (drafts.new || !draftsReadable) return notify('Check your existing journal draft first.')
+            change('new','journal')
+            state.seed = {title:'Personal reflection · '+saved.title,notes:saved.notes,linkedIds:saved.linkedIds.filter(get)}
+          } else if (!saved) {
+            change('adjustment',id)
+            state.original = record.plan
+            state.key = key
+            state.periodInfo = reviewPeriod(kind,start)
+            state.result = resultFor(record.plan,progress(record,today()).logs,state.periodInfo)
+            state.values = {target:record.plan.target}
+          }
           break
         }
         case 'planSave':
