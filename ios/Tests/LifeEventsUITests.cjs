@@ -1365,3 +1365,112 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
   await click('attach',key+':'+id)
   assert.equal(plan().alignment.length,4)
 })
+
+  for (const phone of [true,false]) {
+    test('Quarterly review preserves history, retries offline and carries only selected items, phone='+phone, async t=>{
+      const {remote,click,select,action,field,bridge,data,cache} = await screen(t,phone)
+      await remote(d=>{
+        Object.assign(d.events[0],{areas:['Social','Health'],bookmarked:true,lesson:'Stay steady',action:'Go outside'})
+        d.events.push({...d.events[0],id:'early',date:'2024-02-29',areas:['Health'],action:'Do not carry'})
+        d.events.push({...d.events[0],id:'late',date:'2024-07-01',title:'July entry',action:''})
+        d.events.push({...d.events[0],id:'private',archived:true,title:'Secret'})
+        d.balanceTargets = {Health:70,Social:30}
+        const g = {area:'Health',title:'Fitness',changed:'2024-01-01',status:'Active',linkedIds:[],steps:'First walk',
+          completedSteps:[{text:'First walk',date:'2024-04-01'}],history:[]}
+        d.goals = {'goal-a':g,'goal-b':{...g,title:'Rest',steps:''}}
+        const initial = {start:'2024-01-01',end:'',target:1,frequency:'Monthly',status:'Active'}
+        d.commitments = {'plan-a':{plan:{...initial,title:'Walk outdoors',purpose:'',linkedIds:[],target:2,
+          history:[{...initial,until:'2024-05-01'},{...initial,status:'Paused',until:'2024-06-01'}],
+          alignment:[{date:'2024-01-01',ids:['goal-a','goal-b']}]},
+          log:{'log-a':{date:'2024-04-01'},'log-b':{date:'2024-06-15'},'log-c':{date:'2024-06-17',removed:true}}}}
+      })
+      await click('year')
+      await click('guide','Quarterly')
+      changeControl(select('#le-anchor'),'2024-04-10')
+      const text=()=>select('.le-guide').textContent
+      assert.match(text(),/Q2 2024/)
+      assert.match(text(),/1 milestone reached/)
+      assert.match(text(),/1 of 2 met · 50%/)
+      assert.match(text(),/Needs attention/)
+      assert.match(text(),/Stay steady/)
+      assert.doesNotMatch(text(),/Excluded|Secret|July entry/)
+      assert.ok(action('seePlan','plan-a'))
+      await click('shiftReview','-1')
+      assert.match(text(),/Q1 2024/)
+      await click('shiftReview','-1')
+      assert.match(text(),/Q4 2023/)
+      await click('shiftReview','1')
+      await click('shiftReview','1')
+      await click('begin','5')
+      assert.equal(select('[data-question="5"]').getAttribute('aria-pressed'),'true')
+      field('notes','Quarter notes')
+      field('priority1','Sleep <well>')
+      field('oneChange','Walk before work')
+      select('[name="carry"]').click()
+      select('[name="focus"]').click()
+      select('[name="retain"]').click()
+      await click('choose','0')
+      await click('back')
+      await click('begin','')
+      assert.equal(select('[name="carry"]').checked,true)
+      assert.equal(select('[name="priority1"]').value,'Sleep <well>')
+      bridge.offline=true
+      await click('save')
+      assert.equal(cache().pending.length,1)
+      bridge.offline=false
+      await bridge.resume()
+      const saved = data().events.at(-1)
+      const q = saved.quarterSnapshot
+      assert.equal(q.next,'Q3 2024')
+      assert.equal(q.plan.carry.length,1)
+      assert.equal(q.plan.carry[0].text,'Go outside')
+      assert.deepEqual(q.plan.goals,['Fitness'])
+      assert.deepEqual(q.plan.commitments,['Walk outdoors'])
+      assert.equal(q.records.length,1)
+      assert.deepEqual(q.records[0].periods.map(x=>x.target),[1,2])
+      assert.equal(q.records[0].actual,2)
+      assert.deepEqual(q.balance.find(x=>x.name==='Health'),{name:'Health',share:50,prior:100,target:70})
+      assert.deepEqual(q.sources,['first'])
+      assert.equal(data().events[0].actionStatus,undefined)
+      assert.equal(data().commitments['plan-a'].plan.target,2)
+      assert.doesNotMatch(JSON.stringify(q),/Do not carry/)
+      await remote(d=>{
+        d.commitments['plan-a'].plan.target=9
+        d.goals['goal-a'].title='Later title'
+        d.balanceTargets={Health:100}
+      })
+      assert.match(select('.le-detail').textContent,/Fitness/)
+      assert.equal(select('.le-detail well'),null)
+      await click('year')
+      await click('guide','Quarterly')
+      changeControl(select('#le-anchor'),'2024-07-02')
+      assert.match(text(),/My plan for Q3 2024/)
+      assert.match(text(),/Sleep <well>/)
+      await click('read',saved.id)
+      assert.match(select('.le-detail').textContent,/Original reflection/)
+      assert.equal(data().events.filter(e=>e.quarterSnapshot).length,1)
+    })
+    test('Quarterly review keeps milestone and status decisions manual, phone='+phone,async t=>{
+      const {click,select,field,data,remote} = await screen(t,phone)
+      await remote(d=>{
+        d.goals={'goal-c':{title:'Run',steps:'Start\nFinish',area:'Health',horizon:'Annual',deadline:'',why:'',
+          changed:'2024-01-01',status:'Active',linkedIds:[],history:[]}}
+      })
+      await click('year')
+      await click('guide','Quarterly')
+      changeControl(select('#le-anchor'),'2024-04-01')
+      await click('goalEdit','goal-c')
+      select('[name=doneStep]').click()
+      field('status','Paused')
+      await click('back')
+      assert.equal(data().goals['goal-c'].status,'Active')
+      await click('goalEdit','goal-c')
+      select('[name=doneStep]').click()
+      field('status','Paused')
+      await click('goalSave')
+      const g = data().goals['goal-c']
+      assert.equal(g.status,'Paused')
+      assert.equal(g.completedSteps[0].text,'Start')
+      assert.equal(g.history[0].status,'Active')
+    })
+  }

@@ -920,12 +920,53 @@ function paint(canvas, season = 'fall', small = false) {
 
 ;
 'use strict'
-window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries }) {
+window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
   const guided = journal && reviewKinds.includes(review?.kind)
+  const quarterly = review?.kind==='Quarterly' && journal
+  const quarter = quarterly && !raw ? draft?.quarter ?? quarterSnapshot(review) : null
+  function planningFields() {
+    if (!quarter) return quarterly?'<p class="le-mini">The original quarterly reflection and plan stay in the saved review. Write another review to create a new plan.</p>':''
+    const values = draft?.planning ?? {}
+    const text = (key,label)=>`<label class="le-field">${esc(label)}<textarea name="${key}" rows="2">${esc(values[key]||'')}</textarea></label>`
+    const checks = (name,items,label)=>items.length?`<fieldset><legend>${label}</legend>${items.map((x,i)=>
+      `<label><input type="checkbox" name="${name}" value="${i}" ${values[name]?.includes(String(i))?'checked':''}><span>${esc(x.text||x.title)}</span></label>`).join('')}</fieldset>`:''
+    return `<section class="le-form le-quarter-form"><h3>Plan for ${esc(quarter.next)}</h3>
+      <p class="le-mini">Optional · Based on the review opened ${esc(quarter.recorded)}. Saving records a plan. It won’t change your goals, commitments or follow-up statuses.</p>
+      ${[1,2,3].map(n=>text('priority'+n,'Priority '+n)).join('')}
+      ${checks('focus',quarter.objectives,'Goals to focus on')}
+      ${text('newGoals','Other goals')}
+      ${checks('retain',quarter.records,'Commitments to focus on')}
+      ${text('adjust','Commitments to establish or adjust')}
+      ${text('milestones','Important milestones')}
+      ${text('oneChange','One thing I’ll do differently')}
+      ${checks('carry',quarter.pending,'Carry forward only the items I select')}
+    </section>`
+  }
+  function readPlanning(controls) {
+    const data = new FormData(controls.namedItem('notes').form)
+    const values = {}
+    for (const key of ['priority1','priority2','priority3','newGoals','adjust','milestones','oneChange'])
+      values[key] = data.get(key)||''
+    for (const key of ['focus','retain','carry']) values[key] = data.getAll(key)
+    return values
+  }
+  function freezeQuarter(controls) {
+    const values = readPlanning(controls)
+    const chosen = (items,ids)=>items.filter((_,i)=>ids.includes(String(i)))
+    const {pending,...saved} = quarter
+    const plan = {
+      priorities:[values.priority1,values.priority2,values.priority3].map(x=>x.trim()).filter(Boolean),
+      goals:[...chosen(quarter.objectives,values.focus).map(g=>g.title),values.newGoals.trim()].filter(Boolean),
+      commitments:[...chosen(quarter.records,values.retain).map(r=>r.title),values.adjust.trim()].filter(Boolean),
+      milestones:values.milestones,change:values.oneChange,carry:chosen(pending,values.carry),
+    }
+    return {...saved,plan,reflection:controls.namedItem('notes').value,savedAt:new Date().toISOString()}
+  }
+
   let promptIndex = seed?.promptIndex ?? draft?.promptIndex ?? 0
   function guidance() {
     if (!guided) return ''
@@ -934,7 +975,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     return `<section class="le-look le-writing"><h3>${esc(review.kind)} review · ${esc(review.label)}</h3>
       <div class="le-row">${questions.map(([label],i) => `<button type="button" class="le-ghost" data-question="${i}" aria-pressed="${i===promptIndex}">${label}</button>`).join('')}</div>
       ${questions.map(([,q],i) => `<p data-prompt="${i}" ${i===promptIndex?'':'hidden'}>${esc(q)}</p>`).join('')}
-      <p class="le-mini">Switch questions as you write. Only your words are saved.</p>
+      <p class="le-mini">${quarterly?'Switch questions as you write. Save keeps a dated copy of your review and plan.':'Switch questions as you write. Only your words are saved.'}</p>
       <details><summary>Revisit memories (${list.length})</summary><div class="le-sources">
       ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.raw.mood && 'Mood · '+x.raw.mood, x.raw.energy && 'Energy · '+x.raw.energy, x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
       </div></details></section>`
@@ -955,7 +996,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         <span>${esc(x.date)} · ${esc(x.title)}</span><strong>${linked.has(x.id) ? 'Remove' : 'Link'}</strong></button>`
       picked.innerHTML = candidates.filter(x => linked.has(x.id)).map(row).join('')
       const matches = candidates.filter(x => !linked.has(x.id) &&
-        [x.date,x.title,x.note,...x.people].join(' ').toLowerCase().includes(term))
+        [x.date,x.title,x.note,x.lesson,x.raw.decision?x.raw.reason:"",...x.people].join(' ').toLowerCase().includes(term))
       options.innerHTML = matches.slice(0,15).map(row).join('') ||
         '<p class="le-mini">No matching memories</p>'
     }
@@ -1039,10 +1080,11 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         ${field('title', 'Title (required)')}
         ${guided ? '' : checkIn()}
         ${guidance()}
-        ${field('notes', 'Journal', 'What’s on your mind?', 10)}
+        ${field('notes', quarterly?'Reflection (required)':'Journal', 'What’s on your mind?', 10)}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
         <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+        ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
           <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
@@ -1268,6 +1310,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const controls = document.getElementById('le-editor').elements
     return {
       id: raw?.id ?? ensureId(), createdAt, base: raw,
+      ...(quarter?{quarter,planning:readPlanning(controls)}:{}),
       linkedIds: [...linked], reviewPeriod: review, promptIndex: guided ? promptIndex : undefined,
       fields: Object.fromEntries(Object.keys(initial).map((key) => [key, controls.namedItem(key).value])),
       people: picker.value(), areas: selected.map((i) => areas[i]),
@@ -1289,6 +1332,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (mode !== 'lesson') {
       if (!Journal.equal([...linked], raw?.linkedIds ?? [])) fields.linkedIds = [...linked]
       if (!raw && review) fields.reviewPeriod = review
+      if (quarter) fields.quarterSnapshot = freezeQuarter(controls)
       if (!picker.validate()) {
         if (journal) document.getElementById('le-people').closest('details').open = true
         throw new Error(personWarning)
@@ -2293,9 +2337,10 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         ${compact(x)}${link('respond', 'Write a reflection', x.id)}</div>`).join('')}</section>`
   }
 
-  const reviewKinds = ['Weekly', 'Monthly', 'Yearly']
+  const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
   // UTC here represents calendar dates only. Daylight saving must not shorten a week.
   function reviewPeriod(kind, date) {
+    if (kind==='Quarterly') return quarterPeriod(date)
     const d = new Date(date + 'T00:00:00Z')
     const iso = () => d.toISOString().slice(0, 10)
     if (kind === 'Weekly') {
@@ -2313,9 +2358,10 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     return { kind, start: date.slice(0, 7) + '-01', end: iso(), label: monthLabel(date.slice(0, 7)) }
   }
   function reviewEntries(period) {
+    const end = period.kind==='Quarterly' && period.end>today()?today():period.end
     return stories.filter(x => !x.raw.reviewPeriod && (meta.has(x.id)
       ? period.kind === 'Yearly' && x.period.startsWith(period.start.slice(0, 4))
-      : x.date >= period.start && x.date <= period.end))
+      : x.date >= period.start && x.date <= end))
   }
   const ratingScales = {
     mood: ['Difficult', 'Low', 'Neutral', 'Good', 'Great'],
@@ -2343,6 +2389,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     const area = mentions(list, x => x.tags.map(i => areas[i]))[0]?.[0]
     const moment = x => '“' + Array.from(x.title).slice(0, 60).join('') + (Array.from(x.title).length > 60 ? '…' : '') + '”'
     const questions = {
+      Quarterly: quarterQuestions,
       Weekly: [
         ['Highlight', highlight ? `What stands out when you revisit ${moment(highlight)}?` : 'Which moment would you like to remember?'],
         ['Challenge', hard ? `What helped or would have helped during ${moment(hard)}?` : 'What felt hard this week, and what helped?'],
@@ -2387,7 +2434,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     const list = reviewEntries(period)
     const saved = stories.filter(x => x.raw.reviewPeriod?.kind === period.kind &&
       x.raw.reviewPeriod.start === period.start)
-    const legacyKey = period.kind === 'Weekly' ? '' : period.start.slice(0, period.kind === 'Yearly' ? 4 : 7)
+    const legacyKey = ['Weekly','Quarterly'].includes(period.kind) ? '' : period.start.slice(0, period.kind === 'Yearly' ? 4 : 7)
     const legacy = legacyKey && reflections[legacyKey]
     const ranked = names => mentions(list, names).slice(0, 3).map(([name,n]) => name + ' (' + n + ')').join(' · ') || '—'
     const stats = {
@@ -2440,6 +2487,221 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     if (old?.kind === period.kind && old.start === period.start) return 'new'
     return 'review:' + period.kind + ':' + period.start
   }
+  function quarterPeriod(date) {
+    const year = date.slice(0,4)
+    const index = Math.floor((Number(date.slice(5,7))-1)/3)
+    return {
+      kind:'Quarterly', label:`Q${index+1} ${year}`,
+      start:year+['-01-01','-04-01','-07-01','-10-01'][index],
+      end:year+['-03-31','-06-30','-09-30','-12-31'][index],
+    }
+  }
+  const quarterQuestions = [
+    ['Pride','What am I most proud of this quarter?'],
+    ['Joy','What brought me the most happiness?'],
+    ['Challenge','What was my biggest challenge?'],
+    ['Self-knowledge','What did I learn about myself?'],
+    ['Habits','What should I stop, start, or continue doing?'],
+    ['Direction','Am I becoming the person I want to be?'],
+  ]
+  const milestoneLines = g => (g.steps || '').split('\n').map(x=>x.trim()).filter(Boolean)
+  const goalAt = (g,date) => [g,...(g.history||[])].find(v=>v.changed<=date)
+  const alignmentAt = (p,date) => [...(p.alignment||[])].reverse().find(a=>a.date<=date) || {ids:[]}
+
+  // A period must fit wholly inside the review, one set of terms and an active link.
+  // Keep a shared completion on the plan. Goals only refer to those results.
+  function quarterPlan(key,record,period,cutoff,now) {
+    const p = record.plan
+    const versions = [...(p.history||[]),p]
+    const terms = versions.find(v=>!v.until || v.until>cutoff)
+    const logs = progress(record,now).logs.filter(([,x])=>x.date>=period.start && x.date<=cutoff)
+    const periods = []
+    const spans = []
+    for (const [i,v] of versions.entries()) {
+      const start = [period.start,v.start,versions[i-1]?.until||''].sort().at(-1)
+      const end = [cutoff,v.end||cutoff,v.until?adjacentReview({start:v.until},-1):cutoff].sort()[0]
+      if (start>end) continue
+      spans.push({start,end,status:v.status,frequency:v.frequency,target:v.target})
+      if (v.status!=='Active') continue
+      for (let day=start;day && day<=end;) {
+        const span = v.frequency==='Daily'?{start:day,end:day}:reviewPeriod(v.frequency,day)
+        if (span.start>=start && span.end<=end && span.end<now) {
+          const count = logs.filter(([,x])=>x.date>=span.start && x.date<=span.end).length
+          const ids = alignmentAt(p,span.start).ids.filter(id=>{
+            const g = goals()[id]
+            return g && goalAt(g,span.start)?.status==='Active' &&
+              ![g,...g.history].some(h=>h.changed>span.start && h.changed<=span.end && h.status!=='Active') &&
+              !(p.alignment||[]).some(a=>a.date>span.start && a.date<=span.end && !a.ids.includes(id))
+          })
+          periods.push({start:span.start,end:span.end,count,target:v.target,ids})
+        }
+        day = adjacentReview(span,1)
+      }
+    }
+    if (!spans.length && !logs.length) return null
+    const alignment = alignmentAt(p,cutoff)
+    const title = (p.previousTitles||[]).find(v=>v.until>cutoff)?.title || terms.title || p.title
+    return {key,title,frequency:terms.frequency,target:terms.target,
+      status:terms.status==='Active' && terms.end && terms.end<cutoff?'Ended':terms.status,
+      ids:alignment.ids,independent:!!alignment.independent,spans,periods,actual:logs.length}
+  }
+  function quarterRate(periods) {
+    const met = periods.filter(x=>x.count>=x.target).length
+    return periods.length?`${met} of ${periods.length} met · ${Math.round(100*met/periods.length)}%`:'No full periods'
+  }
+  function quarterBalance(list,previous) {
+    const targets = replica.view.data.balanceTargets || {}
+    const shares = entries=>{
+      const weights = new Map()
+      let total = 0
+      for (const x of entries) {
+        const names = uniq(x.tags.map(i=>areas[i]))
+        if (!names.length) continue
+        total++
+        for (const name of names) weights.set(name,(weights.get(name)||0)+1/names.length)
+      }
+      return name=>total?Math.round(1000*(weights.get(name)||0)/total)/10:null
+    }
+    const share = shares(list), prior = shares(previous)
+    return uniq([...defaultAreas,...[...list,...previous].flatMap(x=>x.tags.map(i=>areas[i])),...Object.keys(targets)])
+      .map(name=>({name,share:share(name),prior:prior(name),target:targets[name]??null}))
+  }
+  function quarterSnapshot(period) {
+    const now = today()
+    const cutoff = now<period.end?now:period.end
+    const priorDay = adjacentReview(period,-1)
+    const nextDay = adjacentReview(period,1)
+    const previous = priorDay && quarterPeriod(priorDay)
+    const list = reviewEntries(period)
+    const before = previous?reviewEntries(previous):[]
+    const records = plans().map(([key,r])=>quarterPlan(key,r,period,cutoff,now)).filter(Boolean)
+    const objectives = []
+    for (const id of goalIds()) {
+      const original = goals()[id]
+      const g = goalAt(original,cutoff)
+      if (!g || (['Completed','Abandoned'].includes(g.status) && g.changed<period.start)) continue
+      // A later edit of an already completed goal must not count as a new completion.
+      const prior = priorDay && goalAt(original,priorDay)
+      const achieved = g.status==='Completed' && (prior?.status!=='Completed' ||
+        original.history.some(v=>v.changed>=period.start && v.changed<=cutoff && v.status!=='Completed'))
+      const linked = records.filter(r=>r.ids.includes(id) || r.periods.some(x=>x.ids.includes(id)))
+      const results = linked.flatMap(r=>r.periods.filter(x=>x.ids.includes(id)))
+      const rate = results.filter(x=>x.count>=x.target).length/results.length
+      const health = g.status!=='Active'?g.status:!linked.length?'No supporting commitments':
+        results.length<2?'Building history':rate>=.8?'On track':rate>=.5?'Needs attention':'At risk'
+      objectives.push({id,achieved,title:g.title,area:g.area,horizon:g.horizon,deadline:g.deadline,status:g.status,
+        milestones:milestoneLines(g).map(text=>({text,date:g.completedSteps?.find(x=>x.text===text)?.date||''})),
+        health,consistency:quarterRate(results),support:linked.map(r=>r.key)})
+    }
+    const pending = []
+    for (const x of stories) {
+      if (meta.has(x.id) || x.date>cutoff) continue
+      if (x.next.trim() && ['Open','Deferred'].includes(x.raw.actionStatus||'Open'))
+        pending.push({id:x.id,text:x.next})
+      if (x.raw.decision && ['Open','Deferred'].includes(x.raw.reviewStatus||'Open'))
+        pending.push({id:x.id,text:'Review decision · '+x.title})
+    }
+    return {version:1,period,cutoff,recorded:now,previous:previous?.label||'',next:nextDay?quarterPeriod(nextDay).label:'',
+      balance:quarterBalance(list,before),objectives,records,pending,
+      sources:list.map(x=>x.id),highlights:list.filter(x=>x.fav).map(x=>x.id),
+      lessons:list.filter(x=>x.lesson.trim()).map(x=>x.id),decisions:list.filter(x=>x.raw.decision).map(x=>x.id)}
+  }
+  function quarterPanel(label,body,open=false) {
+    return `<details class="le-quarter-block"${open?' open':''}><summary>${esc(label)}</summary>${body}</details>`
+  }
+  function quarterBalanceView(q,live) {
+    const pct = v=>v==null?'—':esc(v)+'%'
+    return `<div class="le-history"><p class="le-mini">Each tagged memory counts once, split evenly between its areas. Shares measure recorded activity, not time or satisfaction. A dash means no data or no target.</p>
+      <table><thead><tr><th>Life area</th><th>${esc(q.previous)}</th><th>${esc(q.period.label)}</th><th>Desired</th></tr></thead>
+      <tbody>${q.balance.map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${pct(row.prior)}</td><td>${pct(row.share)}</td><td>${pct(row.target)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="le-mini">Desired shares as of ${esc(q.recorded)}.</p>
+      ${live?link('balance','Review balance targets'):''}
+      <p>Am I giving what matters enough time? Which area have I neglected? Where have I made progress? Do my priorities still fit?</p>`
+  }
+  function quarterGoals(q,live) {
+    return `<p class="le-mini">Quarterly consistency uses complete tracking periods within the quarter while the goal and link were active. We skip partial periods, pauses and mid-period target changes. At least 80% met is On track, 50–79% Needs attention and under 50% At risk. Fewer than two periods means Building history. You decide when a goal is achieved.</p>`+
+      q.objectives.map(g=>`<article><h4>${esc(g.title)}</h4>
+        <p class="le-mini">${esc([g.area,g.horizon,g.deadline,g.status].filter(Boolean).join(' · '))}</p>
+        <strong>${esc(g.health)}</strong> · ${esc(g.consistency)}
+        ${g.milestones.map(m=>`<p>${m.date?'✓ '+esc(m.date):'○'} · ${esc(m.text)}</p>`).join('')}
+        ${g.support.map(key=>{
+          const r = q.records.find(item=>item.key===key)
+          if (!r) return ''
+          const title = r.title+' · '+quarterRate(r.periods.filter(x=>x.ids.includes(g.id)))
+          return live?link('seePlan',title,key):`<p>${esc(title)}</p>`
+        }).join('')}
+        ${live?`<div class="le-row">${btn('seeGoal','Supporting commitments','le-ghost',g.id)}
+          ${btn('goalEdit','Review goal &amp; milestones','le-ghost',g.id)}</div>
+          <p class="le-mini">Edit the current goal to continue, pause, complete or retire it. Changes require Save.</p>`:''}</article>`).join('')+
+      (live?link('vision','Open Life Vision & Goals'):'')
+  }
+  function quarterPlans(q,live) {
+    return q.records.map(r=>quarterPanel(r.title+' · '+r.actual+' logged',`
+      <p>${esc(r.status)} · ${esc(quarterRate(r.periods))}${r.independent?' · Independent':''}</p>
+      ${r.spans.map(v=>`<p class="le-mini">${esc(v.start)} – ${esc(v.end)} · ${esc(v.status)} · ${esc(v.target)} ${esc(v.frequency)}</p>`).join('')}
+      ${r.periods.length?`<details><summary>Completed tracking periods</summary>${r.periods.map(v=>`<p>${esc(v.start)} · ${esc(v.count)} / ${esc(v.target)}</p>`).join('')}</details>`:''}
+      ${live?link('seePlan','Review or adjust commitment',r.key):''}`)).join('')+
+      (live?link('commitments','Open Personal Commitments'):'')
+  }
+  function quarterOverview(q,live) {
+    const sourceGroup = (name,ids,showLesson=false)=>{
+      const rows = ids.map(get).filter(Boolean)
+      return quarterPanel(name+' · '+rows.length,rows.map(x=>compact(x,true,showLesson)).join('')||'<p>No matching entries.</p>')
+    }
+    const completed = q.objectives.filter(g=>g.achieved).length
+    const done = q.objectives.flatMap(g=>g.milestones).filter(m=>m.date>=q.period.start && m.date<=q.cutoff).length
+    return `<div class="le-quarter">
+      ${quarterPanel('Memories & decisions · '+q.sources.length,
+        sourceGroup('Bookmarked highlights',q.highlights)+sourceGroup('Lessons',q.lessons,true)+
+        sourceGroup('Decisions',q.decisions)+sourceGroup('All memories and journal entries',q.sources))}
+      ${quarterPanel('Life balance · '+q.previous+' vs '+q.period.label,quarterBalanceView(q,live))}
+      ${quarterPanel('Goal progress · '+q.objectives.length,
+        `<p>${num(completed,'goal')} completed · ${num(done,'milestone')} reached this quarter</p>`+quarterGoals(q,live))}
+      ${quarterPanel('Commitment consistency · '+q.records.length,quarterPlans(q,live))}
+      ${live?quarterPanel('Unfinished follow-ups · '+q.pending.length,
+        '<p class="le-mini">Still open or deferred today, including earlier items.</p>'+
+        q.pending.map(x=>link('read',x.text,x.id)).join('')+link('follow','Open Follow-up Center')):''}
+    </div>`
+  }
+  function quarterPlanView(plan) {
+    const line = (label,items)=>items.length?`<h4>${esc(label)}</h4>${items.map(x=>`<p class="le-note">${esc(x)}</p>`).join('')}`:''
+    return line('My priorities',plan.priorities)+line('Focus goals',plan.goals)+line('Commitments',plan.commitments)+
+      line('Milestones',[plan.milestones].filter(Boolean))+line('One change',[plan.change].filter(Boolean))+
+      line('Carried forward',plan.carry.map(x=>x.text))+
+      plan.carry.filter(x=>get(x.id)).map(x=>link('read','Source · '+get(x.id).title,x.id)).join('') ||
+      '<p>No next-quarter items selected.</p>'
+  }
+  function savedQuarter(x) {
+    const q = x.raw.quarterSnapshot
+    if (q?.version!==1) return ''
+    return `<section class="le-quarter le-cue"><h3>Plan for ${esc(q.next)}</h3>${quarterPlanView(q.plan)}
+      <h3>${esc(q.period.label)} · Saved review</h3>
+      <p class="le-mini">Snapshot from ${esc(q.recorded)} with activity through ${esc(q.cutoff)}. Original entries open their latest version.</p>
+      ${quarterPanel('Original reflection',`<p class="le-note">${esc(q.reflection)}</p>`)}
+      ${quarterOverview(q,false)}</section>`
+  }
+  function quarterlyGuide(period,resume,saved) {
+    const history = stories.filter(x=>x.raw.reviewPeriod?.kind==='Quarterly' && x.raw.quarterSnapshot?.version===1)
+      .sort((a,b)=>b.raw.reviewPeriod.start.localeCompare(a.raw.reviewPeriod.start) || (b.raw.createdAt||'').localeCompare(a.raw.createdAt||''))
+    const previous = history.find(x=>x.raw.quarterSnapshot.next===period.label)
+    const historyPanel = quarterPanel('Quarterly review history · '+history.length,history.map(x=>
+      link('read',x.raw.reviewPeriod.label+' · '+x.date+' · '+x.title,x.id)).join('')||'<p>Each saved review will appear here.</p>')
+    if (period.start>today()) return `<p>This quarter hasn’t started yet. Plan for it in the preceding quarter.</p>
+      ${previous?quarterPanel('My plan for '+period.label,quarterPlanView(previous.raw.quarterSnapshot.plan)+link('read','Open previous review',previous.id),true):''}${historyPanel}`
+    const q = quarterSnapshot(period)
+    return `<div class="le-quarter">
+      <section class="le-look"><h3>${esc(period.label)} · ${period.end>=today()?'In progress':'Completed quarter'}</h3>
+        <p class="le-mini">${period.start} – ${q.cutoff} · ${memories(q.sources.length)}</p>
+        <div class="le-row">${btn('begin',resume?'Continue draft':saved.length?'Write another review':'Reflect &amp; plan','le-go')}</div>
+        <p class="le-mini">Review six questions and choose up to three priorities for ${esc(q.next)}. Only items you select carry forward.</p>
+      </section>
+      ${previous?quarterPanel('My plan for '+period.label,quarterPlanView(previous.raw.quarterSnapshot.plan)+link('read','Open previous review',previous.id)):''}
+      ${quarterOverview(q,true)}
+      ${quarterPanel('Personal reflection · 6 questions',quarterQuestions.map(([,prompt],i)=>btn('begin',esc(prompt)+I('pen'),'le-question',String(i))).join(''))}
+      ${quarterPanel('Plan for '+q.next,'<p>Choose goals, commitments, milestones and one change for next quarter.</p>'+btn('begin',resume?'Continue draft':'Reflect &amp; plan','le-go'))}
+      ${historyPanel}</div>`
+  }
+
   function guide() {
     const period = reviewPeriod(state.ref, state.anchor)
     const summary = reviewSummary(period)
@@ -2447,13 +2709,16 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     const resume = drafts[reviewKey(period)]
     const title = resume ? 'Continue draft' : saved.length ? 'Write another review' : 'Write ' + period.kind.toLowerCase() + ' review'
     const shift = (dir, icon, name) => btn('shiftReview', I(icon), 'le-ghost', dir, `aria-label="${name} period"`)
-    cover('Guided reflection', period.label)
+    const quarterly = period.kind==='Quarterly'
+    if (quarterly) state.asOf = today()
+    cover(quarterly?'Quarterly Life Review & Planning':'Guided reflection', period.label)
     return `<div class="le-length le-guide">
       <div class="le-filters">${reviewKinds.map(k =>
         btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')}</div>
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
+      ${quarterly?quarterlyGuide(period,resume,saved):`
       <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
         <div class="le-row">${btn('begin', title, 'le-go')}
         ${btn('compareReviews', state.comparing ? 'Close comparison' : 'Compare periods', 'le-ghost', '', `aria-expanded="${!!state.comparing}"`)}</div>
@@ -2468,7 +2733,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
           ${monthlyPatterns(period,list)}${reviewSources(list)}</section>` : '<p>No memories recorded yet. You can still write a reflection.</p>'}
         ${saved.length || summary.legacy ? '<h3>Saved reflections</h3>' + reviewNotes(summary) : ''}
       `}
-      ${link('follow', 'Open Follow-up Center')}
+      ${link('follow', 'Open Follow-up Center')}`}
     </div>`
   }
   function connections(x) {
@@ -2823,8 +3088,10 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     return {start,end,status,target,frequency}
   }
   function preserveTerms(before,after) {
+    if (before && before.title!==after.title)
+      after.previousTitles = [...(before.previousTitles||[]),{until:today(),title:before.title}]
     if (before && !Journal.equal(termsOf(before),termsOf(after))) {
-      after.history = [...(before.history || []),{until:today(),...termsOf(before)}]
+      after.history = [...(before.history || []),{until:today(),title:before.title,...termsOf(before)}]
     }
     return after
   }
@@ -2982,7 +3249,13 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     </form>`
   }
   function rememberPlanInput(el) {
-    if (el.dataset.source !== undefined) {
+    if (state.view==='goalEditor' && ['steps','doneStep'].includes(el.name)) {
+      state.values.completedSteps = new FormData(el.form).getAll('doneStep').map(text=>({text}))
+      if (el.name==='steps') {
+        state.values.steps = el.value
+        $('#le-milestones').innerHTML = milestoneControls(state.values)
+      }
+    } else if (el.dataset.source !== undefined) {
       if (el.checked) state.links.add(el.dataset.source)
       else state.links.delete(el.dataset.source)
       $('#le-linked-count').textContent = stories.filter(x=>state.links.has(x.id)).length
@@ -3146,7 +3419,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
       <h3 style="white-space:pre-wrap">${esc(p.title)}</h3>
       ${p.why ? '<p><strong>Why it matters</strong><br>'+esc(p.why)+'</p>' : ''}
-      ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>' : ''}
+      ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+(p.completedSteps?.some(x=>x.text===s.trim())?'✓ ':'')+esc(s)+'</li>').join('')+'</ol>' : ''}
       <div class="le-row">${p.linkedIds.map(get).filter(Boolean).map(x=>btn('read',esc(x.title),'le-ghost',x.id)).join('')}</div>`
   }
   function vision() {
@@ -3166,17 +3439,23 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       <div class="le-row"><h2>Long-term goals</h2>${btn('goalEdit','New goal','le-go')}</div>
       ${Object.keys(goals()).filter(id=>id.startsWith('goal-')).map(card).join('')}</div>`
   }
+  function milestoneControls(p) {
+    const lines = uniq(milestoneLines(p))
+    return lines.length?`<fieldset class="le-milestones"><legend>Completed milestones</legend>
+      ${lines.map(text=>`<label><input type="checkbox" name="doneStep" value="${esc(text)}"
+        ${p.completedSteps?.some(x=>x.text===text)?'checked':''}><span>${esc(text)}</span></label>`).join('')}</fieldset>`:''
+  }
   function goalEditor() {
     const personal = state.ref==='vision'
     const p = state.values
     cover(personal?'My life vision':state.original?'Edit goal':'New goal','Life Vision & Goals')
     const field = (label,key) => `<label class="le-field">${label}<textarea rows="3" name="${key}">${esc(p[key]||'')}</textarea></label>`
-    const select = (label,key,list) => `<label class="le-field">${label}<select name="${key}">${list.map(v=>'<option '+(v===p[key]?'selected':'')+'>'+esc(v)+'</option>').join('')}</select></label>`
+    const select = (label,key,list) => `<label class="le-field">${label}<select name="${key}">${list.map(v=>'<option value="'+esc(v)+'" '+(v===p[key]?'selected':'')+'>'+esc(v==='Abandoned'?'Retired':v)+'</option>').join('')}</select></label>`
     return `<form id="le-plan-form" class="le-length le-form le-plans">
       ${field(personal?'The life I want to build':'Goal','title')}
       ${personal?'':select('Life area','area',areas)+select('Horizon','horizon',horizons)+
         '<label class="le-field">Custom target date<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
-      ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')}
+      ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')+'<div id="le-milestones">'+milestoneControls(p)+'</div>'}
       <details id="le-plan-links" ${state.sourcesOpen?'open':''}><summary>Memories, lessons &amp; decisions · <span id="le-linked-count">${stories.filter(x=>state.links.has(x.id)).length}</span></summary>
       <label class="le-field">Search<input type="search" name="lookup" value="${esc(state.planQuery||'')}"></label>
       <div id="le-sources">${planSources()}</div></details>
@@ -3185,7 +3464,11 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
   async function saveGoal() {
     const id = state.ref
     const before = state.original
-    const fields = Object.fromEntries(new FormData($('#le-plan-form')))
+    const form = new FormData($('#le-plan-form'))
+    const fields = Object.fromEntries(form)
+    delete fields.doneStep
+    if (id!=='vision') fields.completedSteps = uniq(form.getAll('doneStep')).filter(text=>milestoneLines(fields).includes(text))
+      .map(text=>before?.completedSteps?.find(x=>x.text===text)||{text,date:today()})
     delete fields.lookup
     fields.title = fields.title.trim()
     const fail = message => $('#le-plan-form .le-error').textContent = message
@@ -3335,7 +3618,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}${decisionInfo(x)}
+    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
  <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
  ${
    x.topic && more.length
@@ -3788,7 +4071,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       today: today(),
       journal, draft, draftLocation, seed: state.seed,
       candidates: stories.filter(x => x !== item),
-      reflectionQuestions, reviewKinds, reviewEntries,
+      reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot,
       mode,
     })
     return editor.html
@@ -4496,7 +4779,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if (['balance','balanceArea','commitments'].includes(state.view) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

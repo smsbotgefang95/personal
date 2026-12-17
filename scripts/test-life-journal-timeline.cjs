@@ -1003,3 +1003,33 @@ test('Monthly review '+decision+' keeps evidence and requires explicit journal s
   await click('save')
   assert.equal(server.data.events.length,count+1)
 })
+
+for (const phone of [false,true]) test('Quarterly web review freezes Q4 and opens the plan in the next year, phone='+phone, async t=>{
+  const {click,get,field,server} = await screen(t,{phone})
+  await click('year')
+  await click('guide','Quarterly')
+  const jump = value=>{
+    const date = get('#le-anchor')
+    date.value=value
+    date.dispatchEvent(new date.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  }
+  jump('2024-12-31')
+  assert.match(get('.le-quarter').textContent,/Q4 2024/)
+  await click('begin','0')
+  field('notes','Winter reflection')
+  field('priority1','Start a garden')
+  field('milestones','Order seeds')
+  await click('choose','0')
+  await click('save')
+  assert.equal(server.revision,8)
+  const review=server.data.events.at(-1)
+  assert.equal(review.reviewPeriod.end,'2024-12-31')
+  assert.equal(review.quarterSnapshot.next,'Q1 2025')
+  assert.equal(review.quarterSnapshot.plan.milestones,'Order seeds')
+  assert.deepEqual(server.data.events.slice(0,-1),fixture().events)
+  await click('year')
+  await click('guide','Quarterly')
+  jump('2025-01-01')
+  assert.match(get('.le-quarter').textContent,/Start a garden/)
+  assert.equal(server.revision,8)
+})

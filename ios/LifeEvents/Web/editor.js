@@ -1,10 +1,51 @@
 'use strict'
-window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries }) {
+window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
   const guided = journal && reviewKinds.includes(review?.kind)
+  const quarterly = review?.kind==='Quarterly' && journal
+  const quarter = quarterly && !raw ? draft?.quarter ?? quarterSnapshot(review) : null
+  function planningFields() {
+    if (!quarter) return quarterly?'<p class="le-mini">The original quarterly reflection and plan stay in the saved review. Write another review to create a new plan.</p>':''
+    const values = draft?.planning ?? {}
+    const text = (key,label)=>`<label class="le-field">${esc(label)}<textarea name="${key}" rows="2">${esc(values[key]||'')}</textarea></label>`
+    const checks = (name,items,label)=>items.length?`<fieldset><legend>${label}</legend>${items.map((x,i)=>
+      `<label><input type="checkbox" name="${name}" value="${i}" ${values[name]?.includes(String(i))?'checked':''}><span>${esc(x.text||x.title)}</span></label>`).join('')}</fieldset>`:''
+    return `<section class="le-form le-quarter-form"><h3>Plan for ${esc(quarter.next)}</h3>
+      <p class="le-mini">Optional · Based on the review opened ${esc(quarter.recorded)}. Saving records a plan. It won’t change your goals, commitments or follow-up statuses.</p>
+      ${[1,2,3].map(n=>text('priority'+n,'Priority '+n)).join('')}
+      ${checks('focus',quarter.objectives,'Goals to focus on')}
+      ${text('newGoals','Other goals')}
+      ${checks('retain',quarter.records,'Commitments to focus on')}
+      ${text('adjust','Commitments to establish or adjust')}
+      ${text('milestones','Important milestones')}
+      ${text('oneChange','One thing I’ll do differently')}
+      ${checks('carry',quarter.pending,'Carry forward only the items I select')}
+    </section>`
+  }
+  function readPlanning(controls) {
+    const data = new FormData(controls.namedItem('notes').form)
+    const values = {}
+    for (const key of ['priority1','priority2','priority3','newGoals','adjust','milestones','oneChange'])
+      values[key] = data.get(key)||''
+    for (const key of ['focus','retain','carry']) values[key] = data.getAll(key)
+    return values
+  }
+  function freezeQuarter(controls) {
+    const values = readPlanning(controls)
+    const chosen = (items,ids)=>items.filter((_,i)=>ids.includes(String(i)))
+    const {pending,...saved} = quarter
+    const plan = {
+      priorities:[values.priority1,values.priority2,values.priority3].map(x=>x.trim()).filter(Boolean),
+      goals:[...chosen(quarter.objectives,values.focus).map(g=>g.title),values.newGoals.trim()].filter(Boolean),
+      commitments:[...chosen(quarter.records,values.retain).map(r=>r.title),values.adjust.trim()].filter(Boolean),
+      milestones:values.milestones,change:values.oneChange,carry:chosen(pending,values.carry),
+    }
+    return {...saved,plan,reflection:controls.namedItem('notes').value,savedAt:new Date().toISOString()}
+  }
+
   let promptIndex = seed?.promptIndex ?? draft?.promptIndex ?? 0
   function guidance() {
     if (!guided) return ''
@@ -13,7 +54,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     return `<section class="le-look le-writing"><h3>${esc(review.kind)} review · ${esc(review.label)}</h3>
       <div class="le-row">${questions.map(([label],i) => `<button type="button" class="le-ghost" data-question="${i}" aria-pressed="${i===promptIndex}">${label}</button>`).join('')}</div>
       ${questions.map(([,q],i) => `<p data-prompt="${i}" ${i===promptIndex?'':'hidden'}>${esc(q)}</p>`).join('')}
-      <p class="le-mini">Switch questions as you write. Only your words are saved.</p>
+      <p class="le-mini">${quarterly?'Switch questions as you write. Save keeps a dated copy of your review and plan.':'Switch questions as you write. Only your words are saved.'}</p>
       <details><summary>Revisit memories (${list.length})</summary><div class="le-sources">
       ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.raw.mood && 'Mood · '+x.raw.mood, x.raw.energy && 'Energy · '+x.raw.energy, x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
       </div></details></section>`
@@ -34,7 +75,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         <span>${esc(x.date)} · ${esc(x.title)}</span><strong>${linked.has(x.id) ? 'Remove' : 'Link'}</strong></button>`
       picked.innerHTML = candidates.filter(x => linked.has(x.id)).map(row).join('')
       const matches = candidates.filter(x => !linked.has(x.id) &&
-        [x.date,x.title,x.note,...x.people].join(' ').toLowerCase().includes(term))
+        [x.date,x.title,x.note,x.lesson,x.raw.decision?x.raw.reason:"",...x.people].join(' ').toLowerCase().includes(term))
       options.innerHTML = matches.slice(0,15).map(row).join('') ||
         '<p class="le-mini">No matching memories</p>'
     }
@@ -118,10 +159,11 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         ${field('title', 'Title (required)')}
         ${guided ? '' : checkIn()}
         ${guidance()}
-        ${field('notes', 'Journal', 'What’s on your mind?', 10)}
+        ${field('notes', quarterly?'Reflection (required)':'Journal', 'What’s on your mind?', 10)}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
         <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+        ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
           <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
@@ -347,6 +389,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const controls = document.getElementById('le-editor').elements
     return {
       id: raw?.id ?? ensureId(), createdAt, base: raw,
+      ...(quarter?{quarter,planning:readPlanning(controls)}:{}),
       linkedIds: [...linked], reviewPeriod: review, promptIndex: guided ? promptIndex : undefined,
       fields: Object.fromEntries(Object.keys(initial).map((key) => [key, controls.namedItem(key).value])),
       people: picker.value(), areas: selected.map((i) => areas[i]),
@@ -368,6 +411,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (mode !== 'lesson') {
       if (!Journal.equal([...linked], raw?.linkedIds ?? [])) fields.linkedIds = [...linked]
       if (!raw && review) fields.reviewPeriod = review
+      if (quarter) fields.quarterSnapshot = freezeQuarter(controls)
       if (!picker.validate()) {
         if (journal) document.getElementById('le-people').closest('details').open = true
         throw new Error(personWarning)

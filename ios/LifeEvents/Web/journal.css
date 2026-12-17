@@ -2284,3 +2284,37 @@ body {
 #le-journal .le-plans :is(.le-field, .le-pair, input, select, textarea) { min-width: 0 }
 #le-journal .le-plans .le-look p { line-height: 1.55 }
 #le-journal .le-plans .le-link { white-space: normal; text-align: left }
+
+/* Quarterly review reuses the journal's serif, accent and reading width. */
+#le-journal .le-quarter { min-width: 0; overflow-wrap: anywhere }
+#le-journal .le-quarter-block { border-bottom: 1px solid var(--edge); padding: 4px 0 }
+#le-journal .le-quarter-block > summary {
+  padding: 14px 2px;
+  line-height: 1.5;
+  color: var(--pine);
+  cursor: pointer;
+}
+#le-journal .le-quarter-block[open] { padding-bottom: 16px }
+#le-journal .le-quarter-block article { padding: 12px 0; border-top: 1px solid var(--edge) }
+#le-journal .le-quarter h4 { margin: 16px 0 8px; font: 19px var(--book) }
+#le-journal .le-quarter .le-row { flex-wrap: wrap; gap: 8px }
+#le-journal .le-quarter :is(.le-link,.le-ghost) {
+  white-space: normal; max-width: 100%; text-align: left; padding-block: 10px;
+}
+#le-journal .le-quarter .le-link { display: flex; justify-content: space-between; width: 100% }
+#le-journal .le-quarter .le-note { white-space: pre-wrap }
+#le-journal .le-quarter-form { padding-top: 16px; border-top: 1px solid var(--edge) }
+#le-journal :is(.le-quarter-form fieldset,.le-milestones) {
+  border: 0; min-width: 0; margin: 0; padding: 0; overflow-wrap: anywhere;
+}
+#le-journal :is(.le-quarter-form fieldset,.le-milestones) label {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0;
+}
+#le-journal :is(.le-quarter-form fieldset,.le-milestones) input {
+  flex: none; width: 20px; height: 20px; accent-color: var(--pine);
+}
+@media (max-width: 460px) {
+  #le-journal .le-guide .le-filters { display: grid; grid-template-columns: 1fr 1fr }
+  #le-journal .le-quarter .le-history :is(th,td) { padding: 8px 3px; font-size: 13px }
+  #le-journal .le-quarter .le-history th:first-child { width: 33% }
+}
