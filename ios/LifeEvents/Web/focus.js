@@ -156,7 +156,7 @@ window.LifeFocus = function lifeFocus({
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
     return box('My morning',summary+open('fwTrack','Update follow-through'))+
-      form(answers(evening)+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
+      form(answers(evening)+'<label class="le-field">Tags (required) · separate with commas<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
   function track() {
@@ -266,13 +266,15 @@ window.LifeFocus = function lifeFocus({
       const responses=read(evening)
       if(!responses.some(Boolean)) return warn('Answer at least one reflection question.')
       if(date>now||saved||data.events.some(e=>e.id==='daily-'+date)) return warn('Check the saved entry for this date.')
+      const entryTags=Journal.entryTags(field('entryTags')).join(', ')
+      if(!entryTags) return warn('Add at least one tag before saving.')
       const area=field('area')
       const questions=(qs,values)=>qs.flatMap((q,i)=>values?.[i]?[q+'\n'+values[i]]:[])
       const notes=[...intentions.map(x=>x.title+' · '+x.status+(x.to?' → '+x.to:'')),
         ...questions(morning,day?.answers),...questions(evening,responses)].join('\n\n')
       const time=new Date()
       const entry={id:'daily-'+date,date,focusDate:date,title:'Daily reflection · '+longdate(date),notes,entryType:'journal',
-        area,areas:[area],lesson:responses[4],entryTime:time.toTimeString().slice(0,5),createdAt:time.toISOString()}
+        entryTags,area,areas:[area],lesson:responses[4],entryTime:time.toTimeString().slice(0,5),createdAt:time.toISOString()}
       if(!area||Journal.hidden(entry,data)) return warn('Choose a visible life area.')
       if(!await savePlanEdit(Journal.patch(null,entry))) return
       await clear()

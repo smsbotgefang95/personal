@@ -138,8 +138,49 @@
     const hour = Number(t.slice(0, 2))
     return 'Journal · ' + (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
   }
+  const untagged = () => ordered().filter(x => x.journal && !x.entryTags.length)
+  function mountTagSuggestions() {
+    const input = main.querySelector('input[name="entryTags"]')
+    if (!input) return
+    const counts = new Map()
+    for (const x of stories) for (const name of x.entryTags) {
+      const key = name.toLowerCase()
+      if (!counts.has(key)) counts.set(key, {name, key, count: 0})
+      counts.get(key).count++
+    }
+    const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
+    const row = document.createElement('div')
+    row.className = 'le-row le-tag-options'
+    row.setAttribute('role','group')
+    row.setAttribute('aria-label','Suggested tags')
+    input.closest('label').after(row)
+    input.setAttribute('autocomplete','off')
+    input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
+    function suggest() {
+      const parts = input.value.split(/[,，]/)
+      const term = parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
+      const used = new Set(Journal.entryTags(parts.join(',')).map(s => s.toLowerCase()))
+      const matches = options.filter(o => !used.has(o.key) && o.key.includes(term))
+      row.replaceChildren()
+      for (const {name} of matches.slice(0,6)) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'le-hashtag'
+        button.textContent = '#' + name
+        button.onclick = () => {
+          input.value = Journal.entryTags([...parts,name].join(',')).join(', ') + ', '
+          input.dispatchEvent(new Event('input',{bubbles:true}))
+          input.focus()
+        }
+        row.append(button)
+      }
+      row.hidden = !row.childElementCount
+    }
+    input.addEventListener('input',suggest)
+    suggest()
+  }
   function tags(x) {
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-topic', name)).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-hashtag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-hashtag le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   const peerRow = (x) =>
     x.people.length
@@ -1839,6 +1880,13 @@
     guide,
     compare,
     person: filtered,
+    untagged() {
+      const list = untagged()
+      cover('Untagged journal entries', list.length + ' across all years')
+      return '<div class="le-length">' + (list.length ? list.map(x =>
+        '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-hashtag',x.id) + '</article>'
+      ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
+    },
     entryTag() {
       const list = ordered().filter(x => x.entryTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
       cover('#' + state.ref, memories(list.length))
@@ -1914,7 +1962,7 @@
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      entryTag: 'Tag',
+      untagged: 'Untagged journal entries', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -2127,6 +2175,9 @@
         (filter === 'favorites' ? x.fav : x.journal === (filter === 'journal')))
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
+    const missing = untagged().length
+    const reviewTags = missing && ['all','journal'].includes(filter)
+      ? btn('untagged', 'Review untagged journal entries · ' + missing + ' across all years', 'le-ghost le-tag-review') : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
       if (key.startsWith('rc:')) return link('rcEdit','Continue relationship draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('values:')) return link('pvEdit','Continue values draft · '+(draft.fields.title||draft.fields.date),key.slice(7))
@@ -2143,7 +2194,7 @@
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -2419,6 +2470,7 @@
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
       links.ontoggle = () => { if (links.isConnected) state.sourcesOpen = links.open }
@@ -2982,6 +3034,7 @@
           break
         case 'sync':
         case 'read':
+        case 'untagged':
         case 'entryTag':
         case 'topic':
         case 'edit':

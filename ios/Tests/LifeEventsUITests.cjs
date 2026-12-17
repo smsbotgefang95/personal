@@ -709,6 +709,7 @@ test('native draft stays local through restart and saves offline as a single cla
   first.select('[name=mood][value=Good]').click()
   first.select('[name=energy][value=Low]').click()
   first.field('notes', 'My private thoughts')
+  first.field('entryTags','Reflection')
   await first.click('choose', '0')
   assert.equal(first.bridge.pushes.length, 0)
   assert.ok(first.bridge.drafts)
@@ -764,6 +765,7 @@ test('On this day uses local dates and links a new reflection in both directions
   await click('respond','first')
   field('title','Looking back')
   field('notes','Remembering the walk')
+  field('entryTags','Reflection')
   await click('choose','0')
   await click('save')
   const reflection = data().events.at(-1)
@@ -831,6 +833,7 @@ test('review boundaries, draft restart, mandatory area and saved review discover
   await resumed.click('save')
   assert.match(resumed.select('.le-error').textContent,/life area/)
   await resumed.click('choose','0')
+  resumed.field('entryTags','Reflection')
   await resumed.click('save')
   const saved = resumed.data().events.at(-1)
   assert.equal(saved.reviewPeriod.start,'2024-01-01')
@@ -938,6 +941,7 @@ for (const phone of [true,false]) test('optional ratings and visible insights '+
   await click('write')
   field('title','Sunny morning')
   field('notes','Outside')
+  field('entryTags','Reflection')
   select('[name=mood][value=Great]').click()
   select('[name=energy][value=High]').click()
   await click('choose','0')
@@ -1041,6 +1045,7 @@ for (const phone of [true,false]) {
     assert.equal(original.select('[name=notes]').value,'')
     assert.equal(original.select('[data-question="1"]').getAttribute('aria-pressed'),'true')
     original.field('notes','My own words')
+    original.field('entryTags','Reflection')
     original.select('[data-question="2"]').click()
     original.field('lesson','Go slowly')
     original.field('action','Schedule a walk')
@@ -1418,6 +1423,7 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       await click('begin','5')
       assert.equal(select('[data-question="5"]').getAttribute('aria-pressed'),'true')
       field('notes','Quarter notes')
+      field('entryTags','Reflection')
       field('priority1','Sleep <well>')
       field('oneChange','Walk before work')
       select('[name="carry"]').click()
@@ -1784,6 +1790,7 @@ for(const phone of [false,true]){
     assert.match(select('.fw-page').textContent,/Curious/)
     field('answer0','Dinner with family')
     field('answer4','Make time')
+    field('entryTags','Reflection')
     await click('fwSave')
     const entry=data().events.find(e=>e.focusDate===today)
     assert.match(entry.notes,/Walk a mile · Completed/)
@@ -2039,3 +2046,30 @@ for (const phone of [false, true]) {
     assert.equal(data().events[0].entryTags, '')
   })
 }
+
+for (const phone of [true,false]) test('review untagged journals across years and suggest existing tags '+phone, async t => {
+  const {remote,click,select,data,field,action} = await screen(t,phone)
+  await remote(d => {
+    d.events[0].entryTags = 'Humor, 家庭'
+    d.events[2].entryType = 'journal'
+    d.events[2].entryTime = '10:20'
+    d.events[2].notes = 'Family dinner'
+    d.events[3].entryType = 'journal'
+  })
+  assert.match(action('untagged').textContent,/1 across/)
+  await click('untagged')
+  await click('edit','older')
+  field('entryTags',' # ,， ')
+  await click('save')
+  assert.match(select('.le-error').textContent,/at least one tag/)
+  assert.equal(data().events[2].entryTags,undefined)
+  const input = select('[name=entryTags]')
+  input.value='Dinner, hu'
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  const suggestion = select('.le-tag-options button')
+  assert.equal(suggestion.textContent,'#Humor')
+  suggestion.click()
+  await click('save')
+  assert.equal(data().events[2].entryTags,'Dinner, Humor')
+  assert.match(select('body').textContent,/All visible journal entries have tags/)
+})

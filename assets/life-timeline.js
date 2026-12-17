@@ -1154,7 +1154,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
           <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
-        ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
+        ${field('entryTags', 'Tags (required) · separate with commas', 'Travel, family time, gratitude')}
         <details ${raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
         <div class="le-form le-cue">
         <div id="le-people"></div>
@@ -1441,6 +1441,10 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         const names = selected.map((i) => areas[i])
         fields.area = names.includes(raw?.area) ? raw.area : names[0]
         fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
+      }
+      if (journal && !Journal.entryTags(values.entryTags).length) {
+        controls.namedItem('entryTags').focus()
+        throw new Error('Add at least one tag before saving.')
       }
       if (!raw) {
         fields.id = ensureId()
@@ -2858,7 +2862,7 @@ window.LifeFocus = function lifeFocus({
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
     return box('My morning',summary+open('fwTrack','Update follow-through'))+
-      form(answers(evening)+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
+      form(answers(evening)+'<label class="le-field">Tags (required) · separate with commas<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
   function track() {
@@ -2968,13 +2972,15 @@ window.LifeFocus = function lifeFocus({
       const responses=read(evening)
       if(!responses.some(Boolean)) return warn('Answer at least one reflection question.')
       if(date>now||saved||data.events.some(e=>e.id==='daily-'+date)) return warn('Check the saved entry for this date.')
+      const entryTags=Journal.entryTags(field('entryTags')).join(', ')
+      if(!entryTags) return warn('Add at least one tag before saving.')
       const area=field('area')
       const questions=(qs,values)=>qs.flatMap((q,i)=>values?.[i]?[q+'\n'+values[i]]:[])
       const notes=[...intentions.map(x=>x.title+' · '+x.status+(x.to?' → '+x.to:'')),
         ...questions(morning,day?.answers),...questions(evening,responses)].join('\n\n')
       const time=new Date()
       const entry={id:'daily-'+date,date,focusDate:date,title:'Daily reflection · '+longdate(date),notes,entryType:'journal',
-        area,areas:[area],lesson:responses[4],entryTime:time.toTimeString().slice(0,5),createdAt:time.toISOString()}
+        entryTags,area,areas:[area],lesson:responses[4],entryTime:time.toTimeString().slice(0,5),createdAt:time.toISOString()}
       if(!area||Journal.hidden(entry,data)) return warn('Choose a visible life area.')
       if(!await savePlanEdit(Journal.patch(null,entry))) return
       await clear()
@@ -3705,8 +3711,49 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     const hour = Number(t.slice(0, 2))
     return 'Journal · ' + (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
   }
+  const untagged = () => ordered().filter(x => x.journal && !x.entryTags.length)
+  function mountTagSuggestions() {
+    const input = main.querySelector('input[name="entryTags"]')
+    if (!input) return
+    const counts = new Map()
+    for (const x of stories) for (const name of x.entryTags) {
+      const key = name.toLowerCase()
+      if (!counts.has(key)) counts.set(key, {name, key, count: 0})
+      counts.get(key).count++
+    }
+    const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
+    const row = document.createElement('div')
+    row.className = 'le-row le-tag-options'
+    row.setAttribute('role','group')
+    row.setAttribute('aria-label','Suggested tags')
+    input.closest('label').after(row)
+    input.setAttribute('autocomplete','off')
+    input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
+    function suggest() {
+      const parts = input.value.split(/[,，]/)
+      const term = parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
+      const used = new Set(Journal.entryTags(parts.join(',')).map(s => s.toLowerCase()))
+      const matches = options.filter(o => !used.has(o.key) && o.key.includes(term))
+      row.replaceChildren()
+      for (const {name} of matches.slice(0,6)) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'le-hashtag'
+        button.textContent = '#' + name
+        button.onclick = () => {
+          input.value = Journal.entryTags([...parts,name].join(',')).join(', ') + ', '
+          input.dispatchEvent(new Event('input',{bubbles:true}))
+          input.focus()
+        }
+        row.append(button)
+      }
+      row.hidden = !row.childElementCount
+    }
+    input.addEventListener('input',suggest)
+    suggest()
+  }
   function tags(x) {
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-topic', name)).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-hashtag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-hashtag le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   const peerRow = (x) =>
     x.people.length
@@ -3724,7 +3771,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => x.journal ? esc(text) : noteHTML(text)
   const entry = (x) =>
-    `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', prose(x, x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', prose(x, x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   function compact(x, show = false, lesson = false) {
     return btn(
       'read',
@@ -3868,6 +3915,10 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     )
   }
   function areaView() {
+    // Keep original indices for the counts, icons and drill-down links.
+    const rows = Array.from(areas.entries()).filter(([, name]) => name !== 'Apple Journal')
+    const character = rows.findIndex(([, name]) => name === 'Character')
+    if (character > 1) rows.splice(1, 0, rows.splice(character, 1)[0])
     const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
@@ -3877,7 +3928,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
-      ${areas.map((name,i) => {
+      ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
         return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(paintKey[i % paintKey.length][3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
@@ -5222,17 +5273,20 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
   }
   function mediaGrid(raw) {
     if (!window.webkit?.messageHandlers?.journal || !Array.isArray(raw.appleResources)) return ''
-    const items = raw.appleResources.map((path, i) => {
+    let position = 0
+    const items = raw.appleResources.map(path => {
       const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
-      const label = (video ? '▶ Video ' : 'Photo ') + (i + 1)
+      const label = (video ? '▶ Video ' : 'Photo ') + (++position)
       return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
     }).join('')
     return items ? `<div class="le-media">${items}</div>` : ''
   }
 
-  async function loadMedia(main) {
+  let mediaObserver
+  function loadMedia(main) {
+    mediaObserver?.disconnect()
     const buttons = main.querySelectorAll('.le-media button')
     for (const button of buttons) {
       button.onclick = async () => {
@@ -5240,7 +5294,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         catch { button.querySelector('span').textContent = 'Unavailable on this device' }
       }
     }
-    for (const button of buttons) {
+    async function preview(button) {
       if (!button.isConnected) return
       try {
         const image = button.querySelector('img')
@@ -5248,6 +5302,20 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         image.hidden = false
       } catch { /* The original can still open if thumbnail generation fails. */ }
     }
+    if (!buttons.length) return
+    if (!window.IntersectionObserver) {
+      buttons.forEach(preview)
+      return
+    }
+    let queue = Promise.resolve()
+    mediaObserver = new IntersectionObserver((entries, observer) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue
+        observer.unobserve(target)
+        queue = queue.then(() => preview(target))
+      }
+    }, { rootMargin: '400px 0px' })
+    buttons.forEach(button => mediaObserver.observe(button))
   }
 
   function detail() {
@@ -5385,6 +5453,13 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     guide,
     compare,
     person: filtered,
+    untagged() {
+      const list = untagged()
+      cover('Untagged journal entries', list.length + ' across all years')
+      return '<div class="le-length">' + (list.length ? list.map(x =>
+        '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-hashtag',x.id) + '</article>'
+      ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
+    },
     entryTag() {
       const list = ordered().filter(x => x.entryTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
       cover('#' + state.ref, memories(list.length))
@@ -5460,7 +5535,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      entryTag: 'Tag',
+      untagged: 'Untagged journal entries', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -5673,6 +5748,9 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         (filter === 'favorites' ? x.fav : x.journal === (filter === 'journal')))
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
+    const missing = untagged().length
+    const reviewTags = missing && ['all','journal'].includes(filter)
+      ? btn('untagged', 'Review untagged journal entries · ' + missing + ' across all years', 'le-ghost le-tag-review') : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
       if (key.startsWith('rc:')) return link('rcEdit','Continue relationship draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('values:')) return link('pvEdit','Continue values draft · '+(draft.fields.title||draft.fields.date),key.slice(7))
@@ -5689,7 +5767,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -5965,6 +6043,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
       links.ontoggle = () => { if (links.isConnected) state.sourcesOpen = links.open }
@@ -6528,6 +6607,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
           break
         case 'sync':
         case 'read':
+        case 'untagged':
         case 'entryTag':
         case 'topic':
         case 'edit':

@@ -2527,6 +2527,34 @@ body {
 #le-journal .pv-page .le-row { flex-wrap:wrap }
 #le-journal .pv-page .pg-event { margin-block:12px }
 
+.le-story .le-media { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:12px 0 4px }
+.le-story .le-media button { aspect-ratio:1; width:100%; min-height:0 }
+.le-story .le-media button:only-child { grid-column:1/-1; aspect-ratio:4/3; max-width:460px }
+.le-story .le-media img:not([hidden]) { height:100%; object-fit:cover }
+
+#le-journal .le-hashtag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 12px;
+  border: 1px solid #97cfc2;
+  background: #ddf5ec;
+  color: #125b50;
+  font: 650 14px/1.4 system-ui;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#le-journal .le-hashtag:hover, #le-journal .le-hashtag:focus-visible {
+  background: #166654;
+  color: white;
+}
+#le-journal .le-missing-tag { background: transparent; color: inherit; border-style: dashed }
+#le-journal .le-tag-options { flex-wrap: wrap; gap: 7px }
+#le-journal .le-tag-options[hidden] { display: none }
+#le-journal .le-tag-options button { min-height: 36px }
+#le-journal .le-tag-review { margin: 10px 0; white-space: normal; text-align: left }
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;
