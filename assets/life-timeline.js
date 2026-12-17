@@ -58,6 +58,16 @@ const Journal = (() => {
       (data.deletedImportIds.includes(e.id) && !(e.area === 'Parent' && column === '健康'))
     )
   }
+  function entryTags(value) {
+    const seen = new Set()
+    return String(value ?? '').split(/[,，]/).map(s => s.trim().replace(/^[#＃]+/, '').trim())
+      .filter(name => {
+        const key = name.toLowerCase()
+        if (!key || seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+  }
   const knownFields = [
     'growthMilestone','lessonApplication','outcomeMatch',
     'date',
@@ -66,7 +76,7 @@ const Journal = (() => {
     'area',
     'areas',
     'linkedIds',
-    'sourceColumn',
+    'sourceColumn', 'entryTags',
     'title',
     'notes',
     'people',
@@ -485,7 +495,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    publishReviewed,
+    entryTags, publishReviewed,
     patch,
     reflection,
     priorities,
@@ -1144,6 +1154,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
           <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
+        ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
         <details ${raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
         <div class="le-form le-cue">
         <div id="le-people"></div>
@@ -1157,6 +1168,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
    <div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}
    <div id="le-people"></div>
+   ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
@@ -1379,7 +1391,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const controls = document.getElementById('le-editor').elements
     const fields = {}
     for (const [key, original] of Object.entries(initial)) {
-      const value = controls.namedItem(key).value
+      const input = controls.namedItem(key).value
+      const value = key === 'entryTags' ? Journal.entryTags(input).join(', ') : input
+      if (key === 'entryTags' && value === original) continue
       if (value !== original || (mode === "new" && !["mood","energy","outcomeMatch"].includes(key))) fields[key] = value
     }
     if (mode === 'reflect') {
@@ -3692,7 +3706,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     return 'Journal · ' + (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
   }
   function tags(x) {
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-topic', name)).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   const peerRow = (x) =>
     x.people.length
@@ -5275,7 +5289,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
   function find() {
     const only = state.ref === 'person'
     cover(only ? 'Find a person' : 'Search memories', '')
-    return `<div class="le-length"><div class="le-form"><label class="le-field">${only ? 'Name' : 'Memory, topic, person or year'}<input type="search" id="le-query" placeholder="${only ? 'Name' : 'Search in English or Chinese'}" value="${esc(search)}"></label>${only ? '' : `<label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}<div id="le-found" aria-live="polite"></div></div></div>`
+    return `<div class="le-length"><div class="le-form"><label class="le-field">${only ? 'Name' : 'Memory, tag, topic, person or year'}<input type="search" id="le-query" placeholder="${only ? 'Name' : 'Search in English or Chinese'}" value="${esc(search)}"></label>${only ? '' : `<label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}<div id="le-found" aria-live="polite"></div></div></div>`
   }
   function results() {
     const q = search.trim().toLowerCase()
@@ -5291,6 +5305,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
               x.detail,
               x.date,
               x.topic,
+              ...x.entryTags.map(name => '#' + name),
               ...x.people,
               ...x.people.flatMap(formerNames),
               x.lesson,
@@ -5370,6 +5385,11 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     guide,
     compare,
     person: filtered,
+    entryTag() {
+      const list = ordered().filter(x => x.entryTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
+      cover('#' + state.ref, memories(list.length))
+      return '<div class="le-length">' + list.map(x => compact(x, true)).join('') + '</div>'
+    },
     topic: filtered,
     area: filtered,
     read: detail,
@@ -5440,6 +5460,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
+      entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -5572,6 +5593,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       period,
       tags,
       topic,
+      entryTags: Journal.entryTags(raw.entryTags),
       title,
       note,
       people,
@@ -6506,6 +6528,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
           break
         case 'sync':
         case 'read':
+        case 'entryTag':
         case 'topic':
         case 'edit':
         case 'lesson':

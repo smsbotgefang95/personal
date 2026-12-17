@@ -1995,3 +1995,24 @@ for (const phone of [false,true]) test('Journal locations keep the pin separate 
   assert.equal(text.split('<Park>').length,2)
   assert.equal(select('.le-detail park'),null)
 })
+
+for (const phone of [false, true]) {
+  test('entry tags are independent of life areas, phone=' + phone, async t => {
+    const {click, field, data, select, text} = await screen(t, phone)
+    await click('read', 'first')
+    await click('edit')
+    field('entryTags', '#Weekend, weekend，家庭, Family time')
+    await click('save')
+    assert.equal(data().events[0].entryTags, 'Weekend, 家庭, Family time')
+    assert.equal(data().events[0].area, 'Health')
+    await click('entryTag', 'Weekend')
+    assert.match(select("body").textContent, /Walk/)
+    assert.doesNotMatch(select("body").textContent, /Dinner together/)
+    await click('read', 'first')
+    await click('edit')
+    assert.equal(select('[name=entryTags]').value, 'Weekend, 家庭, Family time')
+    field('entryTags', '')
+    await click('save')
+    assert.equal(data().events[0].entryTags, '')
+  })
+}

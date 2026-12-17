@@ -139,7 +139,7 @@
     return 'Journal · ' + (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
   }
   function tags(x) {
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-topic', name)).join('')}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   const peerRow = (x) =>
     x.people.length
@@ -1722,7 +1722,7 @@
   function find() {
     const only = state.ref === 'person'
     cover(only ? 'Find a person' : 'Search memories', '')
-    return `<div class="le-length"><div class="le-form"><label class="le-field">${only ? 'Name' : 'Memory, topic, person or year'}<input type="search" id="le-query" placeholder="${only ? 'Name' : 'Search in English or Chinese'}" value="${esc(search)}"></label>${only ? '' : `<label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}<div id="le-found" aria-live="polite"></div></div></div>`
+    return `<div class="le-length"><div class="le-form"><label class="le-field">${only ? 'Name' : 'Memory, tag, topic, person or year'}<input type="search" id="le-query" placeholder="${only ? 'Name' : 'Search in English or Chinese'}" value="${esc(search)}"></label>${only ? '' : `<label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}<div id="le-found" aria-live="polite"></div></div></div>`
   }
   function results() {
     const q = search.trim().toLowerCase()
@@ -1738,6 +1738,7 @@
               x.detail,
               x.date,
               x.topic,
+              ...x.entryTags.map(name => '#' + name),
               ...x.people,
               ...x.people.flatMap(formerNames),
               x.lesson,
@@ -1817,6 +1818,11 @@
     guide,
     compare,
     person: filtered,
+    entryTag() {
+      const list = ordered().filter(x => x.entryTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
+      cover('#' + state.ref, memories(list.length))
+      return '<div class="le-length">' + list.map(x => compact(x, true)).join('') + '</div>'
+    },
     topic: filtered,
     area: filtered,
     read: detail,
@@ -1887,6 +1893,7 @@
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
+      entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -2019,6 +2026,7 @@
       period,
       tags,
       topic,
+      entryTags: Journal.entryTags(raw.entryTags),
       title,
       note,
       people,
@@ -2953,6 +2961,7 @@
           break
         case 'sync':
         case 'read':
+        case 'entryTag':
         case 'topic':
         case 'edit':
         case 'lesson':

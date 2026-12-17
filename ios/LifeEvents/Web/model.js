@@ -57,6 +57,16 @@ const Journal = (() => {
       (data.deletedImportIds.includes(e.id) && !(e.area === 'Parent' && column === '健康'))
     )
   }
+  function entryTags(value) {
+    const seen = new Set()
+    return String(value ?? '').split(/[,，]/).map(s => s.trim().replace(/^[#＃]+/, '').trim())
+      .filter(name => {
+        const key = name.toLowerCase()
+        if (!key || seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+  }
   const knownFields = [
     'growthMilestone','lessonApplication','outcomeMatch',
     'date',
@@ -65,7 +75,7 @@ const Journal = (() => {
     'area',
     'areas',
     'linkedIds',
-    'sourceColumn',
+    'sourceColumn', 'entryTags',
     'title',
     'notes',
     'people',
@@ -484,7 +494,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    publishReviewed,
+    entryTags, publishReviewed,
     patch,
     reflection,
     priorities,
