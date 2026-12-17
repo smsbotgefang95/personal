@@ -156,67 +156,93 @@
     input.closest('label').after(row)
     input.setAttribute('autocomplete','off')
     input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
-    let search
-    const query = () => search?.value.trim().replace(/^[#＃]+/, '').trim().toLowerCase() || ''
-    function addTag(name) {
-      search.value = ''
-      input.value = Journal.entryTags(input.value + ',' + name).join(', ') + ', '
-      input.dispatchEvent(new Event('input', {bubbles:true}))
-    }
     if ((isJournalEditor() || state.view === 'edit') && options.length) {
-      const group = document.createElement('div')
-      group.className = 'le-field'
-      group.style.gridTemplateColumns = 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))'
-      search = document.createElement('input')
-      search.type = 'search'
-      search.placeholder = 'Search saved tags…'
-      search.autocomplete = 'off'
-      search.setAttribute('aria-label', 'Search saved tags')
-      const picker = document.createElement('select')
-      picker.setAttribute('aria-label', 'Add a saved tag')
-      group.append(search, picker)
-      row.before(group)
-      const prompt = new Option('Choose a saved tag…', '')
-      prompt.disabled = true
-      const items = options.map(({name,key}) => ({key, option:new Option(name,name)}))
-      let previousTerm
+      const picker = document.createElement('div')
+      picker.className = 'le-tag-picker le-field'
+      picker.innerHTML = `<button type="button" aria-expanded="false" aria-controls="le-tag-panel">Choose a saved tag</button>
+        <div id="le-tag-panel" hidden>
+          <input type="search" autocomplete="off" placeholder="Search saved tags…" aria-label="Search saved tags">
+          <div class="le-tag-results" role="group" aria-label="Saved tags"></div>
+          <span class="le-mini" role="status" hidden>No matching tags</span>
+        </div>`
+      row.before(picker)
+      const toggle = picker.firstElementChild
+      const panel = toggle.nextElementSibling
+      const search = panel.querySelector('input')
+      const results = panel.querySelector('.le-tag-results')
+      const query = () => search.value.trim().replace(/^[#＃]+/, '').trim().toLowerCase()
+      const items = options.map(({name,key}) => {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.value = name
+        button.textContent = name
+        button.onclick = () => {
+          input.value = Journal.entryTags(input.value + ',' + name).join(', ') + ', '
+          input.dispatchEvent(new Event('input', {bubbles:true}))
+          closePicker(true)
+        }
+        results.append(button)
+        return {key,button}
+      })
       function refreshPicker() {
         const used = new Set(Journal.entryTags(input.value).map(name => name.toLowerCase()))
         const term = query()
-        const matches = items.filter(o => o.key.includes(term))
-        const count = matches.filter(o => !used.has(o.key)).length
-        picker.disabled = !count
-        prompt.text = !matches.length ? 'No matching tags' : !count ? 'Already added'
-          : term ? count + (count === 1 ? ' match' : ' matches') : 'Choose a saved tag…'
-        if (term !== previousTerm) {
-          picker.replaceChildren(prompt, ...matches.map(item => item.option))
-          previousTerm = term
+        for (const {key,button} of items) {
+          button.hidden = !key.includes(term)
+          button.disabled = used.has(key)
         }
-        for (const {key,option} of matches) option.disabled = used.has(key)
-        picker.selectedIndex = 0
+        panel.lastElementChild.hidden = items.some(item => !item.button.hidden)
+        results.scrollTop = 0
       }
-      picker.addEventListener('change', () => {
-        if (picker.value) addTag(picker.value)
+      function closePicker(restoreFocus) {
+        panel.hidden = true
+        toggle.setAttribute('aria-expanded','false')
+        search.value = ''
+        if (restoreFocus) toggle.focus()
+      }
+      toggle.onclick = () => {
+        if (!panel.hidden) return closePicker(true)
+        refreshPicker()
+        panel.hidden = false
+        toggle.setAttribute('aria-expanded','true')
+        search.focus()
+      }
+      // Safari does not focus buttons on pointer clicks. Keep the search
+      // focused until the selection's click has been handled.
+      picker.addEventListener('mousedown', event => {
+        if (event.target.closest('button')) event.preventDefault()
+      })
+      picker.addEventListener('focusout', event => {
+        if (!picker.contains(event.relatedTarget)) closePicker(false)
       })
       search.addEventListener('input', event => {
         event.stopPropagation()
         refreshPicker()
-        suggest()
       })
-      search.addEventListener('keydown', event => {
-        if (event.isComposing || event.key !== 'Enter') return
-        event.preventDefault()
-        const available = [...picker.options].filter(o => !o.disabled)
-        const exact = available.find(o => o.value.toLowerCase() === query())
-        if (query() && (exact || available.length === 1)) addTag((exact || available[0]).value)
+      picker.addEventListener('keydown', event => {
+        if (panel.hidden || event.isComposing) return
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          return closePicker(true)
+        }
+        const available = items.filter(({button}) => !button.hidden && !button.disabled)
+        if (event.key === 'Enter' && event.target === search) {
+          event.preventDefault()
+          const exact = available.find(item => item.key === query())
+          if (query() && (exact || available.length === 1)) (exact || available[0]).button.click()
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault()
+          const index = available.findIndex(item => item.button === event.target)
+          const next = index + (event.key === 'ArrowDown' ? 1 : -1)
+          if (next < 0) search.focus()
+          else available[next]?.button.focus()
+        }
       })
-      input.addEventListener('input', refreshPicker)
-      refreshPicker()
     }
     function suggest() {
       const parts = input.value.split(/[,，]/)
-      const filtering = query()
-      const term = filtering || parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
+      const term = parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
       const used = new Set(Journal.entryTags(parts.join(',')).map(s => s.toLowerCase()))
       const matches = options.filter(o => !used.has(o.key) && o.key.includes(term))
       row.replaceChildren()
@@ -226,7 +252,6 @@
         button.className = 'le-hashtag'
         button.textContent = '#' + name
         button.onclick = () => {
-          if (filtering) return addTag(name)
           input.value = Journal.entryTags([...parts,name].join(',')).join(', ') + ', '
           input.dispatchEvent(new Event('input',{bubbles:true}))
           input.focus()
@@ -1627,7 +1652,7 @@
     undo()
     render()
   }
-  const centers = {legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -1880,6 +1905,11 @@
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function bookshelf() {
+    return window.LifeBookshelf({state,getState:()=>state,data:replica.view.data,stories,mediaGrid,scroller,
+      now:today(),esc,btn,link,cover,planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
+  }
+  const bookPage=()=>bookshelf().page()
   function legacy() {
     return window.LifeLegacy({state,getState:()=>state,data:replica.view.data,stories,people:people(),mediaGrid,
       sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
@@ -1908,7 +1938,7 @@
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -1927,6 +1957,7 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const renderers = {
+    bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
@@ -2020,6 +2051,7 @@
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
+      bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
       fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
@@ -2246,6 +2278,7 @@
     const reviewTags = missing && ['all','journal'].includes(filter)
       ? btn('untagged', 'Review untagged journal entries · ' + missing + ' across all years', 'le-ghost le-tag-review') : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('bk:')) return link('bkEdit','Continue book draft · '+(draft.fields.title||'Untitled'),key.slice(3))
       if (key.startsWith('ls:')) return link('lsEdit','Continue life story draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('rc:')) return link('rcEdit','Continue relationship draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('values:')) return link('pvEdit','Continue values draft · '+(draft.fields.title||draft.fields.date),key.slice(7))
@@ -2447,7 +2480,7 @@
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -2477,7 +2510,7 @@
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    if (saving || editor || state.view==='lsEditor') return
+    if (saving || editor || ['lsEditor','bkBuilder'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -2535,6 +2568,7 @@
     relatedValues=null
     main.innerHTML = renderers[v]()
     void loadMedia(main)
+    if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
@@ -2636,6 +2670,7 @@
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
     if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
@@ -3029,6 +3064,7 @@
           state.links = new Set(state.values.linkedIds || [])
           break
         case 'goalSave': return saveGoal()
+        case 'bookshelf':
         case 'legacy':
         case 'relationships':
         case 'values':
@@ -3128,6 +3164,7 @@
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='bk-form') return run('bkSave')
     if (event.target.id==='ls-form') return run('lsSave')
     if (event.target.id==='rc-form') return run('rcSave')
     if (event.target.id==='pv-form') return run('pvSave')
@@ -3138,6 +3175,7 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
     if (event.target.closest('#ls-form')) return legacy().input(event.target)
     if (event.target.closest('#rc-form')) return relationships().remember()
     if (event.target.id==='rc-person') return run('rcPerson',event.target.value)

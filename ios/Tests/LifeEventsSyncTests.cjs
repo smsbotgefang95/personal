@@ -545,3 +545,32 @@ test('Life story retries and concurrent edits preserve both originals',async()=>
   assert.equal(a.cache.data.lifeStory.a.title,'Second')
   assert.deepEqual(server.data.events,sample.events)
 })
+
+test('Bookshelf offline retry, reading progress and conflicting book edits',async()=>{
+  const {mac,phone,server}=journal()
+  const a=await mac.launch(), b=await phone.launch()
+  const id='book-'+'a'.repeat(32)
+  const book={id,title:'Family',chapters:[{title:'One',items:[]}]}
+  const add={id,type:'book',before:null,value:book}
+  mac.online=false
+  await a.enqueue(add)
+  await a.sync()
+  assert.equal(a.cache.pending.length,1)
+  mac.online=true
+  mac.dropReply=true
+  await a.sync()
+  await a.sync()
+  await b.sync()
+  const edit=title=>({...add,before:book,value:{...book,title}})
+  await a.enqueue(edit('Mac'))
+  await b.enqueue(edit('Phone'))
+  await b.enqueue({type:'reading',id,before:null,value:{id,page:'cover',marks:['cover']}})
+  await b.sync()
+  await a.sync()
+  assert.equal(a.view.conflicts.length,1)
+  await a.choose(0,false)
+  await a.sync()
+  assert.equal(a.cache.data.lifeBooks[id].title,'Phone')
+  assert.deepEqual(a.cache.data.bookReading[id].marks,['cover'])
+  assert.deepEqual(server.data.events,sample.events)
+})

@@ -1094,6 +1094,32 @@ for(const phone of [true,false]) test('Daily planning and a single private refle
   assert.ok(get('[data-do=read][data-value="daily-'+date+'"]'))
 })
 
+function chooseSavedTag(find, name, term, existing) {
+  const toggle = find('.le-tag-picker > button')
+  const panel = find('#le-tag-panel')
+  const search = panel.querySelector('input')
+  const w = search.ownerDocument.defaultView
+  const matches = () => [...panel.querySelectorAll('button:not([hidden])')]
+  const filter = value => {
+    search.value = value
+    search.dispatchEvent(new w.Event('input',{bubbles:true}))
+  }
+  assert.ok(panel.hidden)
+  toggle.click()
+  assert.equal(toggle.getAttribute('aria-expanded'),'true')
+  assert.equal(search.ownerDocument.activeElement,search)
+  assert.ok(matches().find(o => o.value === existing).disabled)
+  filter('zzzzz')
+  assert.equal(matches().length,0)
+  assert.equal(panel.querySelector('[role=status]').hidden,false)
+  filter(term)
+  assert.deepEqual(matches().map(o => o.value),[name])
+  matches()[0].click()
+  assert.equal(search.value,'')
+  assert.ok(panel.hidden)
+  assert.equal(toggle.getAttribute('aria-expanded'),'false')
+}
+
 for (const phone of [false, true]) test('web journal saves multiple saved tags with typed tags, phone=' + phone, async t => {
   const data = fixture()
   data.events[0].entryTags = 'Humor, Travel, 家庭, A, B, C, D, E'
@@ -1104,33 +1130,16 @@ for (const phone of [false, true]) test('web journal saves multiple saved tags w
   field('title', 'Travel notes')
   field('notes', 'Family vacation')
   field('entryTags', 'Custom, humor')
-  const picker = get('select[aria-label="Add a saved tag"]')
-  const option = name => [...picker.options].find(o => o.value === name)
-  assert.ok(option('Humor').disabled)
-  for (const name of ['家庭', 'Travel']) {
-    const search = get('[aria-label="Search saved tags"]')
-    const filter = value => {
-      search.value = value
-      search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
-    }
-    filter('zzzzz')
-    assert.ok(picker.disabled)
-    filter(name.slice(-2).toUpperCase())
-    assert.equal(picker.options.length,2)
-    assert.equal(picker.disabled,false)
-    assert.equal(option(name).disabled, false)
-    picker.value = name
-    picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change', { bubbles: true }))
-    assert.equal(picker.selectedIndex, 0)
-    assert.ok(option(name).disabled)
-  }
+  chooseSavedTag(get,'家庭','庭','Humor')
+  chooseSavedTag(get,'Travel','VEL','家庭')
   await click('choose', '0')
   await click('save')
   assert.equal(server.data.events.at(-1).entryTags, 'Custom, humor, 家庭, Travel')
   await click('edit')
   assert.equal(get('[name=entryTags]').value, 'Custom, humor, 家庭, Travel')
   field('entryTags', 'Custom, humor, 家庭')
-  assert.equal([...get('select[aria-label="Add a saved tag"]').options].find(o => o.value === 'Travel').disabled, false)
+  get('.le-tag-picker > button').click()
+  assert.equal(get('#le-tag-panel button[value="Travel"]').disabled,false)
 })
 
 test('existing entry can add a saved tag without changing its type', async t => {
@@ -1140,19 +1149,7 @@ test('existing entry can add a saved tag without changing its type', async t => 
   const {get,click,server} = await screen(t,{phone:false,data})
   await click('read','first')
   await click('edit')
-  const picker = get('select[aria-label="Add a saved tag"]')
-  const search = get('[aria-label="Search saved tags"]')
-  const filter = value => {
-    search.value = value
-    search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
-  }
-  filter('zzzzz')
-  assert.ok(picker.disabled)
-  filter('#rAV')
-  assert.equal(picker.options.length,2)
-  assert.equal(picker.disabled,false)
-  picker.value = 'Travel'
-  picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  chooseSavedTag(get,'Travel','#rAV','Custom')
   await click('save')
   assert.equal(server.data.events[0].entryTags,'Custom, Travel')
   assert.equal(server.data.events[0].entryType,undefined)

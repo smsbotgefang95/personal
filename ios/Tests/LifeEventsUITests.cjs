@@ -2167,6 +2167,32 @@ test('Life story links completed goals without copying source records and permit
   assert.deepEqual(data().events,fixtures)
 })
 
+function chooseSavedTag(find, name, term, existing) {
+  const toggle = find('.le-tag-picker > button')
+  const panel = find('#le-tag-panel')
+  const search = panel.querySelector('input')
+  const w = search.ownerDocument.defaultView
+  const matches = () => [...panel.querySelectorAll('button:not([hidden])')]
+  const filter = value => {
+    search.value = value
+    search.dispatchEvent(new w.Event('input',{bubbles:true}))
+  }
+  assert.ok(panel.hidden)
+  toggle.click()
+  assert.equal(toggle.getAttribute('aria-expanded'),'true')
+  assert.equal(search.ownerDocument.activeElement,search)
+  assert.ok(matches().find(o => o.value === existing).disabled)
+  filter('zzzzz')
+  assert.equal(matches().length,0)
+  assert.equal(panel.querySelector('[role=status]').hidden,false)
+  filter(term)
+  assert.deepEqual(matches().map(o => o.value),[name])
+  matches()[0].click()
+  assert.equal(search.value,'')
+  assert.ok(panel.hidden)
+  assert.equal(toggle.getAttribute('aria-expanded'),'false')
+}
+
 for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
   const {remote,click,select,field} = await screen(t,phone)
   await remote(d => { d.events[0].entryTags = 'A,B,C,D,E,F,G,家庭' })
@@ -2175,24 +2201,8 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   field('entryTags','Custom, a')
   const input = select('[name=entryTags]')
   input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
-  const picker = select('select[aria-label="Add a saved tag"]')
-  assert.equal(picker.options.length,9)
-  assert.ok(picker.options[1].disabled)
-  for (const tag of ['家庭','G']) {
-    const search = select('[aria-label="Search saved tags"]')
-    const filter = value => {
-      search.value = value
-      search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
-    }
-    filter('zzzzz')
-    assert.ok(picker.disabled)
-    filter(tag.slice(-1))
-    assert.equal(picker.options.length,2)
-    assert.equal(picker.disabled,false)
-    picker.value = tag
-    picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
-    assert.equal(picker.selectedIndex,0)
-  }
+  chooseSavedTag(select,'家庭','庭','A')
+  chooseSavedTag(select,'G','g','家庭')
   assert.equal(select('[name=entryTags]').value,'Custom, a, 家庭, G, ')
 })
 
@@ -2206,22 +2216,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     })
     await click('read','first')
     await click('edit')
-    const picker = select('select[aria-label="Add a saved tag"]')
-    assert.ok([...picker.options].find(o => o.value === 'Custom').disabled)
-    for (const name of ['Travel','家庭']) {
-      const search = select('[aria-label="Search saved tags"]')
-      const filter = value => {
-        search.value = value
-        search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
-      }
-      filter('zzzzz')
-      assert.ok(picker.disabled)
-      filter(name.slice(-2).toUpperCase())
-      assert.equal(picker.options.length,2)
-      assert.equal(picker.disabled,false)
-      picker.value = name
-      picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
-    }
+    chooseSavedTag(select,'Travel','VEL','Custom')
+    chooseSavedTag(select,'家庭','家','Travel')
     await click('save')
     assert.equal(data().events[0].entryTags,'Custom, Travel, 家庭')
     assert.equal(data().events[0].entryType === 'journal',journal)
@@ -2246,6 +2242,14 @@ test('saved tag search keeps partial text and Enter never submits the journal', 
   function enter() {
     assert.equal(search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})),false)
   }
+  const toggle = select('.le-tag-picker > button')
+  toggle.click()
+  search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))
+  const first = search.ownerDocument.activeElement
+  assert.equal(first.tagName,'BUTTON')
+  first.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+  assert.ok(select('#le-tag-panel').hidden)
+  toggle.click()
   type('tra')
   enter()
   assert.equal(input.value,'Custom')
@@ -2253,8 +2257,65 @@ test('saved tag search keeps partial text and Enter never submits the journal', 
   enter()
   assert.equal(input.value,'Custom, Travel, ')
   assert.equal(search.value,'')
+  toggle.click()
   type('fam')
-  select('.le-tag-options button').click()
+  select('#le-tag-panel button:not([hidden])').click()
   assert.equal(input.value,'Custom, Travel, Family, ')
   assert.equal(search.value,'')
+})
+
+for(const phone of [true,false]) test('Bookshelf private preview, drafts, captions, ordering and reading '+phone,async t=>{
+  const {select,action,click,field,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>{
+    d.events[0].appleResources=['../Resources/11111111-1111-1111-1111-111111111111.jpeg']
+    d.events[0].bookmarked=true
+    d.reflections={'2023':'Our year'}
+    d.lifeStory={a:{id:'a',title:'Letter',kind:'letters',body:'Hello',date:'2020-01-01',refs:[]}}
+  })
+  const original=copy(data())
+  await click('year')
+  await click('bookshelf')
+  await click('bkSample')
+  await click('bkGo','gate')
+  await click('bkMark')
+  await click('bkMode')
+  await click('back')
+  assert.equal(bridge.pushes.length,0)
+  await click('bkNew')
+  field('title','Family · 家庭')
+  field('chapterTitle','Together')
+  assert.ok(!action('bkAdd','entry:hidden'))
+  await click('bkAdd','entry:first')
+  field('caption-0-0','Photo <b>1</b>')
+  await click('bkAppend')
+  field('chapterTitle','Earlier')
+  await click('bkAdd','entry:older')
+  await click('bkSort')
+  await click('back')
+  await click('bkEdit')
+  assert.equal(select('[name=chapterTitle]').value,'Earlier')
+  await click('bkPreview')
+  assert.match(select('.bk-paper').textContent,/家庭/)
+  await click('back')
+  assert.equal(bridge.pushes.length,0)
+  await click('bkSave')
+  const b=Object.values(data().lifeBooks)[0]
+  assert.deepEqual(b.chapters.map(c=>c.title),['Earlier','Together'])
+  assert.equal(b.chapters[1].items[0].media[0].caption,'Photo <b>1</b>')
+  assert.ok(!JSON.stringify(b).includes('Testing'))
+  await click('bkRead',b.id)
+  await click('bkGo','entry:first')
+  assert.match(select('.bk-paper').textContent,/Testing/)
+  assert.equal(select('.bk-paper figcaption').textContent,'Photo <b>1</b>')
+  await click('bkMark')
+  await click('back')
+  await click('bkRead',b.id)
+  assert.equal(action('bkMark').textContent,'Remove bookmark')
+  await click('back')
+  assert.deepEqual(data().events,original.events)
+  assert.deepEqual(data().lifeStory,original.lifeStory)
+  await remote(d=>{d.events[0].archived=true})
+  await click('bkRead',b.id)
+  assert.equal(action('bkGo','entry:first'),null)
+  assert.doesNotMatch(select('.bk-page').textContent,/Testing/)
 })
