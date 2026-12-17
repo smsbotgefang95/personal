@@ -1979,11 +1979,27 @@ body {
 #le-journal .le-anniversary strong { color: var(--gold); font-size: 13px }
 #le-journal .le-stats {
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(104px,24%) minmax(78px,20%);
+  grid-template-columns: minmax(0,1fr) minmax(116px,24%) minmax(74px,20%);
   align-items: center;
   gap: 0 4px;
 }
-#le-journal .le-stats select { width: 100%; margin: 6px 0 }
+#le-journal .le-stats label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 6px;
+  text-align: center;
+  color: var(--body);
+  font-size: 13px;
+}
+#le-journal .le-stats .le-picker {
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 15px;
+}
 #le-journal .le-stats button {
   min-height: 46px;
   font-variant-numeric: tabular-nums;

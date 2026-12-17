@@ -3650,7 +3650,9 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
     cover('Life areas', totals(allByYear()) + ' in ' + state.year)
     return `<div class="le-split le-headrow"><div><h2>What you recorded</h2><p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
-      <div class="le-stats"><strong>Life area</strong>${pick('areaMonth', choices, month, 'Dashboard month', m => names[Number(m) - 1].slice(0, 3))}${yearSelect()}
+      <div class="le-stats"><strong>Life area</strong>
+        <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
+        <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
       ${areas.map((name,i) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
@@ -5309,6 +5311,20 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const end = x.raw.endDate
     return longdate(x.date) + (end !== x.date && Journal.validDate(end) ? ' – ' + longdate(end) : '')
   }
+  function locationDetail(raw) {
+    if (!Array.isArray(raw.appleJournalLocations)) return ''
+    const lines = [], seen = new Set()
+    for (const pin of raw.appleJournalLocations) {
+      const place = typeof pin?.placeName === 'string' ? pin.placeName.trim() : ''
+      if (!place || seen.has(place)) continue
+      seen.add(place)
+      const city = typeof pin.city === 'string' ? pin.city.trim() : ''
+      const label = pin.source === 'multiPinMap' ? 'Location' : 'Media location'
+      lines.push(label + ' · ' + place + (city && !place.includes(city) ? ', ' + city : ''))
+    }
+    return lines.join('\n')
+  }
+
   function story(raw) {
     const { id, date, area } = raw
     const topic = raw.sourceColumn || ''
@@ -5332,6 +5348,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
       (!generated && raw.title) || short + (line !== short ? '…' : '') || topic || area
     return {
       raw,
+      detail: locationDetail(raw),
       journal: raw.entryType === 'journal',
       id,
       date,
