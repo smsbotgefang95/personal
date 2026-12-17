@@ -747,8 +747,7 @@ class DayTest(unittest.TestCase):
         self.assertEqual(json.dumps(self.rows), rows)
 
     def test_browser_sync_review_mismatch_or_missing_day(self):
-        for water, stop in ((451, "14:05"), (449, "14:05"), (450, "14:04"), (450, "14:06"),
-                            (450, ""), ("0.45", "14:05"), ("", ""), (0, "")):
+        for water, stop in ((449, "14:05"), (450, "invalid"), ("0.45", "14:05"), ("", ""), (0, "")):
             with self.subTest(water=water, stop=stop):
                 self.row.update(water=water, stopWaterTime=stop)
                 self.assertEqual(self.browser_sync([BROWSER_DRINK])[DAY]["status"], "review")
@@ -759,6 +758,36 @@ class DayTest(unittest.TestCase):
         self.row = None
         self.assertEqual(self.browser_sync([BROWSER_DRINK])[DAY]["status"], "review")
         self.assertFalse(API.WATER_LOG_DATA_PATH.exists())
+
+    def test_browser_sync_keeps_untimed_water_after_moving_last_drink(self):
+        self.row.update(water=850, stopWaterTime="5:30 PM")
+        self.rows[NEXT_DAY] = None
+        items = [BROWSER_DRINK]
+        ready = self.browser_sync(items)[DAY]
+        self.assertEqual((ready["savedMl"], ready["itemizedMl"], ready["savedStop"], ready["lastDrink"]),
+                         (850, 450, "17:30", "14:05"))
+        token = {DAY: ready["token"]}
+        self.row["stopWaterTime"] = "5:35 PM"
+        self.assertEqual(self.browser_sync(items, token)[DAY]["status"], "review")
+        self.row["stopWaterTime"] = "5:30 PM"
+        self.assertEqual(self.browser_sync(items, token)[DAY]["status"], "imported")
+        self.assert_balance(DAY, "850", "17:30")
+        original, = self.request(path=WATER, key=PAIRED)["entries"]
+        self.move_drink(original, amountMl=450, time="14:05")
+        self.assert_balance(DAY, "400", "17:30")
+        self.assert_balance(NEXT_DAY, "450", "14:05")
+
+    def test_browser_sync_distinct_stop_and_ambiguous_duplicate(self):
+        items = [BROWSER_DRINK]
+        self.row.update(stopWaterTime="1:50 PM")
+        ready = self.browser_sync(items)[DAY]
+        self.assertEqual(self.browser_sync(items, {DAY: ready["token"]})[DAY]["status"], "imported")
+        self.assert_balance(DAY, "450", "13:50")
+        self.row["water"] = 900
+        duplicate = {**BROWSER_DRINK, "id": "water-1797465600000-123456789abcd"}
+        self.assertEqual(self.browser_sync([duplicate])[DAY]["reason"], "possible_duplicate")
+        self.assertEqual(self.writes, 0)
+        self.assertEqual(len(self.request(path=WATER, key=PAIRED)["entries"]), 1)
 
     def test_browser_sync_rechecks_worksheet_and_previewed_records(self):
         items = [BROWSER_DRINK]

@@ -2129,22 +2129,6 @@ def browser_water_rows(days):
     return result
 
 
-def check_browser_water_day(row, saved, candidates):
-    if not row:
-        return "missing_day"
-    try:
-        total = water_milliliters(str(row.get("water") or ""))
-        stop = kpi_clock(str(row.get("stopWaterTime") or ""))
-    except (ValueError, OverflowError):
-        return "invalid_balance"
-    drinks = saved + candidates
-    if total != sum(e["amountMl"] for e in drinks):
-        return "amount_mismatch"
-    if stop != max(e["time"] for e in drinks):
-        return "time_mismatch"
-    return ""
-
-
 def sync_browser_water(grouped, expected):
     # Unlike logging a new drink this operation never modifies a sheet row.
     # The saved calendar total must already include all candidate drinks.
@@ -2175,20 +2159,45 @@ def sync_browser_water(grouped, expected):
                 result["reason"] = "changed"
                 continue
             current = saved.get(day, [])
-            reason = check_browser_water_day(rows.get(day), current, entries)
-            if reason:
-                result["reason"] = reason
+            row = rows.get(day)
+            if not row:
+                result["reason"] = "missing_day"
                 continue
-            # The matching amount and stop are fixed by this exact event
-            # set. Recheck both and the set itself at commit time.
-            token = hydration_revision([current, sorted(entries, key=lambda e: e["id"])])
+            try:
+                total = water_milliliters(str(row.get("water") or ""))
+                stop = kpi_clock(str(row.get("stopWaterTime") or ""))
+            except (ValueError, OverflowError):
+                result["reason"] = "invalid_balance"
+                continue
+            # An older day may combine a manually entered balance with
+            # timestamped drinks. Only allocate existing, unitemized mL.
+            drinks = current + entries
+            itemized = sum(e["amountMl"] for e in drinks)
+            result.update(savedMl=total, itemizedMl=itemized, savedStop=stop,
+                          lastDrink=max(e["time"] for e in drinks))
+            shared = {(e["time"], e["amountMl"]) for e in current}
+            if any((e["time"], e["amountMl"]) in shared for e in entries):
+                result["reason"] = "possible_duplicate"
+                continue
+            if itemized > total:
+                result["reason"] = "amount_mismatch"
+                continue
+            # A manual stop can differ from the latest timed drink. Keep
+            # both as recorded, and invalidate previews when either changes.
+            token = hydration_revision([total, stop, current, sorted(entries, key=lambda e: e["id"])])
             if expected is None:
                 result.update(status="ready", token=token)
             elif expected[day] != token:
                 result["reason"] = "changed"
             else:
                 added.extend(entries)
-                payload.get("legacyStops", {}).pop(day, None)
+                stops = payload.setdefault("legacyStops", {})
+                if total == itemized or not stop:
+                    stops.pop(day, None)
+                elif all(e["time"] != stop for e in drinks):
+                    stops[day] = stop
+                elif any(e["time"] == stops.get(day) for e in entries):
+                    stops.pop(day, None)
                 result["status"] = "imported"
         if added:
             payload["entries"].extend(added)
