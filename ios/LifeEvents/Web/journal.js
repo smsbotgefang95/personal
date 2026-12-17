@@ -395,7 +395,70 @@
       ${related.map(y => compact(y)).join('')}
       <p class="le-mini">Use Edit to link a memory. To remove a link, edit the entry that added it.</p></section>`
   }
-  const centers = {lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  function ratings(x) {
+    const values = ['mood','energy'].filter(k=>x.raw[k]).map(k=>k+' · '+esc(x.raw[k]))
+    return values.length ? '<p class="le-mini">'+values.join('　')+'</p>' : ''
+  }
+  function insightsView() {
+    cover('Insights','Across all years')
+    const section=(title,body)=>`<section class="le-block"><h3>${title}</h3>${body || 'No matching entries yet.'}</section>`
+    const group=(list,keys)=>{
+      const groups=new Map()
+      for(const x of list) for(const k of new Set(keys(x).filter(Boolean))){
+        if(!groups.has(k)) groups.set(k,[])
+        groups.get(k).push(x)
+      }
+      return [...groups]
+    }
+    const detail=(name,list)=>`<details><summary>${name} · ${list.length}</summary>${list.map(x=>ratings(x)+compact(x)).join('')}</details>`
+    const rank=(list,keys,min=1)=>group(list,keys).filter(([,a])=>a.length>=min)
+      .sort((a,b)=>b[1].length-a[1].length).map(([k,a])=>detail(esc(k),a)).join('')
+    const trend=(key,scale)=>group(stories.filter(x=>scale.includes(x.raw[key])&&!meta.has(x.id)),x=>[x.period])
+      .map(([month,list])=>{
+        const avg=list.reduce((s,x)=>s+1+scale.indexOf(x.raw[key]),0)/list.length
+        return detail(`${month}<meter min="1" max="5" value="${avg}"></meter>${avg.toFixed(1)}/5`,list)
+      }).join('')
+    const positive=stories.filter(x=>['Great','Good'].includes(x.raw.mood))
+    const difficult=stories.filter(x=>['Low','Difficult'].includes(x.raw.mood))
+    const areaNames=x=>x.tags.map(i=>areas[i])
+    const normalize=s=>s.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!。]+$/,'')
+    const decisions=stories.filter(x=>x.raw.decision)
+    const answered=decisions.filter(x=>['Yes','With changes','No'].includes(x.raw.again))
+    const yes=answered.filter(x=>x.raw.again==='Yes')
+    const years=group(stories,x=>[x.period.slice(0,4)]).filter(([y])=>y!=='0000')
+    const year=state.heatYear || years.find(([y])=>y===state.year)?.[0] || years[0]?.[0]
+    const months=Array.from({length:12},(_,i)=>{
+      const m=year+'-'+String(i+1).padStart(2,'0')
+      return [m,stories.filter(x=>x.period===m)]
+    })
+    const heat=rows=>{
+      const peak=Math.max(1,...rows.map(([,a])=>a.length))
+      return '<div class="le-heat">'+rows.map(([k,a])=>{
+        const label=k.length===4?k:monthLabel(k).split(' ')[0].slice(0,3)
+        return a.length?btn('heat',label+'<br>'+a.length,'',k,`style="--density:${.12+.57*a.length/peak}"`):`<span>${label}<br>0</span>`
+      }).join('')+'</div>'
+    }
+    const selected=[...years,...months].find(([k])=>k===state.heat)
+    return `<div class="le-length le-dashboard">
+      <p>Calculated on this device from visible memories. Expand any result to read its entries.</p>
+      ${section('Activity',years.length?heat(years)+'<h4>'+year+' · By month</h4>'+heat(months)+
+        '<p>Tap a year or month. Darker cells have more entries within each grid. Year-only memories count only toward years.</p>'+
+        (selected?detail(selected[0],selected[1]).replace("<details>","<details open>"):''):'')}
+      <p>Monthly averages use recorded ratings only. Counts follow each score. Missing months are skipped.</p>
+      ${section('Mood · Difficult (1) to Great (5)',trend('mood',['Difficult','Low','Neutral','Good','Great']))}
+      ${section('Energy · Very low (1) to Very high (5)',trend('energy',['Very low','Low','Normal','High','Very high']))}
+      <p>Positive means Great or Good. Difficult includes Low. Areas and people are tags on those entries, without inferring causes.</p>
+      ${section('Life areas · Positive',rank(positive,areaNames))}
+      ${section('Life areas · Difficult',rank(difficult,areaNames))}
+      ${section('People in positive memories',rank(positive,x=>x.people))}
+      ${section('Most frequent lessons',rank(stories,x=>[normalize(x.lesson)]))}
+      ${section('Recurring challenges · Topics on at least two Low or Difficult entries',rank(difficult,x=>[normalize(x.topic)],2))}
+      ${section('Decision outcomes',rank(decisions,x=>[x.raw.actual?.trim() || 'No recorded outcome']))}
+      ${section('Would I do it again?',(answered.length?detail('Satisfaction · '+Math.round(100*yes.length/answered.length)+'% Yes ('+yes.length+'/'+answered.length+' answered)',answered):'')+
+        rank(decisions,x=>[x.raw.again || 'Unanswered']))}
+    </div>`
+  }
+  const centers = {insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -528,7 +591,7 @@
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}${decisionInfo(x)}
+    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}${decisionInfo(x)}
  <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
  ${
    x.topic && more.length
@@ -598,7 +661,7 @@
     areas: areaView,
     people: directory,
     merge: mergePeople,
-    lessons:center, decisions:center, follow:center,
+    insights:insightsView, lessons:center, decisions:center, follow:center,
     year: review,
     guide,
     compare,
@@ -1335,6 +1398,11 @@
           change('new')
           state.seed={decision:true}
           break
+        case "heat":
+          state.heat=value
+          state.heatYear=value.slice(0,4)
+          break
+        case "insights":
         case 'lessons':
         case 'decisions':
         case 'follow':

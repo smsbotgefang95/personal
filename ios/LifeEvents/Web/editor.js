@@ -49,6 +49,15 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   const initialAreas = draft ? draft.originalAreas.map((name) => areas.indexOf(name)) : [...(selected || [])]
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
   const initial = {}
+  function rating(key, label, options) {
+    initial[key] = raw?.[key] || ''
+    return `<div class="le-rating" role="group" aria-label="${label}">
+      <strong>${label}</strong> · Optional
+      <div>${[...options, ''].map((value,i)=>`<label>
+        <input type="radio" name="${key}" value="${value}" ${initial[key]===value?'checked':''}>
+        <span>${key==='mood' && value ? ['😄','🙂','😐','😔','😣'][i]+' ' : ''}${value || 'Clear'}</span>
+      </label>`).join('')}</div></div>`
+  }
   // A retry after an interrupted acknowledgement must refer to the same memory.
   const createdAt = draft?.createdAt ?? new Date().toISOString()
   let draftId = draft?.id
@@ -97,6 +106,8 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       cover(raw ? 'Edit journal entry' : 'Write in Journal')
       return `<div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>
         ${field('title', 'Title (required)')}
+        ${rating("mood","Mood",["Great","Good","Neutral","Low","Difficult"])}
+        ${rating("energy","Energy",["Very high","High","Normal","Low","Very low"])}
         ${guidance()}
         ${field('notes', 'Journal', 'What’s on your mind?', 10)}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
@@ -264,7 +275,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const notes = document.querySelector('#le-editor textarea[name="notes"]')
     if (draft) {
       for (const name of Object.keys(initial))
-        notes.form.elements.namedItem(name).value = draft.fields[name]
+        notes.form.elements.namedItem(name).value = draft.fields[name] ?? initial[name]
     }
     // Use the native input event so Return also works on the iPhone keyboard.
     if (!journal && !mountNoteLines(notes)) {
@@ -323,7 +334,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const fields = {}
     for (const [key, original] of Object.entries(initial)) {
       const value = controls.namedItem(key).value
-      if (value !== original || mode === 'new') fields[key] = value
+      if (value !== original || (mode === "new" && !["mood","energy"].includes(key))) fields[key] = value
     }
     if (mode === 'reflect') {
       if (!('reflection' in fields)) return null

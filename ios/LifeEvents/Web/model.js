@@ -71,7 +71,7 @@ const Journal = (() => {
     'lesson',
     'action',
     'bookmarked',
-    'decision', 'reason', 'expected', 'reviewDate', 'actual', 'again', 'actionStatus', 'reviewStatus',
+    'mood', 'energy', 'decision', 'reason', 'expected', 'reviewDate', 'actual', 'again', 'actionStatus', 'reviewStatus',
     'archived',
     'deletedAt',
     'exactDate',

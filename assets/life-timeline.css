@@ -1959,6 +1959,80 @@ body {
 #le-journal .le-recent { display: grid; gap: 10px; margin: 12px 0; }
 #le-journal .le-recent > div { min-width: 0; }
 
+#le-journal .le-look {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--dusk);
+  border-inline-start: 3px solid var(--gold);
+}
+#le-journal .le-look > * + * { margin-top: 10px }
+#le-journal .le-look .le-row { flex-wrap: wrap; gap: 8px }
+#le-journal .le-anniversary strong { color: var(--gold); font-size: 13px }
+#le-journal .le-stats {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(104px,24%) minmax(78px,20%);
+  align-items: center;
+  gap: 0 4px;
+}
+#le-journal .le-stats select { width: 100%; margin: 6px 0 }
+#le-journal .le-stats button {
+  min-height: 46px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pine);
+  border-top: 1px solid var(--edge);
+  align-self: stretch;
+  font-weight: 600;
+}
+#le-journal .le-stats .le-area-name {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
+  color: var(--ink);
+}
+#le-journal .le-stats .le-bubble { width: 26px; height: 26px; flex: none }
+@container (max-width: 365px) {
+  #le-journal .le-stats .le-bubble { display: none }
+}
+#le-journal .le-stats button:hover { background: var(--shade) }
+#le-journal .le-sources { max-height: 32vh; overflow-y: auto }
+#le-journal .le-sources summary { padding: 10px 0; font-weight: 500 }
+#le-journal .le-links button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  width: 100%;
+  min-height: 44px;
+  border-bottom: 1px solid var(--edge);
+  text-align: left;
+}
+#le-journal .le-links strong { color: var(--pine); flex: none }
+#le-journal .le-links .le-field { margin: 12px 0 }
+
+#le-journal .le-center select { min-width: 0; max-width: 100%; }
+#le-journal .le-center article { overflow-wrap: anywhere; margin-bottom: 1rem; }
+#le-journal .le-center article h3 { white-space: pre-wrap; }
+#le-journal :is(.le-centers, .le-center .le-row) { flex-wrap: wrap; gap: 8px; }
+#le-journal .le-centers { margin-bottom: 16px; }
+
+.le-rating {font-size:14px}
+.le-rating div {display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.le-rating label {position:relative;cursor:pointer}
+.le-rating input[type=radio] {position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.le-rating span {display:block;padding:10px 8px;border-radius:12px;background:#94857019}
+.le-rating input:checked:not([value=""]) + span {color:white;background:#945022}
+.le-rating input:focus-visible + span {outline:2px solid currentColor}
+#le-journal .le-dashboard details {padding:9px 0;border-bottom:1px solid #8883;overflow-wrap:anywhere}
+#le-journal .le-dashboard summary {cursor:pointer}
+#le-journal .le-heat {display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:5px}
+#le-journal .le-heat button,#le-journal .le-heat span {text-align:center;padding:9px 0;border-radius:9px;background:#8881;font-size:14px}
+#le-journal .le-heat button {background:rgb(211 125 44 / var(--density));color:inherit}
+#le-journal .le-dashboard meter {width:28%;margin:0 8px}
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;

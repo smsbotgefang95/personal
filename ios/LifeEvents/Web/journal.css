@@ -2017,3 +2017,17 @@ body {
 #le-journal .le-center article h3 { white-space: pre-wrap; }
 #le-journal :is(.le-centers, .le-center .le-row) { flex-wrap: wrap; gap: 8px; }
 #le-journal .le-centers { margin-bottom: 16px; }
+
+.le-rating {font-size:14px}
+.le-rating div {display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.le-rating label {position:relative;cursor:pointer}
+.le-rating input[type=radio] {position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.le-rating span {display:block;padding:10px 8px;border-radius:12px;background:#94857019}
+.le-rating input:checked:not([value=""]) + span {color:white;background:#945022}
+.le-rating input:focus-visible + span {outline:2px solid currentColor}
+#le-journal .le-dashboard details {padding:9px 0;border-bottom:1px solid #8883;overflow-wrap:anywhere}
+#le-journal .le-dashboard summary {cursor:pointer}
+#le-journal .le-heat {display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:5px}
+#le-journal .le-heat button,#le-journal .le-heat span {text-align:center;padding:9px 0;border-radius:9px;background:#8881;font-size:14px}
+#le-journal .le-heat button {background:rgb(211 125 44 / var(--density));color:inherit}
+#le-journal .le-dashboard meter {width:28%;margin:0 8px}

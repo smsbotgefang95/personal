@@ -4,7 +4,7 @@
 window.JournalRecovery = function ({ app, replica, native, browser, esc, notify, render }) {
   const fields = {
     date: 'Date', entryTime: 'Time', endDate: 'End date', exactDate: 'Exact date',
-    title: 'Title', notes: 'Notes', area: 'Primary area', areas: 'Life areas',
+    mood: 'Mood', energy: 'Energy', title: 'Title', notes: 'Notes', area: 'Primary area', areas: 'Life areas',
     people: 'People', sourceColumn: 'Topic', lesson: 'Lesson', action: 'Next step',
   }
   const show = (value) => esc(Array.isArray(value) ? value.join(', ') : value === false ? 'No' : value || '—')
