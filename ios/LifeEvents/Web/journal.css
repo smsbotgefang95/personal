@@ -2447,3 +2447,52 @@ body {
   #le-journal .pg .le-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
   #le-journal .pg input[type=date] { padding-inline:5px; width:100%; font-size:16px }
 }
+
+#le-journal .fw-banner {
+  background:var(--sky); border:1px solid var(--dusk); border-radius:16px;
+  padding:13px 18px 16px; margin-bottom:14px; overflow-wrap:anywhere
+}
+#le-journal .fw-heading {
+  --accent:var(--gold); display:grid; grid-template-columns:auto 1fr auto; gap:10px;
+  align-items:center; color:var(--ink); width:100%; min-height:44px; text-align:left;
+  font:600 23px/1.2 var(--book)
+}
+#le-journal .fw-banner .le-row { margin-top:10px }
+#le-journal .fw-banner .le-mini { margin-block:4px; line-height:1.4 }
+#le-journal .fw-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:10px }
+#le-journal .fw-line { display:flex; gap:10px; justify-content:space-between; padding-block:7px }
+#le-journal .fw-line small { color:var(--pine); font-weight:600 }
+#le-journal .fw-line + .fw-line { border-top:1px solid var(--edge) }
+#le-journal .fw-menu .lc-tile:last-child { grid-column:1/-1 }
+#le-journal .fw-page .le-period-nav { grid-template-columns:auto minmax(0,1fr) auto auto; max-width:440px; width:100% }
+#le-journal .fw-page .le-period-nav button { padding-inline:13px }
+#le-journal .fw-page .le-field[hidden] { display:none }
+#le-journal .fw-slot { background:var(--soft); border-radius:16px; padding:16px; display:grid; gap:12px }
+#le-journal .fw-page .fw-slot summary { font-size:15px; line-height:1.4; color:var(--pine); padding-block:8px }
+#le-journal .fw-page .fw-slot .pg-fold { padding-bottom:0 }
+#le-journal .fw-page .fw-slot, #le-journal .fw-page .pg-fold { min-width:0 }
+#le-journal .fw-page .pg-fold .le-field { margin-block:10px }
+#le-journal .fw-page .le-field { gap:8px; line-height:1.4 }
+#le-journal .fw-page select {
+  appearance:none; width:100%; background:var(--paper); border:1px solid var(--edge);
+  padding:10px 28px 10px 12px; min-height:44px; color:var(--ink); border-radius:12px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--pine) 50%),linear-gradient(135deg,var(--pine) 50%,transparent 50%);
+  background-position:calc(100% - 16px) center,calc(100% - 11px) center; background-size:5px 5px; background-repeat:no-repeat
+}
+#le-journal .fw-choice { display:flex; align-items:center; gap:12px; padding:8px 0 }
+#le-journal .fw-choice input { width:20px; height:20px; flex:none; accent-color:var(--pine) }
+#le-journal .fw-review summary { cursor:pointer; padding:11px 0; border-top:1px solid var(--edge); font-weight:600 }
+#le-journal .fw-review .le-link { width:100%; text-align:left; display:flex; justify-content:space-between }
+#le-journal .fw-review h3:not(:first-child) { margin-top:16px }
+@media(max-width:759px) {
+  #le-journal .fw-banner { padding:8px 12px 12px; margin-bottom:4px }
+  #le-journal .fw-heading { font-size:20px }
+  #le-journal .fw-columns { grid-template-columns:minmax(0,1fr) }
+  #le-journal .fw-banner .le-row { gap:6px }
+  #le-journal .fw-banner .le-row button { font-size:13px; padding-inline:10px; min-height:39px }
+  #le-journal .fw-page .le-period-nav { gap:5px }
+  #le-journal .fw-page .le-period-nav button { padding-inline:9px }
+  #le-journal[data-view^=fw] #le-cover { min-height:90px; padding-block:12px }
+  #le-journal .fw-slot { padding:12px; gap:8px }
+  #le-journal .fw-page .le-field select { padding-left:8px; font-size:16px }
+}

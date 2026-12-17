@@ -31,7 +31,7 @@ emit('assets/life-timeline.css', header + shared('journal.css') + '\n' + shared(
 emit(
   'assets/life-timeline.js',
   header +
-    ['model.js', 'landscape.js', 'editor.js', 'suggestions.js', 'merge-view.js', 'recovery.js', 'dashboard.js', 'growth.js', 'journal.js']
+    ['model.js', 'landscape.js', 'editor.js', 'suggestions.js', 'merge-view.js', 'recovery.js', 'dashboard.js', 'growth.js', 'focus.js', 'journal.js']
       .map(shared)
       .join('\n;\n'),
 )

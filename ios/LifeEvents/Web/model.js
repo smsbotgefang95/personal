@@ -145,6 +145,22 @@ const Journal = (() => {
     for (const [index, p] of cache.pending.entries()) {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
+      // Move both dates in one operation, including retries and conflicts.
+      if (p.type === 'focus') {
+        const keys=Object.keys(p.value)
+        check(keys.length>=1 && keys.length<=2 && keys.includes(p.id))
+        for(const k of keys) {
+          const v=p.value[k]
+          check(/^(day|week):/.test(k) && validDate(k.split(':')[1]) && validDate(v.updated) &&
+            Array.isArray(v.history) && Array.isArray(v.answers) && v.answers.every(a=>typeof a==='string') &&
+            Array.isArray(v.items) && v.items.length<=3 && v.items.every(x=>typeof x.id==='string' &&
+              typeof x.title==='string' && x.title.trim() && ['Unfinished','Partially completed','Completed','Released','Rescheduled'].includes(x.status)))
+        }
+        const other=Object.fromEntries(keys.map(k=>[k,data.focus?.[k]||null]))
+        if(!equal(other,p.before)&&!equal(other,p.value)) clash(index,p,null,other,p.value)
+        data.focus={...data.focus,...p.value}
+        continue
+      }
       if (p.type === 'dashboardSetting') {
         const v = p.value
         if (p.id.startsWith('focus:')) {
