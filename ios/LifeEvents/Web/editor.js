@@ -177,25 +177,29 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     cover(decision ? 'Decision Journal' : raw ? 'Edit event' : 'New event')
     if (decision) initial.outcomeMatch = raw?.outcomeMatch || ''
     if (decision) initial.again = raw?.again || ''
+    const dates = `<div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
+   ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}`
+    const notes = field('notes', 'Notes', 'What stood out?', 5)
+    const people = '<div id="le-people"></div>'
     return `${field('title', decision ? 'Decision' : 'What happened?', decision ? 'What did you decide?' : 'A moment worth remembering…')}
-   <div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
-   ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}
-   <div id="le-people"></div>
+   ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+   ${decision ? '' : people}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
    <label class="le-field">Did the outcome meet expectations?<select name="outcomeMatch">${['','Met','Partly met','Not met'].map(v => `<option value="${v}" ${initial.outcomeMatch===v?'selected':''}>${v || 'Unanswered'}</option>`).join('')}</select></label>
    <label class="le-field">Would I do it again?<select name="again">${['','Yes','With changes','No'].map(v => `<option value="${v}" ${initial.again===v?'selected':''}>${v || 'Undecided'}</option>`).join('')}</select></label>
    ${lessonFields()}` : ''}
-   ${field('notes', 'Notes', 'What stood out?', 5)}
+   ${decision ? notes : ''}
    <details ${seed?.action ? "open" : ""}><summary>Topic and reflection</summary><div class="le-form le-cue">
     ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${decision ? '' : lessonFields()}
-   </div></details>`
+   </div></details>
+   ${linkPicker()}${decision ? '' : dates}`
   }
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
-  <p class="le-error" role="alert"></p>${content()}${linkPicker()}</form></div>`
+  <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}</form></div>`
   let picker
   const personWarning = 'Choose a person, add the name, or clear the search.'
   function needsFirstBullet(text) {

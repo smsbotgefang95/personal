@@ -2342,3 +2342,13 @@ for(const phone of [true,false]) test('Bookshelf private preview, drafts, captio
   assert.equal(action('bkGo','entry:first'),null)
   assert.doesNotMatch(select('.bk-page').textContent,/Testing/)
 })
+
+for (const phone of [true, false]) test('life event writing fields first and dates last, phone=' + phone, async t => {
+  const { click, select } = await screen(t, phone)
+  await click('read', 'first')
+  await click('edit')
+  const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-choices', '#le-people', '.le-links', '[name=date]', '[name=endDate]']
+  for (let i = 1; i < fields.length; i++) {
+    assert.ok(select(fields[i-1]).compareDocumentPosition(select(fields[i])) & 4, fields[i])
+  }
+})
