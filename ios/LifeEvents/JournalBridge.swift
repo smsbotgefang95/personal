@@ -253,8 +253,6 @@ actor JournalBridge {
     }
 
     private var refreshing = false
-    private var unlockCount = 0
-    func journalOpened() { unlockCount += 1 }
     private var generation = 0
     private var nativeRevision = 0
     private var receiptURL: URL { directory.appending(path: "BackgroundSync.json") }
@@ -278,13 +276,12 @@ actor JournalBridge {
         return (response["value"] as? [String:Any])?["registered"] as? Bool == true
     }
 
-    func refresh(locked: Bool, trigger: String) async throws -> Bool {
+    func refresh(trigger: String) async throws -> Bool {
         guard !refreshing, let web = Bundle.main.url(forResource: "model", withExtension: "js", subdirectory: "Web")?.deletingLastPathComponent(),
               let key = try keychain.read(silent: true) else { return false }
         refreshing = true
         defer { refreshing = false }
         let start = generation
-        let lockToken = unlockCount
         let original = try read(includeDrafts: false)
         guard let local = original["cache"] as? [String: Any],
               let prior = JournalTransport.revision(local["revision"]), prior > 0 else { return false }
@@ -310,23 +307,17 @@ actor JournalBridge {
             try write(["cache":next])
             nativeRevision = revision
         }
-        var receipt: [String: Any] = ["revision":revision,"from":prior,"locked":locked && lockToken == unlockCount,
+        var receipt: [String: Any] = ["revision":revision,"from":prior,
             "trigger":trigger,"uploaded":uploaded,"clean":plan["clean"] as? Bool == true,
             "time":Int(Date().timeIntervalSince1970 * 1000)]
-        // Retain the latest locked transfer in each direction across idle polls.
+        // Keep the last push receipt across later periodic checks.
         let previous = (try? Data(contentsOf: receiptURL)).flatMap {
             try? JSONSerialization.jsonObject(with: $0) as? [String:Any]
         }
-        for field in ["lockedUpload", "lockedDownload", "lastPush"] {
-            if let last = previous?[field] as? [String:Any] { receipt[field] = last }
-        }
-        if locked && lockToken == unlockCount, let pulled = JournalTransport.revision(remote["revision"]) {
-            if pulled > prior { receipt["lockedDownload"] = ["from":prior,"revision":pulled,"trigger":trigger,"time":receipt["time"]!] }
-            if uploaded { receipt["lockedUpload"] = ["from":pulled,"revision":revision,"trigger":trigger,"time":receipt["time"]!] }
-        }
+        if let last = previous?["lastPush"] { receipt["lastPush"] = last }
         if trigger.hasPrefix("silentPush") {
             receipt["lastPush"] = ["from":prior,"revision":revision,"trigger":trigger,
-                                   "time":receipt["time"]!, "locked":locked && lockToken == unlockCount]
+                                   "time":receipt["time"]!]
         }
         try store(JSONSerialization.data(withJSONObject: receipt), to: receiptURL)
         _ = try? await report(confirmed, key: key)

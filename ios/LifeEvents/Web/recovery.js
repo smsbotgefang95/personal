@@ -9,18 +9,6 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
   }
   const show = (value) => esc(Array.isArray(value) ? value.join(', ') : value === false ? 'No' : value || '—')
   const format = (date) => new Date(date).toLocaleString()
-  const privacy = (action, minutes) =>
-    native({ op: 'privacy', action, ...(minutes ? { minutes } : {}) })
-  if (!browser) {
-    let sent = 0
-    function activity(event) {
-      if (!event.isTrusted || (event.type === 'input' && !(event instanceof InputEvent)) || Date.now() - sent < 1500) return
-      sent = Date.now()
-      privacy('activity').catch(() => {})
-    }
-    for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove', 'input'])
-      document.addEventListener(type, activity, { capture: true, passive: true })
-  }
   async function service(kind, fields = {}) {
     if (browser) return window.LifePrivacy.action(kind, fields)
     const reply = await native({ op: 'service', kind, ...fields })
@@ -30,22 +18,17 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
   let activeCode, expiry
   const controls = () => `<section class="le-block le-safety">
     <h2>Privacy and recovery</h2>
-    <div class="le-split"><label for="le-delay">Lock after inactivity</label>
+    ${browser ? `<div class="le-split"><label for="le-delay">Lock after inactivity</label>
     <select id="le-delay" class="le-select" disabled>${[1, 5, 15, 30].map(n =>
       `<option value="${n}">${n} minute${n === 1 ? '' : 's'}</option>`).join('')}</select></div>
     <div class="le-row"><button type="button" id="le-lock" class="le-ghost">Lock now</button>
-    ${browser ? '' : '<button type="button" id="le-code" class="le-ghost">Get browser code</button>'}</div>
+    </div>` : '<div class="le-row"><button type="button" id="le-code" class="le-ghost">Get browser code</button></div>'}
     <output id="le-code-result"></output>
     <details id="le-backups"><summary>Encrypted backups</summary>
     <p class="le-mini" role="status"></p></details></section>`
-  function setup() {
+  function setupBrowserLock() {
     const delay = app.querySelector('#le-delay')
-    if (!delay) {
-      activeCode = null
-      clearTimeout(expiry)
-      return
-    }
-    const minutes = () => browser ? Promise.resolve({ minutes: window.LifePrivacy.minutes }) : privacy('get')
+    const minutes = () => Promise.resolve({ minutes: window.LifePrivacy.minutes })
     minutes().then(result => {
       delay.value = String(result.minutes || 5)
       delay.disabled = false
@@ -54,7 +37,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       const value = Number(delay.value)
       delay.disabled = true
       try {
-        const result = browser ? await window.LifePrivacy.action('delay', { minutes: value }) : await privacy('delay', value)
+        const result = await window.LifePrivacy.action('delay', { minutes: value })
         delay.value = String(result.minutes)
         notify('Lock time saved')
       } catch {
@@ -62,7 +45,15 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         notify('Couldn’t change the lock time.')
       } finally { delay.disabled = false }
     }
-    app.querySelector('#le-lock').onclick = () => browser ? window.LifePrivacy.lock() : privacy('lock')
+    app.querySelector('#le-lock').onclick = () => window.LifePrivacy.lock()
+  }
+  function setup() {
+    if (!app.querySelector('#le-backups')) {
+      activeCode = null
+      clearTimeout(expiry)
+      return
+    }
+    if (browser) setupBrowserLock()
     const code = app.querySelector('#le-code')
     const output = app.querySelector('#le-code-result')
     if (activeCode) output.textContent = activeCode

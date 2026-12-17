@@ -1061,9 +1061,6 @@
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
  <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
- ${browser ? '' : `<details class="le-cue"><summary>Verify locked sync</summary>
- <p>This locks the journal and queues one labeled test entry for background sync. It goes directly to Recently deleted and stays recoverable in the archive.</p>
- ${btn('verifyLock','Lock and send test','le-ghost')}</details>`}
  ${review}${recovery.controls()}${trash}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
  ${browser ? '<button type="button" class="le-ghost" id="web-signout">Disconnect browser</button>' : ''}</div>`
   }
@@ -1230,19 +1227,6 @@
     if (action === 'retry') {
       notify('Checking for changes…')
       await replica.sync()
-      return
-    }
-    if (action === 'verifyLock' && !browser && state.view === 'sync') {
-      if (!replica.paired || !replica.cache.revision || replica.cache.pending.length || replica.busy)
-        return notify('Finish syncing before testing.')
-      saving = true
-      try {
-        const id = 'life-' + crypto.randomUUID()
-        const fields = {id, date:today(), area:'Intellectual', title:'Locked sync test · ' + id.slice(5,13),
-          archived:true, deletedAt:new Date().toISOString()}
-        await replica.enqueue(Journal.patch(null,fields))
-        await native({op:'privacy',action:'lock'})
-      } finally { saving = false }
       return
     }
     if (action === 'pair') {

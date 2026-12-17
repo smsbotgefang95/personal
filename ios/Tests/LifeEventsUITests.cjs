@@ -48,11 +48,6 @@ async function screen(t, phone, drafts) {
         async postMessage(input) {
           const msg = copy(input)
           if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
-          if (msg.op === 'privacy') {
-            if (msg.action === 'delay') bridge.minutes = msg.minutes
-            if (msg.action === 'lock') bridge.locked = true
-            return { minutes: bridge.minutes ?? 5 }
-          }
           if (msg.op === 'service' && msg.kind === 'code') {
             return { status: 200, value: { code: '01234567', seconds: 120 } }
           }
@@ -731,20 +726,15 @@ test('native draft stays local through restart and saves offline as a single cla
 })
 
 
-test('native privacy controls use the host and never sync a code or timeout as an entry', async t => {
-  const { click, select, bridge, cache } = await screen(t, true)
+for (const phone of [true,false]) test('native recovery works without journal lock controls phone='+phone, async t => {
+  const { click, select, bridge, cache } = await screen(t, phone)
   await click('sync')
-  const delay = select('#le-delay')
-  assert.equal(delay.value, '5')
-  delay.value = '1'
-  await delay.onchange()
-  assert.equal(bridge.minutes, 1)
+  assert.equal(select('#le-delay, #le-lock, [data-do="verifyLock"]'), null)
+  assert.ok(select('#le-backups'))
   await select('#le-code').onclick()
   assert.match(select('#le-code-result').textContent, /01234567/)
   await bridge.resume()
   assert.match(select('#le-code-result').textContent, /01234567/)
-  await select('#le-lock').onclick()
-  assert.equal(bridge.locked, true)
   assert.doesNotMatch(JSON.stringify(cache()), /01234567/)
   assert.equal(bridge.pushes.length, 0)
 })
@@ -895,19 +885,6 @@ for (const phone of [true,false]) test('Phase 3A review workflow phone='+phone, 
   await click('save')
   assert.equal(decision().reviewStatus,'Completed')
   assert.equal(decision().again,'With changes')
-})
-
-test('locked sync check leaves one recoverable probe for the native worker', async t => {
-  const {click,bridge,cache,select}=await screen(t,true)
-  await click('sync')
-  assert.match(select('.le-sync').textContent,/Last server revision 1/)
-  await click('verifyLock')
-  assert.equal(bridge.locked,true)
-  assert.equal(bridge.pushes.length,0)
-  assert.equal(cache().pending.length,1)
-  const probe=cache().pending[0].fields
-  assert.ok(probe.archived && probe.deletedAt && probe.area)
-  assert.match(probe.title,/^Locked sync test/)
 })
 
 for (const phone of [true, false]) test('dashboard requires two fresh confirmations phone='+phone, async t => {

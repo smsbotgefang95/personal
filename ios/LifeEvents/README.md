@@ -69,17 +69,16 @@ xcrun swiftc -module-cache-path "$work/Modules" ios/LifeEvents/JournalBridge.swi
 
 ## Privacy and recovery
 
-Open **Journal sync → Privacy and recovery** on each device. Choose 1, 5, 15 or 30 minutes of inactivity. The default is five minutes. **Lock now** covers the current journal immediately.
+On Mac and iPhone, Life Events opens directly on an unlocked device. Anyone using that device session can access the journal and generate a browser code. The app covers journal content when inactive and resumes without a prompt. Use the operating system screen lock to protect access.
 
-- iPhone and Mac start locked. Unlock uses Apple device-owner authentication, including Face ID or Touch ID when available and system passcode or login password fallback. The app covers the journal while inactive. Returning before the deadline resumes the current editor. After the deadline, unlock again. The lock does not discard drafts.
-- The website keeps browser pairing and idle access separate. A paired browser needs a fresh code after inactivity or upgrade. In an unlocked native app choose **Journal sync → Get browser code**. Enter the eight digits on the locked website within two minutes. Generating a new code replaces the previous one. Codes are single use with a maximum of five attempts. If both apps are unavailable, the service owner can run `python3 server/life_journal.py unlock-code` in a private SSH terminal. Keep the result out of logs and chats.
+- The website keeps browser pairing and idle access separate. A paired browser needs a fresh code after inactivity or upgrade. In the native app choose **Journal sync → Get browser code**. Enter the eight digits on the locked website within two minutes. Generating a new code replaces the previous one. Codes are single use with a maximum of five attempts. If both apps are unavailable, the service owner can run `python3 server/life_journal.py unlock-code` in a private SSH terminal. Keep the result out of logs and chats.
 - The server checks the timeout on reads, writes, history and the legacy transfer endpoint. Sync polling does not extend access. Locking broadcasts to other journal tabs on this origin. Disconnect the browser when finished on a shared computer. A connection is required for server lock and unlock. After deploying, reload any open timeline or table tabs to load the idle controls.
 - Open an entry and expand **Entry history**. The list compares editable fields against the original and the last 24 retained journal revisions. This is a journal-wide limit. Review the differences and confirm the restore. It creates a new revision and leaves the ID, import metadata, bookmarks and unrelated entries intact. Sync pending edits before restoring. If the journal changes, review the latest version again.
 - **Delete this entry** moves it to **Journal sync → Recently deleted**. After 30 days it appears under **Archived memories** and remains recoverable. No automatic permanent erasure occurs. Offline drafts are separate from synced entries.
 
 ### Storage review
 
-The native device key stays in Keychain. The Apple unlock check gates access to the interface and the bridge. Native cache and draft files retain the existing private file permissions and iOS data protection. The Mac login account can still read its local files. Browser drafts use tab session storage and an open page retains its working copy in memory while covered. The website shares an origin with the rest of Personal. Treat that origin, browser profile and device login as trusted. Use an encrypted Mac disk and protect the login account.
+The native device key stays in Keychain. Native cache and draft files retain the existing private file permissions and iOS data protection. The Mac login account can still read its local files. Browser drafts use tab session storage and an open page retains its working copy in memory while covered. The website shares an origin with the rest of Personal. Treat that origin, browser profile and device login as trusted. Use an encrypted Mac disk and protect the login account.
 
 Sync uses HTTPS. The server account can read the live journal and the retained revisions. The encrypted backup protects a separate copy. There is no end-to-end encryption of live entries. End-to-end encryption would require changes to all clients, key recovery and rotation, conflict handling, and server checks for missing records and metadata. Keep the current file format until a separate migration and recovery rehearsal can protect existing offline edits.
 
@@ -120,13 +119,9 @@ All three views use visible, unarchived memories across all years. No import or 
 - Decision Journal stores a decision as an event with a required life area and review date. Its title is the decision. Entering an actual outcome and a repeat choice completes the review. Change the status to reopen it.
 - Follow-up Center starts with open items. Use All statuses to see deferred, completed and abandoned items. Reviews are ordered by review date. Each next step has its own status, which resets when its text changes.
 
-## 1.7.1 · Locked journal sync
+## Background sync
 
-An already paired native app can synchronize a readable cache with the journal locked. The worker uses the bundled model and merge code in JavaScriptCore with no web view, UI bridge or draft access. It checks the remote revision, preserves the durable queue on failed uploads, and leaves overlapping edits for authenticated review. Unlocking adopts the newer cache without replacing the open editor. A successful foreground check reports the server revision at that time. Zero pending uploads alone says nothing about unseen remote changes.
-
-- Mac checks every five minutes while running and locked or inactive. Sleep and quitting suspend checks.
-- iPhone checks on lock, activation, background transition and network recovery when available. While suspended, iOS controls app refresh. A locked phone cannot use the device-only credential. The journal can remain locked when the phone is unlocked.
-- Journal sync → Verify locked sync → Lock and send test queues one synthetic, already deleted entry and locks the journal. The native worker sends it. It remains recoverable. BackgroundSync.json keeps revision numbers, times, triggers and status flags for the last check and latest locked transfers. No entry content, credentials or IDs are in this receipt.
+Paired native apps can synchronize a readable cache while inactive. The worker uses the bundled model and merge code in JavaScriptCore without reading drafts. Returning to the app adopts newer data while preserving the current editor. Mac checks every five minutes while inactive. On iPhone, iOS schedules background work and the credential requires an unlocked device.
 
 ## 1.7.2 · Silent refresh
 
