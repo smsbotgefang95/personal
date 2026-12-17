@@ -348,6 +348,8 @@ for (const phone of [false, true]) {
     assert.equal(select('#le-period').value, '2024-04')
     assert.equal(cache().stats.visible, 3)
     assert.equal(select('.le-story b'), null)
+    assert.equal(select('.le-story .le-note').textContent, '• 中文\n• Testing')
+    assert.equal(data().events[0].notes, '中文\nTesting')
     assert.equal(select('nav').parentElement.matches('.le-top'), !phone)
     await click('bookmark', 'first')
     assert.equal(data().events[0].bookmarked, true)
