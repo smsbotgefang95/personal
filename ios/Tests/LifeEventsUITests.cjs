@@ -774,6 +774,17 @@ test('On this day uses local dates and links a new reflection in both directions
   assert.equal(action('read',reflection.id),null)
 })
 
+test('Life areas keeps Character links after moving the row and hiding Apple Journal', async t => {
+  const {remote, select, click, action} = await screen(t, false)
+  await remote(d => { d.events[0].areas = ['Health', 'Apple Journal', 'Character'] })
+  await click('areas')
+  const labels = Array.from(select('.le-stats').querySelectorAll('.le-area-name'), el => el.textContent.trim())
+  assert.deepEqual(labels.slice(0, 3), ['Health', 'Character', 'Intellectual'])
+  assert.ok(!labels.includes('Apple Journal'))
+  await select('[aria-label="Character, 1 in 2024"]').click()
+  assert.ok(action('read','first'))
+})
+
 test('dashboard counts secondary tags and drills into the selected month', async t => {
   const {remote, select, click, action} = await screen(t, false)
   await remote(d => {

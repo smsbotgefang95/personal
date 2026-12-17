@@ -301,6 +301,10 @@
     )
   }
   function areaView() {
+    // Keep original indices for the counts, icons and drill-down links.
+    const rows = Array.from(areas.entries()).filter(([, name]) => name !== 'Apple Journal')
+    const character = rows.findIndex(([, name]) => name === 'Character')
+    if (character > 1) rows.splice(1, 0, rows.splice(character, 1)[0])
     const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
@@ -310,7 +314,7 @@
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
-      ${areas.map((name,i) => {
+      ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
         return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(paintKey[i % paintKey.length][3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
