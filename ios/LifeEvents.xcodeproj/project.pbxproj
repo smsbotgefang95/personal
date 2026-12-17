@@ -47,6 +47,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = C11000000000000000000006;
 			buildPhases = (
+				B11000000000000000000009 /* Verify orange icon */,
 				B11000000000000000000005 /* Sources */,
 				B11000000000000000000006 /* Frameworks */,
 				B11000000000000000000007 /* Resources */,
@@ -83,6 +84,21 @@
 			buildActionMask = 2147483647;
 			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B11000000000000000000009 /* Verify orange icon */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = (
+				"$(SRCROOT)/LifeEvents/OrangeIcon.sha256",
+				"$(SRCROOT)/LifeEvents/Assets.xcassets/AppIcon.appiconset",
+			);
+			name = "Verify orange icon";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\ncd \"$SCRIPT_INPUT_FILE_1\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved orange Life Events icon before building.'; exit 1; }\n";
 		};
 		B11000000000000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
