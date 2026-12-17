@@ -156,6 +156,27 @@
     input.closest('label').after(row)
     input.setAttribute('autocomplete','off')
     input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
+    if (isJournalEditor() && options.length) {
+      const picker = document.createElement('select')
+      picker.className = 'le-select'
+      picker.setAttribute('aria-label', 'Add a saved tag')
+      picker.add(new Option('Choose a saved tag…', ''))
+      picker.options[0].disabled = true
+      for (const {name} of options) picker.add(new Option(name, name))
+      row.before(picker)
+      function refreshPicker() {
+        const used = new Set(Journal.entryTags(input.value).map(name => name.toLowerCase()))
+        options.forEach(({key}, i) => { picker.options[i + 1].disabled = used.has(key) })
+        picker.selectedIndex = 0
+      }
+      picker.addEventListener('change', () => {
+        if (!picker.value) return
+        input.value = Journal.entryTags(input.value + ',' + picker.value).join(', ') + ', '
+        input.dispatchEvent(new Event('input', {bubbles:true}))
+      })
+      input.addEventListener('input', refreshPicker)
+      refreshPicker()
+    }
     function suggest() {
       const parts = input.value.split(/[,，]/)
       const term = parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()

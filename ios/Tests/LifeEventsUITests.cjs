@@ -2165,3 +2165,22 @@ test('Life story links completed goals without copying source records and permit
   assert.deepEqual(data().goals,original)
   assert.deepEqual(data().events,fixtures)
 })
+
+for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
+  const {remote,click,select,field} = await screen(t,phone)
+  await remote(d => { d.events[0].entryTags = 'A,B,C,D,E,F,G,家庭' })
+  await click('compose')
+  await click('write')
+  field('entryTags','Custom, a')
+  const input = select('[name=entryTags]')
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  const picker = select('select[aria-label="Add a saved tag"]')
+  assert.equal(picker.options.length,9)
+  assert.ok(picker.options[1].disabled)
+  for (const tag of ['家庭','G']) {
+    picker.value = tag
+    picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
+    assert.equal(picker.selectedIndex,0)
+  }
+  assert.equal(select('[name=entryTags]').value,'Custom, a, 家庭, G, ')
+})
