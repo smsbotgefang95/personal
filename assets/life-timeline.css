@@ -690,9 +690,9 @@
 #le-journal .le-field :is(input, textarea)::placeholder {
   color: var(--sub);
 }
-/* Match the width of “• ” and restart after each Return. */
+/* Keep every bullet flush left across textarea implementations. */
 #le-journal .le-field textarea[name="notes"] {
-  text-indent: 0.69em hanging each-line;
+  text-indent: 0;
 }
 #le-journal .le-field textarea {
   resize: vertical;
