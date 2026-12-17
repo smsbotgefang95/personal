@@ -2556,7 +2556,24 @@ body {
   background: #166654;
   color: white;
 }
-#le-journal .le-missing-tag { background: transparent; color: inherit; border-style: dashed }
+#le-journal .le-missing-tag {
+  position: relative;
+  min-height: 26px;
+  padding-inline: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sub);
+  white-space: nowrap;
+}
+#le-journal .le-missing-tag::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+#le-journal .le-missing-tag:is(:hover, :focus-visible) {
+  color: var(--pine);
+  text-decoration: underline;
+}
 #le-journal .le-tag-options { flex-wrap: wrap; gap: 7px }
 #le-journal .le-tag-options[hidden] { display: none }
 #le-journal .le-tag-options button { min-height: 36px }
