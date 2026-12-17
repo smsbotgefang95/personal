@@ -361,6 +361,8 @@ const Journal = (() => {
       this.cache = initial()
       this.ready = false
       this.paired = false
+      this.retryDelay = 2
+      this.retryTimer = null
       this.mode = 'Opening journal'
       this.busy = null
     }
@@ -452,7 +454,12 @@ const Journal = (() => {
     }
     sync() {
       if (!this.busy) {
+        clearTimeout(this.retryTimer)
+        this.retryTimer = null
         this.busy = this.exchange()
+          .then(() => {
+            if (this.retryTimer === null) this.retryDelay = 2
+          })
           .catch(() => {
             this.mode = 'Sync interrupted'
           })
@@ -468,6 +475,20 @@ const Journal = (() => {
       return this.busy
     }
     failed(r) {
+      // Retry a complete exchange, never replay a possibly accepted upload.
+      const transient = [408, 500, 502, 503, 504].includes(r.status) ||
+        (r.status === 0 && r.error === 'offline')
+      if (transient && this.paired) {
+        const seconds = this.retryDelay
+        this.mode = 'Sync delayed · retrying in ' + seconds + 's'
+        this.retryDelay = Math.min(seconds * 2, 30)
+        clearTimeout(this.retryTimer)
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null
+          if (this.paired && !this.busy && !globalThis.document?.hidden) this.sync()
+        }, seconds * 1000)
+        return
+      }
       if (r.status === 401 || r.status === 403) {
         this.paired = false
         this.mode = 'Reconnect this device'
