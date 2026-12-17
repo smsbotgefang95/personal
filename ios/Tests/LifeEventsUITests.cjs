@@ -2057,7 +2057,8 @@ for (const phone of [true,false]) test('review untagged journals across years an
     d.events[2].notes = 'Family dinner'
     d.events[3].entryType = 'journal'
   })
-  assert.match(action('untagged').textContent,/1 across/)
+  assert.equal(action('untagged').textContent, 'Untagged (1) · All years')
+  assert.match(action('untagged').getAttribute('aria-label'), /Review journal entries/)
   await click('untagged')
   await click('edit','older')
   field('entryTags',' # ,， ')
