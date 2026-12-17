@@ -1261,6 +1261,7 @@
     </form>`
   }
   function rememberPlanInput(el) {
+    if (el.name==='status' && el.value==='Completed' && $('#pg-completion')) $('#pg-completion').open=true
     if (el.name==='milestoneDue') {
       state.values.milestoneDates = readMilestoneDates(el.form)
     } else if (state.view==='goalEditor' && ['steps','doneStep'].includes(el.name)) {
@@ -1482,6 +1483,7 @@
       ${personal?'':select('Life area','area',areas)+select('Horizon','horizon',horizons)+
         '<label class="le-field">Custom target date<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
       ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')+'<div id="le-milestones">'+milestoneControls(p)+'</div>'}
+      ${personal?'':`<details id="pg-completion" ${p.status==='Completed'?'open':''}><summary>Goal completion reflection · optional</summary>${PersonalGrowth.completion.map(([key,label])=>field(label,key)).join('')}</details>`}
       <details id="le-plan-links" ${state.sourcesOpen?'open':''}><summary>Memories, lessons &amp; decisions · <span id="le-linked-count">${stories.filter(x=>state.links.has(x.id)).length}</span></summary>
       <label class="le-field">Search<input type="search" name="lookup" value="${esc(state.planQuery||'')}"></label>
       <div id="le-sources">${planSources()}</div></details>
@@ -1492,6 +1494,7 @@
     const before = state.original
     const form = new FormData($('#le-plan-form'))
     const fields = Object.fromEntries(form)
+    for(const [key] of PersonalGrowth.completion) if(!fields[key] && !before?.[key]) delete fields[key]
     delete fields.doneStep
     delete fields.milestoneDue
     if (id!=='vision') fields.milestoneDates = readMilestoneDates($('#le-plan-form')).filter(x=>milestoneLines(fields).includes(x.text))
@@ -1512,13 +1515,13 @@
     undo()
     render()
   }
-  const centers = {vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
     if (!r.decision) return ''
     return `<section class="le-reflect"><h3>Decision · ${esc(r.reviewStatus || 'Open')}</h3>
-      ${[['Reason',r.reason],['Expected',r.expected],['Review date',r.reviewDate],['Actual',r.actual],['Would I do it again?',r.again]].filter(([,v])=>v).map(([k,v])=>`<p><strong>${k}</strong> · ${esc(v)}</p>`).join('')}
+      ${[['Reason',r.reason],['Expected',r.expected],['Review date',r.reviewDate],['Actual',r.actual],['Met expectations',r.outcomeMatch],['Would I do it again?',r.again]].filter(([,v])=>v).map(([k,v])=>`<p><strong>${k}</strong> · ${esc(v)}</p>`).join('')}
       ${link('edit','Review decision',x.id)}</section>`
   }
   function center(){
@@ -1565,6 +1568,7 @@
       ${decisions?decisionInfo(x):`<h3>${esc(text)}</h3>`}
       ${lessons?`<div class="le-row">${btn('bookmark',x.fav?'Bookmarked':'Bookmark','le-ghost',x.id)}
       ${btn('lessonPlan','Make commitment','le-ghost',x.id)}
+      ${btn('growthLesson','Application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id)}
       ${counts.get(key)>1?esc(counts.get(key))+' occurrences':''}</div>`:
       `<div class="le-row">${due&&!decisions?link('edit',((x.raw.reviewStatus||'Open')==='Open' && due<=today() ? 'Due · ':'Review · ')+due,x.id):''}
       <label>Status <select class="le-select" data-status="${field}" data-id="${esc(x.id)}">${options(statuses,x.raw[field]||'Open')}</select></label></div>`}
@@ -1647,6 +1651,8 @@
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
     return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+      <div class="le-row">${btn('growthMark',x.raw.growthMilestone?'Remove personal growth milestone':'Mark as personal growth milestone','le-ghost',x.id)}
+      ${x.lesson.trim()?btn('growthLesson','Lesson application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id):''}</div>
  <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
  ${
    x.topic && more.length
@@ -1718,7 +1724,20 @@
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
     })
   }
+  function growthView() {
+    state.asOf=today()
+    return PersonalGrowth.render({state,data:replica.view.data,now:state.asOf,stories,areas,defaultAreas,meta,
+      plans:plans(),goals:goals(),goalIds:goalIds(),goalAt,alignmentAt,progress,reviewPeriod,esc,btn,link,I,cover,compact})
+  }
+  function readApplication() {
+    const form=$('#pg-lesson')
+    const values=new FormData(form)
+    const shown=new Set([...form.querySelectorAll('[name=evidence]')].map(el=>el.value))
+    const retained=state.application.evidence.filter(key=>!shown.has(key))
+    return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
+  }
   const renderers = {
+    growth:growthView, growthSection:growthView, growthLesson:growthView,
     dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
@@ -1795,7 +1814,7 @@
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
-      sync: 'Journal sync', dashSection:'Dashboard',
+      sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -2386,6 +2405,74 @@
         case 'compose':
           change('compose')
           break
+        case 'growthOpen':
+          if (!Object.hasOwn(PersonalGrowth.sections,value)) return
+          change('growthSection',value)
+          state.unit=value==='balance'?'Yearly':'Quarterly'
+          break
+        case 'growthPick':
+          state.unit=value.split(':')[1]
+          break
+        case 'growthReset':
+          delete state.compare
+          delete state.range
+          break
+        case 'growthMore':
+          state.limit=(state.limit||(state.ref==='timeline'?50:40))+50
+          offset=scroller.scrollTop
+          break
+        case 'growthApply': {
+          const form=new FormData($('#pg-range'))
+          const compare=state.ref==='compare'
+          const ranges=(compare?['then','now']:['range']).map(k=>({start:form.get(k+'Start'),end:form.get(k+'End')}))
+          const fail=text=>$('#pg-range .le-error').textContent=text
+          if(ranges.some(r=>!Journal.validDate(r.start)||!Journal.validDate(r.end)||r.start>r.end||r.end>today()))
+            return fail('Choose valid dates in order through today.')
+          if(compare) {
+            if(Journal.equal(...ranges)) return fail('Choose two different periods.')
+            state.compare=ranges
+          } else state.range=ranges[0]
+          break
+        }
+        case 'growthJournal': {
+          if(drafts.new||!draftsReadable) return notify('Check your existing journal draft first.')
+          const title=state.comparisonTitle
+          change('new','journal')
+          state.seed={title,notes:PersonalGrowth.prompts.join('\n\n')}
+          render()
+          autosave()
+          return
+        }
+        case 'growthMark': {
+          const x=get(value)
+          if(!x||!await savePlanEdit(Journal.patch(x.raw,{growthMilestone:!x.raw.growthMilestone}))) return
+          offset=scroller.scrollTop
+          break
+        }
+        case 'growthLesson': {
+          const x=get(value)
+          if(!x?.lesson.trim()) return
+          change('growthLesson',value)
+          state.original=x.raw
+          const a=x.raw.lessonApplication
+          state.application={status:a?.status||'Recognized',theme:a?.theme||'',note:a?.note||'',evidence:[...(a?.evidence||[])]}
+          break
+        }
+        case 'growthSave': {
+          const raw=get(state.ref)?.raw
+          const before=state.original.lessonApplication
+          if(!raw||raw.lesson!==state.original.lesson||!Journal.equal(raw.lessonApplication,before))
+            return notify('This lesson changed. Reopen it before editing.')
+          const fields=readApplication()
+          if(!PersonalGrowth.stages.includes(fields.status)) return
+          const {history=[],date,...old}=before||{}
+          if(!Journal.equal(old,fields)) {
+            const next={...fields,date:today(),history:before?[{...old,date},...history]:[]}
+            if(!await savePlanEdit(Journal.patch(state.original,{lessonApplication:next}))) return
+          }
+          undo()
+          break
+        }
         case 'dashOpen':
           change('dashSection',value)
           break
@@ -2566,7 +2653,7 @@
             saving = true
             main.inert = true
             try {
-              await replica.enqueue(Journal.priorities(state.original,targets))
+              await replica.enqueue(Journal.priorities(state.original,targets,today()))
             } catch {
               if (browser) browser.showFailure()
               else notify('Could not save priorities. Try again.')
@@ -2698,6 +2785,7 @@
           state.links = new Set(state.values.linkedIds || [])
           break
         case 'goalSave': return saveGoal()
+        case 'growth':
         case 'vision':
         case 'commitments':
         case 'patterns':
@@ -2791,10 +2879,19 @@
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='pg-range') return run('growthApply')
+    if (event.target.id==='pg-lesson') return run('growthSave')
     if (event.target.id==='lc-focus') return run('focusSave')
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#pg-lesson')) {
+      if(event.target.id==='pg-find') {
+        const q=event.target.value.trim().toLowerCase()
+        for(const label of app.querySelectorAll('.pg-evidence label')) label.hidden=!label.textContent.toLowerCase().includes(q)
+      } else state.application=readApplication()
+      return
+    }
     if (event.target.closest('#lc-focus')) {
       state.editFocus.items = new FormData(event.target.form).getAll('priority')
       return
@@ -2822,6 +2919,12 @@
     const { id, value, checked } = event.target
     if (event.target.closest('#le-plan-form')) return rememberPlanInput(event.target)
     const data=event.target.dataset
+    if(['area','plan','filter','yearKey','category','stage'].includes(data.growth)) {
+      state[data.growth]=value
+      delete state.limit
+      render()
+      return
+    }
     if(data.filter){
       state[data.filter]=value
       render()
@@ -2860,7 +2963,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments','dashboard','dashSection'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','dashboard','dashSection','growthSection'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

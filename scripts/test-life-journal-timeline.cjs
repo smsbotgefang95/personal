@@ -1048,3 +1048,22 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   assert.match(get('.lc-page').textContent,/Deferred here 1/)
   assert.deepEqual(server.data.events,data.events)
 })
+
+for(const phone of [true,false]) test('Growth opens on the shared web journal and marks the original entry '+phone,async t=>{
+  const data=fixture()
+  data.events[0].lesson='Practice'
+  const {click,get,server}=await screen(t,{phone,data})
+  await click('year')
+  await click('growth')
+  for(const k of ['balance','goals','plans','compare','lessons']){
+    await click('growthOpen',k)
+    assert.ok(get('.pg'))
+    await click('back')
+  }
+  await click('growthOpen','timeline')
+  await click('read','first')
+  assert.equal(server.revision,7)
+  await click('growthMark','first')
+  assert.equal(server.data.events[0].growthMilestone,true)
+  assert.equal(server.data.events.length,data.events.length)
+})

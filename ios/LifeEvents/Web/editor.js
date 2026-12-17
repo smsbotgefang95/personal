@@ -174,6 +174,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         ${guided ? '' : `<details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`}`
     }
     cover(decision ? 'Decision Journal' : raw ? 'Edit event' : 'New event')
+    if (decision) initial.outcomeMatch = raw?.outcomeMatch || ''
     if (decision) initial.again = raw?.again || ''
     return `${field('title', decision ? 'Decision' : 'What happened?', decision ? 'What did you decide?' : 'A moment worth remembering…')}
    <div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
@@ -183,6 +184,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
+   <label class="le-field">Did the outcome meet expectations?<select name="outcomeMatch">${['','Met','Partly met','Not met'].map(v => `<option value="${v}" ${initial.outcomeMatch===v?'selected':''}>${v || 'Unanswered'}</option>`).join('')}</select></label>
    <label class="le-field">Would I do it again?<select name="again">${['','Yes','With changes','No'].map(v => `<option value="${v}" ${initial.again===v?'selected':''}>${v || 'Undecided'}</option>`).join('')}</select></label>
    ${lessonFields()}` : ''}
    ${field('notes', 'Notes', 'What stood out?', 5)}
@@ -401,7 +403,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const fields = {}
     for (const [key, original] of Object.entries(initial)) {
       const value = controls.namedItem(key).value
-      if (value !== original || (mode === "new" && !["mood","energy"].includes(key))) fields[key] = value
+      if (value !== original || (mode === "new" && !["mood","energy","outcomeMatch"].includes(key))) fields[key] = value
     }
     if (mode === 'reflect') {
       if (!('reflection' in fields)) return null

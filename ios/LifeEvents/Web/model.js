@@ -58,6 +58,7 @@ const Journal = (() => {
     )
   }
   const knownFields = [
+    'growthMilestone','lessonApplication','outcomeMatch',
     'date',
     'endDate',
     'entryTime',
@@ -99,9 +100,9 @@ const Journal = (() => {
   }
   // Resolve the allocation as one edit. Combining percentages field by field
   // could silently make two individually valid plans add up to more than 100.
-  function priorities(before, targets) {
+  function priorities(before, targets, date) {
     check(validTargets(before) && validTargets(targets))
-    return { type:'priorities', id:'Life Balance priorities', before, targets }
+    return { type:'priorities', id:'Life Balance priorities', before, targets, ...(date?{date}:{}) }
   }
   const frequencies = ['Daily','Weekly','Monthly','Yearly']
   const commitmentStates = ['Active','Paused','Completed','Abandoned']
@@ -171,6 +172,8 @@ const Journal = (() => {
         check(validTargets(p.targets))
         const other = data.balanceTargets ?? {}
         if (!equal(other,p.before) && !equal(other,p.targets)) clash(index,p,null,other,p.targets)
+        if (validDate(p.date) && !equal(other,p.targets))
+          data.balanceHistory = [...(data.balanceHistory||[]),{date:p.date,targets:p.targets}]
         data.balanceTargets = p.targets
         continue
       }

@@ -205,7 +205,7 @@ window.LifeCompassDashboard = function lifeDashboard({
       `<div class="le-row">${action('follow','Follow-up Center')}${action('decisions','Decision Journal')}</div>`
   }
   function growth() {
-    return box(disclosure('Recent lessons',fresh(learned).map(x=>link('read',x.lesson,x.id)).join('')+link('lessons','All lessons'))+
+    return link('growth','Personal Growth')+box(disclosure('Recent lessons',fresh(learned).map(x=>link('read',x.lesson,x.id)).join('')+link('lessons','All lessons'))+
       disclosure('Recent decisions',links(fresh(decided))+link('decisions','Decision Journal'))+
       disclosure('Completed milestones',fresh(completed).map(m=>link('seeGoal',m.done+' · '+m.text+' · '+m.goal,m.id)).join(''))+
       disclosure('Bookmarked memories',links(fresh(bookmarked))+link('marks','All bookmarks'))+

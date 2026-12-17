@@ -1163,11 +1163,12 @@ for (const phone of [true,false]) {
     assert.match(select('.le-balance-card[data-value="Health"]').textContent,/Target 60%/)
     bridge.offline=false
     await bridge.resume()
-    assert.deepEqual(data(),{...original,balanceTargets:{Health:60,Social:40}})
+    const first={date:balanceDate(0),targets:{Health:60,Social:40}}
+    assert.deepEqual(data(),{...original,balanceTargets:first.targets,balanceHistory:[first]})
     await click('priorities')
     await click('clearTargets')
     await click('saveTargets')
-    assert.deepEqual(data(),{...original,balanceTargets:{}})
+    assert.deepEqual(data(),{...original,balanceTargets:{},balanceHistory:[first,{date:balanceDate(0),targets:{}}]})
   })
 }
 
@@ -1581,5 +1582,129 @@ for (const phone of [true,false]) {
     assert.deepEqual(g.completedSteps,[])
     await click('dashOpen','goals')
     assert.match(select('.lc-page').textContent,/Overdue 1/)
+  })
+}
+
+for(const phone of [true,false]) {
+  test('Personal Growth reads six sections, dated changes and only full periods '+phone,async t=>{
+    const {click,select,action,remote,data,field}=await screen(t,phone)
+    const today=balanceDate(0)
+    await remote(d=>{
+      Object.assign(d.events[0],{date:balanceDate(3),lesson:'Pause first',decision:true,outcomeMatch:'Met',again:'With changes'})
+      d.events.push({...d.events[0],id:'second',lesson:'Pause first.',date:today})
+      d.events.push({...d.events[0],id:'archived',archived:true,title:'Secret record',lesson:'Secret lesson'})
+      d.goals={'goal-a':{title:'Read more',changed:balanceDate(1),status:'Completed',area:'Health',linkedIds:['first'],
+        history:[{title:'Read',changed:balanceDate(8),status:'Active',linkedIds:[]}],completedSteps:[{text:'Start',date:balanceDate(5)}]}}
+      const terms={start:balanceDate(6),end:'',frequency:'Daily',target:1,status:'Active'}
+      d.commitments={'plan-a':{plan:{...terms,title:'Book',purpose:'',linkedIds:[],target:2,
+        alignment:[{date:balanceDate(6),ids:['goal-a']}],history:[{...terms,until:balanceDate(4)},{...terms,status:'Paused',until:balanceDate(2)}]},
+        log:{a:{date:balanceDate(6)},b:{date:balanceDate(3)},c:{date:balanceDate(2)},d:{date:today}}}}
+      d.balanceHistory=[{date:balanceDate(5),targets:{Health:55}}]
+    })
+    const before=copy(data())
+    await click('year')
+    await click('growth')
+    assert.equal(select('.pg-menu').querySelectorAll('button').length,6)
+    const content=()=>select('.pg').textContent
+    for(const k of ['balance','goals','plans','timeline','lessons','compare']){
+      await click('growthOpen',k)
+      assert.ok(select('.pg'),k)
+      assert.doesNotMatch(content(),/Secret|Excluded|NaN|undefined/)
+      if(k==='balance'){
+        await click('growthPick','unit:Monthly')
+        field('rangeStart',balanceDate(4))
+        field('rangeEnd',balanceDate(1))
+        await click('growthApply')
+        assert.match(content(),/Desired 55%/)
+        assert.ok(action('read','first'))
+      }
+      if(k==='goals'){
+        assert.match(content(),/7 elapsed days/)
+        assert.match(content(),/Start/)
+        assert.match(content(),/Pause first/)
+        assert.ok(action('seePlan','plan-a'))
+      }
+      if(k==='plans'){
+        assert.match(content(),/30 days · 25% · 1 of 4 met/)
+        assert.match(content(),/Before · 50%/)
+        assert.match(content(),/After · 0%/)
+      }
+      if(k==='timeline') assert.match(content(),/Completed · Read more/)
+      if(k==='lessons'){
+        assert.match(content(),/Pause first\.? · 2/)
+        assert.match(content(),/Met · 2/)
+        assert.match(content(),/With changes · 2/)
+      }
+      if(k==='compare'){
+        field('thenStart',today)
+        await click('growthApply')
+        assert.match(select('#pg-range .le-error').textContent,/valid dates/)
+        field('thenStart','2010-01-01')
+        field('thenEnd','2011-01-01')
+        field('nowStart',balanceDate(10))
+        await click('growthApply')
+        assert.match(content(),/25% · 1 of 4 met/)
+        assert.match(content(),/Not recorded/)
+      }
+      await click('back')
+    }
+    assert.deepEqual(data(),before)
+    await click('growthOpen','goals')
+    await click('goalEdit','goal-a')
+    field('helped','Practice')
+    await click('goalSave')
+    assert.equal(data().goals['goal-a'].helped,'Practice')
+    assert.match(content(),/Practice/)
+    await click('back')
+    await click('growthOpen','compare')
+    await click('growthJournal')
+    assert.match(select('[name=notes]').value,/younger self/)
+    assert.equal(data().events.length,before.events.length)
+  })
+  test('Growth marking, lesson evidence and decision assessment survive offline sync '+phone,async t=>{
+    const {click,select,action,remote,data,field,bridge,cache}=await screen(t,phone)
+    await remote(d=>{
+      Object.assign(d.events[0],{lesson:'Be prepared',decision:true,reviewDate:balanceDate(0)})
+      d.events.push({id:'later',title:'Try again',area:'Health',date:balanceDate(0)})
+    })
+    await click('dashboard')
+    await click('dashOpen','growth')
+    await click('growth')
+    await click('growthOpen','lessons')
+    await click('growthLesson','first')
+    field('status','Applied')
+    field('theme','Preparation')
+    select('[value="entry:later"]').checked=true
+    bridge.offline=true
+    await click('growthSave')
+    await click('growthLesson','first')
+    field('status','Integrated')
+    await click('growthSave')
+    assert.equal(cache().pending.length,2)
+    bridge.offline=false
+    await bridge.resume()
+    const a=data().events[0].lessonApplication
+    assert.equal(a.status,'Integrated')
+    assert.equal(a.history[0].status,'Applied')
+    assert.deepEqual(a.evidence,['entry:later'])
+    await click('growthLesson','first')
+    assert.ok(action('read','later'))
+    await click('read','first')
+    await click('growthMark','first')
+    assert.equal(data().events[0].growthMilestone,true)
+    assert.equal(data().events.length,5)
+    await click('edit','first')
+    field('outcomeMatch','Partly met')
+    await click('save')
+    assert.equal(data().events[0].outcomeMatch,'Partly met')
+    assert.deepEqual(data().events[0].lessonApplication,a)
+    await click('year')
+    await click('growth')
+    await click('growthOpen','timeline')
+    changeControl(select('[data-growth=category]'),'Milestones')
+    assert.equal(select('.pg').querySelectorAll('[data-do=read]').length,1)
+    await click('read','first')
+    await click('growthMark','first')
+    assert.equal(data().events[0].growthMilestone,false)
   })
 }
