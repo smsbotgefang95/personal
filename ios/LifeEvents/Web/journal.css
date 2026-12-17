@@ -1279,6 +1279,10 @@
     letter-spacing: -0.55px;
     line-height: 1.21;
   }
+  #le-journal[data-view='timeline'] .le-stream .le-story h3 {
+    font-size: 16px;
+    letter-spacing: -0.024em;
+  }
   #le-journal .le-story h3 .le-open {
     display: block;
     position: relative;
