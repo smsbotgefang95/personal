@@ -709,6 +709,7 @@ test('native draft stays local through restart and saves offline as a single cla
   const first = await screen(t, true)
   await first.click('compose')
   await first.click('write')
+  first.field('title', 'Daily thoughts')
   first.field('notes', 'My private thoughts')
   await first.click('choose', '0')
   assert.equal(first.bridge.pushes.length, 0)
@@ -716,6 +717,7 @@ test('native draft stays local through restart and saves offline as a single cla
   const { click, select, bridge, cache, data } = await screen(t, true, first.bridge.drafts)
   bridge.offline = true
   await click('write')
+  assert.equal(select('[name="title"]').value, 'Daily thoughts')
   assert.equal(select('[name="notes"]').value, 'My private thoughts')
   await click('save')
   assert.equal(bridge.drafts, '{}')
@@ -765,6 +767,7 @@ test('On this day uses local dates and links a new reflection in both directions
   assert.equal(action('respond','hidden'), null)
   assert.equal(action('respond','gone'), null)
   await click('respond','first')
+  field('title','Looking back')
   field('notes','Remembering the walk')
   await click('choose','0')
   await click('save')
