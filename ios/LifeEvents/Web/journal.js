@@ -1003,9 +1003,9 @@
     const query = (state.planQuery || '').trim().toLowerCase()
     const selected = stories.filter(x=>state.links.has(x.id))
     const matches = stories.filter(x=>!state.links.has(x.id) &&
-      [x.title,x.date,x.topic,x.lesson,x.note,...x.people].join(' ').toLowerCase().includes(query)).slice(0,12)
+      [x.title,x.date,x.topic,x.lesson,x.raw.decision,x.note,...x.people].join(' ').toLowerCase().includes(query)).slice(0,12)
     const row = x => `<label><input type="checkbox" data-source="${esc(x.id)}" ${state.links.has(x.id)?'checked':''}>
-      <span>${esc(x.title)}<small>${esc(displayDate(x))}</small></span></label>`
+      <span>${esc(x.title)}<small>${esc(displayDate(x))}${x.lesson?' · Lesson':''}${x.raw.decision?' · Decision':''}</small></span></label>`
     return `<strong>Linked · ${selected.length}</strong>${selected.map(row).join('')}
       <strong>${query?'Search results':'Recent memories'}</strong>${matches.map(row).join('') || '<p>No other matches.</p>'}`
   }
@@ -1106,7 +1106,65 @@
     render()
   }
 
-  const centers = {commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const goals = () => replica.view.data.goals ?? {}
+  const horizons = ['Annual','Three years','Five years','Custom']
+  function goalSummary(p) {
+    return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
+      <h3 style="white-space:pre-wrap">${esc(p.title)}</h3>
+      ${p.why ? '<p><strong>Why it matters</strong><br>'+esc(p.why)+'</p>' : ''}
+      ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>' : ''}
+      <div class="le-row">${p.linkedIds.map(get).filter(Boolean).map(x=>btn('read',esc(x.title),'le-ghost',x.id)).join('')}</div>`
+  }
+  function vision() {
+    cover('Life Vision & Goals','Looking ahead')
+    const card = id => {
+      const p = goals()[id]
+      return `<section class="le-look" style="overflow-wrap:anywhere">
+        ${p ? goalSummary(p) : '<p>What do you want your life to look like?</p>'}
+        ${btn('goalEdit',id==='vision' ? (p?'Edit vision':'Write my vision') : 'Edit goal','le-ghost',id)}
+        ${p?.history.length ? '<details><summary>History · '+p.history.length+'</summary>'+p.history.map(old=>'<article><small>'+esc(old.changed)+'</small>'+goalSummary(old)+'</article>').join('')+'</details>' : ''}
+      </section>`
+    }
+    return `<div class="le-length le-plans"><h2>My life vision</h2>${card('vision')}
+      <div class="le-row"><h2>Long-term goals</h2>${btn('goalEdit','New goal','le-go')}</div>
+      ${Object.keys(goals()).filter(id=>id.startsWith('goal-')).map(card).join('')}</div>`
+  }
+  function goalEditor() {
+    const personal = state.ref==='vision'
+    const p = state.values
+    cover(personal?'My life vision':state.original?'Edit goal':'New goal','Life Vision & Goals')
+    const field = (label,key) => `<label class="le-field">${label}<textarea rows="3" name="${key}">${esc(p[key]||'')}</textarea></label>`
+    const select = (label,key,list) => `<label class="le-field">${label}<select name="${key}">${list.map(v=>'<option '+(v===p[key]?'selected':'')+'>'+esc(v)+'</option>').join('')}</select></label>`
+    return `<form id="le-plan-form" class="le-length le-form le-plans">
+      ${field(personal?'The life I want to build':'Goal','title')}
+      ${personal?'':select('Life area','area',areas)+select('Horizon','horizon',horizons)+
+        '<label class="le-field">Custom target date<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
+      ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')}
+      <details id="le-plan-links" ${state.sourcesOpen?'open':''}><summary>Memories, lessons &amp; decisions · <span id="le-linked-count">${stories.filter(x=>state.links.has(x.id)).length}</span></summary>
+      <label class="le-field">Search<input type="search" name="lookup" value="${esc(state.planQuery||'')}"></label>
+      <div id="le-sources">${planSources()}</div></details>
+      <p class="le-error" role="alert"></p><div class="le-row">${btn('goalSave',personal?'Save vision':'Save goal','le-go')}${btn('back','Cancel','le-ghost')}</div></form>`
+  }
+  async function saveGoal() {
+    const id = state.ref
+    const before = state.original
+    const fields = Object.fromEntries(new FormData($('#le-plan-form')))
+    delete fields.lookup
+    fields.title = fields.title.trim()
+    const fail = message => $('#le-plan-form .le-error').textContent = message
+    if (!fields.title) return fail('Describe what you want to achieve.')
+    if (fields.horizon==='Custom' && !fields.deadline) return fail('Choose a custom target date.')
+    if (fields.horizon && fields.horizon!=='Custom') fields.deadline=''
+    const next = {...fields,linkedIds:[...state.links]}
+    const {history=[],changed,...old} = before || {}
+    if (!Journal.equal(old,next)) {
+      const value = {...next,changed:today(),history:before?[{...old,changed},...history]:[]}
+      if (!await savePlanEdit({type:'goal',id,before,value})) return
+    }
+    undo()
+    render()
+  }
+  const centers = {vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -1311,7 +1369,7 @@
     areas: areaView,
     people: directory,
     merge: mergePeople,
-    commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
+    vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
     patterns: patternsView, balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:center,
     year: review,
@@ -1389,7 +1447,7 @@
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
-      adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
+      goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
       ...centers, balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
@@ -1776,7 +1834,7 @@
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -1864,7 +1922,7 @@
     main.innerHTML = renderers[v]()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
-    if (v === 'planEditor') {
+    if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
       links.ontoggle = () => { if (links.isConnected) state.sourcesOpen = links.open }
     }
@@ -2214,6 +2272,14 @@
           offset = scroller.scrollTop
           break
         }
+        case 'goalEdit':
+          change('goalEditor',value || planId('goal'))
+          state.original = goals()[state.ref] ?? null
+          state.values = {...state.original}
+          state.links = new Set(state.values.linkedIds || [])
+          break
+        case 'goalSave': return saveGoal()
+        case 'vision':
         case 'commitments':
         case 'patterns':
         case 'balance':

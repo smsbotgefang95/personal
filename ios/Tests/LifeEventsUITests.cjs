@@ -1326,3 +1326,29 @@ for (const phone of [true,false]) {
     assert.equal(data().events[0].lesson,'Make time for walks')
   })
 }
+
+for (const phone of [true,false]) test('Vision history offline '+phone,async t=>{
+  const {click,field,data,bridge,select}=await screen(t,phone)
+  await click('year')
+  await click('vision')
+  bridge.offline=true
+  await click('goalEdit','vision')
+  field('title','Explore')
+  await click('goalSave')
+  await click('goalEdit','')
+  field('title','Hike')
+  field('steps','Train\nPack')
+  field('horizon','Custom')
+  await click('goalSave')
+  assert.match(select('.le-error').textContent,/date/)
+  field('deadline','2030-01-01')
+  await click('goalSave')
+  bridge.offline=false
+  await bridge.resume()
+  const id=Object.keys(data().goals).find(k=>k.startsWith('goal-'))
+  await click('goalEdit',id)
+  field('title','Climb')
+  await click('goalSave')
+  assert.equal(data().goals[id].history[0].title,'Hike')
+  assert.equal(data().goals.vision.title,'Explore')
+})

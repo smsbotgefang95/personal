@@ -142,6 +142,14 @@ const Journal = (() => {
     const conflicts = []
     const clash = (index, p, field, other, mine) => conflicts.push({ index, id: p.id, field, other, mine })
     for (const [index, p] of cache.pending.entries()) {
+      if (p.type === 'goal') {
+        check(/^(vision|goal-[a-f0-9]+)$/.test(p.id) && typeof p.value.title === 'string' &&
+          Array.isArray(p.value.history) && Array.isArray(p.value.linkedIds))
+        const other = data.goals?.[p.id] ?? null
+        if (!equal(other,p.before) && !equal(other,p.value)) clash(index,p,null,other,p.value)
+        data.goals = {...data.goals,[p.id]:p.value}
+        continue
+      }
       if (p.type === 'commitment') {
         projectCommitment(data, p, other => clash(index,p,null,other,p.value))
         continue
