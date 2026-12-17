@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-  <title>Private transfer · Life Events</title>
-  <script defer src="assets/life-events-transfer.js"></script>
+  <title>Legacy browser transfer · Life Events</title>
+  <script defer src="assets/life-events-transfer.js?v=20261217-private"></script>
   <style>
     :root { color-scheme: light dark; --paper: light-dark(#fffefa,#142026); --ink: light-dark(#20342f,#f1f5f5); --line: light-dark(#dce3dd,#33494d); --sub: light-dark(#53655e,#bfd1cd); --green: light-dark(#176452,#86dfbf) }
     * { box-sizing: border-box }
     body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif }
     main { max-width: 42rem; margin: auto; padding: 3rem 1.35rem }
     h1 { font: 500 clamp(30px,5vw,40px)/1.12 Georgia,serif; letter-spacing: -.025em; margin: .4rem 0 1rem }
-    header { color: var(--green); font-weight: 600 }
+    header, a { color: var(--green); font-weight: 600 }
     p { color: var(--sub); margin: .8rem 0 }
     code { overflow-wrap: anywhere; font-size: .85em; color: var(--ink) }
     dl { margin: 1.5rem 0 }
@@ -30,12 +30,13 @@
 <body>
   <main>
     <header>Life Events</header>
-    <h1>Private transfer</h1>
-    <p>This checks the journal saved in this browser on <code id="origin"></code> and fills in missing built-in entries. It leaves the original data unchanged and uploads nothing.</p>
+    <h1>Legacy browser transfer</h1>
+    <p>Recover the entries saved in this browser on <code id="origin"></code> before journal sync began. Missing built-in entries come from the original private import.</p>
+    <p>This export excludes later changes on the website, iPhone and Mac. It leaves all journals unchanged and uploads nothing.</p>
     <noscript>Enable JavaScript to check this browser.</noscript>
     <section id="counts" hidden aria-label="Transfer totals">
       <dl>
-        <div><dt>Saved in this browser</dt><dd id="saved"></dd></div>
+        <div><dt>Old entries saved in this browser</dt><dd id="saved"></dd></div>
         <div><dt>Manually added</dt><dd id="manual"></dd></div>
         <div><dt>Built-in entries available</dt><dd id="baseline"></dd></div>
         <div><dt>Missing built-in entries added</dt><dd id="added"></dd></div>
@@ -55,6 +56,7 @@
     <button id="download" type="button" disabled>Download private transfer</button>
     <p id="status" role="status">Checking this browser…</p>
     <p id="error" role="alert"></p>
+    <p id="pairing" hidden><a href="life-events.html">Open Life Events to pair this browser</a></p>
   </main>
 </body>
 </html>

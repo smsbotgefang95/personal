@@ -53,7 +53,8 @@ fi
 echo "🧹 Cleaning and copying pages to web root..."
 sudo mkdir -p "$WEB_ROOT"
 # Native sources and the bundled itinerary are not website assets.
-rsync -av --delete --exclude='/ios/' --exclude='/macos/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
+# Retire the former public Life Events file. The private journal lives outside both trees.
+rsync -av --delete --filter='H /data/life-events.json' --exclude='/ios/' --exclude='/macos/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
 
 echo "📚 Preparing shared vocabulary data..."
 mkdir -p "$DATA_DIR"
@@ -63,13 +64,6 @@ if [ ! -e "$DATA_DIR/books.key" ]; then
 fi
 if [ ! -f "$DATA_DIR/vocabulary-overrides.json" ]; then
     cp "$BUILD_DIR/data/vocabulary-overrides.json" "$DATA_DIR/vocabulary-overrides.json"
-fi
-if [ ! -f "$DATA_DIR/life-events.json" ]; then
-    if [ -f "$BUILD_DIR/data/life-events.json" ]; then
-        cp "$BUILD_DIR/data/life-events.json" "$DATA_DIR/life-events.json"
-    else
-        printf '{\n  "events": [],\n  "updatedAt": null\n}\n' > "$DATA_DIR/life-events.json"
-    fi
 fi
 if [ ! -f "$DATA_DIR/time-entries.json" ]; then
     printf '{\n  "entries": [],\n  "activeEntry": null,\n  "updatedAt": null\n}\n' > "$DATA_DIR/time-entries.json"
@@ -124,9 +118,6 @@ VOCAB_DATA_PATH=$DATA_DIR/vocabulary-overrides.json
 VOCAB_PUBLIC_PATH=$WEB_ROOT/data/vocabulary-overrides.json
 VOCAB_REPO_DIR=$BUILD_DIR
 VOCAB_ADMIN_KEY=$VOCAB_ADMIN_KEY
-LIFE_EVENTS_DATA_PATH=$DATA_DIR/life-events.json
-LIFE_EVENTS_PUBLIC_PATH=$WEB_ROOT/data/life-events.json
-LIFE_EVENTS_ADMIN_KEY=$VOCAB_ADMIN_KEY
 TIME_ENTRIES_DATA_PATH=$DATA_DIR/time-entries.json
 TIME_ENTRIES_ADMIN_KEY=$VOCAB_ADMIN_KEY
 URINE_LOG_DATA_PATH=$DATA_DIR/urine-log.json
@@ -147,16 +138,6 @@ GIT_SSH_COMMAND="ssh -i $KEY_FILE -o IdentitiesOnly=yes"
 EOF
     chmod 600 "$DATA_DIR/vocabulary-api.env"
     echo "Created vocabulary admin key at $DATA_DIR/vocabulary-api.env"
-fi
-
-if ! grep -q '^LIFE_EVENTS_DATA_PATH=' "$DATA_DIR/vocabulary-api.env"; then
-    EXISTING_VOCAB_ADMIN_KEY=$(grep '^VOCAB_ADMIN_KEY=' "$DATA_DIR/vocabulary-api.env" | head -n 1 | cut -d= -f2-)
-    cat >> "$DATA_DIR/vocabulary-api.env" <<EOF
-LIFE_EVENTS_DATA_PATH=$DATA_DIR/life-events.json
-LIFE_EVENTS_PUBLIC_PATH=$WEB_ROOT/data/life-events.json
-LIFE_EVENTS_ADMIN_KEY=$EXISTING_VOCAB_ADMIN_KEY
-EOF
-    echo "Added Life Events API settings to $DATA_DIR/vocabulary-api.env"
 fi
 
 if ! grep -q '^TIME_ENTRIES_DATA_PATH=' "$DATA_DIR/vocabulary-api.env"; then
@@ -255,9 +236,8 @@ echo "🔒 Adjusting folder permissions..."
 sudo chown -R "$CURRENT_USER":"$CURRENT_USER" "$WEB_ROOT"
 mkdir -p "$WEB_ROOT/data"
 cp "$DATA_DIR/vocabulary-overrides.json" "$WEB_ROOT/data/vocabulary-overrides.json"
-cp "$DATA_DIR/life-events.json" "$WEB_ROOT/data/life-events.json"
 cp "$DATA_DIR/learning-english-custom.json" "$WEB_ROOT/data/learning-english-custom.json"
-chmod 644 "$WEB_ROOT/data/vocabulary-overrides.json" "$WEB_ROOT/data/life-events.json" "$WEB_ROOT/data/learning-english-custom.json"
+chmod 644 "$WEB_ROOT/data/vocabulary-overrides.json" "$WEB_ROOT/data/learning-english-custom.json"
 
 echo "🔁 Starting supervised vocabulary API..."
 /bin/bash "$BUILD_DIR/scripts/install-personal-api-service.sh"

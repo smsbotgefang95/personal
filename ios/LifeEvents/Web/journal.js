@@ -649,7 +649,7 @@
       .join('')
     return `<div class="le-length le-sync">${summary}<p>${esc(when)}</p>
  <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
- ${review}${restore}<p class="le-mini">Both apps use your private Personal journal. Changes save on this device first. The old browser table is a separate copy.</p></div>`
+ ${review}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. Changes save on this device first.</p></div>`
   }
   function banner() {
     const el = $('#le-banner')

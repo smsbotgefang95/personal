@@ -1,4 +1,4 @@
-// The browser reads four values and the existing website's built-in data. No sync code runs.
+// Read four legacy browser values and the protected historical baseline. No sync writes.
 (() => {
   "use strict";
   const keys = {
@@ -15,14 +15,15 @@
   const text = value => typeof value === "string" && !!value.trim();
   const empty = () => ({ events: [], deletedImportIds: [], topicOrderByArea: {}, hiddenTopicRows: {}, reflections: {} });
   class TransferError extends Error {}
-  function ensure(ok, message = "The built-in entries could not be verified. Check the Life Events page version.") {
+  function ensure(ok, message = "The historical entries could not be verified. No transfer was created.") {
     if (!ok) throw new TransferError(message);
   }
 
-  // Parse only the known literal tables, never a script or document. Notes in the
-  // website's sheet rows use unescaped multiline template literals.
+  // Used by the local CLI for the verified historical source only.
   function table(source, name) {
-    const match = new RegExp("^  const " + name + " = ([\\s\\S]*?^  [\\]}]);$", "m").exec(source);
+    ensure(/^[A-Z][A-Z0-9_]*$/.test(name));
+    const match = new RegExp("^  const " + name + " = (\\[[^\\n]*\\]|[\\s\\S]*?^  [\\]}]);$", "m")
+      .exec(source.replace(/\r\n?/g, "\n"));
     ensure(match);
     const json = match[1].replace(/"(?:[^"\\]|\\.)*"|\x60([^\x60]*)\x60/g, (value, note) => {
       if (note === undefined) return value;
@@ -32,57 +33,17 @@
     try { return JSON.parse(json); } catch { throw new TransferError("The built-in journal tables could not be read."); }
   }
 
-  // The trusted-source parity test verifies every field, ID and date against
-  // buildGoogleSheetEvents() in life-events.html, without shipping a second data file.
-  function baselineFromHTML(html) {
-    const source = html.replace(/\r\n?/g, "\n");
-    const rows = table(source, "GOOGLE_SHEET_ROWS");
-    const known = table(source, "KNOWN_PEOPLE");
-    const aliases = table(source, "PERSON_ALIASES");
-    const names = table(source, "PERSON_DISPLAY_NAMES");
-    const pinyin = table(source, "CHINESE_NAME_PINYIN");
-    ensure(Array.isArray(rows) && rows.length && Array.isArray(known) && known.every(text));
-    ensure([aliases, names, pinyin].every(obj => isObject(obj) && Object.values(obj).every(text)));
-    known.sort((a, b) => b.length - a.length);
-    function person(name) {
-      const value = aliases[name] || name;
-      if (names[value]) return names[value];
-      if (pinyin[value]) return /[\u3400-\u9fff]/.test(pinyin[value]) ? pinyin[value] : pinyin[value] + " " + value;
-      const chinese = Object.keys(pinyin).find(k => pinyin[k] === value);
-      return chinese ? value + " " + chinese : value;
-    }
-    function peopleFrom(note) {
-      const matches = [];
-      for (const name of known) {
-        if (!note.includes(name)) continue;
-        const display = person(name);
-        if (!matches.some(m => m.source.includes(name) || name.includes(m.source) || m.display === display)) {
-          matches.push({ source: name, display });
-        }
-      }
-      return matches.map(m => m.display).join(", ");
-    }
-    function sheetDate(year, note) {
-      const m = note.match(/(^|[^\d.])([01]?\d)\/([0-3]?\d)(?![\d.])/);
-      if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return year + "-12-31";
-      return year + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
-    }
-    return rows.map((row, index) => {
-      ensure(Array.isArray(row) && row.length === 4 && row.every(v => typeof v === "string"));
-      const [area, year, category, notes] = row;
-      const note = category + "\n" + notes;
-      const negative = /不能|没有|停止|复发|问题|流鼻血|太多|暂停|不可能|错过|降至|疲惫|疼|酸|尿频|黑眼圈|老花眼|高压|生气/.test(note);
-      const positive = /开始|完成|获得|顺利|帮助|使用|学习|参加|聚餐|旅行|看|买了|添置|自动化|升级|管理|训练/.test(note);
-      const watch = negative || /需要|必须|如何|怎么办|看要不要|安排|固定|记录/.test(note);
-      return {
-        id: "sheet-import-" + (index + 1), date: sheetDate(year, notes), area, sourceColumn: category,
-        title: year + " " + area + " - " + category, notes,
-        impact: negative ? -1 : positive ? 1 : 0, importance: watch ? 4 : positive ? 3 : 2,
-        energy: negative ? "Draining" : positive ? "Energizing" : "Neutral",
-        pattern: watch ? "Watch" : positive ? "Repeat more" : "One-time",
-        people: peopleFrom(note), tags: "google sheet, " + area.toLowerCase(),
-        lesson: 'Imported from Google Sheet tab "' + area + '", column "' + category + '".', action: ""
-      };
+  // Python may return sorted object keys. Restore the original transfer's byte
+  // order before matching its SHA-256, so older downloads remain comparable.
+  const baselineDigest = "d651969037103b96a616387dda5d002e586de514a8b1b7a83f3c36062d5d1355";
+  function canonicalRows(data) {
+    ensure(isObject(data) && Object.keys(data).length === 1 &&
+      Array.isArray(data.baseline) && data.baseline.length === 140);
+    const order = [...fields].filter(name => name !== "endDate");
+    return data.baseline.map((event, i) => {
+      ensure(isObject(event) && event.id === "sheet-import-" + (i + 1) &&
+        Object.keys(event).length === order.length && order.every(name => Object.hasOwn(event, name)));
+      return Object.fromEntries(order.map(name => [name, event[name]]));
     });
   }
 
@@ -176,7 +137,7 @@
     return { json, report: { ...counts, baselineSHA256, mergedSHA256 } };
   }
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { TransferError, baselineFromHTML, readBrowser, prepare, merge, validate, empty, mount };
+    module.exports = { TransferError, baselineDigest, table, readBrowser, prepare, merge, validate, empty, mount };
     return;
   }
   mount(window);
@@ -195,12 +156,20 @@
     try {
       ensure(view.top === view.self && view.isSecureContext, "Open this page directly on the secure Personal website or localhost.");
       node("origin").textContent = view.location.origin;
-      const saved = readBrowser(view.localStorage);
-      const res = await view.fetch("./life-events.html", {
-      mode: "same-origin", credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer"
+      const res = await view.fetch("/api/life-journal", {
+        method: "GET", mode: "same-origin", credentials: "same-origin", cache: "no-store",
+        redirect: "error", referrerPolicy: "no-referrer",
+        headers: { "X-Life-Journal": "web", "X-Life-Transfer": "baseline" }
       });
+      if (res.status === 401) {
+        node("pairing").hidden = false;
+        throw new TransferError("Pair this browser on the Life Events page. Then return here and reload to check the old entries.");
+      }
       ensure(res.ok);
-      const { json, report } = await prepare(baselineFromHTML(await res.text()), saved);
+      const baseline = canonicalRows(await res.json());
+      const saved = readBrowser(view.localStorage);
+      const { json, report } = await prepare(baseline, saved);
+      ensure(report.baselineSHA256 === baselineDigest);
       for (const [key, count] of Object.entries(report)) node(key).textContent = String(count);
       if (!report.saved) {
         node("warning").textContent = "No saved entries were found in this browser. This file contains only built-in entries. Check your original browser, profile and site before continuing.";

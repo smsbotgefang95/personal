@@ -13,11 +13,23 @@ Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or M
 
 Changes persist locally before sync. The apps check for updates on launch, activation, reconnection, after edits, and every minute while active. The server uses a revision check and keeps the initial revision and 24 recent prior versions. Edits to separate fields can merge automatically. An overlapping edit pauses uploads until the user picks a version. Avoid removing the app or clearing its storage with pending edits.
 
-Both apps use `/api/life-journal` on Personal. The old web table and its public data route remain separate. Never post a private journal to the legacy endpoint. The transfer page reads browser entries locally and offers a one-time JSON export. Keep that plaintext export outside any checkout, web root, and shared directory. Verify its SHA-256 and entry counts before using `server/life_journal.py initialize` on an empty store. Preserve every original ID. For exact duplicate imports, the redundant copy can carry `archived: true` and `duplicateOf` pointing to the retained ID.
+Both apps and the paired Life Events page use `/api/life-journal` on Personal. The public data endpoint is retired. The transfer page reads browser entries locally and offers a one-time JSON export. Keep that plaintext export outside any checkout, web root, and shared directory. Verify its SHA-256 and entry counts before using `server/life_journal.py initialize` on an empty store. Preserve every original ID. For exact duplicate imports, the redundant copy can carry `archived: true` and `duplicateOf` pointing to the retained ID.
 
 Each installation needs its own random 32-byte secret represented as 64 lowercase hexadecimal characters. The server registration command takes the SHA-256 of that text on standard input. Register each new device under a distinct label. Pair through the native secure field or a private, owner-only `Library/Application Support/LifeEvents/Device.key` bootstrap file. Never bundle a key or put it in source control. The app removes the bootstrap after import. Keep the server and local accounts protected. The user data is readable by the server account and the local app.
 
 `python3 server/life_journal.py status` on the server reports counts, the ID checksum, and recent reads. Compare with `Library/Application Support/LifeEvents/Status.json` in the app data directory. The receipt covers IDs and counts. It contains no note text. The local journal and any transfer backup are private.
+
+## Pairing the website
+
+Click Connect this browser on the Life Events page in the intended browser profile. Verify the request ID in that tab. Within ten minutes, use `python3 server/life_journal.py approve-web REQUEST_ID LABEL` as the Personal service user on the server. Pick a unique label for this browser. Only the browser holding the matching secure cookie receives access. Use Disconnect browser or `python3 server/life_journal.py revoke-web LABEL` to end the session. Sessions expire after 180 days. Pair again on expiry or after clearing cookies.
+
+The web table loads only the private server copy. It checks on focus and every 30 seconds while visible. Online saves wait for server confirmation and preserve unrelated fields. If a save fails, keep the tab open and retry. Browser-only entries from before this switch remain in the old local storage as a backup. The transfer page requires a paired browser and never writes to the server.
+
+The original import and display options live in a separate private file. To provision it on a fresh server, pipe the verified output from the release checkout over SSH. The installer only accepts the pinned historical package and never replaces the journal.
+
+```sh
+node -e "process.stdout.write(JSON.stringify(require('./scripts/life-events-export.cjs').webResources()))" | ssh personal-prod 'cd /home/dev1/personal && python3 server/life_journal.py install-web-data'
+```
 
 ## Offline checks
 
@@ -26,8 +38,9 @@ Run from the repository root. The UI tests use jsdom with a synthetic journal an
 ```sh
 work="$(mktemp -d)"
 npm install --ignore-scripts --prefix "$work" jsdom@26.1.0
-NODE_PATH="$work/node_modules" node --test ios/Tests/LifeEvents*Tests.cjs scripts/test-life-events-transfer.cjs
+NODE_PATH="$work/node_modules" node --test ios/Tests/LifeEvents*Tests.cjs scripts/test-life-events-transfer.cjs scripts/test-life-journal-ui.cjs
 python3 scripts/test-life-journal-api.py
+python3 scripts/test-life-journal-browser.py
 xcrun swiftc -module-cache-path "$work/Modules" ios/LifeEvents/JournalBridge.swift ios/Tests/LifeEventsBridgeTests.swift -o "$work/check-life-events"
 "$work/check-life-events"
 ```

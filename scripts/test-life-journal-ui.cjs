@@ -1,0 +1,329 @@
+// Run with Node 20+ and jsdom 26 on NODE_PATH:
+// node --test scripts/test-life-journal-ui.cjs
+// No HTTP server or user data. The page runs in jsdom against a fake in-memory journal.
+'use strict'
+
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const { resolve } = require('node:path')
+const vm = require('node:vm')
+const { JSDOM, VirtualConsole } = require('jsdom')
+
+const source = (file) => readFileSync(resolve(__dirname, '..', file), 'utf8')
+const html = source('life-events.html')
+const app = source('assets/life-journal-web.js')
+const requestId = 'ab'.repeat(12)
+const mobile = {
+  id: 'phone-1', date: '2026-05-10', area: 'Social', areas: ['Social', 'Health'],
+  sourceColumn: '城市漫步 & 茶', title: 'Afternoon walk', notes: '公园散步\n下雨了 ☔️',
+  people: 'Alex, Casey', bookmarked: true, exactDate: true,
+  futureField: { history: ['α', '原文'] },
+}
+const imported = {
+  id: 'sheet-import-1', date: '2025-12-31', area: 'Social', sourceColumn: '聚会',
+  title: 'Dinner', notes: '  Dinner\n一起喝茶  ', tags: 'test, imported',
+  impact: 1, importance: 4, energy: 'Energizing', pattern: 'Watch',
+}
+
+function fixture() {
+  return structuredClone({
+    events: [
+      mobile, imported,
+      { ...imported, id: 'sheet-import-2', notes: 'deleted note' },
+      { ...imported, id: 'hidden', sourceColumn: 'Quiet', notes: 'hidden note' },
+      { ...imported, id: 'archived', archived: true, notes: 'archived note' },
+      { ...imported, id: 'legacy-hidden', area: 'Parent', sourceColumn: '视频', notes: 'hidden parent' },
+    ],
+    reflections: { 2025: 'Original thought', '2026-05': '五月小记' },
+    deletedImportIds: ['sheet-import-2'],
+    hiddenTopicRows: { Social: ['Quiet'] },
+    topicOrderByArea: { Social: ['聚会', 'Quiet'] },
+    futureMetadata: { keep: ['未知', 1, false] },
+  })
+}
+
+function openPage(t, { locked = false } = {}) {
+  const errors = []
+  const virtualConsole = new VirtualConsole().on('jsdomError', (error) => errors.push(error))
+  const dom = new JSDOM(html, {
+    url: 'https://example.test/life-events.html',
+    runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole,
+  })
+  const { window } = dom
+  const { document } = window
+  t.after(() => {
+    window.close()
+    assert.deepEqual(errors, [])
+  })
+  window.scrollTo = window.HTMLElement.prototype.scrollIntoView = () => {}
+  window.ResizeObserver = class { observe() {} }
+  Object.defineProperty(window, 'localStorage', {
+    get() {
+      errors.push(new Error('Life Events must not use localStorage'))
+      throw errors.at(-1)
+    },
+  })
+
+  const server = { revision: 7, data: fixture(), requests: [], locked }
+  window.confirm = () => true
+  const snapshot = () => ({ revision: server.revision, data: server.data })
+  window.fetch = async (url, init = {}) => {
+    try {
+      const method = init.method || 'GET'
+      const headers = new Headers(init.headers)
+      const mode = headers.get('X-Life-Journal')
+      const body = init.body ? JSON.parse(init.body) : null
+      assert.equal(new URL(url, window.location.href).href, 'https://example.test/api/life-journal')
+      assert.equal(init.credentials, 'same-origin')
+      assert.equal(init.cache, 'no-store')
+      assert.equal(init.redirect, 'error')
+      const respond = (status, value) => {
+        server.requests.push({ method, mode, status, body })
+        return Response.json(value, { status })
+      }
+      assert.equal(headers.has('Authorization'), false)
+      if (mode === 'pair') {
+        assert.equal(method, 'POST')
+        assert.match(headers.get('Content-Type'), /^application\/json/)
+        assert.deepEqual(body, {})
+        return respond(200, { requestId })
+      }
+      assert.equal(mode, 'web')
+      if (server.locked) return respond(401, { error: 'device_required' })
+      if (method === 'GET') return respond(200, {
+        ...snapshot(), directory: { known: ['Casey', 'Alex'], topics: [['Social', '聚会']] },
+      })
+      assert.equal(method, 'POST')
+      assert.match(headers.get('Content-Type'), /^application\/json/)
+      assert.deepEqual(Object.keys(body).sort(), ['data', 'revision'])
+      if (body.revision !== server.revision) return respond(409, snapshot())
+      server.data = body.data
+      server.revision++
+      return respond(200, snapshot())
+    } catch (error) {
+      errors.push(error)
+      throw error
+    }
+  }
+
+  const find = (selector) => document.querySelector(selector)
+  const get = (selector) => {
+    const element = find(selector)
+    assert.ok(element, 'Missing control ' + selector)
+    return element
+  }
+  const click = (selector) => get(selector).click()
+  const fill = (selector, value) => {
+    const element = get(selector)
+    element.value = value
+    for (const name of ['input', 'change']) element.dispatchEvent(new window.Event(name, { bubbles: true }))
+  }
+  const wait = async (predicate, description) => {
+    const start = Date.now()
+    while (!predicate()) {
+      if (errors.length) throw errors[0]
+      if (Date.now() - start > 2500) {
+        assert.fail('Timed out waiting for ' + description + ' (' + get('#journalStatus').textContent + ')')
+      }
+      await new Promise((done) => setTimeout(done, 10))
+    }
+  }
+  const showSocial = async () => {
+    const tab = '[data-area-tab="Social"]'
+    await wait(() => find(tab) && get('#journalGate').hidden, 'authorized timeline')
+    click(tab)
+  }
+  const edit = (id) => {
+    click('[data-entry="' + id + '"]')
+    click('#entryMenu [data-edit]')
+    assert.equal(get('#eventId').value, id)
+  }
+  const save = () => click('#eventForm [type="submit"]')
+  assert.ok(find('script[src^="assets/life-journal-web.js"]'))
+  vm.runInContext(app, dom.getInternalVMContext(), { filename: 'assets/life-journal-web.js' })
+  return { window, server, find, get, click, fill, wait, showSocial, edit, save }
+}
+
+test('an unpaired browser starts locked, and requesting access does not unlock it', async (t) => {
+  const { server, find, get, click, wait } = openPage(t, { locked: true })
+  await wait(() => !get('#journalPair').hidden && !get('#journalGate').hidden, 'access gate')
+  assert.equal(server.requests[0].status, 401)
+  assert.equal(get('#journalPage').hidden, true)
+  assert.equal(find('[data-entry]'), null)
+  click('#journalPair')
+  await wait(() => get('#journalRequest').textContent.includes(requestId), 'pairing request ID')
+  assert.equal(server.requests.filter((x) => x.mode === 'pair').length, 1)
+  assert.equal(get('#journalGate').hidden, false)
+  assert.equal(find('[data-entry]'), null)
+  assert.equal(server.revision, 7)
+  server.locked = false
+  click('#journalRetry')
+  await wait(() => get('#journalGate').hidden, 'browser approval')
+  assert.equal(get('#journalRequest').textContent, '')
+  assert.equal(get('#journalPage').hidden, false)
+  assert.ok(find('[data-entry]'))
+  server.locked = true
+  click('#journalSyncNow')
+  await wait(() => !get('#journalGate').hidden, 'revocation')
+  assert.equal(get('#journalPage').hidden, true)
+})
+
+test('mobile notes and topics open in the editor without exposing archived or hidden entries', async (t) => {
+  const { server, get, click, showSocial, edit, fill, save, wait } = openPage(t)
+  await showSocial()
+  assert.equal(server.requests[0].method, 'GET')
+  const list = get('#eventList')
+  assert.deepEqual(Array.from(list.querySelectorAll('[data-entry]'), (e) => e.dataset.entry).sort(),
+    [mobile.id, imported.id].sort())
+  assert.match(list.textContent, /城市漫步 & 茶/)
+  assert.match(list.textContent, /公园散步/)
+  assert.match(list.textContent, /下雨了 ☔️/)
+  assert.doesNotMatch(list.textContent, /hidden note|archived note|deleted note/)
+  click('[data-area-tab="Health"]')
+  assert.match(list.textContent, /公园散步/)
+  assert.doesNotMatch(list.textContent, /一起喝茶/)
+  edit(mobile.id)
+  assert.equal(get('#eventSourceColumn').value, mobile.sourceColumn)
+  assert.equal(get('#eventNotes').value, mobile.notes)
+  assert.equal(get('#eventBookmarked').checked, true)
+  assert.equal(get('#eventOtherAreas [value="Health"]').checked, true)
+  const notes = '沿河散步\n• 带了茶 🍵\n• <b>小雨</b>'
+  fill('#eventNotes', notes)
+  save()
+  await wait(() => server.revision === 8, 'edited note')
+  const updated = server.data.events.find((x) => x.id === mobile.id)
+  assert.equal(updated.notes, notes)
+  for (const key of ['sourceColumn', 'areas', 'bookmarked', 'exactDate', 'people', 'futureField']) {
+    assert.deepEqual(updated[key], mobile[key], key)
+  }
+  const { events, ...metadata } = fixture()
+  const { events: after, ...newMetadata } = server.data
+  assert.deepEqual(newMetadata, metadata)
+  assert.deepEqual(after.filter((x) => x.id !== mobile.id), events.slice(1))
+  assert.equal(after.length, events.length)
+})
+
+test('Archive preserves the entire imported record, with no deletion marker', async (t) => {
+  const { window, server, get, find, click, showSocial, wait } = openPage(t)
+  await showSocial()
+  let confirmations = 0
+  window.confirm = () => ++confirmations === 2
+  click('[data-entry="' + imported.id + '"]')
+  assert.match(get('#entryMenu [data-delete]').textContent, /archive/i)
+  click('#entryMenu [data-delete]')
+  assert.equal(confirmations, 1)
+  assert.equal(server.requests.filter((x) => x.method === 'POST').length, 0)
+  click('[data-entry="' + imported.id + '"]')
+  click('#entryMenu [data-delete]')
+  await wait(() => server.revision === 8, 'archived record')
+  const expected = fixture()
+  expected.events.find((x) => x.id === imported.id).archived = true
+  assert.deepEqual(server.data, expected)
+  await wait(() => !find('[data-entry="' + imported.id + '"]'), 'archived item hidden')
+})
+
+test('a new web event uses the selected area and is added once to the shared journal', async (t) => {
+  const { server, get, click, showSocial, fill, save, wait } = openPage(t)
+  await showSocial()
+  click('#newEventBtn')
+  assert.equal(get('#eventArea').value, 'Social')
+  fill('#eventDate', '2026-05-11')
+  fill('#eventSourceColumn', '聚会')
+  fill('#eventTitle', 'Morning tea')
+  fill('#eventNotes', '茶与点心')
+  click('#eventBookmarked')
+  click('#eventOtherAreas [value="Health"]')
+  save()
+  await wait(() => server.revision === 8, 'new web event')
+  const added = server.data.events.filter((x) => x.title === 'Morning tea')
+  assert.equal(added.length, 1)
+  assert.ok(added[0].id)
+  assert.equal(added[0].area, 'Social')
+  assert.deepEqual(added[0].areas, ['Social', 'Health'])
+  assert.equal(added[0].bookmarked, true)
+  assert.equal(added[0].sourceColumn, '聚会')
+  assert.equal(added[0].notes, '茶与点心')
+  assert.deepEqual(server.data.events.filter((x) => x.id !== added[0].id), fixture().events)
+})
+
+test('manual sync refreshes the journal but keeps a draft based on the original event', async (t) => {
+  const { server, get, click, showSocial, edit, fill, save, wait } = openPage(t)
+  await showSocial()
+  edit(mobile.id)
+  const draft = 'Web draft'
+  fill('#eventTitle', draft)
+  const remote = server.data.events.find((x) => x.id === mobile.id)
+  remote.notes = '手机上修改的笔记'
+  remote.bookmarked = false
+  server.data.reflections['2026-05'] = '在手机上回顾'
+  server.revision++
+  click('#journalSyncNow')
+  await wait(() => server.requests.filter((x) => x.method === 'GET').length === 2 &&
+    !get('#journalSyncNow').disabled, 'manual read')
+  assert.equal(get('#eventTitle').value, draft)
+  assert.equal(get('#eventId').value, mobile.id)
+  save()
+  await wait(() => server.revision === 9, 'merged remote notes and local title')
+  const saved = server.data.events.find((x) => x.id === mobile.id)
+  assert.equal(saved.title, draft)
+  assert.equal(saved.notes, remote.notes)
+  assert.equal(saved.bookmarked, false)
+  assert.equal(server.data.reflections['2026-05'], '在手机上回顾')
+  assert.deepEqual(server.requests.filter((x) => x.method === 'POST').map((x) => x.body.revision), [8])
+})
+
+test('a stale write retries at the server revision without reverting unrelated changes', async (t) => {
+  const { server, showSocial, edit, fill, save, wait } = openPage(t)
+  await showSocial()
+  edit(mobile.id)
+  fill('#eventNotes', 'Web notes')
+  server.data.events.find((x) => x.id === imported.id).notes = 'Mac notes'
+  server.data.reflections['2026'] = 'Mac reflection'
+  server.revision++
+  save()
+  await wait(() => server.revision === 9, 'retry after 409')
+  const posts = server.requests.filter((x) => x.method === 'POST')
+  assert.deepEqual(posts.map((x) => [x.body.revision, x.status]), [[7, 409], [8, 200]])
+  assert.equal(server.data.events.find((x) => x.id === mobile.id).notes, 'Web notes')
+  assert.equal(server.data.events.find((x) => x.id === imported.id).notes, 'Mac notes')
+  assert.equal(server.data.reflections['2026'], 'Mac reflection')
+})
+
+for (const choice of ['Editing', 'Mine', 'Remote']) {
+  test('simultaneous edits to the same field: keep ' + choice.toLowerCase(), async (t) => {
+    const { server, get, click, showSocial, edit, fill, save, wait } = openPage(t)
+    await showSocial()
+    edit(mobile.id)
+    fill('#eventNotes', 'Web draft')
+    server.data.events.find((x) => x.id === mobile.id).notes = 'Mac edit'
+    server.revision++
+    save()
+    await wait(() => !get('#journalConflict').hidden, 'conflict dialog')
+    assert.equal(get('#journalMine').textContent, 'Web draft')
+    assert.equal(get('#journalRemote').textContent, 'Mac edit')
+    click('#journalKeep' + choice)
+    await wait(() => get('#journalConflict').hidden && !get('#journalPage').inert, 'conflict choice')
+    assert.equal(get('#eventWorkspace').hidden, choice !== 'Editing')
+    if (choice === 'Editing') assert.equal(get('#eventNotes').value, 'Web draft')
+    assert.equal(server.revision, choice === 'Mine' ? 9 : 8)
+    assert.equal(server.data.events.find((x) => x.id === mobile.id).notes,
+      choice === 'Mine' ? 'Web draft' : 'Mac edit')
+  })
+}
+
+test('a web reflection updates only its period and preserves device edits', async (t) => {
+  const { server, get, click, showSocial, fill, wait } = openPage(t)
+  await showSocial()
+  click('#journalStatus')
+  fill('#journalPeriod', '2026-05')
+  assert.equal(get('#journalReflection').value, '五月小记')
+  fill('#journalReflection', '从这个月学到了什么？')
+  server.data.events.find((x) => x.id === mobile.id).notes = 'iPhone update'
+  server.revision++
+  const expected = structuredClone(server.data)
+  expected.reflections['2026-05'] = '从这个月学到了什么？'
+  click('#journalReflectionSave')
+  await wait(() => server.revision === 9, 'reflection retry')
+  assert.deepEqual(server.data, expected)
+})

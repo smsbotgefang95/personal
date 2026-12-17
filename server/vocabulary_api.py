@@ -25,7 +25,6 @@ from zoneinfo import ZoneInfo
 
 
 DEFAULT_PAYLOAD = {"labels": {}, "meanings": {}, "updatedAt": None}
-DEFAULT_LIFE_EVENTS_PAYLOAD = {"events": [], "deletedImportIds": [], "topicOrderByArea": {}, "hiddenTopicRows": {}, "updatedAt": None}
 DEFAULT_TIME_ENTRIES_PAYLOAD = {"entries": [], "activeEntry": None, "taskOverrides": {}, "taskMerges": {}, "deletedEntryKeys": [], "updatedAt": None}
 DEFAULT_URINE_LOG_PAYLOAD = {"entries": [], "updatedAt": None}
 DEFAULT_WATER_LOG_PAYLOAD = {"entries": [], "updatedAt": None}
@@ -88,11 +87,6 @@ TRAVEL_MAX_BYTES = 512 * 1024
 TRAVEL_POST_MAX_BYTES = 1600 * 1024  # Base, previous attempt, latest trip and v2 envelope.
 TRAVEL_LOCK = threading.Lock()
 GIT_SYNC = os.environ.get("VOCAB_GIT_SYNC", "1") != "0"
-LIFE_EVENTS_DATA_PATH = env_path("LIFE_EVENTS_DATA_PATH", "~/personal-data/life-events.json")
-LIFE_EVENTS_PUBLIC_PATH = os.environ.get("LIFE_EVENTS_PUBLIC_PATH")
-LIFE_EVENTS_PUBLIC_PATH = Path(LIFE_EVENTS_PUBLIC_PATH).expanduser() if LIFE_EVENTS_PUBLIC_PATH else None
-LIFE_EVENTS_REPO_DATA_PATH = REPO_DIR / "data" / "life-events.json"
-LIFE_EVENTS_ADMIN_KEY = os.environ.get("LIFE_EVENTS_ADMIN_KEY", ADMIN_KEY)
 TIME_ENTRIES_DATA_PATH = env_path("TIME_ENTRIES_DATA_PATH", "~/personal-data/time-entries.json")
 TIME_ENTRIES_ADMIN_KEY = os.environ.get("TIME_ENTRIES_ADMIN_KEY", ADMIN_KEY)
 LOGIC_PROGRESS_DATA_PATH = env_path("LOGIC_PROGRESS_DATA_PATH", "~/personal-data/logic-progress.json")
@@ -564,125 +558,6 @@ def load_payload():
         "meanings": clean_map(payload.get("meanings")),
         "updatedAt": payload.get("updatedAt"),
     }
-
-
-def fallback_event_title(event):
-    title = " ".join(part for part in (event.get("date"), event.get("area")) if part)
-    if event.get("sourceColumn"):
-        title = f"{title} - {event['sourceColumn']}" if title else event["sourceColumn"]
-    return title
-
-
-def clean_event(value):
-    if not isinstance(value, dict):
-        return None
-    event = {}
-    limits = {
-        "id": 120,
-        "date": 32,
-        "endDate": 32,
-        "area": 80,
-        "sourceColumn": 120,
-        "title": 240,
-        "notes": 5000,
-        "energy": 40,
-        "pattern": 80,
-        "people": 800,
-        "tags": 800,
-        "lesson": 2000,
-        "action": 1000,
-    }
-    for key, limit in limits.items():
-        item = value.get(key, "")
-        if item is None:
-            item = ""
-        if not isinstance(item, str):
-            item = str(item)
-        event[key] = item.strip()[:limit]
-    for key in ("impact", "importance"):
-        try:
-            event[key] = int(value.get(key, 0))
-        except (TypeError, ValueError):
-            event[key] = 0
-    if not event["title"]:
-        event["title"] = fallback_event_title(event)[:limits["title"]]
-    if not event["id"] or not event["date"]:
-        return None
-    return event
-
-
-def clean_deleted_import_ids(value):
-    if not isinstance(value, list):
-        return []
-    cleaned = []
-    seen = set()
-    for item in value[:1500]:
-        item = str(item).strip()
-        if not item.startswith("sheet-import-"):
-            continue
-        suffix = item.removeprefix("sheet-import-")
-        if not suffix.isdigit() or item in seen:
-            continue
-        seen.add(item)
-        cleaned.append(item[:120])
-    return cleaned
-
-
-def clean_topic_order_by_area(value):
-    if not isinstance(value, dict):
-        return {}
-    cleaned = {}
-    for area, topics in list(value.items())[:100]:
-        area = str(area).strip()[:80]
-        if not area or not isinstance(topics, list):
-            continue
-        seen = set()
-        clean_topics = []
-        for topic in topics[:300]:
-            topic = str(topic).strip()[:120]
-            if not topic or topic in seen:
-                continue
-            seen.add(topic)
-            clean_topics.append(topic)
-        if clean_topics:
-            cleaned[area] = clean_topics
-    return cleaned
-
-
-def clean_hidden_topic_rows(value):
-    return clean_topic_order_by_area(value)
-
-
-def clean_life_events_payload(value):
-    if not isinstance(value, dict):
-        value = {}
-    incoming_events = value.get("events", [])
-    if not isinstance(incoming_events, list):
-        incoming_events = []
-    events = []
-    seen = set()
-    for item in incoming_events[:1500]:
-        event = clean_event(item)
-        if not event or event["id"] in seen:
-            continue
-        seen.add(event["id"])
-        events.append(event)
-    return {
-        "events": events,
-        "deletedImportIds": clean_deleted_import_ids(value.get("deletedImportIds")),
-        "topicOrderByArea": clean_topic_order_by_area(value.get("topicOrderByArea")),
-        "hiddenTopicRows": clean_hidden_topic_rows(value.get("hiddenTopicRows")),
-        "updatedAt": value.get("updatedAt"),
-    }
-
-
-def load_life_events_payload():
-    try:
-        with LIFE_EVENTS_DATA_PATH.open("r", encoding="utf-8") as handle:
-            payload = json.load(handle)
-    except (FileNotFoundError, json.JSONDecodeError):
-        payload = DEFAULT_LIFE_EVENTS_PAYLOAD.copy()
-    return clean_life_events_payload(payload)
 
 
 def clean_time_text(value, limit=240):
@@ -1582,32 +1457,6 @@ def sync_to_git(payload):
         return {"status": "failed", "error": str(exc)}
 
 
-def sync_life_events_to_git(payload):
-    if not GIT_SYNC or not (REPO_DIR / ".git").exists():
-        return {"status": "skipped"}
-    try:
-        atomic_write(LIFE_EVENTS_REPO_DATA_PATH, payload)
-        add = run_git(["add", "data/life-events.json"])
-        if add.returncode != 0:
-            return {"status": "failed", "error": add.stderr.strip() or add.stdout.strip()}
-        diff = run_git(["diff", "--cached", "--quiet"])
-        if diff.returncode == 0:
-            return {"status": "unchanged"}
-        commit = run_git([
-            "-c", "user.name=Personal Life Events Bot",
-            "-c", "user.email=life-events-bot@personal.homehomehooray.com",
-            "commit", "-m", "Update life events data",
-        ])
-        if commit.returncode != 0:
-            return {"status": "failed", "error": commit.stderr.strip() or commit.stdout.strip()}
-        push = run_git(["push", "origin", "HEAD:main"])
-        if push.returncode != 0:
-            return {"status": "failed", "error": push.stderr.strip() or push.stdout.strip()}
-        return {"status": "pushed"}
-    except Exception as exc:
-        return {"status": "failed", "error": str(exc)}
-
-
 def sync_learning_english_custom_to_git(payload):
     if not GIT_SYNC or not (REPO_DIR / ".git").exists():
         return {"status": "skipped"}
@@ -1641,16 +1490,6 @@ def write_all(payload):
     git_result = sync_to_git(payload)
     if PUBLIC_PATH:
         atomic_write(PUBLIC_PATH, payload)
-    return git_result
-
-
-def write_life_events(payload):
-    atomic_write(LIFE_EVENTS_DATA_PATH, payload)
-    if LIFE_EVENTS_PUBLIC_PATH:
-        atomic_write(LIFE_EVENTS_PUBLIC_PATH, payload)
-    git_result = sync_life_events_to_git(payload)
-    if LIFE_EVENTS_PUBLIC_PATH:
-        atomic_write(LIFE_EVENTS_PUBLIC_PATH, payload)
     return git_result
 
 
@@ -2455,7 +2294,7 @@ class Handler(BaseHTTPRequestHandler):
         if cors:
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Vocab-Admin-Key, X-Life-Events-Admin-Key, X-Time-Tracking-Admin-Key, X-Urine-Log-Admin-Key, X-Water-Log-Admin-Key, X-Learning-English-Admin-Key, X-Smart-Shopping-Admin-Key")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Vocab-Admin-Key, X-Time-Tracking-Admin-Key, X-Urine-Log-Admin-Key, X-Water-Log-Admin-Key, X-Learning-English-Admin-Key, X-Smart-Shopping-Admin-Key")
         self.end_headers()
         self.wfile.write(body)
 
@@ -2731,7 +2570,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Vocab-Admin-Key, X-Life-Events-Admin-Key, X-Time-Tracking-Admin-Key, X-Urine-Log-Admin-Key, X-Water-Log-Admin-Key, X-Learning-English-Admin-Key, X-Smart-Shopping-Admin-Key")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Vocab-Admin-Key, X-Time-Tracking-Admin-Key, X-Urine-Log-Admin-Key, X-Water-Log-Admin-Key, X-Learning-English-Admin-Key, X-Smart-Shopping-Admin-Key")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
 
@@ -2803,8 +2642,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, load_smart_shopping_payload())
             return
         if path == "/api/life-events":
-            self.send_json(200, load_life_events_payload())
-            return
+            return self.send_json(410, {"error": "retired"}, cors=False)
         if path == "/api/citizenship/question-progress":
             self.send_json(200, load_question_progress_payload())
             return
@@ -3115,21 +2953,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"ok": True, "payload": payload})
             return
         if path == "/api/life-events":
-            if LIFE_EVENTS_ADMIN_KEY and self.headers.get("X-Life-Events-Admin-Key") != LIFE_EVENTS_ADMIN_KEY:
-                self.send_json(401, {"ok": False, "error": "admin_key_required"})
-                return
-            try:
-                length = int(self.headers.get("Content-Length", "0"))
-                raw = self.rfile.read(min(length, 1024 * 1024 * 2))
-                incoming = json.loads(raw.decode("utf-8"))
-            except (ValueError, json.JSONDecodeError):
-                self.send_json(400, {"ok": False, "error": "invalid_json"})
-                return
-            payload = clean_life_events_payload(incoming)
-            payload["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-            git_result = write_life_events(payload)
-            self.send_json(200, {"ok": True, "payload": payload, "git": git_result})
-            return
+            return self.send_json(410, {"error": "retired"}, cors=False)
         if path == "/api/learning-english/vocabulary-autofill":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -3203,9 +3027,6 @@ def main():
     DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
     if not DATA_PATH.exists():
         write_all(DEFAULT_PAYLOAD.copy())
-    LIFE_EVENTS_DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
-    if not LIFE_EVENTS_DATA_PATH.exists():
-        write_life_events(DEFAULT_LIFE_EVENTS_PAYLOAD.copy())
     TIME_ENTRIES_DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
     if not TIME_ENTRIES_DATA_PATH.exists():
         write_time_entries(DEFAULT_TIME_ENTRIES_PAYLOAD.copy())

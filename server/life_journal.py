@@ -4,6 +4,9 @@ Run with the service user's account:
   python3 server/life_journal.py register iphone  # stdin: SHA-256 hex of token text
   python3 server/life_journal.py initialize       # stdin: journal data, once only
   python3 server/life_journal.py status           # counts and readback only
+  python3 server/life_journal.py approve-web REQUEST_ID LABEL
+  python3 server/life_journal.py revoke-web LABEL
+  python3 server/life_journal.py install-web-data # stdin: pinned webResources JSON
 """
 
 import argparse
@@ -16,14 +19,23 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 import sys
 import tempfile
+import time
 
 
 MAX_BYTES = 12 * 1024 * 1024
+WEB_DATA_SHA256 = "37a8d16c8f7b4f9af288131827011066f4a12018b04f9f4a1b369c38f5b377c2"
 LABEL = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
+REQUEST_ID = re.compile(r"[0-9a-f]{24}")
+WEB_COOKIE = "__Secure-LifeJournal"
+WEB_AGE = 180 * 86400
+PAIR_AGE = 10 * 60
+MAX_PENDING = 64
+MAX_BROWSERS = 128
 FAILURES = (OSError, ValueError, RuntimeError, OverflowError)
 
 
@@ -150,7 +162,99 @@ def devices(root):
     return items
 
 
+def browser_sessions(root):
+    try:
+        sessions = read(root / "web.json", 65536)
+    except FileNotFoundError:
+        return {"pending": {}, "approved": {}}
+    check(sessions.keys() == {"pending", "approved"})
+    now = time.time()
+    for group, pattern, limit in (("pending", REQUEST_ID, MAX_PENDING),
+                                  ("approved", LABEL, MAX_BROWSERS)):
+        items = sessions[group]
+        check(isinstance(items, dict) and len(items) <= limit)
+        for key, item in list(items.items()):
+            check(pattern.fullmatch(key) and isinstance(item, dict)
+                  and item.keys() == {"digest", "until"}
+                  and isinstance(item["digest"], str) and HEX64.fullmatch(item["digest"])
+                  and type(item["until"]) is int)
+            if item["until"] <= now:
+                del items[key]
+    return sessions
+
+
+def cookie_digest(headers):
+    values = []
+    for line in headers.get_all("Cookie", []):
+        for pair in line.split(";"):
+            name, _, value = pair.strip().partition("=")
+            if name.strip() == WEB_COOKIE:
+                values.append(value)
+    if len(values) == 1 and HEX64.fullmatch(values[0]):
+        return sha(values[0].encode("ascii"))
+    return None
+
+
+def cookie(token):
+    return (f"{WEB_COOKIE}={token}; Path=/api/life-journal; Max-Age={WEB_AGE if token else 0}; "
+            "Secure; HttpOnly; SameSite=Strict")
+
+
+def matching(items, digest):
+    if digest:
+        return next((key for key, item in items.items()
+                     if hmac.compare_digest(digest, item["digest"])), None)
+
+
+def manage_browser(root, headers, action):
+    sessions = browser_sessions(root)
+    digest = cookie_digest(headers)
+    approved, pending = sessions["approved"], sessions["pending"]
+    label = matching(approved, digest)
+    old = matching(pending, digest)
+    if action == "signout":
+        if label or old:
+            approved.pop(label, None)
+            pending.pop(old, None)
+            write(root / "web.json", sessions)
+        return 200, {"ok": True}, cookie("")
+    if label:
+        return 409, {"error": "already_paired"}
+    pending.pop(old, None)
+    if len(pending) >= MAX_PENDING:
+        return 429, {"error": "too_many_requests"}
+    # The browser sees only the request ID in JSON. It grants no access.
+    request_id = secrets.token_hex(12)
+    check(request_id not in pending)
+    token = secrets.token_hex(32)
+    pending[request_id] = {"digest": sha(token.encode("ascii")), "until": int(time.time()) + PAIR_AGE}
+    write(root / "web.json", sessions)
+    return 200, {"requestId": request_id}, cookie(token)
+
+
+def approve_web(root, request_id, label):
+    check(REQUEST_ID.fullmatch(request_id) and LABEL.fullmatch(label))
+    sessions = browser_sessions(root)
+    approved = sessions["approved"]
+    check(label not in devices(root) and label not in approved and len(approved) < MAX_BROWSERS)
+    check(request_id in sessions["pending"])
+    item = sessions["pending"].pop(request_id)
+    item["until"] += WEB_AGE - PAIR_AGE  # Expire at the same time as the issued cookie.
+    approved[label] = item
+    (root / ("read-" + label + ".json")).unlink(missing_ok=True)
+    write(root / "web.json", sessions)
+
+
+def revoke_web(root, label):
+    sessions = browser_sessions(root)
+    check(label in sessions["approved"])
+    del sessions["approved"][label]
+    write(root / "web.json", sessions)
+
+
 def authorized(root, headers):
+    if headers.get_all("X-Life-Journal", []) == ["web"]:
+        return matching(browser_sessions(root)["approved"], cookie_digest(headers))
     lines = headers.get_all("Authorization", [])
     if len(lines) != 1 or not re.fullmatch("Bearer [0-9a-f]{64}", lines[0]):
         return None
@@ -165,8 +269,10 @@ def register(root, label, digest):
         check(items[label] == digest)
         return
     check(digest not in items.values())
+    check(label not in browser_sessions(root)["approved"])
     items[label] = digest
     check(len(encode(items)) <= 65536)
+    (root / ("read-" + label + ".json")).unlink(missing_ok=True)
     write(root / "devices.json", items)
 
 
@@ -216,7 +322,7 @@ def save(root, revision, data):
     return 200, snapshot
 
 
-def body(request):
+def body(request, *, empty=False):
     headers = request.headers
     if (len(headers.get_all("Content-Type", [])) != 1
             or headers.get_content_type() != "application/json"):
@@ -225,11 +331,14 @@ def body(request):
         size, = headers.get_all("Content-Length", [])
         check(re.fullmatch("[0-9]+", size) and "Transfer-Encoding" not in headers)
         size = int(size)
-        if size > MAX_BYTES:
+        if size > (256 if empty else MAX_BYTES):
             return 413, {"error": "payload_too_large"}
         raw = request.rfile.read(size)
         check(len(raw) == size)
         incoming = decode(raw)
+        if empty:
+            check(not incoming)
+            return 200, incoming
         check(incoming.keys() == {"revision", "data"})
         check(type(incoming["revision"]) is int and 0 <= incoming["revision"] < 2**53)
         validate(incoming["data"])
@@ -249,12 +358,44 @@ def process(request):
             or headers.get_all("Origin", []) not in ([], ["https://personal.homehomehooray.com"])
             or headers.get_all("Sec-Fetch-Site", []) not in ([], ["same-origin"])):
         return 403, {"error": "https_same_origin_required"}
+    web = headers.get_all("X-Life-Journal", [])
+    if web:
+        if (web not in (["web"], ["pair"], ["signout"]) or "Authorization" in headers
+                or headers.get_all("Sec-Fetch-Site", []) != ["same-origin"]
+                or (request.command == "POST"
+                    and headers.get_all("Origin", []) != ["https://personal.homehomehooray.com"])):
+            return 403, {"error": "https_same_origin_required"}
+        if web != ["web"]:
+            if request.command != "POST":
+                return 405, {"error": "method_not_allowed"}
+            code, value = body(request, empty=True)
+            if code != 200:
+                return code, value
+            with locked() as root:
+                return manage_browser(root, headers, web[0])
     with locked() as root:
         label = authorized(root, headers)
         if not label:
             return 401, {"error": "device_required"}
         if request.command == "GET":
+            # Legacy people/display options are private web presentation data.
+            # Never put those options in the app document or return old notes
+            # outside an explicit authenticated request from the transfer tool.
+            transfer = headers.get_all("X-Life-Transfer", [])
+            if transfer and (web != ["web"] or transfer != ["baseline"]):
+                return 403, {"error": "browser_required"}
             value = load(root)
+            if web == ["web"]:
+                try:
+                    resources = read(root / "web-data.json")
+                except FileNotFoundError:
+                    resources = {}
+                if transfer:
+                    if "baseline" not in resources:
+                        return 503, {"error": "baseline_unavailable"}
+                    return 200, {"baseline": resources["baseline"]}
+                if "directory" in resources:
+                    value["directory"] = resources["directory"]
             write(root / ("read-" + label + ".json"), {
                 "revision": value["revision"],
                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -272,9 +413,11 @@ def process(request):
 
 def handle(request):
     try:
-        code, value = process(request)
+        code, value, *cookies = process(request)
     except FAILURES:
-        code, value = 503, {"error": "journal_unavailable"}
+        return request.send_json(503, {"error": "journal_unavailable"}, cors=False)
+    if cookies:
+        return request.send_json(code, value, cors=False, set_cookie=cookies[0])
     return request.send_json(code, value, cors=False)
 
 
@@ -282,7 +425,8 @@ def status(root):
     current = load(root)
     data = current["data"] or {}
     ids = sorted(e["id"] for e in data.get("events", []))
-    labels = sorted(devices(root))
+    browsers = sorted(browser_sessions(root)["approved"])
+    labels = sorted([*devices(root), *browsers])
     seen = {}
     for label in labels:
         try:
@@ -292,14 +436,20 @@ def status(root):
         seen[label] = {"revision": item.get("revision"), "at": item.get("at")}
     return {"revision": current["revision"], "events": len(ids), "idsSha256": sha(encode(ids)),
             "deletedImportIds": len(data.get("deletedImportIds", [])),
-            "reflections": len(data.get("reflections", {})), "devices": labels, "lastRead": seen}
+            "reflections": len(data.get("reflections", {})), "devices": labels,
+            "browsers": browsers, "lastRead": seen}
 
 
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="cmd", required=True)
     commands.add_parser("register").add_argument("label")
+    approve = commands.add_parser("approve-web")
+    approve.add_argument("request_id")
+    approve.add_argument("label")
+    commands.add_parser("revoke-web").add_argument("label")
     commands.add_parser("initialize")
+    commands.add_parser("install-web-data")
     commands.add_parser("status")
     args = parser.parse_args()
     if args.cmd == "initialize":
@@ -309,10 +459,27 @@ def main():
         validate(data)
     if args.cmd == "register":
         digest = sys.stdin.buffer.read(128).decode("ascii").strip()
+    if args.cmd == "install-web-data":
+        raw = sys.stdin.buffer.read(MAX_BYTES + 1)
+        check(sha(raw) == WEB_DATA_SHA256)
+        resources = decode(raw)
     with locked() as root:
-        if args.cmd == "register":
+        if args.cmd == "install-web-data":
+            path = root / "web-data.json"
+            if path.exists():
+                check(read(path) == resources)
+            else:
+                write(path, resources)
+            print("Verified private web options and historical rows:", len(resources["baseline"]))
+        elif args.cmd == "register":
             register(root, args.label, digest)
             print("Registered", args.label)
+        elif args.cmd == "approve-web":
+            approve_web(root, args.request_id, args.label)
+            print("Approved browser", args.label)
+        elif args.cmd == "revoke-web":
+            revoke_web(root, args.label)
+            print("Revoked browser", args.label)
         elif args.cmd == "initialize":
             code, _ = save(root, 0, data)
             if code == 409:

@@ -95,6 +95,11 @@ class JournalTests(unittest.TestCase):
         return subprocess.run([sys.executable, "-B", str(SERVER / "life_journal.py"), *args],
                               input=stdin, capture_output=True, timeout=10)
 
+    def test_public_read_and_publication_are_retired(self):
+        for method in ("GET", "POST"):
+            self.assertEqual(self.request(method, path="/api/life-events", data=SOURCE)[0], 410)
+        self.assertFalse(self.path.exists())
+
     def test_private_route_and_exact_credentials(self):
         for token in (None, TOKEN[:60], TOKEN.upper(), TOKEN + " ", "c" * 64):
             self.assertEqual(self.request(token=token)[0], 401)
