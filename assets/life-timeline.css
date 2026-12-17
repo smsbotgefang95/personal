@@ -1850,6 +1850,20 @@ body {
   margin-bottom: 10px;
 }
 
+@media (max-width: 759px) {
+  /* Keep a single inline flow so timeline previews still clamp at three lines. */
+  #le-journal :is(.le-note, .le-quote):has(> .le-marker) {
+    padding-inline-start: 0.85em;
+  }
+  #le-journal .le-marker {
+    display: inline-block;
+    width: 0.85em;
+    margin-inline-start: -0.85em;
+    text-align: start;
+    white-space: normal;
+  }
+}
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;

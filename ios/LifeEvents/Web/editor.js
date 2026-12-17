@@ -58,6 +58,22 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   function mount(names, aliases) {
     const container = document.getElementById('le-people')
     if (!container) return
+    const notes = document.querySelector('#le-editor textarea[name="notes"]')
+    // Use the native input event so Return also works on the iPhone keyboard.
+    notes.addEventListener('input', (event) => {
+      if (event.isComposing || !['insertLineBreak', 'insertParagraph'].includes(event.inputType)) return
+      const pos = notes.selectionStart
+      const value = notes.value
+      if (!pos || value[pos - 1] !== '\n') return
+      const start = value.slice(0, pos - 1).lastIndexOf('\n') + 1
+      const previous = value.slice(start, pos - 1)
+      const rest = value.slice(pos).split('\n', 1)[0]
+      if (previous.trim() === '•' && !rest.trim()) {
+        notes.setRangeText('', start, pos, 'end')
+      } else if (!/^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(rest)) {
+        notes.setRangeText('• ', pos, pos, 'end')
+      }
+    })
     picker = window.JournalPeople.mount(container, { value: raw?.people ?? '', names, aliases })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')

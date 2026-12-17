@@ -143,12 +143,14 @@
       if (!line.trim() || /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)) return line
       return line.replace(/^(\s*)/, '$1• ')
     }).join('\n')
+  const noteHTML = (text) =>
+    esc(bulletNotes(text)).replace(/^([ \t]*)(•[ \t]*|[-*][ \t]+)/gm, '$1<span class="le-marker">$2</span>')
   const entry = (x) =>
-    `<article class="le-story" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', esc(bulletNotes(x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note)), 'le-note le-texttap', x.id) : ''}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    `<article class="le-story" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', noteHTML(x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   function compact(x, show = false, lesson = false) {
     return btn(
       'read',
-      `<span><span class="le-mini">${esc(displayDate(x))}</span><span class="le-name">${esc(x.title)}</span>${show ? `<span class="le-quote">${esc(lesson ? x.lesson || x.next : bulletNotes(x.note))}</span>` : ''}</span>${I('right', 16)}`,
+      `<span><span class="le-mini">${esc(displayDate(x))}</span><span class="le-name">${esc(x.title)}</span>${show ? `<span class="le-quote">${lesson ? esc(x.lesson || x.next) : noteHTML(x.note)}</span>` : ''}</span>${I('right', 16)}`,
       'le-compact',
       x.id,
     )
@@ -323,7 +325,7 @@
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div><h2>${esc(x.title)}</h2>${x.note ? `<p class="le-note">${esc(bulletNotes(x.note))}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}
+    return `<div class="le-length le-detail"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div><h2>${esc(x.title)}</h2>${x.note ? `<p class="le-note">${noteHTML(x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}
  <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
  ${
    x.topic && more.length

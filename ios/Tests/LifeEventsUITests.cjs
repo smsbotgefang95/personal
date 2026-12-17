@@ -343,12 +343,39 @@ for (const phone of [false, true]) {
     assert.equal(cache().stats.visible, 3)
     assert.deepEqual(data().events[0], { ...fixtures[0], archived: false })
   })
+  test(platform + ' continues Notes bullets on Return and exits an empty bullet', async (t) => {
+    const { select, click, data } = await screen(t, phone)
+    await click('read', 'first')
+    await click('edit')
+    const notes = select('[name="notes"]')
+    function enter(type) {
+      notes.setRangeText('\n', notes.selectionStart, notes.selectionEnd, 'end')
+      notes.dispatchEvent(new notes.ownerDocument.defaultView.InputEvent('input', { inputType: type }))
+    }
+    notes.value = '聚餐'
+    enter('insertLineBreak')
+    assert.equal(notes.value, '聚餐\n• ')
+    assert.equal(notes.selectionStart, notes.value.length)
+    enter('insertParagraph')
+    assert.equal(notes.value, '聚餐\n')
+    notes.value = '聚餐• 交谈'
+    notes.setSelectionRange(2, 2)
+    enter('insertLineBreak')
+    assert.equal(notes.value, '聚餐\n• 交谈')
+    notes.setSelectionRange(5, 5)
+    enter('insertParagraph')
+    assert.equal(notes.value, '聚餐\n• \n• 交谈')
+    await click('save')
+    assert.equal(data().events[0].notes, notes.value)
+  })
+
   test(platform + ' journal navigation and real save handlers', async (t) => {
     const { select, click, field, data, cache, action } = await screen(t, phone)
     assert.equal(select('#le-period').value, '2024-04')
     assert.equal(cache().stats.visible, 3)
     assert.equal(select('.le-story b'), null)
     assert.equal(select('.le-story .le-note').textContent, '• 中文\n• Testing')
+    assert.equal(select('.le-story .le-note').querySelectorAll('.le-marker').length, 2)
     assert.equal(data().events[0].notes, '中文\nTesting')
     assert.equal(select('nav').parentElement.matches('.le-top'), !phone)
     await click('bookmark', 'first')
