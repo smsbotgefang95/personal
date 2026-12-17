@@ -1968,6 +1968,20 @@
     const end = x.raw.endDate
     return longdate(x.date) + (end !== x.date && Journal.validDate(end) ? ' – ' + longdate(end) : '')
   }
+  function locationDetail(raw) {
+    if (!Array.isArray(raw.appleJournalLocations)) return ''
+    const lines = [], seen = new Set()
+    for (const pin of raw.appleJournalLocations) {
+      const place = typeof pin?.placeName === 'string' ? pin.placeName.trim() : ''
+      if (!place || seen.has(place)) continue
+      seen.add(place)
+      const city = typeof pin.city === 'string' ? pin.city.trim() : ''
+      const label = pin.source === 'multiPinMap' ? 'Location' : 'Media location'
+      lines.push(label + ' · ' + place + (city && !place.includes(city) ? ', ' + city : ''))
+    }
+    return lines.join('\n')
+  }
+
   function story(raw) {
     const { id, date, area } = raw
     const topic = raw.sourceColumn || ''
@@ -1991,6 +2005,7 @@
       (!generated && raw.title) || short + (line !== short ? '…' : '') || topic || area
     return {
       raw,
+      detail: locationDetail(raw),
       journal: raw.entryType === 'journal',
       id,
       date,

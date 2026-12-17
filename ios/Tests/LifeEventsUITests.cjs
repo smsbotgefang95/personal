@@ -1940,3 +1940,20 @@ test('All longer guided reviews open integrity and return to the selected period
   }
   assert.equal(bridge.pushes.length,0)
 })
+
+for (const phone of [false,true]) test('Journal locations keep the pin separate from media on '+(phone?'phone':'Mac'), async t => {
+  const {select,click,remote} = await screen(t,phone)
+  await remote(d => {
+    d.events[0].appleJournalLocations = [
+      {source:'multiPinMap',placeName:'<Park>',city:'Lisbon'},
+      {source:'photo',placeName:'<Park>'},
+      {source:'video',placeName:'Harbor'}
+    ]
+  })
+  await click('read','first')
+  const text = select('.le-detail').textContent
+  assert.ok(text.includes('Location · <Park>, Lisbon'))
+  assert.ok(text.includes('Media location · Harbor'))
+  assert.equal(text.split('<Park>').length,2)
+  assert.equal(select('.le-detail park'),null)
+})
