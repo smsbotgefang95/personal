@@ -543,6 +543,23 @@ path = Path(sys.argv[1])
 text = path.read_text()
 import re
 
+# A restored Certbot configuration may predate the authenticated journal.
+if not re.search(r"location\s+=\s+/api/life-journal\s*\{", text):
+    marker = "    location = /api/life-events {"
+    if marker not in text:
+        raise SystemExit("missing nginx insertion point for /api/life-journal")
+    text = text.replace(marker, """    location = /api/life-journal {
+        client_max_body_size 12m;
+        access_log off;
+        proxy_pass http://127.0.0.1:8016;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+""" + marker, 1)
+
 if "location ^~ /api/urine-entries" not in text:
     urine_location = """
     location ^~ /api/urine-entries {
