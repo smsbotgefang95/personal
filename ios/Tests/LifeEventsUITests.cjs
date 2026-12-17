@@ -2184,3 +2184,27 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   }
   assert.equal(select('[name=entryTags]').value,'Custom, a, 家庭, G, ')
 })
+
+for (const phone of [true,false]) for (const journal of [true,false]) {
+  test('edit with saved tags, phone='+phone+' journal='+journal, async t => {
+    const {remote,click,select,data} = await screen(t,phone)
+    await remote(d => {
+      if (journal) Object.assign(d.events[0], {entryType:'journal', entryTime:'10:20'})
+      d.events[0].entryTags = 'Custom'
+      d.events[1].entryTags = 'Travel, 家庭'
+    })
+    await click('read','first')
+    await click('edit')
+    const picker = select('select[aria-label="Add a saved tag"]')
+    assert.ok([...picker.options].find(o => o.value === 'Custom').disabled)
+    for (const name of ['Travel','家庭']) {
+      picker.value = name
+      picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
+    }
+    await click('save')
+    assert.equal(data().events[0].entryTags,'Custom, Travel, 家庭')
+    assert.equal(data().events[0].entryType === 'journal',journal)
+    await click('edit')
+    assert.equal(select('[name=entryTags]').value,'Custom, Travel, 家庭')
+  })
+}

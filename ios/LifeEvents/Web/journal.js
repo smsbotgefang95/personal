@@ -156,7 +156,7 @@
     input.closest('label').after(row)
     input.setAttribute('autocomplete','off')
     input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
-    if (isJournalEditor() && options.length) {
+    if ((isJournalEditor() || state.view === "edit") && options.length) {
       const picker = document.createElement('select')
       picker.className = 'le-select'
       picker.setAttribute('aria-label', 'Add a saved tag')

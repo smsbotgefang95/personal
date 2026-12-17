@@ -1121,3 +1121,18 @@ for (const phone of [false, true]) test('web journal saves multiple saved tags w
   field('entryTags', 'Custom, humor, 家庭')
   assert.equal([...get('select[aria-label="Add a saved tag"]').options].find(o => o.value === 'Travel').disabled, false)
 })
+
+test('existing entry can add a saved tag without changing its type', async t => {
+  const data = fixture()
+  data.events[0].entryTags = 'Custom'
+  data.events[2].entryTags = 'Travel'
+  const {get,click,server} = await screen(t,{phone:false,data})
+  await click('read','first')
+  await click('edit')
+  const picker = get('select[aria-label="Add a saved tag"]')
+  picker.value = 'Travel'
+  picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  await click('save')
+  assert.equal(server.data.events[0].entryTags,'Custom, Travel')
+  assert.equal(server.data.events[0].entryType,undefined)
+})
