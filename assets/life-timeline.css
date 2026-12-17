@@ -1937,6 +1937,19 @@ body {
   white-space: pre-wrap;
 }
 
+#le-journal .le-safety { display: grid; gap: 14px; }
+#le-journal .le-safety .le-select { width: auto; }
+#le-journal .le-safety output { color: var(--pine); font-weight: 600; font-variant-numeric: tabular-nums; }
+#le-journal .le-safety output:empty { display: none; }
+#le-journal .le-version { padding-block: 12px; border-bottom: 1px solid var(--edge); }
+#le-journal .le-version h3 { margin-top: 16px; font: 600 15px var(--sans); }
+#le-journal .le-version blockquote {
+  white-space: pre-wrap; margin: 6px 0 15px; padding: 12px;
+  background: var(--soft); border-radius: 10px; max-height: 36vh; overflow: auto;
+}
+#le-journal .le-recent { display: grid; gap: 10px; margin: 12px 0; }
+#le-journal .le-recent > div { min-width: 0; }
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;

@@ -67,7 +67,7 @@ window.LifeJournalWeb = (() => {
     )
   }
   async function request(mode = 'web', payload) {
-    const headers = { 'X-Life-Journal': mode }
+    const headers = { 'X-Life-Journal': mode, 'X-Life-Privacy': '1' }
     if (payload) headers['Content-Type'] = 'application/json'
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 20000)
@@ -83,17 +83,24 @@ window.LifeJournalWeb = (() => {
         body: payload ? JSON.stringify(payload) : undefined,
         signal: controller.signal,
       })
+      if (response.status === 423) {
+        LifePrivacy.shield()
+        throw new Error('locked')
+      }
       if ([401, 403].includes(response.status)) {
         unauthorized()
         throw new Error('locked')
       }
       if (![200, 409].includes(response.status)) throw new Error('unavailable')
-      return { status: response.status, value: await response.json() }
+      const value = await response.json()
+      if (!payload && mode === 'web') LifePrivacy.validateRead(value)
+      return { status: response.status, value }
     } finally {
       clearTimeout(timeout)
     }
   }
   function accept(snapshot) {
+    LifePrivacy.accept(snapshot.privacy)
     // Rebase rejects stale or malformed responses and missing event IDs.
     if (!snapshot.revision) throw new Error('empty')
     const next = Journal.rebase(replica.cache, snapshot)
@@ -108,7 +115,7 @@ window.LifeJournalWeb = (() => {
     state.title = 'Last checked ' + new Date().toLocaleTimeString()
   }
   function refresh() {
-    if (writing || connecting) return
+    if (writing || connecting || LifePrivacy.check()) return
     if (reading) return reading
     retry.disabled = true
     reading = request()
@@ -292,6 +299,7 @@ window.LifeJournalWeb = (() => {
     } else status('Check save', true)
   }
   function create(changed) {
+    LifePrivacy.connect(refresh)
     replica = {
       cache: Journal.initial(),
       ready: true,

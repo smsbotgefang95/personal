@@ -21,7 +21,7 @@ emit('assets/life-timeline.css', header + shared('journal.css') + '\n' + shared(
 emit(
   'assets/life-timeline.js',
   header +
-    ['model.js', 'landscape.js', 'editor.js', 'suggestions.js', 'merge-view.js', 'journal.js']
+    ['model.js', 'landscape.js', 'editor.js', 'suggestions.js', 'merge-view.js', 'recovery.js', 'journal.js']
       .map(shared)
       .join('\n;\n'),
 )
@@ -36,12 +36,12 @@ emit(
   'life-events.html',
   shell
     .replace(block, (_, start, end) => start + ui.replace('id="le-journal"', 'id="le-journal" hidden') + end)
-    .replace(/(assets\/life-(?:timeline|browser|people|merge)\.(?:js|css))(?:\?v=\w+)?/g, version),
+    .replace(/(assets\/life-(?:timeline|browser|privacy|people|merge)\.(?:js|css))(?:\?v=\w+)?/g, version),
 )
 emit(
   'life-events-table.html',
   read('life-events-table.html').replace(
-    /(assets\/life-(?:people|merge|journal-web)\.(?:js|css))(?:\?v=[\w-]+)?/g,
+    /(assets\/life-(?:people|merge|privacy|journal-web)\.(?:js|css))(?:\?v=[\w-]+)?/g,
     version,
   ),
 )

@@ -71,6 +71,7 @@ const Journal = (() => {
     'action',
     'bookmarked',
     'archived',
+    'deletedAt',
     'exactDate',
   ]
   function patch(event, fields) {

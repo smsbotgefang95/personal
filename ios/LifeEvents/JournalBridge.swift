@@ -105,12 +105,22 @@ struct JournalTransport {
         return revision
     }
 
-    func request(key: String, push: [String: Any]? = nil) async throws -> [String: Any] {
+    func request(key: String, push: [String: Any]? = nil, action: [String: Any]? = nil) async throws -> [String: Any] {
         guard DeviceKey.valid(key) else { throw JournalError.unauthorized }
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
         request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        if let action {
+            guard let kind = action["kind"] as? String, ["history", "backup", "code"].contains(kind),
+                  push == nil else { throw JournalError.invalid }
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("1", forHTTPHeaderField: "X-Life-Action")
+            var fields = ["kind": kind]
+            if kind == "history" { fields["id"] = action["id"] as? String }
+            request.httpBody = try JSONSerialization.data(withJSONObject: fields)
+        }
         if let push {
             guard let version = Self.revision(push["revision"]), let journal = push["data"] as? [String: Any],
                   JSONSerialization.isValidJSONObject(journal) else { throw JournalError.invalid }
@@ -133,6 +143,12 @@ struct JournalTransport {
         let status = http.statusCode
         guard status == 200 || status == 409 else {
             return ["status": status, "error": [401, 403].contains(status) ? "unauthorized" : "unavailable"]
+        }
+        if action != nil {
+            guard status == 200, bytes.count <= Self.maxBytes * 3,
+                  let result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+            else { throw JournalError.response }
+            return ["status": status, "value": result]
         }
         // The service uses compact UTF-8, but ASCII-escaped Unicode can take
         // three times as much space. Limit by decoded JSON size in that case.
@@ -272,13 +288,14 @@ actor JournalBridge {
         case "write":
             try write(input)
             return ["ok": true]
-        case "pull", "push":
+        case "pull", "push", "service":
             guard canWrite else { throw JournalError.storage }
             do {
                 guard let credential = try keychain.importIfNeeded(from: bootstrap) else {
                     return ["status": 401, "error": "unauthorized"]
                 }
-                return try await transport.request(key: credential, push: op == "push" ? input : nil)
+                return try await transport.request(key: credential, push: op == "push" ? input : nil,
+                                                   action: op == "service" ? input : nil)
             } catch let error as JournalError {
                 return ["status": 0, "error": error.rawValue]
             } catch {

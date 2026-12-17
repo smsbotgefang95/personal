@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import LocalAuthentication
 
 @main
 struct LifeEventsApp: App {
@@ -42,12 +43,8 @@ private struct JournalWindow: View {
                 // Keep SwiftUI's keyboard avoidance for editing lower fields.
                 .ignoresSafeArea(.container)
 #endif
-#if os(iOS)
-            if phase == .background {
-                Color(uiColor: .systemBackground).ignoresSafeArea()
-                Label("Life Events", systemImage: "book.closed").font(.title2)
-            }
-#endif
+            .allowsHitTesting(!host.locked && phase == .active)
+            .accessibilityHidden(host.locked || phase != .active)
             if host.loadFailed {
                 ContentUnavailableView {
                     Label("Couldn’t open Life Events", systemImage: "book.closed")
@@ -57,9 +54,37 @@ private struct JournalWindow: View {
                     Button("Try Again") { host.load() }
                 }
             }
+            if host.locked || phase != .active {
+                Rectangle().fill(.background).ignoresSafeArea()
+                VStack(spacing: 16) {
+                    Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(.tint)
+                    Text("Life Events").font(.title.bold())
+                    if phase == .active && host.locked {
+                        if let message = host.authError {
+                            Text(message).multilineTextAlignment(.center)
+                        }
+                        Button("Unlock journal") { host.unlock() }
+                            .buttonStyle(.borderedProminent)
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(host.authenticating)
+                    }
+                }.padding()
+            }
         }
-        .onChange(of: phase) { _, newValue in
-            if newValue == .active { host.command("active") }
+        .onChange(of: phase, initial: true) { _, newValue in
+            host.sceneChanged(newValue)
+        }
+#if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
+            host.sceneChanged(.inactive)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            host.sceneChanged(.active)
+        }
+#endif
+        .onDisappear { host.lock() }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+            host.checkTimeout()
         }
         .sheet(isPresented: $host.pairing, onDismiss: { host.endPairing(false) }) {
             PairDevice(host: host)
@@ -134,6 +159,66 @@ private struct PairDevice: View {
 
 @MainActor
 private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+    @Published private(set) var locked = true
+    @Published private(set) var authenticating = false
+    @Published private(set) var authError: String?
+    private var active = false
+    private var context: LAContext?
+    private var hasLoaded = false
+    private var lastInput = ContinuousClock.now
+    private var minutes: Int {
+        let value = UserDefaults.standard.integer(forKey: "journalIdleMinutes")
+        return [1, 5, 15, 30].contains(value) ? value : 5
+    }
+
+    func checkTimeout() {
+        if !locked && lastInput.duration(to: .now) >= .seconds(minutes * 60) { lock() }
+    }
+
+    func lock() {
+        context?.invalidate()
+        context = nil
+        authenticating = false
+        webView?.isHidden = true
+        locked = true
+        if pairing { endPairing(false) }
+    }
+
+    func sceneChanged(_ phase: ScenePhase) {
+        active = phase == .active
+        if phase == .background && authenticating { lock() }
+        checkTimeout()
+        webView?.isHidden = locked || !active
+        if active && !locked { command("active") }
+    }
+
+    func unlock() {
+        guard active, locked, !authenticating else { return }
+        authError = nil
+        let challenge = LAContext()
+        guard challenge.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else {
+            authError = "Set up a device passcode or login password to unlock Life Events."
+            return
+        }
+        context = challenge
+        authenticating = true
+        Task {
+            let allowed = (try? await challenge.evaluatePolicy(.deviceOwnerAuthentication,
+                localizedReason: "Unlock your private Life Events journal")) == true
+            guard context === challenge else { return }
+            authenticating = false
+            context = nil
+            guard allowed else {
+                authError = "Journal locked. Try again when ready."
+                return
+            }
+            lastInput = .now
+            locked = false
+            webView?.isHidden = !active
+            if !hasLoaded { load() } else if active { command("active") }
+        }
+    }
+
     @Published var loadFailed = false
     @Published var pairing = false
     private var pairingReply: ((Any?, String?) -> Void)?
@@ -156,19 +241,24 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         view.isOpaque = false
         view.backgroundColor = .clear
 #endif
+        view.isHidden = locked || !active
         webView = view
-        load()
+        hasLoaded = false
+        if !locked { load() }
         return view
     }
 
     func load() {
+        guard !locked else { hasLoaded = false; return }
+        hasLoaded = true
         guard let entry else { loadFailed = true; return }
         if loadFailed { loadFailed = false }
         webView?.loadFileURL(entry, allowingReadAccessTo: entry.deletingLastPathComponent())
     }
 
     func command(_ name: String) {
-        guard !pairing, let webView, trusted(webView.url) else { return }
+        checkTimeout()
+        guard !locked, active, !pairing, let webView, trusted(webView.url) else { return }
         webView.callAsyncJavaScript(
             "window.dispatchEvent(new CustomEvent('journal-command', {detail: command}))",
             arguments: ["command": name], in: nil, in: .page, completionHandler: nil
@@ -212,6 +302,26 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
               message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url),
               let input = message.body as? [String: Any], let op = input["op"] as? String else {
             replyHandler(nil, "invalid")
+            return
+        }
+        checkTimeout()
+        // Commits already in flight may finish while shielded. Never return
+        // credentials or journal content to a locked view.
+        guard !locked || op == "write" || op == "drafts" else {
+            replyHandler(nil, "locked")
+            return
+        }
+        if op == "privacy" {
+            if let action = input["action"] as? String {
+                if action == "lock" { lock() }
+                if action == "activity" && active { lastInput = .now }
+                if action == "delay", active, let value = input["minutes"] as? Int,
+                   [1, 5, 15, 30].contains(value) {
+                    UserDefaults.standard.set(value, forKey: "journalIdleMinutes")
+                    lastInput = .now
+                }
+            }
+            replyHandler(["minutes": minutes], nil)
             return
         }
         if op == "pair" {

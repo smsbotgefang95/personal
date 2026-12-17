@@ -157,7 +157,7 @@
       redirect: "error",
       // Keep the exact Origin on same-origin writes for the server's CSRF check.
       referrerPolicy: "same-origin",
-      headers: { "X-Life-Journal": mode },
+      headers: { "X-Life-Journal": mode, "X-Life-Privacy": "1" },
     };
     if (write) {
       options.headers["Content-Type"] = "application/json";
@@ -167,6 +167,10 @@
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch("/api/life-journal", { ...options, signal: controller.signal });
+      if (response.status === 423) {
+        LifePrivacy.shield();
+        throw new Error("locked");
+      }
       if ([401, 403].includes(response.status)) {
         lock(
           pairingUntil > Date.now()
@@ -176,12 +180,15 @@
         throw new Error("locked");
       }
       if (response.status !== 200 && response.status !== 409) throw new Error("unavailable");
-      return { code: response.status, value: await response.json() };
+      const value = await response.json();
+      if (!write && mode === "web") LifePrivacy.validateRead(value);
+      return { code: response.status, value };
     } finally {
       clearTimeout(timeout);
     }
   }
   function accept(next) {
+    LifePrivacy.accept(next.privacy);
     const { revision, data, directory } = next;
     if (
       !Number.isSafeInteger(revision) ||
@@ -261,8 +268,9 @@
       writing ? "Save unconfirmed. Keep the page open and try again." : "Sync paused. Check your connection.",
     );
   }
+  LifePrivacy.connect(refresh);
   function refresh() {
-    if (busy) return;
+    if (busy || LifePrivacy.check()) return;
     if (reading) return reading;
     syncNow.disabled = true;
     reading = request()
@@ -432,12 +440,15 @@
         const row = document.createElement("div"),
           label = document.createElement("span"),
           button = document.createElement("button");
-        label.textContent = event.date + " · " + (event.title || event.notes?.slice(0, 40) || event.area);
+        const recent = Date.now() - Date.parse(event.deletedAt) < 30 * 86400000;
+        label.textContent = (recent ? "Recently deleted · " : "") + event.date + " · " +
+          (event.title || event.notes?.slice(0, 40) || event.area);
         button.type = "button";
         button.className = "btn btn-ghost";
         button.textContent = "Restore";
         button.onclick = async () => {
-          if (await saveEvent(event, { archived: false })) node("lastChecked").textContent = "Memory restored.";
+          const changes = event.deletedAt ? { archived: false, deletedAt: null } : { archived: false };
+          if (await saveEvent(event, changes)) node("lastChecked").textContent = "Memory restored.";
         };
         row.append(label, button);
         return row;

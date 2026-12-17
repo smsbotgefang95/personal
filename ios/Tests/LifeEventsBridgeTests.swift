@@ -24,6 +24,12 @@ private final class JournalStub: URLProtocol {
         let body: String
         switch request.value(forHTTPHeaderField: "Authorization") {
         case "Bearer " + fixtureKey:
+            if request.value(forHTTPHeaderField: "X-Life-Action") == "1" {
+                precondition(request.httpMethod == "POST")
+                status = 200
+                body = #"{"code":"43218765","seconds":120}"#
+                break
+            }
             if request.httpMethod == "POST" {
                 precondition(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
                 status = 409
@@ -65,6 +71,12 @@ struct LifeEventsBridgeTests {
         precondition(response["status"] as? Int == 200 && response["revision"] as? Int == 6)
         precondition((response["data"] as? [String: String])?["marker"] == "测试")
 
+        let action = try await transport.request(key: fixtureKey, action: ["kind": "code"])
+        precondition((action["value"] as? [String: Any])?["code"] as? String == "43218765")
+        do {
+            _ = try await transport.request(key: fixtureKey, action: ["kind": "unlock"])
+            preconditionFailure("Accepted browser-only operation")
+        } catch JournalError.invalid {}
         let conflict = try await transport.request(key: fixtureKey, push: ["revision": 5, "data": ["marker": "draft"]])
         precondition(conflict["status"] as? Int == 409 && conflict["revision"] as? Int == 6)
         precondition((conflict["data"] as? [String: String])?["marker"] == "测试")

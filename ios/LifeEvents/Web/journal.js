@@ -407,6 +407,9 @@
          .join('')}</div>`
      : ''
  }
+ <details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
+ <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
+ <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
   const choice = (i) =>
@@ -610,6 +613,7 @@
   const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
   const browser = window.LifeJournalWeb
   const replica = browser ? browser.create(updated) : new Journal.Replica(native, updated)
+  const recovery = window.JournalRecovery({ app, replica, native, browser, esc, notify, render })
   function displayDate(x) {
     if (!x) return ''
     if (meta.has(x.id)) return x.period.slice(0, 4) + ' · Yearly note'
@@ -847,7 +851,14 @@
       ? `<section class="le-block"><h2>${memories(stories.length)}</h2><p>${data.events.filter((x) => Journal.hidden(x, data) && !x.archived).length} hidden · ${data.events.filter((x) => x.archived).length} archived · Revision ${cache.revision}</p><p>${num(cache.pending.length, 'change')} waiting to sync</p></section>`
       : ''
     const when = replica.lastSync ? 'Last synced ' + new Date(replica.lastSync).toLocaleString() : ''
-    const archived = data.events.filter((e) => e.archived && !e.duplicateOf && !Journal.hidden(e, data))
+    const recoverable = data.events.filter((e) => e.archived && !e.duplicateOf && !Journal.hidden(e, data))
+    const days = (e) => Math.ceil(30 - (Date.now() - Date.parse(e.deletedAt)) / 86400000)
+    const recent = recoverable.filter((e) => days(e) > 0)
+    const archived = recoverable.filter((e) => !(days(e) > 0))
+    const trash = recent.length ? `<details class="le-cue"><summary>Recently deleted (${recent.length})</summary>
+      <p class="le-mini">After 30 days, these entries move to Archived memories.</p>
+      ${recent.map(e => `<div class="le-recent"><div>${esc(e.date)} · ${esc(e.title || e.notes?.slice(0, 80) || e.area)}
+      <p class="le-mini">${num(days(e), 'day')} until archived</p></div>${btn('restore', 'Restore', 'le-ghost', e.id)}</div>`).join('')}</details>` : ''
     const restore = archived.length
       ? `<details class="le-cue"><summary>Archived memories (${archived.length})</summary>${archived.map((e) => `<div class="le-split le-cue"><span>${esc(e.date.slice(0, 4))} · ${esc(e.title || e.notes?.slice(0, 60) || e.area)}</span>${btn('restore', 'Restore', 'le-ghost', e.id)}</div>`).join('')}</details>`
       : ''
@@ -861,7 +872,7 @@
       .join('')
     return `<div class="le-length le-sync">${summary}<p>${esc(when)}</p>
  <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
- ${review}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
+ ${review}${recovery.controls()}${trash}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
  ${browser ? '<button type="button" class="le-ghost" id="web-signout">Disconnect browser</button>' : ''}</div>`
   }
   function banner() {
@@ -942,6 +953,7 @@
         $('.le-tools').insertAdjacentHTML('beforeend', btn('compose', I('plus', 18) + 'New entry', 'le-go'))
     }
     main.innerHTML = renderers[v]()
+    recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
     if (draftKey) {
       $('#le-editor').addEventListener('input', autosave)
@@ -1096,13 +1108,18 @@
           state.limit = (state.limit || 5) + 25
           results()
           return
+        case 'trash':
         case 'archive':
         case 'restore': {
           const raw = replica.view.data.events.find((e) => e.id === value)
           if (!raw || raw.duplicateOf) return
-          const archived = action === 'archive'
-          await replica.enqueue(Journal.patch(raw, { archived }))
-          notify(archived ? 'Archived · Restore in Journal sync' : 'Memory restored')
+          const archived = action !== 'restore'
+          const changes = { archived }
+          if (action === 'trash') changes.deletedAt = new Date().toISOString()
+          else if (raw.deletedAt) changes.deletedAt = null
+          await replica.enqueue(Journal.patch(raw, changes))
+          notify(action === 'trash' ? 'Moved to Recently deleted' :
+            archived ? 'Archived · Restore in Journal sync' : 'Memory restored')
           if (!browser) replica.sync()
           return
         }

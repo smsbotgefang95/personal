@@ -94,6 +94,7 @@ function openPage(t, { locked = false, data = fixture(), directory = {} } = {}) 
       assert.equal(mode, 'web')
       if (server.locked) return respond(401, { error: 'device_required' })
       if (method === 'GET') return respond(200, {
+        privacy: { minutes: 5, seconds: 300 },
         ...snapshot(),
         directory: { known: ['Casey', 'Alex'], aliases: { Al: 'Alex' }, topics: [['Social', '聚会']], ...directory },
       })
@@ -146,6 +147,7 @@ function openPage(t, { locked = false, data = fixture(), directory = {} } = {}) 
   assert.ok(find('link[rel="stylesheet"][href^="assets/life-people.css"]'))
   assert.ok(find('script[src^="assets/life-merge.js"] + script[src^="assets/life-people.js"]'))
   assert.ok(find('script[src^="assets/life-people.js"] + script[src^="assets/life-journal-web.js"]'))
+  vm.runInContext(source('assets/life-privacy.js'), dom.getInternalVMContext(), { filename: 'assets/life-privacy.js' })
   vm.runInContext(mergeApp, dom.getInternalVMContext(), { filename: 'assets/life-merge.js' })
   vm.runInContext(peopleApp, dom.getInternalVMContext(), { filename: 'assets/life-people.js' })
   vm.runInContext(app, dom.getInternalVMContext(), { filename: 'assets/life-journal-web.js' })

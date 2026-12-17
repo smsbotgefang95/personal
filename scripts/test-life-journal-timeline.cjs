@@ -57,8 +57,19 @@ function transport(server, errors) {
       }
       assert.equal(mode, 'web')
       if (server.locked) return respond(401, { error: 'device_required' })
+      if (headers.get('X-Life-Action') === '1') {
+        assert.equal(method, 'POST')
+        if (body.kind === 'history') return respond(200, { revision: server.revision, versions: server.versions })
+        if (body.kind === 'backup') return respond(200, { receipt: { revision: 5, entries: 4, verifiedAt: '2020-01-01T01:00:00Z' } })
+        if (body.kind === 'unlock' && body.code !== '12345678') return respond(423, {})
+        if (body.kind === 'lock') server.shielded = true
+        if (body.kind === 'unlock') server.shielded = false
+        return respond(200, { minutes: body.minutes || 5, seconds: 300 })
+      }
+      if (server.shielded) return respond(423, {})
       const snapshot = () => ({ revision: server.revision, data: server.data })
       if (method === 'GET') return respond(200, {
+        privacy: { minutes: 5, seconds: 300 },
         ...snapshot(), directory: { known: ['Test person'], topics: [['Health', 'Walking']] },
       })
       assert.equal(method, 'POST')
@@ -731,4 +742,85 @@ test('timeline filters, same-day order, local editing and disjoint changes', asy
   assert.equal(server.data.events.at(-1).title, 'Remote title')
   assert.equal(server.data.events.at(-1).notes, 'Local edit')
   assert.deepEqual(ids(), ['08:30', '21:00'])
+})
+
+test('browser lock hides open entries, rejects a bad code and resumes an unfinished draft', async t => {
+  const { click, field, get, wait, server, focus } = await screen(t)
+  await click('compose')
+  await click('write')
+  field('notes', 'Draft before locking')
+  server.shielded = true
+  await focus()
+  const panel = get('#life-locked')
+  assert.ok(panel.open)
+  assert.ok(panel.ownerDocument.documentElement.classList.contains('life-locked'))
+  const unlock = code => {
+    get('#life-locked input').value = code
+    get('#life-locked button').click()
+  }
+  unlock('11111111')
+  await wait(() => get('#life-locked [role=status]').textContent.includes('fresh'), 'failed unlock')
+  assert.equal(panel.open, true)
+  unlock('12345678')
+  await wait(() => !panel.open, 'successful unlock')
+  assert.equal(get('[name=notes]').value, 'Draft before locking')
+  assert.equal(server.revision, 7)
+})
+
+test('lock settings and backup status never modify entry data', async t => {
+  const { click, get, wait, server } = await screen(t)
+  await click('sync')
+  const delay = get('#le-delay')
+  assert.equal(delay.value, '5')
+  delay.value = '15'
+  delay.dispatchEvent(new delay.ownerDocument.defaultView.Event('change', { bubbles: true }))
+  await wait(() => !delay.disabled, 'lock settings')
+  assert.equal(server.log.at(-1).body.minutes, 15)
+  get('#le-backups').open = true
+  await wait(() => get('#le-backups').textContent.includes('Backup overdue'), 'backup status')
+  get('#le-lock').click()
+  await wait(() => get('#life-locked').open && server.shielded, 'manual lock')
+  assert.deepEqual(server.data, fixture())
+})
+
+for (const stale of [false, true]) {
+  test('restore only reviewed entry fields ' + (stale ? 'rejecting stale review' : 'while preserving metadata'), async t => {
+    const { click, get, wait, server } = await screen(t)
+    server.versions = [{ revision: 4, event: { ...server.data.events[0], notes: 'original <b>text</b>', extra: 'old', bookmarked: true } }]
+    await click('read', 'first')
+    get('#le-history').open = true
+    await wait(() => get('#le-history').querySelector('button'), 'entry history')
+    assert.match(get('.le-version').textContent, /original <b>text/)
+    assert.equal(get('.le-version').querySelector('b'), null)
+    get('.le-version button').click()
+    assert.equal(server.revision, 7)
+    if (stale) server.beforePush = data => { data.events[0].notes = 'Saved elsewhere' }
+    get('.le-version button').click()
+    await wait(() => server.revision === 8, 'restore')
+    const expected = fixture()
+    expected.events[0].notes = stale ? 'Saved elsewhere' : 'original <b>text</b>'
+    assert.deepEqual(server.data, expected)
+  })
+}
+
+test('recent deletion and restoration preserve entry type and existing archive', async t => {
+  const { click, get, server } = await screen(t)
+  await click('read', 'first')
+  await click('trash', 'first')
+  assert.ok(server.data.events[0].archived)
+  assert.ok(Date.parse(server.data.events[0].deletedAt))
+  await click('sync')
+  assert.match(get('.le-sync').textContent, /Recently deleted \(1\)/)
+  assert.match(get('.le-sync').textContent, /Archived memories \(1\)/)
+  await click('restore', 'first')
+  assert.deepEqual(server.data.events[0], { ...fixture().events[0], archived: false, deletedAt: null })
+})
+
+test('missing privacy metadata is rejected and idle expiry shields a visible journal', async t => {
+  const { get, wait } = await screen(t)
+  const w = get('#le-journal').ownerDocument.defaultView
+  assert.throws(() => w.LifePrivacy.validateRead({}), /Privacy/)
+  w.LifePrivacy.accept({ minutes: 1, seconds: 0 })
+  await wait(() => get('#life-locked').open, 'idle lock')
+  assert.ok(w.LifePrivacy.check())
 })

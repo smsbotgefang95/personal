@@ -241,6 +241,9 @@ def approve_web(root, request_id, label):
     item = sessions["pending"].pop(request_id)
     item["until"] += WEB_AGE - PAIR_AGE  # Expire at the same time as the issued cookie.
     approved[label] = item
+    # Approval is the first authentication. Older cookies require a fresh code.
+    write(root / ("access-" + label + ".json"),
+          {"digest": item["digest"], "minutes": 5, "active": int(time.time())})
     (root / ("read-" + label + ".json")).unlink(missing_ok=True)
     write(root / "web.json", sessions)
 
@@ -283,6 +286,10 @@ def load(root):
         # Losing the live file after initialization is not a new journal.
         check(not (root / "history").exists())
         return {"revision": 0, "data": None}
+    return checked_snapshot(snapshot)
+
+
+def checked_snapshot(snapshot):
     digest = snapshot.pop("sha256", None)
     check(snapshot.keys() == {"revision", "data"} and sha(encode(snapshot)) == digest)
     check(type(snapshot["revision"]) is int and snapshot["revision"] > 0)
@@ -322,7 +329,108 @@ def save(root, revision, data):
     return 200, snapshot
 
 
-def body(request, *, empty=False):
+def browser_access(root, label, headers):
+    path = root / ("access-" + label + ".json")
+    digest = cookie_digest(headers)
+    try:
+        state = read(path, 1024)
+    except FileNotFoundError:
+        state = {}
+    if not digest or state.get("digest") != digest:
+        state = {"digest": digest, "minutes": 5, "active": 0}
+    check(state["minutes"] in (1, 5, 15, 30))
+    return path, state
+
+
+def remaining(state):
+    now = int(time.time())
+    if not 0 < state["active"] <= now:
+        return 0
+    return max(0, state["active"] + state["minutes"] * 60 - now)
+
+
+def issue_code(root):
+    # A paired browser still needs its own unexpired HttpOnly cookie.
+    code = f"{secrets.randbelow(100_000_000):08d}"
+    write(root / "challenge.json", {"digest": sha(code.encode()), "until": int(time.time()) + 120, "tries": 5})
+    return {"code": code, "seconds": 120}
+
+
+def redeem(root, code):
+    path = root / "challenge.json"
+    try:
+        challenge = read(path, 512)
+    except FileNotFoundError:
+        return False
+    success = (challenge["until"] > time.time() and challenge["tries"] > 0
+               and isinstance(code, str) and re.fullmatch("[0-9]{8}", code)
+               and hmac.compare_digest(challenge["digest"], sha(code.encode())))
+    challenge["tries"] -= 1
+    if success or challenge["tries"] <= 0 or challenge["until"] <= time.time():
+        path.unlink()
+        sync_dir(root)
+    else:
+        write(path, challenge)
+    return bool(success)
+
+
+def entry_history(root, ident):
+    current = load(root)
+    def find(snapshot):
+        return next((e for e in snapshot["data"]["events"] if e["id"] == ident), None)
+    last = find(current)
+    if not last or last.get("archived") or last.get("duplicateOf"):
+        return 404, {"error": "entry_unavailable"}
+    versions = []
+    size = 0
+    rev = current["revision"]
+    for number in sorted({1, *range(max(1, rev - 24), rev)} - {rev}, reverse=True):
+        path = root / "history" / f"{number}.json"
+        old = checked_snapshot(read(path))
+        check(old["revision"] == number)
+        event = find(old)
+        if not event or event == last or event.get("archived"):
+            continue
+        size += len(encode(event)) + 256
+        if size > MAX_BYTES:
+            return 200, {"revision": rev, "versions": versions, "truncated": True}
+        versions.append({"revision": number, "event": event})
+        last = event
+    return 200, {"revision": rev, "versions": versions}
+
+
+def private_action(root, label, request, fields, web):
+    kind = fields.get("kind")
+    if web:
+        path, access = browser_access(root, label, request.headers)
+        if kind == "unlock":
+            if not redeem(root, fields.get("code")):
+                return 423, {"error": "code_required"}
+        elif not remaining(access):
+            return 423, {"error": "code_required"}
+        if kind in ("activity", "unlock", "delay", "lock"):
+            if kind == "delay":
+                delay = fields.get("minutes")
+                if type(delay) is not int or delay not in (1, 5, 15, 30):
+                    return 400, {"error": "invalid_delay"}
+                access["minutes"] = delay
+            access["active"] = 0 if kind == "lock" else int(time.time())
+            write(path, access)
+            return 200, {"minutes": access["minutes"], "seconds": remaining(access)}
+    elif kind == "code":
+        return 200, issue_code(root)
+    if kind == "history" and isinstance(fields.get("id"), str):
+        return entry_history(root, fields["id"])
+    if kind == "backup":
+        try:
+            receipt = read(root / "backup-receipt.json", 1024)
+        except FileNotFoundError:
+            receipt = {}
+        return 200, {"receipt": receipt}
+    return 400, {"error": "invalid_action"}
+
+
+def body(request, *, empty=False, action=False):
     headers = request.headers
     if (len(headers.get_all("Content-Type", [])) != 1
             or headers.get_content_type() != "application/json"):
@@ -331,11 +439,13 @@ def body(request, *, empty=False):
         size, = headers.get_all("Content-Length", [])
         check(re.fullmatch("[0-9]+", size) and "Transfer-Encoding" not in headers)
         size = int(size)
-        if size > (256 if empty else MAX_BYTES):
+        if size > (256 if empty else 4096 if action else MAX_BYTES):
             return 413, {"error": "payload_too_large"}
         raw = request.rfile.read(size)
         check(len(raw) == size)
         incoming = decode(raw)
+        if action:
+            return 200, incoming
         if empty:
             check(not incoming)
             return 200, incoming
@@ -373,10 +483,23 @@ def process(request):
                 return code, value
             with locked() as root:
                 return manage_browser(root, headers, web[0])
+    actions = headers.get_all("X-Life-Action", [])
+    if actions:
+        if request.command != "POST" or actions != ["1"]:
+            return 400, {"error": "invalid_action"}
+        code, fields = body(request, action=True)
+        if code != 200:
+            return code, fields
     with locked() as root:
         label = authorized(root, headers)
         if not label:
             return 401, {"error": "device_required"}
+        if actions:
+            return private_action(root, label, request, fields, bool(web))
+        if web:
+            _, access = browser_access(root, label, headers)
+            if not remaining(access):
+                return 423, {"error": "code_required"}
         if request.command == "GET":
             # Legacy people/display options are private web presentation data.
             # Never put those options in the app document or return old notes
@@ -396,6 +519,8 @@ def process(request):
                     return 200, {"baseline": resources["baseline"]}
                 if "directory" in resources:
                     value["directory"] = resources["directory"]
+            if web and headers.get_all("X-Life-Privacy", []) == ["1"]:
+                value["privacy"] = {"minutes": access["minutes"], "seconds": remaining(access)}
             write(root / ("read-" + label + ".json"), {
                 "revision": value["revision"],
                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -408,6 +533,8 @@ def process(request):
     with locked() as root:
         if authorized(root, headers) != label:
             return 401, {"error": "device_required"}
+        if web and not remaining(browser_access(root, label, headers)[1]):
+            return 423, {"error": "code_required"}
         return save(root, value["revision"], value["data"])
 
 
@@ -451,7 +578,14 @@ def main():
     commands.add_parser("initialize")
     commands.add_parser("install-web-data")
     commands.add_parser("status")
+    commands.add_parser("unlock-code")
+    commands.add_parser("backup-export")
+    commands.add_parser("backup-verified")
     args = parser.parse_args()
+    if args.cmd == "backup-verified":
+        receipt = decode(sys.stdin.buffer.read(1025))
+        check(receipt.keys() == {"revision", "sha256"} and type(receipt["revision"]) is int
+              and isinstance(receipt["sha256"], str) and HEX64.fullmatch(receipt["sha256"]))
     if args.cmd == "initialize":
         raw = sys.stdin.buffer.read(MAX_BYTES + 1)
         check(len(raw) <= MAX_BYTES)
@@ -464,7 +598,22 @@ def main():
         check(sha(raw) == WEB_DATA_SHA256)
         resources = decode(raw)
     with locked() as root:
-        if args.cmd == "install-web-data":
+        if args.cmd == "unlock-code":
+            print(issue_code(root)["code"])
+        elif args.cmd == "backup-export":
+            check(not sys.stdout.isatty())
+            snapshot = load(root)
+            check(snapshot["revision"])
+            sys.stdout.buffer.write(encode(dict(snapshot, sha256=sha(encode(snapshot)))))
+        elif args.cmd == "backup-verified":
+            snapshot = load(root)
+            check(snapshot["revision"] == receipt["revision"] > 0
+                  and hmac.compare_digest(sha(encode(snapshot)), receipt["sha256"]))
+            write(root / "backup-receipt.json", {
+                "revision": snapshot["revision"], "entries": len(snapshot["data"]["events"]),
+                "verifiedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            })
+        elif args.cmd == "install-web-data":
             path = root / "web-data.json"
             if path.exists():
                 check(read(path) == resources)

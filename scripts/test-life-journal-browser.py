@@ -213,5 +213,64 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.call(**native)[1]["revision"], 3)
 
 
+    def test_idle_reauthentication_covers_writes_and_transfer(self):
+        cookie, _ = self.pair("chrome")
+        extra = [("X-Life-Action", "1")]
+        def act(kind, **values):
+            return self.call(cookie, data={"kind": kind, **values}, extra=extra)
+        def issue():
+            result = self.call(action=None, data={"kind": "code"},
+                               extra=extra + [("Authorization", "Bearer " + TOKEN)])
+            self.assertEqual(result[0], 200)
+            return result[1]["code"]
+        self.assertEqual(act("delay", minutes=2)[0], 400)
+        self.assertEqual(act("delay", minutes=1)[1]["seconds"], 60)
+        self.assertEqual(act("code")[0], 400)
+        start = time.time()
+        with patch.object(journal.time, "time", return_value=start + 48):
+            response = self.call(cookie, extra=[("X-Life-Privacy", "1")])
+            self.assertEqual(response[1]["privacy"]["seconds"], 12)
+        with patch.object(journal.time, "time", return_value=start + 61):
+            self.assertEqual(self.call(cookie)[0], 423)
+            self.assertEqual(self.call(cookie, extra=[("X-Life-Transfer", "baseline")])[0], 423)
+            self.assertEqual(act("history", id="test")[0], 423)
+            self.assertEqual(act("activity")[0], 423)
+            self.assertEqual(self.call(cookie, data={"revision": 1, "data": DATA})[0], 423)
+            code = issue()
+            self.assertEqual(act("unlock", code=code)[0], 200)
+            self.assertEqual(self.call(cookie)[0], 200)
+            self.assertEqual(act("lock")[0], 200)
+            self.assertEqual(act("unlock", code=code)[0], 423)
+            code = issue()
+            for _ in range(5):
+                self.assertEqual(act("unlock", code="wrong")[0], 423)
+            self.assertEqual(act("unlock", code=code)[0], 423)
+            code = issue()
+        with patch.object(journal.time, "time", return_value=start + 182):
+            self.assertEqual(act("unlock", code=code)[0], 423)
+        self.assertEqual(journal.load(self.root)["revision"], 1)
+
+    def test_history_and_backup_receipts(self):
+        cookie, _ = self.pair("browser")
+        extra = [("X-Life-Action", "1")]
+        snapshot = json.loads(self.cli("backup-export"))
+        self.assertEqual(set(snapshot), {"data", "revision", "sha256"})
+        self.assertEqual(snapshot["data"], DATA)
+        proof = journal.encode({k: v for k, v in snapshot.items() if k != "data"})
+        self.cli("backup-verified", stdin=proof)
+        receipt = self.call(cookie, data={"kind": "backup"}, extra=extra)[1]["receipt"]
+        self.assertEqual(set(receipt), {"revision", "entries", "verifiedAt"})
+        for number in range(1, 30):
+            data = json.loads(json.dumps(DATA))
+            data["events"][0]["notes"] = str(number)
+            self.assertEqual(self.call(cookie, data={"revision": number, "data": data})[0], 200)
+        self.cli("backup-verified", stdin=proof, ok=False)
+        versions = self.call(cookie, data={"kind": "history", "id": "test"}, extra=extra)[1]
+        self.assertEqual(versions["revision"], 30)
+        self.assertEqual([v["revision"] for v in versions["versions"]], [*range(29, 5, -1), 1])
+        self.assertEqual(versions["versions"][-1]["event"], DATA["events"][0])
+        self.assertEqual(self.call(cookie, data={"kind": "history", "id": "missing"}, extra=extra)[0], 404)
+
+
 if __name__ == "__main__":
     unittest.main()

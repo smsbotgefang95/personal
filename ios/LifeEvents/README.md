@@ -59,3 +59,48 @@ python3 scripts/test-life-journal-browser.py
 xcrun swiftc -module-cache-path "$work/Modules" ios/LifeEvents/JournalBridge.swift ios/Tests/LifeEventsBridgeTests.swift -o "$work/check-life-events"
 "$work/check-life-events"
 ```
+
+## Privacy and recovery
+
+Open **Journal sync → Privacy and recovery** on each device. Choose 1, 5, 15 or 30 minutes of inactivity. The default is five minutes. **Lock now** covers the current journal immediately.
+
+- iPhone and Mac start locked. Unlock uses Apple device-owner authentication, including Face ID or Touch ID when available and system passcode or login password fallback. The app covers the journal while inactive. Returning before the deadline resumes the current editor. After the deadline, unlock again. The lock does not discard drafts.
+- The website keeps browser pairing and idle access separate. A paired browser needs a fresh code after inactivity or upgrade. In an unlocked native app choose **Journal sync → Get browser code**. Enter the eight digits on the locked website within two minutes. Generating a new code replaces the previous one. Codes are single use with a maximum of five attempts. If both apps are unavailable, the service owner can run `python3 server/life_journal.py unlock-code` in a private SSH terminal. Keep the result out of logs and chats.
+- The server checks the timeout on reads, writes, history and the legacy transfer endpoint. Sync polling does not extend access. Locking broadcasts to other journal tabs on this origin. Disconnect the browser when finished on a shared computer. A connection is required for server lock and unlock. After deploying, reload any open timeline or table tabs to load the idle controls.
+- Open an entry and expand **Entry history**. The list compares editable fields against the original and the last 24 retained journal revisions. This is a journal-wide limit. Review the differences and confirm the restore. It creates a new revision and leaves the ID, import metadata, bookmarks and unrelated entries intact. Sync pending edits before restoring. If the journal changes, review the latest version again.
+- **Delete this entry** moves it to **Journal sync → Recently deleted**. After 30 days it appears under **Archived memories** and remains recoverable. No automatic permanent erasure occurs. Offline drafts are separate from synced entries.
+
+### Storage review
+
+The native device key stays in Keychain. The Apple unlock check gates access to the interface and the bridge. Native cache and draft files retain the existing private file permissions and iOS data protection. The Mac login account can still read its local files. Browser drafts use tab session storage and an open page retains its working copy in memory while covered. The website shares an origin with the rest of Personal. Treat that origin, browser profile and device login as trusted. Use an encrypted Mac disk and protect the login account.
+
+Sync uses HTTPS. The server account can read the live journal and the retained revisions. The encrypted backup protects a separate copy. There is no end-to-end encryption of live entries. End-to-end encryption would require changes to all clients, key recovery and rotation, conflict handling, and server checks for missing records and metadata. Keep the current file format until a separate migration and recovery rehearsal can protect existing offline edits.
+
+### Independent encrypted Mac backups
+
+Run this only when activating backups on the intended Mac after deploying the server commands. The installer needs Homebrew Python 3.12, the existing `personal-prod` SSH alias with a verified host key, and noninteractive SSH access for the logged-in Mac user. The website deployment does not run the installer.
+
+```sh
+ios/tools/install-life-backups.sh
+```
+
+The installer initializes a random backup key in the login Keychain, checks a first backup and then registers a per-user LaunchAgent. It runs at 02:15, 10:15 and 18:15 local time to allow for unavailable networks or a sleeping Mac. The Mac must be logged in, online and able to access Keychain. Duplicate revisions on the same UTC day reuse the authenticated file. Retention keeps the latest available snapshot on each of the last 30 backed-up days, one per month for 12 backed-up months, and one per year thereafter. The agent only prunes its own authenticated archives after a successful verification.
+
+The agent reads the current saved journal over SSH, including archived and hidden entries, topic settings, people aliases and reflections. It excludes device credentials, pairing records, old server revisions, unsynced changes and local drafts. It writes AES-256-GCM encrypted archives in `~/Library/Application Support/LifeEventsBackups/Archives`. Keep the filenames intact. After each run the agent reopens the archive, verifies the authentication tag and snapshot checksum, compares the complete contents, and reports the verified revision to the server. **Journal sync → Encrypted backups** shows the last receipt and flags checks older than 36 hours. Failed jobs leave the previous receipt in place. Check `errors.log` in the backup directory.
+
+### Key and disaster recovery
+
+Export the recovery key once to separate private encrypted storage. The exported key and restored journal are plaintext. Keep them outside all checkouts, web roots and backup folders. Use a private destination with owner-only file permissions. Never put the key in a command argument. Substitute actual paths below.
+
+```sh
+base="$HOME/Library/Application Support/LifeEventsBackups"
+"$base/venv/bin/python" -I "$base/life_backup.py" export-key /Volumes/Private/life-recovery.key
+"$base/venv/bin/python" -I "$base/life_backup.py" verify "$archive" --recovery-key /Volumes/Private/life-recovery.key
+"$base/venv/bin/python" -I "$base/life_backup.py" restore "$archive" /Volumes/Private/recovered.json --recovery-key /Volumes/Private/life-recovery.key
+```
+
+For a replacement Mac, use Python with the installer’s cryptography dependency and the recovery key, without activating a new agent. The original Mac can omit `--recovery-key` to use Keychain. The restore command creates a new data file and refuses to overwrite existing files. Validate counts, IDs and sampled content in an isolated store before any live recovery. Never replace a newer sync revision or reset a paired device from an older snapshot. Losing both the backup key and its recovery copy makes the archives unusable.
+
+### Phase 2A checks
+
+Run the existing offline checks and `python3 ios/tools/test-life-backups.py` in an isolated environment with the installer’s cryptography dependency. Tests use synthetic data and mock SSH. Before installation, run the original workspace's icon verification script against the release checkout. For a signed rollout, check actual device authentication, cancel and retry, the inactive cover, idle relock, browser unlock, and the live backup receipt. Verify the Mac Dock tile and the icon returned by `xcrun devicectl device info appIcon` after installation.

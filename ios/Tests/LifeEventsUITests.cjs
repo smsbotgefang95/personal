@@ -48,6 +48,14 @@ async function screen(t, phone, drafts) {
         async postMessage(input) {
           const msg = copy(input)
           if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
+          if (msg.op === 'privacy') {
+            if (msg.action === 'delay') bridge.minutes = msg.minutes
+            if (msg.action === 'lock') bridge.locked = true
+            return { minutes: bridge.minutes ?? 5 }
+          }
+          if (msg.op === 'service' && msg.kind === 'code') {
+            return { status: 200, value: { code: '01234567', seconds: 120 } }
+          }
           if (msg.op === 'drafts') {
             bridge.drafts = msg.value
             return { ok: true }
@@ -709,4 +717,23 @@ test('native draft stays local through restart and saves offline as a single cla
   assert.equal(data().events.at(-1).area, 'Health')
   assert.equal(data().events.at(-1).notes, 'My private thoughts')
   assert.equal(data().events.length, fixtures.length + 1)
+})
+
+
+test('native privacy controls use the host and never sync a code or timeout as an entry', async t => {
+  const { click, select, bridge, cache } = await screen(t, true)
+  await click('sync')
+  const delay = select('#le-delay')
+  assert.equal(delay.value, '5')
+  delay.value = '1'
+  await delay.onchange()
+  assert.equal(bridge.minutes, 1)
+  await select('#le-code').onclick()
+  assert.match(select('#le-code-result').textContent, /01234567/)
+  await bridge.resume()
+  assert.match(select('#le-code-result').textContent, /01234567/)
+  await select('#le-lock').onclick()
+  assert.equal(bridge.locked, true)
+  assert.doesNotMatch(JSON.stringify(cache()), /01234567/)
+  assert.equal(bridge.pushes.length, 0)
 })
