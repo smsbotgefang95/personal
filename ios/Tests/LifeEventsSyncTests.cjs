@@ -436,3 +436,24 @@ test('Independent completion logs survive two offline writers, replay and confli
   assert.equal(Object.keys(server.data.commitments[id].log).length,2)
   assert.equal(a.cache.pending.length,0)
 })
+
+test('Dashboard settings rebase independently across offline devices and preserve a same-quarter conflict',async()=>{
+  const {server,mac,phone}=journal()
+  const a=await mac.launch(),b=await phone.launch()
+  const focus=items=>({type:'dashboardSetting',id:'focus:2026-10-01',before:null,value:{date:'2026-10-07',items,history:[]}})
+  phone.online=false
+  await b.enqueue({type:'dashboardSetting',id:'defer:entry:first',before:null,value:{until:'2026-10-14'}})
+  await a.enqueue(focus(['Health']))
+  await a.sync()
+  phone.online=true
+  const mobile=await phone.launch()
+  await mobile.sync()
+  assert.equal(server.data.dashboardSettings['defer:entry:first'].until,'2026-10-14')
+  assert.deepEqual(server.data.dashboardSettings['focus:2026-10-01'].items,['Health'])
+  await mobile.enqueue(focus(['Learning']))
+  assert.equal(mobile.view.conflicts.length,1)
+  await mobile.choose(0,false)
+  await mobile.sync()
+  assert.deepEqual(server.data.events,sample.events)
+  assert.deepEqual(server.data.dashboardSettings['focus:2026-10-01'].items,['Health'])
+})

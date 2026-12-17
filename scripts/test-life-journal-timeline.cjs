@@ -1033,3 +1033,18 @@ for (const phone of [false,true]) test('Quarterly web review freezes Q4 and open
   assert.match(get('.le-quarter').textContent,/Start a garden/)
   assert.equal(server.revision,8)
 })
+
+for(const phone of [true,false]) test('Dashboard web navigation and deferral leave journal events intact '+phone,async t=>{
+  const data=fixture()
+  data.events[0].action='Book another walk'
+  const {click,get,server}=await screen(t,{phone,data})
+  await click('dashboard')
+  assert.equal(get('.lc-board').querySelectorAll('.lc-tile').length,7)
+  await click('dashOpen','attention')
+  assert.match(get('.lc-page').textContent,/Book another walk/)
+  assert.equal(server.revision,7)
+  await click('dashDefer','entry:first')
+  assert.equal(server.revision,8)
+  assert.match(get('.lc-page').textContent,/Deferred here 1/)
+  assert.deepEqual(server.data.events,data.events)
+})

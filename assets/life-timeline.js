@@ -143,6 +143,19 @@ const Journal = (() => {
     const conflicts = []
     const clash = (index, p, field, other, mine) => conflicts.push({ index, id: p.id, field, other, mine })
     for (const [index, p] of cache.pending.entries()) {
+      // Priorities belong to a quarter and deferrals to one source. Independent
+      // changes from two devices must not replace the entire dashboard.
+      if (p.type === 'dashboardSetting') {
+        const v = p.value
+        if (p.id.startsWith('focus:')) {
+          check(validDate(p.id.slice(6)) && validDate(v.date) && Array.isArray(v.history) &&
+            Array.isArray(v.items) && v.items.length<=3 && v.items.every(x=>typeof x==='string'))
+        } else check(p.id.startsWith('defer:') && (v.until==='' || validDate(v.until)))
+        const other = data.dashboardSettings?.[p.id] ?? null
+        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        data.dashboardSettings = {...data.dashboardSettings,[p.id]:v}
+        continue
+      }
       if (p.type === 'goal') {
         check(/^(vision|goal-[a-f0-9]+)$/.test(p.id) && typeof p.value.title === 'string' &&
           Array.isArray(p.value.history) && Array.isArray(p.value.linkedIds))
@@ -1990,6 +2003,236 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 }
 
 ;
+'use strict'
+window.LifeCompassDashboard = function lifeDashboard({
+  state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
+  supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
+}) {
+  const q = reviewPeriod('Quarterly',now)
+  const inDays = (date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10)
+  const days = Math.round((Date.parse(q.end)-Date.parse(now))/86400000)
+  const short = (str,n=55)=>Array.from(str).length>n?Array.from(str).slice(0,n).join('')+'…':str
+  const note = text=>`<p class="le-mini">${esc(text)}</p>`
+  const box = body=>`<article class="lc-box">${body}</article>`
+  const empty = text=>`<p class="lc-empty">${esc(text)}</p>`
+  const action = (name,title,value='')=>btn(name,esc(title),'le-ghost',value)
+  const disclosure = (title,body,count,extra='')=>`<details class="lc-group"><summary>${esc(title)}${count==null?'':` <b>${count}</b>`}${extra}</summary>${body||empty('No matching items.')}</details>`
+  const entries = stories.filter(x=>!meta.has(x.id) && x.date<=now)
+  const reviews = entries.filter(x=>x.raw.reviewPeriod).sort((a,b)=>
+    (b.raw.quarterSnapshot?.savedAt||b.raw.createdAt||b.date).localeCompare(a.raw.quarterSnapshot?.savedAt||a.raw.createdAt||a.date))
+  const savedFor = period=>reviews.find(x=>x.raw.reviewPeriod.kind===period.kind && x.raw.reviewPeriod.start===period.start)
+  const source = reviews.find(x=>x.raw.quarterSnapshot?.version===1 && x.raw.quarterSnapshot.next===q.label)
+  const plan = source?.raw.quarterSnapshot.plan
+  const focusKey = 'focus:'+q.start
+  const focus = settings[focusKey]
+  const priorities = focus?.items ?? plan?.priorities ?? []
+  state.currentFocus = {key:focusKey,before:focus??null,items:priorities}
+  const latest = period=>btn('dashReview',esc('Plan from '+period.label),'le-ghost',period.kind+':'+period.start)
+  const prev = reviewPeriod('Quarterly',adjacentReview(q,-1))
+  const sections = {
+    vision:['Vision & priorities','sun'],
+    goals:['Goal health','leaf'],
+    commitments:['Commitment progress','check'],
+    balance:['Life balance','compare'],
+    attention:['Needs my attention','clock'],
+    growth:['Reflections & growth','book'],
+    calendar:['Reviews & quick actions','calendar'],
+  }
+  const title = key=>sections[key][0]
+  const logs = new Map()
+  const rowsFor = r=>{
+    if (!logs.has(r)) logs.set(r,progress(r,now,false).logs)
+    return logs.get(r)
+  }
+  const active = goalIds().filter(id=>goals[id].status==='Active').map(id=>({id,g:goals[id],health:supportInfo(id,rowsFor).health}))
+  const milestones = goalIds().flatMap(id=>{
+    const g = goals[id]
+    return [...new Set(milestoneLines(g))].map(text=>({
+      id,text,goal:g.title,date:g.milestoneDates?.find(v=>v.text===text)?.date,
+      done:g.completedSteps?.find(v=>v.text===text)?.date,active:g.status==='Active',
+    }))
+  })
+  const due = milestones.filter(m=>m.active && !m.done && m.date && m.date<=inDays(now,30))
+    .sort((a,b)=>a.date.localeCompare(b.date))
+  const plans = records.filter(([,r])=>livePlan(r.plan,now)).map(([id,r])=>{
+    const p = r.plan
+    const period = p.frequency==='Daily'?{start:now,end:now}:reviewPeriod(p.frequency,now)
+    const count = rowsFor(r).filter(([,x])=>x.date>=period.start && x.date>=p.start && x.date<=now).length
+    const past = consistency(r,null,now,rowsFor(r))
+    const deadline = p.end && p.end<period.end?p.end:period.end
+    return {id,p,count,past,deadline,met:count>=p.target,soon:deadline<=inDays(now,3) && count<p.target}
+  }).sort((a,b)=>Number(b.soon)-Number(a.soon)||a.deadline.localeCompare(b.deadline))
+  const calendar = reviewKinds.map(kind=>{
+    const period = reviewPeriod(kind,now)
+    const saved = savedFor(period)
+    const draft = drafts[reviewKey(period)]
+    const legacy = (kind==='Yearly' || kind==='Monthly') && !!reflections[period.start.slice(0,kind==='Yearly'?4:7)]
+    const label = draft?'Continue draft':saved||legacy?'Saved':period.end===now?'Due today':'Due '+longdate(period.end)
+    return {kind,period,saved,draft,label,legacy}
+  })
+
+  // Collect one reminder per source. Deferring only changes dashboard visibility.
+  const reminders = new Map()
+  function remind(group,key,name,reason,open,ref) {
+    if (!reminders.has(key)) reminders.set(key,{group,key,name,reasons:[],open,ref,until:settings['defer:'+key]?.until})
+    reminders.get(key).reasons.push(reason)
+  }
+  for (const {id,g,health} of active) {
+    const add = reason=>remind('Goals & milestones','goal:'+id,g.title,reason,'seeGoal',id)
+    if (['Needs attention','At risk','No supporting commitments'].includes(health)) add(health)
+    if (g.deadline && g.deadline<=inDays(now,30)) add((g.deadline<now?'Goal overdue · ':'Goal due · ')+g.deadline)
+    for (const m of due.filter(x=>x.id===id)) add(m.text+' · '+(m.date<now?'overdue ':'due ')+m.date)
+  }
+  for (const {id,p,past} of plans) {
+    if (past.length>=2 && past.slice(0,2).every(x=>x.count<x.target))
+      remind('Commitments','plan:'+id,p.title,'Below target in both of the last two completed periods','seePlan',id)
+  }
+  for (const x of entries) {
+    const r = x.raw
+    if (r.decision && r.reviewDate && r.reviewDate<now && (r.reviewStatus||'Open')==='Open')
+      remind('Overdue decisions','entry:'+x.id,x.title,'Review overdue · '+r.reviewDate,'read',x.id)
+    if (x.next.trim() && (r.actionStatus||'Open')==='Open')
+      remind('Follow-ups','entry:'+x.id,x.title,x.next,'read',x.id)
+  }
+  const hasPlan = plan && (plan.priorities.length || plan.goals.length || plan.commitments.length ||
+    plan.milestones.trim() || plan.change.trim() || plan.carry.length)
+  if (!savedFor(prev) || (!hasPlan && !priorities.length))
+    remind('Quarterly planning','quarter:'+prev.start,prev.label,
+      !savedFor(prev)?'Review the last quarter and plan for '+q.label:'Set a plan for '+q.label,'dashReview','Quarterly:'+prev.start)
+  const all = [...reminders.values()]
+  const waiting = all.filter(r=>r.until>now)
+  const visible = all.filter(r=>!(r.until>now))
+  const fresh = list=>list.slice(0,5)
+  const learned = entries.filter(x=>x.lesson.trim())
+  const decided = entries.filter(x=>x.raw.decision)
+  const completed = milestones.filter(m=>m.done && m.done<=now).sort((a,b)=>b.done.localeCompare(a.done))
+  const bookmarked = entries.filter(x=>x.fav)
+  const onDay = entries.filter(x=>x.date<now && x.date.slice(5)===now.slice(5))
+  const quarters = reviews.filter(x=>x.raw.reviewPeriod.kind==='Quarterly')
+  const balance = balanceData(state.window||30)
+  const ranked = [...balance.rows].sort((a,b)=>b.share-a.share || b.before-a.before)
+  const bar = (value,target=null)=>`<span class="lc-track"><span style="width:${Math.min(100,value||0)}%"></span>${
+    target==null?'':`<i style="left:${target}%"></i>`}</span>`
+  const links = arr=>arr.map(x=>link('read',x.title,x.id)).join('')
+  function overview() {
+    cover('My Life Compass',q.label+' · '+num(days,'day')+' left')
+    const focusText = priorities.length?priorities.join(' · '):goals.vision?.title||'Set your priorities for '+q.label
+    const notice = active.filter(x=>['At risk','Needs attention','No supporting commitments'].includes(x.health)).length
+    const counts = plans.filter(x=>x.met).length
+    const next = calendar.find(x=>x.draft)||calendar.filter(x=>!x.saved && !x.legacy).sort((a,b)=>a.period.end.localeCompare(b.period.end))[0]
+    const top = ranked.filter(r=>r.share>0).slice(0,3)
+    const summary = {
+      vision:focusText,
+      goals:active.length?`${active.length} active · ${notice} ${notice===1?'needs':'need'} attention`:'Start with a goal',
+      commitments:plans.length?`${counts} of ${plans.length} targets met · ${plans.filter(r=>r.soon).length} due soon`:'Create a commitment',
+      balance:top.length?top.slice(0,2).map(r=>r.name+' '+Number(r.share.toFixed(1))+'%').join(' · '):'No tagged memories in 30 days',
+      attention:visible.length?num(visible.length,'item')+' · '+visible[0].name:'No open reminders',
+      growth:num(learned.length,'lesson')+' · '+num(bookmarked.length,'bookmark')+' · '+onDay.length+' on this day',
+      calendar:next?`${next.kind} · ${next.label}`:'All current reviews saved',
+    }
+    const extras = {
+      vision:goals.vision && priorities.length?short(goals.vision.title,70):source?'From '+source.raw.reviewPeriod.label:'Life Vision & Goals',
+      goals:num(active.filter(x=>x.health==='On track').length,'goal')+' on track · '+due.length+' milestones due',
+      commitments:plans[0]?short(plans[0].p.title,35)+' · '+plans[0].count+' / '+plans[0].p.target:'Track daily through yearly targets',
+      balance:'Recorded activity · past 30 days',
+      attention:waiting.length?waiting.length+' deferred':'Review goals, decisions and next steps',
+      growth:learned[0]?short(learned[0].lesson,70):num(decided.length,'decision'),
+      calendar:'Weekly · Monthly · Quarterly · Yearly',
+    }
+    const tile = key=>btn('dashOpen',`<span class="lc-token">${I(sections[key][1],20)}</span>
+      <span class="lc-copy"><strong>${esc(title(key))}</strong><span>${esc(summary[key])}</span>
+        <small>${esc(extras[key])}</small>
+        ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
+        ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
+    return `<div class="lc-board">${Object.keys(sections).map(tile).join('')}
+      <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
+      ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
+      ${action('dashOpen','Start reflection','calendar')}${action('people','People')}</div></div>`
+  }
+  function vision() {
+    const story = goals.vision
+    const prior = focus?.history||[]
+    const earlier = Object.entries(settings).filter(([key])=>key.startsWith('focus:') && key<focusKey)
+      .sort(([a],[b])=>b.localeCompare(a))
+    if (state.editFocus) {
+      return `<form id="lc-focus" class="le-form"><h3>${esc(q.label)} priorities</h3>
+        ${[0,1,2].map(i=>`<label class="le-field">Priority ${i+1}<textarea name="priority" rows="2">${esc(state.editFocus.items[i]||'')}</textarea></label>`).join('')}
+        ${note('Changes apply to this quarter on the dashboard. Your saved quarterly review stays unchanged.')}
+        <div class="le-row">${btn('focusSave','Save priorities','le-go')}${action('focusCancel','Cancel')}</div></form>`
+    }
+    return box(`<h3>My life vision</h3>${story?`<p class="lc-prose">${esc(story.title)}</p>`:empty('What do you want your life to look like?')}
+      ${link('vision','Life Vision & Goals')}`)+
+      box(`<h3>${esc(q.label)} · ${num(days,'day')} left</h3>
+        ${priorities.length?`<ol>${priorities.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:empty('Choose up to three priorities for this quarter.')}
+        ${action('focusEdit','Edit priorities')}
+        ${prior.length?disclosure('Previous priorities',prior.map(v=>`<p>${esc(v.date)} · ${esc(v.items.join(' · ')||'None')}</p>`).join('')):''}`)+
+      box(`<h3>Original quarterly plan</h3>${source?quarterPlanView(plan)+link('read','Open '+prev.label+' review',source.id):empty('No plan saved for '+q.label)+latest(prev)}`)+
+      (earlier.length?disclosure('Earlier quarters',earlier.map(([key,v])=>
+        box('<h3>'+reviewPeriod('Quarterly',key.slice(6)).label+'</h3>'+
+        [v,...v.history].map(item=>`<p>${esc(item.date)} · ${esc(item.items.join(' · ')||'None')}</p>`).join(''))).join('')):'')
+  }
+  function health() {
+    const group = (name,list)=>disclosure(name,list.map(x=>link('seeGoal',x.g.title+' · '+x.health,x.id)).join(''),list.length)
+    const milestoneGroup = (name,list)=>disclosure(name,list.map(m=>link('seeGoal',m.date+' · '+m.text+' · '+m.goal,m.id)).join(''),list.length)
+    return box(group('Active goals',active)+['On track','Needs attention','At risk','Building history','No supporting commitments']
+      .map(name=>group(name,active.filter(x=>x.health===name))).join('')+note('Consistency reflects finished tracking periods. Goal completion stays manual.'))+
+      box(`<h3>Milestones</h3>${milestoneGroup('Overdue',due.filter(m=>m.date<now))}${milestoneGroup('Next 30 days',due.filter(m=>m.date>=now))}
+        ${note('Add optional dates in Edit goal. Completed milestones are excluded.')}`)+
+      `<div class="le-row">${action('goalEdit','Add goal')}${action('vision','Life Vision & Goals')}</div>`
+  }
+  function commitments() {
+    return note('Due soon means within three days. Only finished periods affect consistency.')+
+      (plans.map(({id,p,count,deadline,past,soon,met})=>box(`<h3>${esc(p.title)}</h3>
+        <p>${esc(p.frequency)} · ${count} / ${p.target} · ${met?'Met':soon?'Due soon':'In progress'} · ${deadline}</p>
+        ${bar(100*count/p.target)}${note('Last four full periods · '+quarterRate(past))}
+        <div class="le-row">${btn('planLog','Log completion','le-go',id)}${action('seePlan','History & adjustments',id)}</div>`)).join('')||
+        empty('No active commitments today.'))+`<div class="le-row">${action('planNew','New commitment')}${action('commitments','All commitments')}</div>`
+  }
+  function balanceView() {
+    const ranges = [[30,'30 days'],[90,'90 days'],['Quarterly','Quarter'],['Yearly','Year']]
+    return `<div class="le-filters">${ranges.map(([key,name])=>btn('dashRange',name,'',key,`aria-pressed="${key===balance.days}"`)).join('')}</div>
+      ${note(balance.range+' · Compared with '+balance.previous)}
+      ${note('Each tagged memory is split evenly across its areas. These shares measure recorded activity, not time or satisfaction. The orange marker shows your desired share.')}
+      ${box(ranked.map(r=>disclosure(r.name+' · '+(r.share==null?'—':+r.share.toFixed(1)+'%'),
+        `<h4>Current period</h4>${r.now.map(x=>link('read',x.title,x.id)).join('')||empty('No memories.')}
+         <h4>Previous period</h4>${r.prior.map(x=>link('read',x.title,x.id)).join('')||empty('No memories.')}`,null,
+        `${bar(r.share,r.target)}<small>Desired ${percentage(r.target)} · Previous ${percentage(r.before)}</small>`)).join(''))}
+      ${link('priorities','Edit desired balance')}`
+  }
+  function attention() {
+    const row = r=>`<article><h4>${esc(r.name)}</h4>${r.reasons.map(note).join('')}
+      <div class="le-row">${action(r.open,'Open',r.ref)}${r.until>now?note('Until '+r.until)+action('dashRestore','Show now',r.key):
+        action('dashDefer','Defer 7 days',r.key)}</div></article>`
+    return note('One reminder per record. Deferring hides it here for seven days and leaves the original unchanged.')+
+      [...new Set(visible.map(r=>r.group))].map(name=>box(`<h3>${esc(name)}</h3>`+visible.filter(r=>r.group===name).map(row).join(''))).join('')+
+      (!visible.length?empty('No open reminders.'):'')+disclosure('Deferred here',waiting.map(row).join(''),waiting.length)+
+      `<div class="le-row">${action('follow','Follow-up Center')}${action('decisions','Decision Journal')}</div>`
+  }
+  function growth() {
+    return box(disclosure('Recent lessons',fresh(learned).map(x=>link('read',x.lesson,x.id)).join('')+link('lessons','All lessons'))+
+      disclosure('Recent decisions',links(fresh(decided))+link('decisions','Decision Journal'))+
+      disclosure('Completed milestones',fresh(completed).map(m=>link('seeGoal',m.done+' · '+m.text+' · '+m.goal,m.id)).join(''))+
+      disclosure('Bookmarked memories',links(fresh(bookmarked))+link('marks','All bookmarks'))+
+      disclosure('Quarterly reflections',links(fresh(quarters))+link('dashReview','Quarterly review history','Quarterly:'+q.start))+
+      disclosure('On this day',links(onDay),onDay.length))+link('people','People')
+  }
+  function reviewCalendar() {
+    return box(calendar.map(({kind,label,period,saved,draft,legacy})=>`<article><h3>${kind}</h3>
+      <p>${esc(period.label)} · ${esc(label)}</p><div class="le-row">
+      ${action('dashReview',draft?'Continue reflection':saved||legacy?'Review period':'Start reflection',kind+':'+period.start)}
+      ${saved?action('read','Read saved review',saved.id):''}</div></article>`).join(''))+
+      box(`<h3>Quick actions</h3><div class="le-row">${action('write',drafts.new?'Continue journal':'Write journal')}
+      ${action('new','Record event')}${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}
+      ${action('decide','Record decision')}${action('dashReview','Start reflection','Weekly:'+now)}</div>`)
+  }
+  if (state.view==='dashboard') return overview()
+  cover(title(state.ref),q.label+' · '+longdate(now))
+  const views = {vision,goals:health,commitments,balance:balanceView,attention,growth,calendar:reviewCalendar}
+  return `<div class="le-length lc-page">${views[state.ref]()}</div>`
+}
+
+;
 ;(() => {
   'use strict'
   const app = document.getElementById('le-journal'),
@@ -2078,7 +2321,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
   ]
   const ac = (a) =>
     `--dot:${paintKey[a % paintKey.length][0]};--tint:light-dark(${paintKey[a % paintKey.length][1]},${paintKey[a % paintKey.length][2]})`
-  const navs = { timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
+  const navs = { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -2835,7 +3078,11 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     }))
     const byName = new Map(rows.map(row => [row.name,row]))
     const counts = {now:0, prior:0}
-    const start = ago(days - 1), previous = ago(days * 2 - 1)
+    // Calendar windows run through today and compare to the last full period.
+    const calendar = days==='Quarterly' || days==='Yearly'
+    const start = calendar ? reviewPeriod(days,end).start : ago(days - 1)
+    const priorEnd = calendar ? adjacentReview({start},-1) : ago(days)
+    const previous = calendar ? reviewPeriod(days,priorEnd).start : ago(days * 2 - 1)
     for (const x of stories) {
       if (meta.has(x.id) || !x.tags.length || x.date < previous || x.date > end) continue
       const key = x.date >= start ? 'now' : 'prior'
@@ -2854,7 +3101,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       const short = d => mo(d).slice(0,3) + ' ' + Number(d.slice(8))
       return short(a) + (a.slice(0,4) === b.slice(0,4) ? '' : ', '+a.slice(0,4)) + ' – ' + short(b) + ', ' + b.slice(0,4)
     }
-    return {rows,counts,days,end,range:range(start,end),previous:range(previous,ago(days)),targets}
+    return {rows,counts,days,end,range:range(start,end),previous:range(previous,priorEnd),targets}
   }
 
   function percentage(n) {
@@ -3031,7 +3278,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     return 'log-f' + Array.from(id,
       char=>char.codePointAt(0).toString(16).padStart(6,'0')).join('')
   }
-  function progress(record,now) {
+  function progress(record,now,findMatches=true) {
     const p = record.plan
     const entries = Object.entries(record.log ?? {}).filter(([,x])=>Journal.validDate(x.date))
     const logs = entries.filter(([,x])=>!x.removed && !x.sourceId)
@@ -3060,7 +3307,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         else review.push({key,x,old,covered:true})
         continue
       }
-      if (p.status!=='Active' || x.date<p.start || x.date>now || (p.end && x.date>p.end) ||
+      if (!findMatches || p.status!=='Active' || x.date<p.start || x.date>now || (p.end && x.date>p.end) ||
           manual.has(x.date) || !Journal.validDate(x.date)) continue
       const body = words(x.title+' '+x.note)
       const hits = terms.map(g=>g.find(w=>contains(body,w))).filter(Boolean)
@@ -3249,7 +3496,9 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     </form>`
   }
   function rememberPlanInput(el) {
-    if (state.view==='goalEditor' && ['steps','doneStep'].includes(el.name)) {
+    if (el.name==='milestoneDue') {
+      state.values.milestoneDates = readMilestoneDates(el.form)
+    } else if (state.view==='goalEditor' && ['steps','doneStep'].includes(el.name)) {
       state.values.completedSteps = new FormData(el.form).getAll('doneStep').map(text=>({text}))
       if (el.name==='steps') {
         state.values.steps = el.value
@@ -3324,7 +3573,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     }
     if (operation && !await savePlanEdit(operation)) return
     undo()
-    if (state.view !== 'commitments') change('commitments')
+    if (!['commitments','dashSection'].includes(state.view)) change('commitments')
     render()
   }
 
@@ -3335,10 +3584,10 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
   const aligned = p => p.alignment?.at(-1) || {ids:[]}
   const supports = (p,id) => aligned(p).ids.includes(id)
   const livePlan = (p,d) => p.status==='Active' && p.start<=d && (!p.end || p.end>=d)
-  function consistency(record,id,now) {
+  function consistency(record,id,now,logs=progress(record,now,false).logs) {
     const p = record.plan
-    const since = [...p.alignment].reverse().find((a,i,list)=>a.ids.includes(id) && !list[i+1]?.ids.includes(id)).date
-    const logs = progress(record,now).logs
+    const since = id ? [...p.alignment].reverse().find((a,i,list)=>a.ids.includes(id) && !list[i+1]?.ids.includes(id)).date :
+      [p.start,...(p.history||[]).map(v=>v.start)].sort()[0]
     const versions = [...(p.history||[]),p]
     const results = []
     let day = adjacentReview({start:now},-1)
@@ -3348,21 +3597,26 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       const span = v.frequency==='Daily'?{start:day,end:day}:reviewPeriod(v.frequency,day)
       if (v.status==='Active' && span.end<=day && span.start>=since && span.start>=v.start &&
           (!v.end || span.end<=v.end) && (!index || span.start>=versions[index-1].until) &&
-          [goals()[id],...goals()[id].history].filter((g,i,all)=>g.changed<=span.end && (!i || all[i-1].changed>span.start)).every(g=>g.status==='Active')) {
+          (!id || [goals()[id],...goals()[id].history].filter((g,i,all)=>g.changed<=span.end &&
+            (!i || all[i-1].changed>span.start)).every(g=>g.status==='Active'))) {
         const count = logs.filter(([,x])=>x.date>=span.start && x.date<=span.end).length
         results.push({...span,count,target:v.target})
       }
-      day = adjacentReview({start:span.start},-1)
+      // If the cadence changed inside the period, resume at the previous
+      // version boundary so older, shorter periods remain eligible.
+      const start = index && versions[index-1].until>span.start?versions[index-1].until:span.start
+      day = adjacentReview({start},-1)
     }
     return results
   }
-  function supportInfo(id) {
+  function supportInfo(id,rowsFor) {
     const now = today()
     const rows = plans().filter(([,r])=>supports(r.plan,id)).map(([key,r])=>{
       const p = r.plan
       const span = p.frequency==='Daily'?{start:now,end:now,label:now}:reviewPeriod(p.frequency,now)
-      const count = progress(r,now).logs.filter(([,x])=>x.date>=span.start && x.date<=now && x.date>=p.start && (!p.end || x.date<=p.end)).length
       const active = livePlan(p,now)
+      if (rowsFor) return {active,past:active?consistency(r,id,now,rowsFor(r)):[]}
+      const count = progress(r,now).logs.filter(([,x])=>x.date>=span.start && x.date<=now && x.date>=p.start && (!p.end || x.date<=p.end)).length
       const past = consistency(r,id,now)
       return {active,past,html:'<article>'+btn('seePlan',esc(p.title),'le-ghost',key)+
         '<p>'+esc(p.area||'')+' · '+(active?'Active':p.status==='Active'?(now<p.start?'Upcoming':'Ended'):p.status)+' · '+p.frequency+' · '+span.label+' · '+count+' / '+p.target+'</p>'+
@@ -3419,7 +3673,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
       <h3 style="white-space:pre-wrap">${esc(p.title)}</h3>
       ${p.why ? '<p><strong>Why it matters</strong><br>'+esc(p.why)+'</p>' : ''}
-      ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+(p.completedSteps?.some(x=>x.text===s.trim())?'✓ ':'')+esc(s)+'</li>').join('')+'</ol>' : ''}
+      ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+(p.completedSteps?.some(x=>x.text===s.trim())?'✓ ':'')+esc(s)+
+        (p.milestoneDates?.find(x=>x.text===s.trim())?' · '+esc(p.milestoneDates.find(x=>x.text===s.trim()).date):'')+'</li>').join('')+'</ol>' : ''}
       <div class="le-row">${p.linkedIds.map(get).filter(Boolean).map(x=>btn('read',esc(x.title),'le-ghost',x.id)).join('')}</div>`
   }
   function vision() {
@@ -3439,11 +3694,17 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       <div class="le-row"><h2>Long-term goals</h2>${btn('goalEdit','New goal','le-go')}</div>
       ${Object.keys(goals()).filter(id=>id.startsWith('goal-')).map(card).join('')}</div>`
   }
+  function readMilestoneDates(form) {
+    return [...form.querySelectorAll('[name="milestoneDue"]')].filter(el=>Journal.validDate(el.value))
+      .map(el=>({text:el.dataset.step,date:el.value}))
+  }
   function milestoneControls(p) {
     const lines = uniq(milestoneLines(p))
-    return lines.length?`<fieldset class="le-milestones"><legend>Completed milestones</legend>
+    return lines.length?`<fieldset class="le-milestones"><legend>Milestones · check when complete</legend>
       ${lines.map(text=>`<label><input type="checkbox" name="doneStep" value="${esc(text)}"
-        ${p.completedSteps?.some(x=>x.text===text)?'checked':''}><span>${esc(text)}</span></label>`).join('')}</fieldset>`:''
+        ${p.completedSteps?.some(x=>x.text===text)?'checked':''}><span>${esc(text)}</span></label>
+        <label class="lc-due">Due date (optional)<input type="date" name="milestoneDue" data-step="${esc(text)}"
+          value="${esc(p.milestoneDates?.find(x=>x.text===text)?.date||'')}"></label>`).join('')}</fieldset>`:''
   }
   function goalEditor() {
     const personal = state.ref==='vision'
@@ -3467,6 +3728,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     const form = new FormData($('#le-plan-form'))
     const fields = Object.fromEntries(form)
     delete fields.doneStep
+    delete fields.milestoneDue
+    if (id!=='vision') fields.milestoneDates = readMilestoneDates($('#le-plan-form')).filter(x=>milestoneLines(fields).includes(x.text))
     if (id!=='vision') fields.completedSteps = uniq(form.getAll('doneStep')).filter(text=>milestoneLines(fields).includes(text))
       .map(text=>before?.completedSteps?.find(x=>x.text===text)||{text,date:today()})
     delete fields.lookup
@@ -3682,7 +3945,16 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function lifeDashboard() {
+    state.asOf = today()
+    return window.LifeCompassDashboard({
+      state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
+      esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
+      balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
+    })
+  }
   const renderers = {
+    dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
@@ -3747,8 +4019,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const iconsFor = { timeline: 'journal', people: 'people', areas: 'grid', year: 'calendar' }
-    const labels = { timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Review' }
+    const iconsFor = { dashboard:'home', timeline: 'journal', areas: 'grid', year: 'calendar' }
+    const labels = { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' }
     const buttons = Object.keys(labels).map((k) =>
       btn(k, I(iconsFor[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
@@ -3758,7 +4030,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
-      sync: 'Journal sync',
+      sync: 'Journal sync', dashSection:'Dashboard',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -3781,7 +4053,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         ? ''
         : child
           ? iconBtn('search', 'search', 'Search journal', '', 21)
-          : iconBtn('sync', 'sync', 'Journal sync', '', 20) +
+          : (narrow.matches ? iconBtn('people','people','People','',20) : '') +
+            iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
             iconBtn(
               'search',
@@ -4154,7 +4427,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -4348,6 +4621,44 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         case 'compose':
           change('compose')
           break
+        case 'dashOpen':
+          change('dashSection',value)
+          break
+        case 'dashRange':
+          state.window = ['30','90'].includes(value)?Number(value):value
+          break
+        case 'dashReview': {
+          const [kind,anchor] = value.split(':')
+          if (!reviewKinds.includes(kind) || !Journal.validDate(anchor)) return
+          change('guide',kind)
+          state.anchor = anchor
+          break
+        }
+        case 'focusEdit':
+          state.editFocus = {...state.currentFocus,items:[...state.currentFocus.items]}
+          break
+        case 'focusCancel':
+          delete state.editFocus
+          break
+        case 'focusSave': {
+          const {key,before} = state.editFocus
+          if (key!=='focus:'+quarterPeriod(today()).start) return notify('The quarter has changed. Reopen priorities.')
+          const items = new FormData($('#lc-focus')).getAll('priority').map(x=>x.trim()).filter(Boolean)
+          const history = before?[{date:before.date,items:before.items},...before.history]:[]
+          const value = {date:today(),items,history}
+          if (!await savePlanEdit({type:'dashboardSetting',id:key,before,value})) return
+          delete state.editFocus
+          break
+        }
+        case 'dashRestore':
+        case 'dashDefer': {
+          const id = 'defer:'+value
+          const before = replica.view.data.dashboardSettings?.[id] ?? null
+          const until = action==='dashRestore'?'':new Date(Date.parse(today())+7*86400000).toISOString().slice(0,10)
+          if (!await savePlanEdit({type:'dashboardSetting',id,before,value:{until}})) return
+          offset = scroller.scrollTop
+          break
+        }
         case 'guide': {
           const now = today()
           const anchor = state.anchor || (state.year === now.slice(0, 4) ? now :
@@ -4715,9 +5026,14 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='lc-focus') return run('focusSave')
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#lc-focus')) {
+      state.editFocus.items = new FormData(event.target.form).getAll('priority')
+      return
+    }
     if (event.target.closest('#le-plan-form')) return rememberPlanInput(event.target)
     if (state.view === 'priorities' && event.target.hasAttribute('data-goal')) {
       state.inputs[event.target.dataset.goal] = event.target.value
@@ -4779,7 +5095,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','dashboard','dashSection'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

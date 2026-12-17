@@ -86,7 +86,7 @@
   ]
   const ac = (a) =>
     `--dot:${paintKey[a % paintKey.length][0]};--tint:light-dark(${paintKey[a % paintKey.length][1]},${paintKey[a % paintKey.length][2]})`
-  const navs = { timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
+  const navs = { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -843,7 +843,11 @@
     }))
     const byName = new Map(rows.map(row => [row.name,row]))
     const counts = {now:0, prior:0}
-    const start = ago(days - 1), previous = ago(days * 2 - 1)
+    // Calendar windows run through today and compare to the last full period.
+    const calendar = days==='Quarterly' || days==='Yearly'
+    const start = calendar ? reviewPeriod(days,end).start : ago(days - 1)
+    const priorEnd = calendar ? adjacentReview({start},-1) : ago(days)
+    const previous = calendar ? reviewPeriod(days,priorEnd).start : ago(days * 2 - 1)
     for (const x of stories) {
       if (meta.has(x.id) || !x.tags.length || x.date < previous || x.date > end) continue
       const key = x.date >= start ? 'now' : 'prior'
@@ -862,7 +866,7 @@
       const short = d => mo(d).slice(0,3) + ' ' + Number(d.slice(8))
       return short(a) + (a.slice(0,4) === b.slice(0,4) ? '' : ', '+a.slice(0,4)) + ' – ' + short(b) + ', ' + b.slice(0,4)
     }
-    return {rows,counts,days,end,range:range(start,end),previous:range(previous,ago(days)),targets}
+    return {rows,counts,days,end,range:range(start,end),previous:range(previous,priorEnd),targets}
   }
 
   function percentage(n) {
@@ -1039,7 +1043,7 @@
     return 'log-f' + Array.from(id,
       char=>char.codePointAt(0).toString(16).padStart(6,'0')).join('')
   }
-  function progress(record,now) {
+  function progress(record,now,findMatches=true) {
     const p = record.plan
     const entries = Object.entries(record.log ?? {}).filter(([,x])=>Journal.validDate(x.date))
     const logs = entries.filter(([,x])=>!x.removed && !x.sourceId)
@@ -1068,7 +1072,7 @@
         else review.push({key,x,old,covered:true})
         continue
       }
-      if (p.status!=='Active' || x.date<p.start || x.date>now || (p.end && x.date>p.end) ||
+      if (!findMatches || p.status!=='Active' || x.date<p.start || x.date>now || (p.end && x.date>p.end) ||
           manual.has(x.date) || !Journal.validDate(x.date)) continue
       const body = words(x.title+' '+x.note)
       const hits = terms.map(g=>g.find(w=>contains(body,w))).filter(Boolean)
@@ -1257,7 +1261,9 @@
     </form>`
   }
   function rememberPlanInput(el) {
-    if (state.view==='goalEditor' && ['steps','doneStep'].includes(el.name)) {
+    if (el.name==='milestoneDue') {
+      state.values.milestoneDates = readMilestoneDates(el.form)
+    } else if (state.view==='goalEditor' && ['steps','doneStep'].includes(el.name)) {
       state.values.completedSteps = new FormData(el.form).getAll('doneStep').map(text=>({text}))
       if (el.name==='steps') {
         state.values.steps = el.value
@@ -1332,7 +1338,7 @@
     }
     if (operation && !await savePlanEdit(operation)) return
     undo()
-    if (state.view !== 'commitments') change('commitments')
+    if (!['commitments','dashSection'].includes(state.view)) change('commitments')
     render()
   }
 
@@ -1343,10 +1349,10 @@
   const aligned = p => p.alignment?.at(-1) || {ids:[]}
   const supports = (p,id) => aligned(p).ids.includes(id)
   const livePlan = (p,d) => p.status==='Active' && p.start<=d && (!p.end || p.end>=d)
-  function consistency(record,id,now) {
+  function consistency(record,id,now,logs=progress(record,now,false).logs) {
     const p = record.plan
-    const since = [...p.alignment].reverse().find((a,i,list)=>a.ids.includes(id) && !list[i+1]?.ids.includes(id)).date
-    const logs = progress(record,now).logs
+    const since = id ? [...p.alignment].reverse().find((a,i,list)=>a.ids.includes(id) && !list[i+1]?.ids.includes(id)).date :
+      [p.start,...(p.history||[]).map(v=>v.start)].sort()[0]
     const versions = [...(p.history||[]),p]
     const results = []
     let day = adjacentReview({start:now},-1)
@@ -1356,21 +1362,26 @@
       const span = v.frequency==='Daily'?{start:day,end:day}:reviewPeriod(v.frequency,day)
       if (v.status==='Active' && span.end<=day && span.start>=since && span.start>=v.start &&
           (!v.end || span.end<=v.end) && (!index || span.start>=versions[index-1].until) &&
-          [goals()[id],...goals()[id].history].filter((g,i,all)=>g.changed<=span.end && (!i || all[i-1].changed>span.start)).every(g=>g.status==='Active')) {
+          (!id || [goals()[id],...goals()[id].history].filter((g,i,all)=>g.changed<=span.end &&
+            (!i || all[i-1].changed>span.start)).every(g=>g.status==='Active'))) {
         const count = logs.filter(([,x])=>x.date>=span.start && x.date<=span.end).length
         results.push({...span,count,target:v.target})
       }
-      day = adjacentReview({start:span.start},-1)
+      // If the cadence changed inside the period, resume at the previous
+      // version boundary so older, shorter periods remain eligible.
+      const start = index && versions[index-1].until>span.start?versions[index-1].until:span.start
+      day = adjacentReview({start},-1)
     }
     return results
   }
-  function supportInfo(id) {
+  function supportInfo(id,rowsFor) {
     const now = today()
     const rows = plans().filter(([,r])=>supports(r.plan,id)).map(([key,r])=>{
       const p = r.plan
       const span = p.frequency==='Daily'?{start:now,end:now,label:now}:reviewPeriod(p.frequency,now)
-      const count = progress(r,now).logs.filter(([,x])=>x.date>=span.start && x.date<=now && x.date>=p.start && (!p.end || x.date<=p.end)).length
       const active = livePlan(p,now)
+      if (rowsFor) return {active,past:active?consistency(r,id,now,rowsFor(r)):[]}
+      const count = progress(r,now).logs.filter(([,x])=>x.date>=span.start && x.date<=now && x.date>=p.start && (!p.end || x.date<=p.end)).length
       const past = consistency(r,id,now)
       return {active,past,html:'<article>'+btn('seePlan',esc(p.title),'le-ghost',key)+
         '<p>'+esc(p.area||'')+' · '+(active?'Active':p.status==='Active'?(now<p.start?'Upcoming':'Ended'):p.status)+' · '+p.frequency+' · '+span.label+' · '+count+' / '+p.target+'</p>'+
@@ -1427,7 +1438,8 @@
     return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
       <h3 style="white-space:pre-wrap">${esc(p.title)}</h3>
       ${p.why ? '<p><strong>Why it matters</strong><br>'+esc(p.why)+'</p>' : ''}
-      ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+(p.completedSteps?.some(x=>x.text===s.trim())?'✓ ':'')+esc(s)+'</li>').join('')+'</ol>' : ''}
+      ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+(p.completedSteps?.some(x=>x.text===s.trim())?'✓ ':'')+esc(s)+
+        (p.milestoneDates?.find(x=>x.text===s.trim())?' · '+esc(p.milestoneDates.find(x=>x.text===s.trim()).date):'')+'</li>').join('')+'</ol>' : ''}
       <div class="le-row">${p.linkedIds.map(get).filter(Boolean).map(x=>btn('read',esc(x.title),'le-ghost',x.id)).join('')}</div>`
   }
   function vision() {
@@ -1447,11 +1459,17 @@
       <div class="le-row"><h2>Long-term goals</h2>${btn('goalEdit','New goal','le-go')}</div>
       ${Object.keys(goals()).filter(id=>id.startsWith('goal-')).map(card).join('')}</div>`
   }
+  function readMilestoneDates(form) {
+    return [...form.querySelectorAll('[name="milestoneDue"]')].filter(el=>Journal.validDate(el.value))
+      .map(el=>({text:el.dataset.step,date:el.value}))
+  }
   function milestoneControls(p) {
     const lines = uniq(milestoneLines(p))
-    return lines.length?`<fieldset class="le-milestones"><legend>Completed milestones</legend>
+    return lines.length?`<fieldset class="le-milestones"><legend>Milestones · check when complete</legend>
       ${lines.map(text=>`<label><input type="checkbox" name="doneStep" value="${esc(text)}"
-        ${p.completedSteps?.some(x=>x.text===text)?'checked':''}><span>${esc(text)}</span></label>`).join('')}</fieldset>`:''
+        ${p.completedSteps?.some(x=>x.text===text)?'checked':''}><span>${esc(text)}</span></label>
+        <label class="lc-due">Due date (optional)<input type="date" name="milestoneDue" data-step="${esc(text)}"
+          value="${esc(p.milestoneDates?.find(x=>x.text===text)?.date||'')}"></label>`).join('')}</fieldset>`:''
   }
   function goalEditor() {
     const personal = state.ref==='vision'
@@ -1475,6 +1493,8 @@
     const form = new FormData($('#le-plan-form'))
     const fields = Object.fromEntries(form)
     delete fields.doneStep
+    delete fields.milestoneDue
+    if (id!=='vision') fields.milestoneDates = readMilestoneDates($('#le-plan-form')).filter(x=>milestoneLines(fields).includes(x.text))
     if (id!=='vision') fields.completedSteps = uniq(form.getAll('doneStep')).filter(text=>milestoneLines(fields).includes(text))
       .map(text=>before?.completedSteps?.find(x=>x.text===text)||{text,date:today()})
     delete fields.lookup
@@ -1690,7 +1710,16 @@
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function lifeDashboard() {
+    state.asOf = today()
+    return window.LifeCompassDashboard({
+      state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
+      esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
+      balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
+    })
+  }
   const renderers = {
+    dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
@@ -1755,8 +1784,8 @@
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const iconsFor = { timeline: 'journal', people: 'people', areas: 'grid', year: 'calendar' }
-    const labels = { timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Review' }
+    const iconsFor = { dashboard:'home', timeline: 'journal', areas: 'grid', year: 'calendar' }
+    const labels = { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' }
     const buttons = Object.keys(labels).map((k) =>
       btn(k, I(iconsFor[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
@@ -1766,7 +1795,7 @@
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
-      sync: 'Journal sync',
+      sync: 'Journal sync', dashSection:'Dashboard',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -1789,7 +1818,8 @@
         ? ''
         : child
           ? iconBtn('search', 'search', 'Search journal', '', 21)
-          : iconBtn('sync', 'sync', 'Journal sync', '', 20) +
+          : (narrow.matches ? iconBtn('people','people','People','',20) : '') +
+            iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
             iconBtn(
               'search',
@@ -2162,7 +2192,7 @@
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -2356,6 +2386,44 @@
         case 'compose':
           change('compose')
           break
+        case 'dashOpen':
+          change('dashSection',value)
+          break
+        case 'dashRange':
+          state.window = ['30','90'].includes(value)?Number(value):value
+          break
+        case 'dashReview': {
+          const [kind,anchor] = value.split(':')
+          if (!reviewKinds.includes(kind) || !Journal.validDate(anchor)) return
+          change('guide',kind)
+          state.anchor = anchor
+          break
+        }
+        case 'focusEdit':
+          state.editFocus = {...state.currentFocus,items:[...state.currentFocus.items]}
+          break
+        case 'focusCancel':
+          delete state.editFocus
+          break
+        case 'focusSave': {
+          const {key,before} = state.editFocus
+          if (key!=='focus:'+quarterPeriod(today()).start) return notify('The quarter has changed. Reopen priorities.')
+          const items = new FormData($('#lc-focus')).getAll('priority').map(x=>x.trim()).filter(Boolean)
+          const history = before?[{date:before.date,items:before.items},...before.history]:[]
+          const value = {date:today(),items,history}
+          if (!await savePlanEdit({type:'dashboardSetting',id:key,before,value})) return
+          delete state.editFocus
+          break
+        }
+        case 'dashRestore':
+        case 'dashDefer': {
+          const id = 'defer:'+value
+          const before = replica.view.data.dashboardSettings?.[id] ?? null
+          const until = action==='dashRestore'?'':new Date(Date.parse(today())+7*86400000).toISOString().slice(0,10)
+          if (!await savePlanEdit({type:'dashboardSetting',id,before,value:{until}})) return
+          offset = scroller.scrollTop
+          break
+        }
         case 'guide': {
           const now = today()
           const anchor = state.anchor || (state.year === now.slice(0, 4) ? now :
@@ -2723,9 +2791,14 @@
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='lc-focus') return run('focusSave')
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#lc-focus')) {
+      state.editFocus.items = new FormData(event.target.form).getAll('priority')
+      return
+    }
     if (event.target.closest('#le-plan-form')) return rememberPlanInput(event.target)
     if (state.view === 'priorities' && event.target.hasAttribute('data-goal')) {
       state.inputs[event.target.dataset.goal] = event.target.value
@@ -2787,7 +2860,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','dashboard','dashSection'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

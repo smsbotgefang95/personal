@@ -1474,3 +1474,112 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       assert.equal(g.history[0].status,'Active')
     })
   }
+
+for (const phone of [true,false]) {
+  test('Dashboard opens all seven sections without writing and isolates private records '+phone,async t=>{
+    const {click,select,action,remote,bridge,data,field}=await screen(t,phone)
+    const local=new Date()
+    const today=new Date(local-local.getTimezoneOffset()*60000).toISOString().slice(0,10)
+    const shift=n=>new Date(Date.parse(today)+86400000*n).toISOString().slice(0,10)
+    const start=new Date(today).getUTCMonth()
+    const q=Math.floor(start/3)+1
+    const period='Q'+q+' '+today.slice(0,4)
+    await remote(d=>{
+      Object.assign(d.events[0],{date:today,decision:true,reviewDate:shift(-1),action:'Call back',bookmarked:true,lesson:'Breathe'})
+      d.events.push({...d.events[0],archived:true,id:'secret',title:'Hidden decision'})
+      d.events.push({id:'r',date:shift(-60),entryType:'journal',title:'Last review',notes:'First plan',area:'Health',
+        reviewPeriod:{kind:'Quarterly',start:shift(-90),label:'Prior quarter'},
+        quarterSnapshot:{version:1,next:period,plan:{priorities:['Try hiking'],goals:[],commitments:[],milestones:'',change:'',carry:[]}}})
+      d.goals={vision:{title:'Be present',history:[],linkedIds:[]},'goal-a':{title:'Active goal',status:'Active',area:'Health',
+        steps:'Walk\nRest',linkedIds:[],history:[],changed:shift(-9),completedSteps:[{text:'Rest',date:today}],
+        milestoneDates:[{text:'Walk',date:shift(-1)},{text:'Rest',date:shift(-5)}]}}
+      d.commitments={'plan-1':{plan:{title:'Read',purpose:'',linkedIds:[],target:2,start:shift(-4),end:'',status:'Active',frequency:'Daily'},log:{'log-b':{date:today}}}}
+    })
+    const before=copy(data())
+    assert.equal(select('#le-journal').dataset.view,'timeline')
+    assert.ok(action('people'))
+    await click('dashboard')
+    assert.equal(select('.lc-board').querySelectorAll('.lc-tile').length,7)
+    assert.ok(action('people'))
+    assert.match(select('.lc-vision').textContent,/Try hiking/)
+    for (const key of ['vision','goals','commitments','balance','attention','growth','calendar']) {
+      await click('dashOpen',key)
+      const content=()=>select('.lc-page').textContent
+      assert.doesNotMatch(content(),/Hidden decision|Excluded/)
+      if (key==='vision') assert.match(content(),/Be present/)
+      if (key==='goals') {
+        assert.match(content(),/Overdue 1/)
+        assert.match(content(),/No supporting commitments 1/)
+        assert.ok(action('seeGoal','goal-a'))
+      }
+      if (key==='commitments') {
+        assert.match(content(),/1 \/ 2/)
+        assert.match(content(),/0 of 4 met/)
+        assert.ok(action('planLog','plan-1'))
+      }
+      if (key==='balance') {
+        for(const range of ['90','Quarterly','Yearly','30']) {
+          await click('dashRange',range)
+          assert.ok(action('read','first'))
+          assert.doesNotMatch(content(),/NaN|undefined/)
+        }
+      }
+      if (key==='attention') {
+        assert.equal(select('.lc-page').querySelectorAll('[data-value="defer:entry:first"]').length,0)
+        assert.equal(select('.lc-page').querySelectorAll('[data-do=dashDefer][data-value="entry:first"]').length,1)
+        assert.match(content(),/Review overdue/)
+        assert.match(content(),/Call back/)
+        assert.match(content(),/last two completed periods/)
+      }
+      if (key==='growth') {
+        assert.match(content(),/Breathe/)
+        assert.match(content(),/Rest/)
+      }
+      if (key==='calendar') {
+        for(const label of ['Weekly','Monthly','Quarterly','Yearly']) assert.ok(content().includes(label))
+        for(const name of ['write','new','goalEdit','decide','dashReview']) assert.ok(action(name))
+        await click('dashReview','Weekly:'+today)
+        assert.ok(select('.le-guide'))
+        await click('back')
+      }
+      await click('back')
+    }
+    assert.equal(bridge.pushes.length,0)
+    assert.deepEqual(data(),before)
+    await click('dashOpen','vision')
+    await click('focusEdit')
+    field('priority','Walk each morning')
+    await click('focusSave')
+    assert.match(select('.lc-page').textContent,/Walk each morning/)
+    assert.deepEqual(data().events,before.events)
+    await click('back')
+    await click('dashOpen','attention')
+    await click('dashDefer','entry:first')
+    assert.ok(action('dashRestore','entry:first'))
+    assert.ok(!action('dashDefer','entry:first'))
+    await click('dashRestore','entry:first')
+    assert.ok(action('dashDefer','entry:first'))
+    assert.deepEqual(data().events,before.events)
+    await click('back')
+    await click('dashOpen','commitments')
+    await click('planLog','plan-1')
+    await click('planSave')
+    assert.match(select('.lc-page').textContent,/2 \/ 2/)
+    assert.equal(Object.keys(data().commitments['plan-1'].log).length,2)
+  })
+  test('Dashboard handles empty goals and lets me date a milestone without completing it '+phone,async t=>{
+    const {click,select,field,data}=await screen(t,phone)
+    await click('dashboard')
+    await click('goalEdit')
+    field('title','Read a book')
+    field('steps','Chapter one')
+    changeControl(select('[name=steps]'),'Chapter one')
+    field('milestoneDue','2023-01-03')
+    await click('goalSave')
+    const g=Object.values(data().goals)[0]
+    assert.equal(g.milestoneDates[0].date,'2023-01-03')
+    assert.deepEqual(g.completedSteps,[])
+    await click('dashOpen','goals')
+    assert.match(select('.lc-page').textContent,/Overdue 1/)
+  })
+}

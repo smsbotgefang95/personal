@@ -142,6 +142,19 @@ const Journal = (() => {
     const conflicts = []
     const clash = (index, p, field, other, mine) => conflicts.push({ index, id: p.id, field, other, mine })
     for (const [index, p] of cache.pending.entries()) {
+      // Priorities belong to a quarter and deferrals to one source. Independent
+      // changes from two devices must not replace the entire dashboard.
+      if (p.type === 'dashboardSetting') {
+        const v = p.value
+        if (p.id.startsWith('focus:')) {
+          check(validDate(p.id.slice(6)) && validDate(v.date) && Array.isArray(v.history) &&
+            Array.isArray(v.items) && v.items.length<=3 && v.items.every(x=>typeof x==='string'))
+        } else check(p.id.startsWith('defer:') && (v.until==='' || validDate(v.until)))
+        const other = data.dashboardSettings?.[p.id] ?? null
+        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        data.dashboardSettings = {...data.dashboardSettings,[p.id]:v}
+        continue
+      }
       if (p.type === 'goal') {
         check(/^(vision|goal-[a-f0-9]+)$/.test(p.id) && typeof p.value.title === 'string' &&
           Array.isArray(p.value.history) && Array.isArray(p.value.linkedIds))

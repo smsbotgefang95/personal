@@ -2320,6 +2320,95 @@ body {
   #le-journal .le-quarter .le-history th:first-child { width: 33% }
 }
 
+/* Dashboard overview and section details */
+#le-journal[data-view='dashboard'] #le-cover { min-height: 110px; padding-block: 14px }
+#le-journal[data-view='dashboard'] #le-content { padding-block: 18px 30px }
+#le-journal .lc-board {
+  display: grid; gap: 14px; grid-template-columns: repeat(3,minmax(0,1fr));
+}
+#le-journal .lc-tile {
+  --accent: var(--pine);
+  display: grid; grid-template-columns: 36px minmax(0,1fr) 16px;
+  gap: 12px; text-align: left; align-items: start; border-radius: 16px;
+  border: 1px solid var(--edge); padding: 18px 14px;
+  background: var(--paper); color: var(--ink);
+}
+#le-journal .lc-tile:hover { border-color: var(--accent); background: var(--soft) }
+#le-journal .lc-vision { grid-column: span 2; background: var(--shade); border-color: var(--leaf) }
+#le-journal .lc-attention { --accent:var(--gold); background:var(--sky); border-color:var(--dusk) }
+#le-journal .lc-growth { --accent:var(--gold) }
+#le-journal .lc-calendar { grid-column: span 2 }
+#le-journal .lc-tile > .le-i { color:var(--accent); margin-block: 9px }
+#le-journal .lc-token {
+  background: color-mix(in srgb,var(--accent) 11%,var(--paper)); color:var(--accent);
+  border-radius: 50%; display:grid; place-items:center; width:36px; height:36px
+}
+#le-journal .lc-copy { display:grid; gap:6px; line-height:1.45 }
+#le-journal .lc-copy strong { font: 600 clamp(18px,1.82cqw,21px)/1.2 var(--book); letter-spacing:-.4px }
+#le-journal .lc-copy small, #le-journal .lc-group small { font-size: 13px; color:var(--sub) }
+#le-journal .lc-copy > :is(span:not(.lc-track),small) {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+#le-journal .lc-actions { grid-column: 1/-1; display:flex; flex-wrap:wrap; gap:8px; padding-top:4px }
+#le-journal .lc-page { display: grid; gap: 16px; overflow-wrap:anywhere }
+#le-journal .lc-box { padding: 18px; border-radius: var(--radius); background: var(--soft) }
+#le-journal .lc-page :is(p,li,h3) { line-height: 1.5; margin-bottom:8px }
+#le-journal .lc-page .lc-prose { white-space:pre-wrap; font:20px/1.55 var(--book) }
+#le-journal .lc-page :is(h4,summary) { font-weight:600; font-size:16px }
+#le-journal .lc-page article article { padding: 14px 0 }
+#le-journal .lc-page :is(article article,.lc-group)+:is(article,.lc-group) { border-top:1px solid var(--edge) }
+#le-journal .lc-group b { float:right; color: var(--ink) }
+#le-journal .lc-page .le-link { display:flex; justify-content:space-between; padding-block:10px; width:100%; text-align:left }
+#le-journal .lc-page .le-filters { margin:0; flex-wrap:wrap }
+#le-journal .lc-page .lc-empty { padding:12px 0; color:var(--sub) }
+#le-journal .lc-page button, #le-journal .lc-actions button { min-height:42px; white-space:normal }
+#le-journal .lc-track {
+  display:block; position:relative; height:7px; background:var(--edge); border-radius:5px;
+  margin:10px 0; width:100%;
+}
+#le-journal .lc-track span { display:block; height:100%; border-radius:5px; background:var(--pine) }
+#le-journal .lc-track i { position:absolute; width:3px; height:15px; top:-4px; background:var(--gold); border-radius:2px }
+#le-journal .lc-copy .lc-track { margin:2px 0 }
+#le-journal .le-milestones label.lc-due { flex-wrap:wrap; color:var(--sub); margin-bottom:10px }
+#le-journal .le-milestones label.lc-due input { width:155px; max-width:100%; height:38px;
+  color:var(--ink); background:var(--paper); border-radius:8px; border:1px solid var(--edge); padding:6px; }
+@media(min-width:760px) and (max-width:1080px) {
+  #le-journal nav { gap:12px }
+  #le-journal .le-top { padding-inline:14px }
+  #le-journal .le-logo { font-size:19px; gap:5px }
+  #le-journal .le-tools .le-go { padding:8px; font-size:13px }
+  #le-journal .le-tools { gap:3px }
+  #le-journal nav button { font-size:13px }
+  #le-journal .lc-tile { grid-template-columns:28px 1fr 15px; gap:7px; padding:14px 10px }
+  #le-journal .lc-token { width:28px; height:28px }
+}
+@media(max-width:759px) {
+  #le-journal[data-view='dashboard'] #le-cover { min-height:84px; padding-block:12px }
+  #le-journal[data-view='dashboard'] #le-content { padding-block:8px 24px }
+  #le-journal .lc-board { grid-template-columns: 1fr; gap:0 }
+  #le-journal .lc-board .lc-tile {
+    grid-column:1; align-items:center; border:0; border-bottom:1px solid var(--edge);
+    padding:11px 6px; gap:10px; min-height:65px; border-radius:0;
+  }
+  #le-journal .lc-board :is(.lc-vision,.lc-attention) { border-radius:12px; border:0 }
+  #le-journal .lc-copy { gap:3px; font-size:13px; color:var(--body) }
+  #le-journal .lc-copy strong { color:var(--ink); font-size:18px }
+  #le-journal .lc-copy > span:not(.lc-track) { -webkit-line-clamp:1 }
+  #le-journal .lc-board .lc-copy > small, #le-journal .lc-copy .lc-track { display:none }
+  #le-journal .lc-actions { padding-top:14px }
+  #le-journal .lc-box { padding:14px }
+}
+@media(max-width:360px) {
+  #le-journal .le-logo { font-size:17px; gap:4px }
+  #le-journal .le-logo svg { width:24px; height:24px }
+  #le-journal nav button { font-size:10px }
+}
+#le-journal :is(.lc-board,.lc-page) { --book: Georgia, 'Songti SC', 'Life Song', serif }
+#le-journal .lc-prose, #le-journal .lc-copy > span:not(.lc-track) {
+  font-family: var(--sans), 'Life Song', serif;
+}
+#le-journal .lc-page .lc-prose { font: 700 20px/1.55 var(--book) }
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;
