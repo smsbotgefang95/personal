@@ -147,6 +147,14 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if (p.type === 'relationship') {
+        const v=p.value, other=data.relationships?.[p.id]??null
+        check(v.id===p.id && validDate(v.date) && Array.isArray(v.history) &&
+          ['circle','timeline','stay','thanks','shared','review'].includes(v.kind))
+        if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
+        data.relationships={...data.relationships,[p.id]:v}
+        continue
+      }
       if (p.type === 'values') {
         const v=p.value
         check(v.id===p.id && validDate(v.date) && validDate(v.updated) &&
@@ -2042,7 +2050,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 ;
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
-  lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
   supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
@@ -2182,7 +2190,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return lifeFocus().dashboard()+lifeValues().dashboard()+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
+    return lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
       ${action('dashOpen','Start reflection','calendar')}${action('people','People')}</div></div>`
@@ -3337,7 +3345,209 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     }
     render()
   }
-  return {page,act,related,dashboard,remember,search}
+  return {sources,page,act,related,dashboard,remember,search}
+}
+
+;
+'use strict'
+// People and journal entries remain authoritative. Resolve names at read time
+// so an alias merge (or its undo) also applies to saved notes and drafts.
+window.LifeRelationships=function({state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
+  planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}) {
+  const menu={
+    circle:['My Relationship Circle','People, groups and how we met','leaf'],
+    timeline:['Relationship Timeline','Memories, lessons and milestones','calendar'],
+    stay:['Staying Connected','Conversations and promises','sun'],
+    thanks:['Gratitude & Appreciation','What made a difference','book'],
+    shared:['Shared Goals & Meaningful Experiences','From a wish to a memory','check'],
+    review:['Relationship Review','Time, care and personal values','grid']
+  }
+  const stages=['Idea','Planned','Completed','Remembered','Reflected upon']
+  const fields={
+    circle:{group:'Group',custom:'Custom group',met:'How and when we met',meaning:'What they mean to me',appreciate:'What I appreciate',lesson:'Lessons from them',experience:'Shared experiences',intent:'How I want to nurture our relationship',birthday:'Birthday',anniversary:'Anniversary',occasion:'Other important date',important:'Occasion',mind:'On my mind'},
+    timeline:{title:'Milestone',story:'What changed',lesson:'What I learned'},
+    stay:{together:'Last meaningful time together',talk:'Last meaningful conversation',reconnect:'I want to reconnect',promise:'Promise or follow-up',time:'Time I want to spend together',rhythm:'How often would I like to connect?',reminder:'Remind me on my dashboard',done:'Follow-up complete'},
+    thanks:{did:'What they did',why:'Why it mattered',appreciate:'What I appreciate',thank:'What to thank them for',lesson:'What I learned',expressed:'I expressed my gratitude'},
+    shared:{title:'Goal or experience',stage:'Stage',plan:'What we want to do',when:'Planned or actual date',reflection:'Looking back together'},
+    review:{period:'Review period',joy:'Who brought me joy?',support:'Whom did I support?',closer:'Which relationships grew stronger?',care:'Which relationships did I neglect?',repair:'Whom could I thank, forgive or apologize to?',time:'How did I make time for loved ones?',become:'What kind of family member, friend or partner do I want to become?',practice:'How can I live my values and principles?'}
+  }
+  const choices={group:['','Family','Close friends','Friends','Mentors','Colleagues / business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
+  const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
+  const checks=['mind','reconnect','done','expressed']
+  const db=data.relationships||{}, name=p=>PeopleMerge.normalize(data,p||'')
+  const rows=Object.values(db).sort((a,b)=>b.date.localeCompare(a.date))
+  const names=[...new Set([...people,...rows.map(x=>name(x.person)).filter(Boolean)])]
+  const key=state.ref, person=name(state.person), draftKey='rc:'+key
+  const note=t=>'<p class="le-mini">'+esc(t)+'</p>'
+  const row=h=>'<div class="le-row">'+h+'</div>'
+  const box=(title,h)=>'<article class="lc-box"><h3>'+esc(title)+'</h3>'+h+'</article>'
+  const fold=(t,h)=>'<details class="pg-fold"><summary>'+esc(t)+'</summary>'+h+'</details>'
+  const button=(a,t,v='')=>btn(a,esc(t),'le-ghost',v)
+  const option=(v,t,current)=>'<option value="'+esc(v)+'" '+(current===v?'selected':'')+'>'+esc(t)+'</option>'
+  const picker=(id,current,empty)=>'<select class="le-select" '+id+' aria-label="Person">'+option('',empty,current)+
+    [...new Set([...names,current].filter(Boolean))].map(n=>option(n,n,current)).join('')+'</select>'
+  const memory=x=>link('read',x.date+' · '+x.title,x.id)
+  const linked=x=>stories.find(s=>s.id===(x.memory||'memory-'+x.id))
+  let index
+  function references(){
+    if(index) return index
+    index=new Map(sources())
+    for(const v of Object.values(data.valuesLibrary||{})) if(['value','principle'].includes(v.kind))
+      index.set('pv:'+v.id,{type:v.kind,title:v.title,action:'pvDetail',ref:v.id})
+    return index
+  }
+  function control(k,label,x){
+    const v=x[k]||''
+    if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+label+'</label>'
+    const input=choices[k]?'<select name="'+k+'">'+choices[k].map(t=>option(t,t||'Optional',v)).join('')+'</select>':
+      dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
+    return '<label class="le-field">'+label+input+'</label>'
+  }
+  function editor(){
+    const x=drafts[draftKey]?.fields||state.initial, k=x.kind, p=name(x.person)
+    cover(menu[k][0],state.base?'Update · previous versions are kept':'New entry')
+    const options=[...references()].filter(([id,s])=>k==='review'?id.startsWith('pv:'):
+      k==='shared'&&!s.story&&!id.startsWith('pv:')&&!s.ref.startsWith('fwDay:'))
+    return '<form id="rc-form" class="le-form">'+picker('name="person"',p,k==='review'?'Everyone':'Choose a person')+
+      (k==='circle'?'<label class="le-field">Or add a name<input name="newName" value="'+esc(x.newName||'')+'"></label>':'')+
+      Object.entries({date:'Entry date',...fields[k]}).map(([f,l])=>control(f,l,x)).join('')+
+      (k==='shared'&&!linked(x)?'<label class="le-field">Link an existing memory<select name="memory">'+option('','Choose later',x.memory)+
+        stories.filter(s=>s.people.length&&(!p||s.people.includes(p)||s.id===x.memory)).map(s=>option(s.id,s.date+' · '+s.title,x.memory)).join('')+'</select></label>':'')+
+      (options.length?fold(k==='review'?'Values & principles':'Vision, goals, commitments & weekly focus',options.map(([id,s])=>
+        '<label class="fw-choice"><input type="checkbox" name="refs" value="'+esc(id)+'" '+(x.refs.includes(id)?'checked':'')+'>'+esc(s.type+' · '+s.title)+'</label>').join('')):'')+
+      row(btn('rcSave','Save','le-go')+button('back','Back')+button('rcDiscard','Discard draft'))+'</form>'
+  }
+  function read(){
+    const f=new FormData(document.querySelector('#rc-form')), x={...state.initial,...Object.fromEntries(f)}
+    x.refs=[...f.getAll('refs'),...state.initial.refs.filter(id=>!references().has(id))]
+    for(const k of checks) if(k in fields[x.kind]) x[k]=f.has(k)
+    return x
+  }
+  function remember(){
+    drafts[draftKey]={fields:read(),id:'',areas:[],originalAreas:[],base:state.base}
+    return persistDrafts()
+  }
+  function details(x){
+    return Object.entries(fields[x.kind]).filter(([k])=>x[k]).map(([k,l])=>note(l+(x[k]===true?'':' · '+x[k]))).join('')
+  }
+  function card(x){
+    const s=linked(x)
+    return box([name(x.person),x.title||menu[x.kind][0],x.date].filter(Boolean).join(' · '),details(x)+
+      row(x.refs.map(id=>{const r=references().get(id);return r?link(r.action,r.title,r.ref):note('Linked source unavailable')}).join('')+
+      (s?memory(s):x.memory?note('Linked memory unavailable'):x.kind==='shared'&&stages.indexOf(x.stage)>=2?
+        button('rcMemory','Create linked memory',x.id):'')+button('rcEdit','Edit',x.id))+
+      (x.history.length?fold('Dated history',x.history.map(h=>box(h.updated,details(h))).join('')):''))
+  }
+  function page(){
+    const wrap=h=>'<div class="le-length pg pv-page rc-page le-form">'+h+'</div>'
+    if(state.view==='rcEditor') return wrap(editor())
+    if(state.view==='relationships'){
+      cover('Relationships & Connections','People in my life')
+      return wrap('<div class="pg-menu">'+Object.entries(menu).map(([k,[t,d,i]])=>btn('rcPage',
+        '<span class="lc-token">'+I(i,20)+'</span><span class="lc-copy"><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>'+
+        Object.keys(drafts).filter(k=>k.startsWith('rc:')).map(k=>link('rcEdit','Continue draft · '+menu[drafts[k].fields.kind][0],k.slice(3))).join(''))
+    }
+    cover(menu[key][0],state.periodLabel||menu[key][1])
+    const matches=rows.filter(x=>!person||name(x.person)===person)
+    const entries=matches.filter(x=>x.kind===key)
+    let body=entries.map(card).join('')
+    if(key==='circle'){
+      const groups=new Map()
+      for(const n of names){
+        const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
+        const group=profile?.custom||profile?.group||'Other'
+        if(!groups.has(group)) groups.set(group,[])
+        groups.get(group).push(n)
+      }
+      const directory=[...groups].map(([group,members])=>fold(group+' · '+members.length,
+        row(members.map(n=>button('rcPerson',n,n)).join('')))).join('')
+      if(!person) body=directory+body
+      else body=box(person,row(link('rcPage','Shared memories','timeline')+link('rcPage','Gratitude','thanks')+link('rcPage','Shared goals','shared')))+body
+    }
+    if(key==='timeline'){
+      const events=person?byPerson(person):stories.filter(s=>s.people.length)
+      const items=events.map(s=>({date:s.date,html:box((s.journal?'Journal':'Memory')+(s.raw.growthMilestone?' · Milestone':''),memory(s)+note(s.people.join(', '))+(s.lesson?note(s.lesson):'')+(s.raw.appleResources?.length?note('Photos & videos') :''))}))
+      for(const x of matches) if(x.kind==='timeline'||(x.kind==='shared'&&!linked(x)&&stages.indexOf(x.stage)>=2)) items.push({date:x.when||x.date,html:card(x)})
+      const limit=state.limit||30
+      body=items.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,limit).map(i=>i.html).join('')+
+        (items.length>limit?button('rcMore','Earlier moments'):'')
+    }
+    const add=['Add profile','Add milestone','Record a connection','Add gratitude','Add shared goal','Start review'][Object.keys(menu).indexOf(key)]
+    return wrap(row(picker('id="rc-person"',person,'All people')+btn('rcNew',add,'le-go',key))+
+      (key==='circle'?row(link('rcPage','Relationship Timeline','timeline')+link('rcPage','Staying Connected','stay')):'')+
+      (key==='shared'?note(stages.join(' → ')):'')+
+      (key==='review'?row(link('values','Personal Values & Life Principles'))+note(Object.values(fields.review).slice(1).join(' ')):'')+
+      (key==='stay'?note('Choose your own rhythm and reminders. Only you see these notes.'):'')+
+      (body||note('No entries yet.')) )
+  }
+  function dashboard(){
+    const events=stories.filter(s=>s.people.length&&s.date<=now)
+    const notices=[]
+    for(const x of rows){
+      const p=name(x.person), show=t=>notices.push(link('rcNotice',p+' · '+t,x.id))
+      if(x.mind) show('On my mind')
+      if(!x.done&&(x.reconnect||x.promise||(x.reminder&&x.reminder<=now))) show([x.reminder,x.promise||'Reconnect'].filter(Boolean).join(' · '))
+      if(x.kind==='thanks'&&!x.expressed) show('Gratitude to express')
+      if(x.kind==='shared'&&stages.indexOf(x.stage)<2) show(x.stage+' · '+x.title)
+      for(const k of ['birthday','anniversary','occasion']) if(x[k]){
+        const md=x[k].slice(4), year=Number(now.slice(0,4))+Number(md<now.slice(4))
+        if(Date.parse(year+md)-Date.parse(now)<=31*86400000) show((k==='occasion'?x.important:fields.circle[k])+' · '+md.slice(1))
+      }
+    }
+    const past=events.find(s=>s.date<now&&s.date.slice(4)===now.slice(4))
+    return '<section class="lc-box pv-summary">'+link('relationships','Relationships & Connections')+
+      (events.length?row(note('Recent moments')+events.slice(0,2).map(memory).join('')):'')+
+      (past?row(note('On this day together')+memory(past)):'')+row(notices.slice(0,4).join(''))+
+      (notices.length>4?fold('More connections',row(notices.slice(4).join(''))):'')+'</section>'
+  }
+  async function act(a,v){
+    if(a==='rcPerson') {state.person=v;state.limit=30}
+    else if(a==='rcMore') state.limit=(state.limit||30)+30
+    else if(a==='rcNotice'){
+      change('rcSection',db[v].kind)
+      getState().person=name(db[v].person)
+    }
+    else if(a==='rcPage'||a==='rcReview'){
+      change('rcSection',a==='rcReview'?'review':v)
+      getState().person=person
+      if(a==='rcReview') getState().periodLabel=v
+    } else if(a==='rcNew'||a==='rcEdit'){
+      const id=a==='rcNew'?planId('relationship'):v, old=drafts['rc:'+id]
+      change('rcEditor',id)
+      const next=getState()
+      next.base=old?old.base:db[id]||null
+      next.initial=old?.fields||next.base||{id,kind:v,person,date:now,period:state.periodLabel||'',refs:[],history:[]}
+    } else if(a==='rcDiscard'||a==='rcSave'){
+      if(a==='rcSave'){
+        const x=read()
+        if(!Journal.validDate(x.date)) return notify('Choose an entry date.')
+        if(x.newName?.trim()&&x.person) return notify('Choose a person or enter one new name.')
+        x.person=name(x.newName?.trim()||x.person)
+        delete x.newName
+        if((!x.person&&x.kind!=='review')||/[,，\r\n]/.test(x.person)) return notify('Choose one person in My Relationship Circle.')
+        if(x.kind==='circle'&&!state.base&&rows.some(r=>r.kind==='circle'&&name(r.person)===x.person))
+          return notify('This person already has a profile. Edit it to keep their history.')
+        if(['timeline','shared'].includes(x.kind)&&!x.title?.trim()) return notify('Enter a title.')
+        if(x.memory&&!state.base?.memory&&!byPerson(x.person).some(s=>s.id===x.memory)) return notify('Choose a memory with this person.')
+        if(state.base){const {history,...previous}=state.base;x.history=[previous,...history]}
+        x.updated=now
+        if(!await savePlanEdit({type:'relationship',id:key,before:state.base,value:x})) return
+      } else if(!state.confirmDiscard){
+        state.confirmDiscard=true
+        document.querySelector('[data-do=rcDiscard]').textContent='Confirm discard'
+        return
+      }
+      delete drafts[draftKey]
+      await persistDrafts()
+      undo()
+    } else if(a==='rcMemory'){
+      const x=db[v], id='memory-'+v
+      if(!x||x.memory||data.events.some(e=>e.id===id)) return notify('Check the existing linked memory in your journal.')
+      if(!await savePlanEdit(Journal.patch(null,{id,date:x.when||x.date,title:x.title,notes:x.plan||'',lesson:x.reflection||'',people:name(x.person),area:'Relationships'}))) return
+    }
+    render()
+  }
+  return {page,act,remember,dashboard}
 }
 
 ;
@@ -3547,7 +3757,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2><div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
   // about an unordered pair and follows either person's subsequent rename.
@@ -4073,7 +4283,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
-      ${period.kind!=='Weekly'?link('pvPage','Values Review & Personal Integrity','integrity'):''}
+      ${period.kind!=='Weekly'?link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
       <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
         <div class="le-row">${btn('begin', title, 'le-go')}
@@ -4866,7 +5076,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     undo()
     render()
   }
-  const centers = {values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -5101,6 +5311,12 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function relationships() {
+    return window.LifeRelationships({state,getState:()=>state,data:replica.view.data,stories,people:people(),byPerson,
+      sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,persistDrafts,
+      change,undo,render,savePlanEdit,notify})
+  }
+  const relationshipPage=()=>relationships().page()
   function lifeValues() {
     return window.LifeValues({state,getState:()=>state,data:replica.view.data,stories,areas,plans:plans(),goals:goals(),
       livePlan,reviewPeriod,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
@@ -5117,7 +5333,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -5136,6 +5352,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const renderers = {
+    relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
@@ -5215,7 +5432,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
-      pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
+      rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
       fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
       sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
@@ -5435,6 +5652,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('rc:')) return link('rcEdit','Continue relationship draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('values:')) return link('pvEdit','Continue values draft · '+(draft.fields.title||draft.fields.date),key.slice(7))
       if (key.startsWith('focus:')) {
         const [,name,d]=key.split(':')
@@ -5634,7 +5852,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -5822,6 +6040,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
     if(action.startsWith('fw')) return lifeFocus().act(action,value)
     if (Object.hasOwn(navs, action)) home(action)
@@ -6213,6 +6432,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
           state.links = new Set(state.values.linkedIds || [])
           break
         case 'goalSave': return saveGoal()
+        case 'relationships':
         case 'values':
         case 'growth':
         case 'vision':
@@ -6308,6 +6528,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='rc-form') return run('rcSave')
     if (event.target.id==='pv-form') return run('pvSave')
     if (event.target.id==='fw-form') return run('fwSave')
     if (event.target.id==='pg-range') return run('growthApply')
@@ -6316,6 +6537,8 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#rc-form')) return relationships().remember()
+    if (event.target.id==='rc-person') return run('rcPerson',event.target.value)
     if (event.target.id==='pv-find'||event.target.id==='pv-source') return lifeValues().search()
     if (event.target.closest('#pv-form')) return lifeValues().remember()
     if (event.target.closest('#fw-form')) return lifeFocus().remember()

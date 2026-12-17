@@ -287,5 +287,5 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     }
     render()
   }
-  return {page,act,related,dashboard,remember,search}
+  return {sources,page,act,related,dashboard,remember,search}
 }

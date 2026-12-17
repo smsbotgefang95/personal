@@ -1941,6 +1941,44 @@ test('All longer guided reviews open integrity and return to the selected period
   assert.equal(bridge.pushes.length,0)
 })
 
+for(const phone of [true,false]) test('relationship circle, sources and one linked memory '+phone,async t=>{
+  const {click,field,select,action,data,bridge,remote}=await screen(t,phone)
+  await click('year')
+  await click('relationships')
+  const kinds=['circle','timeline','stay','thanks','shared','review']
+  for(const k of kinds){
+    await click('rcPage',k)
+    if(k==='timeline') assert.ok(action('read','first'))
+    await click('back')
+  }
+  assert.equal(bridge.pushes.length,0)
+  for(const k of kinds){
+    await click('rcPage',k)
+    await click('rcNew',k)
+    field('person','Test person')
+    if(k==='shared'||k==='timeline') field('title','Walk')
+    if(k==='shared') field('stage','Completed')
+    if(k==='circle') field('group','Friends')
+    await click('rcSave')
+    assert.ok(action('rcEdit'),k)
+    if(k==='shared'){
+      await click('rcMemory')
+      assert.equal(data().events.length,fixtures.length+1)
+      assert.ok(!action('rcMemory'))
+      assert.ok(action('read',data().events.at(-1).id))
+    }
+    await click('back')
+  }
+  assert.equal(Object.keys(data().relationships).length,6)
+  await remote(d=>{d.peopleAliases=[['Test person','New name']]})
+  await click('rcPage','circle')
+  await click('rcEdit')
+  assert.equal(select('[name=person]').value,'New name')
+  field('group','Family')
+  await click('rcSave')
+  assert.equal(Object.values(data().relationships)[0].history[0].group,'Friends')
+})
+
 for (const phone of [false,true]) test('Journal locations keep the pin separate from media on '+(phone?'phone':'Mac'), async t => {
   const {select,click,remote} = await screen(t,phone)
   await remote(d => {
