@@ -123,3 +123,7 @@ After installation, verify the bundle ID, version and build on the physical iPho
 Whenever updating any of the user's Mac apps, including new apps, publish the complete matching source, Xcode project or build configuration, bundled resources, shared dependencies, tests and supporting tools to the owning repository’s GitHub main branch in the same task. Build from the exact source being published. Check installed and upstream versions before starting and before installation. Preserve newer changes and release-specific safeguards, including Life Events icon checks. Exclude personal records, secrets, signing material and unrelated work.
 
 After installation, verify the installed Mac app's bundle ID, version and build on the MacBook. Fetch GitHub main and compare the full app inputs with the build checkout. Report the installed version, build and verified commit. If either side is blocked or differs, report the discrepancy and do not claim synchronization. This standing instruction does not authorize website deployments or unrelated device changes.
+
+## Web app release verification
+
+For every authorized web app update, publish the complete matching source and build inputs to GitHub main. Verify the deployed revision, served assets and relevant live behavior against GitHub after deployment. Report the verified commit and any differences or blocked checks. Keep secrets, runtime data and unrelated changes out of Git. Preserve existing approval and deployment safeguards.
