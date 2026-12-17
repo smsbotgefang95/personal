@@ -1,5 +1,6 @@
 import AVFoundation
 import MediaPlayer
+import Network
 import Observation
 
 @MainActor @Observable
@@ -13,10 +14,28 @@ final class StudyPlayer: NSObject, AVSpeechSynthesizerDelegate {
     private(set) var answering = false
     var error: String?
     var list = StudyPlaylist()
+    private(set) var listenFilter = StudyFilter.all
+    private(set) var shuffle = false
     var speed: Float = 1
+    private let network = NWPathMonitor()
+    private(set) var offline = false
+    var source = QuestionAudio.youtube {
+        didSet { if source != oldValue { stop() } }
+    }
+    var recording: RecordingRequest?
+    private var voiceFallback: RecordingRequest?
+
+    var queueUsesVoice: Bool {
+        playing || paused || source.available(for: list.current, offline: offline) == .voice
+    }
 
     override init() {
         super.init()
+        network.pathUpdateHandler = { [weak self] path in
+            let disconnected = path.status != .satisfied
+            Task { @MainActor in self?.offline = disconnected }
+        }
+        network.start(queue: DispatchQueue(label: "Citizenship.connectivity"))
         voice.usesApplicationAudioSession = true
         voice.delegate = self
         NotificationCenter.default.addObserver(self, selector: #selector(audioInterrupted),
@@ -67,6 +86,46 @@ final class StudyPlayer: NSObject, AVSpeechSynthesizerDelegate {
         list.load(questions, startID: startID)
     }
 
+    func setGroup(_ filter: StudyFilter, questions: [StudyQuestion], shuffled: Bool) {
+        listenFilter = filter
+        shuffle = shuffled
+        select(shuffled ? questions.shuffled() : questions)
+    }
+
+    func playLearned(_ questions: [StudyQuestion], startingAt id: Int? = nil) {
+        guard !questions.isEmpty else { return }
+        stop()
+        source = .youtube
+        listenFilter = .marked(.learned)
+        shuffle = false
+        list.loadCycle(questions, startingAt: id)
+        toggleQueue()
+    }
+
+    func playRecording(preview: StudyQuestion? = nil) {
+        stop()
+        recording = RecordingRequest(preview: preview)
+    }
+
+    func toggleQueue() {
+        guard list.current != nil else { return }
+        if queueUsesVoice { toggle() }
+        else { playRecording() }
+    }
+
+    func switchToVoice(_ request: RecordingRequest) {
+        voiceFallback = request
+        recording = nil
+    }
+
+    // Start speech only after the web player has left the screen.
+    func recordingDismissed() {
+        guard let request = voiceFallback else { return }
+        voiceFallback = nil
+        if let question = request.preview { say(question.q) }
+        else { play() }
+    }
+
     func say(_ text: String, language: String = "en-US") {
         stop()
         preview = text
@@ -82,7 +141,7 @@ final class StudyPlayer: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func play() {
-        guard list.current != nil, !playing else { return }
+        guard list.current != nil, !playing, recording == nil else { return }
         if paused, voice.isPaused, activate(), voice.continueSpeaking() {
             paused = false
             playing = true
@@ -107,6 +166,7 @@ final class StudyPlayer: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func skip(_ step: Int) {
+        guard recording == nil else { return }
         let resume = playing
         stopPreview()
         cancelSpeech()

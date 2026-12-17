@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Citizenship question on YouTube</title>
+  <style>
+    html, body, #player { width: 100%; height: 100%; margin: 0; border: 0; background: black; }
+    #player { display: block; }
+  </style>
+</head>
+<body>
+  <div id="player"></div>
+  <script>
+  (() => {
+    "use strict";
+    const videoId = "NOgIOIFBPB0";
+    let player, apiScript, ready = false, active = null, generation = 0;
+
+    function post(clip, event) {
+      if (clip.event === event) return;
+      clip.event = event;
+      window.webkit.messageHandlers.recording.postMessage({ token: clip.token, event });
+    }
+
+    function retire(clip, event, switching = false) {
+      if (!clip || clip !== active) return;
+      active = null;
+      clearInterval(clip.clock);
+      clearTimeout(clip.timeout);
+      if (event === "error") {
+        // A failed iframe or timed-out script must not block a new attempt.
+        if (apiScript) apiScript.onerror = null;
+        apiScript = null;
+        if (player) {
+          const previous = player;
+          player = null;
+          ready = false;
+          previous.destroy();
+          const host = document.createElement("div");
+          host.id = "player";
+          document.body.replaceChildren(host);
+        }
+      } else if (ready && !switching) {
+        if (event !== "ended") player.stopVideo();
+        else if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo();
+      }
+      if (event) post(clip, event);
+    }
+
+    function expectPlayback(clip) {
+      if (!clip.timeout) {
+        clip.timeout = setTimeout(() => retire(clip, "error"), 20000);
+      }
+    }
+
+    function report(clip, event) {
+      clearTimeout(clip.timeout);
+      clip.timeout = null;
+      post(clip, event);
+    }
+
+    // Drive the queue from the actual playhead. A wall clock would advance
+    // during a pause, ad or slow connection. Seeking can also cancel endSeconds.
+    function sample(clip) {
+      if (!clip || clip !== active || !clip.loaded) return;
+      if (document.hidden) return retire(clip, "paused");
+      const state = player.getPlayerState();
+      const time = player.getCurrentTime();
+      const { PLAYING, PAUSED, ENDED, BUFFERING } = YT.PlayerState;
+      if (!Number.isFinite(time)) return;
+      if (!clip.started) {
+        // The same iframe is reused. Disregard an earlier clip's state until
+        // this clip actually plays, allowing for YouTube's keyframe alignment.
+        if (state !== PLAYING || time < clip.start - 4 || time >= clip.end) return;
+        clip.started = true;
+      }
+      if (state === ENDED) {
+        // Some players reset currentTime on ENDED. Check the last sample too.
+        if (Math.abs(time - clip.end) < 1.5 || Math.abs(clip.last - clip.end) < 1.5) {
+          retire(clip, "ended");
+        }
+      } else if (state === PLAYING || state === PAUSED) {
+        if (time >= clip.end) return retire(clip, "ended");
+        clip.last = time;
+        report(clip, state === PLAYING ? "playing" : "paused");
+      } else if (state === BUFFERING) {
+        expectPlayback(clip);
+      }
+    }
+
+    function start() {
+      const clip = active;
+      if (!clip || !ready || clip.loaded) return;
+      if (document.hidden) return retire(clip, "paused");
+      clip.loaded = true;
+      clip.clock = setInterval(() => sample(clip), 200);
+      try {
+        player.loadVideoById({ videoId, startSeconds: clip.start, endSeconds: clip.end });
+      } catch {
+        retire(clip, "error");
+      }
+    }
+
+    window.onYouTubeIframeAPIReady = () => {
+      apiScript = null;
+      if (player || !active) return;
+      try {
+        player = new YT.Player("player", {
+          width: "100%", height: "100%", videoId,
+          playerVars: {
+            controls: 1, playsinline: 1, rel: 0,
+            start: Math.floor(active.start), end: Math.ceil(active.end),
+            origin: new URL(document.baseURI).origin
+          },
+          events: {
+            onReady(event) {
+              if (event.target !== player) return;
+              ready = true;
+              start();
+            },
+            onStateChange(event) {
+              if (event.target === player && event.data === player.getPlayerState()) sample(active);
+            },
+            onAutoplayBlocked(event) {
+              if (event.target === player && active?.loaded && !active.started) report(active, "blocked");
+            },
+            onError(event) {
+              if (event.target === player) retire(active, "error");
+            }
+          }
+        });
+      } catch {
+        retire(active, "error");
+      }
+    };
+
+    window.playClip = (startSeconds, endSeconds, token) => {
+      if (!Number.isSafeInteger(token) || token <= generation) return;
+      generation = token;
+      retire(active, null, true);
+      const clip = active = { token, start: startSeconds, end: endSeconds };
+      if (!Number.isFinite(clip.start) || !Number.isFinite(clip.end) ||
+          clip.start < 0 || clip.end <= clip.start) return retire(clip, "error");
+      if (document.hidden) return retire(clip, "paused");
+      expectPlayback(clip);
+      if (player) return start();
+      if (window.YT?.Player) return window.onYouTubeIframeAPIReady();
+      // Load on first use so navigation can finish even if YouTube is offline.
+      if (apiScript) return;
+      apiScript = document.createElement("script");
+      apiScript.src = "https://www.youtube.com/iframe_api";
+      apiScript.onerror = () => { apiScript = null; retire(active, "error"); };
+      document.head.appendChild(apiScript);
+    };
+
+    // Also stop a manual replay from YouTube's own controls after an end.
+    function halt(event) {
+      if (active) retire(active, event);
+      else if (ready) player.stopVideo();
+    }
+    window.haltClip = () => halt();
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) halt("paused");
+    });
+    window.addEventListener("pagehide", window.haltClip);
+  })();
+  </script>
+</body>
+</html>

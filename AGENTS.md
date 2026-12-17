@@ -112,6 +112,8 @@ If deploy prompts for a sudo password, the server-side sudoers rule is missing o
 
 When adding or replacing food pictures in Smart Shopping, use a square (1:1) image with a genuinely transparent background (alpha channel), no background color, and no colored tile behind the picture. Apply this default without asking the operator to repeat it.
 
-## My Health iPhone updates
+## All iPhone app updates
 
-Whenever updating My Health on the user's iPhone, also push the complete matching app source, Xcode project, tests and supporting tools to GitHub main as part of the same task. Build from the exact source being published. Exclude personal health data, credentials and unrelated changes. Verify the installed version and build on the physical iPhone, fetch GitHub main and compare the app source and project with the build inputs. Report the installed version, build and verified GitHub commit. If either side is blocked or differs, report the discrepancy and do not claim the update is complete. This standing instruction does not authorize a website deployment.
+Whenever updating any of the user's iPhone apps, including new apps, publish the complete matching source, Xcode project, bundled resources, shared dependencies, tests and supporting tools to the owning repository’s GitHub main branch in the same task. Build from the exact source being published. Check installed and upstream versions before starting and before installation. Preserve newer changes and release-specific safeguards, including Life Events icon checks. Exclude personal records, secrets, signing material and unrelated work.
+
+After installation, verify the bundle ID, version and build on the physical iPhone. Fetch GitHub main and compare the full app inputs with the build checkout. Report the installed version, build and verified commit. If either side is blocked or differs, report the discrepancy and do not claim synchronization. This standing instruction does not authorize website deployments or unrelated device changes.

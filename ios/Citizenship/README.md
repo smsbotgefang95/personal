@@ -2,13 +2,15 @@
 
 Open [Citizenship.xcodeproj](../Citizenship.xcodeproj) in Xcode. Select the **Citizenship** scheme and an iPhone running iOS 17 or later. For a physical iPhone, select your team under **Signing & Capabilities** and press **Run**. Keep the team and bundle ID the same when installing updates. The website deployment excludes `ios/` and won’t install the app.
 
-## Study offline
+## Study and listen
 
 The [Personal study page](https://personal.homehomehooray.com/citizenship-interview-prep.html) supplies the 100-question 2008 civics set. The app clarifies the Chinese wording of questions 38 and 57 and the translation of answer 61. Check [USCIS test versions and updates](https://www.uscis.gov/citizenship/testupdates) before relying on this deck. The 2025 test uses a different set. This app is an independent study aid.
 
-- **Study** opens bilingual flashcards. Search by number, English or Chinese text. Filter by topic or status. Tap **Show answer**, choose a status, then tap **Next**. Tap **中文** to hide or show translations. The main button resumes the last question. Study counts and listening queues follow the website’s filter buttons. Unmarked questions stay in **Auto** until you choose a status. The vocabulary suggestion appears on the open card. **Return to Auto** clears a manual mark.
+- **Study** lists bilingual flashcards. Search by number, English or Chinese text. Filter by topic or status. Tap a question to open it, tap **Show answer**, choose a status, then tap **Next**. Tap **中文** to hide or show translations. Study counts and listening queues follow the website’s filter buttons. Unmarked questions stay in **Auto** until you choose a status. The vocabulary suggestion appears on the open card. **Return to Auto** clears a manual mark.
 - **Words** lists 407 terms by frequency or alphabetically. Tap a word to hear either language, change its status or open questions containing it. The app includes Chinese meanings for the 213 entries missing a translation in the source.
-- **Listen** uses iPhone speech, including when the screen locks. Choose a group, open **Queue** to start at a particular question, and set the language mode, speed and thinking time. Shuffle and repeat apply to the queue. Install English and Mandarin voices on the iPhone before relying on offline speech. The original YouTube links in Study require internet access.
+- **Play all learned** under the Study count plays all questions you marked Learned in question order. The play button on a learned row or card starts with that question and wraps around to include every learned question. Both actions open the Learned queue in Listen and select YouTube when online. Other Study clips are single previews.
+- **Listen** starts with **YouTube** selected. Study and Listen play the original question and answer together using the website’s saved timings. Keep the player visible and the screen unlocked. In Listen, choose a group or use **Queue** to start at a specific question. Shuffle and repeat apply to the queue. Dismissing a completed queue resets it to the beginning.
+- **iPhone voice** works offline and with the screen locked. Select it in Listen to use speech in both Study and Listen for this session. Set the language mode, speed and thinking time there. Without a network connection, starting a question uses iPhone speech automatically. If a recording stops or fails to load, switch to speech from the player. Answer-only buttons, practice prompts and individual words always use speech. Install English and Mandarin voices before relying on offline speech.
 - **Practice** includes a spoken, self-graded mock interview and a multiple-choice quiz. Each round draws 10 questions at random. Interview practice uses 91 prompts, excluding nine that need local or current answers. The quiz uses 35 questions with unambiguous alternatives. Missed questions can be retried or explicitly marked for review. **Word Drop** asks you to match the spoken English word to a Chinese meaning. Your best score stays on this iPhone.
 
 ## Optional sync
@@ -25,4 +27,4 @@ From the repository root on a Mac with Xcode and Node, run `bash ios/tools/check
 
 After changing the website’s built-in content, run `node ios/tools/export-citizenship.mjs` and review the generated JSON. The exporter uses Node’s VM to run selected trusted local site functions. Keep the website’s zero-based question IDs stable for sync. Review quiz answers whenever the source deck changes.
 
-For a device check, play a queue in **Listen**, lock the iPhone, and verify the next question and answer, pause, resume and skip controls. Repeat with airplane mode on and both voices installed.
+For a device check, play a Study recording and verify it stops at the end of the question and answer. In **Listen**, check that YouTube advances to the next selected question. Switch to **iPhone voice**, lock the phone and verify pause, resume and skip. Repeat offline with both voices installed.

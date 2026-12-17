@@ -30,7 +30,7 @@ struct CitizenshipApp: App {
         WindowGroup {
             if let content, !content.questions.isEmpty {
                 TabView(selection: $tab) {
-                    QuestionsView(content: content)
+                    QuestionsView(content: content) { tab = .listen }
                         .tabItem { Label("Study", systemImage: "book.fill") }.tag(Tab.study)
                     WordsView(content: content)
                         .tabItem { Label("Words", systemImage: "character.book.closed.fill") }.tag(Tab.words)
@@ -45,6 +45,9 @@ struct CitizenshipApp: App {
                 .onAppear {
                     progress.configure(defaultWords: content.defaultWordStatuses)
                     if player.list.items.isEmpty { player.select(content.questions) }
+                }
+                .sheet(item: Bindable(player).recording, onDismiss: player.recordingDismissed) { request in
+                    RecordingSheet(request: request).environment(player)
                 }
                 .onChange(of: tab) { player.stopPreview() }
                 .task(id: phase) {

@@ -14,7 +14,9 @@
         "land",
         "constitution"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=26s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=26s",
+      "clipStart": 26,
+      "clipEnd": 42.65
     },
     {
       "id": 1,
@@ -34,7 +36,9 @@
         "right",
         "american"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=65s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=65s",
+      "clipStart": 65,
+      "clipEnd": 77.65
     },
     {
       "id": 2,
@@ -53,7 +57,9 @@
         "constitution",
         "people"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=113s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=113s",
+      "clipStart": 113,
+      "clipEnd": 130.65
     },
     {
       "id": 3,
@@ -69,7 +75,9 @@
         "constitution",
         "addition"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=150s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=150s",
+      "clipStart": 150,
+      "clipEnd": 177.65
     },
     {
       "id": 4,
@@ -87,7 +95,9 @@
         "bill",
         "right"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=194s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=194s",
+      "clipStart": 194,
+      "clipEnd": 219.65
     },
     {
       "id": 5,
@@ -109,7 +119,9 @@
         "petition",
         "government"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=238s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=238s",
+      "clipStart": 238,
+      "clipEnd": 257.65
     },
     {
       "id": 6,
@@ -125,7 +137,9 @@
         "constitution",
         "twenty"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=275s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=275s",
+      "clipStart": 275,
+      "clipEnd": 295.65
     },
     {
       "id": 7,
@@ -147,7 +161,9 @@
         "state",
         "free"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=312s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=312s",
+      "clipStart": 312,
+      "clipEnd": 341.65
     },
     {
       "id": 8,
@@ -166,7 +182,9 @@
         "pursuit",
         "happiness"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=363s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=363s",
+      "clipStart": 363,
+      "clipEnd": 390.65
     },
     {
       "id": 9,
@@ -181,7 +199,9 @@
         "religion",
         "practice"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=409s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=409s",
+      "clipStart": 409,
+      "clipEnd": 440.65
     },
     {
       "id": 10,
@@ -200,7 +220,9 @@
         "economy",
         "market"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=464s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=464s",
+      "clipStart": 464,
+      "clipEnd": 485.65
     },
     {
       "id": 11,
@@ -220,7 +242,9 @@
         "government",
         "above"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=501s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=501s",
+      "clipStart": 501,
+      "clipEnd": 527.65
     },
     {
       "id": 12,
@@ -241,7 +265,9 @@
         "court",
         "judicial"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=548s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=548s",
+      "clipStart": 548,
+      "clipEnd": 568.65
     },
     {
       "id": 13,
@@ -262,7 +288,9 @@
         "separation",
         "power"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=585s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=585s",
+      "clipStart": 585,
+      "clipEnd": 610.65
     },
     {
       "id": 14,
@@ -278,7 +306,9 @@
         "branch",
         "president"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=627s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=627s",
+      "clipStart": 627,
+      "clipEnd": 646.65
     },
     {
       "id": 15,
@@ -299,7 +329,9 @@
         "national",
         "legislature"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=659s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=659s",
+      "clipStart": 659,
+      "clipEnd": 676.65
     },
     {
       "id": 16,
@@ -316,7 +348,9 @@
         "house",
         "representative"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=696s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=696s",
+      "clipStart": 696,
+      "clipEnd": 716.65
     },
     {
       "id": 17,
@@ -331,7 +365,9 @@
         "senator",
         "hundr"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=735s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=735s",
+      "clipStart": 735,
+      "clipEnd": 752.65
     },
     {
       "id": 18,
@@ -347,7 +383,9 @@
         "many",
         "year"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=767s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=767s",
+      "clipStart": 767,
+      "clipEnd": 788.65
     },
     {
       "id": 19,
@@ -366,7 +404,9 @@
         "look",
         "senate"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=804s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=804s",
+      "clipStart": 804,
+      "clipEnd": 818.65
     },
     {
       "id": 20,
@@ -385,7 +425,9 @@
         "hundr",
         "thirty"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=838s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=838s",
+      "clipStart": 838,
+      "clipEnd": 862.65
     },
     {
       "id": 21,
@@ -401,7 +443,9 @@
         "many",
         "year"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=882s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=882s",
+      "clipStart": 882,
+      "clipEnd": 901.65
     },
     {
       "id": 22,
@@ -418,7 +462,9 @@
         "look",
         "house"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=915s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=915s",
+      "clipStart": 915,
+      "clipEnd": 929.65
     },
     {
       "id": 23,
@@ -434,7 +480,9 @@
         "people",
         "state"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=942s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=942s",
+      "clipStart": 942,
+      "clipEnd": 965.65
     },
     {
       "id": 24,
@@ -452,7 +500,9 @@
         "population",
         "people"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=983s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=983s",
+      "clipStart": 983,
+      "clipEnd": 1007.65
     },
     {
       "id": 25,
@@ -468,7 +518,9 @@
         "many",
         "year"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1028s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1028s",
+      "clipStart": 1028,
+      "clipEnd": 1046.65
     },
     {
       "id": 26,
@@ -484,7 +536,9 @@
         "president",
         "november"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1070s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1070s",
+      "clipStart": 1070,
+      "clipEnd": 1087.65
     },
     {
       "id": 27,
@@ -503,7 +557,9 @@
         "citizenship",
         "current"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1107s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1107s",
+      "clipStart": 1107,
+      "clipEnd": 1120.65
     },
     {
       "id": 28,
@@ -523,7 +579,9 @@
         "citizenship",
         "current"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1136s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1136s",
+      "clipStart": 1136,
+      "clipEnd": 1157.65
     },
     {
       "id": 29,
@@ -540,7 +598,9 @@
         "become",
         "vice"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1176s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1176s",
+      "clipStart": 1176,
+      "clipEnd": 1198.65
     },
     {
       "id": 30,
@@ -560,7 +620,9 @@
         "speaker",
         "house"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1237s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1237s",
+      "clipStart": 1237,
+      "clipEnd": 1265.65
     },
     {
       "id": 31,
@@ -576,7 +638,9 @@
         "military",
         "president"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1283s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1283s",
+      "clipStart": 1283,
+      "clipEnd": 1302.65
     },
     {
       "id": 32,
@@ -593,7 +657,9 @@
         "law",
         "president"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1316s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1316s",
+      "clipStart": 1316,
+      "clipEnd": 1333.65
     },
     {
       "id": 33,
@@ -608,7 +674,9 @@
         "bill",
         "president"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1344s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1344s",
+      "clipStart": 1344,
+      "clipEnd": 1357.65
     },
     {
       "id": 34,
@@ -623,7 +691,9 @@
         "cabinet",
         "advis"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1369s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1369s",
+      "clipStart": 1369,
+      "clipEnd": 1393.65
     },
     {
       "id": 35,
@@ -648,7 +718,9 @@
         "vice",
         "president"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1412s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1412s",
+      "clipStart": 1412,
+      "clipEnd": 1440.65
     },
     {
       "id": 36,
@@ -672,7 +744,9 @@
         "against",
         "constitution"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1462s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1462s",
+      "clipStart": 1462,
+      "clipEnd": 1484.65
     },
     {
       "id": 37,
@@ -689,7 +763,9 @@
         "state",
         "supreme"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1501s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1501s",
+      "clipStart": 1501,
+      "clipEnd": 1523.65
     },
     {
       "id": 38,
@@ -705,7 +781,9 @@
         "supreme",
         "court"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1539s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1539s",
+      "clipStart": 1539,
+      "clipEnd": 1559.65
     },
     {
       "id": 39,
@@ -725,7 +803,9 @@
         "citizenship",
         "current"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1574s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1574s",
+      "clipStart": 1574,
+      "clipEnd": 1595.65
     },
     {
       "id": 40,
@@ -751,7 +831,9 @@
         "make",
         "treaty"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1617s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1617s",
+      "clipStart": 1617,
+      "clipEnd": 1650.65
     },
     {
       "id": 41,
@@ -783,7 +865,9 @@
         "land",
         "use"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1676s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1676s",
+      "clipStart": 1676,
+      "clipEnd": 1708.65
     },
     {
       "id": 42,
@@ -802,7 +886,9 @@
         "resident",
         "don't"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1730s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1730s",
+      "clipStart": 1730,
+      "clipEnd": 1742.65
     },
     {
       "id": 43,
@@ -818,7 +904,9 @@
         "answer",
         "vary"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1757s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1757s",
+      "clipStart": 1757,
+      "clipEnd": 1767.65
     },
     {
       "id": 44,
@@ -837,7 +925,9 @@
         "democratic",
         "republican"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1780s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1780s",
+      "clipStart": 1780,
+      "clipEnd": 1807.65
     },
     {
       "id": 45,
@@ -857,7 +947,9 @@
         "current",
         "info"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1827s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1827s",
+      "clipStart": 1827,
+      "clipEnd": 1845.65
     },
     {
       "id": 46,
@@ -876,7 +968,9 @@
         "citizenship",
         "current"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1861s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1861s",
+      "clipStart": 1861,
+      "clipEnd": 1886.65
     },
     {
       "id": 47,
@@ -904,7 +998,9 @@
         "male",
         "race"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1908s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1908s",
+      "clipStart": 1908,
+      "clipEnd": 1942.65
     },
     {
       "id": 48,
@@ -926,7 +1022,9 @@
         "federal",
         "election"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1965s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=1965s",
+      "clipStart": 1965,
+      "clipEnd": 1994.65
     },
     {
       "id": 49,
@@ -948,7 +1046,9 @@
         "run",
         "office"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2018s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2018s",
+      "clipStart": 2018,
+      "clipEnd": 2044.65
     },
     {
       "id": 50,
@@ -974,7 +1074,9 @@
         "bear",
         "arm"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2067s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2067s",
+      "clipStart": 2067,
+      "clipEnd": 2091.65
     },
     {
       "id": 51,
@@ -994,7 +1096,9 @@
         "state",
         "flag"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2128s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2128s",
+      "clipStart": 2128,
+      "clipEnd": 2153.65
     },
     {
       "id": 52,
@@ -1026,7 +1130,9 @@
         "nation",
         "loyal"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2172s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2172s",
+      "clipStart": 2172,
+      "clipEnd": 2201.65
     },
     {
       "id": 53,
@@ -1044,7 +1150,9 @@
         "eighteen",
         "older"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2222s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2222s",
+      "clipStart": 2222,
+      "clipEnd": 2245.65
     },
     {
       "id": 54,
@@ -1084,7 +1192,9 @@
         "write",
         "newspaper"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2264s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2264s",
+      "clipStart": 2264,
+      "clipEnd": 2291.65
     },
     {
       "id": 55,
@@ -1104,7 +1214,9 @@
         "form",
         "april"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2327s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2327s",
+      "clipStart": 2327,
+      "clipEnd": 2353.65
     },
     {
       "id": 56,
@@ -1124,7 +1236,9 @@
         "between",
         "twenty"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2373s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2373s",
+      "clipStart": 2373,
+      "clipEnd": 2399.65
     },
     {
       "id": 57,
@@ -1150,7 +1264,9 @@
         "escape",
         "persecution"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2417s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2417s",
+      "clipStart": 2417,
+      "clipEnd": 2438.65
     },
     {
       "id": 58,
@@ -1170,7 +1286,9 @@
         "indian",
         "native"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2455s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2455s",
+      "clipStart": 2455,
+      "clipEnd": 2477.65
     },
     {
       "id": 59,
@@ -1190,7 +1308,9 @@
         "african",
         "africa"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2495s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2495s",
+      "clipStart": 2495,
+      "clipEnd": 2515.65
     },
     {
       "id": 60,
@@ -1219,7 +1339,9 @@
         "self",
         "government"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2534s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2534s",
+      "clipStart": 2534,
+      "clipEnd": 2557.65
     },
     {
       "id": 61,
@@ -1236,7 +1358,9 @@
         "thoma",
         "jefferson"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2577s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2577s",
+      "clipStart": 2577,
+      "clipEnd": 2595.65
     },
     {
       "id": 62,
@@ -1252,7 +1376,9 @@
         "adopt",
         "july"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2611s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2611s",
+      "clipStart": 2611,
+      "clipEnd": 2639.65
     },
     {
       "id": 63,
@@ -1282,7 +1408,9 @@
         "south",
         "georgia"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2663s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2663s",
+      "clipStart": 2663,
+      "clipEnd": 2699.65
     },
     {
       "id": 64,
@@ -1301,7 +1429,9 @@
         "found",
         "father"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2727s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2727s",
+      "clipStart": 2727,
+      "clipEnd": 2751.65
     },
     {
       "id": 65,
@@ -1315,7 +1445,9 @@
         "constitution",
         "write"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2769s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2769s",
+      "clipStart": 2769,
+      "clipEnd": 2791.65
     },
     {
       "id": 66,
@@ -1340,7 +1472,9 @@
         "jay",
         "publius"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2809s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2809s",
+      "clipStart": 2809,
+      "clipEnd": 2838.65
     },
     {
       "id": 67,
@@ -1373,7 +1507,9 @@
         "free",
         "library"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2861s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2861s",
+      "clipStart": 2861,
+      "clipEnd": 2886.65
     },
     {
       "id": 68,
@@ -1389,7 +1525,9 @@
         "george",
         "washington"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2904s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2904s",
+      "clipStart": 2904,
+      "clipEnd": 2922.65
     },
     {
       "id": 69,
@@ -1405,7 +1543,9 @@
         "george",
         "washington"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2936s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2936s",
+      "clipStart": 2936,
+      "clipEnd": 2951.65
     },
     {
       "id": 70,
@@ -1423,7 +1563,9 @@
         "france",
         "louisiana"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2969s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=2969s",
+      "clipStart": 2969,
+      "clipEnd": 2995.65
     },
     {
       "id": 71,
@@ -1443,7 +1585,9 @@
         "civil",
         "spanish"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3015s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3015s",
+      "clipStart": 3015,
+      "clipEnd": 3038.65
     },
     {
       "id": 72,
@@ -1461,7 +1605,9 @@
         "civil",
         "state"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3057s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3057s",
+      "clipStart": 3057,
+      "clipEnd": 3079.65
     },
     {
       "id": 73,
@@ -1482,7 +1628,9 @@
         "state",
         "right"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3096s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3096s",
+      "clipStart": 3096,
+      "clipEnd": 3116.65
     },
     {
       "id": 74,
@@ -1511,7 +1659,9 @@
         "civil",
         "war"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3132s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3132s",
+      "clipStart": 3132,
+      "clipEnd": 3162.65
     },
     {
       "id": 75,
@@ -1528,7 +1678,9 @@
         "slave",
         "confederacy"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3180s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3180s",
+      "clipStart": 3180,
+      "clipEnd": 3203.65
     },
     {
       "id": 76,
@@ -1546,7 +1698,9 @@
         "right",
         "civil"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3222s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3222s",
+      "clipStart": 3222,
+      "clipEnd": 3244.65
     },
     {
       "id": 77,
@@ -1567,7 +1721,9 @@
         "persian",
         "gulf"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3263s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3263s",
+      "clipStart": 3263,
+      "clipEnd": 3288.65
     },
     {
       "id": 78,
@@ -1585,7 +1741,9 @@
         "woodrow",
         "wilson"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3307s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3307s",
+      "clipStart": 3307,
+      "clipEnd": 3327.65
     },
     {
       "id": 79,
@@ -1605,7 +1763,9 @@
         "franklin",
         "roosevelt"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3345s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3345s",
+      "clipStart": 3345,
+      "clipEnd": 3367.65
     },
     {
       "id": 80,
@@ -1625,7 +1785,9 @@
         "germany",
         "italy"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3389s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3389s",
+      "clipStart": 3389,
+      "clipEnd": 3419.65
     },
     {
       "id": 81,
@@ -1643,7 +1805,9 @@
         "war",
         "world"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3447s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3447s",
+      "clipStart": 3447,
+      "clipEnd": 3473.65
     },
     {
       "id": 82,
@@ -1663,7 +1827,9 @@
         "state",
         "communism"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3490s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3490s",
+      "clipStart": 3490,
+      "clipEnd": 3511.65
     },
     {
       "id": 83,
@@ -1682,7 +1848,9 @@
         "civil",
         "right"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3528s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3528s",
+      "clipStart": 3528,
+      "clipEnd": 3553.65
     },
     {
       "id": 84,
@@ -1703,7 +1871,9 @@
         "equality",
         "american"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3571s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3571s",
+      "clipStart": 3571,
+      "clipEnd": 3594.65
     },
     {
       "id": 85,
@@ -1723,7 +1893,9 @@
         "terrorist",
         "attack"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3614s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3614s",
+      "clipStart": 3614,
+      "clipEnd": 3646.65
     },
     {
       "id": 86,
@@ -1740,7 +1912,9 @@
         "unit",
         "state"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3668s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3668s",
+      "clipStart": 3668,
+      "clipEnd": 3687.65
     },
     {
       "id": 87,
@@ -1758,7 +1932,9 @@
         "missouri",
         "mississippi"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3702s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3702s",
+      "clipStart": 3702,
+      "clipEnd": 3720.65
     },
     {
       "id": 88,
@@ -1776,7 +1952,9 @@
         "state",
         "pacific"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3744s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3744s",
+      "clipStart": 3744,
+      "clipEnd": 3763.65
     },
     {
       "id": 89,
@@ -1794,7 +1972,9 @@
         "state",
         "atlantic"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3778s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3778s",
+      "clipStart": 3778,
+      "clipEnd": 3799.65
     },
     {
       "id": 90,
@@ -1816,7 +1996,9 @@
         "mariana",
         "guam"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3816s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3816s",
+      "clipStart": 3816,
+      "clipEnd": 3830.65
     },
     {
       "id": 91,
@@ -1846,7 +2028,9 @@
         "washington",
         "alaska"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3846s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3846s",
+      "clipStart": 3846,
+      "clipEnd": 3864.65
     },
     {
       "id": 92,
@@ -1865,7 +2049,9 @@
         "new",
         "texa"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3879s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3879s",
+      "clipStart": 3879,
+      "clipEnd": 3898.65
     },
     {
       "id": 93,
@@ -1881,7 +2067,9 @@
         "state",
         "washington"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3913s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3913s",
+      "clipStart": 3913,
+      "clipEnd": 3934.65
     },
     {
       "id": 94,
@@ -1905,7 +2093,9 @@
         "hudson",
         "river"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3950s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3950s",
+      "clipStart": 3950,
+      "clipEnd": 3969.65
     },
     {
       "id": 95,
@@ -1923,7 +2113,9 @@
         "colony",
         "represent"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3987s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=3987s",
+      "clipStart": 3987,
+      "clipEnd": 4013.65
     },
     {
       "id": 96,
@@ -1939,7 +2131,9 @@
         "because",
         "state"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4033s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4033s",
+      "clipStart": 4033,
+      "clipEnd": 4055.65
     },
     {
       "id": 97,
@@ -1956,7 +2150,9 @@
         "spangl",
         "banner"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4075s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4075s",
+      "clipStart": 4075,
+      "clipEnd": 4097.65
     },
     {
       "id": 98,
@@ -1972,7 +2168,9 @@
         "day",
         "july"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4115s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4115s",
+      "clipStart": 4115,
+      "clipEnd": 4135.65
     },
     {
       "id": 99,
@@ -2000,7 +2198,9 @@
         "thanksgiv",
         "christma"
       ],
-      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4150s"
+      "clipURL": "https://www.youtube.com/watch?v=NOgIOIFBPB0&t=4150s",
+      "clipStart": 4150,
+      "clipEnd": 4175.65
     }
   ],
   "words": [

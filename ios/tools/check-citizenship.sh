@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 node ios/tools/export-citizenship.mjs --check
+node --test ios/Tests/YouTubePlayerTests.cjs
 plutil -lint ios/Citizenship.xcodeproj/project.pbxproj ios/Citizenship/Info.plist
 work="$(mktemp -d "${TMPDIR:-/tmp}/citizenship-check.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -25,6 +26,7 @@ if [[ "${1:-}" != "--models-only" ]]; then
     test -x "$bundle/Citizenship"
     test -s "$bundle/Assets.car"
     cmp ios/Citizenship/Resources/citizenship.json "$bundle/citizenship.json"
+    cmp ios/Citizenship/Resources/YouTubePlayer.html "$bundle/YouTubePlayer.html"
     test "$(plutil -extract UIBackgroundModes.0 raw "$bundle/Info.plist")" = audio
     echo "Citizenship simulator build, bundled deck, artwork and background audio setting passed."
 fi
