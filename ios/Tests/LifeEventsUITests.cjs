@@ -2048,6 +2048,16 @@ for (const phone of [false, true]) {
   })
 }
 
+for (const phone of [false, true]) test('compact Add tag opens the journal editor, phone=' + phone, async t => {
+  const { remote, select, click } = await screen(t, phone)
+  await remote(d => { d.events[0].entryType = 'journal' })
+  const add = select('.le-cats .le-missing-tag[data-value="first"]')
+  assert.equal(add.textContent, '+ Add tag')
+  assert.ok(!add.classList.contains('le-hashtag'))
+  await click('edit', 'first')
+  assert.ok(select('[name=entryTags]'))
+})
+
 for (const phone of [true,false]) test('review untagged journals across years and suggest existing tags '+phone, async t => {
   const {remote,click,select,data,field,action} = await screen(t,phone)
   await remote(d => {

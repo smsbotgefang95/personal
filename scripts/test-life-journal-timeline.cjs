@@ -1120,6 +1120,17 @@ function chooseSavedTag(find, name, term, existing) {
   assert.ok(matches().find(o => o.value === name).disabled)
 }
 
+for (const phone of [false, true]) test('compact Add tag opens the journal editor, phone=' + phone, async t => {
+  const data = fixture()
+  data.events[0].entryType = 'journal'
+  const { get, click } = await screen(t, { phone, data })
+  const add = get('.le-cats .le-missing-tag[data-value="first"]')
+  assert.equal(add.textContent, '+ Add tag')
+  assert.ok(!add.classList.contains('le-hashtag'))
+  await click('edit', 'first')
+  assert.ok(get('[name=entryTags]'))
+})
+
 for (const phone of [false, true]) test('compact review link includes earlier years, phone=' + phone, async t => {
   const data = fixture()
   data.events[2].entryType = 'journal'
