@@ -43,6 +43,11 @@ struct ProfileView: View {
                 }
 
                 if !model.demo {
+                    Section {
+                        NavigationLink { BackupView() } label: {
+                            Label("Backup & recovery", systemImage: "lock.doc")
+                        }.accessibilityIdentifier("backup-link")
+                    }
                     Section("Data sources") {
                         Button { model.sheet = .access } label: {
                             HStack {
@@ -75,10 +80,10 @@ struct ProfileView: View {
                                                 titleVisibility: .visible) {
                                 Button("Erase local data", role: .destructive) { model.reset() }
                             } message: {
-                                Text("This also resets app lock and disconnects Apple Health. Apple Health records and permissions stay unchanged. This can’t be undone.")
+                                Text("This also clears this phone’s Daily history and drafts, and disconnects Apple Health. Apple Health records stay unchanged. This can’t be undone.")
                             }
                     } footer: {
-                        Text("Your profile, manual entries and lab reports stay on this phone and are excluded from backup. Deleting the app removes them. Apple Health readings are only held in memory.")
+                        Text("Your files are excluded from automatic iCloud backup. Manual encrypted backups are separate and survive erasing records here. Apple Health readings are held in memory. Daily history stays on this iPhone and is included in encrypted backups.")
                     }
                 } else {
                     Text("In sample mode, changes disappear when you exit. Apple Health is off.")

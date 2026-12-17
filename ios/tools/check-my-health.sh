@@ -4,10 +4,6 @@ cd "$(dirname "$0")/../.."
 plutil -lint ios/MyHealth.xcodeproj/project.pbxproj ios/MyHealth/MyHealth.entitlements
 work="$(mktemp -d "${TMPDIR:-/tmp}/my-health-check.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
-swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
-    ios/MyHealth/{HealthData,HealthProfile,HealthArchive,LabData,LabParser,LabChinese,LabAssessment,LabExtraction,HealthBackup}.swift ios/Tests/PeriodHistoryTests.swift -o "$work/Periods"
-"$work/Periods"
-
 for test in HealthData HealthProfile HealthArchive LabParser LabData LabAssessment; do
     swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
         ios/MyHealth/{HealthData,HealthProfile,HealthArchive,LabData,LabParser,LabChinese,LabAssessment,LabExtraction}.swift "ios/Tests/$test"Tests.swift -o "$work/$test"
@@ -18,10 +14,22 @@ swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-pat
     ios/MyHealth/{LabDocument,LabData,LabParser,LabChinese,LabAssessment,LabExtraction}.swift ios/Tests/LabDocumentTests.swift -o "$work/LabDocument"
 "$work/LabDocument"
 
+daily=(ios/MyHealth/{DailyActivity,DailyMood,DailyTrendsData,DailyService,DailyStorage,DailyData,DailyLocal,DailyStore}.swift)
+for test in DailyService DailyStore DailyTrends DailyLocal; do
+    swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
+        "${daily[@]}" ios/MyHealth/HealthData.swift "ios/Tests/$test"Tests.swift -o "$work/$test"
+    "$work/$test"
+done
+
 swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
-    ios/MyHealth/{HealthData,HealthProfile,HealthArchive,LabData,LabParser,LabChinese,LabAssessment,LabExtraction,HealthModel,SampleData}.swift \
+    "${daily[@]}" ios/MyHealth/{HealthData,HealthProfile,HealthArchive,LabData,LabParser,LabChinese,LabAssessment,LabExtraction,HealthModel,SampleData}.swift \
     ios/Tests/HealthModelTests.swift -o "$work/HealthModel"
 "$work/HealthModel"
+
+swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$work/cache" \
+    "${daily[@]}" ios/MyHealth/{HealthData,HealthProfile,HealthArchive,LabData,LabParser,LabChinese,LabAssessment,LabExtraction,HealthBackup}.swift \
+    ios/Tests/HealthBackupTests.swift -o "$work/HealthBackup"
+"$work/HealthBackup"
 
 if [[ "${1:-}" == "--models-only" ]]; then exit 0; fi
 project=(-jobs 1 -project ios/MyHealth.xcodeproj -scheme MyHealth -configuration Debug -derivedDataPath "$work/build")

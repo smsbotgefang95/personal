@@ -43,7 +43,7 @@ struct Journal: View {
     }
 
     private func row(_ item: Reading, manual: Bool) -> some View {
-        let source = manual ? "Manual" : (model.demo ? "Sample" : "Apple Health")
+        let source = manual ? "Manual" : (model.demo ? "Sample" : (item.metric == .sleepScore ? "Daily" : "Apple Health"))
         let showTime = [.weight, .bloodPressure, .restingHeartRate].contains(item.metric)
         return HStack(spacing: 10) {
             item.metric.badge

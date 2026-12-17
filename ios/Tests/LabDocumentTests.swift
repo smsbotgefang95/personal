@@ -1,3 +1,4 @@
+import CryptoKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -76,7 +77,60 @@ struct LabDocumentTests {
         precondition(row.flag.isEmpty && row.reference == "Negative" && row.unit == "Unitless")
     }
 
+    static func testTiltedScan() throws {
+        let canvas = CGContext(data: nil, width: 1836, height: 2376, bitsPerComponent: 8, bytesPerRow: 0,
+                               space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        canvas.scaleBy(x: 3, y: 3)
+        let bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
+        canvas.setFillColor(gray: 1, alpha: 1)
+        canvas.fill(bounds)
+        canvas.rotate(by: 0.031)
+        canvas.setFillColor(gray: 0, alpha: 1)
+        draw("Collected: 04/11/2022", in: canvas, at: 55, 730)
+        let table = [
+            ["Test Name","IN Range","OUT Range","Reference Range","Units","Lab"],
+            ["Glucose","93","","70-99","mg/dL","ABC"],
+            ["Sodium","142","","135-145","mmol/L","ABC"],
+            ["Calcium","9.7","","8.6-10.2","mg/dL","ABC"],
+            ["Albumin","4.5","","3.5-5.0","g/dL","ABC"],
+            ["Creatinine","0.89","","0.5-1.3","mg/dL","ABC"]
+        ]
+        for (i, row) in table.enumerated() {
+            for (x, cell) in zip([55,192,274,362,475,550], row) where !cell.isEmpty {
+                draw(cell, in: canvas, at: x, 680-i*22, size: 10)
+            }
+        }
+        var rect = bounds
+        let target = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+        defer { try? FileManager.default.removeItem(at: target) }
+        let pdf = CGContext(target as CFURL, mediaBox: &rect, nil)!
+        pdf.beginPDFPage(nil)
+        pdf.draw(canvas.makeImage()!, in: bounds)
+        pdf.endPDFPage()
+        pdf.closePDF()
+        let doc = try LabDocument.readPDF(Data(contentsOf: target), forceOCR: true)
+        let scan = doc.prepared ?? LabExtraction(pages: doc.pages)
+        precondition(scan.date == LabParser.collectionDate(in: ["Collected 04/11/2022"]))
+        precondition(scan.rows.map(\.value) == ["93","142","9.7","4.5","0.89"], "\(doc.pages) \(scan.rows)")
+    }
+
+    static func testPrivateTranscript() throws {
+        let pdf = Data("sample bytes".utf8)
+        let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let scan = LabScanIndex.Transcript(date: "2022-04-12", rows: [
+            .init(page: 2, label: "Glucose (urine)", value: "Negative", unit: "Unitless", reference: "Negative", flag: "")
+        ])
+        let box = try AES.GCM.seal(JSONEncoder().encode(scan), using: LabScanIndex.key(for: pdf))
+        try PropertyListEncoder().encode([box.combined!]).write(to: url)
+        let match = LabScanIndex.lookup(pdf: pdf, pages: 2, at: url)
+        precondition(match?.rows.first?.name == "Glucose (urine)")
+        precondition(LabScanIndex.lookup(pdf: pdf, pages: 1, at: url) == nil)
+        precondition(LabScanIndex.lookup(pdf: pdf + Data([0]), pages: 2, at: url) == nil)
+    }
+
     static func main() async throws {
+        try testPrivateTranscript()
         try await testUrinalysis()
         let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -156,6 +210,7 @@ struct LabDocumentTests {
             }
             let recovered = LabExtraction(pages: retry.pages)
             precondition(recovered.rows.contains { $0.page == 5 && $0.name == "Glucose" && $0.value == "94" })
+            try testTiltedScan()
             print("Scanned PDF, native PDF retry and PNG text recognition passed")
         }
         for invalid in [Data("invalid".utf8), Data(repeating: 0, count: 20 * 1_024 * 1_024 + 1)] {

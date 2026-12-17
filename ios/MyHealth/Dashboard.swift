@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct Dashboard: View {
-    @AppStorage(LabChinese.preference) private var chinese = true
     let reviewLabs: () -> Void
     @Environment(HealthModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -27,7 +26,7 @@ struct Dashboard: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(flagged.count == 1 ? "1 lab result flagged" : "\(flagged.count) lab results flagged")
                                         .font(.headline)
-                                    Text("Latest per test · " + flagged.map { chinese ? (LabChinese.names[$0.name] ?? $0.name) : $0.name }.joined(separator: ", "))
+                                    Text("Latest per test · " + flagged.map { $0.name }.joined(separator: ", "))
                                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                                 }
                                 Spacer(minLength: 4)
@@ -352,7 +351,7 @@ private struct PeriodTracker: View {
                 } header: {
                     Text("\(history.entries.count) periods · \(history.entries.joined().count) recorded days")
                 } footer: {
-                    Text(backups.enabled ? "Automatic backup · \(backups.status)" : "Automatic backup is off.")
+                    Text(backups.enabled ? "Automatic backup · \(backups.status)" : "Automatic backup is off. You can enable it in Profile.")
                 }
             }
         }

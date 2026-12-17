@@ -261,8 +261,370 @@ enum LabParser {
     }
 
 
+    private static func hasDiagnosticHeader(_ text: String) -> Bool {
+        text.contains("Diagnostic Test") && text.contains("Out of") && text.contains("Stat")
+            && text.range(of: #"\bSML\s+F\b"#, options: .regularExpression) != nil
+    }
+
+    static func isCodedTable(_ text: String) -> Bool {
+        hasDiagnosticHeader(text)
+            && text.range(of: #"\b[A-Z]\d{4}\s+(?:-|\d)"#, options: .regularExpression) != nil
+    }
+
+    // Sunrise prints exactly one value across Results and Out of Range.
+    // Require a final result, unit and reference. Classification notes repeat
+    // the test code but have dashes in the site and status columns.
+    private static func codedRows(_ lines: [String], page: Int) -> [LabRow] {
+        var rows = [LabRow]()
+        for i in lines.indices {
+            let line = lines[i]
+            guard let code = line.range(of: #"\b[A-Z]\d{4}\b"#, options: .regularExpression) else { continue }
+            var name = String(line[..<code.lowerBound]).trimmingCharacters(in: .whitespaces)
+            var fields = line[code.upperBound...].split(whereSeparator: \.isWhitespace).map(String.init)
+            let before = i > 0 ? lines[i-1] : ""
+            let after = i+1 < lines.count ? lines[i+1] : ""
+            var evidence = line
+            if fields.last?.hasSuffix("-") == true, after.hasSuffix("SML F") {
+                var tail = after.split(whereSeparator: \.isWhitespace).map(String.init)
+                while let first = tail.first, first.first?.isLetter == true {
+                    name += " " + tail.removeFirst()
+                }
+                fields += tail
+                evidence += " " + after
+            }
+            guard fields.count >= 7, fields.suffix(2).elementsEqual(["SML","F"]),
+                  (fields[0] == "-") != (fields[1] == "-"), fields[2] == "-" else { continue }
+            let value = fields[0] == "-" ? fields[1] : fields[0]
+            guard numericValue(value) != nil else { continue }
+            var unit = fields[3]
+            var reference = fields[4..<(fields.count-2)].joined(separator: " ")
+                .replacingOccurrences(of: "- ", with: "-")
+            if ["HDL", "Mean Glucose", "eGFR 2021"].contains(before) {
+                name = before + " " + name
+                evidence = before + " " + evidence
+            } else if ["Calc", "A1c", "Granulocytes"].contains(after) {
+                name += " " + after
+                evidence += " " + after
+            } else if name == "(CHOL/HDL)", before.hasPrefix("Risk Ratio"), before.hasSuffix("-") {
+                reference = String(before.split(whereSeparator: \.isWhitespace).last!) + reference
+                evidence = before + " " + evidence
+            }
+            if unit == "-", name == "(CHOL/HDL)" { unit = "Unitless" }
+            guard unit != "-", reference.range(of: #"^(?:[<>]=?\d+(?:\.\d+)?|\d+(?:\.\d+)?-\d+(?:\.\d+)?)$"#,
+                                                   options: .regularExpression) != nil else { continue }
+            switch name {
+            case "Mean Glucose Est (calc)": name = "Estimated average glucose"
+            case "eGFR 2021 CKD-EPI": name = "eGFR"
+            case "Absolute Immature Grans": name = "Absolute immature granulocytes"
+            case "VLDL Chol Calc": name = "VLDL cholesterol (calculated)"
+            case "Anion Gap": break
+            default:
+                if name.hasSuffix(" #") { name = "Absolute " + name.dropLast(2).lowercased() }
+                guard let known = recognizedName(name) else { continue }
+                name = known
+            }
+            rows.append(LabRow(name: name, value: value, unit: unit, reference: reference,
+                               page: page, evidence: evidence))
+        }
+        return rows
+    }
+
+    // Patient summaries repeat old orders, sometimes on the same page.
+    // Isolate the most recent dated request before reading any table cells.
+    static func patientSummary(_ pages: [String]) -> (rows: [LabRow], requested: Date?)? {
+        guard pages.contains(where: { $0.contains("Lab Tests and Results") }),
+              pages.contains(where: { $0.contains("YOUR RESULT") }) else { return nil }
+        var visits: [Date: [LabRow]] = [:]
+        var current: Date?
+        var panel = ""
+        var started = false
+        for (index, page) in pages.enumerated() {
+            let lines = page.components(separatedBy: .newlines)
+            for (i, raw) in lines.enumerated() {
+                let text = raw.trimmingCharacters(in: .whitespaces)
+                if text == "Lab Tests and Results" { started = true; continue }
+                guard started else { continue }
+                if text.hasPrefix("Requested by ") {
+                    guard let marker = text.range(of: " on ", options: .backwards),
+                          let day = uniqueDate(in: [String(text[marker.upperBound...])], matching: requestDay)
+                    else { return ([], nil) }
+                    current = day
+                    panel = ""
+                    if visits[day] == nil { visits[day] = [] }
+                    continue
+                }
+                guard let current else { continue }
+                if text.hasPrefix("Test: ") { panel = String(text.dropFirst(6)); continue }
+                guard !panel.isEmpty, text.count < 512, !text.hasPrefix("TEST COMPONENT") else { continue }
+                let fields = text.components(separatedBy: "\t").map { $0.trimmingCharacters(in: .whitespaces) }
+                guard (2...4).contains(fields.count), !fields[1].isEmpty else { continue }
+                let next = i+1 < lines.count ? lines[i+1].trimmingCharacters(in: .whitespaces) : ""
+                let urine = panel.hasPrefix("Urinalysis") || panel == "Microscopic Examination"
+                var label = fields[0]
+                if label == "Epithelial Cells (non", next == "renal)" { label += " renal)" }
+                if label == "Urobilinogen,Semi-", next == "Qn" { label += next }
+                guard let name = annualName(label, urine: urine) else { continue }
+                var value = fields[1]
+                var unit = "Unitless"
+                if let space = value.lastIndex(of: " ") {
+                    let suffix = String(value[value.index(after: space)...])
+                    if suffix.contains("/") || ["%", "pg", "fL"].contains(suffix) {
+                        unit = suffix
+                        value = String(value[..<space])
+                    }
+                } else if value.hasSuffix("%") { unit = "%"; value.removeLast() }
+                if urine && next == "/lpf" { unit = next }
+                var ref = fields.count > 2 ? fields[2] : ""
+                if ref + next == "Negative/Trace" { ref += next }
+                if ref == "None" && next == "seen/Few" { ref += " " + next }
+                let comment = fields.count == 4 ? fields[3] : ""
+                let flag = comment.hasPrefix("Abnormal") ? "Abnormal" :
+                    comment == "Below low normal" ? "Low" : comment == "Above high normal" ? "High" : ""
+                let row = LabRow(name: name, value: value, unit: unit, reference: ref, flag: flag,
+                                 page: index+1, evidence: text)
+                if row.validationMessage == nil { visits[current, default: []].append(row) }
+            }
+        }
+        guard let latest = visits.keys.max() else { return ([], nil) }
+        return (visits[latest] ?? [], latest)
+    }
+
+    private static let requestDay = regex("^(" + datePattern + ")$")
+
+    static func annualName(_ label: String, urine: Bool) -> String? {
+        if urine {
+            switch label {
+            case "pH": return "Urine pH"
+            case "Leukocyte Esterase", "WBC Esterase": return "WBC esterase (urine)"
+            case "Ketones": return "Ketones (urine)"
+            case "Blood": return "Occult blood (urine)"
+            case "Red Blood Cells": return "RBC (urine)"
+            case "White Blood Cells": return "WBC (urine)"
+            case "Culture", "Casts-Hyaline", "Mucus", "Mucus Threads", "Epithelial Cells", "Urobilinogen":
+                return label + " (urine)"
+            default: return urineNames[nameKey(label)].map { $0 + " (urine)" }
+            }
+        }
+        switch label {
+        case "Alkaline Phosphatase, S": return "Alkaline phosphatase"
+        case "eGFR If Africn Am", "eGFR African Amer": return "eGFR African Amer"
+        case "eGFR If NonAfricn Am", "eGFR Non-African Amer": return "eGFR Non-African Amer"
+        case "Hep A Ab, Total", "HBsAg Screen", "Hep B Surface Ab, Qual", "Anion Gap": return label
+        case "Risk Ratio (CHOL/HDL)": return "Total cholesterol/HDL ratio"
+        case "VLDL Chol Calc": return "VLDL cholesterol (calculated)"
+        case "Absolute Immature Grans": return "Absolute immature granulocytes"
+        default:
+            if label.hasSuffix(" #") { return recognizedName("Absolute " + label.dropLast(2).lowercased()) }
+            return recognizedName(label)
+        }
+    }
+
+    // Some labs print results in either an in-range or an out-of-range
+    // column, followed by the range and unit in either order. Vision omits
+    // empty cells. Never skip over a second number to find a usable value.
+    static func splitResultTable(_ page: String) -> Bool {
+        page.split(whereSeparator: \.isNewline).contains { line in
+            let key = nameKey(String(line.prefix(180)))
+            return key.contains("outofrange") && key.contains("results") && key.contains("units")
+                || key.contains("inrange") && key.contains("outrange") && key.contains("referencerange")
+        }
+    }
+
+    private static let scanRange = regex(#"^(?:[<>≤≥]=?\d+(?:\.\d+)?|\d+(?:\.\d+)?[-–]\d+(?:\.\d+)?)(?=\s|$)"#)
+
+    // Only repair glyphs in an isolated unit column. Never substitute digits
+    // in the result itself or convert between unit scales.
+    private static func scanUnitName(_ raw: String) -> String? {
+        let key = raw.lowercased().filter { !$0.isWhitespace }
+        switch key {
+        case "mmol/l", "mmoll", "mmol/i", "mmoi/l", "mmo1/l", "mmo1/i", "mmo1/1", "mnol/l": return "mmol/L"
+        case "mg/dl", "mg/di", "mg/d1": return "mg/dL"
+        case "g/dl", "g/di", "g/d1": return "g/dL"
+        case "ng/ml", "ng/mi", "ng/m1", "ng/ml,", "ng/mi,": return "ng/mL"
+        case "uiu/ml", "ulu/ml": return "uIU/mL"
+        case "u/l", "u/i", "ul": return "U/L"
+        case "k/ul", "k/ui", "kul": return "K/uL"
+        case "fl", "£l": return "fL"
+        case "pg": return "pg"
+        case "ratio", "ratto": return "RATIO"
+        case "thds/cmm", "thous/cmm", "mill/cmm", "hpf", "lpf": return key.uppercased()
+        case "ml/min/1.73m2": return "mL/min/1.73m2"
+        default:
+            var field = Fields(text: raw)
+            guard let unit = field.take(unitField), field.text.isEmpty else { return nil }
+            return unit
+        }
+    }
+
+    // Faxes can clip the left edge or misread one character. Only repair a
+    // long label when the spelling has one unambiguous match in this panel.
+    // Never fuzzy-match short abbreviations, LDL vs HDL, numbers, or # vs %.
+    private static let urineLabels = ["Appearance", "Glucose", "Blood", "Bilirubin", "Ketones",
+        "Specific Gravity", "Protein", "Urobilinogen", "Nitrite", "Leukocyte Esterase",
+        "Red Blood Cells", "White Blood Cells", "Epithelial Cells", "Bacteria", "Mucus"]
+    private static let serumLabels = ["Sodium", "Potassium", "Chloride", "Bicarbonate", "Creatinine",
+        "Calcium", "Glucose", "Albumin", "Globulin", "Total Protein", "Bilirubin Total",
+        "Alkaline Phosphatase", "BUN/Creatinine Ratio", "Hemoglobin", "Hematocrit",
+        "Platelet Count", "Cholesterol", "Triglycerides", "Risk Ratio (CHOL/HDL)"]
+    private static func scanName(_ label: String, urine: Bool) -> String? {
+        if urine && ["PH", "pн", "ph"].contains(label) { return "Urine pH" }
+        if !urine {
+            if label == "VLDL Chol Cale" { return annualName("VLDL Chol Calc", urine:false) }
+            if label.hasSuffix(" Ratio (CHOL/HDL)") { return annualName("Risk Ratio (CHOL/HDL)", urine:false) }
+        }
+        if let exact = annualName(label.folding(options: .diacriticInsensitive, locale: nil), urine: urine) { return exact }
+        let word = nameKey(label.folding(options: .diacriticInsensitive, locale: nil))
+        guard (4...32).contains(word.count), !label.contains(where: { $0.isNumber || "#%<>".contains($0) }) else { return nil }
+        let possible = (urine ? urineLabels : serumLabels).filter { candidate in
+            let target = nameKey(candidate)
+            if target.count == word.count+1 { return target.dropFirst() == word[...] }
+            return target.count == word.count && zip(target, word).filter { $0 != $1 }.count <= 1
+        }
+        guard possible.count == 1 else { return nil }
+        return annualName(possible[0], urine: urine)
+    }
+
+    private static func scanRow(_ source: String, page: Int, urine: Bool, continuation: String) -> LabRow? {
+        guard source.contains("\t"), source.utf8.count < 512 else { return nil }
+        let cells = source.components(separatedBy: "\t")
+        guard cells.count >= 3 else { return nil }
+        var label = cells[0].trimmingCharacters(in: .whitespaces)
+        if urine, label.lowercased().hasSuffix("lor"), cells[1].lowercased() == "yellow",
+           cells[2].uppercased().hasPrefix("YELLO") { label = "Color" }
+        if !urine, label.hasPrefix("Vitamin D, 25 O"), continuation.contains("25-OH VITAMIN D") {
+            label = "Vitamin D, 25 OH"
+        }
+        guard let name = scanName(label, urine: urine) else { return nil }
+        var tokens = cells.dropFirst().flatMap { $0.split(whereSeparator: \.isWhitespace).map(String.init) }
+        if tokens.last == "F" { tokens.removeLast() }
+        if let last = tokens.last, ["SML","SMI","SMIL","SMT"].contains(last) { tokens.removeLast() }
+        else if let last = tokens.last, tokens.count >= 3, last.count == 3,
+                last.allSatisfy({ $0.isUppercase }), scanUnitName(last) == nil { tokens.removeLast() }
+        guard !tokens.isEmpty else { return nil }
+        let value = tokens.removeFirst().folding(options: .diacriticInsensitive, locale: nil)
+        var flag = ""
+        if let first = tokens.first, ["H","L","A","High","Low","Abnormal"].contains(first) {
+            flag = tokens.removeFirst()
+        }
+        var reference = "", unit = ""
+        if urine {
+            guard value.range(of: #"(?i)^(?:negative|positive|trace|yellow|clear|cloudy|amber|few|<few|none|many|rare|present|[1-4]\+|\d+-\d+|[<>]?\d+(?:\.\d+)?)$"#, options: .regularExpression) != nil else { return nil }
+            if tokens.last == "*" { tokens.removeLast() }
+            for token in tokens {
+                if name == "Color (urine)" && token == "YELLOR" { continue }
+                if name == "Mucus (urine)" && ["<~FEW","<-FEW"].contains(token) { continue }
+                if let u = scanUnitName(token), ["HPF","LPF","mg/dL"].contains(u), unit.isEmpty { unit = u }
+                else if reference.isEmpty, token.range(of: #"(?i)^(?:negative|yellow|clear|none|<=?few|<\d+|\d+(?:\.\d+)?-\d+(?:\.\d+)?)$"#, options: .regularExpression) != nil { reference = token }
+                else { return nil }
+            }
+            guard !reference.isEmpty || ["Bacteria (urine)", "Color (urine)", "Mucus (urine)"].contains(name) else { return nil }
+            if ["WBC (urine)", "RBC (urine)"].contains(name), unit != "HPF" { return nil }
+        } else {
+            guard numericValue(value) != nil, !tokens.isEmpty else { return nil }
+            var rest = Fields(text: tokens.joined(separator: " "))
+            if let ref = rest.take(scanRange) {
+                reference = ref
+                unit = rest.text
+            } else {
+                guard let last = tokens.last, last.range(of: #"^(?:[<>≤≥]=?\d+(?:\.\d+)?|\d+(?:\.\d+)?[-–]\d+(?:\.\d+)?)$"#, options: .regularExpression) != nil else { return nil }
+                reference = tokens.removeLast()
+                unit = tokens.joined(separator: " ")
+            }
+            if ["CMM","MM","M","73m2"].contains(continuation), unit.contains("/") { unit += continuation }
+            if unit.isEmpty {
+                if label.hasSuffix("%") { unit = "%" }
+                else if !name.hasSuffix("ratio") && !name.hasPrefix("eGFR ") { return nil }
+            } else {
+                guard let normalized = scanUnitName(unit) else { return nil }
+                unit = normalized
+            }
+        }
+        // Refuse common OCR scale errors, even if they form valid units.
+        if ["Sodium","Potassium","Chloride","Carbon dioxide","Anion Gap"].contains(name),
+           !["mmol/L","mEq/L"].contains(unit) { return nil }
+        if ["BUN","Glucose","Creatinine","Total cholesterol","Triglycerides"].contains(name),
+           !["mg/dL","mmol/L","µmol/L","umol/L"].contains(unit) { return nil }
+        if reference.contains("-") {
+            let ends = reference.split(separator: "-").compactMap { Double($0) }
+            if ends.count == 2 && ends[0] > ends[1] { reference = "" }
+        }
+        let row = LabRow(name: name, value: value, unit: unit.isEmpty ? "Unitless" : unit,
+                         reference: reference, flag: flag, page: page, evidence: source)
+        return row.validationMessage == nil ? row : nil
+    }
+
+    private static func scanRows(_ lines: [String], page: Int, urine: inout Bool, missed: (String) -> Void = { _ in }) -> [LabRow] {
+        var rows = [LabRow]()
+        var active = false
+        for (i,line) in lines.enumerated() {
+            if !active { active = splitResultTable(line); continue }
+            let key = nameKey(line)
+            if key.hasPrefix("urinalysis") || key.hasPrefix("uaw") || key.contains("microscopic") || (line.hasPrefix("W/") && (key.contains("micro") || key.contains("icro"))) {
+                urine = true
+            } else if key.contains("panel") || key.hasPrefix("cbc") { urine = false }
+            if !urine && (key.hasPrefix("specificgravity") || key.hasPrefix("leukocyteesterase") || key.hasPrefix("urinecolor")) { urine = true }
+            let before = i > 0 ? lines[i-1] : ""
+            let after = i+1 < lines.count ? lines[i+1] : ""
+            var input = line
+            if urine {
+                if ["CULTURE:\tNO GROWTH", "CULTURE:\tNO GROWIH"].contains(line),
+                   lines[..<i].suffix(18).contains("URINE CULTURE") {
+                    rows.append(LabRow(name:"Culture (urine)", value:"NO GROWTH", unit:"Unitless",
+                                       reference:"", flag:"", page:page, evidence:line))
+                    continue
+                }
+                if line.hasPrefix("H\t"), before.contains(" Gravity\t"), after.contains("rotein\t"),
+                   line.range(of: #"^H\t\d\.\d\t\d\.\d-\d\.\d\t"#,options:.regularExpression) != nil {
+                    input = "p" + line
+                }
+                // The adjacent microscopy rows must corroborate all three
+                // letters of the unit. Never collapse LPF into HPF.
+                if line.hasPrefix("Red Blood Cells\t"), after.hasPrefix("White Blood Cells\t"),
+                   after.contains("\tHPE\t") {
+                    input = line.replacingOccurrences(of:"\tBPF\t",with:"\tHPF\t")
+                }
+                if line.hasPrefix("White Blood Cells\t"), before.hasPrefix("Red Blood Cells\t"),
+                   before.contains("\tBPF\t") {
+                    input = line.replacingOccurrences(of:"\tHPE\t",with:"\tHPF\t")
+                }
+            } else if line.hasPrefix(".DL Cholesterol\t"), line.contains("\t>="),
+                      after.contains("Ratio (CHOL/HDL)") {
+                input = "H" + line.dropFirst()
+            } else if line.hasPrefix(",DL Cholesterol Calc\t"), before.hasPrefix("Direct LDL "),
+                      line.contains("\t<"), after.contains("CHOLESTEROL CLASSIFICATION") {
+                input = "L" + line.dropFirst()
+            }
+            if var row = scanRow(input, page: page, urine: urine, continuation: after) {
+                row.evidence = line
+                rows.append(row)
+            } else if line.contains("\t"), let first = line.split(separator: "\t").first,
+                      let name = scanName(String(first), urine: urine) {
+                missed(name)
+            }
+        }
+        return rows
+    }
+
+    static func skippedTests(in pages: [String], found: [LabRow]) -> [String] {
+        var urine = false
+        var skipped = [String]()
+        for (i, page) in pages.enumerated() {
+            guard splitResultTable(page), !isCodedTable(page) else { urine = false; continue }
+            let lines = page.components(separatedBy: .newlines)
+            let included = Set(found.filter { $0.page == i+1 }.map(\.name))
+            var names = [String]()
+            _ = scanRows(lines, page: i+1, urine: &urine) { name in
+                if !included.contains(name), !names.contains(name), names.count < 10 { names.append(name) }
+            }
+            if !names.isEmpty { skipped.append("Page \(i+1) · Check for missing results including " + names.joined(separator: ", ") + ".") }
+        }
+        return skipped
+    }
+
     static func rows(in pages: [String]) -> [LabRow] {
+        if let summary = patientSummary(pages) { return summary.rows }
         var output: [LabRow] = []
+        var scanUrine = false
         for (index, page) in pages.enumerated() {
             if isScreening(page) {
                 output += screeningRows(page, page: index + 1)
@@ -272,6 +634,15 @@ enum LabParser {
             let lines = page.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map {
                 $0.utf8.count <= 512 ? $0.trimmingCharacters(in: .whitespaces) : ""
             }
+            if isCodedTable(page) {
+                output += codedRows(lines, page: index + 1)
+                continue
+            }
+            if splitResultTable(page) {
+                output += scanRows(lines, page: index + 1, urine: &scanUrine)
+                continue
+            }
+            scanUrine = false
             var previousColumn = false
             var inUrine = false
             for position in lines.indices where !lines[position].isEmpty {
@@ -508,7 +879,52 @@ enum LabParser {
 
     /// Use only explicitly labeled dates. US-style reports print month/day/year.
     /// Multiple conflicting dates require user review rather than guessing a page.
+    private static let resulted = regex(#"\b(?:date\s+of\s+results?|results?\s+date|resulted|date\s+resulted)"#
+        + #"(?:\s*(?:/|&|and)\s*time)?\s*:?\s*(?:on\s+)?("# + datePattern + #")(?![0-9])"#)
+
+    static func resultDateIfNeeded(in pages: [String]) -> Date? {
+        // A conflicting or invalid collection date still needs manual review.
+        guard !pages.contains(where: { collection.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil })
+        else { return nil }
+        let normalized = pages.map { page in
+            // Sunrise wraps the rightmost Date of Result header across two rows.
+            var text = page
+            if hasDiagnosticHeader(page) {
+                text = text.replacingOccurrences(
+                    of: #"(?i)Date of[ \t]*\r?\n[^\n]{0,200}\bResult[ \t]*\r?\n(?=\d{1,2}/\d{1,2}/\d{4}\b)"#,
+                    with: "Date of Result ", options: .regularExpression)
+            }
+            return text.replacingOccurrences(
+                of: #"(?i)\b(Date of Results?|Results? Date|Resulted)[ \t]*:?[ \t]*\r?\n"#,
+                with: "$1 ", options: .regularExpression)
+        }
+        return uniqueDate(in: normalized, matching: resulted)
+    }
+
     static func collectionDate(in pages: [String]) -> Date? {
+        let normalized = pages.map { page in
+            var text = page
+            if splitResultTable(page) {
+                let lines = page.components(separatedBy: .newlines)
+                for (i, line) in lines.enumerated() {
+                    let headers = line.components(separatedBy: "\t")
+                    if let col = headers.firstIndex(where: { nameKey($0) == "collectdatetime" }), i+1 < lines.count {
+                        let values = lines[i+1].components(separatedBy: "\t")
+                        if col < values.count, let date = values[col].split(separator: " ").first {
+                            text += "\nCollected " + date
+                        }
+                    }
+                }
+                text = text.replacingOccurrences(of: #"(?im)^[¡:]?L{1,2}ECTED:\s*(?=\d{1,2}/\d{1,2}/\d{4}\b)"#,
+                                                 with: "Collected ", options: .regularExpression)
+            }
+            return text.replacingOccurrences(of: #"(?i)\b(Date of Collection|Collection Date|Collected)[ \t]*:?[ \t]*\r?\n"#,
+                                    with: "$1 ", options: .regularExpression)
+        }
+        return uniqueDate(in: normalized, matching: collection)
+    }
+
+    private static func uniqueDate(in pages: [String], matching pattern: NSRegularExpression) -> Date? {
         var found: Date?
         let calendar = Calendar(identifier: .gregorian)
         let months = ["january", "february", "march", "april", "may", "june",
@@ -516,7 +932,8 @@ enum LabParser {
         for page in pages {
             for line in page.split(whereSeparator: \.isNewline) where line.utf8.count <= 512 {
                 let text = String(line)
-                for match in collection.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                if pattern === resulted, text.range(of: #"(?i)\b(?:previous|prior|last)\s+results?\s+date"#, options: .regularExpression) != nil { continue }
+                for match in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
                     guard let range = Range(match.range(at: 1), in: text) else { return nil }
                     var tail = Fields(text: String(text[range.upperBound...]))
                     guard tail.take(dateList) == nil else { return nil }

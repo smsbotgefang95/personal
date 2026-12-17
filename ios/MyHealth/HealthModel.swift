@@ -21,12 +21,20 @@ enum HealthSheet: Identifiable {
 final class HealthModel {
     private let reader: HealthReader
     private let file: HealthFile
+    var backupDirectory: URL { file.directory }
+    let daily: DailyStore
     private var archive = HealthArchive()
     private var generation = 0
     private var pendingHealthRequest = false
     private var manualIDs = Set<UUID>()
     private(set) var snapshot = HealthSnapshot()
-    private(set) var readings: [Reading] = []
+    private var localReadings: [Reading] = []
+    var readings: [Reading] {
+        guard !demo, !locked, !daily.scores.isEmpty else { return localReadings }
+        let localScores = Set(localReadings.filter { $0.metric == .sleepScore }.map { DailyDate.day($0.date) })
+        let shared = daily.scores.filter { !localScores.contains($0.key) }.map(\.value)
+        return (localReadings + shared).sorted { $0.date > $1.date }
+    }
     private(set) var lastRefresh: Date?
     private(set) var busy = false
     private(set) var demo = false
@@ -39,10 +47,11 @@ final class HealthModel {
     var profile: HealthProfile { archive.profile }
     var labReports: [LabReport] { archive.labReports ?? [] }
     private(set) var labSeries: [LabSeries] = []
+    private(set) var labContexts: [UUID: LabContext] = [:]
     var useHealth: Bool { archive.useHealth }
     var lockEnabled: Bool { archive.lockEnabled }
     var available: Bool { reader.isAvailable }
-    var canPreview: Bool { !demo && !busy && !loadFailed && archive == HealthArchive() }
+    var canPreview: Bool { !demo && !busy && !daily.connected && !daily.busy && !loadFailed && archive == HealthArchive() }
 
     init(file: HealthFile = HealthFile(), reader: HealthReader? = nil) {
         self.reader = reader ?? HealthReader()
@@ -53,13 +62,13 @@ final class HealthModel {
         }
         #endif
         self.file = storage
+        self.daily = DailyStore(storage: DailyDisk(directory: storage.directory))
         load()
         #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("--demo") && canPreview { preview() }
         #endif
     }
 
-    var backupDirectory: URL { file.directory }
     private(set) var periods: PeriodHistory?
 
     func reloadPeriods() { periods = try? file.readPeriods() }
@@ -85,8 +94,9 @@ final class HealthModel {
 
     private func rebuild() {
         manualIDs = Set(archive.manual.map(\.id))
-        readings = archive.combined(with: snapshot)
+        localReadings = archive.combined(with: snapshot)
         labSeries = LabSeries.grouped(labReports)
+        labContexts = LabContext.index(labReports, columns: archive.reviewedLabColumns ?? [])
     }
 
     func readings(for metric: Metric) -> [Reading] {
@@ -99,6 +109,11 @@ final class HealthModel {
 
     private func commit(_ next: HealthArchive) throws {
         guard !loadFailed, !locked else { throw CocoaError(.fileWriteNoPermission) }
+        var next = next
+        if let records = next.reviewedLabColumns {
+            let valid = records.filter { $0.matches(next.labReports ?? []) }
+            next.reviewedLabColumns = valid.isEmpty ? nil : valid
+        }
         if !demo { try file.write(next) }
         archive = next
         rebuild()
@@ -163,6 +178,13 @@ final class HealthModel {
         }
     }
 
+    func applyRescan(_ batch: LabRescanBatch, selected: Set<UUID>) throws {
+        guard !demo, !locked, !loadFailed else { throw LabIssue("Unlock My Health to update reports.") }
+        var next = archive
+        next.labReports = try batch.applying(selected, to: labReports)
+        try commit(next)
+    }
+
     func reportFile(_ id: UUID) throws -> Data {
         guard !locked, !demo, !loadFailed, labReports.contains(where: { $0.id == id && $0.attachment != nil })
         else { throw LabIssue("The original report isn’t available.") }
@@ -195,6 +217,7 @@ final class HealthModel {
 
     func reset() {
         if demo {
+            daily.suspend()
             demo = false
             clearSnapshot()
             load()
@@ -202,10 +225,15 @@ final class HealthModel {
         }
         do {
             guard !locked, !loadFailed else { return }
-            let periods = file.periodURL
-            if FileManager.default.fileExists(atPath: periods.path) { try FileManager.default.removeItem(at: periods) }
-            self.periods = PeriodHistory()
+            try daily.erase()
+            let periodURL = file.periodURL
+            if FileManager.default.fileExists(atPath: periodURL.path) { try FileManager.default.removeItem(at: periodURL) }
+            periods = PeriodHistory()
             try commit(HealthArchive())
+            let scans = file.directory.appending(path: "scan-index-v1.plist")
+            if FileManager.default.fileExists(atPath: scans.path) {
+                try FileManager.default.removeItem(at: scans)
+            }
             clearSnapshot()
             pruneReportFiles()
         } catch { errorMessage = "Couldn’t clear local data. Please try again." }
@@ -292,6 +320,7 @@ final class HealthModel {
     func background() {
         guard lockEnabled else { return }
         locked = true
+        daily.suspend()
         sheet = nil
         clearSnapshot()
     }

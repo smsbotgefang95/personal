@@ -7,7 +7,9 @@ private enum LabRoute: Hashable {
 
 struct LabTestLabel: View {
     let name: String
-    @AppStorage(LabChinese.preference) private var chinese = true
+    @AppStorage(LabChinese.preference) private var defaultChinese = true
+    var languageOverride: Bool? = nil
+    private var chinese: Bool { languageOverride ?? defaultChinese }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -26,6 +28,11 @@ struct LabsView: View {
     @Binding var flagRequest: UUID?
     @State private var flaggedOnly = false
     @State private var reportsMode = false
+    @State private var scanProgress = ""
+    @State private var batch: LabRescanBatch?
+    @State private var showingBatch = false
+    @State private var scanRequest = 0
+    @State private var scanned = false
     @State private var query = ""
     @State private var adding = false
     @State private var path = [LabRoute]()
@@ -41,10 +48,10 @@ struct LabsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { chinese.toggle() } label: {
-                        Label(chinese ? "中 / EN" : "EN", systemImage: "character.book.closed")
-                            .labelStyle(.titleAndIcon).font(.subheadline.weight(.medium))
+                        Text(chinese ? "EN + ZH" : "EN")
+                            .font(.subheadline.weight(.medium))
                     }
-                    .accessibilityLabel(chinese ? "Show English only" : "显示中英文 • Show Chinese and English")
+                    .accessibilityLabel(chinese ? "Show English only" : "Show Chinese medical translations")
                     .accessibilityIdentifier("labLanguage")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -76,6 +83,36 @@ struct LabsView: View {
                     }
                 }
             }
+        }
+        .task(id: scanRequest) {
+            guard !scanned, !model.locked, !model.demo, model.labReports.contains(where: { $0.attachment != nil }) else { return }
+            var result = LabRescanBatch(snapshot: model.labReports)
+            let files = result.snapshot.filter { $0.attachment != nil }
+            defer { scanProgress = "" }
+            for (index, report) in files.enumerated() {
+                guard !Task.isCancelled, !model.locked else { return }
+                scanProgress = "Checking originals (\(index+1) of \(files.count))"
+                do {
+                    let data = try model.reportFile(report.id)
+                    let output = try await LabDocument.scanSaved(data, report: report)
+                    guard !Task.isCancelled, !model.locked else { return }
+                    try result.include(report, scan: output)
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    result.skipped.append(report.title + " · " + (report.date?.formatted(date: .abbreviated, time: .omitted) ?? "Undated") + " — " + error.localizedDescription)
+                }
+            }
+            result.resolveOverlaps()
+            guard !Task.isCancelled, !model.locked else { return }
+            if model.labReports == result.snapshot { batch = result }
+            scanned = true
+        }
+        .onChange(of: model.locked) { _, locked in
+            if locked { batch = nil; showingBatch = false; scanned = false }
+            scanRequest += 1
+        }
+        .sheet(isPresented: $showingBatch) {
+            if let batch { LabBatchReview(batch: batch) }
         }
         .onChange(of: flagRequest, initial: true) { _, request in
             guard request != nil else { return }
@@ -126,7 +163,10 @@ struct LabsView: View {
         let matches = model.labSeries.filter { query.isEmpty || LabChinese.matches($0.name, query) }
         let flagged = matches.filter { $0.latestAssessment.isFlagged }
         let filtered = flaggedOnly ? flagged : matches
-        let unknown = matches.filter { $0.latestAssessment == .unassessed }.count
+        let unknown = matches.filter { series in
+            guard let point = series.points.first else { return false }
+            return point.row.assessment == .unassessed && model.labContexts[point.id] == nil
+        }.count
         let reports = model.labReports.filter {
             !reportsMode || query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
             $0.rows.contains { LabChinese.matches($0.name, query) }
@@ -135,17 +175,33 @@ struct LabsView: View {
         let reviewed = reports.filter { !$0.isOriginalOnly }
         return List {
             Picker("Lab history", selection: $reportsMode) {
-                Text(chinese ? "Results 结果" : "Results").tag(false)
-                Text(chinese ? "Reports 报告" : "Reports").tag(true)
+                Text("Results").tag(false)
+                Text("Reports").tag(true)
             }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            if !scanProgress.isEmpty {
+                HStack { ProgressView(); Text(scanProgress) }
+            } else if let batch, batch.snapshot == model.labReports,
+                      !batch.reviews.isEmpty || !batch.skipped.isEmpty || reportsMode {
+                Button { showingBatch = true } label: {
+                    let count = batch.reviews.reduce(0) { $0 + $1.suggestions.count }
+                    Label(count > 0 ? "Review \(count) suggested updates" : "View rescan summary", systemImage: "doc.text.magnifyingglass")
+                }
+            }
             if reportsMode {
+                if !model.demo && model.labReports.contains(where: { $0.attachment != nil }) {
+                    Button("Rescan saved originals") {
+                        batch = nil
+                        scanned = false
+                        scanRequest += 1
+                    }.disabled(!scanProgress.isEmpty)
+                }
                 if !pending.isEmpty {
-                    Section(chinese ? "Needs review · 待核对" : "Needs review") {
+                    Section("Needs review") {
                         ForEach(pending) { report in reportLink(report) }
                     }
                 }
                 if !reviewed.isEmpty {
-                    Section("By collection date") {
+                    Section("By date") {
                         ForEach(reviewed) { report in reportLink(report) }
                     }
                 }
@@ -172,7 +228,7 @@ struct LabsView: View {
                             .font(.headline).foregroundStyle(Color.labFlag)
                     }.accessibilityIdentifier("flaggedLabsOnly")
                 } footer: {
-                    Text("Latest result per test and unit. \(unknown) not assessed. Flags use each report’s markings and reference range.")
+                    Text("Latest result per test and unit. \(unknown) without an assessment or context. Flags use the original report’s markings and limits.")
                 }
                 Section {
                     ForEach(filtered) { series in
@@ -214,8 +270,13 @@ struct LabsView: View {
                             Text("Collection date not set").font(.caption).foregroundStyle(.secondary)
                         }
                     } else {
-                        if let date = report.date { Text(date, style: .date).font(.headline) }
-                        Text("\(LabChinese.both(report.title, enabled: chinese)) · \(report.rows.count) results").font(.subheadline).foregroundStyle(.secondary)
+                        if let date = report.date {
+                            Text(date, style: .date).font(.headline)
+                            if report.usesRequestDate == true || report.usesResultDate == true {
+                                Text(report.dateLabel).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Text("\(report.title) · \(report.rows.count) results").font(.subheadline).foregroundStyle(.secondary)
                         let count = report.flaggedCount
                         if count > 0 {
                             Label("\(count) flagged", systemImage: "flag.fill")
@@ -240,7 +301,7 @@ struct LabsView: View {
                         }
                     }
                     Text(latest.date, style: .date).font(.caption).foregroundStyle(.secondary)
-                    LabReference(row: latest.row, compact: true)
+                    LabReference(row: latest.row, context: model.labContexts[latest.id], compact: true)
                 }
             }
             Spacer()
@@ -295,7 +356,7 @@ private struct LabReportView: View {
                         }
                     }
                     if let date = report.date {
-                        LabeledContent("Collected") { Text(date, style: .date) }
+                        LabeledContent(report.dateLabel) { Text(date, style: .date) }
                     } else if let imported = report.importedAt {
                         LabeledContent("Imported") {
                             Text(imported.formatted(date: .abbreviated, time: .shortened))
@@ -318,7 +379,7 @@ private struct LabReportView: View {
                     }
                     if report.isOriginalOnly {
                         Button { action = .edit } label: {
-                            Label(chinese ? "Review and rescan · 核对并重新识别" : "Review and rescan", systemImage: "doc.viewfinder")
+                            Label("Review and rescan", systemImage: "doc.viewfinder")
                                 .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
                         }
                         .buttonStyle(.borderedProminent)
@@ -328,7 +389,7 @@ private struct LabReportView: View {
                             NavigationLink {
                                 FlagGuideView(reportID: report.id)
                             } label: {
-                                Label(chinese ? "Explain flagged results · 异常解读" : "Explain flagged results", systemImage: "text.book.closed.fill")
+                                Label("Explain flagged results", systemImage: "text.book.closed.fill")
                                     .foregroundStyle(.tint).font(.headline)
                             }.accessibilityIdentifier("explainLabFlags")
                         }
@@ -341,11 +402,11 @@ private struct LabReportView: View {
                 if !report.rows.isEmpty {
                     Section("Tap a result for its trend") {
                         ForEach(report.rows.filter { !flaggedOnly || $0.assessment.isFlagged }) { row in
-                            Button { navigate(row.seriesID) } label: {
+                            Button { navigate(row.seriesID(in: report.rows)) } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     LabTestLabel(name: row.name)
                                     Text(row.resultText(chinese)).monospacedDigit()
-                                    LabReference(row: row)
+                                    LabReference(row: row, context: model.labContexts[row.id])
                                 }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                         }
@@ -378,8 +439,11 @@ private struct LabReportView: View {
 }
 
 struct LabReference: View {
-    @AppStorage(LabChinese.preference) private var chinese = true
+    @AppStorage(LabChinese.preference) private var defaultChinese = true
+    var languageOverride: Bool? = nil
+    private var chinese: Bool { languageOverride ?? defaultChinese }
     let row: LabRow
+    var context: LabContext? = nil
     var compact = false
 
     private func icon(_ assessment: LabAssessment) -> String {
@@ -395,15 +459,21 @@ struct LabReference: View {
 
     var body: some View {
         let assessment = row.assessment
+        let reference = row.referenceLabel(chinese: chinese)
+        let replacesStatus = assessment == .inRange || context?.confirmed == true
+        let status = context.map { chinese ? $0.chineseTitle : $0.title } ?? LabChinese.both(row.assessmentTitle, enabled: chinese)
+        let title = replacesStatus ? (reference ?? "No reference provided") : status
+        let symbol = context.map { $0.confirmed ? "checkmark.circle" : "info.circle" } ?? icon(assessment)
         let tint: Color = assessment.isFlagged ? .labFlag : .secondary
         VStack(alignment: .leading, spacing: 4) {
-            Label(LabChinese.both(row.assessmentTitle, enabled: chinese), systemImage: icon(assessment))
+            Label(title, systemImage: symbol)
+                .fixedSize(horizontal: false, vertical: true)
                 .font(.caption.bold()).foregroundStyle(tint)
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(tint.opacity(0.11), in: Capsule())
-                .accessibilityIdentifier("labStatus-\(row.assessmentTitle)")
-            if !compact || assessment.isFlagged {
-                let details = [row.flag.isEmpty ? "" : "Flag \(LabChinese.both(row.flag, enabled: chinese))", row.reference.isEmpty ? "" : (chinese ? "参考范围 " : "Reference ") + LabChinese.both(row.reference, enabled: chinese)]
+                .accessibilityIdentifier("labStatus-\(context?.title ?? row.assessmentTitle)")
+            if !compact || assessment.isFlagged || (!replacesStatus && reference != nil) {
+                let details = [row.flag.isEmpty ? "" : "Flag \(LabChinese.both(row.flag, enabled: chinese))", replacesStatus ? "" : (reference ?? "")]
                     .filter { !$0.isEmpty }.joined(separator: " · ")
                 if !details.isEmpty { Text(details).font(.caption).foregroundStyle(.secondary) }
             }
@@ -414,9 +484,22 @@ struct LabReference: View {
             if !compact && assessment == .conflict {
                 Text(chinese ? "标记与参考范围不一致，请核对原报告中的结果、单位和参考范围。" : "The flag and range disagree. Verify the value, unit and limits on the report.")
                     .font(.caption).foregroundStyle(Color.labFlag)
-            } else if !compact && assessment == .unassessed {
-                Text(chinese ? "无法明确判断，请核对报告中的标记和参考范围。" : "No clear comparison. Check the printed flag and reference range.")
+            } else if !compact, let context {
+                Text(chinese ? context.chineseDetail : context.detail)
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !compact && assessment == .unassessed {
+                let missing = row.reference.isEmpty
+                let unspecified = row.reference.lowercased().hasPrefix("not estab")
+                let reason = missing
+                    ? (chinese ? "未记录参考范围，请核对原报告。" : "No reference recorded. Check the original report.")
+                    : unspecified
+                    ? (chinese ? "实验室未设定此项的参考范围。" : "The lab did not establish a reference range for this test.")
+                    : (chinese ? "无法明确判断，请核对报告中的标记和参考范围。" : "No clear comparison. Check the printed flag and reference range.")
+                Text(reason)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -456,39 +539,41 @@ struct FlagGuideView: View {
                 .compactMap { LabGuide.make($0, report: report, age: model.profile.age(), chinese: useChinese) }
             List {
                 Picker("Language", selection: Binding(get: { useChinese }, set: { selectedChinese = $0 })) {
-                    Text("简体中文").tag(true)
+                    Text("Chinese").tag(true)
                     Text("English").tag(false)
                 }.pickerStyle(.segmented).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 Section {
-                    Label(date.formatted(date: .long, time: .omitted), systemImage: "calendar")
+                    let kind = report.dateLabel
+                    Label(kind + " · " + date.formatted(date: .long, time: .omitted), systemImage: "calendar")
+                        .fixedSize(horizontal: false, vertical: true)
                         .font(.headline)
-                    Text((useChinese ? "这些结果反映采样当天的情况。后续检查结果和当前症状可能会影响你现在需要采取的措施。" : "These results describe the sample collected that day. Newer tests and symptoms may change what you need today."))
+                    Text("These explanations are based on this report. Newer tests and symptoms may change what you need today.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     if onlyRow == nil && guides.count < report.flaggedCount {
-                        Text((useChinese ? "共 \(report.flaggedCount) 项标记，其中 \(guides.count) 项可查看解读。其余项目请咨询医生。" : "Guidance is available for \(guides.count) of \(report.flaggedCount) flags. Review the others with your clinician."))
+                        Text("Guidance is available for \(guides.count) of \(report.flaggedCount) flags. Review the others with your clinician.")
                     }
                 }
                 ForEach(guides) { guide in
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
-                            LabTestLabel(name: guide.row.name)
-                            Text(guide.row.resultText(chinese)).font(.title2.bold()).monospacedDigit()
-                            LabReference(row: guide.row)
+                            LabTestLabel(name: guide.row.name, languageOverride: useChinese)
+                            Text(guide.row.resultText(useChinese)).font(.title2.bold()).monospacedDigit()
+                            LabReference(languageOverride: useChinese, row: guide.row)
                             Text(guide.meaning).padding(.top, 4)
                         }.padding(.vertical, 6)
                         if !guide.context.isEmpty {
-                            block((useChinese ? "同一天的相关检查" : "From the same sample date"), guide.context)
+                            block("From the same report", guide.context)
                         }
-                        block((useChinese ? "你可以做什么" : "What you can do"), guide.action)
+                        block("What you can do", guide.action)
                         if let urgent = guide.urgent {
                             VStack(alignment: .leading, spacing: 6) {
-                                Label((useChinese ? "现在出现哪些情况需要就医" : "When to seek care today"), systemImage: "cross.case.fill")
+                                Label("When to seek care today", systemImage: "cross.case.fill")
                                     .font(.subheadline.bold()).foregroundStyle(Color.labFlag)
                                 Text(urgent)
                             }.padding(.vertical, 4)
                         }
-                        block((useChinese ? "可以向医生咨询的问题" : "Ask your clinician"), guide.question)
-                        DisclosureGroup((useChinese ? "医学参考资料" : "Medical sources")) {
+                        block("Ask your clinician", guide.question)
+                        DisclosureGroup("Medical sources") {
                             ForEach(guide.links.indices, id: \.self) { index in
                                 let link = guide.links[index]
                                 if let url = URL(string: link.1) {
@@ -499,11 +584,11 @@ struct FlagGuideView: View {
                     }
                 }
                 Section {
-                    Text((useChinese ? "仅供健康教育参考。调整药物或补充剂剂量前，请先咨询医疗团队。" : "For education only. Check with your care team before changing medicines or supplement doses."))
+                    Text("For education only. Check with your care team before changing medicines or supplement doses.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle(onlyRow == nil ? (useChinese ? "异常结果解读" : "Your flagged results") : (useChinese ? "检查结果解读" : "Your result"))
+            .navigationTitle(onlyRow == nil ? "Your flagged results" : "Your result")
             .navigationBarTitleDisplayMode(.inline)
         } else {
             ContentUnavailableView("Report unavailable", systemImage: "doc")
@@ -515,5 +600,69 @@ struct FlagGuideView: View {
             Text(title).font(.subheadline.bold()).foregroundStyle(.tint)
             Text(text)
         }.padding(.vertical, 4)
+    }
+}
+
+
+private struct LabBatchReview: View {
+    let batch: LabRescanBatch
+    @Environment(HealthModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: Set<UUID>
+    @State private var error: String?
+
+    init(batch: LabRescanBatch) {
+        self.batch = batch
+        _selected = State(initialValue: Set(batch.reviews.flatMap { $0.suggestions.map(\.id) }))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(batch.reviews.isEmpty ? "No changes ready to save." : "Check each suggestion against the original. Deselect any tests you previously left out. Existing values and flags will stay as saved.")
+                    let missing = batch.snapshot.filter { $0.attachment == nil }.count
+                    if missing > 0 { Text("Without a saved original (\(missing)). Select the same file again from Labs → + to check it.") }
+                }
+                ForEach(batch.reviews, id: \.saved.id) { review in
+                    Section {
+                        if let format = review.saved.attachment {
+                            NavigationLink("View original") { StoredDocument(id: review.saved.id, format: format) }
+                        }
+                        ForEach(review.suggestions) { row in
+                            Toggle(isOn: Binding(get: { selected.contains(row.id) }, set: { include in
+                                if include { selected.insert(row.id) } else { selected.remove(row.id) }
+                            })) {
+                                VStack(alignment: .leading) {
+                                    LabTestLabel(name: row.name)
+                                    Text(row.displayValue).monospacedDigit()
+                                    Text(review.saved.rows.contains(where: { $0.id == row.id }) ? "Add flag \(row.flag)" : "Add result" + (row.flag.isEmpty ? "" : " · Flag \(row.flag)"))
+                                        .font(.caption.bold())
+                                    Text(row.evidence).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text(review.saved.title + " · " + review.saved.dateLabel + " " + (review.saved.date?.formatted(date: .abbreviated, time: .omitted) ?? ""))
+                    }
+                }
+                if !batch.skipped.isEmpty {
+                    Section("Needs manual review") {
+                        ForEach(batch.skipped.indices, id: \.self) { i in Text(batch.skipped[i]) }
+                    }
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+                if !batch.reviews.isEmpty {
+                    Button("Save selected updates (\(selected.count))") {
+                        do {
+                            try model.applyRescan(batch, selected: selected)
+                            dismiss()
+                        } catch { self.error = error.localizedDescription }
+                    }.disabled(selected.isEmpty)
+                }
+            }
+            .navigationTitle("Check updates")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
     }
 }

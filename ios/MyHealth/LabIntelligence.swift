@@ -10,6 +10,9 @@ enum LabIntelligence {
             output.notes.append("Check the Pap interpretation and each HPV result separately against the original.")
             return output
         }
+        if LabParser.patientSummary(pages) != nil || pages.allSatisfy(LabParser.isCodedTable) {
+            return output
+        }
         guard useAI else {
             output.notes.append("Used local text recognition and lab rules only.")
             return output

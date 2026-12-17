@@ -130,7 +130,7 @@ struct MetricDetail: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 2)
-            Text(manual ? "Manual" : (model.demo ? "Sample" : "Apple Health"))
+            Text(manual ? "Manual" : (model.demo ? "Sample" : (item.metric == .sleepScore ? "Daily" : "Apple Health")))
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
             if manual {

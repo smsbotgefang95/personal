@@ -20,7 +20,11 @@ extension Data {
 }
 
 struct BackupSummary: Equatable {
-    let reports, rows, originals, readings, periods: Int
+    let reports, rows, originals, readings, days, drinks, visits, pending: Int
+    let dailyFingerprint: String
+    var description: String {
+        "\(reports) reports · \(rows) results · \(originals) originals\n\(readings) manual readings · \(days) Daily dates\n\(drinks) water · \(visits) urine · \(pending) unfinished"
+    }
 }
 
 /// The encrypted payload preserves source files byte for byte. No arbitrary path from
@@ -28,7 +32,7 @@ struct BackupSummary: Equatable {
 struct HealthBackup: Codable {
     static let magic = Data("MyHealthBackup/1\n".utf8)
     static let limit = 128 * 1024 * 1024
-    static let fixed = ["private.json", "periods-v1.json"]
+    static let fixed = ["private.json", "daily-v1.json", "daily-history-v1.json", "scan-index-v1.plist", "periods-v1.json"]
     let created: Date
     let files: [String: Data]
 
@@ -55,6 +59,7 @@ struct HealthBackup: Codable {
         catch CocoaError.fileReadNoSuchFile { throw BackupIssue.empty }
         for url in urls {
             let name = url.lastPathComponent
+            if name == DailyDisk.marker { continue }
             guard fixed.contains(name) || (name.hasPrefix("lab-") && name.hasSuffix(".original")) else {
                 throw BackupIssue.invalid
             }
@@ -89,12 +94,23 @@ struct HealthBackup: Codable {
             }
         }
         guard Set(files.keys).isSubset(of: allowed) else { throw BackupIssue.invalid }
-        let periods = try files["periods-v1.json"].map { try PeriodHistory.decode($0).entries.count } ?? 0
+        if let periods = files["periods-v1.json"] { _ = try PeriodHistory.decode(periods) }
         if let index = files["scan-index-v1.plist"] {
             _ = try PropertyListDecoder().decode([Data].self, from: index)
         }
+        let recovery = try files["daily-v1.json"].map { try decoder.decode(DailyRecovery.self, from: $0) }
+        let daily = try files["daily-history-v1.json"].map { try decoder.decode(DailyJournal.self, from: $0) }
+        if let daily {
+            guard recovery != nil, daily.owner.count == 32 else { throw BackupIssue.invalid }
+            try daily.history.validate()
+        }
+        let events = daily?.history.events ?? []
+        let drinks = events.filter { $0.kind == .water }.count
+        let pending = (daily?.queue.count ?? 0) + (recovery?.draft == nil ? 0 : 1) + (recovery?.pending == nil ? 0 : 1)
         return BackupSummary(reports: reports.count, rows: reports.reduce(0) { $0 + $1.rows.count },
-                             originals: originals, readings: archive.manual.count, periods: periods)
+                             originals: originals, readings: archive.manual.count, days: daily?.history.days.count ?? 0,
+                             drinks: drinks, visits: events.count - drinks, pending: pending,
+                             dailyFingerprint: daily?.history.fingerprint ?? "")
     }
 
     func seal(key: Data) throws -> Data {
@@ -143,6 +159,9 @@ struct HealthBackup: Codable {
         for (name, bytes) in files {
             try bytes.write(to: stage.appending(path: name), options: [.atomic, .completeFileProtection])
         }
+        if files["daily-v1.json"] != nil {
+            try Data([1]).write(to: stage.appending(path: DailyDisk.marker), options: [.atomic, .completeFileProtection])
+        }
         guard try Self.capture(stage).files == files else { throw BackupIssue.invalid }
         let exists = manager.fileExists(atPath: root.path)
         if exists {
@@ -172,6 +191,12 @@ struct HealthBackup: Codable {
         for report in stored.labReports ?? [] where report.attachment != nil {
             let data = try HealthFile(directory: root).loadOriginal(report.id)
             guard data == files["lab-\(report.id.uuidString).original"] else { throw BackupIssue.invalid }
+        }
+        if let data = files["daily-history-v1.json"] {
+            let history = try JSONDecoder().decode(DailyJournal.self, from: data).history
+            let trends = try history.trends()
+            guard trends.rows.count == history.days.count, trends.events.count == history.events.count
+            else { throw BackupIssue.invalid }
         }
         return try validate()
     }
@@ -264,8 +289,12 @@ extension HealthBackup {
             guard let prior = other.files[name] else { return false }
             if bytes == prior { continue }
             guard name.hasSuffix(".json"),
-                  let left = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-                  let right = try JSONSerialization.jsonObject(with: prior) as? [String: Any] else { return false }
+                  var left = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                  var right = try JSONSerialization.jsonObject(with: prior) as? [String: Any] else { return false }
+            if name == "daily-history-v1.json" {
+                left["refreshed"] = nil
+                right["refreshed"] = nil
+            }
             if !(left as NSDictionary).isEqual(right as NSDictionary) { return false }
         }
         return true
@@ -332,5 +361,24 @@ extension BackupVault {
             try? FileManager.default.removeItem(at: automatic.appending(path: expired.id + ".mhbackup"))
         }
         return list
+    }
+}
+
+extension HealthBackup {
+    func comparison(to current: HealthBackup) throws -> String {
+        if files == current.files { return "Exact match · \(files.count) files" }
+        if try sameRecords(as: current) { return "All saved records match" }
+        guard let before = files["daily-history-v1.json"], let now = current.files["daily-history-v1.json"]
+        else { return "Saved records differ" }
+        let decoder = JSONDecoder()
+        let old = try decoder.decode(DailyJournal.self, from: before)
+        let live = try decoder.decode(DailyJournal.self, from: now)
+        guard old.owner == live.owner else { return "Different Daily account" }
+        let original = old.history.events
+        let added = live.history.events.filter { old.history.match($0) == nil }
+        let missing = original.filter { live.history.match($0) == nil }.count
+        let changed = original.filter { live.history.match($0) != $0 }.count - missing
+        let water = added.filter { $0.kind == .water }.count
+        return "Records differ. Since this backup, Daily has \(water) new water and \(added.count - water) new urine IDs, \(changed) edited and \(missing) removed."
     }
 }

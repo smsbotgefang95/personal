@@ -3,6 +3,10 @@ import Foundation
 @main
 struct LabParserTests {
     static func main() {
+        testScanTables()
+        testDamagedScanLabels()
+        testAnnualSummary()
+        testCodedTable()
         testLabcorp()
         testLabcorpSiteColumn()
         testUrineResults()
@@ -14,6 +18,111 @@ struct LabParserTests {
         testUnitsAndValues()
         testCollectionDates()
         print("Lab parser tests passed")
+    }
+
+    static func testScanTables() {
+        let sample = """
+        Provider\tCollect Date & Time\tDate of Service
+        Office\t04/05/2022 07:42\t04/06/2022
+        Diagnostic Test / Results\tResults\tOut of Range\tFlag\tUnits\tRange\tSite\tStat
+        Calcium\t9.1\tmg/dL\t8.5-10.5\tABC\tF
+        Glucose\t112\tH\t71-99\tmg/dL\tABC\tF
+        Creatinine\t0.5-1.2\tmg/dL\tABC\tF
+        Potassium\t4-3\tmmol/L\t3.5-5.1\tABC\tF
+        LDL Cholesterol Calc\t159mg/dL Borderline High\t-\t-
+        UA W/RFLX MICROSCOPIC
+        Glucose\tNegative\tNEGATIVE\tABC\tF
+        """
+        var scan = LabExtraction(pages: [sample])
+        precondition(scan.date == LabParser.collectionDate(in: ["Collected 04/05/2022"]))
+        precondition(scan.rows.map(\.value) == ["9.1", "112", "Negative"])
+        precondition(scan.rows[1].flag == "H" && scan.rows[2].isUrineTest)
+        let different = sample.replacingOccurrences(of: "112", with: "172")
+            .replacingOccurrences(of: "04/05/2022", with: "04/08/2022")
+        scan.reconcileScan(LabExtraction(pages: [different]), pages: [1])
+        precondition(scan.date == nil && scan.rows.map(\.value) == ["9.1", "Negative"])
+        precondition(!scan.notes.isEmpty)
+    }
+
+    static func testDamagedScanLabels() {
+        let header = "Test Name\tIN Range\tOUT Range\tReference Range\tLab\n"
+        let urine = header + "URINALYSIS\n"
+        let sample = urine + """
+        Specific Gravity\t1.014\t1.005-1.030\tABC
+        H\t5.5\t4.5-8.0\tABC
+        Protein\tTrace\tA\tNEGATIVE\tABC
+        Red Blood Cells\t8\tH\t0-2\tBPF\tABC
+        White Blood Cells\t3\t0-5\tHPE\tABC
+        URINE CULTURE
+        CULTURE:\tNO GROWIH
+        """
+        let rows = LabExtraction(pages: [sample]).rows
+        precondition(rows.map(\.value) == ["1.014","5.5","Trace","8","3","NO GROWTH"])
+        precondition(rows[1].name == "Urine pH" && rows[1].flag.isEmpty)
+        precondition(rows[3].unit == "HPF" && rows[3].flag == "H" && rows[4].flag.isEmpty)
+        let ambiguous = urine + """
+        H\t5.5\t4.5-8.0\tABC
+        Red Blood Cells\t8\tH\t0-2\tBPF\tABC
+        White Blood Cells\t3\t0-5\tLPF\tABC
+        CULTURE:\tNO GROWIH
+        """
+        precondition(LabExtraction(pages:[ambiguous]).rows.isEmpty)
+        let lipid = ".DL Cholesterol\t75\t>=42 mg/dL\tABC\n"
+        precondition(LabExtraction(pages:[header + lipid]).rows.isEmpty)
+        let paired = header + lipid + "Risk Ratio (CHOL/HDL)\t3.1\t1.5-5.0\tABC"
+        precondition(LabExtraction(pages:[paired]).rows.first?.name == "HDL cholesterol")
+    }
+
+    static func testAnnualSummary() {
+        let pages = ["""
+        Lab Tests and Results
+        Requested by A on January 1, 2010
+        Test: Lipid Panel
+        TEST COMPONENT\tYOUR RESULT\tSTANDARD RANGE
+        Cholesterol, Total\t210 mg/dL\t100-199
+        Requested by B on January 2, 2012
+        Test: Urinalysis, Routine
+        Glucose\tNegative\tNegative
+        """, """
+        Protein\tTrace\tNegative/Tra
+        ce
+        Test: Lipid Panel
+        Cholesterol, Total\t170 mg/dL\t100-199
+        Test: Hep B Surface Ab
+        Hep B Surface Ab, Qual\tNon Reactive
+        Requested by C on January 3, 2011
+        Test: Lipid Panel
+        Cholesterol, Total\t180 mg/dL\t100-199
+        """]
+        let scan = LabExtraction(pages: pages)
+        precondition(scan.requestDate == LabParser.collectionDate(in: ["Collected 01/02/2012"]))
+        precondition(scan.date == nil && scan.fallbackDate == nil)
+        precondition(scan.rows.map(\.value) == ["Negative","Trace","170","Non Reactive"])
+        precondition(scan.rows[0].isUrineTest && scan.rows[1].reference == "Negative/Trace")
+        precondition(scan.rows[2].page == 2)
+        precondition(LabExtraction(pages: pages + ["Requested by D on unknown"]).rows.isEmpty)
+    }
+
+    static func testCodedTable() {
+        let page = """
+        Diagnostic Test / Result Results Out of Flag Units Range Site Stat
+        Hemoglobin C1140 - 6.1 - % <5.7 SML F
+        A1c
+        MCH H1050 27 - - pg 26-
+        33 SML F
+        LDL Cholesterol C1640 95 - - mg/dL <130 SML F
+        Calc
+        LDL Cholesterol 129 Near/Above Optimal 130-
+        Calc C1640 159mg/dL Borderline High - - - - - -
+        Glucose C1000 90 110 - mg/dL 70-100 SML F
+        """
+        let rows = LabParser.rows(in: ["", page])
+        precondition(rows.map(\.value) == ["6.1", "27", "95"])
+        precondition(rows[0].name == "HbA1c" && rows[1].reference == "26-33")
+        precondition(rows[2].name == "LDL cholesterol (calculated)" && rows[2].page == 2)
+        precondition(LabLine.candidates([page]).isEmpty)
+        let note = LabLine(page: 1, text: "Calc C1640 159mg/dL Borderline High")
+        precondition(note.backedRow(name: "Calc C1640", value: "159", unit: "mg/dL", reference: "", flag: "") == nil)
     }
 
     static func testLabcorp() {
@@ -355,6 +464,18 @@ struct LabParserTests {
         let date = calendar.date(from: DateComponents(year: 2024, month: 2, day: 29))
         let pages = ["Date Reported: 03/01/2024 Date Collected: 02/29/2024 09:15",
                      "Collected on February 29, 2024", "Specimen collection date/time: 2024-02-29"]
+        for label in ["Date of Result: 02/29/2024", "Result Date\n2024-02-29", "Resulted February 29, 2024",
+                      "Diagnostic Test Out of Stat\nProvider Name\tDate of\nPanel\tResult\n2/29/2024\nSML F"] {
+            let scan = LabExtraction(pages: [label])
+            precondition(scan.date == nil && scan.fallbackDate == date)
+        }
+        let both = LabExtraction(pages: ["Result date: 03/01/2024", "Collected:\n02/29/2024"])
+        precondition(both.date == date && both.fallbackDate == nil)
+        for text in ["Previous Result Date: 3/1/2024", "Result Date: 02/30/2024",
+                     "Result Date: 03/01/2024\nResult Date: 03/02/2024",
+                     "Collected 2/1/2024 Collected 2/2/2024 Result date 2/3/2024"] {
+            precondition(LabExtraction(pages: [text]).fallbackDate == nil)
+        }
         for text in pages { precondition(LabParser.collectionDate(in: [text]) == date, "\(text)") }
         precondition(LabParser.collectionDate(in: pages) == date)
         precondition(LabParser.collectionDate(in: pages + ["Date of collection: 03/12/2024"]) == nil)

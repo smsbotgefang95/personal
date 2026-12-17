@@ -30,6 +30,20 @@ struct HealthSnapshot: Sendable {
     var birthday: DateComponents?
     var biologicalSex: String?
     var heightCM: Double?
+    var sleepSessions: [SleepSession] = []
+}
+
+struct SleepSession: Sendable {
+    let onset: Date
+    let wake: Date
+    let asleepSeconds: TimeInterval
+    let awakeSeconds: TimeInterval
+
+    // Match the nearest target across midnight, at the displayed minute precision.
+    static func onTime(_ date: Date, target: Int, calendar: Calendar = .current) -> Bool {
+        let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        return (minute - target + 2160) % 1440 <= 720
+    }
 }
 
 enum SleepTotals {
@@ -37,6 +51,11 @@ enum SleepTotals {
     /// awake stage overrides a second source's coarse, uninterrupted asleep interval.
     static func readings(asleep: [DateInterval], awake: [DateInterval], since start: Date,
                          calendar: Calendar) -> [Reading] {
+        summarize(asleep: asleep, awake: awake, since: start, calendar: calendar).readings
+    }
+
+    static func summarize(asleep: [DateInterval], awake: [DateInterval], since start: Date,
+                          calendar: Calendar) -> (readings: [Reading], sessions: [SleepSession]) {
         struct Change {
             var asleep = 0
             var awake = 0
@@ -54,13 +73,33 @@ enum SleepTotals {
         // Keep stages separated by brief awakenings together across midnight.
         // A two-hour gap starts a new session. Naps count toward their wake day.
         var days: [Date: Reading] = [:]
+        // Use one shared minute boundary for adjoining stages. Keep exact times
+        // for overlap detection, session breaks and wake-day ownership.
+        func minute(_ date: Date) -> Date {
+            Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 60).rounded() * 60)
+        }
+        var sessions: [SleepSession] = []
+        var onset: Date?
+        var awakeSeconds: TimeInterval = 0
+        var pendingAwake: TimeInterval = 0
         var lastWake: Date?
         var seconds: TimeInterval = 0
         func finishSession() {
-            guard let wake = lastWake, wake >= start else { return }
+            guard let onset, let wake = lastWake, wake >= start else { return }
             let day = calendar.startOfDay(for: wake)
-            let minutes = (days[day]?.value ?? 0) + seconds / 60
-            days[day] = Reading(metric: .sleep, date: wake, value: minutes)
+            // Include the partial minutes at both edges of the session.
+            // Shared internal stage boundaries still round to the nearest minute.
+            let begin = Date(timeIntervalSinceReferenceDate: floor(onset.timeIntervalSinceReferenceDate / 60) * 60)
+            var end = Date(timeIntervalSinceReferenceDate: ceil(wake.timeIntervalSinceReferenceDate / 60) * 60)
+            if !calendar.isDate(end, inSameDayAs: wake) {
+                end = calendar.dateInterval(of: .minute, for: wake)?.start ?? wake
+            }
+            let duration = max(0, seconds + minute(onset).timeIntervalSince(begin) + end.timeIntervalSince(minute(wake)))
+            let session = SleepSession(onset: begin, wake: end,
+                                       asleepSeconds: duration, awakeSeconds: awakeSeconds)
+            sessions.append(session)
+            let minutes = (days[day]?.value ?? 0) + duration / 60
+            days[day] = Reading(metric: .sleep, date: end, value: minutes)
         }
 
         var active = Change()
@@ -70,16 +109,25 @@ enum SleepTotals {
                 if let lastWake, previous.timeIntervalSince(lastWake) >= 2 * 3600 {
                     finishSession()
                     seconds = 0
+                    onset = nil
+                    awakeSeconds = 0
+                    pendingAwake = 0
                 }
-                seconds += time.timeIntervalSince(previous)
+                onset = onset ?? previous
+                awakeSeconds += pendingAwake
+                pendingAwake = 0
+                seconds += minute(time).timeIntervalSince(minute(previous))
                 lastWake = time
+            } else if let previous, onset != nil, active.awake > 0 {
+                // Only commit explicit awake stages when sleep resumes in this session.
+                pendingAwake += minute(time).timeIntervalSince(minute(previous))
             }
             active.asleep += delta.asleep
             active.awake += delta.awake
             previous = time
         }
         finishSession()
-        return days.values.sorted { $0.date < $1.date }
+        return (days.values.sorted { $0.date < $1.date }, sessions)
     }
 }
 

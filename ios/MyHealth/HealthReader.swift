@@ -51,15 +51,22 @@ private struct HealthQueries: Sendable {
         default: break
         }
         async let height = try? latestHeight()
-        await withTaskGroup(of: (Metric, [Reading]?).self) { group in
+        await withTaskGroup(of: (Metric, [Reading]?, [SleepSession]).self) { group in
             for metric in metrics {
                 group.addTask {
-                    do { return (metric, try await readings(for: metric)) }
-                    catch HKError.errorNoData { return (metric, []) }
-                    catch { return (metric, nil) }
+                    do {
+                        if metric == .sleep {
+                            let result = try await sleep()
+                            return (metric, result.readings, result.sessions)
+                        }
+                        return (metric, try await readings(for: metric), [])
+                    }
+                    catch HKError.errorNoData { return (metric, [], []) }
+                    catch { return (metric, nil, []) }
                 }
             }
-            for await (metric, readings) in group {
+            for await (metric, readings, sessions) in group {
+                if metric == .sleep { snapshot.sleepSessions = sessions }
                 if let readings {
                     snapshot.readings.append(contentsOf: readings)
                 } else {
@@ -128,14 +135,12 @@ private struct HealthQueries: Sendable {
                       let quantity = day.sumQuantity() else { return nil }
                 return Reading(metric: metric, date: day.startDate, value: quantity.doubleValue(for: unit))
             }
-        case .sleep:
-            return try await sleep()
-        case .sleepScore:
+        case .sleep, .sleepScore:
             return []
         }
     }
 
-    private func sleep() async throws -> [Reading] {
+    private func sleep() async throws -> (readings: [Reading], sessions: [SleepSession]) {
         // Include the night leading into the first visible day.
         let previous = calendar.date(byAdding: .day, value: -1, to: start)
         let range = HKQuery.predicateForSamples(withStart: previous, end: end, options: .strictEndDate)
@@ -154,6 +159,6 @@ private struct HealthQueries: Sendable {
             if sleepValues.contains(stage) { asleep.append(span) }
             if stage == .awake { awake.append(span) }
         }
-        return SleepTotals.readings(asleep: asleep, awake: awake, since: start, calendar: calendar)
+        return SleepTotals.summarize(asleep: asleep, awake: awake, since: start, calendar: calendar)
     }
 }

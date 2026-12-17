@@ -197,7 +197,8 @@ struct LabReview: View {
             let data = try source?.data ?? model.reportFile(stored.id)
             let pdf = source?.isPDF ?? (stored.attachment == .pdf)
             if pdf, let native = try? await LabDocument.readOriginal(data, format: .pdf),
-               native.pages.contains(where: LabParser.isScreening), !LabParser.rows(in: native.pages).isEmpty {
+               native.prepared != nil || (native.pages.contains(where: { LabParser.isScreening($0) || LabParser.isCodedTable($0) }) &&
+               !LabParser.rows(in: native.pages).isEmpty) {
                 return native
             }
             return try await LabDocument.rescan(data: data, isPDF: pdf)
@@ -225,16 +226,26 @@ struct LabReview: View {
                 let update: @Sendable (String) async -> Void = { stage in
                     await MainActor.run { progress = stage }
                 }
-                var output = try await LabIntelligence.extract(input.pages, useAI: ai, progress: update)
+                var output: LabExtraction
+                if let prepared = input.prepared {
+                    output = prepared
+                } else {
+                    output = try await LabIntelligence.extract(input.pages, useAI: ai, progress: update)
+                }
                 var messages = input.warnings
-                if !retry && input.isPDF && input.hasNativeText && output.rows.isEmpty {
+                if input.prepared == nil && !retry && input.isPDF && input.hasNativeText && output.rows.isEmpty {
                     // PDF text and the visible table can differ. Read the rendered pages
                     // independently, retaining the native collection date only when clear.
                     progress = "Checking the visible PDF pages…"
                     do {
                         let scan = try await LabDocument.rescan(data: input.data, isPDF: true)
-                        var recovered = try await LabIntelligence.extract(scan.pages, useAI: ai, progress: update)
-                        recovered.date = LabParser.collectionDate(in: input.pages + scan.pages)
+                        var recovered: LabExtraction
+                        if let prepared = scan.prepared {
+                            recovered = prepared
+                        } else {
+                            recovered = try await LabIntelligence.extract(scan.pages, useAI: ai, progress: update)
+                            recovered.readDates(in: input.pages + scan.pages)
+                        }
                         output = recovered
                         messages = scan.warnings
                     } catch {
@@ -253,7 +264,11 @@ struct LabReview: View {
                 report.rows = output.rows
                 excluded.removeAll()
                 checking = false
-                if report.date == nil, let date = output.date, date <= Date() { report.date = date }
+                if report.date == nil, let date = output.date ?? output.fallbackDate ?? output.requestDate, date <= Date() {
+                    report.date = date
+                    if output.requestDate != nil { report.usesRequestDate = true }
+                    else if output.date == nil { report.usesResultDate = true }
+                }
                 notes = messages + output.notes
                 if output.aiChecked > 0 {
                     notes.insert("On-device AI matched \(output.aiChecked) results to printed lines.", at: 0)
@@ -267,12 +282,12 @@ struct LabReview: View {
 
     @MainActor private func checkReport(in input: LabDocument, saved: LabReport) async throws {
         progress = "Checking current results…"
-        var output = LabExtraction(pages: input.pages)
+        var output = input.prepared ?? LabExtraction(pages: input.pages)
         var messages = input.warnings
-        if input.hasNativeText && output.rows.isEmpty {
+        if input.prepared == nil && input.hasNativeText && output.rows.isEmpty {
             let scan = try await LabDocument.rescan(data: input.data, isPDF: input.isPDF)
-            output = LabExtraction(pages: scan.pages)
-            output.date = LabParser.collectionDate(in: input.pages + scan.pages)
+            output = scan.prepared ?? LabExtraction(pages: scan.pages)
+            if scan.prepared == nil { output.date = LabParser.collectionDate(in: input.pages + scan.pages) }
             messages = scan.warnings
         }
         try Task.checkCancellation()
@@ -289,7 +304,7 @@ struct LabReview: View {
         Form {
             Section {
                 if let date = review.saved.date {
-                    LabeledContent("Collected") { Text(date, style: .date) }
+                    LabeledContent(review.saved.dateLabel) { Text(date, style: .date) }
                 }
                 if let document {
                     NavigationLink {
@@ -361,8 +376,15 @@ struct LabReview: View {
                     } label: { Label("Compare with original", systemImage: "doc.text.magnifyingglass") }
                 }
                 if !noResults && report.date != nil {
-                    DatePicker("Collected", selection: Binding(get: { report.date ?? .now },
+                    DatePicker(report.dateLabel, selection: Binding(get: { report.date ?? .now },
                                set: { report.date = $0; checking = false }), in: ...Date(), displayedComponents: .date)
+                    if report.usesRequestDate == true {
+                        Text("Only the request date is available. Charts will use it unless you enter the collection date.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else if report.usesResultDate == true {
+                        Text("No collection date found. Using the result date. Change it if you know when the sample was collected.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 } else if !noResults {
                     Button("Set collection date") { choosingDate = true }
                     Text("No unique collection date found. Choose the sample collection date.")
@@ -403,7 +425,7 @@ struct LabReview: View {
                     }
                 }
                 Section {
-                    Toggle("I checked the collection date, included values and units.", isOn: $checking)
+                    Toggle("I checked the date, included values and units.", isOn: $checking)
                         .accessibilityIdentifier("confirmLab")
                         .disabled(report.date == nil || included.isEmpty)
                     Button("Save report", action: save)

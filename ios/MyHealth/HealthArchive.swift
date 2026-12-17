@@ -7,6 +7,7 @@ struct HealthArchive: Codable, Equatable {
     var useHealth = false
     var lockEnabled = false
     var labReports: [LabReport]?
+    var reviewedLabColumns: [LabColumnEvidence]?
 
     enum EntryError: String, Error {
         case invalidDate = "Choose a date and time that has already passed."
@@ -81,6 +82,7 @@ struct HealthFile {
         try prepareDirectory()
         let data = try JSONEncoder().encode(archive)
         try data.write(to: file, options: [.atomic, .completeFileProtection])
+        NotificationCenter.default.post(name: .init("MyHealth.recordsSaved"), object: nil)
     }
 
     private func original(_ id: UUID) -> URL {

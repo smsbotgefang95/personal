@@ -8,7 +8,39 @@ struct LabDataTests {
         catch { return false }
     }
 
+    static func testTrendUnits() {
+        let day = DateComponents(year: 2022, month: 4, day: 7)
+        for (name, first, second) in [
+            ("Hemoglobin","G/DL","g/dL"), ("RBC","MILL/CMM","x10E6/uL"),
+            ("WBC","THDS/CMM","x10E3/uL"), ("Platelets","THOUS/CMM","K/uL"),
+            ("RBC (urine)","HPF","/hpf"), ("WBC (urine)","HPF","/hpf"),
+            ("A/G ratio","RATIO","Unitless"), ("BUN/creatinine ratio","RATIO","Unitless"),
+            ("AST","U/L","IU/L"), ("ALT","U/L","IU/L"), ("ALP","U/L","IU/L"),
+            ("eGFR","mL/min/1.73","mL/min/1.73m²"),
+            ("eGFR Non-African Amer","mL/min/1.73","mL/min/1.73m2")
+        ] {
+            let a = LabRow(name: name, value: "1", unit: first)
+            let b = LabRow(name: name, value: "2", unit: second)
+            precondition(a.seriesID == b.seriesID, name)
+            precondition(rejected(LabReport(collectionDay: day, rows: [a,b])))
+        }
+        let legacy = LabRow(name: "eGFR African Amer", value: "90", unit: "Unitless", reference: ">59", page: 2)
+        var partner = LabRow(name: "eGFR Non-African Amer", value: "80", unit: "mL/min/1.73m2", reference: ">59", page: 2)
+        let explicit = LabRow(name: legacy.name, value: "95", unit: "mL/min/1.73")
+        precondition(legacy.seriesID != explicit.seriesID)
+        precondition(legacy.seriesID(in: [legacy,partner]) == explicit.seriesID)
+        precondition(explicit.seriesID != partner.seriesID && partner.seriesID != LabRow(name:"eGFR",unit:partner.unit).seriesID)
+        partner.page = 1
+        precondition(legacy.seriesID(in: [legacy,partner]) == legacy.seriesID)
+        partner.page = 2
+        partner.reference = ">65"
+        precondition(legacy.seriesID(in: [legacy,partner]) == legacy.seriesID)
+        precondition(LabRow(name:"RBC",unit:"MILL/CMM").seriesID != LabRow(name:"RBC",unit:"K/uL").seriesID)
+        precondition(LabRow(name:"TSH",unit:"mIU/mL").seriesID != LabRow(name:"TSH",unit:"µIU/mL").seriesID)
+    }
+
     static func main() throws {
+        testTrendUnits()
         var old = HealthArchive()
         old.profile.name = "Fictional"
         old.lockEnabled = true

@@ -48,6 +48,45 @@ struct HealthDataTests {
             SleepTotals.readings(asleep: asleep, awake: awake, since: midnight, calendar: calendar)
         }
 
+        let summary = SleepTotals.summarize(
+            asleep: [span(-60, 90), span(100, 420), span(720, 750), span(-60, 90)],
+            awake: [span(-80, -60), span(30, 45), span(35, 50), span(420, 450)],
+            since: midnight, calendar: calendar)
+        precondition(summary.sessions.count == 2)
+        let night = summary.sessions[0]
+        precondition(night.onset == time(-60) && night.wake == time(420))
+        precondition(night.awakeSeconds == 20 * 60 && night.asleepSeconds == 450 * 60)
+        precondition(summary.sessions[1].awakeSeconds == 0 && summary.readings.first?.value == 480)
+        precondition(SleepSession.onTime(time(-15), target: 15, calendar: calendar))
+        precondition(!SleepSession.onTime(time(15), target: 23 * 60, calendar: calendar))
+        precondition(SleepSession.onTime(time(420), target: 420, calendar: calendar))
+        precondition(!SleepSession.onTime(time(421), target: 420, calendar: calendar))
+        // Synthetic adjacent stages. A 29-second final stage straddles a
+        // minute tick, and a short awakening rounds within one minute.
+        func seconds(_ a: Int, _ b: Int) -> DateInterval {
+            DateInterval(start: midnight.addingTimeInterval(Double(a)),
+                         end: midnight.addingTimeInterval(Double(b)))
+        }
+        let staged = SleepTotals.summarize(
+            asleep: [seconds(10, 104), seconds(136, 225), seconds(265, 338), seconds(338, 367)],
+            awake: [seconds(104, 136), seconds(225, 265)], since: midnight, calendar: calendar)
+        precondition(staged.sessions.first?.wake == time(7))
+        precondition(staged.sessions.first?.awakeSeconds == 0)
+        precondition(staged.readings.first?.value == 7)
+        // Seven synthetic nights exercise both sides of the half-minute
+        // threshold, exact boundaries and subsecond samples. Preserve awake time.
+        for (startOffset, endOffset) in [(0.0, 0.0), (45, 0), (0, 15), (59, 59),
+                                         (30, 30), (55, 1), (0.1, 0.1)] {
+            let start = time(-60).addingTimeInterval(startOffset)
+            let end = time(360).addingTimeInterval(-endOffset)
+            let sample = SleepTotals.summarize(asleep: [DateInterval(start: start, end: end)],
+                awake: [seconds(610, 1195)], since: midnight, calendar: calendar)
+            precondition(sample.sessions.count == 1)
+            let session = sample.sessions[0]
+            precondition(session.onset == time(-60) && session.wake == time(360))
+            precondition(session.awakeSeconds == 600 && session.asleepSeconds == 410 * 60)
+            precondition(sample.readings.first?.value == 410)
+        }
         precondition(totals([]).isEmpty)
         precondition(totals([span(0, 0)]).isEmpty)
         precondition(totals([span(10, 15)], awake: [span(5, 20)]).isEmpty)

@@ -12,15 +12,36 @@ struct LabTrend: View {
     private var accent: Color { scheme == .dark ? .seaGlass : .lagoon }
     private var flaggedColor: Color { scheme == .dark ? .orange : Color(red: 0.75, green: 0.30, blue: 0.02) }
 
+    private var shortTitle: String? {
+        switch series.name {
+        case "Hepatitis B surface antibody, quantitative": return "Hep B surface antibody"
+        case "Urobilinogen, semi-quantitative (urine)": return "Urine urobilinogen"
+        default: return nil
+        }
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 if let latest = series.points.first {
-                    if chinese, let title = LabChinese.names[series.name] {
+                    if shortTitle != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: series.name)
+                                .font(.title3.bold())
+                                .accessibilityAddTraits(.isHeader)
+                            if chinese, let title = LabChinese.names[series.name] {
+                                Text(title).font(.headline).foregroundStyle(.secondary)
+                            }
+                        }
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("labTrendFullName")
+                    } else if chinese, let title = LabChinese.names[series.name] {
                         Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                     }
                     overview(latest)
-                    Text(chinese ? "Result history · 历史结果" : "Result history")
+                    Text("Result history")
                         .font(.title3.bold())
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 6)
@@ -39,7 +60,7 @@ struct LabTrend: View {
             .padding()
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(series.name)
+        .navigationTitle(shortTitle ?? series.name)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -68,13 +89,13 @@ struct LabTrend: View {
                     resultLabel(point.row)
                         .font(.title.bold()).monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
-                    LabReference(row: point.row)
+                    LabReference(row: point.row, context: model.labContexts[point.id])
                     if let report = model.labReports.first(where: { $0.id == point.reportID }),
                        LabGuide.make(point.row, report: report, age: nil) != nil {
                         NavigationLink {
                             FlagGuideView(reportID: point.reportID, onlyRow: point.row.id)
                         } label: {
-                            Label(chinese ? "What this means for me · 结果解读" : "What this means for me", systemImage: "text.book.closed.fill")
+                            Label("What this means for me", systemImage: "text.book.closed.fill")
                                 .font(.subheadline.bold()).padding(.vertical, 6)
                         }
                     }
@@ -175,7 +196,7 @@ struct LabTrend: View {
                 Text(point.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.subheadline.weight(.medium))
                 resultLabel(point.row).font(.headline).monospacedDigit()
-                LabReference(row: point.row)
+                LabReference(row: point.row, context: model.labContexts[point.id])
                 if !point.lab.isEmpty {
                     Text(point.lab).font(.caption).foregroundStyle(.secondary)
                 }

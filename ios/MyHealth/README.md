@@ -1,12 +1,26 @@
 # My Health for iPhone
 
-My Health 1.1.7 reads Labcorp routine urinalysis and microscopy, including text results, grades and ranges. It also recognizes quantitative hepatitis B surface antibody results and prior values with footnotes. The app runs on iOS 17 or later without an account or server. It processes reports on the iPhone and sends no data to the Personal site, analytics or cloud AI services.
+My Health stores Daily history, check-ins and individual water and urine entries on the iPhone. It reads Labcorp routine urinalysis and microscopy, including text results, grades and ranges. It also recognizes quantitative hepatitis B surface antibody results and prior values with footnotes. The app runs on iOS 17 or later. Reports are processed on this iPhone.
 
 ## Run it
 
 1. Open [MyHealth.xcodeproj](../MyHealth.xcodeproj) in Xcode with the iOS 26 SDK or later and select the **MyHealth** scheme.
 2. Choose an iPhone simulator and press Run. On a fresh profile, scroll down on Today and tap **Explore sample data**. Those examples stay in memory. Tap **Exit demo** to start with an empty dashboard.
 3. For a phone, choose your iPhone as the run destination. In the MyHealth target’s **Signing & Capabilities** tab, choose your signing team and check that HealthKit is present. Keep the same bundle identifier and team on later builds to retain your local entries. Run from Xcode. The website’s deploy script does not install an iPhone app.
+
+## Encrypted backup and recovery
+
+**Profile → Backup & recovery → Back up after changes** is on by default. The app checks for changes after saves and whenever it becomes active. If the phone locks or the app is suspended before it finishes, the next opening retries. It keeps seven distinct verified encrypted versions on the phone. A refresh that changes only the sync timestamp does not consume a slot. Each new file must pass a readback, two isolated restore attempts and a final comparison with the saved files before publication. Check the last verified date, inspect prior versions and export a selected version from this screen.
+
+The paired Mac can copy these encrypted versions with the per-user LaunchAgent installed by `ios/tools/install-my-health-mirror.sh <paired-device-id>`. It checks every 15 minutes during your login session. The Mac needs Xcode device tools and access to the trusted, reachable, unlocked iPhone. The job checks each ciphertext hash against the phone index and retains 30 versions in `~/Backups/My Health/Automatic`. It uses no recovery key. Missed checks retry on the next interval. If more than seven versions accumulate between successful checks, older changes can fall outside this window. To stop the Mac job, run `launchctl bootout gui/$(id -u)/com.homehomehooray.personal.myhealth-mirror` and remove its matching plist in `~/Library/LaunchAgents`. Disabled phone backups leave existing versions available.
+
+**Create encrypted backup** saves one separate manual copy. Export it to a trusted drive outside iCloud after important edits. The file contains the saved profile, local settings, manual readings, reports and retained originals, scan index, Daily history, drafts and pending entries. Apple Health samples and credentials stay outside the file. Finish any open entry first. The encrypted file size limit is 128 MiB.
+
+Use **Show this iPhone’s recovery key** with device authentication and keep the 64-character key in a separate password manager. Each phone generates its own key. Keep old keys for older files. Losing both the key and the original device makes recovery impossible. Erasing local entries leaves encrypted backups intact.
+
+On a fresh installation, transfer the encrypted file to the phone, select **Choose backup file**, enter the matching recovery key and tap **Verify and preview**. Check the date and counts before confirming **Restore this backup**. Each preview restores twice in temporary storage and checks every file. Recovery installs a complete snapshot into empty storage, skips identical files and refuses different records. Keep your original phone intact during recovery.
+
+Restored Daily history works immediately without a website connection. Old sync receipts are already reflected in the restored history and are never replayed. Reauthorize Apple Health separately. Creating another backup on the replacement phone requires saving its new recovery key separately.
 
 ## Labs
 
@@ -39,7 +53,7 @@ Open **Labs → Reports → Needs review**, choose the retained PDF and tap **Re
 
 ### Chinese translations
 
-Labs displays supported names, text results, flags and reference terms in English and Simplified Chinese by default. Use **中 / EN** at the top of Labs to switch to English only. Search for a test in either language. In **Explain flagged results**, select **简体中文** or **English** for the guide. The translations run on the device. They leave the report, saved values, units, chart history and flags unchanged. Custom terms without a translation stay in their original language.
+Labs displays supported names, text results, flags and reference terms in English and Simplified Chinese by default. Tap **EN + ZH** to switch to English only, or **EN** to restore medical translations. The “Reference” label, dashboard test names and all interface controls stay in English. Search for a test in either language. In **Explain flagged results**, select **Chinese** or **English** for the guide. The translations run on the device. They leave the report, saved values, units, chart history and flags unchanged. Custom terms without a translation stay in their original language.
 
 ### Understanding your results
 
@@ -49,11 +63,38 @@ Open **Labs → Reports**, select a report and tap **Explain flagged results**. 
 
 Tap the flagged count on **Today** or turn on **Labs → Results → Flagged only** to see the latest flagged reading for each test, method and unit. Open **Reports** to check specific dates. Each chart uses orange diamonds for flagged points. History also shows qualified results that cannot be plotted exactly.
 
-- **High**, **Low**, **Abnormal** and **Lab flag** use the markings and reference range recorded on that particular report. **In range** means the value meets those printed limits. No universal target is applied.
+- **High**, **Low**, **Abnormal** and **Lab flag** use the markings and reference range recorded on that particular report. For values within the printed limits, the badge shows the reference from that result. No universal target is applied.
 - **Check original** means a lab flag and the recorded limits disagree. Compare them with the report and correct any extraction or entry errors.
 - **Not assessed** means the available information cannot establish a comparison. Open **Reports → Edit**, tap the test and enter any missing reference interval or flag exactly as printed. Confirm the units match.
 
 These indicators apply to existing records automatically. They are for review with your clinician. A reference range alone cannot establish whether you are healthy. [MedlinePlus explains how to read lab results](https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/).
+
+## Daily
+
+1. Open **Daily** to see local history or start tracking immediately. My Health 2.0 reads the previous journal in place. It retires the old site credential after validating the journal. Your first Daily visit finalizes any prepared migration of historical stop times. A fresh installation can start empty or restore a backup.
+2. Tap **Saved history** in the toolbar to check date and entry counts and history checksums. A dated row can be blank. Legacy totals do not imply additional drinks.
+3. On **Today**, tap an amount to log water or urine immediately. Tap **+** for a custom volume and time or optional urine details. Tap **Edit** under **Water** or **Urine**, then tap the entry you want to change. Choose **Date** for the calendar, or tap **Yesterday** or **Today**. You can also adjust the amount and time. For urine you can also change color and urgency. A move keeps the same entry and updates both days. The editor shows the tracking day for visits before 6 am. Tap **Save**, or choose **Delete entry** and confirm. Changes save locally. If someone changed the same entry while the editor was open, refresh and review the new version before editing again. Water totals use calendar dates. The urine summary changes days at 6 am. The hydration comparison chart groups both by 6 am. Older browser-only drinks can appear as a daily total without times. Do not add those drinks a second time.
+4. Select **Yesterday**, **Today** or a date on the calendar. Enter habits, mood, sleep and nighttime trips, then tap **Save check-in**. Tap a selected answer again to leave it blank. Zero and N/A remain distinct. **Period** sets the four activity answers to N/A. Count nighttime trips manually. Save or discard a check-in before changing dates. Quick entries save separately.
+5. Say “Log water” for the amount in mL, or “Log urine” for mL, urgency and color. The shortcuts pass the answers to **Log Water in My Health** or **Log Urine with Details** and speak the returned result. Both save directly to Daily. Unlock the phone first. If App Lock is enabled, unlock My Health too. The built-in “Log water in My Health” and “Log urine in My Health” phrases remain available for volume alone. If recreating a shortcut, use **Ask for Input** for each answer, the corresponding My Health action, then **Speak Text** with the action result.
+6. An interrupted check-in or entry keeps its identity. Retry the pending item once. Daily is included in encrypted backups and excluded from iCloud backup.
+
+### Trends
+
+In **Daily → Sleep**, Apple Health shows the longest sleep session ending on the selected date. The daily total can also include naps. Nighttime awake counts only explicit awake stages between sleep intervals in that session. Gaps and time after waking do not count. **Minutes awake** remains your manual entry for time between waking and getting up. Turn on **Compare with my schedule** to set local bedtime and wake targets. These comparisons update automatically without changing your check-in answers or uploading sleep stages.
+
+Open **Daily → Trends** to see saved entries. Tap or drag across a chart for details, or expand **All values**. Choose **Overview** for the default periods, or filter to the last 7, 30, 90 or 365 days.
+
+- **Sleep** shows Monday-based weekly averages for Overview and 1 year, and daily values for shorter ranges. A week at a filtered boundary uses the dates within the range. Minutes awake requires a tracked sleep score, and the weekly summary averages nonzero rounded weekly minutes.
+- **Hydration** shows water and urine from 6 AM to 6 AM. Overview shows the last 14 logged dates. Turn on **Both recorded** for the last 14 paired dates, or choose a longer range to see additional dates. Use the arrows and **Entry timeline** to inspect timed entries and any remaining untimed water. Daily water uses calendar dates and the legacy amount filter.
+- **Night** uses the recorded check-in count. The rolling line uses the current and preceding six calendar dates, skipping missing values. Last drink and sleep score comparisons pair values by check-in date.
+- **Habits** shows workouts, stretching, foot baths and massage. Each percentage uses Yes and No answers, excluding blanks and N/A. Tap any habit to compare completed and skipped days week by week. Select **All weeks** to see counts for each week.
+- **Mood** shows bad mood days by month for Overview and 1 year, by week for 30 or 90 days, and by day for 7 days. Tap a period to see the number of Yes answers among recorded mood responses. The Overview summary uses every dated tracker row, including blanks. Other ranges use only Yes and No answers. Expand **Mood notes** for dated notes on bad mood days. A day marked Yes still counts without a note.
+- Expand **Sleep → Late bedtimes** or **Habits → Skipped workouts** to see reasons ranked by count and percentage. Tap a reason to see its dates. Late nights exclude sleep marked untracked. Skipped workouts exclude rest days. Missing reasons appear as **No reason noted**.
+- **Calendar** shows a month at a time and totals for all elapsed tracker dates, independently of the chart range. Checkmarks mean complete, half circles mean partial, and open circles mean empty. The calendar excludes today, future dates and dates outside the tracker from its counts. Tap today or any earlier date to open its check-in directly, including days with no entries. Edit the fields and tap **Save check-in** to save on this iPhone. After a successful save, the calendar returns to that month with the edited day selected and refreshed completion totals. If a save fails, the editor stays open. To preview missing fields instead, touch and hold a date and choose **Show details**. Finish any unsaved or unconfirmed entries before switching dates.
+
+Tap a dated mood note, or expand a reason and tap a date under **Late bedtimes** or **Skipped workouts**. Daily opens the latest saved check-in for that date with Mood, Sleep or Activity first. Review the date, edit any check-in fields, then tap **Save check-in**. Opening a date does not write changes. If another entry is unfinished or awaiting confirmation, finish it before switching. Reopen Trends to see the saved results.
+
+Exercise and sleep duration are for reference. A score viewed in Daily appears in Today and Journal during the session. A private score on the same date takes precedence.
 
 ## Today, Journal and Profile
 
@@ -75,8 +116,8 @@ Tap **Connect Apple Health → Continue to Apple Health**. Wait for the setup sc
 
 - Apple Health data is queried again on foreground entry and on refresh. Sharing a subset or no categories is supported. An empty result cannot distinguish missing data from restricted access. Manage permissions in Apple Health under your profile and the apps list. Disconnect in My Health to clear the in-memory readings and stop queries. Disconnecting leaves your saved profile and manual entries in place.
 - Labs saves the collection date, optional lab name and included rows. Imported reports retain a file fingerprint for duplicate detection and source page numbers when available. The app discards extracted text snippets after review. A retained original includes the **entire file**, including patient details and any results excluded from the chart. Lab records stay separate from Apple Health.
-- The profile, settings, manual entries, lab records and optional originals use complete iOS file protection and are excluded from backups. Set a device passcode. Optional **Profile → App lock** requires device authentication after backgrounding. Save edits before leaving the app when this option is on.
-- There is no sync or recovery copy of local data. Keep your original records elsewhere. Erasing local data or deleting the app removes these entries. Neither operation deletes Apple Health measurements.
+- The profile, settings, manual entries, lab records and optional originals use complete iOS file protection and are excluded from automatic iCloud backups. Set a device passcode. Optional **Profile → App lock** requires device authentication after backgrounding. Save edits before leaving the app when this option is on.
+- Save an encrypted backup and its separate recovery key before erasing the app. Keep your original reports elsewhere. Erasing local data or deleting the app removes these entries. Neither operation deletes Apple Health measurements.
 - The charts describe observations. The app does not diagnose, monitor for emergencies, send clinical alerts or recommend treatment.
 
 ## Checks

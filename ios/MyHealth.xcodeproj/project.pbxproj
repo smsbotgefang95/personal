@@ -9,12 +9,37 @@
 /* Begin PBXBuildFile section */
 		B20100000000000000000001 /* MyHealthApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000001 /* MyHealthApp.swift */; };
 		B20100000000000000000002 /* HealthData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000002 /* HealthData.swift */; };
+		B60100000000000000000008 /* HealthData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000002 /* HealthData.swift */; };
 		B20100000000000000000003 /* HealthReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000003 /* HealthReader.swift */; };
 		B20100000000000000000004 /* HealthProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000004 /* HealthProfile.swift */; };
 		B20100000000000000000005 /* ProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000005 /* ProfileEditor.swift */; };
 		B20100000000000000000006 /* HealthArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000006 /* HealthArchive.swift */; };
-		B201000000000000000000A9 /* HealthBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F201000000000000000000A9 /* HealthBackup.swift */; };
 		B20100000000000000000007 /* HealthModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000007 /* HealthModel.swift */; };
+		B50100000000000000000001 /* DailyData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000001 /* DailyData.swift */; };
+		B60100000000000000000005 /* DailyData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000001 /* DailyData.swift */; };
+		B50100000000000000000002 /* DailyStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000002 /* DailyStorage.swift */; };
+		B60100000000000000000004 /* DailyStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000002 /* DailyStorage.swift */; };
+		B50100000000000000000003 /* DailyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000003 /* DailyService.swift */; };
+		B60100000000000000000003 /* DailyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000003 /* DailyService.swift */; };
+		B50100000000000000000004 /* DailyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000004 /* DailyStore.swift */; };
+		B60100000000000000000007 /* DailyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000004 /* DailyStore.swift */; };
+		B501000000000000000000F1 /* DailyLocal.swift in Sources */ = {isa = PBXBuildFile; fileRef = F501000000000000000000F1 /* DailyLocal.swift */; };
+		B60100000000000000000006 /* DailyLocal.swift in Sources */ = {isa = PBXBuildFile; fileRef = F501000000000000000000F1 /* DailyLocal.swift */; };
+		B501000000000000000000F2 /* HealthBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F501000000000000000000F2 /* HealthBackup.swift */; };
+		B501000000000000000000F3 /* BackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F501000000000000000000F3 /* BackupView.swift */; };
+		B501000000000000000000F4 /* DailyIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F501000000000000000000F4 /* DailyIntents.swift */; };
+		B50100000000000000000005 /* DailyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000005 /* DailyView.swift */; };
+		B50100000000000000000012 /* DailyTrendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000012 /* DailyTrendsView.swift */; };
+		B50100000000000000000011 /* DailyTrendsData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000011 /* DailyTrendsData.swift */; };
+		B60100000000000000000002 /* DailyTrendsData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000011 /* DailyTrendsData.swift */; };
+		B50100000000000000000021 /* DailyActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000021 /* DailyActivity.swift */; };
+		B60100000000000000000000 /* DailyActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000021 /* DailyActivity.swift */; };
+		B50100000000000000000031 /* DailyMood.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000031 /* DailyMood.swift */; };
+		B60100000000000000000001 /* DailyMood.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000031 /* DailyMood.swift */; };
+		B50100000000000000000022 /* DailyActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000022 /* DailyActivityView.swift */; };
+		B50100000000000000000032 /* DailyMoodView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000032 /* DailyMoodView.swift */; };
+		B50100000000000000000006 /* DailyCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000006 /* DailyCheckIn.swift */; };
+		B50100000000000000000007 /* DailyHydration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50100000000000000000007 /* DailyHydration.swift */; };
 		B20100000000000000000008 /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000008 /* Dashboard.swift */; };
 		B20100000000000000000009 /* HealthStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000009 /* HealthStyle.swift */; };
 		B20100000000000000000010 /* MetricDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000010 /* MetricDetail.swift */; };
@@ -43,8 +68,24 @@
 		F20100000000000000000004 /* HealthProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthProfile.swift; sourceTree = "<group>"; };
 		F20100000000000000000005 /* ProfileEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileEditor.swift; sourceTree = "<group>"; };
 		F20100000000000000000006 /* HealthArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthArchive.swift; sourceTree = "<group>"; };
-		F201000000000000000000A9 /* HealthBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthBackup.swift; sourceTree = "<group>"; };
 		F20100000000000000000007 /* HealthModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModel.swift; sourceTree = "<group>"; };
+		F50100000000000000000001 /* DailyData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyData.swift; sourceTree = "<group>"; };
+		F50100000000000000000002 /* DailyStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyStorage.swift; sourceTree = "<group>"; };
+		F50100000000000000000003 /* DailyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyService.swift; sourceTree = "<group>"; };
+		F50100000000000000000004 /* DailyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyStore.swift; sourceTree = "<group>"; };
+		F501000000000000000000F1 /* DailyLocal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyLocal.swift; sourceTree = "<group>"; };
+		F501000000000000000000F2 /* HealthBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthBackup.swift; sourceTree = "<group>"; };
+		F501000000000000000000F3 /* BackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupView.swift; sourceTree = "<group>"; };
+		F501000000000000000000F4 /* DailyIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyIntents.swift; sourceTree = "<group>"; };
+		F50100000000000000000005 /* DailyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyView.swift; sourceTree = "<group>"; };
+		F50100000000000000000012 /* DailyTrendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyTrendsView.swift; sourceTree = "<group>"; };
+		F50100000000000000000011 /* DailyTrendsData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyTrendsData.swift; sourceTree = "<group>"; };
+		F50100000000000000000021 /* DailyActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyActivity.swift; sourceTree = "<group>"; };
+		F50100000000000000000031 /* DailyMood.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyMood.swift; sourceTree = "<group>"; };
+		F50100000000000000000022 /* DailyActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyActivityView.swift; sourceTree = "<group>"; };
+		F50100000000000000000032 /* DailyMoodView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyMoodView.swift; sourceTree = "<group>"; };
+		F50100000000000000000006 /* DailyCheckIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyCheckIn.swift; sourceTree = "<group>"; };
+		F50100000000000000000007 /* DailyHydration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyHydration.swift; sourceTree = "<group>"; };
 		F20100000000000000000008 /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
 		F20100000000000000000009 /* HealthStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthStyle.swift; sourceTree = "<group>"; };
 		F20100000000000000000010 /* MetricDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricDetail.swift; sourceTree = "<group>"; };
@@ -98,8 +139,24 @@
 				F20100000000000000000004 /* HealthProfile.swift */,
 				F20100000000000000000005 /* ProfileEditor.swift */,
 				F20100000000000000000006 /* HealthArchive.swift */,
-				F201000000000000000000A9 /* HealthBackup.swift */,
 				F20100000000000000000007 /* HealthModel.swift */,
+				F50100000000000000000001 /* DailyData.swift */,
+				F50100000000000000000002 /* DailyStorage.swift */,
+				F50100000000000000000003 /* DailyService.swift */,
+				F50100000000000000000004 /* DailyStore.swift */,
+				F501000000000000000000F1 /* DailyLocal.swift */,
+				F501000000000000000000F2 /* HealthBackup.swift */,
+				F501000000000000000000F3 /* BackupView.swift */,
+				F501000000000000000000F4 /* DailyIntents.swift */,
+				F50100000000000000000005 /* DailyView.swift */,
+				F50100000000000000000012 /* DailyTrendsView.swift */,
+				F50100000000000000000011 /* DailyTrendsData.swift */,
+				F50100000000000000000021 /* DailyActivity.swift */,
+				F50100000000000000000031 /* DailyMood.swift */,
+				F50100000000000000000022 /* DailyActivityView.swift */,
+				F50100000000000000000032 /* DailyMoodView.swift */,
+				F50100000000000000000006 /* DailyCheckIn.swift */,
+				F50100000000000000000007 /* DailyHydration.swift */,
 				F20100000000000000000008 /* Dashboard.swift */,
 				F20100000000000000000009 /* HealthStyle.swift */,
 				F20100000000000000000010 /* MetricDetail.swift */,
@@ -238,8 +295,24 @@
 				B20100000000000000000004 /* HealthProfile.swift in Sources */,
 				B20100000000000000000005 /* ProfileEditor.swift in Sources */,
 				B20100000000000000000006 /* HealthArchive.swift in Sources */,
-				B201000000000000000000A9 /* HealthBackup.swift in Sources */,
 				B20100000000000000000007 /* HealthModel.swift in Sources */,
+				B50100000000000000000001 /* DailyData.swift in Sources */,
+				B50100000000000000000002 /* DailyStorage.swift in Sources */,
+				B50100000000000000000003 /* DailyService.swift in Sources */,
+				B50100000000000000000004 /* DailyStore.swift in Sources */,
+				B501000000000000000000F1 /* DailyLocal.swift in Sources */,
+				B501000000000000000000F2 /* HealthBackup.swift in Sources */,
+				B501000000000000000000F3 /* BackupView.swift in Sources */,
+				B501000000000000000000F4 /* DailyIntents.swift in Sources */,
+				B50100000000000000000005 /* DailyView.swift in Sources */,
+				B50100000000000000000012 /* DailyTrendsView.swift in Sources */,
+				B50100000000000000000011 /* DailyTrendsData.swift in Sources */,
+				B50100000000000000000021 /* DailyActivity.swift in Sources */,
+				B50100000000000000000031 /* DailyMood.swift in Sources */,
+				B50100000000000000000022 /* DailyActivityView.swift in Sources */,
+				B50100000000000000000032 /* DailyMoodView.swift in Sources */,
+				B50100000000000000000006 /* DailyCheckIn.swift in Sources */,
+				B50100000000000000000007 /* DailyHydration.swift in Sources */,
 				B20100000000000000000008 /* Dashboard.swift in Sources */,
 				B20100000000000000000009 /* HealthStyle.swift in Sources */,
 				B20100000000000000000010 /* MetricDetail.swift in Sources */,
@@ -263,7 +336,18 @@
 		B30200000000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (B30100000000000000000001 /* MyHealthUITests.swift in Sources */,);
+			files = (
+				B30100000000000000000001 /* MyHealthUITests.swift in Sources */,
+				B60100000000000000000000 /* DailyActivity.swift in Sources */,
+				B60100000000000000000001 /* DailyMood.swift in Sources */,
+				B60100000000000000000002 /* DailyTrendsData.swift in Sources */,
+				B60100000000000000000003 /* DailyService.swift in Sources */,
+				B60100000000000000000004 /* DailyStorage.swift in Sources */,
+				B60100000000000000000005 /* DailyData.swift in Sources */,
+				B60100000000000000000006 /* DailyLocal.swift in Sources */,
+				B60100000000000000000007 /* DailyStore.swift in Sources */,
+				B60100000000000000000008 /* HealthData.swift in Sources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
@@ -300,7 +384,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 49;
 				CODE_SIGN_ENTITLEMENTS = MyHealth/MyHealth.entitlements;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, blood pressure, sleep, steps, exercise and resting heart rate. You can also review your birth date, sex and height before adding them to your profile.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private profile and health readings.";
@@ -309,7 +393,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.7;
+				MARKETING_VERSION = 2.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.MyHealth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -324,7 +408,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 49;
 				CODE_SIGN_ENTITLEMENTS = MyHealth/MyHealth.entitlements;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your weight, blood pressure, sleep, steps, exercise and resting heart rate. You can also review your birth date, sex and height before adding them to your profile.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private profile and health readings.";
@@ -333,7 +417,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.7;
+				MARKETING_VERSION = 2.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.MyHealth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

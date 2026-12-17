@@ -32,9 +32,34 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
         return Self.urineGrades.first { $0.caseInsensitiveCompare(input) == .orderedSame }
     }
 
-    var seriesID: String {
+    var seriesID: String { seriesID(in: []) }
+
+    // Only the trend and duplicate keys use these aliases. Keep the lab's
+    // spelling on the saved row. Prefixes and scales remain case sensitive.
+    func seriesID(in panel: [LabRow]) -> String {
         let key = LabParser.canonicalName(name).lowercased()
-        return "\(key.utf8.count):\(key):\(LabParser.unitKey(unit))"
+        let printed = LabParser.unitKey(unit)
+        let scale: String
+        switch (key, printed) {
+        case ("hemoglobin", "G/DL"): scale = "g/dL"
+        case ("rbc", "MILL/CMM"): scale = "10^6/uL"
+        case ("wbc", "THDS/CMM"), ("platelets", "THOUS/CMM"): scale = "10^3/uL"
+        case ("rbc (urine)", "HPF"), ("wbc (urine)", "HPF"): scale = "/hpf"
+        case ("albumin/globulin ratio", "RATIO"), ("bun/creatinine ratio", "RATIO"): scale = "Unitless"
+        case ("ast", "IU/L"), ("alt", "IU/L"), ("alkaline phosphatase", "IU/L"): scale = "U/L"
+        case ("egfr", "mL/min/1.73"), ("egfr african amer", "mL/min/1.73"),
+             ("egfr non-african amer", "mL/min/1.73"):
+            scale = "mL/min/1.73m^2"
+        case ("egfr african amer", "Unitless") where page > 0 && !reference.isEmpty:
+            // Some legacy panels print the scale only on the companion line.
+            let partners = panel.filter { $0.page == page && $0.name == "eGFR Non-African Amer" }
+            if partners.count == 1, let partner = partners.first, partner.reference == reference,
+               LabParser.unitKey(partner.unit) == "mL/min/1.73m^2" {
+                scale = "mL/min/1.73m^2"
+            } else { scale = printed }
+        default: scale = printed
+        }
+        return "\(key.utf8.count):\(key):\(scale)"
     }
 
     var validationMessage: String? {
@@ -49,6 +74,11 @@ struct LabRow: Identifiable, Codable, Equatable, Sendable {
             }
             return nil
         }
+        if ["Hep A Ab, Total", "HBsAg Screen", "Hep B Surface Ab, Qual"].contains(name) {
+            return ["negative", "positive", "reactive", "non reactive", "non-reactive"].contains(value.lowercased())
+                && displayUnit.isEmpty ? nil : "Confirm the qualitative result and leave the unit blank."
+        }
+        if name == "Bacteria (urine)" && value == "<FEW" { return nil }
         if isUrinePanelRow {
             guard value.range(of: #"^(?:[A-Za-z]+(?: [A-Za-z]+){0,4}|[1-4]\s*\+|\d+\s*[-–]\s*\d+|[<>]?\d+(?:\.\d+)?)$"#, options: .regularExpression) != nil
             else { return "Copy the reported urine result, including any range or plus sign." }
@@ -81,6 +111,9 @@ struct LabReport: Identifiable, Codable, Equatable, Sendable {
     var id = UUID()
     var lab = ""
     var collectionDay: DateComponents?
+    var usesResultDate: Bool?
+    var usesRequestDate: Bool?
+    var dateLabel: String { usesRequestDate == true ? "Test request date" : usesResultDate == true ? "Result date" : "Collected" }
     var rows: [LabRow] = []
     var attachment: LabAttachment?
     var fingerprint: String?
@@ -96,6 +129,8 @@ struct LabReport: Identifiable, Codable, Equatable, Sendable {
             return Self.calendar.date(from: day)
         }
         set {
+            usesResultDate = nil
+            usesRequestDate = nil
             collectionDay = newValue.map { Self.calendar.dateComponents([.year, .month, .day], from: $0) }
         }
     }
@@ -125,7 +160,7 @@ struct LabReport: Identifiable, Codable, Equatable, Sendable {
             if let issue = row.validationMessage {
                 throw LabIssue((row.name.isEmpty ? "Untitled test" : row.name) + " — " + issue)
             }
-            guard seen.insert(row.seriesID).inserted else {
+            guard seen.insert(row.seriesID(in: copy.rows)).inserted else {
                 throw LabIssue("There are two results for \(row.name) in the same unit. Check for a previous result or exclude one.")
             }
         }
@@ -134,7 +169,7 @@ struct LabReport: Identifiable, Codable, Equatable, Sendable {
             throw LabIssue("This file was already imported. Open it under Reports to make changes.")
         }
         for other in others where other.collectionDay == collectionDay {
-            if let row = other.rows.first(where: { seen.contains($0.seriesID) }) {
+            if let row = other.rows.first(where: { seen.contains($0.seriesID(in: other.rows)) }) {
                 throw LabIssue("\(row.name) is already recorded for this date in \(other.title). Edit that report or exclude the duplicate.")
             }
         }
@@ -173,7 +208,7 @@ struct LabSeries: Identifiable {
         for report in reports {
             guard let date = report.date else { continue }
             for row in report.rows {
-                grouped[row.seriesID, default: []].append(
+                grouped[row.seriesID(in: report.rows), default: []].append(
                     LabPoint(reportID: report.id, date: date, lab: report.title, row: row))
             }
         }

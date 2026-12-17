@@ -2,7 +2,7 @@ import SwiftUI
 
 @main @MainActor
 struct MyHealthApp: App {
-    @State private var model = HealthModel()
+    @State private var model = HealthSession.model
     @State private var backups = AutomaticBackups()
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var scheme
@@ -20,8 +20,14 @@ struct MyHealthApp: App {
                 .onChange(of: model.demo) { _, _ in backups.schedule(model) }
                 .tint(scheme == .dark ? Color.seaGlass : Color.lagoon)
                 .onChange(of: phase, initial: true) { _, state in
-                    if state == .background { model.background() }
-                    if state == .active { backups.schedule(model); Task { await model.refresh() } }
+                    if state == .background {
+                        if backups.pending { backups.schedule(model, immediate: true) }
+                        model.background()
+                    }
+                    if state == .active {
+                        backups.schedule(model)
+                        Task { await model.refresh() }
+                    }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
                     if phase == .active { Task { await model.refresh() } }
@@ -33,7 +39,7 @@ struct MyHealthApp: App {
 private struct RootView: View {
     @Environment(HealthModel.self) private var model
     @Environment(\.scenePhase) private var phase
-    private enum Tab { case today, labs, journal, profile }
+    private enum Tab { case today, daily, labs, journal, profile }
     @State private var selected = Tab.today
     @State private var flagRequest: UUID?
 
@@ -61,6 +67,8 @@ private struct RootView: View {
                         flagRequest = UUID()
                         selected = .labs
                     }.tabItem { Label("Today", systemImage: "square.grid.2x2.fill") }.tag(Tab.today)
+                    DailyView(store: model.daily)
+                        .tabItem { Label("Daily", systemImage: "checklist") }.tag(Tab.daily)
                     LabsView(flagRequest: $flagRequest)
                         .tabItem { Label("Labs", systemImage: "testtube.2") }.tag(Tab.labs)
                     Journal().tabItem { Label("Journal", systemImage: "book.closed.fill") }.tag(Tab.journal)
