@@ -754,6 +754,7 @@ test('timeline filters, same-day order, local editing and disjoint changes', asy
   assert.deepEqual(ids(), ['21:00', '08:30'])
   assert.match(get('.le-story').textContent, /9:00 PM/)
   await click('read', '21:00')
+  assert.equal(get('.le-detail.le-prose > h2').textContent, 'Original title')
   await click('edit')
   field('notes', 'Local edit')
   field('entryTime', '07:00')

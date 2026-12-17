@@ -1929,7 +1929,8 @@ body {
   font-size: 13px;
   color: var(--sub);
 }
-#le-journal .le-story.le-prose h3 {
+#le-journal .le-story.le-prose h3,
+#le-journal .le-detail.le-prose > h2 {
   font-size: 18px;
 }
 #le-journal .le-story.le-prose button.le-texttap {
