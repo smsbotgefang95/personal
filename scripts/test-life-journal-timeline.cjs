@@ -899,3 +899,23 @@ for (const phone of [false,true]) test('Life Balance web priorities preserve ent
   assert.deepEqual(server.data.balanceTargets,phone?{Social:100}:{Health:100})
   assert.deepEqual(server.data.events,fixture().events)
 })
+
+for (const phone of [false,true]) test('Patterns web evidence and local dismissal, phone='+phone, async t => {
+  const data = fixture()
+  for (const n of [1,2,3]) data.events.push({
+    id:'walk'+n, date:'2024-0'+n+'-05', title:'Trail walk', area:'Health',
+    energy:'Energizing', archived:n===3
+  })
+  const {click,get,server} = await screen(t,{phone,data})
+  await click('year')
+  await click('patterns')
+  assert.match(get('.le-length').textContent,/Energizing · 2 matches/)
+  get('.le-block details summary').click()
+  assert.equal(get('.le-block details').open,true)
+  await click('patternHide')
+  await click('patternToggle')
+  await click('patternHide')
+  await click('patternToggle')
+  await click('read','walk2')
+  assert.equal(server.revision,7)
+})

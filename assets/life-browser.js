@@ -175,7 +175,7 @@ window.LifeJournalWeb = (() => {
       await reading
       const { status, value } = await request('signout', {})
       if (status !== 200 || !value.ok) throw new Error('unavailable')
-      try { sessionStorage.removeItem('life-journal-drafts') } catch {}
+      try { sessionStorage.removeItem('life-journal-drafts'); sessionStorage.removeItem('life-patterns-v1') } catch {}
       lock('This browser is disconnected.')
       location.reload()
     } catch {

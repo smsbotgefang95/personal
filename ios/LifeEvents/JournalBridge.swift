@@ -413,6 +413,13 @@ actor JournalBridge {
         case "resume":
             let snapshot = try read()
             return ["cache": snapshot["cache"] ?? NSNull(), "background": snapshot["background"] ?? NSNull()]
+        case "patterns":
+            let key = "LifePatternDismissals"
+            if let keys = input["keys"] as? [String] {
+                UserDefaults.standard.set(keys, forKey: key)
+                return ["ok": true]
+            }
+            return ["keys": UserDefaults.standard.stringArray(forKey: key) ?? []]
         case "drafts":
             guard canWrite, let value = input["value"] as? String else { throw JournalError.storage }
             let data = Data(value.utf8)

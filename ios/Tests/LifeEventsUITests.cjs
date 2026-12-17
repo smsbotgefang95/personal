@@ -47,6 +47,7 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
+          if(msg.op==='patterns') return {ok:true,keys:[]}
           if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
           if (msg.op === 'service' && msg.kind === 'code') {
             return { status: 200, value: { code: '01234567', seconds: 120 } }
@@ -1194,4 +1195,23 @@ test('Life Balance separates legacy energy effects from recorded energy levels',
   card.click()
   assert.match(select('.le-balance').textContent,/Energy effect · Neutral/)
   assert.match(select('.le-balance').textContent,/Energy level · High/)
+})
+test('Patterns group evidence, dismiss locally and prepare a linked follow-up',async t=>{
+ const {click,select,remote,data}=await screen(t,true)
+ await remote(d=>{
+   for(let i=1;i<=4;i++) d.events.push({id:'p'+i,date:'2025-0'+i+'-01',area:'Health',title:'Walk',people:'Alex',mood:i<3?'Good':'Low',energy:i<3?'Energizing':'High',decision:true,again:'Yes',lesson:'Rest',action:'Go outside'})
+ })
+ await click('year')
+ await click('patterns')
+ for(const label of ['Recurring challenge','Positive activity','Relationship','Energy effect','Energy level','Decision','Repeated lesson','Unfinished intention'])
+   assert.ok(select('.le-length').textContent.includes(label),label)
+ await click('patternHide')
+ await click('patternToggle')
+ await click('patternHide')
+ await click('patternToggle')
+ await click('patternStep')
+ assert.ok(select('[name=action]').value)
+ await click('choose','0')
+ await click('save')
+ assert.ok(data().events.some(e=>e.action && e.linkedIds?.length===4))
 })

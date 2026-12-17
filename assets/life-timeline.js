@@ -953,6 +953,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   function field(name, label, placeholder = '', rows = 0) {
     let value = raw?.[name] ?? ''
     if (name === 'title' && !raw && review) value = review.kind + ' review · ' + review.label
+    if (!raw && !draft && ['title','action'].includes(name) && seed?.[name]) value=seed[name]
     if (name === 'date' && !raw) value = today
     if (name === 'entryTime' && !raw) value = new Date(createdAt).toTimeString().slice(0, 5)
     if (name === 'reflection') value = text ?? ''
@@ -1022,7 +1023,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
    <label class="le-field">Would I do it again?<select name="again">${['','Yes','With changes','No'].map(v => `<option value="${v}" ${initial.again===v?'selected':''}>${v || 'Undecided'}</option>`).join('')}</select></label>
    ${lessonFields()}` : ''}
    ${field('notes', 'Notes', 'What stood out?', 5)}
-   <details><summary>Topic and reflection</summary><div class="le-form le-cue">
+   <details ${seed?.action ? "open" : ""}><summary>Topic and reflection</summary><div class="le-form le-cue">
     ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${decision ? '' : lessonFields()}
    </div></details>`
   }
@@ -2648,7 +2649,70 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       <div class="le-balance-actions">${btn('saveTargets','Save priorities','le-go')}${btn('clearTargets','Clear all','le-ghost')}</div>
       <p>Clear all and save to remove your targets. Back cancels unsaved changes.</p></div>`
   }
-  const centers = {balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  let dismissedPatterns = new Set(), patternRows = []
+  const patternStore = 'life-patterns-v1'
+  async function loadPatterns(){
+    try {
+      const keys = browser ? JSON.parse(sessionStorage.getItem(patternStore)||'[]') :
+        (await native({op:'patterns'})).keys
+      if(Array.isArray(keys)) dismissedPatterns = new Set(keys)
+    } catch { /* Reading the journal remains available without preferences. */ }
+  }
+  function discoverPatterns(){
+    const groups = new Map()
+    function add(kind,label,x,evidence,match=true){
+      label = label.normalize('NFKC').trim().replace(/\s+/g,' ').replace(/[.!。]+$/,'')
+      if(!label) return
+      const key = JSON.stringify([kind,label.toLowerCase()])
+      if(!groups.has(key)) groups.set(key,{key,kind,label,hits:new Map(),total:new Set()})
+      const g = groups.get(key)
+      g.total.add(x.id)
+      if(match) g.hits.set(x.id,{x,evidence})
+    }
+    for(const x of stories){
+      const r=x.raw, topic=x.topic.trim() || r.title?.trim() || ''
+      const good=['Good','Great'].includes(r.mood)
+      if(ratingScales.mood.includes(r.mood)){
+        add('Recurring challenge',topic,x,r.mood,['Difficult','Low'].includes(r.mood))
+        add('Positive activity',topic,x,r.mood,good)
+        for(const person of x.people) add('Relationship',person,x,r.mood,good)
+      }
+      if(energyEffects.includes(r.energy) && r.energy!=='Neutral')
+        add('Energy effect · '+r.energy,topic,x,r.energy)
+      if(['High','Very high','Low','Very low'].includes(r.energy))
+        add('Energy level · '+(r.energy.includes('high')||r.energy==='High'?'High':'Low'),topic,x,r.energy)
+      add('Repeated lesson',x.lesson,x,x.lesson)
+      if(r.decision && ['Yes','No','With changes'].includes(r.again))
+        add('Decision',x.topic.trim() || r.area || topic,x,'Would choose again · Yes',r.again==='Yes')
+      if(!r.actionStatus || r.actionStatus==='Open') add('Unfinished intention',x.next,x,x.next)
+    }
+    return [...groups.values()].filter(g=>{
+      if(g.hits.size<2 || (g.kind==='Decision' && g.hits.size!==g.total.size)) return false
+      if(g.kind==='Recurring challenge')
+        return new Set([...g.hits.values()].map(({x})=>x.period).filter(p=>!p.endsWith('-00'))).size>=2
+      return true
+    }).sort((a,b)=>b.hits.size-a.hits.size)
+  }
+  function patternsView(){
+    cover('Patterns','Across all years')
+    patternRows=discoverPatterns()
+    const hidden=patternRows.filter(g=>dismissedPatterns.has(g.key)).length
+    const cards=patternRows.map((g,i)=>{
+      if(dismissedPatterns.has(g.key)!==!!state.showHidden) return ''
+      return `<article class="le-block" style="overflow-wrap:anywhere">
+        <p class="le-mini">${g.kind} · ${g.hits.size} matches${g.total.size>g.hits.size?' of '+g.total.size+' rated entries':''}</p>
+        <h3>${esc(g.label)}</h3>
+        <details><summary>Dates &amp; evidence</summary>${[...g.hits.values()].map(({x,evidence})=>
+          `<p>${esc(displayDate(x))} · ${link('read',x.title,x.id)}<br>${esc(evidence)}</p>`).join('')}</details>
+        <div class="le-row">${state.showHidden?'':btn('patternStep','Create follow-up','le-go',i)}
+        ${btn('patternHide',state.showHidden?'Restore':'Dismiss','le-ghost',i)}</div></article>`
+    }).join('')
+    return `<div class="le-length"><p>Two or more entries with the same topic or, if missing, title. Challenges require low moods across different months. Positive activities and people use Good or Great moods. Decisions require unanimous Yes by topic or area. Lessons and open steps match wording.</p>
+      <p class="le-mini">Energy effects and levels are separate. Matches show associations only. Dismissals stay ${browser?"in this tab until sign-out or close":"on this device"}.</p>
+      ${hidden||state.showHidden?btn('patternToggle',state.showHidden?'Back to patterns':'Dismissed · '+hidden,'le-ghost'):''}
+      ${cards||'<p>No matching patterns yet.</p>'}</div>`
+  }
+  const centers = {patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -2852,7 +2916,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     areas: areaView,
     people: directory,
     merge: mergePeople,
-    balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
+    patterns: patternsView, balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:center,
     year: review,
     guide,
@@ -3661,6 +3725,28 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
           undo()
           break
         }
+        case 'patternToggle':
+          state.showHidden=!state.showHidden
+          break
+        case 'patternHide': {
+          const keys=new Set(dismissedPatterns), key=patternRows[value].key
+          if(state.showHidden) keys.delete(key)
+          else keys.add(key)
+          try {
+            if(browser) sessionStorage.setItem(patternStore,JSON.stringify([...keys]))
+            else if(!(await native({op:'patterns',keys:[...keys]})).ok) throw Error()
+            dismissedPatterns=keys
+          } catch { notify('Could not save pattern preferences.') }
+          break
+        }
+        case 'patternStep': {
+          const g=patternRows[value]
+          change('new')
+          state.seed={title:'Follow-up · '+g.label,action:g.kind==='Unfinished intention'?g.label:'Review '+g.label,
+            linkedIds:[...g.hits.keys()]}
+          break
+        }
+        case 'patterns':
         case 'balance':
         case "insights":
         case 'lessons':
@@ -3849,6 +3935,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     try {
       if (browser) loadDrafts()
       await replica.load()
+      await loadPatterns()
       if (!browser) loadDrafts()
     } catch {
       updated()
