@@ -148,3 +148,100 @@ extension Metric {
         }
     }
 }
+
+// Period dates are local calendar days. Keep individual dates so gaps survive edits.
+struct PeriodHistory: Codable, Equatable {
+    var entries: [[String]] = []
+    var ongoing = false
+
+    static var calendar: Calendar { Calendar(identifier: .gregorian) }
+    static func key(_ date: Date) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+    static func date(_ key: String) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...9999).contains(parts[0]), (1...12).contains(parts[1]),
+              (1...31).contains(parts[2]),
+              let result = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)),
+              self.key(result) == key else { return nil }
+        return result
+    }
+
+    static func decode(_ data: Data) throws -> Self {
+        let decoder = JSONDecoder()
+        let value: Self
+        if let legacy = try? decoder.decode([[String]].self, from: data) {
+            value = Self(entries: legacy)
+        } else {
+            value = try decoder.decode(Self.self, from: data)
+        }
+        var previous = ""
+        guard !value.ongoing || !value.entries.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        for days in value.entries {
+            guard !days.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+            for day in days {
+                guard day > previous, date(day) != nil else { throw CocoaError(.fileReadCorruptFile) }
+                previous = day
+            }
+        }
+        return value
+    }
+
+    enum Issue: String, LocalizedError {
+        case order = "Choose a start on or before the last day, with no future dates."
+        case overlap = "These dates overlap another period. Edit that period or choose different dates."
+        case active = "Only the latest period can be ongoing. End it before starting another."
+        case stale = "Your history changed. Reopen Period history and try again."
+        var errorDescription: String? { rawValue }
+    }
+
+    func removing(_ index: Int) -> Self {
+        var next = self
+        if index == entries.indices.last { next.ongoing = false }
+        next.entries.remove(at: index)
+        return next
+    }
+
+    func updating(_ index: Int?, start: Date, end: Date, active: Bool, today: Date = .now) throws -> Self {
+        let first = Self.key(start), last = Self.key(end)
+        guard first <= last, last <= Self.key(today) else { throw Issue.order }
+        let old = index.map { entries[$0] } ?? []
+        var next = index.map { removing($0) } ?? self
+        for other in next.entries where first <= other.last! && last >= other[0] { throw Issue.overlap }
+        if next.ongoing && (active || last >= next.entries.last![0]) { throw Issue.active }
+        if active && first <= (next.entries.last?.last ?? "") { throw Issue.active }
+        let prior = Set(old)
+        var days = [String]()
+        var day = Self.date(first)!
+        while Self.key(day) <= last {
+            let key = Self.key(day)
+            // Only fill extensions. Never infer that a missing interior date was recorded.
+            if prior.contains(key) || key <= (old.first ?? first) || key >= (old.last ?? last)
+                || key == first || key == last || old.isEmpty { days.append(key) }
+            day = Self.calendar.date(byAdding: .day, value: 1, to: day)!
+        }
+        next.entries.append(days)
+        next.entries.sort { $0[0] < $1[0] }
+        next.ongoing = active || next.ongoing
+        return next
+    }
+}
+
+extension HealthFile {
+    var periodURL: URL { directory.appending(path: "periods-v1.json") }
+
+    func readPeriods() throws -> PeriodHistory {
+        do { return try PeriodHistory.decode(Data(contentsOf: periodURL)) }
+        catch CocoaError.fileReadNoSuchFile { return PeriodHistory() }
+    }
+
+    func writePeriods(_ value: PeriodHistory, replacing current: PeriodHistory) throws {
+        guard try readPeriods() == current else { throw PeriodHistory.Issue.stale }
+        let bytes = try JSONEncoder().encode(value)
+        _ = try PeriodHistory.decode(bytes)
+        try prepareDirectory()
+        try bytes.write(to: periodURL, options: [.atomic, .completeFileProtection])
+        NotificationCenter.default.post(name: .init("MyHealth.recordsSaved"), object: nil)
+    }
+}

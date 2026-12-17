@@ -13,6 +13,7 @@
 		B20100000000000000000004 /* HealthProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000004 /* HealthProfile.swift */; };
 		B20100000000000000000005 /* ProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000005 /* ProfileEditor.swift */; };
 		B20100000000000000000006 /* HealthArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000006 /* HealthArchive.swift */; };
+		B201000000000000000000A9 /* HealthBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F201000000000000000000A9 /* HealthBackup.swift */; };
 		B20100000000000000000007 /* HealthModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000007 /* HealthModel.swift */; };
 		B20100000000000000000008 /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000008 /* Dashboard.swift */; };
 		B20100000000000000000009 /* HealthStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000009 /* HealthStyle.swift */; };
@@ -42,6 +43,7 @@
 		F20100000000000000000004 /* HealthProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthProfile.swift; sourceTree = "<group>"; };
 		F20100000000000000000005 /* ProfileEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileEditor.swift; sourceTree = "<group>"; };
 		F20100000000000000000006 /* HealthArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthArchive.swift; sourceTree = "<group>"; };
+		F201000000000000000000A9 /* HealthBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthBackup.swift; sourceTree = "<group>"; };
 		F20100000000000000000007 /* HealthModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModel.swift; sourceTree = "<group>"; };
 		F20100000000000000000008 /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
 		F20100000000000000000009 /* HealthStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthStyle.swift; sourceTree = "<group>"; };
@@ -96,6 +98,7 @@
 				F20100000000000000000004 /* HealthProfile.swift */,
 				F20100000000000000000005 /* ProfileEditor.swift */,
 				F20100000000000000000006 /* HealthArchive.swift */,
+				F201000000000000000000A9 /* HealthBackup.swift */,
 				F20100000000000000000007 /* HealthModel.swift */,
 				F20100000000000000000008 /* Dashboard.swift */,
 				F20100000000000000000009 /* HealthStyle.swift */,
@@ -235,6 +238,7 @@
 				B20100000000000000000004 /* HealthProfile.swift in Sources */,
 				B20100000000000000000005 /* ProfileEditor.swift in Sources */,
 				B20100000000000000000006 /* HealthArchive.swift in Sources */,
+				B201000000000000000000A9 /* HealthBackup.swift in Sources */,
 				B20100000000000000000007 /* HealthModel.swift in Sources */,
 				B20100000000000000000008 /* Dashboard.swift in Sources */,
 				B20100000000000000000009 /* HealthStyle.swift in Sources */,

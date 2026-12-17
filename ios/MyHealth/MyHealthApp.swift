@@ -3,6 +3,7 @@ import SwiftUI
 @main @MainActor
 struct MyHealthApp: App {
     @State private var model = HealthModel()
+    @State private var backups = AutomaticBackups()
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var scheme
 
@@ -10,10 +11,17 @@ struct MyHealthApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                .environment(backups)
+                .onReceive(NotificationCenter.default.publisher(for: .init("MyHealth.recordsSaved"))) { _ in
+                    backups.schedule(model)
+                }
+                .onChange(of: model.locked) { _, _ in backups.schedule(model) }
+                .onChange(of: model.loadFailed) { _, _ in backups.schedule(model) }
+                .onChange(of: model.demo) { _, _ in backups.schedule(model) }
                 .tint(scheme == .dark ? Color.seaGlass : Color.lagoon)
                 .onChange(of: phase, initial: true) { _, state in
                     if state == .background { model.background() }
-                    if state == .active { Task { await model.refresh() } }
+                    if state == .active { backups.schedule(model); Task { await model.refresh() } }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
                     if phase == .active { Task { await model.refresh() } }
@@ -100,6 +108,61 @@ private struct RootView: View {
         if phase != .active {
             Rectangle().fill(.tide).ignoresSafeArea().overlay {
                 HealthMark().frame(width: 76, height: 76)
+            }
+        }
+    }
+}
+
+// Serialize disk work away from the main actor. A burst of saves replaces the
+// pending request, and foregrounding catches changes made before suspension.
+private actor BackupWriter {
+    func update(_ vault: BackupVault) throws -> [AutomaticCopy] {
+        try Task.checkCancellation()
+        let key = try RecoveryKey.device(create: true)
+        return try vault.updateAutomatic(key: key)
+    }
+}
+
+@MainActor @Observable
+final class AutomaticBackups {
+    private let writer = BackupWriter()
+    private var job: Task<Void, Never>?
+    private var generation = 0
+    private(set) var items = [AutomaticCopy]()
+    private(set) var status = ""
+    var pending: Bool { status == "Checking saved changes…" }
+    var enabled = !UserDefaults.standard.bool(forKey: "automaticBackupsDisabled") {
+        didSet { UserDefaults.standard.set(!enabled, forKey: "automaticBackupsDisabled") }
+    }
+
+    func schedule(_ model: HealthModel, immediate: Bool = false) {
+        generation += 1
+        let token = generation
+        job?.cancel()
+        job = nil
+        let vault = BackupVault(root: model.backupDirectory)
+        if items.isEmpty { items = (try? vault.copies()) ?? [] }
+        guard enabled, !model.demo, !model.loadFailed, !model.locked else { status = ""; return }
+        status = "Checking saved changes…"
+        job = Task {
+            for attempt in 0...2 {
+                do {
+                    if !immediate || attempt > 0 { try await Task.sleep(for: .seconds(attempt == 0 ? 1.5 : 4)) }
+                    try Task.checkCancellation()
+                    let list = try await writer.update(vault)
+                    guard generation == token else { return }
+                    items = list
+                    status = list.isEmpty ? "Waiting for your first record" : "Up to date"
+                    return
+                } catch BackupIssue.empty {
+                    if generation == token { status = "Waiting for your first record" }
+                    return
+                } catch {
+                    guard generation == token, !Task.isCancelled else { return }
+                    if attempt == 2 {
+                        status = (error as? BackupIssue)?.rawValue ?? "Backup failed. Check free space and try again."
+                    }
+                }
             }
         }
     }

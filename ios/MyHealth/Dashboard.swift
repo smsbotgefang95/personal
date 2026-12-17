@@ -255,54 +255,208 @@ private struct MetricTile: View {
 }
 
 private struct PeriodHistoryCard: View {
-    @State private var periods: [[String]] = []
-    @State private var failed = false
+    @Environment(HealthModel.self) private var model
+    var body: some View {
+        if let history = model.periods {
+            NavigationLink {
+                PeriodTracker()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "drop.fill").foregroundStyle(.pink).font(.title2)
+                        .frame(width: 42, height: 42).background(.pink.opacity(0.1), in: Circle())
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Period history").font(.headline)
+                        if let day = history.entries.last?.first {
+                            Text(history.ongoing ? "Ongoing since \(day)" : "Latest recorded start · \(day)")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        } else { Text("Log a period").foregroundStyle(.secondary) }
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                }.padding().background(.background, in: .rect(cornerRadius: 20))
+            }.buttonStyle(.plain).accessibilityIdentifier("period-history")
+        } else {
+            Button("Couldn’t read period history. Tap to retry.") { model.reloadPeriods() }
+        }
+    }
+}
+
+private struct PeriodDraft: Identifiable {
+    let id = UUID()
+    let original: PeriodHistory
+    let index: Int?
+    let title: String
+    var start: Date
+    var end: Date
+    var active: Bool
+
+    init(_ history: PeriodHistory, index: Int? = nil, ending: Bool = false) {
+        original = history
+        self.index = index
+        let days = index.map { history.entries[$0] }
+        start = days.flatMap { PeriodHistory.date($0[0]) } ?? .now
+        end = ending ? .now : (days.flatMap { PeriodHistory.date($0.last!) } ?? .now)
+        active = !ending && (index == nil ? !history.ongoing : history.ongoing && index == history.entries.indices.last)
+        title = ending ? "Period Ended" : (index == nil ? "Period Started" : "Edit period")
+    }
+}
+
+private struct PeriodTracker: View {
+    @Environment(HealthModel.self) private var model
+    @Environment(AutomaticBackups.self) private var backups
+    @State private var draft: PeriodDraft?
+    @State private var month = Date.now
 
     var body: some View {
-        VStack {
-            if failed {
-                Text("Couldn’t read period history.").foregroundStyle(.secondary)
-            } else if let latest = periods.last?.first {
-                NavigationLink {
-                    List {
-                        Section {
-                            ForEach(periods.indices.reversed(), id: \.self) { index in
-                                let days = periods[index]
-                                DisclosureGroup {
-                                    ForEach(days, id: \.self) { day in Text(day) }
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        Text(days[0]).font(.headline)
-                                        Text("\(days.count) recorded days").foregroundStyle(.secondary)
-                                    }
+        List {
+            if let history = model.periods {
+                Section {
+                    if history.ongoing, let latest = history.entries.last {
+                        Text("Ongoing since \(latest[0])").font(.headline)
+                        Button("Period Ended") {
+                            draft = PeriodDraft(history, index: history.entries.indices.last, ending: true)
+                        }.buttonStyle(.borderedProminent)
+                        Button("Add a past period") { draft = PeriodDraft(history) }
+                    } else {
+                        Button { draft = PeriodDraft(history) } label: {
+                            Label("Period Started", systemImage: "plus.circle.fill")
+                        }.buttonStyle(.borderedProminent)
+                    }
+                } footer: {
+                    Text(history.ongoing ? "Only recorded days are highlighted. Choose the last day when your period ends." : "Choose today or an earlier start. You can also enter a past period with an end date.")
+                }
+                Section {
+                    PeriodCalendar(month: $month, recorded: Set(history.entries.joined()))
+                } footer: {
+                    Label("Recorded period days", systemImage: "drop.fill").foregroundStyle(.pink)
+                }
+                Section {
+                    ForEach(history.entries.indices.reversed(), id: \.self) { i in
+                        let days = history.entries[i]
+                        Button {
+                            month = PeriodHistory.date(days[0])!
+                            draft = PeriodDraft(history, index: i)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(days.count == 1 ? days[0] : "\(days[0]) – \(days.last!)")
+                                        .font(.headline).foregroundStyle(.primary)
+                                    Text(history.ongoing && i == history.entries.indices.last ? "Ongoing" : (days.count == 1 ? "1 recorded day" : "\(days.count) recorded days"))
+                                        .font(.subheadline).foregroundStyle(.secondary)
                                 }
+                                Spacer()
+                                Image(systemName: "pencil").foregroundStyle(Color.lagoon)
                             }
-                        } header: {
-                            Text("My Cycle · \(periods.count) periods")
-                        } footer: {
-                            Text("Dates are period starts. Expand each entry to see the recorded days. Predictions are excluded.")
-                        }
-                    }.navigationTitle("Period history")
-                } label: {
-                    HStack {
-                        Image(systemName: "drop.fill").foregroundStyle(.pink)
-                        VStack(alignment: .leading) {
-                            Text("Period history").font(.headline)
-                            Text("Latest recorded start · \(latest)").font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }.padding().background(.background, in: .rect(cornerRadius: 20))
-                }.buttonStyle(.plain)
+                        }.buttonStyle(.plain)
+                    }
+                } header: {
+                    Text("\(history.entries.count) periods · \(history.entries.joined().count) recorded days")
+                } footer: {
+                    Text(backups.enabled ? "Automatic backup · \(backups.status)" : "Automatic backup is off.")
+                }
             }
-        }.task {
-            let url = HealthFile().directory.appending(path: "periods-v1.json")
-            do {
-                let records = try JSONDecoder().decode([[String]].self, from: Data(contentsOf: url))
-                guard records.allSatisfy({ !$0.isEmpty }) else { failed = true; return }
-                periods = records
-            } catch CocoaError.fileReadNoSuchFile { periods = [] }
-            catch { failed = true }
+        }
+        .navigationTitle("Period history")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $draft) { item in
+            PeriodEditor(draft: item) { month = $0 }
+        }
+    }
+}
+
+private struct PeriodCalendar: View {
+    @Binding var month: Date
+    let recorded: Set<String>
+    private let cal = PeriodHistory.calendar
+    private func shift(_ n: Int) { month = cal.date(byAdding: .month, value: n, to: month)! }
+
+    var body: some View {
+        let first = cal.dateInterval(of: .month, for: month)!.start
+        let offset = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
+        let count = cal.range(of: .day, in: .month, for: first)!.count
+        VStack(spacing: 12) {
+            HStack {
+                Button { shift(-1) } label: { Image(systemName: "chevron.left").frame(width: 40, height: 40) }
+                    .accessibilityLabel("Previous month")
+                Spacer()
+                Button { month = .now } label: { Text(month.formatted(.dateTime.month(.wide).year())).font(.headline) }
+                    .accessibilityHint("Show current month")
+                Spacer()
+                Button { shift(1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 40) }
+                    .accessibilityLabel("Next month").disabled(cal.isDate(month, equalTo: .now, toGranularity: .month))
+            }.buttonStyle(.borderless)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 6) {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(cal.veryShortStandaloneWeekdaySymbols[(cal.firstWeekday - 1 + i) % 7])
+                        .font(.caption.bold()).foregroundStyle(.secondary)
+                }
+                ForEach(0..<offset, id: \.self) { _ in Color.clear.frame(height: 1) }
+                ForEach(0..<count, id: \.self) { i in
+                    let date = cal.date(byAdding: .day, value: i, to: first)!
+                    let marked = recorded.contains(PeriodHistory.key(date))
+                    Text("\(i + 1)").font(.subheadline.weight(marked ? .bold : .regular))
+                        .minimumScaleFactor(0.6).lineLimit(1).frame(maxWidth: .infinity).frame(height: 35)
+                        .background(marked ? Color.pink.opacity(0.23) : .clear, in: Circle())
+                        .overlay(Circle().stroke(cal.isDateInToday(date) ? Color.lagoon : .clear, lineWidth: 1.5))
+                        .accessibilityLabel(date.formatted(date: .long, time: .omitted) + (marked ? ", recorded period day" : ""))
+                }
+            }
+        }
+    }
+}
+
+private struct PeriodEditor: View {
+    @Environment(HealthModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State var draft: PeriodDraft
+    let didSave: (Date) -> Void
+    @State private var deleting = false
+    @State private var message: String?
+
+    private func save(delete: Bool = false) {
+        do {
+            let next = delete ? draft.original.removing(draft.index!) :
+                try draft.original.updating(draft.index, start: draft.start, end: draft.active && draft.index == nil ? draft.start : draft.end, active: draft.active)
+            try model.savePeriods(next, replacing: draft.original)
+            didSave(draft.end)
+            dismiss()
+        } catch { message = error.localizedDescription }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    DatePicker("First day", selection: $draft.start, in: ...Date.now, displayedComponents: .date)
+                        .onChange(of: draft.start) { old, new in
+                            if draft.end < new || (draft.active && (draft.index == nil || PeriodHistory.key(draft.end) == PeriodHistory.key(old))) { draft.end = new }
+                        }
+                    Toggle("Still ongoing", isOn: $draft.active)
+                    if !draft.active || draft.index != nil {
+                        DatePicker(draft.active ? "Recorded through" : "Last day", selection: $draft.end,
+                                   in: ...Date.now, displayedComponents: .date)
+                    }
+                } footer: {
+                    Text(draft.active ? "Use Period Ended later to record the remaining days." : "The first and last day are both included.")
+                }
+                if let i = draft.index {
+                    Section("Previously recorded days") {
+                        Text(draft.original.entries[i].joined(separator: " · ")).font(.subheadline)
+                    }
+                    Section {
+                        Button("Delete period", role: .destructive) { deleting = true }
+                            .confirmationDialog("Delete this period and all its recorded days?", isPresented: $deleting, titleVisibility: .visible) {
+                                Button("Delete period", role: .destructive) { save(delete: true) }
+                            }
+                    }
+                }
+                if let message { Text(message).foregroundStyle(.red) }
+            }
+            .navigationTitle(draft.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+            }
         }
     }
 }

@@ -59,7 +59,19 @@ final class HealthModel {
         #endif
     }
 
+    var backupDirectory: URL { file.directory }
+    private(set) var periods: PeriodHistory?
+
+    func reloadPeriods() { periods = try? file.readPeriods() }
+
+    func savePeriods(_ next: PeriodHistory, replacing original: PeriodHistory) throws {
+        guard !demo, !loadFailed, !locked, periods == original else { throw PeriodHistory.Issue.stale }
+        try file.writePeriods(next, replacing: original)
+        periods = next
+    }
+
     func load() {
+        reloadPeriods()
         do {
             archive = try file.load()
             loadFailed = false
@@ -189,8 +201,10 @@ final class HealthModel {
             return
         }
         do {
-            let periods = file.directory.appending(path: "periods-v1.json")
+            guard !locked, !loadFailed else { return }
+            let periods = file.periodURL
             if FileManager.default.fileExists(atPath: periods.path) { try FileManager.default.removeItem(at: periods) }
+            self.periods = PeriodHistory()
             try commit(HealthArchive())
             clearSnapshot()
             pruneReportFiles()

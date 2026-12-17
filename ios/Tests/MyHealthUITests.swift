@@ -125,3 +125,31 @@ final class MyHealthUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No entries yet"].waitForExistence(timeout: 5))
     }
 }
+
+#if targetEnvironment(simulator)
+extension MyHealthUITests {
+    func testPeriodTracking() {
+        let app = launch()
+        func tap(_ label: String) {
+            let b = app.buttons[label].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 12), label)
+            b.tap()
+        }
+        tap("period-history")
+        tap("Period Started")
+        tap("Save")
+        tap("Period Ended")
+        tap("Save")
+        XCTAssertTrue(app.buttons["Period Started"].waitForExistence(timeout: 10))
+        tap("Previous month")
+        tap("Next month")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS '1 recorded day'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        if !row.isHittable { app.swipeUp() }
+        row.tap()
+        tap("Delete period")
+        app.buttons.matching(identifier: "Delete period").allElementsBoundByIndex.last!.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 8))
+    }
+}
+#endif
