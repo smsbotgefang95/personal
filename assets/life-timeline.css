@@ -2560,7 +2560,17 @@ body {
 #le-journal .le-tag-options { flex-wrap: wrap; gap: 7px }
 #le-journal .le-tag-options[hidden] { display: none }
 #le-journal .le-tag-options button { min-height: 36px }
-#le-journal .le-tag-review { margin: 10px 0; white-space: normal; text-align: left }
+#le-journal .le-stream > .le-filters:has(+ .le-tag-review) { margin-bottom: 0 }
+#le-journal .le-tag-review {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  gap: 3px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+#le-journal .le-tag-review:is(:hover, :focus-visible) { color: var(--pine) }
 
 #le-journal .ls-text { white-space:pre-wrap; line-height:1.75; margin:0 }
 #le-journal #ls-results { display:grid; gap:6px; max-height:42vh; overflow:auto; grid-template-columns:minmax(0,1fr) }

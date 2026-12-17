@@ -2276,7 +2276,8 @@
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
     const missing = untagged().length
     const reviewTags = missing && ['all','journal'].includes(filter)
-      ? btn('untagged', 'Review untagged journal entries · ' + missing + ' across all years', 'le-ghost le-tag-review') : ''
+      ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
+          `aria-label="Untagged (${missing}) · All years — Review journal entries"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
       if (key.startsWith('bk:')) return link('bkEdit','Continue book draft · '+(draft.fields.title||'Untitled'),key.slice(3))
       if (key.startsWith('ls:')) return link('lsEdit','Continue life story draft · '+draft.fields.date,key.slice(3))
