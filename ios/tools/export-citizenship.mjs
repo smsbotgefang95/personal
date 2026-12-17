@@ -42,7 +42,7 @@ const site = runInNewContext([
   section("const TRIBE_NAMES =", "let activeWordAudioBtn ="),
   section("const FORM_ALIASES =", "let wordFilter ="),
   `applyVocabularyPayload(overrides);
-   ({ QUESTIONS, CIVICS_VIDEO_ID, getSavedQuestionTiming, getQuestionWords,
+   ({ QUESTIONS, CIVICS_VIDEO_ID, CIVICS_VIDEO_STOP_PADDING_SECONDS, getSavedQuestionTiming, getQuestionWords,
       ...computeFrequency(), getDisplayWord, getMeaning, getWordTheme,
       WORD_THEME_LABELS, DEFAULT_WORD_OVERRIDES, getSelectedWordStatus })`
 ].join("\n"), { overrides }, { timeout: 3000 });
@@ -57,9 +57,12 @@ const questions = site.QUESTIONS.map(({ c, cZh, q, qZh, a, aZh }, id) => {
   if (qZh === "所有男性公民必须在什么时候进行兵役登记？") qZh = "所有男性必须在什么时候进行兵役登记？";
   aZh = aZh.replace("因为高额税收（无代表不纳税）", "因为税负过重（没有代议权却要纳税）");
   const timing = site.getSavedQuestionTiming(id);
-  const clipURL = timing
-    ? `https://www.youtube.com/watch?v=${site.CIVICS_VIDEO_ID}&t=${Math.floor(timing.start)}s`
-    : null;
+  assert(timing, "Missing YouTube segment for question " + (id + 1));
+  // Match playYouTubeSegment. The next question starts after an intentional gap.
+  const clipStart = timing.start;
+  const clipEnd = clipStart + Math.max(1, timing.duration - site.CIVICS_VIDEO_STOP_PADDING_SECONDS);
+  assert(Number.isFinite(clipEnd) && clipEnd > clipStart, "Invalid segment for question " + (id + 1));
+  const clipURL = `https://www.youtube.com/watch?v=${site.CIVICS_VIDEO_ID}&t=${Math.floor(clipStart)}s`;
   // getQuestionWords drops the final e in declare, vote and house. Resolve
   // each stem against the actual frequency entry for this question.
   const wordIDs = site.getQuestionWords(id).map(stem => {
@@ -67,8 +70,11 @@ const questions = site.QUESTIONS.map(({ c, cZh, q, qZh, a, aZh }, id) => {
     assert(site.wordToQs[key]?.has(id), "Unlinked word " + stem + " in question " + id);
     return key;
   });
-  return { id, c, cZh, q, qZh, a, aZh, wordIDs: [...new Set(wordIDs)], clipURL };
+  return { id, c, cZh, q, qZh, a, aZh, wordIDs: [...new Set(wordIDs)], clipURL, clipStart, clipEnd };
 });
+for (let i = 1; i < questions.length; i++) {
+  assert(questions[i - 1].clipEnd <= questions[i].clipStart, "Overlapping YouTube segments at question " + (i + 1));
+}
 
 const labels = { ...site.displayForm, ...displayForms };
 const words = Object.entries(site.counts)

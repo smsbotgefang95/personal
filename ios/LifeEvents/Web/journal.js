@@ -402,6 +402,8 @@
         ['Highlight', highlight ? `What stands out when you revisit ${moment(highlight)}?` : 'Which moment would you like to remember?'],
         ['Challenge', hard ? `What helped or would have helped during ${moment(hard)}?` : 'What felt hard this week, and what helped?'],
         ['Lesson', lesson ? `How could you apply the lesson from ${moment(lesson)} next week?` : 'What did you learn that you could try next week?'],
+        ['Continue','What should I continue?'],['Change','What should I change?'],['Stop','What should I stop doing?'],
+        ['Attention','What deserves more attention?'],['Focus','What are my three priorities for next week?'],
       ],
       Monthly: [
         ['Mood', hard ? `What was happening around ${moment(hard)} that you want to understand better?` : 'When did you feel most at ease this month?'],
@@ -719,7 +721,7 @@
     const shift = (dir, icon, name) => btn('shiftReview', I(icon), 'le-ghost', dir, `aria-label="${name} period"`)
     const quarterly = period.kind==='Quarterly'
     if (quarterly) state.asOf = today()
-    cover(quarterly?'Quarterly Life Review & Planning':'Guided reflection', period.label)
+    cover(quarterly?'Quarterly Life Review & Planning':period.kind==='Weekly'?'Weekly review & planning':'Guided reflection', period.label)
     return `<div class="le-length le-guide">
       <div class="le-filters">${reviewKinds.map(k =>
         btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')}</div>
@@ -731,6 +733,7 @@
         <div class="le-row">${btn('begin', title, 'le-go')}
         ${btn('compareReviews', state.comparing ? 'Close comparison' : 'Compare periods', 'le-ghost', '', `aria-expanded="${!!state.comparing}"`)}</div>
       </section>
+      ${period.kind==='Weekly'&&!state.comparing?lifeFocus().review(period,list):''}
       ${state.comparing ? comparison(summary) : `
         <section class="le-questions"><h3>Questions to explore</h3>
           ${reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${esc(q)}</span>${I('pen')}`, 'le-question', String(i))).join('')}
@@ -1594,7 +1597,7 @@
       totals(list),
       true,
     )
-    return `<section class="le-row le-centers">${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>
+    return `<section class="le-row le-centers">${btn('fwOpen','Today &amp; This Week','le-ghost','fwHome:'+today())}${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>
     <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
  <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
  ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
@@ -1651,6 +1654,7 @@
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
     return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+      ${x.raw.focusDate?link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
       <div class="le-row">${btn('growthMark',x.raw.growthMilestone?'Remove personal growth milestone':'Mark as personal growth milestone','le-ghost',x.id)}
       ${x.lesson.trim()?btn('growthLesson','Lesson application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id):''}</div>
  <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
@@ -1716,9 +1720,15 @@
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function lifeFocus() {
+    return window.LifeFocus({state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+      meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
+      drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
+  }
+  const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({
+    return window.LifeCompassDashboard({lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -1737,6 +1747,7 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const renderers = {
+    fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
     dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
@@ -1814,6 +1825,7 @@
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
+      fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
       sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
@@ -2017,6 +2029,10 @@
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('focus:')) {
+        const [,name,d]=key.split(':')
+        return link('fwOpen','Continue '+({fwDay:'intentions',fwWeek:'weekly focus',fwEvening:'daily reflection'})[name]+' · '+d,name+':'+d)
+      }
       if (key.startsWith('review:') && draft.reviewPeriod)
         return link('resumeReview', 'Continue ' + draft.reviewPeriod.kind.toLowerCase() + ' review · ' + draft.reviewPeriod.label, key)
       if (key === 'new') return link('write', 'Continue journal draft')
@@ -2211,7 +2227,7 @@
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -2297,6 +2313,7 @@
         $('.le-tools').insertAdjacentHTML('beforeend', btn('compose', I('plus', 18) + 'New entry', 'le-go'))
     }
     main.innerHTML = renderers[v]()
+    if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
     if (v === 'planEditor' || v === 'goalEditor') {
@@ -2396,6 +2413,7 @@
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if(action.startsWith('fw')) return lifeFocus().act(action,value)
     if (Object.hasOwn(navs, action)) home(action)
     else
       switch (action) {
@@ -2879,12 +2897,14 @@
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='fw-form') return run('fwSave')
     if (event.target.id==='pg-range') return run('growthApply')
     if (event.target.id==='pg-lesson') return run('growthSave')
     if (event.target.id==='lc-focus') return run('focusSave')
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#fw-form')) return lifeFocus().remember()
     if (event.target.closest('#pg-lesson')) {
       if(event.target.id==='pg-find') {
         const q=event.target.value.trim().toLowerCase()
@@ -2917,6 +2937,12 @@
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    if(id==='fw-date') return run('fwDate',value)
+    if(event.target.closest('#fw-form')) return lifeFocus().remember()
+    if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {
+      event.target.closest('[id^=fw-item-]').querySelector('[name=move]').parentElement.hidden=value!=='Rescheduled'
+      return
+    }
     if (event.target.closest('#le-plan-form')) return rememberPlanInput(event.target)
     const data=event.target.dataset
     if(['area','plan','filter','yearKey','category','stage'].includes(data.growth)) {
@@ -2963,7 +2989,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments','dashboard','dashSection','growthSection'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','dashboard','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

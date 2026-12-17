@@ -1067,3 +1067,22 @@ for(const phone of [true,false]) test('Growth opens on the shared web journal an
   assert.equal(server.data.events[0].growthMilestone,true)
   assert.equal(server.data.events.length,data.events.length)
 })
+
+for(const phone of [true,false]) test('Daily planning and a single private reflection on web '+phone,async t=>{
+  const {click,get,server}=await screen(t,{phone})
+  const size=server.data.events.length
+  await click('dashboard')
+  const date=get('.fw-heading').dataset.value.split(':')[1]
+  await click('fwOpen','fwDay:'+date)
+  get('[name=title0]').value='Go outside'
+  await click('fwSave')
+  assert.equal(server.data.events.length,size)
+  assert.equal(server.data.focus['day:'+date].items[0].title,'Go outside')
+  await click('fwOpen','fwEvening:'+date)
+  get('[name=answer5]').value='Visit the park'
+  await click('fwSave')
+  assert.equal(server.data.events.length,size+1)
+  assert.match(server.data.events.at(-1).notes,/Go outside/)
+  await click('back')
+  assert.ok(get('[data-do=read][data-value="daily-'+date+'"]'))
+})

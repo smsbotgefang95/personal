@@ -1,0 +1,318 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B20100000000000000000001 /* LogicPracticeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000001 /* LogicPracticeApp.swift */; };
+		B1010000000000000000000F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1010000000000000000000F /* Assets.xcassets */; };
+		B30100000000000000000001 /* LogicPracticeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30100000000000000000001 /* LogicPracticeUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		F20100000000000000000001 /* LogicPracticeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogicPracticeApp.swift; sourceTree = "<group>"; };
+		F1010000000000000000000F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F10100000000000000000007 /* LogicPractice.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LogicPractice.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F30100000000000000000001 /* LogicPracticeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LogicPracticeUITests.swift; path = Tests/LogicPracticeUITests.swift; sourceTree = "<group>"; };
+		F30100000000000000000002 /* LogicPracticeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = LogicPracticeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B10200000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10100000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A10100000000000000000002 /* LogicPractice */,
+				F30100000000000000000001 /* LogicPracticeUITests.swift */,
+				A10100000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10100000000000000000002 /* LogicPractice */ = {
+			isa = PBXGroup;
+			children = (
+				F20100000000000000000001 /* LogicPracticeApp.swift */,
+				F1010000000000000000000F /* Assets.xcassets */,
+			);
+			path = LogicPractice;
+			sourceTree = "<group>";
+		};
+		A10100000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F10100000000000000000007 /* LogicPractice.app */,
+				F30100000000000000000002 /* LogicPracticeUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10200000000000000000001 /* LogicPractice */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C10200000000000000000002 /* Build configuration list for PBXNativeTarget "LogicPractice" */;
+			buildPhases = (
+				B10200000000000000000001 /* Sources */,
+				B10200000000000000000002 /* Frameworks */,
+				B10200000000000000000004 /* Bundle logic page */,
+				B10200000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LogicPractice;
+			productName = LogicPractice;
+			productReference = F10100000000000000000007 /* LogicPractice.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A30200000000000000000001 /* LogicPracticeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C30200000000000000000001 /* LogicPracticeUITests */;
+			buildPhases = (B30200000000000000000001 /* Sources */,);
+			buildRules = ();
+			dependencies = (D30100000000000000000001 /* LogicPractice */,);
+			name = LogicPracticeUITests;
+			productName = LogicPracticeUITests;
+			productReference = F30100000000000000000002 /* LogicPracticeUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXContainerItemProxy section */
+		D30100000000000000000002 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10300000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10200000000000000000001;
+			remoteInfo = LogicPractice;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		D30100000000000000000001 /* LogicPractice */ = {
+			isa = PBXTargetDependency;
+			target = A10200000000000000000001 /* LogicPractice */;
+			targetProxy = D30100000000000000000002;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXProject section */
+		A10300000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					A10200000000000000000001 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = C10200000000000000000001 /* Build configuration list for PBXProject "LogicPractice" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A10100000000000000000001;
+			productRefGroup = A10100000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10200000000000000000001 /* LogicPractice */,
+				A30200000000000000000001 /* LogicPracticeUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B10200000000000000000004 /* Bundle logic page */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ();
+			name = "Bundle logic page";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Logic.html",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n/usr/bin/python3 -B \"$SRCROOT/tools/build-logic-page.py\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Logic.html\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B10200000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1010000000000000000000F /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B10200000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20100000000000000000001 /* LogicPracticeApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B30200000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (B30100000000000000000001 /* LogicPracticeUITests.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C10100000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C10100000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C10100000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 19;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "逻辑练习室";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LogicPractice;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C10100000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 19;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "逻辑练习室";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LogicPractice;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		C30100000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LogicPracticeUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LogicPractice;
+			};
+			name = Debug;
+		};
+		C30100000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LogicPracticeUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LogicPractice;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C10200000000000000000001 /* Build configuration list for PBXProject "LogicPractice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10100000000000000000001 /* Debug */,
+				C10100000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C10200000000000000000002 /* Build configuration list for PBXNativeTarget "LogicPractice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10100000000000000000003 /* Debug */,
+				C10100000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C30200000000000000000001 /* LogicPracticeUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C30100000000000000000001 /* Debug */,
+				C30100000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A10300000000000000000001 /* Project object */;
+}

@@ -457,3 +457,37 @@ test('Dashboard settings rebase independently across offline devices and preserv
   assert.deepEqual(server.data.events,sample.events)
   assert.deepEqual(server.data.dashboardSettings['focus:2026-10-01'].items,['Health'])
 })
+
+test('Offline rescheduling, retries and competing edits keep both dates together', async()=>{
+  const {server,mac,phone}=journal()
+  const a=await mac.launch(), b=await phone.launch()
+  const old='day:2026-12-31', next='day:2027-01-01'
+  const item={id:'item-1',title:'Walk',status:'Unfinished'}
+  const record={items:[item],answers:[],history:[],updated:'2026-12-31'}
+  const create=(id,v)=>({type:'focus',id,before:{[id]:null},value:{[id]:v}})
+  await a.enqueue(create(old,record))
+  await a.sync()
+  await b.sync()
+  const move={type:'focus',id:old,before:{[old]:record,[next]:null},value:{
+    [old]:{...record,items:[{...item,status:'Rescheduled',to:next.slice(4)}]},
+    [next]:{...record,items:[{...item,from:old.slice(4)}]}}}
+  await a.enqueue(move)
+  await b.enqueue(create(next,{...record,answers:['Independent change']}))
+  await b.sync()
+  await a.sync()
+  assert.equal(a.view.conflicts.length,1)
+  await a.choose(0,false)
+  assert.deepEqual(a.view.data.focus[old],record)
+  assert.equal(a.view.data.focus[next].answers[0],'Independent change')
+  move.before[next]=copy(a.view.data.focus[next])
+  move.value[next].answers=['Independent change']
+  await a.enqueue(move)
+  mac.dropReply=true
+  await a.sync()
+  await a.sync()
+  await b.sync()
+  assert.equal(a.cache.pending.length,0)
+  assert.equal(server.data.focus[next].items.length,1)
+  assert.deepEqual(b.cache.data.focus,move.value)
+  assert.deepEqual(server.data.events,sample.events)
+})

@@ -3,28 +3,35 @@ import SwiftUI
 struct ListeningView: View {
     @Environment(StudyPlayer.self) private var player
     @Environment(StudyProgress.self) private var progress
-    @State private var filter = StudyFilter.all
-    @State private var shuffle = false
     @State private var queueOpen = false
+    @State private var chosenID: Int?
     let content: StudyContent
 
     var body: some View {
         @Bindable var player = player
         let groups = progress.questionGroups(content.questions)
+        let filter = player.listenFilter
         let matches = groups[filter]
         NavigationStack {
             ScrollView {
                 VStack(spacing: 17) {
+                    Picker("Question audio", selection: $player.source) {
+                        ForEach(QuestionAudio.allCases, id: \.self) { source in
+                            Text(source.rawValue).tag(source)
+                        }
+                    }.pickerStyle(.segmented)
                     HStack {
                         Menu {
-                            Picker("Listen to", selection: $filter) {
+                            Picker("Listen to", selection: Binding(get: { player.listenFilter }, set: { next in
+                                player.setGroup(next, questions: groups[next], shuffled: player.shuffle)
+                            })) {
                                 ForEach(StudyFilter.allCases, id: \.self) { option in
                                     Text("\(option.name) · \(groups[option].count)").tag(option)
                                 }
                             }
                         } label: {
                             HStack {
-                                Text(filter == .all ? "All questions" : filter.name)
+                                Text(filter == .all ? "All questions" : "\(filter.name) · \(matches.count)")
                                 Image(systemName: "chevron.down").font(.caption.bold())
                             }.font(.headline)
                         }
@@ -35,8 +42,8 @@ struct ListeningView: View {
                     }
                     if let item = player.list.current {
                         nowPlaying(item)
-                        controls
-                        if player.list.mode != .questions && (player.answering || !player.playing) {
+                        controls(matches)
+                        if !player.queueUsesVoice || (player.list.mode != .questions && (player.answering || !player.playing)) {
                             VStack(alignment: .leading, spacing: 9) {
                                 Text("ANSWER").font(.caption.bold()).tracking(1.2).foregroundStyle(Color.ocean)
                                 Text(item.a).font(.headline).foregroundStyle(Color.ink)
@@ -47,27 +54,19 @@ struct ListeningView: View {
                         ContentUnavailableView("No questions in this list", systemImage: "headphones",
                                                description: Text("Choose a different group to start listening."))
                     }
-                    VStack(alignment: .leading, spacing: 12) {
-                        Picker("Read aloud", selection: $player.list.mode) {
-                            ForEach(ReadingMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }.pickerStyle(.menu).frame(maxWidth: .infinity, alignment: .leading)
-                        Divider()
-                        HStack {
-                            Text("Speed")
-                            Picker("Speed", selection: $player.speed) {
-                                ForEach([Float(0.75), 0.9, 1, 1.2], id: \.self) { rate in
-                                    Text("\(rate.formatted())×").tag(rate)
-                                }
-                            }.pickerStyle(.segmented).labelsHidden()
+                    if player.queueUsesVoice {
+                        if player.source == .youtube {
+                            Label(player.offline ? "Offline · Using iPhone voice" : "Using iPhone voice for this session",
+                                  systemImage: "speaker.wave.2")
+                                .font(.subheadline).foregroundStyle(.secondary)
                         }
-                        Divider()
-                        Stepper("Think time · \(Int(player.list.thinkingTime)) sec",
-                                value: $player.list.thinkingTime, in: 0...10, step: 1)
-                        Text(player.playing || player.paused
-                             ? "Voice settings apply to the next question."
-                             : "Uses iPhone voices. You can lock the screen while listening.")
+                        voiceSettings
+                    } else {
+                        Label("Plays the original question and answer on screen. Choose iPhone voice for offline or locked-screen listening.",
+                              systemImage: "play.rectangle")
                             .font(.footnote).foregroundStyle(.secondary)
-                    }.studyCard()
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }.padding()
             }
             .studyCanvas()
@@ -77,19 +76,43 @@ struct ListeningView: View {
                     ToolbarItem(placement: .topBarTrailing) { Button("Stop") { player.stop() } }
                 }
             }
-            .onChange(of: filter) { reload(matches) }
-            .onChange(of: shuffle) { reload(matches) }
-            .onChange(of: player.playing || player.paused ? nil : matches.map(\.id), initial: true) { _, ids in
+            .onChange(of: player.playing || player.paused || player.recording != nil ? nil : matches.map(\.id), initial: true) { _, ids in
                 if let ids, Set(ids) != Set(player.list.items.map(\.id)) {
-                    reload(matches)
+                    player.setGroup(filter, questions: matches, shuffled: player.shuffle)
                 }
             }
-            .sheet(isPresented: $queueOpen) { queue }
+            .sheet(isPresented: $queueOpen, onDismiss: {
+                guard let chosenID else { return }
+                self.chosenID = nil
+                player.select(player.list.items, startID: chosenID)
+                player.toggleQueue()
+            }) { queue }
         }
     }
 
-    private func reload(_ matches: [StudyQuestion]) {
-        player.select(shuffle ? matches.shuffled() : matches)
+    private var voiceSettings: some View {
+        @Bindable var player = player
+        return VStack(alignment: .leading, spacing: 12) {
+            Picker("Read aloud", selection: $player.list.mode) {
+                ForEach(ReadingMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.menu).frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            HStack {
+                Text("Speed")
+                Picker("Speed", selection: $player.speed) {
+                    ForEach([Float(0.75), 0.9, 1, 1.2], id: \.self) { rate in
+                        Text("\(rate.formatted())×").tag(rate)
+                    }
+                }.pickerStyle(.segmented).labelsHidden()
+            }
+            Divider()
+            Stepper("Think time · \(Int(player.list.thinkingTime)) sec",
+                    value: $player.list.thinkingTime, in: 0...10, step: 1)
+            Text(player.playing || player.paused
+                 ? "Voice settings apply to the next question."
+                 : "Uses iPhone voices. You can lock the screen while listening.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }.studyCard()
     }
 
     private func nowPlaying(_ item: StudyQuestion) -> some View {
@@ -109,18 +132,20 @@ struct ListeningView: View {
         .background(Color.deepSea, in: RoundedRectangle(cornerRadius: 24))
     }
 
-    private var controls: some View {
+    private func controls(_ matches: [StudyQuestion]) -> some View {
         HStack(spacing: 0) {
-            Button { shuffle.toggle() } label: {
+            Button {
+                player.setGroup(player.listenFilter, questions: matches, shuffled: !player.shuffle)
+            } label: {
                 Image(systemName: "shuffle").frame(width: 44, height: 44)
-                    .foregroundStyle(shuffle ? Color.ocean : Color.secondary)
-            }.accessibilityLabel("Shuffle").accessibilityAddTraits(shuffle ? .isSelected : [])
+                    .foregroundStyle(player.shuffle ? Color.ocean : Color.secondary)
+            }.accessibilityLabel("Shuffle").accessibilityAddTraits(player.shuffle ? .isSelected : [])
             Spacer()
             Button { player.skip(-1) } label: {
                 Image(systemName: "backward.end.fill").font(.title2).frame(width: 44, height: 44)
             }.accessibilityLabel("Previous question")
             Spacer()
-            Button { player.toggle() } label: {
+            Button { player.toggleQueue() } label: {
                 Image(systemName: player.playing ? "pause.fill" : "play.fill")
                     .font(.title2).frame(width: 68, height: 68)
                     .foregroundStyle(Color.card).background(Color.ocean, in: Circle())
@@ -143,9 +168,8 @@ struct ListeningView: View {
         NavigationStack {
             List(player.list.items) { item in
                 Button {
-                    player.select(player.list.items, startID: item.id)
+                    chosenID = item.id
                     queueOpen = false
-                    player.play()
                 } label: {
                     HStack {
                         Text("Q\(item.id + 1)").font(.subheadline.bold()).frame(width: 50, alignment: .leading)

@@ -3,7 +3,6 @@ import SwiftUI
 struct QuestionsView: View {
     @Environment(StudyProgress.self) private var progress
     @Environment(StudyPlayer.self) private var player
-    @AppStorage("lastQuestion") private var lastQuestion = -1
     @AppStorage("showChinese") private var showChinese = true
     @State private var filter = StudyFilter.all
     @State private var topic = ""
@@ -12,6 +11,7 @@ struct QuestionsView: View {
     @State private var settings = false
     @State private var selection: StudySelection?
     let content: StudyContent
+    let showListen: () -> Void
 
     private struct StudySelection: Hashable {
         let questions: [StudyQuestion]
@@ -33,6 +33,16 @@ struct QuestionsView: View {
 
     private var needsAttention: Bool {
         !progress.conflicts.isEmpty || !progress.wordConflicts.isEmpty || progress.errorMessage != nil
+    }
+
+    // The overview always counts the whole deck, even during a topic search.
+    private var learnedQuestions: [StudyQuestion] {
+        progress.questionGroups(content.questions)[.marked(.learned)]
+    }
+
+    private func playLearned(startingAt id: Int?) {
+        player.playLearned(learnedQuestions, startingAt: id)
+        showListen()
     }
 
     var body: some View {
@@ -78,7 +88,8 @@ struct QuestionsView: View {
                                 } label: {
                                     QuestionSummary(question: question, chinese: showChinese)
                                 }.buttonStyle(.plain)
-                                SpeakButton(text: question.q)
+                                .accessibilityIdentifier("studyQuestion\(question.id + 1)")
+                                QuestionPlayButton(question: question, playLearned: playLearned)
                             }.studyCard()
                         }
                         if selected.isEmpty {
@@ -97,7 +108,7 @@ struct QuestionsView: View {
             .refreshable { await progress.sync() }
             .navigationTitle("Citizenship Prep")
             .navigationDestination(item: $selection) { selection in
-                QuestionReader(questions: selection.questions, startID: selection.startID)
+                QuestionReader(questions: selection.questions, startID: selection.startID, playLearned: playLearned)
             }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -118,8 +129,7 @@ struct QuestionsView: View {
 
     private var overview: some View {
         let total = content.questions.count
-        let learned = progress.questionGroups(content.questions)[.marked(.learned)].count
-        let resume = content.questions.first { $0.id == lastQuestion }
+        let learned = learnedQuestions.count
         return VStack(alignment: .leading, spacing: 15) {
             HStack {
                 VStack(alignment: .leading, spacing: 9) {
@@ -136,18 +146,21 @@ struct QuestionsView: View {
                 Image("Book").resizable().scaledToFit()
                     .frame(width: 92, height: 92).accessibilityHidden(true)
             }
-            Button {
-                selection = StudySelection(questions: content.questions, startID: resume?.id ?? 0)
-            } label: {
-                HStack {
-                    Text(resume.map { "Resume at question \($0.id + 1)" } ?? "Start studying")
-                    Spacer()
-                    Image(systemName: "arrow.right")
-                }
-                .font(.headline).foregroundStyle(Color(red: 0.04, green: 0.23, blue: 0.29))
-                .padding(.horizontal, 16).padding(.vertical, 13)
-                .background(.white, in: RoundedRectangle(cornerRadius: 14))
-            }.accessibilityIdentifier("openDeck")
+            if learned > 0 {
+                Button { playLearned(startingAt: nil) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "play.circle.fill").font(.title2)
+                        Text(learned == 1 ? "Play 1 learned question" : "Play all \(learned) learned")
+                            .font(.headline).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Text(player.offline ? "iPhone voice · Offline" : "YouTube")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(Color(red: 0.04, green: 0.20, blue: 0.26))
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .background(Color.sun, in: RoundedRectangle(cornerRadius: 14))
+                }.accessibilityIdentifier("playLearned")
+            }
         }
         .foregroundStyle(.white).padding(20)
         .background(Color.deepSea, in: RoundedRectangle(cornerRadius: 24))
@@ -200,15 +213,16 @@ struct QuestionSummary: View {
 struct QuestionReader: View {
     @Environment(StudyProgress.self) private var progress
     @Environment(StudyPlayer.self) private var player
-    @AppStorage("lastQuestion") private var lastQuestion = -1
     @AppStorage("showChinese") private var showChinese = true
     @State private var revealed = false
     @State private var position: Int
     private let deck: [StudyQuestion]
+    private let playLearned: ((Int?) -> Void)?
 
-    init(questions: [StudyQuestion], startID: Int) {
+    init(questions: [StudyQuestion], startID: Int, playLearned: ((Int?) -> Void)? = nil) {
         // Freeze the filtered deck so marking a card doesn't change the next one.
         deck = questions
+        self.playLearned = playLearned
         _position = State(initialValue: questions.firstIndex { $0.id == startID } ?? 0)
     }
 
@@ -219,7 +233,7 @@ struct QuestionReader: View {
                 Text(showChinese ? "\(item.c) · \(item.cZh)" : item.c)
                     .font(.subheadline.weight(.medium)).foregroundStyle(Color.ocean)
                 VStack(alignment: .leading, spacing: 15) {
-                    passage(title: "QUESTION \(item.id + 1)", text: item.q, translated: item.qZh)
+                    passage(title: "QUESTION \(item.id + 1)", text: item.q, translated: item.qZh, question: item)
                     Divider()
                     if revealed {
                         passage(title: "ANSWER", text: item.a, translated: item.aZh)
@@ -279,17 +293,21 @@ struct QuestionReader: View {
         .onChange(of: position, initial: true) {
             player.stopPreview()
             revealed = false
-            lastQuestion = deck[position].id
         }
         .onDisappear { player.stopPreview() }
     }
 
-    private func passage(title: String, text: String, translated: String) -> some View {
+    private func passage(title: String, text: String, translated: String, question: StudyQuestion? = nil) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text(title).font(.caption.bold()).tracking(1.2).foregroundStyle(Color.ocean)
                 Spacer()
-                SpeakButton(text: text)
+                if let question {
+                    QuestionPlayButton(question: question, showTitle: true, playLearned: playLearned)
+                } else {
+                    Text("iPhone voice").font(.caption).foregroundStyle(.secondary)
+                    SpeakButton(text: text)
+                }
             }
             Text(text).font(.title3.weight(.semibold)).foregroundStyle(Color.ink).textSelection(.enabled)
             if showChinese { Text(translated).foregroundStyle(.secondary) }

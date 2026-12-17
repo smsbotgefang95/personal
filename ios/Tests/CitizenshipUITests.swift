@@ -8,12 +8,13 @@ final class CitizenshipUITests: XCTestCase {
         app.launchArguments += ["-offlineUITest", "-AppleLanguages", "(en)"]
         app.launch()
 
-        let deck = app.buttons["openDeck"]
-        XCTAssertTrue(deck.waitForExistence(timeout: 30))
+        let firstQuestion = app.buttons["studyQuestion1"]
+        XCTAssertTrue(firstQuestion.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["openDeck"].exists)
         XCTAssertEqual(app.buttons["Auto"].value as? String, "100")
         XCTAssertEqual(app.buttons["Review"].value as? String, "0")
         XCTAssertEqual(app.buttons["Learning"].value as? String, "0")
-        deck.tap()
+        firstQuestion.tap()
         let reveal = app.buttons["Show answer"]
         XCTAssertTrue(reveal.waitForExistence(timeout: 10))
         reveal.tap()
@@ -27,6 +28,12 @@ final class CitizenshipUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Vocabulary"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Listen"].tap()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
+        let sources = app.segmentedControls
+        XCTAssertTrue(sources.buttons["YouTube"].isSelected)
+        sources.buttons["iPhone voice"].tap()
+        XCTAssertTrue(sources.buttons["iPhone voice"].isSelected)
+        sources.buttons["YouTube"].tap()
+        XCTAssertTrue(sources.buttons["YouTube"].isSelected)
         app.buttons["Next question"].tap()
         XCTAssertTrue(app.staticTexts["What does the Constitution do?"].waitForExistence(timeout: 5))
 

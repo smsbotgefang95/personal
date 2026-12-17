@@ -24,6 +24,9 @@ struct StudyQuestion: Codable, Identifiable, Hashable {
     /// The site's automatic question status uses these keys directly.
     let wordIDs: [String]
     let clipURL: URL?
+    /// Absolute seconds in the original video. Older decks only have a watch link.
+    private(set) var clipStart: TimeInterval? = nil
+    private(set) var clipEnd: TimeInterval? = nil
 }
 
 struct StudyWord: Codable, Identifiable, Hashable {

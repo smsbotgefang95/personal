@@ -16,11 +16,13 @@
 		B20100000000000000000007 /* ProgressTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000007 /* ProgressTransport.swift */; };
 		B20100000000000000000008 /* ListeningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000008 /* ListeningView.swift */; };
 		B20100000000000000000009 /* StudyPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000009 /* StudyPlayer.swift */; };
+		B20100000000000000000010 /* RecordingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20100000000000000000010 /* RecordingSheet.swift */; };
 		B2010000000000000000000A /* StudyPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000A /* StudyPlaylist.swift */; };
 		B2010000000000000000000B /* PracticeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000B /* PracticeSession.swift */; };
 		B2010000000000000000000C /* PracticeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000C /* PracticeView.swift */; };
 		B2010000000000000000000D /* SyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2010000000000000000000D /* SyncView.swift */; };
 		B10100000000000000000006 /* citizenship.json in Resources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000006 /* citizenship.json */; };
+		B10100000000000000000011 /* YouTubePlayer.html in Resources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000011 /* YouTubePlayer.html */; };
 		B1010000000000000000000F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1010000000000000000000F /* Assets.xcassets */; };
 		B30100000000000000000001 /* CitizenshipUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30100000000000000000001 /* CitizenshipUITests.swift */; };
 /* End PBXBuildFile section */
@@ -35,11 +37,13 @@
 		F20100000000000000000007 /* ProgressTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressTransport.swift; sourceTree = "<group>"; };
 		F20100000000000000000008 /* ListeningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningView.swift; sourceTree = "<group>"; };
 		F20100000000000000000009 /* StudyPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyPlayer.swift; sourceTree = "<group>"; };
+		F20100000000000000000010 /* RecordingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingSheet.swift; sourceTree = "<group>"; };
 		F2010000000000000000000A /* StudyPlaylist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyPlaylist.swift; sourceTree = "<group>"; };
 		F2010000000000000000000B /* PracticeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeSession.swift; sourceTree = "<group>"; };
 		F2010000000000000000000C /* PracticeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeView.swift; sourceTree = "<group>"; };
 		F2010000000000000000000D /* SyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncView.swift; sourceTree = "<group>"; };
 		F10100000000000000000006 /* citizenship.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "citizenship.json"; sourceTree = "<group>"; };
+		F10100000000000000000011 /* YouTubePlayer.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "YouTubePlayer.html"; sourceTree = "<group>"; };
 		F2010000000000000000000E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F1010000000000000000000F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F10100000000000000000007 /* Citizenship.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Citizenship.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -79,6 +83,7 @@
 				F20100000000000000000007 /* ProgressTransport.swift */,
 				F20100000000000000000008 /* ListeningView.swift */,
 				F20100000000000000000009 /* StudyPlayer.swift */,
+				F20100000000000000000010 /* RecordingSheet.swift */,
 				F2010000000000000000000A /* StudyPlaylist.swift */,
 				F2010000000000000000000B /* PracticeSession.swift */,
 				F2010000000000000000000C /* PracticeView.swift */,
@@ -94,6 +99,7 @@
 			isa = PBXGroup;
 			children = (
 				F10100000000000000000006 /* citizenship.json */,
+				F10100000000000000000011 /* YouTubePlayer.html */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -194,6 +200,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B10100000000000000000006 /* citizenship.json in Resources */,
+				B10100000000000000000011 /* YouTubePlayer.html in Resources */,
 				B1010000000000000000000F /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -214,6 +221,7 @@
 				B20100000000000000000007 /* ProgressTransport.swift in Sources */,
 				B20100000000000000000008 /* ListeningView.swift in Sources */,
 				B20100000000000000000009 /* StudyPlayer.swift in Sources */,
+				B20100000000000000000010 /* RecordingSheet.swift in Sources */,
 				B2010000000000000000000A /* StudyPlaylist.swift in Sources */,
 				B2010000000000000000000B /* PracticeSession.swift in Sources */,
 				B2010000000000000000000C /* PracticeView.swift in Sources */,
@@ -261,14 +269,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Citizenship/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Citizenship Prep";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Citizenship;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -283,14 +291,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Citizenship/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Citizenship Prep";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.Citizenship;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
