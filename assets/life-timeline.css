@@ -2652,8 +2652,8 @@ body {
 #le-journal #le-tag-panel { padding: 0 8px 8px }
 #le-journal .le-tag-results { max-height: min(32vh, 240px); overflow-y: auto; overscroll-behavior: contain }
 #le-journal .le-tag-picker [hidden] { display: none }
-#le-journal .le-tag-results button:disabled { opacity: .6 }
-#le-journal .le-tag-results button:disabled::after { content: ' ✓' }
+#le-journal .le-tag-results button[aria-pressed=true] { color: var(--pine); font-weight: 600 }
+#le-journal .le-tag-results button[aria-pressed=true]::after { content: ' ✓' }
 #le-journal .le-tag-results button:enabled:is(:hover,:focus-visible) { background: var(--edge) }
 
 #le-journal .lm-tools {

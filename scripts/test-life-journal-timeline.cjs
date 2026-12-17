@@ -1106,7 +1106,7 @@ function chooseSavedTag(find, name, term, existing) {
   }
   assert.equal(toggle.getAttribute('aria-expanded'),'true')
   assert.equal(search.ownerDocument.activeElement,search)
-  assert.ok(matches().find(o => o.value === existing).disabled)
+  assert.equal(matches().find(o => o.value === existing).getAttribute('aria-pressed'),'true')
   filter('zzzzz')
   assert.equal(matches().length,0)
   assert.equal(panel.querySelector('[role=status]').hidden,false)
@@ -1117,7 +1117,7 @@ function chooseSavedTag(find, name, term, existing) {
   assert.equal(panel.hidden,false)
   assert.equal(toggle.getAttribute('aria-expanded'),'true')
   assert.equal(search.ownerDocument.activeElement,search)
-  assert.ok(matches().find(o => o.value === name).disabled)
+  assert.equal(matches().find(o => o.value === name).getAttribute('aria-pressed'),'true')
 }
 
 for (const phone of [false, true]) test('compact review link includes earlier years, phone=' + phone, async t => {
@@ -1149,7 +1149,11 @@ for (const phone of [false, true]) test('web journal saves multiple saved tags w
   assert.equal(get('[name=entryTags]').value, 'Custom, humor, 家庭, Travel')
   field('entryTags', 'Custom, humor, 家庭')
   get('.le-tag-picker > button').click()
-  assert.equal(get('#le-tag-panel button[value="Travel"]').disabled,false)
+  assert.equal(get('#le-tag-panel button[value="Travel"]').getAttribute('aria-pressed'),'false')
+  get('#le-tag-panel button[value="Humor" i]').click()
+  assert.equal(get('#le-tag-panel').hidden,false)
+  await click('save')
+  assert.equal(server.data.events.at(-1).entryTags, 'Custom, 家庭')
 })
 
 test('existing entry can add a saved tag without changing its type', async t => {
