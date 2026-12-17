@@ -1,7 +1,7 @@
 'use strict'
 // Keep plans outside the journal until a reflection is explicitly saved.
 window.LifeFocus = function lifeFocus({
-  state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
+  connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify,
 }) {
@@ -134,7 +134,7 @@ window.LifeFocus = function lifeFocus({
     }).join('')
     const linked=list.map(x=>{
       const lesson=stories.find(s=>s.id===x.lesson && s.lesson.trim())
-      return (goals[x.goal]?link('seeGoal',goals[x.goal].title,x.goal):'')+
+      return note(x.title)+connections('item:'+x.id)+(goals[x.goal]?link('seeGoal',goals[x.goal].title,x.goal):'')+
         (data.commitments?.[x.plan]?link('seePlan',data.commitments[x.plan].plan.title,x.plan):'')+
         (lesson?link('read',lesson.lesson,lesson.id):'')+
         (x.priority?open('fwWeek','Review weekly focus'):'')

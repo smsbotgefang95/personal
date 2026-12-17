@@ -146,6 +146,22 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if (p.type === 'values') {
+        const v=p.value
+        check(v.id===p.id && validDate(v.date) && validDate(v.updated) &&
+          ['value','annotation','review','principle'].includes(v.kind) &&
+          typeof v.title==='string' && Array.isArray(v.history) && Array.isArray(v.refs))
+        const library=data.valuesLibrary||{}
+        const other=library[p.id]??null
+        // A sixth concurrent selection requires a fresh choice after sync.
+        if(v.core && Object.values(library).filter(x=>x.id!==p.id && x.core).length>=5) {
+          clash(index,p,'id','Five core values already selected',v)
+          continue
+        }
+        if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
+        data.valuesLibrary={...library,[p.id]:v}
+        continue
+      }
       if (p.type === 'focus') {
         const keys=Object.keys(p.value)
         check(keys.length>=1 && keys.length<=2 && keys.includes(p.id))
