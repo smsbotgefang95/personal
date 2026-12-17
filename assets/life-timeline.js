@@ -889,11 +889,13 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     return /\S/.test(text) && !/^\s*(?:•|[-*](?:\s|$)|\d+[.)]\s)/.test(text)
   }
   const normalizeMarkers = (text) => text.replace(/^[ \t]*(•|[-*](?=[ \t]))[ \t]*/gm, '$1 ')
-  function pastedNotes(text, prefix, suffix) {
+  function pastedNotes(text, prefix, suffix, collapsed) {
     const lines = normalizeMarkers(text.replace(/\r\n?|[\u2028\u2029]/g, '\n')).split('\n')
     const emptyMarker = /^\s*(?:[•*-]|\d+[.)])\s*$/.test(prefix)
-    // A paste within existing text is a fragment, not a new list item.
-    if (lines.length === 1 && (suffix.trim() || (prefix.trim() && !emptyMarker) || !text.trim())) return text
+    // Only a caret at the end of a filled bullet starts another item.
+    // Keep replacements and mid-sentence pastes inline.
+    const appendItem = collapsed && text.trim() && !suffix.trim() && /^\s*(?:•\s*|[-*]\s+)\S/.test(prefix)
+    if (lines.length === 1 && !appendItem && (suffix.trim() || (prefix.trim() && !emptyMarker) || !text.trim())) return text
     return lines.map((line, index) => {
       if (!line.trim()) return ''
       const item = line.trimStart()
@@ -970,7 +972,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       if (row) before.setStart(row, 0)
       inserting = true
       try {
-        document.execCommand('insertText', false, pastedNotes(text, before.toString(), after.toString()))
+        document.execCommand('insertText', false, pastedNotes(text, before.toString(), after.toString(), selection.isCollapsed))
       } finally {
         inserting = false
       }
@@ -1024,7 +1026,8 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         event.preventDefault()
         const prefix = notes.value.slice(0, notes.selectionStart).split('\n').pop()
         const suffix = notes.value.slice(notes.selectionEnd).split('\n', 1)[0]
-        notes.setRangeText(pastedNotes(text, prefix, suffix), notes.selectionStart, notes.selectionEnd, 'end')
+        const { selectionStart, selectionEnd } = notes
+        notes.setRangeText(pastedNotes(text, prefix, suffix, selectionStart === selectionEnd), selectionStart, selectionEnd, 'end')
         notes.dispatchEvent(new Event('input', { bubbles: true }))
       })
       function startNote(event) {

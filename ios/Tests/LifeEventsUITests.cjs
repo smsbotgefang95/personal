@@ -379,7 +379,10 @@ for (const phone of [false, true]) {
     assert.equal(paste('', '聚餐\r\n  • Already marked\n\nThird'), '• 聚餐\n• Already marked\n\n• Third')
     assert.equal(paste('• ', '• Fourth\nFifth'), '• Fourth\n• Fifth')
     assert.equal(paste('• Existing', 'One\nTwo'), '• Existing\n• One\n• Two')
-    assert.equal(paste('• Existing', ' text'), '• Existing text')
+    assert.equal(paste('• Existing', ' text'), '• Existing\n• text')
+    assert.equal(paste('• 聚餐', '• 交谈'), '• 聚餐\n• 交谈')
+    assert.equal(paste('• Existing', ' text', ' here'), '• Existing text')
+    assert.equal(paste('Plain', ' text'), 'Plain text')
     assert.equal(paste('', '- One\n* Two\n3. Three'), '- One\n* Two\n3. Three')
   })
 
