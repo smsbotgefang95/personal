@@ -919,3 +919,35 @@ for (const phone of [false,true]) test('Patterns web evidence and local dismissa
   await click('read','walk2')
   assert.equal(server.revision,7)
 })
+
+for (const phone of [false,true]) test('Personal Commitments web save, completion and pause, phone='+phone, async t => {
+  const data = fixture()
+  for (const n of [1,2]) data.events.push({
+    id:'trail'+n, date:'2024-0'+n+'-05', title:'Trail walk', area:'Health', energy:'Energizing'
+  })
+  const {click,get,server} = await screen(t,{phone,data})
+  const events = JSON.stringify(server.data.events)
+  await click('year')
+  await click('commitments')
+  await click('planNew')
+  await click('back')
+  assert.equal(server.revision,7)
+  await click('patterns')
+  await click('patternPlan')
+  assert.equal(get('#le-linked-count').textContent,'2')
+  get('[name=title]').value = 'Walk outside'
+  get('[name=target]').value = '2'
+  await click('planSave')
+  assert.equal(get('.le-plan-count strong').textContent,'0 / 2')
+  await click('planLog')
+  await click('planSave')
+  assert.equal(get('.le-plan-count strong').textContent,'1 / 2')
+  await click('planEdit')
+  get('[name=status]').value = 'Paused'
+  await click('planSave')
+  const [record] = Object.values(server.data.commitments)
+  assert.equal(record.plan.status,'Paused')
+  assert.equal(record.plan.linkedIds.length,2)
+  assert.equal(Object.keys(record.log).length,1)
+  assert.equal(JSON.stringify(server.data.events),events)
+})

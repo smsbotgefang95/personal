@@ -103,6 +103,35 @@ const Journal = (() => {
     check(validTargets(before) && validTargets(targets))
     return { type:'priorities', id:'Life Balance priorities', before, targets }
   }
+  const frequencies = ['Daily','Weekly','Monthly','Yearly']
+  const commitmentStates = ['Active','Paused','Completed','Abandoned']
+  function validPlan(p) {
+    return p && typeof p.title === 'string' && p.title.trim().length > 0 &&
+      typeof p.purpose === 'string' && frequencies.includes(p.frequency) &&
+      Number.isSafeInteger(p.target) && p.target > 0 && p.target <= 9999 &&
+      validDate(p.start) && (p.end === '' || (validDate(p.end) && p.end >= p.start)) &&
+      commitmentStates.includes(p.status) && Array.isArray(p.linkedIds) &&
+      p.linkedIds.every(id => typeof id === 'string')
+  }
+  // Keep a plan and each occurrence independent. Two offline logs, even on
+  // the same date, must survive a rebase without duplicating a retried save.
+  function commitment(id, before, value, occurrence = '') {
+    check(/^plan-[a-f0-9]+$/.test(id))
+    if (occurrence) {
+      check(/^log-[a-f0-9]+$/.test(occurrence))
+      check(validDate(value.date) && typeof value.note === 'string')
+    } else check(validPlan(value))
+    return {type:'commitment', id, before, value, occurrence}
+  }
+  function projectCommitment(data, p, conflict) {
+    commitment(p.id, p.before, p.value, p.occurrence)
+    const record = data.commitments?.[p.id] ?? {}
+    const log = record.log ?? {}
+    const other = (p.occurrence ? log[p.occurrence] : record.plan) ?? null
+    if (!equal(other,p.before) && !equal(other,p.value)) conflict(other)
+    const update = p.occurrence ? {log:{...log,[p.occurrence]:p.value}} : {plan:p.value}
+    data.commitments = {...data.commitments,[p.id]:{...record,...update}}
+  }
   function project(cache) {
     const data = {
       ...cache.data,
@@ -113,6 +142,10 @@ const Journal = (() => {
     const conflicts = []
     const clash = (index, p, field, other, mine) => conflicts.push({ index, id: p.id, field, other, mine })
     for (const [index, p] of cache.pending.entries()) {
+      if (p.type === 'commitment') {
+        projectCommitment(data, p, other => clash(index,p,null,other,p.value))
+        continue
+      }
       if (p.type === 'priorities') {
         check(validTargets(p.targets))
         const other = data.balanceTargets ?? {}
@@ -391,6 +424,7 @@ const Journal = (() => {
     patch,
     reflection,
     priorities,
+    commitment, validPlan, frequencies, commitmentStates,
     validTargets,
     project,
     rebase,

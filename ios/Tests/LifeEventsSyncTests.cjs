@@ -407,3 +407,32 @@ test('Life Balance resolves conflicting allocations atomically while retaining u
   await b.sync()
   assert.deepEqual(server.data.balanceTargets,{Social:100})
 })
+
+test('Independent completion logs survive two offline writers, replay and conflicting plan edits',async()=>{
+  const {commitment} = require('../LifeEvents/Web/model.js')
+  const {mac,phone,server}=journal()
+  const a=await mac.launch(), b=await phone.launch()
+  const id='plan-01'
+  const plan={title:'Walk',purpose:'Fresh air',target:3,frequency:'Weekly',start:'2026-01-01',
+    end:'',linkedIds:[imported.id],status:'Active'}
+  const completion={date:'2026-02-10',note:'Park'}
+  assert.throws(()=>commitment(id,null,{...plan,target:0}))
+  await a.enqueue(commitment(id,null,plan))
+  await a.sync()
+  await b.sync()
+  await a.enqueue(commitment(id,null,completion,'log-01'))
+  await b.enqueue(commitment(id,null,completion,'log-02'))
+  await a.enqueue(commitment(id,plan,{...plan,status:'Paused'}))
+  await b.enqueue(commitment(id,plan,{...plan,target:5}))
+  await a.sync()
+  await b.sync()
+  assert.equal(b.view.conflicts.length,1)
+  await b.choose(0,true)
+  await b.sync()
+  await a.sync()
+  await a.enqueue(commitment(id,null,completion,'log-01'))
+  await a.sync()
+  assert.equal(server.data.commitments[id].plan.target,5)
+  assert.equal(Object.keys(server.data.commitments[id].log).length,2)
+  assert.equal(a.cache.pending.length,0)
+})

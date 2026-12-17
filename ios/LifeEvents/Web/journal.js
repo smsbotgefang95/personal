@@ -798,7 +798,7 @@
         <h3>${esc(g.label)}</h3>
         <details><summary>Dates &amp; evidence</summary>${[...g.hits.values()].map(({x,evidence})=>
           `<p>${esc(displayDate(x))} · ${link('read',x.title,x.id)}<br>${esc(evidence)}</p>`).join('')}</details>
-        <div class="le-row">${state.showHidden?'':btn('patternStep','Create follow-up','le-go',i)}
+        <div class="le-row le-plan-actions">${state.showHidden?'':btn('patternStep','Create follow-up','le-go',i)+btn('patternPlan','Make commitment','le-ghost',i)}
         ${btn('patternHide',state.showHidden?'Restore':'Dismiss','le-ghost',i)}</div></article>`
     }).join('')
     return `<div class="le-length"><p>Two or more entries with the same topic or, if missing, title. Challenges require low moods across different months. Positive activities and people use Good or Great moods. Decisions require unanimous Yes by topic or area. Lessons and open steps match wording.</p>
@@ -806,7 +806,167 @@
       ${hidden||state.showHidden?btn('patternToggle',state.showHidden?'Back to patterns':'Dismissed · '+hidden,'le-ghost'):''}
       ${cards||'<p>No matching patterns yet.</p>'}</div>`
   }
-  const centers = {patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  // A commitment is separate from its supporting memories. Only an explicit
+  // completion counts toward the target. Never derive activity from a link.
+  function planId(prefix) {
+    return prefix + '-' + Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2,'0')).join('')
+  }
+  const planRecords = () => replica.view.data.commitments ?? {}
+  const logEntries = record => Object.entries(record.log ?? {})
+    .filter(([,entry]) => !entry.removed && Journal.validDate(entry.date))
+    .sort((a,b) => b[1].date.localeCompare(a[1].date))
+  function planCard(id,record,now) {
+    const p = record.plan
+    const logs = logEntries(record)
+    const anchor = now < p.start ? p.start : p.end && now > p.end ? p.end : now
+    const period = p.frequency === 'Daily' ? {start:anchor,end:anchor,label:longdate(anchor)}
+      : reviewPeriod(p.frequency,anchor)
+    const count = logs.filter(([,x]) => x.date >= period.start && x.date <= period.end &&
+      x.date >= p.start && (!p.end || x.date <= p.end)).length
+    const linked = p.linkedIds.map(get).filter(Boolean)
+    const active = p.status === 'Active'
+    const phase = !active ? p.status : now < p.start ? 'Upcoming' : now > anchor ? 'Ended' : 'Active'
+    const span = longdate(p.start) + (p.end ? ' – '+longdate(p.end) : ' onward')
+    return `<article class="le-plan">
+      <div class="le-split le-mini"><strong>${phase}</strong><span>${p.frequency} · ${period.label}</span></div>
+      <h3>${esc(p.title)}</h3>
+      ${p.purpose ? `<p>${esc(p.purpose)}</p>` : ''}
+      <div class="le-plan-count"><strong>${count} / ${p.target}</strong> done</div>
+      <div class="le-track"><span style="width:${Math.min(100,100*count/p.target)}%"></span></div>
+      <p class="le-mini">${span}</p>
+      <div class="le-row">
+        ${active && now >= p.start ? btn('planLog',phase === 'Ended' ? 'Log past completion' : 'Log completion','le-go',id) : ''}
+        ${btn('planEdit','Edit commitment','le-ghost',id)}
+      </div>
+      <details><summary>Completion history · ${logs.length}</summary>
+        ${logs.map(([key,x])=>`<div class="le-log"><b>${longdate(x.date)}</b>
+          ${x.note ? `<p>${esc(x.note)}</p>` : ''}
+          <details><summary>Correct entry</summary>
+            ${btn('planRemove','Remove this completion','le-ghost',id+':'+key)}</details></div>`).join('') ||
+          '<p>Each saved completion will appear here.</p>'}
+      </details>
+      ${linked.length ? `<details><summary>Supporting memories · ${linked.length}</summary>
+        ${linked.map(x=>`<p>${esc(displayDate(x))} · ${link('read',x.title,x.id)}</p>`).join('')}</details>` : ''}
+    </article>`
+  }
+  function commitmentsView() {
+    state.asOf = today()
+    const records = Object.entries(planRecords()).filter(([,r])=>Journal.validPlan(r?.plan))
+    records.sort(([,a],[,b])=>Journal.commitmentStates.indexOf(a.plan.status) -
+      Journal.commitmentStates.indexOf(b.plan.status) || b.plan.start.localeCompare(a.plan.start))
+    cover('Personal Commitments','Across all years')
+    return `<div class="le-length le-plans">
+      <div class="le-balance-actions">${btn('planNew','New commitment','le-go')}
+        ${btn('patterns','Explore patterns','le-ghost') }${btn('lessons','Review lessons','le-ghost')}</div>
+      ${records.length ? records.map(([id,r])=>planCard(id,r,state.asOf)).join('') :
+        `<section class="le-look"><h3>What would you like to keep doing?</h3>
+        <p>Start with a small, specific action. For example, meet a friend twice a month.</p>
+        <p>Choose a target and link the memories that inspired it. Log each time you follow through.</p></section>`}
+      <p class="le-mini">Only completions you log count toward your target. Weeks start on Monday. You can pause a commitment and keep its history.</p>
+    </div>`
+  }
+  function openPlan(id,seed={}) {
+    const original = id ? planRecords()[id].plan : null
+    change('planEditor',id || planId('plan'))
+    state.original = original
+    state.values = {...(original || {title:'',purpose:'',start:today(),end:'',frequency:'Monthly',
+      target:1,status:'Active',linkedIds:[],...seed})}
+    state.links = new Set(state.values.linkedIds)
+  }
+  function planSources() {
+    const query = (state.planQuery || '').trim().toLowerCase()
+    const selected = stories.filter(x=>state.links.has(x.id))
+    const matches = stories.filter(x=>!state.links.has(x.id) &&
+      [x.title,x.date,x.topic,x.lesson,x.note,...x.people].join(' ').toLowerCase().includes(query)).slice(0,12)
+    const row = x => `<label><input type="checkbox" data-source="${esc(x.id)}" ${state.links.has(x.id)?'checked':''}>
+      <span>${esc(x.title)}<small>${esc(displayDate(x))}</small></span></label>`
+    return `<strong>Linked · ${selected.length}</strong>${selected.map(row).join('')}
+      <strong>${query?'Search results':'Recent memories'}</strong>${matches.map(row).join('') || '<p>No other matches.</p>'}`
+  }
+  function planEditor() {
+    const p = state.values
+    const options = (list,key) => list.map(x=>`<option ${x===p[key]?'selected':''}>${x}</option>`).join('')
+    const logging = state.view === 'planLog'
+    cover(logging ? 'Log completion' : state.original ? 'Edit commitment' : 'New commitment','Personal Commitments')
+    return `<form id="le-plan-form" class="le-length le-form le-plans" novalidate>
+    ${logging ? `<h3>${esc(state.original.title)}</h3>
+      <label class="le-field">Date completed<input type="date" name="date" min="${state.original.start}" max="${state.latest}" value="${esc(p.date)}"></label>
+      <label class="le-field">Note (optional)<textarea name="note" rows="3">${esc(p.note)}</textarea></label>` :
+      `<label class="le-field">Commitment<input name="title" placeholder="Meet a friend" value="${esc(p.title)}"></label>
+      <label class="le-field">Purpose<textarea name="purpose" rows="2" placeholder="Why does this matter to you?">${esc(p.purpose)}</textarea></label>
+      <div class="le-pair"><label class="le-field">Target per period<input name="target" type="number" inputmode="numeric" min="1" max="9999" value="${esc(p.target)}"></label>
+      <label class="le-field">Frequency<select name="frequency">${options(Journal.frequencies,'frequency')}</select></label></div>
+      <div class="le-pair"><label class="le-field">Start date<input type="date" name="start" value="${esc(p.start)}"></label>
+      <label class="le-field">End date (optional)<input type="date" name="end" value="${esc(p.end)}"></label></div>
+      <label class="le-field">Status<select name="status">${options(Journal.commitmentStates,'status')}</select></label>
+      <details id="le-plan-links" ${state.sourcesOpen?'open':''}><summary>Supporting memories · <span id="le-linked-count">${stories.filter(x=>state.links.has(x.id)).length}</span></summary>
+      <label class="le-field">Find a memory<input name="lookup" type="search" placeholder="Title, person, lesson or date" value="${esc(state.planQuery||'')}"></label>
+      <div id="le-sources">${planSources()}</div></details>`}
+      <p class="le-error" role="alert"></p>
+      <div class="le-row">${btn('planSave',logging?'Save completion':'Save commitment','le-go') }${btn('back','Cancel','le-ghost')}</div>
+    </form>`
+  }
+  function rememberPlanInput(el) {
+    if (el.dataset.source !== undefined) {
+      if (el.checked) state.links.add(el.dataset.source)
+      else state.links.delete(el.dataset.source)
+      $('#le-linked-count').textContent = stories.filter(x=>state.links.has(x.id)).length
+    } else if (el.name === 'lookup') {
+      state.planQuery = el.value
+      $('#le-sources').innerHTML = planSources()
+    } else if (el.name) state.values[el.name] = el.value
+    state.sourcesOpen = $('#le-plan-links')?.open
+  }
+  async function savePlanEdit(operation) {
+    saving = true
+    main.inert = true
+    try {
+      await replica.enqueue(operation)
+      if (!browser) replica.sync()
+      return true
+    } catch {
+      if (browser) browser.showFailure()
+      else notify('Could not save. Please try again.')
+      return false
+    } finally {
+      saving = false
+      main.inert = false
+    }
+  }
+  async function savePlan() {
+    const fail = message => {
+      const error = $('#le-plan-form .le-error')
+      error.textContent = message
+      error.scrollIntoView({block:'nearest'})
+    }
+    const values = Object.fromEntries(new FormData($('#le-plan-form')))
+    const id = state.ref
+    let operation
+    if (state.view === 'planLog') {
+      const p = planRecords()[id].plan
+      if (!Journal.equal(p,state.original)) return fail('This commitment changed. Reopen it before logging.')
+      if (!Journal.validDate(values.date) || values.date < p.start || values.date > today() ||
+          (p.end && values.date > p.end)) return fail('Choose a date within the commitment, no later than today.')
+      operation = Journal.commitment(id,null,{date:values.date,note:values.note.trim()},state.logId)
+    } else {
+      const {title,purpose,start,end,frequency,status} = values
+      const target = Number(values.target)
+      if (!title.trim()) return fail('Name the action you want to take.')
+      if (!Number.isInteger(target) || target < 1 || target > 9999) return fail('Use a whole target from 1 to 9,999.')
+      if (!Journal.validDate(start) || (end && (!Journal.validDate(end) || end < start)))
+        return fail('Choose a start date and an optional end date on or after it.')
+      const plan = {...state.original,title:title.trim(),purpose:purpose.trim(),target,frequency,start,end,status,
+        linkedIds:[...state.links]}
+      if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,plan)
+    }
+    if (operation && !await savePlanEdit(operation)) return
+    undo()
+    if (state.view !== 'commitments') change('commitments')
+    render()
+  }
+
+  const centers = {commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -858,6 +1018,7 @@
       return `<article class="le-block">${tags(x)}<p class="le-mini">${esc(displayDate(x))} · ${link('read',x.title,x.id)}</p>
       ${decisions?decisionInfo(x):`<h3>${esc(text)}</h3>`}
       ${lessons?`<div class="le-row">${btn('bookmark',x.fav?'Bookmarked':'Bookmark','le-ghost',x.id)}
+      ${btn('lessonPlan','Make commitment','le-ghost',x.id)}
       ${counts.get(key)>1?esc(counts.get(key))+' occurrences':''}</div>`:
       `<div class="le-row">${due&&!decisions?link('edit',((x.raw.reviewStatus||'Open')==='Open' && due<=today() ? 'Due · ':'Review · ')+due,x.id):''}
       <label>Status <select class="le-select" data-status="${field}" data-id="${esc(x.id)}">${options(statuses,x.raw[field]||'Open')}</select></label></div>`}
@@ -1010,6 +1171,7 @@
     areas: areaView,
     people: directory,
     merge: mergePeople,
+    commitments: commitmentsView, planEditor, planLog: planEditor,
     patterns: patternsView, balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:center,
     year: review,
@@ -1087,6 +1249,7 @@
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
+      planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
       ...centers, balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
@@ -1473,7 +1636,7 @@
     const review = conflicts
       .map(
         (c, i) =>
-          `<section class="le-saved"><h3>${esc(get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -1561,6 +1724,10 @@
     main.innerHTML = renderers[v]()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    if (v === 'planEditor') {
+      const links = $('#le-plan-links')
+      links.ontoggle = () => { if (links.isConnected) state.sourcesOpen = links.open }
+    }
     if (draftKey) {
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
@@ -1840,6 +2007,42 @@
             linkedIds:[...g.hits.keys()]}
           break
         }
+        case 'planNew':
+          openPlan()
+          break
+        case 'planEdit':
+          openPlan(value)
+          break
+        case 'patternPlan': {
+          const group = patternRows[value]
+          openPlan(null,{purpose:group.kind+' · '+group.label, linkedIds:[...group.hits.keys()]})
+          break
+        }
+        case 'lessonPlan': {
+          const x = get(value)
+          openPlan(null,{purpose:x.lesson,linkedIds:[x.id]})
+          break
+        }
+        case 'planLog': {
+          const p = planRecords()[value].plan
+          if (p.status!=='Active' || p.start>today()) return
+          change('planLog',value)
+          state.original = p
+          state.logId = planId('log')
+          state.latest = p.end && p.end<today() ? p.end : today()
+          state.values = {date:state.latest,note:''}
+          break
+        }
+        case 'planSave':
+          return savePlan()
+        case 'planRemove': {
+          const [id,key] = value.split(':')
+          const entry = planRecords()[id].log[key]
+          if (!entry.removed && !await savePlanEdit(Journal.commitment(id,entry,{...entry,removed:true},key))) return
+          offset = scroller.scrollTop
+          break
+        }
+        case 'commitments':
         case 'patterns':
         case 'balance':
         case "insights":
@@ -1931,9 +2134,10 @@
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
-    run('save')
+    if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#le-plan-form')) return rememberPlanInput(event.target)
     if (state.view === 'priorities' && event.target.hasAttribute('data-goal')) {
       state.inputs[event.target.dataset.goal] = event.target.value
       $('.le-target-total').textContent = priorityStatus().message
@@ -1954,6 +2158,7 @@
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    if (event.target.closest('#le-plan-form')) return rememberPlanInput(event.target)
     const data=event.target.dataset
     if(data.filter){
       state[data.filter]=value
@@ -1993,7 +2198,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if (['balance','balanceArea'].includes(state.view) && !document.hidden && state.asOf !== today())
+    if (['balance','balanceArea','commitments'].includes(state.view) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

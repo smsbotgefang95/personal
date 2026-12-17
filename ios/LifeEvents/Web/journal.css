@@ -2256,3 +2256,31 @@ body {
   #le-journal .le-baseline { font-size: 13px }
 }
 #le-journal .le-effects { display: block; flex-basis: 100%; text-align: left; color: var(--pine); line-height: 1.5 }
+
+/* Personal commitments */
+#le-journal .le-plans { overflow-wrap: anywhere }
+#le-journal .le-plans .le-row, #le-journal .le-plan-actions { flex-wrap: wrap; gap: 8px }
+#le-journal .le-plans p { line-height: 1.55; white-space: pre-wrap }
+#le-journal .le-plan {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  padding: clamp(14px,4vw,24px);
+}
+#le-journal .le-plan h3 { font: 24px/1.3 var(--book); color: var(--ink) }
+#le-journal .le-plan .le-split { flex-wrap: wrap; gap: 6px }
+#le-journal .le-plan .le-track span { background: var(--pine) }
+#le-journal .le-plan-count strong { color: var(--pine); font-size: 20px }
+#le-journal .le-plans summary { padding-block: 10px; cursor: pointer; color: var(--pine) }
+#le-journal .le-plan > details, #le-journal .le-log { border-top: 1px solid var(--edge); padding-top: 6px }
+#le-journal #le-sources { max-height: 300px; overflow-y: auto; margin-top: 12px }
+#le-journal #le-sources label { display: flex; gap: 10px; align-items: center; padding-block: 9px }
+#le-journal #le-sources small { display: block; margin-top: 4px }
+#le-journal #le-sources input { flex: none; width: 19px; height: 19px; accent-color: var(--pine) }
+#le-journal .le-plans .le-error:empty { display: none }
+#le-journal .le-plans :is(.le-field, .le-pair, input, select, textarea) { min-width: 0 }
+#le-journal .le-plans .le-look p { line-height: 1.55 }
+#le-journal .le-plans .le-link { white-space: normal; text-align: left }
