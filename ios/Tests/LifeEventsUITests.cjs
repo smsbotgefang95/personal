@@ -343,6 +343,35 @@ for (const phone of [false, true]) {
     assert.equal(cache().stats.visible, 3)
     assert.deepEqual(data().events[0], { ...fixtures[0], archived: false })
   })
+  test(platform + ' starts an empty note with one bullet after input commits', async (t) => {
+    const { select, click } = await screen(t, phone)
+    const doc = select('.le-story').ownerDocument
+    doc.queryCommandSupported = (name) => name === 'insertText'
+    await click('new')
+    const box = select('.le-note-editor')
+    const notes = select('[name="notes"]')
+    const row = box.firstChild
+    const input = (text, inputType = 'insertText', isComposing = false) => {
+      row.textContent = text
+      box.dispatchEvent(new doc.defaultView.InputEvent('input', { inputType, isComposing }))
+    }
+    assert.equal(notes.value, '')
+    input('zhong', 'insertCompositionText', true)
+    assert.equal(row.textContent, 'zhong')
+    row.textContent = '中'
+    box.dispatchEvent(new doc.defaultView.CompositionEvent('compositionend'))
+    assert.equal(notes.value, '• 中')
+    input('• 中文')
+    assert.equal(notes.value, '• 中文')
+    input('', 'deleteContentBackward')
+    input('• Already marked')
+    assert.equal(notes.value, '• Already marked')
+    input('', 'deleteContentBackward')
+    input('A')
+    assert.equal(notes.value, '• A')
+    assert.ok(row.classList.contains('le-bulleted'))
+  })
+
   test(platform + ' gives each Notes bullet an independent paragraph and saves plain text', async (t) => {
     const { select, click, remote, data } = await screen(t, phone)
     const source = '• 庆祝乔迁之喜\n  • 在家里请朋友吃饭\n\n• Another long line'

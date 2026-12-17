@@ -885,6 +885,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   <p class="le-error" role="alert"></p>${content()}</form></div>`
   let picker
   const personWarning = 'Choose a person, add the name, or clear the search.'
+  function needsFirstBullet(text) {
+    return /\S/.test(text) && !/^\s*(?:•|[-*](?:\s|$)|\d+[.)]\s)/.test(text)
+  }
   // A textarea can indent newly typed lines differently from loaded lines in
   // WebKit. Give each paragraph its own first line and keep form data plain.
   function mountNoteLines(notes) {
@@ -920,10 +923,22 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       return plain
     }
     const original = sync()
-    box.addEventListener('input', () => {
+    // Wait for the IME to commit before changing its text node. Inserting
+    // into the existing node keeps the caret after the first typed character.
+    function updateNotes(event) {
+      if (event.isComposing) return
+      if (!notes.value.trim() && (event.type === 'compositionend' || event.inputType?.startsWith('insert'))) {
+        const first = box.firstChild
+        if (first && needsFirstBullet(first.textContent)) {
+          const text = document.createTreeWalker(box, NodeFilter.SHOW_TEXT).nextNode()
+          text?.insertData(0, '• ')
+        }
+      }
       const plain = sync()
       notes.value = plain === original ? initial.notes : plain
-    })
+    }
+    box.addEventListener('input', updateNotes)
+    box.addEventListener('compositionend', updateNotes)
     // Prevent pasted markup, links and images from entering the journal.
     box.addEventListener('paste', (event) => {
       event.preventDefault()
@@ -971,20 +986,31 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (!container) return
     const notes = document.querySelector('#le-editor textarea[name="notes"]')
     // Use the native input event so Return also works on the iPhone keyboard.
-    if (!mountNoteLines(notes)) notes.addEventListener('input', (event) => {
-      if (event.isComposing || !['insertLineBreak', 'insertParagraph'].includes(event.inputType)) return
-      const pos = notes.selectionStart
-      const value = notes.value
-      if (!pos || value[pos - 1] !== '\n') return
-      const start = value.slice(0, pos - 1).lastIndexOf('\n') + 1
-      const previous = value.slice(start, pos - 1)
-      const rest = value.slice(pos).split('\n', 1)[0]
-      if (previous.trim() === '•' && !rest.trim()) {
-        notes.setRangeText('', start, pos, 'end')
-      } else if (!/^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(rest)) {
-        notes.setRangeText('• ', pos, pos, 'end')
+    if (!mountNoteLines(notes)) {
+      let empty = !notes.value.trim()
+      function startNote(event) {
+        if (event.isComposing) return
+        if (empty && (event.type === 'compositionend' || event.inputType?.startsWith('insert')) &&
+            needsFirstBullet(notes.value.split('\n', 1)[0])) notes.setRangeText('• ', 0, 0, 'preserve')
+        empty = !notes.value.trim()
       }
-    })
+      notes.addEventListener('compositionend', startNote)
+      notes.addEventListener('input', startNote)
+      notes.addEventListener('input', (event) => {
+        if (event.isComposing || !['insertLineBreak', 'insertParagraph'].includes(event.inputType)) return
+        const pos = notes.selectionStart
+        const value = notes.value
+        if (!pos || value[pos - 1] !== '\n') return
+        const start = value.slice(0, pos - 1).lastIndexOf('\n') + 1
+        const previous = value.slice(start, pos - 1)
+        const rest = value.slice(pos).split('\n', 1)[0]
+        if (previous.trim() === '•' && !rest.trim()) {
+          notes.setRangeText('', start, pos, 'end')
+        } else if (!/^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(rest)) {
+          notes.setRangeText('• ', pos, pos, 'end')
+        }
+      })
+    }
     picker = window.JournalPeople.mount(container, { value: raw?.people ?? '', names, aliases })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
