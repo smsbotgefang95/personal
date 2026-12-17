@@ -889,13 +889,15 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     return /\S/.test(text) && !/^\s*(?:•|[-*](?:\s|$)|\d+[.)]\s)/.test(text)
   }
   const normalizeMarkers = (text) => text.replace(/^[ \t]*(•|[-*](?=[ \t]))[ \t]*/gm, '$1 ')
-  function pastedNotes(text, prefix) {
+  function pastedNotes(text, prefix, suffix) {
     const lines = normalizeMarkers(text.replace(/\r\n?|[\u2028\u2029]/g, '\n')).split('\n')
-    if (lines.length === 1) return lines[0]
+    const emptyMarker = /^\s*(?:[•*-]|\d+[.)])\s*$/.test(prefix)
+    // A paste within existing text is a fragment, not a new list item.
+    if (lines.length === 1 && (suffix.trim() || (prefix.trim() && !emptyMarker) || !text.trim())) return text
     return lines.map((line, index) => {
       if (!line.trim()) return ''
       const item = line.trimStart()
-      if (!index && /^\s*(?:[•*-]|\d+[.)])\s*$/.test(prefix)) {
+      if (!index && emptyMarker) {
         return (/\s$/.test(prefix) ? '' : ' ') + item.replace(/^[•*-]\s+/, '')
       }
       const separator = !index && prefix.trim() ? '\n' : ''
@@ -959,12 +961,16 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       const selection = window.getSelection()
       if (!text || !selection.rangeCount) return
       const before = selection.getRangeAt(0).cloneRange()
+      const after = before.cloneRange()
+      after.collapse(false)
+      const last = paragraph(after.startContainer)
+      if (last) after.setEnd(last, last.childNodes.length)
       before.collapse(true)
       const row = paragraph(before.startContainer)
       if (row) before.setStart(row, 0)
       inserting = true
       try {
-        document.execCommand('insertText', false, pastedNotes(text, before.toString()))
+        document.execCommand('insertText', false, pastedNotes(text, before.toString(), after.toString()))
       } finally {
         inserting = false
       }
@@ -1014,10 +1020,11 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
         const text = event.clipboardData?.getData('text/plain')
-        if (!text || !/[\r\n\u2028\u2029]/.test(text)) return
+        if (!text) return
         event.preventDefault()
         const prefix = notes.value.slice(0, notes.selectionStart).split('\n').pop()
-        notes.setRangeText(pastedNotes(text, prefix), notes.selectionStart, notes.selectionEnd, 'end')
+        const suffix = notes.value.slice(notes.selectionEnd).split('\n', 1)[0]
+        notes.setRangeText(pastedNotes(text, prefix, suffix), notes.selectionStart, notes.selectionEnd, 'end')
         notes.dispatchEvent(new Event('input', { bubbles: true }))
       })
       function startNote(event) {

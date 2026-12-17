@@ -350,11 +350,12 @@ for (const phone of [false, true]) {
     await click('new')
     const box = select('.le-note-editor')
     const row = box.firstChild
-    function paste(prefix, text) {
-      row.textContent = prefix
+    function paste(prefix, text, suffix = '') {
+      row.textContent = prefix + suffix
       const range = doc.createRange()
-      range.selectNodeContents(row)
-      range.collapse(false)
+      if (row.firstChild) range.setStart(row.firstChild, prefix.length)
+      else range.setStart(row, 0)
+      range.collapse(true)
       const selection = doc.defaultView.getSelection()
       selection.removeAllRanges()
       selection.addRange(range)
@@ -369,6 +370,12 @@ for (const phone of [false, true]) {
       assert.ok(event.defaultPrevented)
       return prefix + inserted
     }
+    assert.equal(paste('', '聚餐'), '• 聚餐')
+    assert.equal(paste('', '• Already marked'), '• Already marked')
+    assert.equal(paste('• ', '• One'), '• One')
+    assert.equal(paste('• ', 'One'), '• One')
+    assert.equal(paste('', 'Before ', 'existing text'), 'Before ')
+    assert.equal(paste('', '   '), '   ')
     assert.equal(paste('', '聚餐\r\n  • Already marked\n\nThird'), '• 聚餐\n• Already marked\n\n• Third')
     assert.equal(paste('• ', '• Fourth\nFifth'), '• Fourth\n• Fifth')
     assert.equal(paste('• Existing', 'One\nTwo'), '• Existing\n• One\n• Two')
