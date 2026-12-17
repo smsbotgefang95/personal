@@ -71,7 +71,26 @@
     .urine-fields .field { margin:0; }
     .urine-fields .wide { grid-column:1/-1; }
     .urine-dialog-actions { display:flex;align-items:center;gap:12px;margin-top:16px; }
-    #saveUrineBtn { padding:11px 24px;border:0;border-radius:9px;background:var(--blue);color:white;font-size:14px;font-weight:700;cursor:pointer; }
+    #saveUrineBtn, #hydrationEditSave { padding:11px 24px;border:0;border-radius:9px;background:var(--blue);color:white;font-size:14px;font-weight:700;cursor:pointer; }
+    #hydrationEditDialog { margin:auto;padding:20px;width:min(440px,calc(100% - 28px));max-height:calc(100dvh - 28px);border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);box-shadow:0 24px 70px rgba(0,0,0,.55);color-scheme:dark; }
+    #hydrationEditDialog::backdrop { background:rgba(3,7,18,.78); }
+    #hydrationEditTitle { font-size:19px;margin-bottom:16px; }
+    #hydrationEditFields { min-width:0;border:0;padding:0; }
+    #hydrationEditDialog .field { min-width:0; }
+    #hydrationEditDialog input, #hydrationEditDialog select { min-width:0;min-height:42px; }
+    #hydrationEditDialog .urine-fields { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-bottom:12px; }
+    #hydrationEditDialog .urine-dialog-actions { justify-content:flex-end; }
+    #hydrationEditDialog button:disabled { opacity:.55;cursor:default; }
+    #hydrationEditHint, #hydrationEditStatus, #hydrationMoveNotice { color:var(--muted);font-size:13px;line-height:1.5; }
+    #hydrationEditStatus:not(:empty) { margin-top:8px;color:var(--warm); }
+    #hydrationMoveNotice:not(:empty) { margin-bottom:12px;color:var(--green); }
+    .urine-log-row .hydration-entry-edit { margin-left:auto;min-height:34px;padding:4px 11px; }
+    .urine-log-row .hydration-entry-edit:hover { border-color:var(--blue); }
+    @media(max-width:460px) {
+      #hydrationEditDialog .urine-fields { grid-template-columns:1fr; }
+      #hydrationEditDialog input, #hydrationEditDialog select { font-size:16px; }
+      .urine-log-row { flex-wrap:wrap;gap:8px; }
+    }
     #urineLogStatus { font-size:12px;color:var(--muted); }
     #urineLogStatus.ok { color:var(--green); }
     #urineLogStatus.err { color:var(--danger); }
@@ -267,17 +286,23 @@
   </form>
 </dialog>
 
-<dialog id="hydrationEditDialog" style="margin:auto;padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);width:min(440px,calc(100% - 28px))">
+<dialog id="hydrationEditDialog" aria-labelledby="hydrationEditTitle" aria-describedby="hydrationEditHint">
   <h2 id="hydrationEditTitle">Edit entry</h2>
   <form id="hydrationEditForm">
-    <div class="field"><label for="hydrationEditTime">Time</label><input id="hydrationEditTime" type="time" required></div>
-    <div class="field"><label for="hydrationEditVolume">Volume (mL)</label><input id="hydrationEditVolume" type="number" min="1" max="5000" required></div>
-    <div id="hydrationEditUrineFields">
-      <div class="field"><label for="hydrationEditColor">Color</label><select id="hydrationEditColor"><option value="">Not recorded</option><option>Colorless</option><option>Pale yellow</option><option>Yellow</option><option>Dark yellow</option></select></div>
-      <div class="field"><label for="hydrationEditUrgency">Urgency</label><select id="hydrationEditUrgency"><option value="">No urgency</option><option>Mild</option><option>Moderate</option><option>Strong</option></select></div>
-    </div>
+    <fieldset id="hydrationEditFields">
+      <div class="urine-fields">
+        <div class="field"><label for="hydrationEditDate">Date</label><input id="hydrationEditDate" type="date" required></div>
+        <div class="field"><label for="hydrationEditTime">Time</label><input id="hydrationEditTime" type="time" required></div>
+      </div>
+      <div class="field"><label for="hydrationEditVolume">Volume (mL)</label><input id="hydrationEditVolume" type="number" min="1" max="5000" required></div>
+      <div id="hydrationEditUrineFields">
+        <div class="field"><label for="hydrationEditColor">Color</label><select id="hydrationEditColor"><option value="">Not recorded</option><option>Colorless</option><option>Pale yellow</option><option>Yellow</option><option>Dark yellow</option></select></div>
+        <div class="field"><label for="hydrationEditUrgency">Urgency</label><select id="hydrationEditUrgency"><option value="">No urgency</option><option>Mild</option><option>Moderate</option><option>Strong</option></select></div>
+      </div>
+    </fieldset>
+    <p id="hydrationEditHint" aria-live="polite"></p>
     <p id="hydrationEditStatus" role="status"></p>
-    <div class="urine-dialog-actions"><button type="submit" id="hydrationEditSave">Save changes</button><button type="button" onclick="document.getElementById('hydrationEditDialog').close()">Cancel</button></div>
+    <div class="urine-dialog-actions"><button type="button" id="hydrationEditCancel" class="sync-connect-button" onclick="document.getElementById('hydrationEditDialog').close()">Cancel</button><button type="submit" id="hydrationEditSave">Save changes</button></div>
   </form>
 </dialog>
 
@@ -513,6 +538,7 @@
       </div>
     </div>
     <p id="hydrationSyncStatus" role="status" style="font-size:12px;color:var(--muted);margin-bottom:12px"></p>
+    <p id="hydrationMoveNotice" role="status"></p>
     <div class="hydration-detail-summary" id="hydrationDetailSummary"></div>
     <div class="hydration-detail-table" id="hydrationDetailTable"></div>
   </div>
@@ -748,6 +774,9 @@ async function hydrationApi(kind, method = 'GET', payload = null, entryId = '', 
     options.body = JSON.stringify(payload);
   }
   const response = await fetch(api + (entryId ? '/' + encodeURIComponent(entryId) : ''), options);
+  if (water && mutation && response.status === 422) {
+    throw Object.assign(new Error('Check the original water amount and units before changing this entry.'), { status: 422 });
+  }
   if (mutation && (response.status === 412 || response.status === 404)) {
     // Never replay a stale mutation with the newer revision.
     const refreshed = await (water ? syncWaterLogFromServer() : syncUrineLogFromServer()).catch(() => false);
@@ -781,6 +810,7 @@ function checkOpenHydrationEdit(kind, merged) {
   } else if (!target.entry.revision && current.revision) {
     // An older cached entry was confirmed unchanged. Use its first revision.
     target.entry = current;
+    updateHydrationEditHint();
   }
 }
 
@@ -895,6 +925,7 @@ async function saveUrineEntryRemote(entry) {
 }
 
 document.getElementById('urineLogList').addEventListener('click', async event => {
+  if (event.target.closest('[data-entry-id]')?.dataset.entryId) return openHydrationEdit(event);
   const deleteId = event.target.closest('[data-delete-id]')?.dataset.deleteId;
   if (deleteId) return deleteUrineEntry(deleteId);
   const id = event.target.closest('[data-sync-id]')?.dataset.syncId;
@@ -912,7 +943,37 @@ document.getElementById('urineLogList').addEventListener('click', async event =>
 });
 
 let hydrationEditTarget = null;
-document.getElementById('hydrationDetailTable').addEventListener('click', event => {
+function hydrationMoveBlock(kind, entry) {
+  if (!entry.synced) {
+    return kind === 'water'
+      ? 'This older drink is stored in this browser. Its volume may already be in the daily total, so its date is locked to prevent double counting.'
+      : 'Sync this visit from Urine Entry before changing its date.';
+  }
+  if (!urineAdminKey()) return 'Connect Daily before moving an entry.';
+  if (!/^[0-9a-f]{64}$/.test(entry.revision)) return 'Use Sync Daily and reopen this entry before changing its date.';
+  return '';
+}
+
+function updateHydrationEditHint() {
+  if (!hydrationEditTarget) return;
+  const { kind, entry } = hydrationEditTarget;
+  const dateField = document.getElementById('hydrationEditDate');
+  const date = dateField.value;
+  const time = document.getElementById('hydrationEditTime').value;
+  const block = hydrationMoveBlock(kind, entry);
+  dateField.disabled = Boolean(block);
+  const notes = [];
+  if (block) notes.push(block);
+  else if (date && date !== entry.date) notes.push('Move this entry from ' + entry.date + ' to ' + date + ' and update both days.');
+  if (date && time && time < '06:00') {
+    const tracking = trackingDateForTimestamp(date, time);
+    notes.push(kind === 'urine' ? 'Visits before 6 AM count toward ' + tracking + '.'
+      : 'Water counts toward ' + date + '. The 6 AM comparison shows this drink on ' + tracking + '.');
+  }
+  document.getElementById('hydrationEditHint').textContent = notes.join(' ');
+}
+
+function openHydrationEdit(event) {
   const button = event.target.closest('[data-entry-id]');
   if (!button) return;
   const kind = button.dataset.kind;
@@ -920,7 +981,8 @@ document.getElementById('hydrationDetailTable').addEventListener('click', event 
   if (!entry) return;
   hydrationEditTarget = { kind, entry, stale: false };
   document.getElementById('hydrationEditSave').disabled = false;
-  document.getElementById('hydrationEditTitle').textContent = `Edit ${kind} · ${entry.date}`;
+  document.getElementById('hydrationEditTitle').textContent = kind === 'water' ? 'Edit water entry' : 'Edit urine entry';
+  document.getElementById('hydrationEditDate').value = entry.date;
   document.getElementById('hydrationEditTime').value = entry.time;
   document.getElementById('hydrationEditVolume').value = kind === 'water' ? entry.amountMl : entry.volumeMl;
   document.getElementById('hydrationEditVolume').min = kind === 'water' ? '1' : '5';
@@ -943,31 +1005,78 @@ document.getElementById('hydrationDetailTable').addEventListener('click', event 
     urgencySelect.add(option);
   }
   urgencySelect.value = urgency;
+  updateHydrationEditHint();
+  document.getElementById('hydrationMoveNotice').textContent = '';
   document.getElementById('hydrationEditStatus').textContent = '';
   document.getElementById('hydrationEditDialog').showModal();
+}
+document.getElementById('hydrationDetailTable').addEventListener('click', openHydrationEdit);
+document.getElementById('hydrationEditForm').addEventListener('input', updateHydrationEditHint);
+document.getElementById('hydrationEditDialog').addEventListener('cancel', event => {
+  if (hydrationEditTarget?.saving) event.preventDefault();
 });
+
+// An edit always addresses the existing ID. A lost reply must never cause a
+// second write. Only accept a receipt or a readback with the submitted fields.
+async function saveHydrationEdit(kind, entry, next) {
+  const moved = entry.date !== next.date;
+  const { date, time, amountMl, volumeMl, color, urgency } = next;
+  const body = kind === 'water' ? { time, amountMl } : { time, volumeMl, color, urgency };
+  if (moved) body.date = date;
+  const matches = item => item?.id && item.id === entry.id && item.date === date &&
+    Object.entries(body).every(([field, value]) => (item[field] ?? '') === value) &&
+    (!moved || (/^[0-9a-f]{64}$/.test(item.revision) && item.revision !== entry.revision));
+  try {
+    const result = await hydrationApi(kind, 'PUT', body, entry.id, entry.revision);
+    if (!result.ok || !matches(result.entry)) throw new Error('Unconfirmed edit.');
+    return result;
+  } catch (error) {
+    if (!moved || error.status < 500) throw error;
+    const water = kind === 'water';
+    const refreshed = await (water ? syncWaterLogFromServer(false) : syncUrineLogFromServer()).catch(() => false);
+    const saved = (water ? readWaterLog() : readUrineLog()).find(item => item.id === entry.id);
+    if (refreshed && saved?.synced && matches(saved)) return { ok: true, entry: saved };
+    if (water && refreshed) await refreshMovedWater(entry.date, date);
+    throw new Error('Could not confirm the move. Sync Daily and check the entry before trying again.');
+  }
+}
+
 document.getElementById('hydrationEditForm').addEventListener('submit', async event => {
   event.preventDefault();
   const target = hydrationEditTarget;
   if (!target || target.stale || document.getElementById('hydrationEditSave').disabled) return;
   const { kind, entry } = target;
-  const amount = Math.round(Number(document.getElementById('hydrationEditVolume').value));
-  const next = { ...entry, time: document.getElementById('hydrationEditTime').value,
+  const date = document.getElementById('hydrationEditDate').value;
+  const time = document.getElementById('hydrationEditTime').value;
+  const amount = Number(document.getElementById('hydrationEditVolume').value);
+  const next = { ...entry, date, time,
     ...(kind === 'water' ? { amountMl: amount } : { volumeMl: amount, color: document.getElementById('hydrationEditColor').value, urgency: document.getElementById('hydrationEditUrgency').value }) };
   const button = document.getElementById('hydrationEditSave');
   const status = document.getElementById('hydrationEditStatus');
+  const moved = entry.date !== date;
+  const block = moved && hydrationMoveBlock(kind, entry);
+  if (block) { status.textContent = block; return; }
+  const day = new Date(date + 'T12:00:00');
+  if (!isValidDateString(date) || date.startsWith('0000-') || localDateStr(day) !== date ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !Number.isInteger(amount) ||
+      amount < (kind === 'water' ? 1 : 5) || amount > 5000) {
+    status.textContent = 'Check the date, time and volume.';
+    return;
+  }
+  target.saving = true;
+  document.getElementById('hydrationEditCancel').disabled = true;
+  document.getElementById('hydrationEditFields').disabled = true;
   button.disabled = true;
-  status.textContent = 'Saving…';
+  status.textContent = moved ? 'Moving entry and updating both days…' : 'Saving…';
   try {
+    let refreshed = true;
     if (kind === 'water') {
-      await changeWaterEntry(entry, next);
+      refreshed = await changeWaterEntry(entry, next);
     } else {
       if (pendingUrineIds.has(entry.id)) throw new Error('This entry is still saving.');
       let saved = next;
       if (entry.synced) {
-        const { time, volumeMl, color, urgency } = next;
-        const result = await hydrationApi('urine', 'PUT', { time, volumeMl, color, urgency }, entry.id, entry.revision);
-        if (!result.ok || result.entry?.id !== entry.id) throw new Error('Please refresh your urine history.');
+        const result = await saveHydrationEdit('urine', entry, next);
         saved = { ...result.entry, synced: true };
       }
       writeUrineLog(readUrineLog().map(e => e.id === entry.id ? saved : e));
@@ -976,12 +1085,24 @@ document.getElementById('hydrationEditForm').addEventListener('submit', async ev
     }
     renderFluidComparisonChart();
     renderHydrationDetails();
+    if (moved) {
+      const tracking = trackingDateForTimestamp(date, time);
+      const message = (kind === 'water' ? 'Drink' : 'Visit') + ' moved to ' + date + ' at ' + time + '.' +
+        (kind === 'urine' && date !== tracking ? ' Counts toward ' + tracking + '.' : '') +
+        (refreshed === false ? ' Use Sync Daily to refresh the totals.' : '');
+      document.getElementById('hydrationMoveNotice').textContent = message;
+      if (kind === 'water') setWaterHistoryStatus(message, 'ok');
+      else document.getElementById('urineLogStatus').textContent = message;
+    }
     if (hydrationEditTarget === target) document.getElementById('hydrationEditDialog').close();
   } catch (error) {
     if (hydrationEditTarget !== target) return;
     if (error.status === 412) target.stale = true;
     status.textContent = target.stale ? error.message + ' Close this editor before trying again.' : 'Could not save. ' + error.message;
   } finally {
+    target.saving = false;
+    document.getElementById('hydrationEditFields').disabled = false;
+    document.getElementById('hydrationEditCancel').disabled = false;
     if (hydrationEditTarget === target) button.disabled = target.stale;
   }
 });
@@ -1321,7 +1442,7 @@ function renderUrineLog(dateStr = currentTrackingDateStr()) {
     const retry = entry.synced ? '' : urineAdminKey()
       ? `<button type="button" class="sync-connect-button" data-sync-id="${escapeHtml(entry.id)}">Sync this entry</button>`
       : '<span class="urine-log-detail">On this browser</span>';
-    return `<div class="urine-log-row"><div><div class="urine-log-main">${escapeHtml(hydrationEntryTime(entry, dateStr))} · ${escapeHtml(entry.volumeMl)} mL</div>${details ? `<div class="urine-log-detail">${details}</div>` : ''}</div>${retry}<button type="button" class="urine-log-delete" data-delete-id="${escapeHtml(entry.id)}" aria-label="Delete urine entry">🗑</button></div>`;
+    return `<div class="urine-log-row"><div><div class="urine-log-main">${escapeHtml(hydrationEntryTime(entry, dateStr))} · ${escapeHtml(entry.volumeMl)} mL</div>${details ? `<div class="urine-log-detail">${details}</div>` : ''}</div>${retry}<button type="button" class="hydration-entry-edit" data-kind="urine" data-entry-id="${escapeHtml(entry.id)}">Edit</button><button type="button" class="urine-log-delete" data-delete-id="${escapeHtml(entry.id)}" aria-label="Delete urine entry">🗑</button></div>`;
   }).join('') : '<div class="urine-log-detail">No entries for this date yet.</div>';
   renderUrineHistoryDays(dateStr);
 }
@@ -1543,6 +1664,7 @@ function renderWaterHistory(dateStr = document.getElementById('waterHistoryDate'
 
   const entryRows = entries.map(entry => `<div class="urine-log-row">
     <div><div class="urine-log-main">${escapeHtml(timeInputValue(entry.time))} · ${escapeHtml(waterNumber(entry.amountMl))} mL</div></div>
+    <button type="button" class="hydration-entry-edit" data-kind="water" data-entry-id="${escapeHtml(entry.id)}">Edit</button>
     <button class="urine-log-delete" type="button" data-delete-id="${escapeHtml(entry.id)}" aria-label="Delete water entry">🗑</button>
   </div>`).join('');
   const unitemizedAmount = savedTotal === null ? 0 : Math.max(0, savedTotal - itemizedTotal);
@@ -1584,6 +1706,7 @@ function renderWaterHistoryDays(selectedDate = document.getElementById('waterHis
 }
 
 document.getElementById('waterHistoryList').addEventListener('click', event => {
+  if (event.target.closest('[data-entry-id]')?.dataset.entryId) return openHydrationEdit(event);
   const id = event.target.closest('[data-delete-id]')?.dataset.deleteId;
   if (id) deleteWaterEntry(id);
 });
@@ -1708,15 +1831,41 @@ function logWaterIntake() {
   return addWater(localDateStr(now), waterNumber(document.getElementById('waterLogAmount').value), localTimeStr(now), false);
 }
 
+async function refreshMovedWater(from, to) {
+  // A move receipt reports only the destination total. Read both calendar
+  // rows, including any older water that has no individual timestamp.
+  const affected = [from, to];
+  const [loaded] = await Promise.all([loadData(), affected.includes(loadedEntryDate) && onDateChange()]);
+  if (!loaded) {
+    const fields = await Promise.all(affected.map(readDay)).catch(() => null);
+    if (!fields) {
+      renderWaterHistory();
+      return false;
+    }
+    affected.forEach((date, i) => {
+      const row = lastLoadedRows.find(item => item.date === date);
+      if (row) Object.assign(row, { water: fields[i].water, stopWaterTime: fields[i].stopWaterTime });
+      else lastLoadedRows.push({ date, ...fields[i] });
+    });
+    setSavedTodayWaterFromRows(lastLoadedRows);
+    renderTodayWaterLog();
+  }
+  renderWaterHistory();
+  return true;
+}
+
 async function changeWaterEntry(entry, replacement) {
   if (waterSavePending) throw new Error('Another drink is still saving.');
+  const moved = replacement && replacement.date !== entry.date;
+  const block = moved && hydrationMoveBlock('water', entry);
+  if (block) throw new Error(block);
   waterSavePending = true;
   try {
     let total;
     if (entry.synced || entry.source) {
-      const body = replacement ? { time: replacement.time, amountMl: replacement.amountMl } : null;
-      const result = await hydrationApi('water', replacement ? 'PUT' : 'DELETE', body, entry.id, entry.revision);
-      if (!result.ok || (replacement && result.entry?.id !== entry.id)) throw new Error('Please refresh your water history.');
+      const result = replacement ? await saveHydrationEdit('water', entry, replacement)
+        : await hydrationApi('water', 'DELETE', null, entry.id, entry.revision);
+      if (!result.ok) throw new Error('Please refresh your water history.');
       total = result.totalMl;
       if (replacement) replacement = { ...result.entry, synced: true };
     } else {
@@ -1725,6 +1874,7 @@ async function changeWaterEntry(entry, replacement) {
     const remaining = readWaterLog().filter(item => item.id !== entry.id);
     if (replacement) remaining.push(replacement);
     writeWaterLog(remaining);
+    if (moved) return await refreshMovedWater(entry.date, replacement.date);
     await refreshWaterDay(entry.date, total);
   } finally {
     waterSavePending = false;
@@ -2061,6 +2211,7 @@ async function loadData() {
     renderTodayWaterLog();
     if (document.getElementById('waterHistoryDialog').open) renderWaterHistory();
     render(validRows);
+    return true;
   } catch(e) {
     if (revision !== rowsRevision) return;
     document.getElementById('loadingOverlay').textContent = 'Could not refresh the dashboard. ' + e.message;

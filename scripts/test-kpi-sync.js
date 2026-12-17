@@ -120,11 +120,34 @@ function setup(connected = true) {
     }
     if (method === 'PUT') {
       const original = entries[index];
+      if (server.rejectMove) return response({ ok: false, error: 'invalid_entry' }, water ? 422 : 400);
+      if (body.date && body.date !== original.date && !ifMatch) return response({ ok: false }, 400);
       entries[index] = { ...original, ...body, revision: nextRevision() };
-      if (water) {
+      if (water && server.days) {
+        const moved = entries[index];
+        const source = server.days[original.date];
+        const destination = server.days[moved.date];
+        const remaining = Number(source.water) - original.amountMl;
+        source.water = remaining ? String(remaining) : '';
+        if (!remaining || source.stopWaterTime === original.time) {
+          source.stopWaterTime = entries.filter(e => e.id !== moved.id && e.date === original.date)
+            .map(e => e.time).sort().pop() || '';
+        }
+        destination.water = String(Number(destination.water) + moved.amountMl);
+        if (moved.time > destination.stopWaterTime) destination.stopWaterTime = moved.time;
+        server.rows = Object.entries(server.days).map(([date, fields]) => ({ date, ...fields }));
+      } else if (water) {
         fields.water = String(Number(fields.water) - original.amountMl + body.amountMl);
         fields.stopWaterTime = entries.filter(e => e.date === original.date).map(e => e.time).sort().pop();
       }
+      if (server.dropMoveReply) {
+        server.dropMoveReply = false;
+        throw new Error('Move response lost');
+      }
+      // A water PUT returns the destination total only. The browser must
+      // independently refresh the old day, including any untimed remainder.
+      return response({ ok: true, entry: entries[index], totalMl: water
+        ? Number((server.days?.[entries[index].date] || fields).water) : null });
     }
     if (method === 'DELETE') {
       const [deleted] = entries.splice(index, 1);
@@ -748,6 +771,243 @@ async function movedHydrationDates(openDestination) {
   assert.ok(calls.every(call => call.method === 'GET'));
 }
 
+async function historyDateEditor(kind) {
+  const water = kind === 'water';
+  const { ctx, el, date, server, calls } = setup();
+  const trackingDate = ctx.yesterdayDateStr();
+  const list = el(water ? 'waterHistoryList' : 'urineLogList');
+  const records = water ? server.drinks : server.visits;
+  const read = water ? ctx.readWaterLog : ctx.readUrineLog;
+  const write = water ? ctx.writeWaterLog : ctx.writeUrineLog;
+  const entry = { id: 'history', date, time: '05:59', [water ? 'amountMl' : 'volumeMl']: 250 };
+  const open = async () => {
+    if (water) ctx.renderWaterHistory(date);
+    else ctx.renderUrineLog(trackingDate);
+    assert.match(list.innerHTML, new RegExp('<button(?=[^>]*data-kind="' + kind + '")(?=[^>]*data-entry-id="history")[^>]*>Edit</button>'),
+      'the event history includes an Edit button for the correct entry type');
+    const button = { dataset: { kind, entryId: entry.id } };
+    await list.click({ target: { closest: selector => selector.includes('data-entry-id') ? button : null } });
+    assert.equal(el('hydrationEditDialog').open, true);
+    assert.equal(el('hydrationEditDate').value, date, 'date comes from the event, not the history heading');
+  };
+  for (const state of ['local', 'localWithRevision', 'unversioned', 'confirmed']) {
+    if (state === 'local') write([entry]);
+    else if (state === 'localWithRevision') write([{ ...entry, revision: 'b'.repeat(64) }]);
+    else {
+      records[0] = state === 'confirmed' ? { ...entry, revision: 'a'.repeat(64) } : entry;
+      await ctx.refreshSyncedHydrationLogs();
+    }
+    await open();
+    const input = el('hydrationEditDate');
+    if (state === 'confirmed') {
+      assert.ok(!input.disabled && !input.readOnly);
+    } else {
+      assert.ok(input.disabled || input.readOnly, 'only verified entries can change dates');
+      assert.ok(el('hydrationEditHint').textContent.trim(), 'explain why the date is unavailable');
+      input.value = trackingDate;
+      await el('hydrationEditForm').submit({ preventDefault() {} });
+      assert.equal(read()[0].date, date);
+      assert.ok(calls.every(c => c.method === 'GET' && c.action !== 'update'), 'do not move unsynced or stale cache entries');
+    }
+    el('hydrationEditDialog').close();
+  }
+}
+
+async function websiteDateEdit(kind, editDestination = false) {
+  const { ctx, el, date: to, server, calls, renderDashboard, renderDetails, renderComparison } = setup();
+  const water = kind === 'water';
+  const from = ctx.yesterdayDateStr(), before = ctx.dateMinusDays(from, 1);
+  const selected = editDestination ? to : from;
+  const revision = 'a'.repeat(64);
+  const records = water ? server.drinks : server.visits;
+  const read = water ? ctx.readWaterLog : ctx.readUrineLog;
+  const writes = () => calls.filter(c => c.method !== 'GET' || c.action === 'update');
+  const open = () => el('hydrationDetailTable').click({
+    target: { closest: () => ({ dataset: { kind, entryId: 'move' } }) }
+  });
+  const save = async () => {
+    await el('hydrationEditForm').submit({ preventDefault() {} });
+    await flush();
+  };
+  ctx.render = renderDashboard;
+  ctx.renderFluidComparisonChart = renderComparison;
+  ctx.renderHydrationDetails = renderDetails;
+  el('entryDate').value = selected;
+  el('waterHistoryDialog').open = true;
+  el('waterHistoryDate').value = selected;
+  server.days = {
+    [from]: ctx.dayFields({ water: editDestination ? 200 : 350, stopWaterTime: '14:45' }),
+    [to]: ctx.dayFields({ water: 150, stopWaterTime: '08:15' })
+  };
+  server.rows = Object.entries(server.days).map(([date, fields]) => ({ date, ...fields }));
+  records.push({ id: 'move', date: from, revision, ...(water
+    ? { time: '14:45', amountMl: 200 }
+    : { time: '05:59', volumeMl: 200, color: 'Yellow', urgency: 'Mild' }) });
+  if (water && !editDestination) server.drinks.push({ id: 'earlier', date: from, time: '10:10', amountMl: 100 });
+  server.drinks.push({ id: 'other', date: to, time: '08:15', amountMl: 150 });
+  await ctx.onDateChange();
+  await ctx.refreshSyncedHydrationLogs();
+  el('sleepScore').value = '93';
+  if (!water) assert.equal(ctx.urineTotalForTrackingDate(before), 200);
+  open();
+  const dateInput = el('hydrationEditDate');
+  assert.equal(dateInput.value, from, 'prefill the actual event date, including visits before 6 AM');
+  assert.equal(dateInput.disabled, false);
+  for (const invalid of ['', '2025-02-29', '0000-01-01']) {
+    dateInput.value = invalid;
+    await save();
+    assert.equal(writes().length, 0, 'reject invalid dates before submitting');
+    assert.equal(el('hydrationEditDialog').open, true);
+    assert.equal(read().find(e => e.id === 'move').date, from);
+  }
+
+  dateInput.value = to;
+  // One water edit changes just the date. The other also changes time and volume.
+  if (water && !editDestination) {
+    el('hydrationEditTime').value = '15:30';
+    el('hydrationEditVolume').value = '250';
+  }
+  const editable = water
+    ? (editDestination ? { time: '14:45', amountMl: 200 } : { time: '15:30', amountMl: 250 })
+    : { time: '05:59', volumeMl: 200, color: 'Yellow', urgency: 'Mild' };
+  el('hydrationEditForm').input();
+  for (const day of [from, to]) assert.ok(el('hydrationEditHint').textContent.includes(day));
+  await save();
+  assert.equal(el('hydrationEditDialog').open, false, el('hydrationEditStatus').textContent);
+  assert.ok(el('hydrationMoveNotice').textContent.includes(to));
+  assert.equal(writes().length, 1, 'one conditional event update, no separate day writes');
+  const [put] = writes();
+  assert.equal(put.method, 'PUT');
+  assert.equal(put.pathname, '/api/' + kind + '-entries/move');
+  assert.equal(put.ifMatch, '"' + revision + '"');
+  assert.deepEqual(put.body, { date: to, ...editable });
+  const moved = read().filter(e => e.id === 'move');
+  assert.equal(moved.length, 1);
+  assert.equal(moved[0].date, to);
+  assert.equal(moved[0].revision, records[0].revision);
+  assert.notEqual(moved[0].revision, revision);
+  assert.equal(moved[0].synced, true);
+  assert.deepEqual({ ...ctx.entryEdits() }, { sleepScore: '93' });
+  if (water) {
+    const total = 150 + editable.amountMl;
+    assert.equal(ctx.waterSavedTotalForDate(from), editDestination ? null : 150);
+    assert.equal(ctx.waterSavedTotalForDate(to), total);
+    const rows = vm.runInContext('lastLoadedRows', ctx);
+    assert.equal(rows.find(row => row.date === from).stopWaterTime, editDestination ? '' : '10:10');
+    assert.equal(rows.find(row => row.date === to).stopWaterTime, editable.time);
+    assert.equal(el('water').value, editDestination ? String(total) : '150');
+    assert.equal(el('stopWaterTime').value, editDestination ? editable.time : '10:10');
+    assert.equal(el('waterLogTotal').textContent, 'Today saved: ' + total + ' mL');
+    const inDestination = el('waterHistoryDate').value === to;
+    assert.ok(el('waterHistorySummary').textContent.includes(inDestination ? '2 drinks · ' + total + ' mL' : '1 drink · 150 mL'));
+    assert.deepEqual(Array.from(ctx.waterEntriesForDate(to), e => e.id), ['move', 'other']);
+    assert.ok(!ctx.waterEntriesForDate(from).some(e => e.id === 'move'));
+  } else {
+    assert.ok(el('hydrationMoveNotice').textContent.includes(from), 'show the 6 AM tracking date as well');
+    assert.equal(ctx.urineTotalForTrackingDate(before), 0);
+    assert.equal(ctx.urineTotalForTrackingDate(from), 200, '05:59 on the new date belongs to the prior day');
+    assert.equal(ctx.urineTotalForTrackingDate(to), 0);
+    assert.match(el('hydrationDetailTable').innerHTML, /05:59 next day/);
+  }
+
+  // A later same-day edit uses the fresh revision, without an extra date field.
+  open();
+  assert.equal(dateInput.value, to);
+  el('hydrationEditTime').value = '06:00';
+  await save();
+  assert.equal(writes().length, 2);
+  assert.equal(writes()[1].ifMatch, '"' + moved[0].revision + '"');
+  assert.deepEqual(writes()[1].body, { ...editable, time: '06:00' });
+  if (!water) {
+    assert.equal(ctx.urineTotalForTrackingDate(from), 0);
+    assert.equal(ctx.urineTotalForTrackingDate(to), 200, '06:00 starts a new tracking day');
+  }
+}
+
+async function websiteDateEditFailure(kind) {
+  const { ctx, el, server, date: to, calls } = setup();
+  const from = ctx.yesterdayDateStr();
+  const water = kind === 'water';
+  const events = water ? server.drinks : server.visits;
+  const read = water ? ctx.readWaterLog : ctx.readUrineLog;
+  const open = () => el('hydrationDetailTable').click({
+    target: { closest: () => ({ dataset: { kind, entryId: 'one' } }) }
+  });
+  const save = () => el('hydrationEditForm').submit({ preventDefault() {} });
+  events.push({ id: 'one', revision: 'a'.repeat(64), date: from, time: '09:30', [water ? 'amountMl' : 'volumeMl']: 250 });
+  server.days = { [from]: ctx.dayFields({ water: 250, stopWaterTime: '09:30' }), [to]: ctx.dayFields({}) };
+  server.rows = Object.entries(server.days).map(([date, fields]) => ({ date, ...fields }));
+  await ctx.refreshSyncedHydrationLogs();
+  open();
+  el('hydrationEditDate').value = to;
+  server.rejectMove = true;
+  await save();
+  assert.equal(el('hydrationEditDialog').open, true);
+  assert.ok(el('hydrationEditStatus').textContent.trim(), 'explain the rejected move');
+  if (water) assert.match(el('hydrationEditStatus').textContent, /amount|unit/i);
+  assert.equal(read()[0].date, from);
+  assert.equal(el('hydrationEditDate').value, to, 'retain the draft after a rejected move');
+  server.rejectMove = false;
+  server.dropMoveReply = true;
+  const beforeRetry = calls.length;
+  await save();
+  assert.ok(calls.slice(beforeRetry).some(c => c.method === 'GET' && c.pathname === '/api/' + kind + '-entries'),
+    'check the shared event after a lost move reply');
+  assert.equal(el('hydrationEditDialog').open, false, el('hydrationEditStatus').textContent);
+  assert.equal(read().length, 1);
+  assert.equal(read()[0].date, to);
+  assert.equal(read()[0].revision, events[0].revision);
+  if (water) {
+    assert.equal(ctx.waterSavedTotalForDate(from), null);
+    assert.equal(ctx.waterSavedTotalForDate(to), 250);
+  }
+  await ctx.refreshSyncedHydrationLogs();
+  assert.deepEqual(Array.from(read(), e => e.date), [to], 'sync keeps exactly one moved entry');
+
+  // A phone move in the meantime invalidates a date draft even when the time and amount match.
+  open();
+  el('hydrationEditDate').value = ctx.dateMinusDays(from, 1);
+  Object.assign(events[0], { date: from, revision: 'd'.repeat(64) });
+  if (water) {
+    [server.days[from], server.days[to]] = [server.days[to], server.days[from]];
+    server.rows = Object.entries(server.days).map(([date, fields]) => ({ date, ...fields }));
+  }
+  await save();
+  assert.equal(el('hydrationEditSave').disabled, true);
+  assert.equal(read()[0].date, from);
+  assert.equal(read()[0].revision, events[0].revision);
+  if (water) {
+    assert.equal(ctx.waterSavedTotalForDate(from), 250);
+    assert.equal(ctx.waterSavedTotalForDate(to), null);
+  }
+  assert.equal(calls.filter(c => c.method === 'PUT').length, 3, 'do not replay a rejected, lost or stale move');
+}
+
+async function waterMoveRefreshFailure() {
+  const { ctx, el, date: to, server, calls } = setup();
+  const from = ctx.yesterdayDateStr();
+  server.drinks.push({ id: 'one', revision: 'a'.repeat(64), date: from, time: '09:30', amountMl: 250 });
+  server.days = { [from]: ctx.dayFields({ water: 250, stopWaterTime: '09:30' }), [to]: ctx.dayFields({}) };
+  server.rows = Object.entries(server.days).map(([date, fields]) => ({ date, ...fields }));
+  await ctx.refreshSyncedHydrationLogs();
+  el('hydrationDetailTable').click({ target: { closest: () => ({ dataset: { kind: 'water', entryId: 'one' } }) } });
+  el('hydrationEditDate').value = to;
+  const fetch = ctx.fetch;
+  ctx.fetch = async (url, options) => {
+    if (url.includes('action=getData') || url.includes('/api/kpi-day?date=')) throw new Error('Offline');
+    return fetch(url, options);
+  };
+  await el('hydrationEditForm').submit({ preventDefault() {} });
+  assert.equal(el('hydrationEditDialog').open, false);
+  assert.match(el('hydrationMoveNotice').textContent, /moved.*Sync Daily/);
+  assert.deepEqual(Array.from(ctx.readWaterLog(), e => e.date), [to]);
+  ctx.fetch = fetch;
+  await ctx.loadData();
+  assert.equal(ctx.waterSavedTotalForDate(from), null);
+  assert.equal(ctx.waterSavedTotalForDate(to), 250);
+  assert.equal(calls.filter(c => c.method === 'PUT').length, 1);
+}
+
 async function disconnected() {
   const { ctx, el, fields, calls } = setup(false);
   await ctx.onDateChange();
@@ -778,6 +1038,15 @@ async function disconnected() {
   await eventGuards('urine');
   await movedHydrationDates(false);
   await movedHydrationDates(true);
+  assert.match(html, /<input(?=[^>]*id="hydrationEditDate")(?=[^>]*type="date")(?=[^>]*required)[^>]*>/);
+  await historyDateEditor('water');
+  await historyDateEditor('urine');
+  await websiteDateEdit('water');
+  await websiteDateEdit('water', true);
+  await websiteDateEdit('urine');
+  await websiteDateEditFailure('water');
+  await websiteDateEditFailure('urine');
+  await waterMoveRefreshFailure();
   await disconnected();
   console.log('KPI browser sync tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
