@@ -1104,8 +1104,6 @@ function chooseSavedTag(find, name, term, existing) {
     search.value = value
     search.dispatchEvent(new w.Event('input',{bubbles:true}))
   }
-  assert.ok(panel.hidden)
-  toggle.click()
   assert.equal(toggle.getAttribute('aria-expanded'),'true')
   assert.equal(search.ownerDocument.activeElement,search)
   assert.ok(matches().find(o => o.value === existing).disabled)
@@ -1116,8 +1114,10 @@ function chooseSavedTag(find, name, term, existing) {
   assert.deepEqual(matches().map(o => o.value),[name])
   matches()[0].click()
   assert.equal(search.value,'')
-  assert.ok(panel.hidden)
-  assert.equal(toggle.getAttribute('aria-expanded'),'false')
+  assert.equal(panel.hidden,false)
+  assert.equal(toggle.getAttribute('aria-expanded'),'true')
+  assert.equal(search.ownerDocument.activeElement,search)
+  assert.ok(matches().find(o => o.value === name).disabled)
 }
 
 for (const phone of [false, true]) test('web journal saves multiple saved tags with typed tags, phone=' + phone, async t => {
@@ -1130,6 +1130,7 @@ for (const phone of [false, true]) test('web journal saves multiple saved tags w
   field('title', 'Travel notes')
   field('notes', 'Family vacation')
   field('entryTags', 'Custom, humor')
+  get('.le-tag-picker > button').click()
   chooseSavedTag(get,'家庭','庭','Humor')
   chooseSavedTag(get,'Travel','VEL','家庭')
   await click('choose', '0')
@@ -1149,6 +1150,7 @@ test('existing entry can add a saved tag without changing its type', async t => 
   const {get,click,server} = await screen(t,{phone:false,data})
   await click('read','first')
   await click('edit')
+  get('.le-tag-picker > button').click()
   chooseSavedTag(get,'Travel','#rAV','Custom')
   await click('save')
   assert.equal(server.data.events[0].entryTags,'Custom, Travel')

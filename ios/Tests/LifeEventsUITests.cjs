@@ -2177,8 +2177,6 @@ function chooseSavedTag(find, name, term, existing) {
     search.value = value
     search.dispatchEvent(new w.Event('input',{bubbles:true}))
   }
-  assert.ok(panel.hidden)
-  toggle.click()
   assert.equal(toggle.getAttribute('aria-expanded'),'true')
   assert.equal(search.ownerDocument.activeElement,search)
   assert.ok(matches().find(o => o.value === existing).disabled)
@@ -2189,8 +2187,10 @@ function chooseSavedTag(find, name, term, existing) {
   assert.deepEqual(matches().map(o => o.value),[name])
   matches()[0].click()
   assert.equal(search.value,'')
-  assert.ok(panel.hidden)
-  assert.equal(toggle.getAttribute('aria-expanded'),'false')
+  assert.equal(panel.hidden,false)
+  assert.equal(toggle.getAttribute('aria-expanded'),'true')
+  assert.equal(search.ownerDocument.activeElement,search)
+  assert.ok(matches().find(o => o.value === name).disabled)
 }
 
 for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
@@ -2201,6 +2201,7 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   field('entryTags','Custom, a')
   const input = select('[name=entryTags]')
   input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  select('.le-tag-picker > button').click()
   chooseSavedTag(select,'家庭','庭','A')
   chooseSavedTag(select,'G','g','家庭')
   assert.equal(select('[name=entryTags]').value,'Custom, a, 家庭, G, ')
@@ -2216,6 +2217,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     })
     await click('read','first')
     await click('edit')
+    select('.le-tag-picker > button').click()
     chooseSavedTag(select,'Travel','VEL','Custom')
     chooseSavedTag(select,'家庭','家','Travel')
     await click('save')
@@ -2257,10 +2259,20 @@ test('saved tag search keeps partial text and Enter never submits the journal', 
   enter()
   assert.equal(input.value,'Custom, Travel, ')
   assert.equal(search.value,'')
-  toggle.click()
+  assert.equal(select('#le-tag-panel').hidden,false)
   type('fam')
   select('#le-tag-panel button:not([hidden])').click()
   assert.equal(input.value,'Custom, Travel, Family, ')
+  const results = select('.le-tag-results')
+  results.scrollTop = 80
+  const trail = select('#le-tag-panel button[value="Trail"]')
+  trail.focus()
+  trail.click()
+  assert.equal(results.scrollTop,80)
+  assert.equal(input.value,'Custom, Travel, Family, Trail, ')
+  assert.equal(select('#le-tag-panel').hidden,false)
+  toggle.click()
+  assert.ok(select('#le-tag-panel').hidden)
   assert.equal(search.value,'')
 })
 
