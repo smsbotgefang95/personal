@@ -2070,6 +2070,7 @@ for (const phone of [true,false]) test('review untagged journals across years an
   assert.equal(action('untagged').textContent, 'Untagged (1) · All years')
   assert.match(action('untagged').getAttribute('aria-label'), /Review journal entries/)
   await click('untagged')
+  assert.equal(select('.le-block .le-missing-tag[data-value="older"]').textContent, 'Add tags')
   await click('edit','older')
   field('entryTags',' # ,， ')
   await click('save')
@@ -2190,7 +2191,7 @@ function chooseSavedTag(find, name, term, existing) {
   }
   assert.equal(toggle.getAttribute('aria-expanded'),'true')
   assert.equal(search.ownerDocument.activeElement,search)
-  assert.ok(matches().find(o => o.value === existing).disabled)
+  assert.equal(matches().find(o => o.value === existing).getAttribute('aria-pressed'),'true')
   filter('zzzzz')
   assert.equal(matches().length,0)
   assert.equal(panel.querySelector('[role=status]').hidden,false)
@@ -2201,7 +2202,7 @@ function chooseSavedTag(find, name, term, existing) {
   assert.equal(panel.hidden,false)
   assert.equal(toggle.getAttribute('aria-expanded'),'true')
   assert.equal(search.ownerDocument.activeElement,search)
-  assert.ok(matches().find(o => o.value === name).disabled)
+  assert.equal(matches().find(o => o.value === name).getAttribute('aria-pressed'),'true')
 }
 
 for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
@@ -2216,6 +2217,13 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   chooseSavedTag(select,'家庭','庭','A')
   chooseSavedTag(select,'G','g','家庭')
   assert.equal(select('[name=entryTags]').value,'Custom, a, 家庭, G, ')
+  const tag = select('#le-tag-panel button[value="G"]')
+  tag.click()
+  assert.equal(tag.getAttribute('aria-pressed'),'false')
+  assert.equal(input.value,'Custom, a, 家庭, ')
+  assert.equal(select('#le-tag-panel').hidden,false)
+  tag.click()
+  assert.equal(input.value,'Custom, a, 家庭, G, ')
 })
 
 for (const phone of [true,false]) for (const journal of [true,false]) {
@@ -2229,13 +2237,18 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     await click('read','first')
     await click('edit')
     select('.le-tag-picker > button').click()
+    const custom = select('#le-tag-panel button[value="Custom"]')
+    custom.click()
+    assert.equal(select('[name=entryTags]').value,'')
+    custom.click()
     chooseSavedTag(select,'Travel','VEL','Custom')
     chooseSavedTag(select,'家庭','家','Travel')
+    select('#le-tag-panel button[value="Travel"]').click()
     await click('save')
-    assert.equal(data().events[0].entryTags,'Custom, Travel, 家庭')
+    assert.equal(data().events[0].entryTags,'Custom, 家庭')
     assert.equal(data().events[0].entryType === 'journal',journal)
     await click('edit')
-    assert.equal(select('[name=entryTags]').value,'Custom, Travel, 家庭')
+    assert.equal(select('[name=entryTags]').value,'Custom, 家庭')
   })
 }
 
@@ -2341,4 +2354,34 @@ for(const phone of [true,false]) test('Bookshelf private preview, drafts, captio
   await click('bkRead',b.id)
   assert.equal(action('bkGo','entry:first'),null)
   assert.doesNotMatch(select('.bk-page').textContent,/Testing/)
+})
+
+for (const phone of [true, false]) test('life event writing fields first and dates last, phone=' + phone, async t => {
+  const { click, select } = await screen(t, phone)
+  await click('read', 'first')
+  await click('edit')
+  const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-choices', '[name=mood]', '[name=energy]', '#le-people', '.le-links', '[name=date]', '[name=endDate]']
+  for (let i = 1; i < fields.length; i++) {
+    assert.ok(select(fields[i-1]).compareDocumentPosition(select(fields[i])) & 4, fields[i])
+  }
+})
+
+for (const phone of [true, false]) test('event ratings persist and clear, phone=' + phone, async t => {
+  const { click, select, data, remote } = await screen(t, phone)
+  await remote(d => { d.events[0].energy = 'Energizing' })
+  await click('read', 'first')
+  await click('edit')
+  select('[name=mood][value=Good]').click()
+  await click('save')
+  assert.equal(data().events[0].energy, 'Energizing')
+  await click('edit')
+  select('[name=energy][value=High]').click()
+  await click('save')
+  await click('edit')
+  for (const [key, value] of [['mood','Good'], ['energy','High']]) {
+    assert.equal(select(`[name=${key}]:checked`).value, value)
+    select(`[name=${key}][value=""]`).click()
+  }
+  await click('save')
+  assert.ok(!data().events[0].mood && !data().events[0].energy)
 })

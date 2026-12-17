@@ -177,10 +177,12 @@
         button.value = name
         button.textContent = name
         button.onclick = () => {
-          input.value = Journal.entryTags(input.value + ',' + name).join(', ') + ', '
+          const tags = Journal.entryTags(input.value)
+          const index = tags.findIndex(tag => tag.toLowerCase() === key)
+          if (index < 0) tags.push(name)
+          else tags.splice(index, 1)
+          input.value = tags.length ? tags.join(', ') + ', ' : ''
           input.dispatchEvent(new Event('input', {bubbles:true}))
-          // Move focus before disabling the chosen button so focusout
-          // doesn't dismiss the picker on keyboard selection.
           search.focus({preventScroll:true})
           const filtered = Boolean(query())
           search.value = ''
@@ -194,7 +196,7 @@
         const term = query()
         for (const {key,button} of items) {
           button.hidden = !key.includes(term)
-          button.disabled = used.has(key)
+          button.setAttribute('aria-pressed', String(used.has(key)))
         }
         panel.lastElementChild.hidden = items.some(item => !item.button.hidden)
         if (resetScroll) results.scrollTop = 0
@@ -231,7 +233,7 @@
           event.stopPropagation()
           return closePicker(true)
         }
-        const available = items.filter(({button}) => !button.hidden && !button.disabled)
+        const available = items.filter(({button}) => !button.hidden)
         if (event.key === 'Enter' && event.target === search) {
           event.preventDefault()
           const exact = available.find(item => item.key === query())
@@ -1986,7 +1988,7 @@
       const list = untagged()
       cover('Untagged journal entries', list.length + ' across all years')
       return '<div class="le-length">' + (list.length ? list.map(x =>
-        '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-hashtag',x.id) + '</article>'
+        '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-missing-tag',x.id) + '</article>'
       ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
     },
     entryTag() {
