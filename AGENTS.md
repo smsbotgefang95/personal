@@ -112,6 +112,14 @@ If deploy prompts for a sudo password, the server-side sudoers rule is missing o
 
 When adding or replacing food pictures in Smart Shopping, use a square (1:1) image with a genuinely transparent background (alpha channel), no background color, and no colored tile behind the picture. Apply this default without asking the operator to repeat it.
 
+## Life Events updates
+
+Preserve the approved orange icon with a yellow sun, ivory upper leaves and butter-yellow lower leaves on both Mac and iPhone. The original Personal workspace contains the approved assets and checksum manifest. GitHub and temporary release checkouts may still contain the green icon.
+
+- Before building from any checkout, run the original Personal workspace's `ios/tools/check-life-events-icon.sh "$release_root"`. For an older icon in a clean release copy, run the same script with `--apply "$release_root"` to copy just the approved icon set. Never regenerate checksums from a candidate build. Stop if verification fails.
+- Keep the newest app changes. Check both installed versions before assigning a higher build number and again before installing to avoid overwriting a concurrent update. Verify the candidate icon set again before installation.
+- After installation, inspect the actual Mac Dock tile and the iPhone icon returned by `xcrun devicectl device info appIcon` for com.homehomehooray.personal.LifeEvents. Version numbers alone cannot verify artwork.
+
 ## All iPhone app updates
 
 Whenever updating any of the user's iPhone apps, including new apps, publish the complete matching source, Xcode project, bundled resources, shared dependencies, tests and supporting tools to the owning repository’s GitHub main branch in the same task. Build from the exact source being published. Check installed and upstream versions before starting and before installation. Preserve newer changes and release-specific safeguards, including Life Events icon checks. Exclude personal records, secrets, signing material and unrelated work.
