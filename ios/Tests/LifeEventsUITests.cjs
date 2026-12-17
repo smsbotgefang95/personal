@@ -1217,6 +1217,36 @@ test('Patterns group evidence, dismiss locally and prepare a linked follow-up',a
 })
 
 for (const phone of [true,false]) {
+  test('Progress Tracking reviews visible evidence offline, phone='+phone,async t=>{
+    const {click,select,action,remote,field,data,bridge} = await screen(t,phone)
+    await remote(d=>{
+      for (let i=1;i<=2;i++) d.events.push({id:'trail'+i,area:'Health',title:'Trail walk',
+        date:balanceDate(0),archived:i===2})
+    })
+    await click('year')
+    await click('commitments')
+    await click('planNew')
+    field('title','Walk')
+    bridge.offline=true
+    await click('planSave')
+    assert.match(select('.le-plan').textContent,/Possible matches · 1/)
+    await click('ignoreMatch')
+    assert.match(select('.le-plan').textContent,/Ignored · 1/)
+    await click('confirmMatch')
+    const count = ()=>select('.le-plan-count strong').textContent
+    assert.match(count(),/^1 /)
+    await click('planRemove')
+    assert.match(count(),/^0 /)
+    await click('confirmMatch')
+    await click('planLog')
+    await click('planSave')
+    assert.match(count(),/^1 /)
+    assert.match(select('.le-plan').textContent,/takes precedence/)
+    bridge.offline=false
+    await bridge.resume()
+    assert.equal(Object.keys(Object.values(data().commitments)[0].log).length,2)
+  })
+
   test('Commitments link evidence, keep manual progress and support offline edits, phone='+phone, async t=>{
     const {click,select,action,remote,field,data,cache,bridge} = await screen(t,phone)
     await remote(d=>{

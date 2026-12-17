@@ -2753,12 +2753,64 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       byte => byte.toString(16).padStart(2,'0')).join('')
   }
   const planRecords = () => replica.view.data.commitments ?? {}
-  const logEntries = record => Object.entries(record.log ?? {})
-    .filter(([,entry]) => !entry.removed && Journal.validDate(entry.date))
-    .sort((a,b) => b[1].date.localeCompare(a[1].date))
+  // Reserve a disjoint length from random 32-digit manual log IDs.
+  function evidenceKey(id) {
+    return 'log-f' + Array.from(id,
+      char=>char.codePointAt(0).toString(16).padStart(6,'0')).join('')
+  }
+  function progress(record,now) {
+    const p = record.plan
+    const entries = Object.entries(record.log ?? {}).filter(([,x])=>Journal.validDate(x.date))
+    const logs = entries.filter(([,x])=>!x.removed && !x.sourceId)
+    const manual = new Set(logs.map(([,x])=>x.date))
+    const review = []
+    const groups = [
+      ['meet','met','meeting'],['friend','friends','朋友','好友'],
+      ['exercise','exercised','exercising','workout','锻炼','运动','健身'],
+      ['walk','walked','walking','散步'],['run','ran','running','跑步'],
+      ['read','reading','读书','阅读']
+    ]
+    const words = text=>text.normalize('NFKC').toLowerCase().match(/[a-zà-ž]+|[\p{Script=Han}]+/gu) || []
+    const contains = (list,w)=>list.includes(w) || (/\p{Script=Han}/u.test(w) && list.some(t=>t.includes(w)))
+    const title = words(p.title)
+    const terms = groups.filter(g=>g.some(w=>contains(title,w)))
+    for (const w of title) {
+      if (w.length>=4 && !terms.some(g=>g.includes(w)) &&
+          !'every with from have more this once twice times week weekly month monthly daily year each about after before spend time make take'.split(' ').includes(w)) terms.push([w])
+    }
+    for (const x of stories) {
+      if (meta.has(x.id) || !x.id) continue
+      const key = evidenceKey(x.id)
+      const old = record.log?.[key] ?? null
+      if (old && !old.removed) {
+        if (!manual.has(old.date)) logs.push([key,old])
+        else review.push({key,x,old,covered:true})
+        continue
+      }
+      if (p.status!=='Active' || x.date<p.start || x.date>now || (p.end && x.date>p.end) ||
+          manual.has(x.date) || !Journal.validDate(x.date)) continue
+      const body = words(x.title+' '+x.note)
+      const hits = terms.map(g=>g.find(w=>contains(body,w))).filter(Boolean)
+      if (hits.length>=Math.max(1,Math.min(2,terms.length))) review.push({key,x,old,hits})
+    }
+    logs.sort((a,b)=>b[1].date.localeCompare(a[1].date))
+    return {logs,review}
+  }
+  function evidenceView(id,review) {
+    const row = ({key,x,old,hits,covered})=>`<div class="le-log">
+      ${esc(displayDate(x))} · ${link('read',x.title,x.id)}
+      <p class="le-mini">${covered?'Manual log takes precedence on '+longdate(old.date)+'. This confirmation is not counted.':'Journal mentions “'+esc(hits.join('”, “'))+'”.'}</p>
+      <div class="le-row">${covered ? '' : btn('confirmMatch','Confirm completion','le-go',id+':'+key)}
+      ${old?.removed?'':btn('ignoreMatch',covered?'Remove confirmation':'Ignore','le-ghost',id+':'+key)}</div></div>`
+    const pending = review.filter(r=>!r.old)
+    const ignored = review.filter(r=>r.old?.removed)
+    return review.filter(r=>r.covered).map(row).join('') +
+      (pending.length?`<details open><summary>Possible matches · ${pending.length}</summary>${pending.map(row).join('')}</details>`:'') +
+      (ignored.length?`<details><summary>Ignored · ${ignored.length}</summary>${ignored.map(row).join('')}</details>`:'')
+  }
   function planCard(id,record,now) {
     const p = record.plan
-    const logs = logEntries(record)
+    const {logs,review} = progress(record,now)
     const anchor = now < p.start ? p.start : p.end && now > p.end ? p.end : now
     const period = p.frequency === 'Daily' ? {start:anchor,end:anchor,label:longdate(anchor)}
       : reviewPeriod(p.frequency,anchor)
@@ -2779,8 +2831,10 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         ${active && now >= p.start ? btn('planLog',phase === 'Ended' ? 'Log past completion' : 'Log completion','le-go',id) : ''}
         ${btn('planEdit','Edit commitment','le-ghost',id)}
       </div>
+      ${evidenceView(id,review)}
       <details><summary>Completion history · ${logs.length}</summary>
         ${logs.map(([key,x])=>`<div class="le-log"><b>${longdate(x.date)}</b>
+          ${x.sourceId ? link('read',get(x.sourceId).title,x.sourceId) : ''}
           ${x.note ? `<p>${esc(x.note)}</p>` : ''}
           <details><summary>Correct entry</summary>
             ${btn('planRemove','Remove this completion','le-ghost',id+':'+key)}</details></div>`).join('') ||
@@ -2797,13 +2851,15 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       Journal.commitmentStates.indexOf(b.plan.status) || b.plan.start.localeCompare(a.plan.start))
     cover('Personal Commitments','Across all years')
     return `<div class="le-length le-plans">
+      <h2>Progress Tracking</h2>
+      <p class="le-mini">Review journal matches by keyword. Confirm only completed activities. A manual log covers that date and takes priority over matches.</p>
       <div class="le-balance-actions">${btn('planNew','New commitment','le-go')}
         ${btn('patterns','Explore patterns','le-ghost') }${btn('lessons','Review lessons','le-ghost')}</div>
       ${records.length ? records.map(([id,r])=>planCard(id,r,state.asOf)).join('') :
         `<section class="le-look"><h3>What would you like to keep doing?</h3>
         <p>Start with a small, specific action. For example, meet a friend twice a month.</p>
         <p>Choose a target and link the memories that inspired it. Log each time you follow through.</p></section>`}
-      <p class="le-mini">Only completions you log count toward your target. Weeks start on Monday. You can pause a commitment and keep its history.</p>
+      <p class="le-mini">Only completions you log or confirm count toward your target. Weeks start on Monday. You can pause a commitment and keep its history.</p>
     </div>`
   }
   function openPlan(id,seed={}) {
@@ -3975,6 +4031,18 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         }
         case 'planSave':
           return savePlan()
+        case 'confirmMatch':
+        case 'ignoreMatch': {
+          const [id,key] = value.split(':')
+          const record = planRecords()[id]
+          const match = record && progress(record,today()).review.find(r=>r.key===key)
+          if (!match || (match.covered && action==='confirmMatch')) return
+          const {old,x} = match
+          const entry = {sourceId:x.id,date:x.date,note:'',removed:action==='ignoreMatch'}
+          if (!await savePlanEdit(Journal.commitment(id,old,entry,key))) return
+          offset = scroller.scrollTop
+          break
+        }
         case 'planRemove': {
           const [id,key] = value.split(':')
           const entry = planRecords()[id].log[key]
