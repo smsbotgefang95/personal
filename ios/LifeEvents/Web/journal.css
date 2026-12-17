@@ -705,9 +705,10 @@
   color: var(--sub);
   pointer-events: none;
 }
-#le-journal .le-note-editor > .le-bulleted {
-  padding-inline-start: 0.69em;
-  text-indent: -0.69em;
+/* Keep editable lines flush even when the browser merges rows during input. */
+#le-journal .le-note-editor > div {
+  padding-inline-start: 0;
+  text-indent: 0;
 }
 #le-journal .le-field textarea {
   resize: vertical;
