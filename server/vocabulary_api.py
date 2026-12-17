@@ -79,6 +79,7 @@ TRAVEL_PATH = "/api/traveling"
 TRAVEL_NOTES_PATH = TRAVEL_PATH + "/notes"
 TRAVEL_PATHS = (TRAVEL_PATH, TRAVEL_NOTES_PATH)
 BOOKS_PATHS = ("/api/books", "/api/books/assist", "/api/books/session")
+LIFE_JOURNAL_PATH = "/api/life-journal"
 TRAVEL_NOTE_DATES = frozenset(f"2027-04-{day}" for day in range(12, 24))
 TRAVEL_NOTE_MAX_BYTES = 16 * 1024
 TRAVEL_NOTE_POST_MAX_BYTES = 200 * 1024  # Two fully JSON-escaped note values.
@@ -2702,6 +2703,13 @@ class Handler(BaseHTTPRequestHandler):
             return error(503, "sync_unavailable")
         self.send_json(200, result, cors=False)
 
+    def life_journal_request(self):
+        if __package__:
+            from . import life_journal
+        else:
+            import life_journal
+        return life_journal.handle(self)
+
     def books_request(self, path):
         if __package__:
             from . import books_api, books_assistant
@@ -2714,6 +2722,8 @@ class Handler(BaseHTTPRequestHandler):
         return books_api.handle(self)
 
     def do_OPTIONS(self):
+        if self.path.split("?", 1)[0] == LIFE_JOURNAL_PATH:
+            return self.life_journal_request()
         if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
             return self.logic_progress_request()
         if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS, WORD_PROGRESS_PATH, LOGIC_OPEN_PATH):
@@ -2726,6 +2736,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_PATCH(self):
+        if self.path.split("?", 1)[0] == LIFE_JOURNAL_PATH:
+            return self.life_journal_request()
         if self.path.split("?", 1)[0] != "/api/smart-shopping/item":
             self.send_error(404)
             return
@@ -2751,6 +2763,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "facts": payload["itemEdits"][storage_key]["facts"]})
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == LIFE_JOURNAL_PATH:
+            return self.life_journal_request()
         if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
             return self.logic_progress_request()
         path = self.path.split("?", 1)[0]
@@ -2804,6 +2818,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         path = self.path.split("?", 1)[0]
+        if path == LIFE_JOURNAL_PATH:
+            return self.life_journal_request()
         if path in BOOKS_PATHS:
             return self.books_request(path)
         for kind, key, cleaner, lock, loader, writer in (
@@ -2874,6 +2890,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = self.path.split("?", 1)[0]
+        if path == LIFE_JOURNAL_PATH:
+            return self.life_journal_request()
         if path in BOOKS_PATHS:
             return self.books_request(path)
         water_prefix = "/api/water-entries/"
@@ -2937,6 +2955,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "result": write_result})
 
     def do_POST(self):
+        if self.path.split("?", 1)[0] == LIFE_JOURNAL_PATH:
+            return self.life_journal_request()
         if self.path.split("?", 1)[0] == LOGIC_OPEN_PATH:
             return self.logic_open_request()
         if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
@@ -3168,6 +3188,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "git": git_result})
 
     def log_message(self, fmt, *args):
+        if getattr(self, "path", "").split("?", 1)[0] == LIFE_JOURNAL_PATH:
+            return
         if getattr(self, "path", "").split("?", 1)[0] in (LOGIC_PROGRESS_PATH, LOGIC_OPEN_PATH):
             return
         if getattr(self, "path", "").split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS):

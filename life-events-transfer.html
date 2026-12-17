@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Private transfer · Life Events</title>
+  <script defer src="assets/life-events-transfer.js"></script>
+  <style>
+    :root { color-scheme: light dark; --paper: light-dark(#fffefa,#142026); --ink: light-dark(#20342f,#f1f5f5); --line: light-dark(#dce3dd,#33494d); --sub: light-dark(#53655e,#bfd1cd); --green: light-dark(#176452,#86dfbf) }
+    * { box-sizing: border-box }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif }
+    main { max-width: 42rem; margin: auto; padding: 3rem 1.35rem }
+    h1 { font: 500 clamp(30px,5vw,40px)/1.12 Georgia,serif; letter-spacing: -.025em; margin: .4rem 0 1rem }
+    header { color: var(--green); font-weight: 600 }
+    p { color: var(--sub); margin: .8rem 0 }
+    code { overflow-wrap: anywhere; font-size: .85em; color: var(--ink) }
+    dl { margin: 1.5rem 0 }
+    dl div { display: flex; align-items: baseline; gap: 1rem; justify-content: space-between; padding: .55rem 0; border-bottom: 1px solid var(--line) }
+    dd { font-variant-numeric: tabular-nums; margin: 0; font-weight: 600 }
+    dl .total { font-weight: 650; color: var(--green) }
+    summary { cursor: pointer; font-weight: 550; padding-block: .65rem }
+    button { min-height: 3rem; padding: .7rem 1.25rem; border-radius: 2rem; border: 0; background: var(--green); color: var(--paper); font: inherit; font-weight: 600; cursor: pointer }
+    button:disabled { cursor: default; opacity: .5 }
+    #warning, [role=alert] { color: light-dark(#88440f,#ffcb84); font-weight: 550 }
+    #status { color: var(--green) }
+  </style>
+</head>
+<body>
+  <main>
+    <header>Life Events</header>
+    <h1>Private transfer</h1>
+    <p>This checks the journal saved in this browser on <code id="origin"></code> and fills in missing built-in entries. It leaves the original data unchanged and uploads nothing.</p>
+    <noscript>Enable JavaScript to check this browser.</noscript>
+    <section id="counts" hidden aria-label="Transfer totals">
+      <dl>
+        <div><dt>Saved in this browser</dt><dd id="saved"></dd></div>
+        <div><dt>Manually added</dt><dd id="manual"></dd></div>
+        <div><dt>Built-in entries available</dt><dd id="baseline"></dd></div>
+        <div><dt>Missing built-in entries added</dt><dd id="added"></dd></div>
+        <div><dt>Deleted imports excluded</dt><dd id="excluded"></dd></div>
+        <div><dt>Hidden entries included</dt><dd id="hidden"></dd></div>
+        <div><dt>Visible Social entries</dt><dd id="visibleSocial"></dd></div>
+        <div class="total"><dt>Events in the transfer</dt><dd id="merged"></dd></div>
+      </dl>
+      <p id="warning"></p>
+      <details>
+        <summary>Verify this transfer</summary>
+        <p>Built-in data SHA-256<br><code id="baselineSHA256"></code></p>
+        <p>Download SHA-256<br><code id="mergedSHA256"></code></p>
+      </details>
+      <p>Check the counts against your journal. The JSON file includes private notes and hidden entries in plain text. Keep it in a private location.</p>
+    </section>
+    <button id="download" type="button" disabled>Download private transfer</button>
+    <p id="status" role="status">Checking this browser…</p>
+    <p id="error" role="alert"></p>
+  </main>
+</body>
+</html>
