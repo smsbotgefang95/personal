@@ -167,6 +167,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
           <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
+        ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
         <details ${raw?.people || raw?.sourceColumn || draft?.people || draft?.fields.sourceColumn ? 'open' : ''}><summary>People and topic</summary>
         <div class="le-form le-cue">
         <div id="le-people"></div>
@@ -180,6 +181,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
    <div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}
    <div id="le-people"></div>
+   ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
@@ -402,7 +404,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const controls = document.getElementById('le-editor').elements
     const fields = {}
     for (const [key, original] of Object.entries(initial)) {
-      const value = controls.namedItem(key).value
+      const input = controls.namedItem(key).value
+      const value = key === 'entryTags' ? Journal.entryTags(input).join(', ') : input
+      if (key === 'entryTags' && value === original) continue
       if (value !== original || (mode === "new" && !["mood","energy","outcomeMatch"].includes(key))) fields[key] = value
     }
     if (mode === 'reflect') {

@@ -57,6 +57,16 @@ const Journal = (() => {
       (data.deletedImportIds.includes(e.id) && !(e.area === 'Parent' && column === '健康'))
     )
   }
+  function entryTags(value) {
+    const seen = new Set()
+    return String(value ?? '').split(/[,，]/).map(s => s.trim().replace(/^[#＃]+/, '').trim())
+      .filter(name => {
+        const key = name.toLowerCase()
+        if (!key || seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+  }
   const knownFields = [
     'growthMilestone','lessonApplication','outcomeMatch',
     'date',
@@ -65,7 +75,7 @@ const Journal = (() => {
     'area',
     'areas',
     'linkedIds',
-    'sourceColumn',
+    'sourceColumn', 'entryTags',
     'title',
     'notes',
     'people',
@@ -146,6 +156,14 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if (p.type === 'relationship') {
+        const v=p.value, other=data.relationships?.[p.id]??null
+        check(v.id===p.id && validDate(v.date) && Array.isArray(v.history) &&
+          ['circle','timeline','stay','thanks','shared','review'].includes(v.kind))
+        if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
+        data.relationships={...data.relationships,[p.id]:v}
+        continue
+      }
       if (p.type === 'values') {
         const v=p.value
         check(v.id===p.id && validDate(v.date) && validDate(v.updated) &&
@@ -476,7 +494,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    publishReviewed,
+    entryTags, publishReviewed,
     patch,
     reflection,
     priorities,

@@ -774,6 +774,17 @@ test('On this day uses local dates and links a new reflection in both directions
   assert.equal(action('read',reflection.id),null)
 })
 
+test('Life areas keeps Character links after moving the row and hiding Apple Journal', async t => {
+  const {remote, select, click, action} = await screen(t, false)
+  await remote(d => { d.events[0].areas = ['Health', 'Apple Journal', 'Character'] })
+  await click('areas')
+  const labels = Array.from(select('.le-stats').querySelectorAll('.le-area-name'), el => el.textContent.trim())
+  assert.deepEqual(labels.slice(0, 3), ['Health', 'Character', 'Intellectual'])
+  assert.ok(!labels.includes('Apple Journal'))
+  await select('[aria-label="Character, 1 in 2024"]').click()
+  assert.ok(action('read','first'))
+})
+
 test('dashboard counts secondary tags and drills into the selected month', async t => {
   const {remote, select, click, action} = await screen(t, false)
   await remote(d => {
@@ -782,6 +793,8 @@ test('dashboard counts secondary tags and drills into the selected month', async
   })
   await click('areas')
   changeControl(select('#le-areaMonth'),'04')
+  assert.equal(select('.le-stats label:first-of-type .le-picker span').textContent, 'April')
+  assert.equal(select('.le-stats label:last-of-type .le-picker span').textContent, '2024')
   assert.equal(action('monthArea','6').textContent,'1')
   assert.equal(select('[aria-label="Social, 2 in 2024"]').textContent,'2')
   await click('monthArea','6')
@@ -1848,11 +1861,23 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
     calls.push([input.op, input.name])
     return Promise.resolve('YWJj')
   }
+  const photo = name.replace('mov','jpeg')
+  await remote(d => {
+    d.events[0].appleResources.push('../Resources/'+photo)
+  })
+  const grid = select('.le-story .le-media')
+  assert.equal(grid.children.length,2)
+  assert.match(grid.textContent,/▶ Video 1Photo 2/)
+  for (const button of grid.children) {
+    assert.equal(button.querySelector('img').hidden,false)
+    button.click()
+  }
+  assert.deepEqual(calls.splice(0),[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name],['mediaOpen',photo]])
   await click('read','first')
-  assert.equal(select('.le-media').children.length,1)
+  assert.equal(select('.le-media').children.length,2)
   assert.equal(select('.le-media img').hidden,false)
   select('.le-media button').click()
-  assert.deepEqual(calls,[['mediaPreview',name],['mediaOpen',name]])
+  assert.deepEqual(calls,[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
 })
 
 for (const phone of [false,true]) test('Values library, origins, alignment, decisions, moments and integrity '+phone,async t=>{
@@ -1938,3 +1963,79 @@ test('All longer guided reviews open integrity and return to the selected period
   }
   assert.equal(bridge.pushes.length,0)
 })
+
+for(const phone of [true,false]) test('relationship circle, sources and one linked memory '+phone,async t=>{
+  const {click,field,select,action,data,bridge,remote}=await screen(t,phone)
+  await click('year')
+  await click('relationships')
+  const kinds=['circle','timeline','stay','thanks','shared','review']
+  for(const k of kinds){
+    await click('rcPage',k)
+    if(k==='timeline') assert.ok(action('read','first'))
+    await click('back')
+  }
+  assert.equal(bridge.pushes.length,0)
+  for(const k of kinds){
+    await click('rcPage',k)
+    await click('rcNew',k)
+    field('person','Test person')
+    if(k==='shared'||k==='timeline') field('title','Walk')
+    if(k==='shared') field('stage','Completed')
+    if(k==='circle') field('group','Friends')
+    await click('rcSave')
+    assert.ok(action('rcEdit'),k)
+    if(k==='shared'){
+      await click('rcMemory')
+      assert.equal(data().events.length,fixtures.length+1)
+      assert.ok(!action('rcMemory'))
+      assert.ok(action('read',data().events.at(-1).id))
+    }
+    await click('back')
+  }
+  assert.equal(Object.keys(data().relationships).length,6)
+  await remote(d=>{d.peopleAliases=[['Test person','New name']]})
+  await click('rcPage','circle')
+  await click('rcEdit')
+  assert.equal(select('[name=person]').value,'New name')
+  field('group','Family')
+  await click('rcSave')
+  assert.equal(Object.values(data().relationships)[0].history[0].group,'Friends')
+})
+
+for (const phone of [false,true]) test('Journal locations keep the pin separate from media on '+(phone?'phone':'Mac'), async t => {
+  const {select,click,remote} = await screen(t,phone)
+  await remote(d => {
+    d.events[0].appleJournalLocations = [
+      {source:'multiPinMap',placeName:'<Park>',city:'Lisbon'},
+      {source:'photo',placeName:'<Park>'},
+      {source:'video',placeName:'Harbor'}
+    ]
+  })
+  await click('read','first')
+  const text = select('.le-detail').textContent
+  assert.ok(text.includes('Location · <Park>, Lisbon'))
+  assert.ok(text.includes('Media location · Harbor'))
+  assert.equal(text.split('<Park>').length,2)
+  assert.equal(select('.le-detail park'),null)
+})
+
+for (const phone of [false, true]) {
+  test('entry tags are independent of life areas, phone=' + phone, async t => {
+    const {click, field, data, select, text} = await screen(t, phone)
+    await click('read', 'first')
+    await click('edit')
+    field('entryTags', '#Weekend, weekend，家庭, Family time')
+    await click('save')
+    assert.equal(data().events[0].entryTags, 'Weekend, 家庭, Family time')
+    assert.equal(data().events[0].area, 'Health')
+    await click('entryTag', 'Weekend')
+    assert.match(select("body").textContent, /Walk/)
+    assert.doesNotMatch(select("body").textContent, /Dinner together/)
+    await click('read', 'first')
+    await click('edit')
+    assert.equal(select('[name=entryTags]').value, 'Weekend, 家庭, Family time')
+    field('entryTags', '')
+    await click('save')
+    assert.equal(data().events[0].entryTags, '')
+  })
+}

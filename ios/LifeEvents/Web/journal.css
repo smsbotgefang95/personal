@@ -1978,11 +1978,27 @@ body {
 #le-journal .le-anniversary strong { color: var(--gold); font-size: 13px }
 #le-journal .le-stats {
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(104px,24%) minmax(78px,20%);
+  grid-template-columns: minmax(0,1fr) minmax(116px,24%) minmax(74px,20%);
   align-items: center;
   gap: 0 4px;
 }
-#le-journal .le-stats select { width: 100%; margin: 6px 0 }
+#le-journal .le-stats label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 6px;
+  text-align: center;
+  color: var(--body);
+  font-size: 13px;
+}
+#le-journal .le-stats .le-picker {
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 15px;
+}
 #le-journal .le-stats button {
   min-height: 46px;
   font-variant-numeric: tabular-nums;
@@ -2509,3 +2525,8 @@ body {
 #le-journal .pv-page input[type=checkbox] { width:20px; height:20px; flex:none; accent-color:var(--pine) }
 #le-journal .pv-page .le-row { flex-wrap:wrap }
 #le-journal .pv-page .pg-event { margin-block:12px }
+
+.le-story .le-media { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:12px 0 4px }
+.le-story .le-media button { aspect-ratio:1; width:100%; min-height:0 }
+.le-story .le-media button:only-child { grid-column:1/-1; aspect-ratio:4/3; max-width:460px }
+.le-story .le-media img:not([hidden]) { height:100%; object-fit:cover }
