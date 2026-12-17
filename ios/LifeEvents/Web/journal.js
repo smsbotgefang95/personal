@@ -699,6 +699,7 @@
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">${link('new', 'Add a memory')}</div>`)
     const stream = (arr) => `<section aria-label="Memories" class="le-stream">${arr.join('')}</section>`
+    if (!browser && /iPhone/.test(window.navigator?.userAgent || "")) return stream(show) + reflect(p)
     const flash = flashcard(list)
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1)) + reflect(p)
     return `<div class="le-grid">${stream(show)}<aside class="le-rail">${flash}${reflect(p)}</aside></div>`
