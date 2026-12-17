@@ -1861,11 +1861,23 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
     calls.push([input.op, input.name])
     return Promise.resolve('YWJj')
   }
+  const photo = name.replace('mov','jpeg')
+  await remote(d => {
+    d.events[0].appleResources.push('../Resources/'+photo)
+  })
+  const grid = select('.le-story .le-media')
+  assert.equal(grid.children.length,2)
+  assert.match(grid.textContent,/▶ Video 1Photo 2/)
+  for (const button of grid.children) {
+    assert.equal(button.querySelector('img').hidden,false)
+    button.click()
+  }
+  assert.deepEqual(calls.splice(0),[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name],['mediaOpen',photo]])
   await click('read','first')
-  assert.equal(select('.le-media').children.length,1)
+  assert.equal(select('.le-media').children.length,2)
   assert.equal(select('.le-media img').hidden,false)
   select('.le-media button').click()
-  assert.deepEqual(calls,[['mediaPreview',name],['mediaOpen',name]])
+  assert.deepEqual(calls,[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
 })
 
 for (const phone of [false,true]) test('Values library, origins, alignment, decisions, moments and integrity '+phone,async t=>{
