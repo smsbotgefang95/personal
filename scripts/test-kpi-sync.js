@@ -1,0 +1,362 @@
+#!/usr/bin/env node
+// Run with node scripts/test-kpi-sync.js. Synthetic data only. No network or browser storage.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'kpi-dashboard.html'), 'utf8');
+const script = html.slice(html.indexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'));
+new vm.Script(script);
+const source = script.slice(0, script.lastIndexOf('\nrenderQuickUrineLog();'));
+const response = (body, status = 200) => ({ ok: status === 200, status, json: async () => structuredClone(body) });
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+function element() {
+  return {
+    style: {}, dataset: {}, children: [], value: '', textContent: '', hidden: false, disabled: false,
+    addEventListener(name, fn) { if (name === "close") this.onclose = fn; else this[name] = fn; },
+    appendChild(child) { this.children.push(child); },
+    querySelectorAll() { return this.children; },
+    showModal() { this.open = true; }, close() { this.open = false; this.onclose?.(); }, focus() {}
+  };
+}
+
+function setup(connected = true) {
+  const nodes = {};
+  const el = key => nodes[key] ||= element();
+  const storage = new Map(connected ? [['personal.timeTracking.adminKey.v1', 'test-key']] : []);
+  let timer;
+  const ctx = vm.createContext({
+    URLSearchParams, AbortSignal, ChartDataLabels: {}, Chart: class {
+      static defaults = { font: {}, plugins: { legend: {} } };
+      constructor(el, options) { el.chart = options.data; }
+      destroy() {}
+    },
+    window: { ...element(), location: { hostname: 'test.invalid' }, confirm: () => false },
+    document: { ...element(), getElementById: el, querySelector: el, createElement: element },
+    localStorage: { getItem: key => storage.get(key), setItem: (k, v) => storage.set(k, v) },
+    getComputedStyle: node => node.style,
+    setInterval() {}, setTimeout(fn) { timer = fn; }, clearTimeout() { timer = null; }
+  });
+  vm.runInContext(source, ctx);
+  const renderDashboard = ctx.render;
+  ctx.render = ctx.renderFluidComparisonChart = ctx.renderHydrationDetails = () => {};
+  const date = ctx.localDateStr();
+  el('entryDate').value = date;
+  el('waterLogAmount').value = '250';
+  const fields = { ...ctx.dayFields({ sleepScore: 82, nightUrination: 0, minutesAwake: 0,
+    workout: 'NA', water: 600, stopWaterTime: '2:45 PM' }) };
+  const calls = [];
+  const server = { fields, drinks: [], visits: [], flags: {} };
+  ctx.fetch = async (url, options = {}) => {
+    const { pathname, searchParams } = new URL(url, 'https://test.invalid');
+    const method = options.method || 'GET';
+    const body = options.body && JSON.parse(options.body);
+    const action = searchParams.get('action');
+    calls.push({ pathname, action, method, body, flags: searchParams.get('sleepTracked') });
+    if (pathname.startsWith('/api/')) {
+      const key = pathname.includes('urine') ? 'X-Urine-Log-Admin-Key' : 'X-Water-Log-Admin-Key';
+      assert.equal(options.headers[key], 'test-key');
+      assert.equal(options.cache, 'no-store');
+    } else {
+      assert.equal(options.headers, undefined, 'key must never be sent to Apps Script');
+    }
+    if (action === 'getData') return response(server.rows || [{ date, ...fields }]);
+    if (action === 'getForDate') return response({ found: true, ...fields });
+    if (action === 'update') {
+      for (const key of Object.keys(fields)) fields[key] = searchParams.get(key);
+      return response({ success: true });
+    }
+    if (pathname === '/api/kpi-day') {
+      const day = body?.date || searchParams.get('date');
+      if (server.reject) return response({ ok: false }, 401);
+      if (searchParams.has('sleepTracked')) {
+        assert.equal(searchParams.toString(), 'sleepTracked=1');
+        assert.equal(method, 'GET');
+        assert.equal(options.redirect, 'error');
+        return response({ ok: true, sleepTracked: server.flags });
+      }
+      if (body) {
+        if (Object.keys(body.changes).some(key => fields[key] !== body.base[key] && fields[key] !== body.changes[key])) {
+          return response({ ok: false, error: 'conflict', fields, date: day }, 409);
+        }
+        Object.assign(fields, body.changes);
+      }
+      return response({ ok: true, fields, date: day });
+    }
+    const water = pathname.startsWith('/api/water-entries');
+    const entries = water ? server.drinks : server.visits;
+    if (method === 'GET') return response({ entries });
+    const index = entries.findIndex(e => e.id === (body?.id || pathname.split('/').pop()));
+    if (method === 'POST' && index < 0) {
+      entries.push(body);
+      if (water) fields.water = String(Number(fields.water) + body.amountMl);
+      if (server.dropReply) { server.dropReply = false; throw new Error('Reply lost'); }
+    }
+    if (method === 'DELETE') {
+      if (water) fields.water = String(Number(fields.water) - entries[index].amountMl);
+      entries.splice(index, 1);
+    }
+    return response({ ok: true, entry: body, totalMl: Number(fields.water) });
+  };
+  return { ctx, el, date, fields, server, calls, renderDashboard, focus: () => { ctx.window.focus(); timer(); } };
+}
+
+async function connectDaily() {
+  const { ctx, el, calls } = setup(false);
+  await ctx.connectUrineSync();
+  assert.equal(el('dailySyncDialog').open, true);
+  const original = ctx.fetch;
+  ctx.fetch = async () => response({ error: 'admin_key_required' }, 401);
+  await ctx.connectUrineSync('bad-key');
+  assert.equal(ctx.urineAdminKey(), '');
+  assert.match(el('dailyConnectStatus').textContent, /Check the private key/);
+  ctx.fetch = async url => url.includes('kpi-day')
+    ? response({ ok: true, fields: {} }) : response({ entries: [] });
+  await ctx.connectUrineSync('test-key');
+  assert.equal(ctx.urineAdminKey(), '', 'reject a malformed daily endpoint before saving a key');
+  assert.match(el('dailyConnectStatus').textContent, /Incomplete reply/);
+  ctx.fetch = original;
+  await ctx.connectUrineSync('test-key');
+  await flush();
+  assert.equal(el('dailySyncDialog').open, false, el('dailyConnectStatus').textContent);
+  assert.equal(ctx.urineAdminKey(), 'test-key');
+  assert.equal(el('dailySyncBtn').textContent, 'Sync Daily');
+  assert.ok(calls.every(c => c.method === 'GET'));
+}
+
+async function sleepTracking() {
+  const { ctx, el, server, calls, renderDashboard } = setup();
+  const legacy = 'Sat Dec 30 1899 16:32:00 GMT-0500 (Eastern Standard Time)';
+  assert.equal(ctx.dayFields({ stopWaterTime: legacy }).stopWaterTime, '16:32');
+  assert.equal(ctx.parseStopHour(legacy), 16 + 32 / 60);
+  assert.equal(ctx.timeInputValue('12:45 PM'), '12:45');
+  assert.equal(ctx.timeInputValue('12:45 AM'), '00:45');
+  assert.equal(ctx.timeInputValue('4:32:00 PM'), '16:32');
+  assert.equal(ctx.parseStopHour('27:99'), null);
+  const first = '2020-06-01', second = '2020-06-02';
+  const habits = { workout: 'Yes', stretch: 'Yes', footbath: 'NA', massage: 'NA', badMood: 'No',
+    wakeOnTime: 'Yes', water: 400, stopWaterTime: legacy, nightUrination: 0 };
+  server.rows = [
+    { ...habits, date: second, sleepScore: 92, sleepOnTime: 'Yes', minutesAwake: 20 },
+    { ...habits, date: first, sleepScore: 60, sleepOnTime: 'No', minutesAwake: 80 },
+    { ...habits, date: '2020-06-03' }
+  ];
+  server.flags = { [first]: 'No', [second]: 'Yes', '2020-06-03': 'No' };
+  let rendered;
+  ctx.render = rows => { rendered = rows; renderDashboard(rows); };
+  await ctx.loadData();
+  assert.equal(calls.filter(c => c.flags === '1').length, 1);
+  assert.equal(rendered[0].sleepTracked, 'No');
+  assert.equal(rendered[1].sleepTracked, 'Yes');
+  assert.equal(el('missingSummary').textContent, '0 incomplete days');
+  assert.equal(el('avgSleep').textContent, '92.00');
+  assert.equal(el('avgWakeTime').textContent, 20);
+  assert.match(el('lateReasonTitle').textContent, /0 late nights/);
+  assert.equal(el('sleepSyncStatus').hidden, true);
+  assert.equal(el('loadingOverlay').style.display, 'none', el('loadingOverlay').textContent);
+
+  // Missing, invalid and delayed flag responses cannot block the core dashboard.
+  const original = ctx.fetch;
+  ctx.fetch = async (url, options) => {
+    if (url.includes('sleepTracked=')) throw new Error('Offline');
+    return original(url, options);
+  };
+  await ctx.loadData();
+  assert.equal(rendered.length, 3);
+  assert.equal(el('sleepSyncStatus').hidden, false);
+  assert.match(el('sleepSyncStatus').textContent, /untracked nights/);
+  assert.equal(el('missingSummary').textContent, '2 incomplete days');
+  ctx.fetch = original;
+  server.flags = { [first]: 'invalid' };
+  await ctx.loadData();
+  assert.equal(el('sleepSyncStatus').hidden, false);
+  let finishOld;
+  ctx.fetch = (url, options) => url.includes('sleepTracked=')
+    ? new Promise(resolve => { finishOld = resolve; }) : original(url, options);
+  const earlier = ctx.loadData();
+  ctx.fetch = original;
+  server.flags = { [first]: 'No', [second]: 'Yes' };
+  await ctx.loadData();
+  finishOld(response({ ok: false }, 503));
+  await earlier;
+  assert.equal(el('sleepSyncStatus').hidden, true);
+  assert.equal(rendered[0].sleepTracked, 'No');
+  assert.equal(el('lateReasonList').innerHTML, '');
+  const disconnected = setup(false);
+  await disconnected.ctx.loadData();
+  assert.ok(disconnected.calls.every(call => !call.flags));
+  assert.equal(disconnected.el('sleepSyncStatus').hidden, true);
+}
+
+async function dailyEdits() {
+  const { ctx, el, fields, calls, focus, date, server } = setup();
+  await ctx.onDateChange();
+  assert.equal(el('nightUrination').value, '0');
+  assert.equal(el('minutesAwake').value, '0');
+  assert.equal(el('stopWaterTime').value, '14:45');
+  el('sleepScore').value = '0';
+  fields.water = '850';
+  focus();
+  await flush();
+  assert.equal(el('sleepScore').value, '0', 'focus should keep the draft');
+  assert.equal(el('water').value, '850', 'focus should still refresh untouched values');
+  await Promise.all([ctx.submitEntry(), ctx.submitEntry()]);
+  const posts = calls.filter(c => c.method === 'POST');
+  assert.equal(posts.length, 1);
+  assert.deepEqual(posts[0].body, { date, base: { sleepScore: '82' }, changes: { sleepScore: '0' } });
+  assert.equal(fields.water, '850');
+  assert.equal(fields.workout, 'NA');
+
+  el('sleepScore').value = '75';
+  el('nightUrination').value = '';
+  fields.sleepScore = '89';
+  await ctx.onDateChange(); // Must not refresh away the original base of a conflicting edit.
+  await ctx.submitEntry();
+  assert.equal(el('dayConflict').hidden, false);
+  assert.equal(el('sleepScore').value, '75');
+  assert.equal(fields.sleepScore, '89');
+  assert.equal(fields.nightUrination, '0');
+  ctx.reviewDayConflict(false);
+  assert.equal(el('sleepScore').value, '89');
+  assert.equal(el('nightUrination').value, '');
+  await ctx.submitEntry();
+  assert.equal(fields.nightUrination, '');
+  el('minutesAwake').value = '25';
+  fields.minutesAwake = '12';
+  await ctx.submitEntry();
+  ctx.reviewDayConflict(true);
+  assert.equal(fields.minutesAwake, '12', 'review must not post automatically');
+  await ctx.submitEntry();
+  assert.equal(fields.minutesAwake, '25');
+  server.reject = true;
+  el('minutesAwake').value = '35';
+  await ctx.submitEntry();
+  assert.equal(fields.minutesAwake, '25');
+  assert.equal(el('minutesAwake').value, '35');
+  assert.ok(calls.every(c => c.action !== 'update'), 'authenticated writes never fall back to whole rows');
+}
+
+async function overlappingReads() {
+  const { ctx, el, date, fields } = setup();
+  const originalFetch = ctx.fetch;
+  let resolveOld;
+  ctx.fetch = () => new Promise(resolve => { resolveOld = resolve; });
+  const old = ctx.onDateChange();
+  el('entryDate').value = ctx.yesterdayDateStr();
+  ctx.fetch = originalFetch;
+  await ctx.onDateChange();
+  resolveOld(response({ ok: true, fields: { ...fields, sleepScore: '60' }, date }));
+  await old;
+  assert.equal(el('sleepScore').value, '82');
+  el('sleepScore').value = '90';
+  el('entryDate').value = date;
+  await ctx.onDateChange();
+  assert.equal(el('entryDate').value, ctx.yesterdayDateStr());
+  assert.equal(el('sleepScore').value, '90');
+}
+
+async function periodAndWaterGuard() {
+  const { ctx, el, fields, calls } = setup();
+  Object.assign(fields, { workout: 'Yes', sleepOnTime: 'No', sleepTracked: 'No', wakeOnTime: 'No', badMood: 'Yes' });
+  await ctx.onDateChange();
+  ctx.togglePeriod();
+  await ctx.submitEntry();
+  assert.deepEqual(calls.find(c => c.method === 'POST').body.changes,
+    { workout: 'NA', stretch: 'NA', footbath: 'NA', massage: 'NA' });
+  el('water').value = '125';
+  ctx.fetch = async () => response({ ok: false, error: 'water_below_entries' }, 422);
+  await ctx.submitEntry();
+  assert.match(el('saveMsg').textContent, /logged drinks/);
+  assert.equal(el('water').value, '125');
+  assert.equal(fields.water, '600');
+}
+
+async function drinks() {
+  const { ctx, el, calls, date, server, fields } = setup();
+  ctx.writeWaterLog([{ id: 'browser', date, time: '08:00', amountMl: 300 }]);
+  server.drinks.push({ id: 'phone', date, time: '11:00', amountMl: 200, source: 'iphone' });
+  await ctx.syncWaterLogFromServer();
+  await ctx.onDateChange();
+  el('sleepScore').value = '93';
+  await Promise.all([ctx.logWaterIntake(), ctx.logWaterIntake()]);
+  await flush();
+  assert.equal(fields.water, '850', 'unitemized amount must survive');
+  assert.equal(el('sleepScore').value, '93');
+  assert.equal(fields.sleepScore, '82', 'water must never submit the check-in form');
+  assert.equal(el('water').value, '850');
+  assert.equal(ctx.waterTotalForDate(date), 750);
+  assert.equal(calls.filter(c => c.method === 'POST').length, 1);
+  assert.ok(!calls.some(c => c.action === 'update'));
+  el('waterHistoryAmount').value = '100';
+  el('waterHistoryTime').value = '12:30';
+  el('waterHistoryDate').value = date;
+  await ctx.addWaterHistoryEntry({ preventDefault() {} });
+  assert.equal(fields.water, '950');
+  const drink = server.drinks.at(-1);
+  assert.equal(drink.time, '12:30');
+  assert.equal(drink.source, 'site');
+  await ctx.deleteWaterEntry(drink.id);
+  assert.equal(fields.water, '850', 'a delete adjusts the total only once');
+  server.dropReply = true;
+  await ctx.logWaterIntake();
+  await ctx.logWaterIntake();
+  assert.equal(fields.water, '1100', 'retry must reuse stable ID');
+  const posts = calls.filter(c => c.method === 'POST');
+  assert.equal(posts.at(-2).body.id, posts.at(-1).body.id);
+  assert.equal(posts.at(-1).pathname, '/api/water-entries');
+  server.dropReply = true;
+  await ctx.logWaterIntake();
+  await ctx.syncWaterLogFromServer();
+  assert.match(el('waterLogStatus').textContent, /Confirmed/);
+  await ctx.logWaterIntake();
+  assert.equal(fields.water, '1600', 'a new drink after confirming a lost reply needs its own id');
+  server.drinks = [];
+  await ctx.syncWaterLogFromServer();
+  assert.equal(ctx.readWaterLog().length, 1);
+  assert.equal(ctx.readWaterLog()[0].id, 'browser');
+}
+
+async function visits() {
+  const { ctx, calls, date, server } = setup();
+  ctx.writeUrineLog([{ id: 'browser', date, time: '04:30', volumeMl: 200, source: 'site' }]);
+  server.visits.push({ id: 'phone', date, time: '07:00', volumeMl: 225, source: 'iphone' });
+  await ctx.syncUrineLogFromServer();
+  assert.equal(ctx.readUrineLog().length, 2);
+  assert.equal(ctx.urineTotalForTrackingDate(ctx.yesterdayDateStr()), 200);
+  assert.equal(ctx.urineTotalForTrackingDate(date), 225);
+  server.visits = [];
+  await ctx.syncUrineLogFromServer();
+  assert.equal(ctx.readUrineLog().length, 1);
+  assert.ok(!calls.some(c => c.method === 'POST'), 'no automatic history upload or deletion resurrection');
+  const entry = ctx.readUrineLog()[0];
+  await Promise.all([ctx.saveUrineEntryRemote(entry), ctx.saveUrineEntryRemote(entry)]);
+  assert.equal(calls.filter(c => c.method === 'POST').length, 1);
+}
+
+async function disconnected() {
+  const { ctx, el, fields, calls } = setup(false);
+  await ctx.onDateChange();
+  fields.water = '950';
+  el('sleepScore').value = '94';
+  await ctx.submitEntry();
+  assert.equal(fields.water, '950');
+  assert.equal(fields.sleepScore, '94');
+  assert.equal(fields.nightUrination, '0');
+  await ctx.logWaterIntake();
+  assert.equal(fields.water, '1200');
+  assert.ok(!calls.some(c => c.pathname.startsWith('/api/')));
+}
+
+(async () => {
+  await connectDaily();
+  await sleepTracking();
+  await dailyEdits();
+  await overlappingReads();
+  await periodAndWaterGuard();
+  await drinks();
+  await visits();
+  await disconnected();
+  console.log('KPI browser sync tests passed');
+})().catch(error => { console.error(error); process.exitCode = 1; });

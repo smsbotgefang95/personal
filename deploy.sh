@@ -402,6 +402,15 @@ server {
         proxy_set_header X-Forwarded-Proto \$scheme;
     }
 
+    location = /api/kpi-day {
+        client_max_body_size 16k;
+        access_log off;
+        proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+
     location ^~ /api/urine-entries {
         client_max_body_size 16k;
         proxy_pass http://127.0.0.1:$VOCAB_API_PORT;
@@ -575,6 +584,21 @@ if "location ^~ /api/water-entries" not in text:
     if marker not in text:
         raise SystemExit("missing nginx insertion point for /api/water-entries")
     text = text.replace(marker, water_location + marker, 1)
+
+if not re.search(r"location\s+=\s+/api/kpi-day\s*\{", text):
+    marker = "    location ^~ /api/water-entries {"
+    if marker not in text:
+        raise SystemExit("missing nginx insertion point for /api/kpi-day")
+    text = text.replace(marker, """    location = /api/kpi-day {
+        client_max_body_size 16k;
+        access_log off;
+        proxy_pass http://127.0.0.1:8016;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+""" + marker, 1)
 
 for endpoint, limit in (("books", "8m"), ("books/assist", "256k"), ("time-entries", "16m"), ("time-entries/tracker", "16k"), ("smart-shopping", "64m"), ("citizenship/word-progress", "64k"), ("logic/progress", "512k"), ("logic/open", "48k")):
     pattern = re.compile(r"(location = /api/" + re.escape(endpoint) + r" \{)([^}]*)(\})")

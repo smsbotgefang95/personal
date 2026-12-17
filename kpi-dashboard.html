@@ -45,6 +45,7 @@
     header { margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
     header .title-block h1 { font-size:26px;font-weight:700;color:var(--text); }
     header .title-block p { color:var(--muted);font-size:14px;margin-top:4px; }
+    header #sleepSyncStatus { color:var(--warm);max-width:62ch; }
     .header-actions { display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:nowrap;width:100%; }
     #toggleFormBtn { height:44px;padding:0 18px;background:var(--accent);color:white;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;transition:opacity .15s;display:inline-flex;align-items:center;justify-content:center; }
     #toggleFormBtn:hover { opacity:.88; }
@@ -57,8 +58,8 @@
     #urineQuickAmount:focus { border-color:var(--blue); }
 
     /* Urine log dialog */
-    #urineLogDialog, #waterHistoryDialog { width:min(560px,calc(100% - 28px));max-height:calc(100vh - 28px);margin:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);padding:0;box-shadow:0 24px 70px rgba(0,0,0,.55); }
-    #urineLogDialog::backdrop, #waterHistoryDialog::backdrop { background:rgba(3,7,18,.78); }
+    #urineLogDialog, #waterHistoryDialog, #dailySyncDialog { width:min(560px,calc(100% - 28px));max-height:calc(100vh - 28px);margin:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);padding:0;box-shadow:0 24px 70px rgba(0,0,0,.55); }
+    #urineLogDialog::backdrop, #waterHistoryDialog::backdrop, #dailySyncDialog::backdrop { background:rgba(3,7,18,.78); }
     .urine-dialog-inner { padding:20px; }
     .urine-dialog-header { display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px; }
     .urine-dialog-header h2 { color:var(--blue);font-size:18px;margin-bottom:4px; }
@@ -111,6 +112,8 @@
     #saveMsg { font-size:13px;font-weight:500;padding:8px 14px;border-radius:8px;display:none; }
     #saveMsg.ok  { background:var(--green-soft);color:var(--green); }
     #saveMsg.err { background:var(--danger-soft);color:var(--danger); }
+    #dayConflict { margin-top:12px;font-size:13px;color:var(--warm); }
+    #dayConflict p { white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px; }
     #periodBtn { padding:7px 14px;border-radius:8px;border:1.5px solid var(--border);background:#1f2937;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer; }
 
     /* Summary Cards */
@@ -226,7 +229,9 @@
   <div class="title-block">
     <h1>📊 KPI Life Tracker</h1>
     <p id="headerRange">Loading…</p>
+    <p id="sleepSyncStatus" role="status" hidden></p>
   </div>
+  <button type="button" class="sync-connect-button" id="dailySyncBtn" onclick="connectUrineSync()">Connect Daily</button>
   <div class="header-actions">
     <button id="toggleFormBtn" onclick="toggleForm()">+ Log Yesterday</button>
     <div class="urine-quick-log" id="urineQuickLogCard">
@@ -247,6 +252,20 @@
     </div>
   </div>
 </header>
+
+<dialog id="dailySyncDialog" aria-labelledby="dailySyncTitle">
+  <form class="urine-dialog-inner" id="dailySyncForm">
+    <div class="urine-dialog-header">
+      <div><h2 id="dailySyncTitle">Connect Daily</h2>
+        <p>Use the same Personal site private key as My Health and Siri. New check-ins, drinks and visits will be shared. The key is saved in this browser.</p></div>
+      <button type="button" class="dialog-close" aria-label="Close" onclick="document.getElementById('dailySyncDialog').close()">×</button>
+    </div>
+    <div class="field"><label for="dailySyncKey">Personal site private key</label>
+      <input type="password" id="dailySyncKey" required autocomplete="off" autofocus></div>
+    <div class="urine-dialog-actions"><button type="submit" id="dailyConnect" class="sync-connect-button">Connect</button>
+      <span id="dailyConnectStatus" role="status"></span></div>
+  </form>
+</dialog>
 
 <dialog id="hydrationEditDialog" style="margin:auto;padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);width:min(440px,calc(100% - 28px))">
   <h2 id="hydrationEditTitle">Edit entry</h2>
@@ -299,7 +318,7 @@
       <button id="addWaterHistoryBtn" type="submit">Add Water</button>
     </form>
     <div class="urine-dialog-actions">
-      <button id="waterSyncConnectBtn" type="button" class="sync-connect-button" onclick="connectWaterSync()">Connect Siri &amp; Sync</button>
+      <button id="waterSyncConnectBtn" type="button" class="sync-connect-button" onclick="connectUrineSync()">Connect Siri &amp; Sync</button>
       <div id="waterHistoryStatus" role="status"></div>
     </div>
     <div class="urine-history">
@@ -377,7 +396,12 @@
 
   <div class="form-footer">
     <button id="saveBtn" onclick="submitEntry()">Save</button>
-    <div id="saveMsg"></div>
+    <div id="saveMsg" role="status"></div>
+  </div>
+  <div id="dayConflict" hidden>
+    <p id="dayConflictDetails" role="alert"></p>
+    <button type="button" class="sync-connect-button" onclick="reviewDayConflict(false)">Use saved values</button>
+    <button type="button" class="sync-connect-button" onclick="reviewDayConflict(true)">Keep my edits</button>
   </div>
 </div>
 
@@ -536,12 +560,24 @@ const URINE_API = (["localhost", "127.0.0.1"].includes(window.location.hostname)
 const WATER_API = (["localhost", "127.0.0.1"].includes(window.location.hostname) && window.location.port !== "8016")
   ? "http://localhost:8016/api/water-entries"
   : "/api/water-entries";
+const DAY_API = WATER_API.replace('/water-entries', '/kpi-day');
+const SEGMENT_FIELDS = ['workout','stretch','footbath','massage','sleepOnTime','sleepTracked','wakeOnTime','badMood'];
+const INPUT_FIELDS = ['workoutNotes','sleepScore','minutesAwake','lateSleepReason','moodReason','water','stopWaterTime','nightUrination'];
+const DAY_FIELDS = [...SEGMENT_FIELDS, ...INPUT_FIELDS];
+let entryBase = null;
+let entryInitial = null;
+let entryRevision = 0;
+let entrySaving = false;
+let dayConflict = null;
+let rowsRevision = 0;
 const segs = {};
 let charts = {};
 let savedTodayWaterMl = null;
 let savedTodayWaterLoaded = false;
 let waterSavePending = false;
-let pendingTodayWaterMl = null;
+let pendingDrink = null;
+let waterRevision = 0;
+let urineRevision = 0;
 let lastLoadedRows = [];
 let urineSyncState = 'disconnected';
 let urineSyncError = '';
@@ -589,8 +625,7 @@ function toggleForm() {
   const panel = document.getElementById('entryPanel');
   const shouldOpen = getComputedStyle(panel).display === 'none';
   setEntryPanelOpen(shouldOpen);
-  const entryDate = document.getElementById('entryDate')?.value || '';
-  if (shouldOpen && entryDate && loadedEntryDate !== entryDate) onDateChange();
+  if (shouldOpen) onDateChange();
 }
 
 function makeSeg(id, opts) {
@@ -663,8 +698,9 @@ function readUrineLog() {
 }
 
 function writeUrineLog(entries) {
-  localStorage.setItem(URINE_LOG_KEY, JSON.stringify(entries));
-  if (syncedUrineEntries !== null) syncedUrineEntries = entries;
+  ++urineRevision;
+  syncedUrineEntries = entries;
+  cacheSyncedHydration(URINE_LOG_KEY, entries);
 }
 
 function urineAdminKey() {
@@ -677,6 +713,10 @@ function updateHydrationSyncControls() {
     const button = document.getElementById(id);
     if (button) button.hidden = connected;
   });
+  const daily = document.getElementById('dailySyncBtn');
+  daily.disabled = urineSyncState === 'loading';
+  daily.textContent = !connected ? 'Connect Daily' : urineSyncState === 'loading' ? 'Syncing…'
+    : urineSyncState === 'error' ? 'Retry Daily sync' : 'Sync Daily';
   const button = document.getElementById('hydrationSyncBtn');
   const status = document.getElementById('hydrationSyncStatus');
   if (button) {
@@ -694,7 +734,7 @@ function updateHydrationSyncControls() {
 async function urineApi(method = 'GET', payload = null, entryId = '') {
   const key = urineAdminKey();
   if (!key) throw Object.assign(new Error('Connect Siri & Sync first.'), { status: 401 });
-  const options = { method, headers: { 'X-Urine-Log-Admin-Key': key }, cache: 'no-store' };
+  const options = { method, redirect: 'error', headers: { 'X-Urine-Log-Admin-Key': key }, cache: 'no-store' };
   if (payload) {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(payload);
@@ -709,19 +749,23 @@ async function syncUrineLogFromServer() {
   urineSyncState = 'loading';
   updateHydrationSyncControls();
   try {
+    const revision = ++urineRevision;
     const remote = await urineApi();
-    const local = readUrineLog();
-    const remoteIds = new Set((remote.entries || []).map(entry => entry.id));
-    for (const entry of local) {
-      if (!remoteIds.has(entry.id)) await urineApi('POST', { ...entry, source: entry.source || 'site' });
+    if (!Array.isArray(remote.entries)) throw new Error('Incomplete urine history.');
+    if (revision !== urineRevision) {
+      urineSyncState = 'ready';
+      return false;
     }
-    const refreshed = local.some(entry => !remoteIds.has(entry.id)) ? await urineApi() : remote;
-    syncedUrineEntries = refreshed.entries || [];
-    cacheSyncedHydration(URINE_LOG_KEY, syncedUrineEntries);
+    // Reading history must not upload the cache or recreate a phone deletion.
+    // Older browser-only entries remain visible and can be synced individually.
+    const local = readUrineLog().filter(e => !e.synced && (!e.source || e.source === 'site'));
+    const merged = new Map(local.map(entry => [entry.id, entry]));
+    for (const entry of remote.entries) merged.set(entry.id, { ...entry, synced: true });
+    writeUrineLog([...merged.values()]);
     urineSyncState = 'ready';
     urineSyncError = '';
     renderQuickUrineLog();
-    renderUrineLog();
+    renderUrineLog(document.getElementById('urineHistoryTitle').dataset.trackingDate || currentTrackingDateStr());
     renderFluidComparisonChart();
     return true;
   } catch (error) {
@@ -734,43 +778,98 @@ async function syncUrineLogFromServer() {
   }
 }
 
-async function connectUrineSync() {
-  let key = urineSyncState === 'unauthorized' ? '' : urineAdminKey();
-  if (!key) key = window.prompt('Enter the same Personal site private key used by Time Analysis:') || '';
-  if (!key) return;
-  hydrationSessionKey = key.trim();
-  try {
-    if (localStorage.getItem(URINE_ADMIN_KEY_STORAGE) !== hydrationSessionKey) {
-      localStorage.setItem(URINE_ADMIN_KEY_STORAGE, hydrationSessionKey);
-    }
-  } catch (error) {
-    if (error.name !== 'QuotaExceededError' && error.name !== 'SecurityError') throw error;
-    hydrationCacheUnavailable = true;
+const dailyDialog = document.getElementById('dailySyncDialog');
+dailyDialog.addEventListener('close', () => {
+  document.getElementById('dailySyncKey').value = '';
+  document.getElementById('dailyConnectStatus').textContent = '';
+});
+document.getElementById('dailySyncForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const key = document.getElementById('dailySyncKey').value.trim();
+  if (key) connectUrineSync(key);
+  else document.getElementById('dailyConnectStatus').textContent = 'Enter the private key.';
+});
+
+async function connectUrineSync(newKey = '') {
+  const key = newKey || (urineSyncState === 'unauthorized' ? '' : urineAdminKey());
+  if (!key) {
+    if (!dailyDialog.open) dailyDialog.showModal();
+    return;
   }
-  updateHydrationSyncControls();
-  const status = document.getElementById('urineLogStatus');
-  status.textContent = 'Syncing…';
-  status.className = '';
+  const confirm = document.getElementById('dailyConnect');
+  if (confirm.disabled) return;
+  const status = document.getElementById('dailyConnectStatus');
+  confirm.disabled = true;
+  status.textContent = 'Checking connection…';
   try {
-    await syncUrineLogFromServer();
-    status.textContent = 'Siri and cross-device sync connected.';
-    status.className = 'ok';
-    await syncWaterLogFromServer();
-  } catch (error) {
-    if (error.status === 401) {
-      hydrationSessionKey = '';
-      localStorage.removeItem(URINE_ADMIN_KEY_STORAGE);
+    // Check all three routes before remembering a new key or changing how edits are saved.
+    if (newKey) {
+      const date = localDateStr();
+      const dayUrl = DAY_API + '?date=' + date;
+      const checks = [[URINE_API, 'Urine'], [WATER_API, 'Water'], [dayUrl, 'Water']];
+      await Promise.all(checks.map(async ([url, kind]) => {
+        const result = await fetch(url, { headers: { [`X-${kind}-Log-Admin-Key`]: key }, cache: 'no-store', redirect: 'error' });
+        if (result.status === 401) throw new Error('Check the private key and try again.');
+        if (!result.ok) throw new Error('Daily is unavailable. Please try again.');
+        const payload = await result.json();
+        const valid = url === dayUrl
+          ? payload.ok === true && payload.date === date && DAY_FIELDS.every(field => typeof payload.fields?.[field] === 'string')
+          : Array.isArray(payload.entries);
+        if (!valid) throw new Error('Incomplete reply. Please retry.');
+      }));
+      if (!dailyDialog.open) return;
+      hydrationSessionKey = key;
+      try { localStorage.setItem(URINE_ADMIN_KEY_STORAGE, key); }
+      catch { hydrationCacheUnavailable = true; }
     }
-    updateHydrationSyncControls();
+    await Promise.all([syncUrineLogFromServer(), syncWaterLogFromServer()]);
+    if (dailyDialog.open) dailyDialog.close();
+    loadData();
+    if (loadedEntryDate) onDateChange();
+  } catch (error) {
+    if (!newKey) {
+      urineSyncState = error.status === 401 ? 'unauthorized' : 'error';
+      urineSyncError = error.message;
+      setWaterHistoryStatus(error.message, 'err');
+      document.getElementById('urineLogStatus').textContent = error.message;
+    }
     status.textContent = error.message;
-    status.className = 'err';
+  } finally {
+    confirm.disabled = false;
+    updateHydrationSyncControls();
   }
 }
 
+const pendingUrineIds = new Set();
 async function saveUrineEntryRemote(entry) {
-  if (!urineAdminKey()) return;
-  await urineApi('POST', { ...entry, source: entry.source || 'site' });
+  if (!urineAdminKey() || pendingUrineIds.has(entry.id)) return;
+  pendingUrineIds.add(entry.id);
+  try {
+    const result = await urineApi('POST', { ...entry, source: entry.source || 'site' });
+    if (!result.ok || result.entry?.id !== entry.id) throw new Error('Entry could not be confirmed.');
+    writeUrineLog(readUrineLog().map(item => item.id === entry.id ? { ...result.entry, synced: true } : item));
+    renderUrineLog(document.getElementById('urineHistoryTitle').dataset.trackingDate || currentTrackingDateStr());
+  } finally {
+    pendingUrineIds.delete(entry.id);
+  }
 }
+
+document.getElementById('urineLogList').addEventListener('click', async event => {
+  const deleteId = event.target.closest('[data-delete-id]')?.dataset.deleteId;
+  if (deleteId) return deleteUrineEntry(deleteId);
+  const id = event.target.closest('[data-sync-id]')?.dataset.syncId;
+  const entry = id && readUrineLog().find(e => e.id === id);
+  if (!entry || entry.synced) return;
+  const status = document.getElementById('urineLogStatus');
+  try {
+    await saveUrineEntryRemote(entry);
+    status.textContent = 'Entry synced.';
+    status.className = 'ok';
+  } catch (error) {
+    status.textContent = error.message;
+    status.className = 'err';
+  }
+});
 
 let hydrationEditTarget = null;
 document.getElementById('hydrationDetailTable').addEventListener('click', event => {
@@ -819,14 +918,10 @@ document.getElementById('hydrationEditForm').addEventListener('submit', async ev
   status.textContent = 'Saving…';
   try {
     if (kind === 'water') {
-      if (!urineAdminKey()) throw new Error('Connect Siri & Sync before editing water entries.');
-      const result = await waterApi('PUT', next, entry.id);
-      writeWaterLog(readWaterLog().map(e => e.id === entry.id ? result.entry : e));
-      await loadData();
-      renderTodayWaterLog();
-      renderWaterHistory();
+      await changeWaterEntry(entry, next);
     } else {
-      if (urineAdminKey()) await urineApi('PUT', next, entry.id);
+      if (pendingUrineIds.has(entry.id)) throw new Error('This entry is still saving.');
+      if (entry.synced) await urineApi('PUT', next, entry.id);
       writeUrineLog(readUrineLog().map(e => e.id === entry.id ? next : e));
       renderQuickUrineLog();
       renderUrineLog();
@@ -1077,7 +1172,8 @@ function renderQuickUrineLog() {
 function logUrineQuick() {
   const amountEl = document.getElementById('urineQuickAmount');
   const volume = Math.round(Number(amountEl.value));
-  if (!Number.isFinite(volume) || volume <= 0) {
+  if (!Number.isFinite(volume) || volume < 5 || volume > 5000) {
+    document.getElementById('urineLogTotal').textContent = 'Enter 5–5000 mL';
     amountEl.focus();
     return;
   }
@@ -1095,7 +1191,12 @@ function logUrineQuick() {
   writeUrineLog([...readUrineLog(), entry]);
   renderQuickUrineLog();
   renderFluidComparisonChart();
-  saveUrineEntryRemote(entry).catch(() => {});
+  saveUrineEntryRemote(entry).catch(error => {
+    urineSyncState = 'error';
+    urineSyncError = error.message;
+    updateHydrationSyncControls();
+    document.getElementById('urineLogTotal').textContent = 'Saved locally · Open to retry';
+  });
 }
 
 function openUrineLog() {
@@ -1107,6 +1208,7 @@ function openUrineLog() {
   document.getElementById('urineLogStatus').textContent = '';
   document.getElementById('urineLogStatus').className = '';
   renderUrineLog();
+  refreshDashboard();
   updateHydrationSyncControls();
   if (!dialog.open) dialog.showModal();
   setTimeout(() => document.getElementById('urineVolume').focus(), 0);
@@ -1120,8 +1222,8 @@ function saveUrineEntry(event) {
   event.preventDefault();
   const volume = Math.round(Number(document.getElementById('urineVolume').value));
   const status = document.getElementById('urineLogStatus');
-  if (!Number.isFinite(volume) || volume <= 0) {
-    status.textContent = 'Enter a valid volume.';
+  if (!Number.isFinite(volume) || volume < 5 || volume > 5000) {
+    status.textContent = 'Enter a volume from 5 to 5000 mL.';
     status.className = 'err';
     return;
   }
@@ -1152,14 +1254,24 @@ function saveUrineEntry(event) {
   document.getElementById('urineVolume').focus();
 }
 
-function deleteUrineEntry(id) {
+async function deleteUrineEntry(id) {
+  const entry = readUrineLog().find(e => e.id === id);
+  if (!entry || pendingUrineIds.has(id)) return;
+  if (entry.synced) {
+    try {
+      await urineApi('DELETE', null, id);
+    } catch (error) {
+      document.getElementById('urineLogStatus').textContent = error.message;
+      document.getElementById('urineLogStatus').className = 'err';
+      return;
+    }
+  }
   writeUrineLog(readUrineLog().filter(entry => entry.id !== id));
   document.getElementById('urineLogStatus').textContent = 'Entry deleted.';
   document.getElementById('urineLogStatus').className = 'ok';
   renderUrineLog(document.getElementById('urineHistoryTitle').dataset.trackingDate || currentTrackingDateStr());
   renderQuickUrineLog();
   renderFluidComparisonChart();
-  if (urineAdminKey()) urineApi('DELETE', null, id).catch(() => {});
 }
 
 function renderUrineLog(dateStr = currentTrackingDateStr()) {
@@ -1172,7 +1284,10 @@ function renderUrineLog(dateStr = currentTrackingDateStr()) {
   title.textContent = `${label} · ${entries.length} visit${entries.length === 1 ? '' : 's'} · ${total} mL`;
   document.getElementById('urineLogList').innerHTML = entries.length ? entries.map(entry => {
     const details = [entry.color, entry.urgency ? `${entry.urgency} urgency` : ''].filter(Boolean).map(escapeHtml).join(' · ');
-    return `<div class="urine-log-row"><div><div class="urine-log-main">${escapeHtml(entry.time)} · ${escapeHtml(entry.volumeMl)} mL</div>${details ? `<div class="urine-log-detail">${details}</div>` : ''}</div><button type="button" class="urine-log-delete" onclick="deleteUrineEntry('${escapeHtml(entry.id)}')" aria-label="Delete urine entry">🗑</button></div>`;
+    const retry = entry.synced ? '' : urineAdminKey()
+      ? `<button type="button" class="sync-connect-button" data-sync-id="${escapeHtml(entry.id)}">Sync this entry</button>`
+      : '<span class="urine-log-detail">On this browser</span>';
+    return `<div class="urine-log-row"><div><div class="urine-log-main">${escapeHtml(entry.time)} · ${escapeHtml(entry.volumeMl)} mL</div>${details ? `<div class="urine-log-detail">${details}</div>` : ''}</div>${retry}<button type="button" class="urine-log-delete" data-delete-id="${escapeHtml(entry.id)}" aria-label="Delete urine entry">🗑</button></div>`;
   }).join('') : '<div class="urine-log-detail">No entries for this date yet.</div>';
   renderUrineHistoryDays(dateStr);
 }
@@ -1213,15 +1328,15 @@ function isWeekendDate(dateStr) {
   return [0, 6].includes(d.getDay());
 }
 function applyEntryDefaults(dateStr, options = {}) {
+  if (options.periodActive) {
+    ['workout','stretch','footbath','massage'].forEach(id => setSegVal(id, 'NA'));
+    if (urineAdminKey()) return;
+  }
   setSegVal('sleepOnTime', 'Yes');
   setSegVal('sleepTracked','Yes');
   setSegVal('wakeOnTime',  'Yes');
   setSegVal('badMood',     'No');
-
   if (isWeekendDate(dateStr)) setSegVal('workout', 'NA');
-  if (options.periodActive) {
-    ['workout','stretch','footbath','massage'].forEach(id => setSegVal(id, 'NA'));
-  }
 }
 let todayStr = localDateStr();
 let defaultEntryDateStr = yesterdayDateStr();
@@ -1239,14 +1354,15 @@ function readWaterLog() {
 }
 
 function writeWaterLog(entries) {
-  localStorage.setItem(WATER_LOG_KEY, JSON.stringify(entries));
-  if (syncedWaterEntries !== null) syncedWaterEntries = entries;
+  ++waterRevision;
+  syncedWaterEntries = entries;
+  cacheSyncedHydration(WATER_LOG_KEY, entries);
 }
 
 async function waterApi(method = 'GET', payload = null, entryId = '') {
   const key = urineAdminKey();
   if (!key) throw Object.assign(new Error('Connect Siri & Sync first.'), { status: 401 });
-  const options = { method, headers: { 'X-Water-Log-Admin-Key': key }, cache: 'no-store' };
+  const options = { method, redirect: 'error', headers: { 'X-Water-Log-Admin-Key': key }, cache: 'no-store' };
   if (payload) {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(payload);
@@ -1258,31 +1374,29 @@ async function waterApi(method = 'GET', payload = null, entryId = '') {
 
 async function syncWaterLogFromServer() {
   if (!urineAdminKey()) return false;
+  const revision = ++waterRevision;
   const remote = await waterApi();
-  const local = readWaterLog();
-  const merged = new Map([...local, ...(remote.entries || [])].map(entry => [entry.id, entry]));
-  syncedWaterEntries = [...merged.values()];
-  cacheSyncedHydration(WATER_LOG_KEY, syncedWaterEntries);
+  if (revision !== waterRevision || !Array.isArray(remote.entries)) return false;
+  // Legacy site drinks were written to the browser without a source. Their
+  // volume is already in the daily total. Never upload them as new drinks.
+  const local = readWaterLog().filter(entry => !entry.synced && !entry.source);
+  const merged = new Map(local.map(entry => [entry.id, entry]));
+  for (const entry of remote.entries) merged.set(entry.id, { ...entry, synced: true });
+  writeWaterLog([...merged.values()]);
+  // A refresh may confirm a drink whose POST response was lost. The next
+  // drink of the same size should then get a new ID.
+  if (pendingDrink && !waterSavePending && merged.get(pendingDrink.entry.id)?.synced) {
+    const confirmed = pendingDrink.entry;
+    const status = pendingDrink.fromHistory ? setWaterHistoryStatus : setWaterLogStatus;
+    pendingDrink = null;
+    status('Confirmed ' + confirmed.amountMl + ' mL at ' + confirmed.time + '.', 'ok');
+    loadData();
+  }
   updateHydrationSyncControls();
   renderTodayWaterLog();
   renderWaterHistory();
   renderFluidComparisonChart();
   return true;
-}
-
-async function connectWaterSync() {
-  let key = urineAdminKey();
-  if (!key) key = window.prompt('Enter the same Personal site private key used by your Siri Shortcut:') || '';
-  if (!key) return;
-  localStorage.setItem(URINE_ADMIN_KEY_STORAGE, key.trim());
-  setWaterHistoryStatus('Syncing...');
-  try {
-    await syncWaterLogFromServer();
-    setWaterHistoryStatus('Siri and water history sync connected.', 'ok');
-  } catch (error) {
-    if (error.status === 401) localStorage.removeItem(URINE_ADMIN_KEY_STORAGE);
-    setWaterHistoryStatus(error.message, 'err');
-  }
 }
 
 function waterEntriesForDate(dateStr) {
@@ -1299,35 +1413,22 @@ function waterTotalForDate(dateStr) {
   return waterEntriesForDate(dateStr).reduce((sum, e) => sum + Number(e.amountMl || 0), 0);
 }
 
-function todayWaterTotal() {
-  return waterTotalForDate(todayStr);
-}
-
 function waterNumber(value) {
   const num = Number(value);
   return Number.isFinite(num) ? Math.max(0, Math.round(num)) : 0;
 }
 
 function timeInputValue(value) {
+  // Preserve the displayed wall time of legacy spreadsheet Date strings.
+  // Converting the 1899 placeholder through Date would shift it on trips.
   const t = String(value || '').trim();
-  const m = t.match(/(\d+):(\d+)\s*(AM|PM)?/i);
+  const m = t.match(/(?:^|[\sT])(\d{1,2}):([0-5]\d)(?::[0-5]\d)?(?:\s*(AM|PM))?(?=$|[\s.Z+-])/i);
   if (!m) return '';
   let h = parseInt(m[1]), min = m[2], ap = (m[3] || '').toUpperCase();
+  if (ap ? h < 1 || h > 12 : h > 23) return '';
   if (ap === 'PM' && h !== 12) h += 12;
   if (ap === 'AM' && h === 12) h = 0;
   return String(h).padStart(2, '0') + ':' + min;
-}
-
-function currentTodayWaterBaseline() {
-  const savedTotal = savedTodayWaterLoaded ? waterNumber(savedTodayWaterMl) : 0;
-  return Math.max(savedTotal, todayWaterTotal());
-}
-
-function syncTodayHydrationFields(total, stopTime = '') {
-  const entryDate = document.getElementById('entryDate');
-  if (!entryDate || entryDate.value !== todayStr) return;
-  document.getElementById('water').value = String(waterNumber(total));
-  if (stopTime) document.getElementById('stopWaterTime').value = timeInputValue(stopTime);
 }
 
 function hasWaterValue(value) {
@@ -1354,11 +1455,6 @@ function setSavedTodayWaterFromRows(rows) {
     ? Number(todayRow.water)
     : 0;
   if (!Number.isFinite(savedTodayWaterMl)) savedTodayWaterMl = 0;
-  syncTodayHydrationFields(savedTodayWaterMl, todayRow?.stopWaterTime || latestWaterEntryTime());
-}
-
-function latestWaterEntryTime() {
-  return latestWaterEntryTimeForDate(todayStr);
 }
 
 function latestWaterEntryTimeForDate(dateStr) {
@@ -1376,11 +1472,9 @@ function renderTodayWaterLog() {
   const entries = todayWaterEntries();
   const total = entries.reduce((sum, e) => sum + Number(e.amountMl || 0), 0);
   const displayedTotal = Math.max(savedTodayWaterLoaded ? waterNumber(savedTodayWaterMl) : 0, total);
-  const label = waterSavePending
-    ? 'Saving: ' + waterNumber(pendingTodayWaterMl ?? total) + ' mL'
-    : savedTodayWaterLoaded
-      ? 'Today saved: ' + displayedTotal + ' mL'
-      : 'Today: ' + total + ' mL';
+  const label = savedTodayWaterLoaded
+    ? 'Today saved: ' + displayedTotal + ' mL'
+    : 'Today: ' + total + ' mL';
   document.getElementById('waterLogTotal').textContent = label;
   document.getElementById('waterLogTotal').title = `${entries.length} individual entr${entries.length === 1 ? 'y' : 'ies'} today · Open water history`;
 }
@@ -1396,6 +1490,7 @@ function openWaterHistory() {
   document.getElementById('waterHistoryTime').value = localTimeStr();
   setWaterHistoryStatus('');
   renderWaterHistory(todayStr);
+  refreshDashboard();
   updateHydrationSyncControls();
   if (!dialog.open) dialog.showModal();
 }
@@ -1414,7 +1509,7 @@ function renderWaterHistory(dateStr = document.getElementById('waterHistoryDate'
 
   const entryRows = entries.map(entry => `<div class="urine-log-row">
     <div><div class="urine-log-main">${escapeHtml(timeInputValue(entry.time))} · ${escapeHtml(waterNumber(entry.amountMl))} mL</div></div>
-    <button class="urine-log-delete" type="button" onclick="deleteWaterEntry('${escapeHtml(entry.id)}')" aria-label="Delete water entry">🗑</button>
+    <button class="urine-log-delete" type="button" data-delete-id="${escapeHtml(entry.id)}" aria-label="Delete water entry">🗑</button>
   </div>`).join('');
   const unitemizedAmount = savedTotal === null ? 0 : Math.max(0, savedTotal - itemizedTotal);
   const aggregateRow = unitemizedAmount > 0
@@ -1454,6 +1549,11 @@ function renderWaterHistoryDays(selectedDate = document.getElementById('waterHis
   }).join('');
 }
 
+document.getElementById('waterHistoryList').addEventListener('click', event => {
+  const id = event.target.closest('[data-delete-id]')?.dataset.deleteId;
+  if (id) deleteWaterEntry(id);
+});
+
 document.getElementById('waterHistoryDate').addEventListener('change', event => {
   setWaterHistoryStatus('');
   renderWaterHistory(event.target.value);
@@ -1462,265 +1562,295 @@ document.getElementById('waterHistoryDialog').addEventListener('click', event =>
   if (event.target === event.currentTarget) closeWaterHistory();
 });
 
-async function prepareTodayEntryForm() {
-  setEntryPanelOpen(true);
-  const entryDate = document.getElementById('entryDate');
-  if (entryDate.value !== todayStr || loadedEntryDate !== todayStr) {
-    entryDate.value = todayStr;
-    await onDateChange();
-  }
-}
-
-async function prepareWaterEntryForm(dateStr) {
-  setEntryPanelOpen(true);
-  const entryDate = document.getElementById('entryDate');
-  if (entryDate.value !== dateStr || loadedEntryDate !== dateStr) {
-    entryDate.value = dateStr;
-    await onDateChange();
-  }
-}
-
 function setWaterHistoryStatus(message, type = '') {
   const el = document.getElementById('waterHistoryStatus');
   el.textContent = message;
   el.className = type;
 }
 
-async function persistWaterTotalForDate(dateStr, total, stopTime = latestWaterEntryTimeForDate(dateStr)) {
-  total = waterNumber(total);
-  await prepareWaterEntryForm(dateStr);
-  document.getElementById('water').value = String(total);
-  document.getElementById('stopWaterTime').value = stopTime ? timeInputValue(stopTime) : '';
-  const data = await submitEntry({ keepFormOpen: true, hideSaveMessage: true });
-  if (!data || !data.success) throw new Error(data?.message || 'Save failed');
-  if (dateStr === todayStr) {
-    savedTodayWaterLoaded = true;
-    savedTodayWaterMl = total;
-    syncTodayHydrationFields(total, stopTime);
-    renderTodayWaterLog();
+// Legacy browser-only entries have no matching server event. Adjust their
+// daily amount by the difference only, leaving the daily entry form alone.
+async function changeBrowserWater(date, oldEntry, newEntry) {
+  const fields = await readDay(date);
+  const total = Math.max(waterNumber(fields.water), waterTotalForDate(date));
+  const delta = waterNumber(newEntry?.amountMl) - waterNumber(oldEntry?.amountMl);
+  const changes = { water: String(Math.max(0, total + delta)) };
+  const times = waterEntriesForDate(date).filter(e => e.id !== oldEntry?.id).map(e => e.time);
+  if (newEntry) times.push(newEntry.time);
+  if (fields.stopWaterTime && fields.stopWaterTime !== oldEntry?.time) times.push(fields.stopWaterTime);
+  const stop = times.sort().pop() || '';
+  if (stop !== fields.stopWaterTime) changes.stopWaterTime = stop;
+  const result = await saveDay(date, fields, changes);
+  if (result.conflict) throw new Error('Water changed on another device. Refresh and review the total.');
+  return Number(result.fields.water);
+}
+
+function refreshWaterDay(date, total) {
+  if (hasWaterValue(total)) {
+    const row = lastLoadedRows.find(item => item.date === date);
+    if (row) row.water = total;
+    if (date === todayStr) {
+      savedTodayWaterLoaded = true;
+      savedTodayWaterMl = total;
+    }
   }
-  return data;
+  renderWaterHistory();
+  renderTodayWaterLog();
+  if (loadedEntryDate === date) onDateChange();
+  loadData();
 }
 
-async function persistTodayWaterTotal(total, stopTime = latestWaterEntryTime()) {
-  return persistWaterTotalForDate(todayStr, total, stopTime);
-}
-
-async function addWaterHistoryEntry(event) {
-  event.preventDefault();
-  const dateStr = document.getElementById('waterHistoryDate').value;
-  const amount = waterNumber(document.getElementById('waterHistoryAmount').value);
-  const time = document.getElementById('waterHistoryTime').value;
-  const btn = document.getElementById('addWaterHistoryBtn');
-  if (!isValidDateString(dateStr) || amount <= 0 || !/^\d{2}:\d{2}$/.test(time)) {
-    setWaterHistoryStatus('Enter a valid date, amount, and time.', 'err');
+async function addWater(date, amount, time, fromHistory) {
+  const button = document.getElementById(fromHistory ? 'addWaterHistoryBtn' : 'logWaterBtn');
+  const status = fromHistory ? setWaterHistoryStatus : setWaterLogStatus;
+  if (waterSavePending || button.disabled) return;
+  if (!isValidDateString(date) || amount <= 0 || amount > 5000 || !/^\d{2}:\d{2}$/.test(time)) {
+    status('Check date, time and amount (1–5000 mL).', 'err');
     return;
   }
 
-  const entries = readWaterLog();
+  waterSavePending = true;
+  button.disabled = true;
+  status('Saving…');
+  const connected = Boolean(urineAdminKey());
+  const signature = [date, amount, fromHistory ? time : 'quick'].join('/');
+  // Reuse the event id after an ambiguous network failure. The server treats
+  // a repeat of an existing id as a read, so a retry cannot add water twice.
   const now = new Date();
-  const entry = { id: 'water-' + now.getTime() + '-' + Math.random().toString(16).slice(2), date: dateStr, time, amountMl: amount, createdAt: now.toISOString() };
-  const savedTotal = waterSavedTotalForDate(dateStr);
-  const nextTotal = Math.max(savedTotal === null ? 0 : savedTotal, waterTotalForDate(dateStr)) + amount;
-  btn.disabled = true;
-  setWaterHistoryStatus('Saving...');
-  writeWaterLog([...entries, entry]);
-  renderWaterHistory(dateStr);
+  let entry = connected && pendingDrink?.signature === signature ? pendingDrink.entry : {
+    id: 'water-' + now.getTime() + '-' + Math.random().toString(16).slice(2),
+    date, time, amountMl: amount, createdAt: now.toISOString()
+  };
   try {
-    await persistWaterTotalForDate(dateStr, nextTotal, latestWaterEntryTimeForDate(dateStr));
-    await loadData();
-    renderWaterHistory(dateStr);
-    setWaterHistoryStatus(`Added ${amount} mL at ${time}.`, 'ok');
-  } catch (e) {
-    writeWaterLog(entries);
-    renderWaterHistory(dateStr);
-    setWaterHistoryStatus('Could not save: ' + e.message, 'err');
+    let total;
+    if (connected) {
+      pendingDrink = { signature, entry, fromHistory };
+      const result = await waterApi('POST', { ...entry, source: 'site' });
+      if (!result.ok || result.entry?.id !== entry.id) throw new Error('Drink could not be confirmed.');
+      total = result.totalMl;
+      entry = { ...result.entry, synced: true };
+      pendingDrink = null;
+    } else {
+      total = await changeBrowserWater(date, null, entry);
+    }
+    writeWaterLog([...readWaterLog().filter(item => item.id !== entry.id), entry]);
+    refreshWaterDay(date, total);
+    status('Saved ' + amount + ' mL at ' + entry.time + '.', 'ok');
+  } catch (error) {
+    status('Could not confirm. ' + error.message, 'err');
   } finally {
-    btn.disabled = false;
+    waterSavePending = false;
+    button.disabled = false;
   }
 }
 
-async function logWaterIntake() {
-  const amountEl = document.getElementById('waterLogAmount');
-  const btn = document.getElementById('logWaterBtn');
-  const amount = Math.round(Number(amountEl.value));
-  if (!Number.isFinite(amount) || amount <= 0) {
-    setWaterLogStatus('Enter a valid amount.', 'err');
-    amountEl.focus();
-    return;
-  }
+function addWaterHistoryEntry(event) {
+  event.preventDefault();
+  return addWater(document.getElementById('waterHistoryDate').value,
+    waterNumber(document.getElementById('waterHistoryAmount').value),
+    document.getElementById('waterHistoryTime').value, true);
+}
 
-  btn.disabled = true;
-  setWaterLogStatus('Saving...', '');
+function logWaterIntake() {
+  const now = new Date();
+  return addWater(localDateStr(now), waterNumber(document.getElementById('waterLogAmount').value), localTimeStr(now), false);
+}
+
+async function changeWaterEntry(entry, replacement) {
+  if (waterSavePending) throw new Error('Another drink is still saving.');
+  waterSavePending = true;
   try {
-    await prepareTodayEntryForm();
-    const now = new Date();
-    const nextTotal = currentTodayWaterBaseline() + amount;
-    const entry = {
-      id: 'water-' + now.getTime() + '-' + Math.random().toString(16).slice(2),
-      date: todayStr,
-      time: localTimeStr(now),
-      amountMl: amount,
-      createdAt: now.toISOString()
-    };
-    waterSavePending = true;
-    pendingTodayWaterMl = nextTotal;
-    writeWaterLog([...readWaterLog(), entry]);
-    syncTodayHydrationFields(nextTotal, entry.time);
-    renderTodayWaterLog();
-    await persistTodayWaterTotal(nextTotal, entry.time);
-    waterSavePending = false;
-    pendingTodayWaterMl = null;
-    renderTodayWaterLog();
-    await loadData();
-    setWaterLogStatus('Saved ' + amount + ' mL at ' + entry.time + '.', 'ok');
-  } catch(e) {
-    waterSavePending = false;
-    pendingTodayWaterMl = null;
-    renderTodayWaterLog();
-    setWaterLogStatus('Could not save: ' + e.message, 'err');
+    let total;
+    if (entry.synced || entry.source) {
+      const result = await waterApi(replacement ? 'PUT' : 'DELETE', replacement, entry.id);
+      if (!result.ok) throw new Error('Please refresh your water history.');
+      total = result.totalMl;
+      if (replacement) replacement = { ...result.entry, synced: true };
+    } else {
+      total = await changeBrowserWater(entry.date, entry, replacement);
+    }
+    const remaining = readWaterLog().filter(item => item.id !== entry.id);
+    if (replacement) remaining.push(replacement);
+    writeWaterLog(remaining);
+    refreshWaterDay(entry.date, total);
   } finally {
-    btn.disabled = false;
+    waterSavePending = false;
   }
 }
 
 async function deleteWaterEntry(id) {
-  const entries = readWaterLog();
-  const entry = entries.find(e => e.id === id);
-  const next = entries.filter(e => e.id !== id);
-  if (next.length === entries.length) return;
-  const dateStr = entry.date;
-  const nextStopTime = next
-    .filter(e => e.date === dateStr)
-    .sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0]?.time || '';
-  const savedTotal = waterSavedTotalForDate(dateStr);
-  const currentTotal = Math.max(savedTotal === null ? 0 : savedTotal, waterTotalForDate(dateStr));
-  setWaterHistoryStatus('Saving...');
+  const entry = readWaterLog().find(e => e.id === id);
+  if (!entry) return;
+  setWaterHistoryStatus('Saving…');
   try {
-    const nextTotal = Math.max(0, currentTotal - waterNumber(entry?.amountMl));
-    if (urineAdminKey()) await waterApi('DELETE', null, id);
-    writeWaterLog(next);
-    renderWaterHistory(dateStr);
-    await persistWaterTotalForDate(dateStr, nextTotal, nextStopTime);
-    await loadData();
-    renderWaterHistory(dateStr);
+    await changeWaterEntry(entry, null);
     setWaterHistoryStatus('Entry deleted.', 'ok');
-  } catch(e) {
-    writeWaterLog(entries);
-    renderWaterHistory(dateStr);
-    setWaterHistoryStatus('Could not save: ' + e.message, 'err');
+  } catch (error) {
+    setWaterHistoryStatus('Could not save. ' + error.message, 'err');
   }
 }
 
-async function updateWaterEntry(id) {
-  const time = document.getElementById('water-time-' + id)?.value || '';
-  const amount = waterNumber(document.getElementById('water-amount-' + id)?.value);
-  if (!/^\d{2}:\d{2}$/.test(time) || amount <= 0) {
-    setWaterHistoryStatus('Enter a valid amount and time.', 'err');
-    return;
-  }
+// One calendar day has 16 fields. Blank values, zeroes and NA are distinct.
+function dayFields(data) {
+  const fields = Object.fromEntries(DAY_FIELDS.map(key => [key, String(data[key] ?? '')]));
+  fields.stopWaterTime = timeInputValue(fields.stopWaterTime);
+  return fields;
+}
 
-  const entries = readWaterLog();
-  const target = entries.find(e => e.id === id);
-  if (!target) return;
-  if (target.time === time && waterNumber(target.amountMl) === amount) {
-    setWaterHistoryStatus('No changes to save.');
-    return;
-  }
+function formFields() {
+  return Object.fromEntries(DAY_FIELDS.map(key => [key, SEGMENT_FIELDS.includes(key)
+    ? segs[key] || '' : document.getElementById(key).value]));
+}
 
-  const dateStr = target.date;
-  const savedTotal = waterSavedTotalForDate(dateStr);
-  const currentTotal = Math.max(savedTotal === null ? 0 : savedTotal, waterTotalForDate(dateStr));
-  const nextTotal = Math.max(0, currentTotal - waterNumber(target.amountMl) + amount);
-  setWaterHistoryStatus('Saving...');
-  try {
-    const next = entries.map(e => e.id === id ? { ...e, time, amountMl: amount } : e);
-    const nextStopTime = next
-      .filter(e => e.date === dateStr)
-      .sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0]?.time || '';
-    writeWaterLog(next);
-    renderWaterHistory(dateStr);
-    await persistWaterTotalForDate(dateStr, nextTotal, nextStopTime);
-    await loadData();
-    renderWaterHistory(dateStr);
-    setWaterHistoryStatus('Water entry updated.', 'ok');
-  } catch(e) {
-    writeWaterLog(entries);
-    renderWaterHistory(dateStr);
-    setWaterHistoryStatus('Could not save: ' + e.message, 'err');
+function entryEdits() {
+  if (!entryInitial) return {};
+  return Object.fromEntries(Object.entries(formFields()).filter(([key, value]) => value !== entryInitial[key]));
+}
+
+function hasEntryEdits() {
+  return Object.keys(entryEdits()).length > 0;
+}
+
+function showDayFields(fields) {
+  for (const key of SEGMENT_FIELDS) {
+    delete segs[key];
+    document.getElementById('seg-' + key).querySelectorAll('button').forEach(b => b.className = '');
+    setSegVal(key, fields[key]);
+  }
+  document.getElementById('notesField').style.display = fields.workout === 'No' ? '' : 'none';
+  document.getElementById('moodReasonField').style.display = fields.badMood === 'Yes' ? '' : 'none';
+  document.getElementById('lateReasonField').style.display = fields.sleepOnTime === 'No' ? '' : 'none';
+  for (const key of INPUT_FIELDS) {
+    const el = document.getElementById(key);
+    const value = fields[key];
+    if (el.tagName === 'SELECT' && value && !Array.from(el.options).some(option => option.value === value)) {
+      el.add(new Option(value, value));
+    }
+    el.value = value;
   }
 }
 
-function resetEntryForm() {
-  ['workout','stretch','footbath','massage','sleepOnTime','sleepTracked','wakeOnTime','badMood'].forEach(id=>{
-    const el=document.getElementById('seg-'+id);
-    if (el) el.querySelectorAll('button').forEach(b=>b.className='');
-    delete segs[id];
-  });
-  ['workoutNotes','sleepScore','minutesAwake','lateSleepReason','moodReason','water','stopWaterTime'].forEach(id=>{
-    const el=document.getElementById(id);
-    if (el) el.value='';
-  });
-  document.getElementById('nightUrination').value='';
-  document.getElementById('notesField').style.display='none';
-  document.getElementById('moodReasonField').style.display='none';
-  document.getElementById('lateReasonField').style.display='none';
+function applyEntryDay(date, fields, edits = {}) {
+  loadedEntryDate = date;
+  entryBase = { ...fields };
+  const hasData = DAY_FIELDS.some(key => fields[key] !== '');
+  showDayFields(fields);
+  // Keep the original site's defaults for a new, disconnected entry. A synced
+  // check-in should not mark unreported habits or sleep as complete.
+  if (!hasData && !urineAdminKey()) {
+    applyEntryDefaults(date, { periodActive: document.getElementById('periodBtn').dataset.active === '1' });
+  }
+  if (!hasWaterValue(fields.water)) applyLocalHydrationForDate(date);
+  entryInitial = formFields();
+  if (Object.keys(edits).length) showDayFields({ ...entryInitial, ...edits });
+  dayConflict = null;
+  document.getElementById('dayConflict').hidden = true;
+  document.getElementById('saveBtn').disabled = false;
+  document.getElementById('dateStatus').textContent = hasEntryEdits() ? 'Unsaved edits' : hasData ? '📋 Loaded' : '✨ New entry';
+}
+
+async function kpiRequest(date, patch = null) {
+  const key = urineAdminKey();
+  if (!key) throw new Error('Connect Siri & Sync first.');
+  const options = { redirect: 'error', method: patch ? 'POST' : 'GET', headers: { 'X-Water-Log-Admin-Key': key }, cache: 'no-store' };
+  if (patch) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify({ date, ...patch });
+  }
+  const res = await fetch(DAY_API + (patch ? '' : '?date=' + encodeURIComponent(date)), options);
+  if (res.status === 401) throw new Error('Reconnect Siri & Sync with your private key.');
+  const data = await res.json();
+  if (res.status === 422) {
+    throw new Error(data.message || 'The total is below your logged drinks. Correct individual entries in Water History first.');
+  }
+  const conflict = res.status === 409 && data.error === 'conflict';
+  if (!conflict && (!res.ok || !data.ok)) throw new Error(data.message || 'Could not sync this date. Please retry.');
+  if (data.date !== date || !DAY_FIELDS.every(key => typeof data.fields?.[key] === 'string')) {
+    throw new Error('Incomplete reply. Reload this date before saving.');
+  }
+  return { fields: dayFields(data.fields), conflict };
+}
+
+async function readDay(date) {
+  if (urineAdminKey()) return (await kpiRequest(date)).fields;
+  const res = await fetch(API + '?action=getForDate&date=' + encodeURIComponent(date), { cache: 'no-store' });
+  const data = await res.json();
+  if (!res.ok || typeof data.found !== 'boolean') throw new Error('Could not load this date. Please retry.');
+  return dayFields(data.found ? data : {});
+}
+
+function conflictingKeys(fields, base, changes) {
+  return Object.keys(changes).filter(key => fields[key] !== base[key] && fields[key] !== changes[key]);
+}
+
+async function saveDay(date, before, changes) {
+  const base = Object.fromEntries(Object.keys(changes).map(key => [key, before[key]]));
+  if (urineAdminKey()) return kpiRequest(date, { base, changes });
+
+  // The legacy Apps Script accepts only whole rows. Read the latest row and
+  // preserve every untouched field, including water added from another device.
+  const latest = await readDay(date);
+  if (conflictingKeys(latest, base, changes).length) return { fields: latest, conflict: true };
+  const fields = { ...latest, ...changes };
+  const params = new URLSearchParams({ action: 'update', date, ...fields });
+  if (fields.stopWaterTime) {
+    const [hour, minute] = fields.stopWaterTime.split(':');
+    params.set('stopWaterTime', (Number(hour) % 12 || 12) + ':' + minute + (Number(hour) >= 12 ? ' PM' : ' AM'));
+  }
+  const res = await fetch(API + '?' + params.toString(), { cache: 'no-store' });
+  const data = await res.json();
+  if (!res.ok || !data.success) throw new Error(data.message || 'Save failed.');
+  return { fields, conflict: false };
 }
 
 async function onDateChange() {
-  const d = document.getElementById('entryDate').value;
+  if (entrySaving) return;
+  const input = document.getElementById('entryDate');
+  const date = input.value;
+  const switching = loadedEntryDate !== date;
+  if (switching && hasEntryEdits() && !window.confirm('Discard your unsaved edits for ' + loadedEntryDate + '?')) {
+    input.value = loadedEntryDate;
+    return;
+  }
   const status = document.getElementById('dateStatus');
-  if (!d) return;
-  resetEntryForm();
-  status.textContent = '⏳';
+  const revision = ++entryRevision;
+  if (switching) {
+    entryBase = entryInitial = dayConflict = null;
+    loadedEntryDate = '';
+    document.getElementById('saveBtn').disabled = true;
+    document.getElementById('dayConflict').hidden = true;
+    document.getElementById('saveMsg').style.display = 'none';
+    showDayFields(dayFields({}));
+    document.querySelector('#entryPanel .form-row').inert = true;
+    document.getElementById('periodBtn').disabled = true;
+  }
+  if (!date || dayConflict) return;
+  status.textContent = 'Loading…';
   try {
-    const res = await fetch(API + '?action=getForDate&date=' + d);
-    const data = await res.json();
-    const hasSavedData = data && data.found && [
-      'workout','workoutNotes','stretch','footbath','massage','badMood','moodReason','wakeOnTime',
-      'sleepOnTime','sleepTracked','sleepScore','minutesAwake','lateSleepReason','water','stopWaterTime','nightUrination'
-    ].some(key => data[key]!==null && data[key]!==undefined && data[key]!=='');
-    if (hasSavedData) {
-      setSegVal('workout',     data.workout);
-      setSegVal('stretch',     data.stretch);
-      setSegVal('footbath',    data.footbath);
-      setSegVal('massage',     data.massage);
-      setSegVal('sleepOnTime', data.sleepOnTime);
-      setSegVal('sleepTracked', data.sleepTracked || 'Yes');
-      setSegVal('wakeOnTime',  data.wakeOnTime);
-      setSegVal('badMood',     data.badMood);
-      if (data.workoutNotes)    document.getElementById('workoutNotes').value    = data.workoutNotes;
-      if (data.sleepScore)      document.getElementById('sleepScore').value      = data.sleepScore;
-      if (data.minutesAwake)    document.getElementById('minutesAwake').value    = data.minutesAwake;
-      if (data.lateSleepReason) document.getElementById('lateSleepReason').value = data.lateSleepReason;
-      if (data.moodReason)      document.getElementById('moodReason').value      = data.moodReason;
-      const hasRemoteWater = hasWaterValue(data.water);
-      if (hasRemoteWater) {
-        document.getElementById('water').value = String(waterNumber(data.water));
-      }
-      if (data.nightUrination)  document.getElementById('nightUrination').value  = data.nightUrination;
-      if (data.stopWaterTime) {
-        document.getElementById('stopWaterTime').value = timeInputValue(data.stopWaterTime);
-      }
-      if (!hasRemoteWater) applyLocalHydrationForDate(d);
-      if (d === todayStr) {
-        savedTodayWaterLoaded = true;
-        savedTodayWaterMl = hasRemoteWater ? waterNumber(data.water) : waterTotalForDate(todayStr);
-        syncTodayHydrationFields(savedTodayWaterMl, data.stopWaterTime || latestWaterEntryTime());
-      }
-      status.textContent = '📋 Loaded';
-    } else {
-      applyEntryDefaults(d, { periodActive: document.getElementById('periodBtn').dataset.active === '1' });
-      const usedLocalHydration = applyLocalHydrationForDate(d);
-      if (d === todayStr && !usedLocalHydration) {
-        const total = savedTodayWaterLoaded ? savedTodayWaterMl : todayWaterTotal();
-        syncTodayHydrationFields(total, latestWaterEntryTime());
-      }
-      status.textContent = '✨ New entry';
+    const fields = await readDay(date);
+    if (revision !== entryRevision || input.value !== date) return;
+    // Edits made while a refresh was in flight keep their old conflict base.
+    const edits = entryEdits();
+    const previous = entryBase;
+    applyEntryDay(date, fields, edits);
+    for (const key of Object.keys(edits)) {
+      if (edits[key] !== fields[key]) entryBase[key] = previous[key];
     }
-    loadedEntryDate = d;
-    renderTodayWaterLog();
-  } catch(e) { status.textContent = ''; }
+    document.querySelector('#entryPanel .form-row').inert = false;
+    document.getElementById('periodBtn').disabled = false;
+  } catch (error) {
+    if (revision === entryRevision) status.textContent = 'Could not refresh. ' + error.message;
+  }
+}
+
+function reviewDayConflict(keepMine) {
+  if (!dayConflict) return;
+  const edits = entryEdits();
+  if (!keepMine) for (const key of dayConflict.keys) delete edits[key];
+  applyEntryDay(loadedEntryDate, dayConflict.fields, edits);
+  document.querySelector('#entryPanel .form-row').inert = false;
+  document.getElementById('periodBtn').disabled = false;
+  document.getElementById('saveMsg').style.display = 'none';
 }
 
 function togglePeriod() {
@@ -1734,65 +1864,61 @@ function togglePeriod() {
   }
 }
 
-async function submitEntry(options = {}) {
+async function submitEntry() {
+  const date = document.getElementById('entryDate').value;
+  if (entrySaving || !entryBase || date !== loadedEntryDate || dayConflict) return;
   const btn = document.getElementById('saveBtn');
   const msg = document.getElementById('saveMsg');
-  btn.disabled = true; btn.textContent = 'Saving…';
-
-  let stopTime = document.getElementById('stopWaterTime').value;
-  if (stopTime) {
-    const [hh, mm] = stopTime.split(':');
-    let h = parseInt(hh);
-    const ap = h >= 12 ? 'PM' : 'AM';
-    if (h > 12) h -= 12;
-    if (h === 0) h = 12;
-    stopTime = h + ':' + mm + ' ' + ap;
+  const changes = entryEdits();
+  if (!urineAdminKey() && !Object.values(entryBase).some(Boolean)) {
+    for (const [key, value] of Object.entries(formFields())) {
+      if (value !== '') changes[key] = value;
+    }
+  }
+  msg.style.display = 'block';
+  if (!Object.keys(changes).length) {
+    msg.className = 'ok';
+    msg.textContent = 'No changes to save.';
+    return;
   }
 
-  const params = new URLSearchParams({
-    action:          'update',
-    date:            document.getElementById('entryDate').value,
-    workout:         segs['workout']     || '',
-    workoutNotes:    document.getElementById('workoutNotes').value,
-    stretch:         segs['stretch']     || '',
-    footbath:        segs['footbath']    || '',
-    massage:         segs['massage']     || '',
-    badMood:         segs['badMood']     || '',
-    moodReason:      document.getElementById('moodReason').value,
-    wakeOnTime:      segs['wakeOnTime']  || '',
-    sleepOnTime:     segs['sleepOnTime'] || '',
-    sleepTracked:    segs['sleepTracked'] || '',
-    sleepScore:      document.getElementById('sleepScore').value,
-    minutesAwake:    document.getElementById('minutesAwake').value,
-    lateSleepReason: document.getElementById('lateSleepReason').value,
-    water:           document.getElementById('water').value,
-    stopWaterTime:   stopTime,
-    nightUrination:  document.getElementById('nightUrination').value
-  });
-
+  ++entryRevision;
+  entrySaving = true;
+  document.getElementById('entryPanel').inert = true;
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  msg.textContent = '';
   try {
-    const res = await fetch(API + '?' + params.toString());
-    const data = await res.json();
-    btn.disabled = false; btn.textContent = 'Save';
-    msg.style.display = '';
-    if (data.success) {
-      msg.className = 'ok'; msg.textContent = '✅ ' + data.message;
-      // Refresh dashboard data after save
-      setTimeout(() => {
-        loadData();
-        if (!options.keepFormOpen) toggleForm();
-      }, 800);
-    } else {
-      msg.className = 'err'; msg.textContent = '❌ ' + data.message;
+    const result = await saveDay(date, entryBase, changes);
+    if (result.conflict) {
+      const keys = conflictingKeys(result.fields, entryBase, changes);
+      dayConflict = { fields: result.fields, keys };
+      document.querySelector('#entryPanel .form-row').inert = true;
+      document.getElementById('periodBtn').disabled = true;
+      const details = keys.map(key => {
+        const label = key.replace(/([A-Z])/g, ' $1').toLowerCase();
+        return label + ' — saved ' + (result.fields[key] || '(empty)') + ', yours ' + (changes[key] || '(empty)');
+      });
+      document.getElementById('dayConflictDetails').textContent =
+        ['Another device changed this day. Choose which values to keep, then save any remaining edits.', ...details].join('\n');
+      document.getElementById('dayConflict').hidden = false;
+      msg.className = 'err';
+      msg.textContent = 'Changes not saved.';
+      return;
     }
-    if (options.hideSaveMessage) msg.style.display = 'none';
-    else setTimeout(() => { msg.style.display = 'none'; }, 4000);
-    return data;
-  } catch(e) {
-    btn.disabled = false; btn.textContent = 'Save';
-    msg.style.display = ''; msg.className = 'err'; msg.textContent = '❌ ' + e.message;
-    if (options.hideSaveMessage) msg.style.display = 'none';
-    throw e;
+    applyEntryDay(date, result.fields);
+    msg.className = 'ok';
+    msg.textContent = 'Saved.';
+    setEntryPanelOpen(false);
+    loadData();
+  } catch (error) {
+    msg.className = 'err';
+    msg.textContent = 'Could not save. ' + error.message;
+  } finally {
+    entrySaving = false;
+    document.getElementById('entryPanel').inert = false;
+    btn.disabled = Boolean(dayConflict);
+    btn.textContent = 'Save';
   }
 }
 
@@ -1810,12 +1936,10 @@ function isValidDateString(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || ''); }
 function fmtDate(s) { if (!isValidDateString(s)) return ''; const [,m,d]=s.split('-'); return MONTHS[parseInt(m)]+' '+parseInt(d); }
 function dispDate(s) { if (!isValidDateString(s)) return ''; const [,m,d]=s.split('-'); return parseInt(m)+'/'+parseInt(d); }
 function parseStopHour(t) {
-  const m=String(t).trim().match(/(\d+):(\d+)\s*(AM|PM|am|pm)?/);
-  if (!m) return null;
-  let h=parseInt(m[1]),min=parseInt(m[2]),ap=(m[3]||'').toUpperCase();
-  if (ap==='PM'&&h!==12) h+=12;
-  if (ap==='AM'&&h===12) h=0;
-  return h+min/60;
+  const clock = timeInputValue(t);
+  if (!clock) return null;
+  const [h, min] = clock.split(':').map(Number);
+  return h + min / 60;
 }
 
 Chart.defaults.font.family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif";
@@ -1827,23 +1951,51 @@ function destroyCharts() {
   charts = {};
 }
 
+// The legacy getData response omits sleepTracked. Fetch only the missing
+// flags from the same private API as the day editor, never one call per day.
+async function readSleepTracking(key) {
+  if (!key) return null;
+  const response = await fetch(DAY_API + '?sleepTracked=1', {
+    method: 'GET', headers: { 'X-Water-Log-Admin-Key': key },
+    cache: 'no-store', redirect: 'error', signal: globalThis.AbortSignal?.timeout?.(10000)
+  });
+  if (!response.ok) return null;
+  const { ok, sleepTracked } = await response.json();
+  if (!ok || !sleepTracked || typeof sleepTracked !== 'object' || Array.isArray(sleepTracked)) return null;
+  if (!Object.entries(sleepTracked).every(([date, flag]) =>
+    isValidDateString(date) && (flag === 'Yes' || flag === 'No'))) return null;
+  return sleepTracked;
+}
+
 async function loadData() {
+  const revision = ++rowsRevision;
   try {
-    const resp = await fetch(API + '?action=getData');
-    const json = await resp.json();
+    const key = urineAdminKey();
+    const [json, sleepTracked] = await Promise.all([
+      fetch(API + '?action=getData', { cache: 'no-store' }).then(resp => resp.json()),
+      readSleepTracking(key).catch(() => null)
+    ]);
+    if (revision !== rowsRevision) return;
+    if (key !== urineAdminKey()) return loadData();
     if (!Array.isArray(json)) throw new Error('API error');
+    const status = document.getElementById('sleepSyncStatus');
+    status.hidden = !key || sleepTracked !== null;
+    status.textContent = status.hidden ? '' :
+      'Sleep tracking status is unavailable. Sleep summaries and completeness may include untracked nights. Use Sync Daily to retry.';
     destroyCharts();
     document.getElementById('moodGrid').innerHTML = '';
     const validRows = json
       .filter(r => isValidDateString(r.date))
+      .map(row => sleepTracked?.[row.date] ? { ...row, sleepTracked: sleepTracked[row.date] } : row)
       .sort((a, b) => a.date.localeCompare(b.date));
     lastLoadedRows = validRows;
     setSavedTodayWaterFromRows(validRows);
     renderTodayWaterLog();
+    if (document.getElementById('waterHistoryDialog').open) renderWaterHistory();
     render(validRows);
   } catch(e) {
-    document.getElementById('loadingOverlay').innerHTML =
-      '<div style="color:'+THEME.danger+';font-size:15px;">⚠️ Failed to load: '+e.message+'</div>';
+    if (revision !== rowsRevision) return;
+    document.getElementById('loadingOverlay').textContent = 'Could not refresh the dashboard. ' + e.message;
   }
 }
 
@@ -1886,7 +2038,8 @@ function render(rows) {
   const sleepWeekMap={};
   const awakeWeekMap={};
   const dailyDates=[],dailyOnTime=[],dailyScores=[];
-  rows.filter(r=>hasMetricValue(r.sleepScore)).forEach(r=>{
+  const sleepRows = rows.filter(row => row.sleepTracked !== 'No');
+  sleepRows.filter(r=>hasMetricValue(r.sleepScore)).forEach(r=>{
     const wk=isoWeek(r.date);
 
     if (!sleepWeekMap[wk]) sleepWeekMap[wk]={scores:[]};
@@ -1915,7 +2068,7 @@ function render(rows) {
   const avgLate=Math.round(avg(dailyScores.filter((_,i)=>dailyOnTime[i]===0)));
 
   // Late reasons
-  const lateNights=rows.filter(r=>r.sleepOnTime==='No').map(r=>({date:fmtDate(r.date),reason:r.lateSleepReason||'No reason noted'}));
+  const lateNights=sleepRows.filter(r=>r.sleepOnTime==='No').map(r=>({date:fmtDate(r.date),reason:r.lateSleepReason||'No reason noted'}));
   const lateRC={};lateNights.forEach(n=>{lateRC[n.reason]=(lateRC[n.reason]||0)+1;});
   const lateLabels=Object.keys(lateRC).sort((a,b)=>lateRC[b]-lateRC[a]);
   const lateValues=lateLabels.map(r=>lateRC[r]);
@@ -2010,11 +2163,12 @@ function render(rows) {
     : '<strong>No sleep scores tracked yet.</strong>';
 
   document.getElementById('lateReasonTitle').textContent=`Why Did You Sleep Late? (${lateNights.length} late nights)`;
+  document.getElementById('lateReasonList').innerHTML = '';
   if (lateLabels.length) {
     charts.lateReason = new Chart(document.getElementById('lateReasonChart'),{type:'doughnut',data:{labels:lateLabels,datasets:[{data:lateValues,backgroundColor:lateColors.slice(0,lateLabels.length),borderWidth:2,borderColor:THEME.card,hoverOffset:6}]},options:{responsive:true,cutout:'60%',plugins:{legend:{display:false},datalabels:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed} night${ctx.parsed>1?'s':''}`}}}}});
-    document.getElementById('lateReasonList').innerHTML=lateLabels.map((r,i)=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><span style="width:12px;height:12px;border-radius:50%;background:${lateColors[i]};flex-shrink:0;"></span><div><div style="font-size:13px;font-weight:600;color:${THEME.text};">${r}</div><div style="font-size:12px;color:${THEME.muted};">${lateValues[i]} night${lateValues[i]>1?'s':''} — ${Math.round(lateValues[i]/lateNights.length*100)}%</div><div style="font-size:11px;color:${THEME.dim};">${lateNights.filter(n=>n.reason===r).map(n=>n.date).join(', ')}</div></div></div>`).join('');
+    document.getElementById('lateReasonList').innerHTML=lateLabels.map((r,i)=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><span style="width:12px;height:12px;border-radius:50%;background:${lateColors[i]};flex-shrink:0;"></span><div><div style="font-size:13px;font-weight:600;color:${THEME.text};">${escapeHtml(r)}</div><div style="font-size:12px;color:${THEME.muted};">${lateValues[i]} night${lateValues[i]>1?'s':''} — ${Math.round(lateValues[i]/lateNights.length*100)}%</div><div style="font-size:11px;color:${THEME.dim};">${lateNights.filter(n=>n.reason===r).map(n=>n.date).join(', ')}</div></div></div>`).join('');
   }
-  document.getElementById('lateReasonInsight').innerHTML=`You slept late <strong>${lateNights.length} nights</strong> total. Top reason: <strong>${lateLabels[0]||'none'}</strong> (${lateValues[0]||0} nights). <strong>Tip:</strong> Set a 10 PM "stop work" phone alarm and always log your reason.`;
+  document.getElementById('lateReasonInsight').innerHTML=`You slept late <strong>${lateNights.length} nights</strong> total. Top reason: <strong>${escapeHtml(lateLabels[0]||'none')}</strong> (${lateValues[0]||0} nights). <strong>Tip:</strong> Set a 10 PM "stop work" phone alarm and always log your reason.`;
 
   charts.workout = new Chart(document.getElementById('workoutChart'),{
     type:'bar',plugins:[ChartDataLabels],
@@ -2029,10 +2183,10 @@ function render(rows) {
   document.getElementById('skipTitle').textContent=`Why Did You Skip Workouts? (${totalNo} missed days)`;
   if (skipLabels.length) {
     charts.skip = new Chart(document.getElementById('skipReasonsChart'),{type:'doughnut',data:{labels:skipLabels,datasets:[{data:skipValues,backgroundColor:skipColors.slice(0,skipLabels.length),borderWidth:2,borderColor:THEME.card,hoverOffset:6}]},options:{responsive:true,cutout:'60%',plugins:{legend:{display:false},datalabels:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed} days (${Math.round(ctx.parsed/totalNo*100)}%)`}}}}});
-    document.getElementById('skipReasonsList').innerHTML=skipLabels.map((r,i)=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><span style="width:11px;height:11px;border-radius:50%;background:${skipColors[i]};flex-shrink:0;"></span><div><div style="font-size:13px;font-weight:600;color:${THEME.text};">${r}</div><div style="font-size:12px;color:${THEME.muted};">${skipValues[i]} days — ${Math.round(skipValues[i]/totalNo*100)}%</div></div></div>`).join('');
+    document.getElementById('skipReasonsList').innerHTML=skipLabels.map((r,i)=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><span style="width:11px;height:11px;border-radius:50%;background:${skipColors[i]};flex-shrink:0;"></span><div><div style="font-size:13px;font-weight:600;color:${THEME.text};">${escapeHtml(r)}</div><div style="font-size:12px;color:${THEME.muted};">${skipValues[i]} days — ${Math.round(skipValues[i]/totalNo*100)}%</div></div></div>`).join('');
   }
   document.getElementById('workoutSummaryStats').innerHTML=`<div style="display:flex;flex-direction:column;gap:10px;"><div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid ${THEME.border};"><span style="font-size:13px;color:${THEME.muted};">Overall compliance</span><span style="font-size:15px;font-weight:700;color:${totalYes/totalNonNA>=0.7?THEME.green:THEME.warm};">${Math.round(totalYes/totalNonNA*100)}% (${totalYes}/${totalNonNA})</span></div><div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid ${THEME.border};"><span style="font-size:13px;color:${THEME.muted};">Perfect weeks</span><span style="font-size:15px;font-weight:700;color:${THEME.green};">${perfectWks.length} <span style="font-size:11px;color:${THEME.dim};font-weight:400;">${perfectWks.join(', ')}</span></span></div><div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid ${THEME.border};"><span style="font-size:13px;color:${THEME.muted};">Zero weeks</span><span style="font-size:15px;font-weight:700;color:${THEME.danger};">${zeroWks.length} <span style="font-size:11px;color:${THEME.dim};font-weight:400;">${zeroWks.join(', ')}</span></span></div><div style="display:flex;justify-content:space-between;padding:8px 0;"><span style="font-size:13px;color:${THEME.muted};">Days skipped</span><span style="font-size:15px;font-weight:700;color:${THEME.danger};">${totalNo}</span></div></div>`;
-  document.getElementById('exerciseInsight').innerHTML=`<strong>${Math.round(totalYes/totalNonNA*100)}% overall compliance</strong> — ${totalYes} workouts out of ${totalNonNA} non-rest days. <strong>${perfectWks.length}</strong> perfect weeks, <strong>${zeroWks.length}</strong> zero weeks.<br><br>Top skip reason: <strong>${skipLabels[0]||'—'}</strong> (${skipValues[0]||0} of ${totalNo} days, ${Math.round((skipValues[0]||0)/Math.max(totalNo,1)*100)}%). Habits — Massage <strong>${hp.massage}%</strong> · Stretch <strong>${hp.stretch}%</strong> · Foot Bath <strong>${hp.footbath}%</strong>.`;
+  document.getElementById('exerciseInsight').innerHTML=`<strong>${Math.round(totalYes/totalNonNA*100)}% overall compliance</strong> — ${totalYes} workouts out of ${totalNonNA} non-rest days. <strong>${perfectWks.length}</strong> perfect weeks, <strong>${zeroWks.length}</strong> zero weeks.<br><br>Top skip reason: <strong>${escapeHtml(skipLabels[0]||'—')}</strong> (${skipValues[0]||0} of ${totalNo} days, ${Math.round((skipValues[0]||0)/Math.max(totalNo,1)*100)}%). Habits — Massage <strong>${hp.massage}%</strong> · Stretch <strong>${hp.stretch}%</strong> · Foot Bath <strong>${hp.footbath}%</strong>.`;
 
   document.getElementById('waterChartTitle').textContent=`Daily Water Intake in ML${wRows.length?` (${dispDate(wRows[0].date)} – ${dispDate(wRows[wRows.length-1].date)})`:''}`;
   charts.water = new Chart(document.getElementById('waterChart'),{
@@ -2062,7 +2216,7 @@ function render(rows) {
   const mg=document.getElementById('moodGrid');
   moodEntries.forEach(e=>{const c=document.createElement('div');c.className='mood-chip';c.textContent=`${e.date}: ${e.reason}`;mg.appendChild(c);});
   const topT=Object.entries(moodEntries.reduce((a,e)=>{a[e.reason]=(a[e.reason]||0)+1;return a;},{})).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([k])=>k).join(' and ');
-  document.getElementById('moodInsight').innerHTML=`<strong>${totalBad} bad mood days</strong> out of ${rows.length} tracked (${Math.round(totalBad/rows.length*100)}%).${topT?` Most common: <strong>${topT}</strong>.`:''} Most are externally driven.`;
+  document.getElementById('moodInsight').innerHTML=`<strong>${totalBad} bad mood days</strong> out of ${rows.length} tracked (${Math.round(totalBad/rows.length*100)}%).${topT?` Most common: <strong>${escapeHtml(topT)}</strong>.`:''} Most are externally driven.`;
 
   document.getElementById('loadingOverlay').style.display='none';
 }
@@ -2073,13 +2227,17 @@ function refreshIfDateChanged() {
   if (nextTodayStr === todayStr) return;
 
   const entryDate = document.getElementById('entryDate');
-  if (entryDate.value === defaultEntryDateStr) entryDate.value = nextDefaultEntryDateStr;
+  if (entryDate.value === defaultEntryDateStr && !hasEntryEdits() && !entrySaving) {
+    entryDate.value = nextDefaultEntryDateStr;
+    if (loadedEntryDate) onDateChange();
+  }
   todayStr = nextTodayStr;
+  savedTodayWaterLoaded = false;
   defaultEntryDateStr = nextDefaultEntryDateStr;
   setWaterLogStatus('', '');
   renderQuickUrineLog();
   renderTodayWaterLog();
-  loadData();
+  return true;
 }
 
 let hydrationSyncPending = false;
@@ -2096,17 +2254,26 @@ async function refreshSyncedHydrationLogs() {
   }
 }
 
-// Keep long-lived tabs current when a new day/week starts.
-setInterval(refreshIfDateChanged, 60 * 1000);
-setInterval(() => {
-  if (!document.hidden) refreshSyncedHydrationLogs();
-}, 60 * 1000);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
+// Coalesce the focus and visibility events raised together on a tab switch.
+let refreshTimer;
+function refreshDashboard() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    if (document.hidden) return;
     refreshIfDateChanged();
+    loadData();
     refreshSyncedHydrationLogs();
-  }
-});
+    if (getComputedStyle(document.getElementById('entryPanel')).display !== 'none') onDateChange();
+  }, 150);
+}
+
+setInterval(() => {
+  if (document.hidden) return;
+  if (refreshIfDateChanged()) loadData();
+  refreshSyncedHydrationLogs();
+}, 60 * 1000);
+window.addEventListener('focus', refreshDashboard);
+document.addEventListener('visibilitychange', refreshDashboard);
 
 renderQuickUrineLog();
 renderTodayWaterLog();

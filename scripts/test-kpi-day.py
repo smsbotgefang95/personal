@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""In-memory HTTP tests against a simulated worksheet and temporary event files."""
+
+import base64
+import concurrent.futures
+import hmac
+import http.client
+import importlib.util
+import io
+import json
+import tempfile
+import unittest
+import urllib.parse
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("personal_api", ROOT / "server/vocabulary_api.py")
+API = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(API)
+DAY = "2026-12-15"
+KEY = "test-grant"
+DAILY = "/api/kpi-day"
+SLEEP = DAILY + "?sleepTracked=1"
+WATER = "/api/water-entries"
+URINE = "/api/urine-entries"
+HEADER = "X-Water-Log-Admin-Key"
+FIELDS = set("workout workoutNotes stretch footbath massage badMood moodReason wakeOnTime "
+             "sleepOnTime sleepTracked sleepScore minutesAwake lateSleepReason water stopWaterTime nightUrination".split())
+DRINK = {"date": DAY, "time": "10:32", "amountMl": 150, "id": "test-id", "source": "My Health"}
+
+
+class Handler(API.Handler):
+    def setup(self):
+        self.rfile, self.wfile = self.request
+
+    def finish(self):
+        pass
+
+
+class DayTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.row = {"date": DAY, "water": 450, "stopWaterTime": "2:05 PM", "sleepScore": 0,
+                    "nightUrination": 0, "minutesAwake": 0, "moodReason": "Busy", "workout": "NA"}
+        self.reads = self.writes = 0
+        self.fail = None
+        config = patch.multiple(API, WATER_LOG_DATA_PATH=Path(temp.name) / "water.json",
+                                URINE_LOG_DATA_PATH=Path(temp.name) / "urine.json",
+                                WATER_LOG_ADMIN_KEY=KEY, URINE_LOG_ADMIN_KEY=KEY,
+                                KPI_API_URL="https://test.invalid/kpi")
+        config.start()
+        self.addCleanup(config.stop)
+        mock = patch.object(API.urllib.request, "urlopen", side_effect=self.upstream)
+        mock.start()
+        self.addCleanup(mock.stop)
+        log = patch.object(API, "print", create=True, side_effect=AssertionError("Daily request logged"))
+        log.start()
+        self.addCleanup(log.stop)
+
+    def upstream(self, url, **kwargs):
+        self.assertTrue(API.WATER_LOG_LOCK.locked())
+        self.assertNotIn(KEY, url)
+        query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True))
+        self.assertEqual(query["date"], DAY)
+        action = query.pop("action")
+        if action == "getForDate":
+            self.reads += 1
+            result = {"found": self.row is not None, **(self.row or {})}
+            if self.fail == "bad_read":
+                result = {"error": url}
+            if self.fail == "wrong_day":
+                result["date"] = "2001-04-01"
+            if self.fail == "unreadable":
+                return io.BytesIO(b"<html>unavailable</html>")
+        else:
+            self.assertEqual(action, "update")
+            self.assertEqual(set(query), (FIELDS - {"sleepTracked"}) | {"date"})
+            self.writes += 1
+            if self.fail == "before":
+                raise TimeoutError(url)
+            self.row = query
+            if self.fail == "after":
+                raise TimeoutError(url)
+            if self.fail == "mismatch":
+                self.row["badMood"] = "Yes"
+            result = {"success": True}
+        return io.BytesIO(json.dumps(result).encode())
+
+    def request(self, body=None, *, status=200, path=None, key=KEY, headers=(), verb=None):
+        verb = verb or ("POST" if body is not None else "GET")
+        path = path or (DAILY + "?date=" + DAY if verb == "GET" else DAILY)
+        header = "X-Urine-Log-Admin-Key" if path.startswith(URINE) else HEADER
+        lines = [f"{verb} {path} HTTP/1.1", "Host: test.invalid", *headers]
+        if key is not None:
+            lines.append(f"{header}: {key}")
+        data = b""
+        if body is not None:
+            data = body if isinstance(body, bytes) else json.dumps(body).encode()
+            lines.extend(("Content-Type: application/json", f"Content-Length: {len(data)}"))
+        source = io.BytesIO(("\r\n".join(lines) + "\r\n\r\n").encode() + data)
+        output = io.BytesIO()
+        Handler((source, output), ("127.0.0.1", 0), None)
+        output.seek(0)
+        response = http.client.HTTPResponse(SimpleNamespace(makefile=lambda mode: output))
+        response.begin()
+        self.assertEqual(response.status, status)
+        self.assertEqual(response.getheader("Cache-Control"), "no-store")
+        if path.startswith(DAILY):
+            self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
+        raw = response.read()
+        self.assertNotIn(b"test.invalid", raw)
+        return json.loads(raw)
+
+    def test_access_denied(self):
+        for path in (DAILY + "?date=" + DAY, SLEEP, WATER, URINE):
+            self.request(path=path, key=None, status=401)
+            self.request({}, path=path, key="wrong", status=401)
+            with patch.multiple(API, WATER_LOG_ADMIN_KEY="", URINE_LOG_ADMIN_KEY=""):
+                self.request(path=path, status=503)
+        self.request(headers=[HEADER + ": another-key"], status=401)
+        self.assertEqual(self.reads, 0)
+
+    def test_daily_credential_scope(self):
+        digest = hmac.digest(KEY.encode(), b"personal/my-health/daily/v1", "sha256")
+        token = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+        self.request(key=token)
+        self.request({"date": DAY, "base": {"sleepTracked": ""}, "changes": {"sleepTracked": "No"}}, key=token)
+        self.assertEqual(self.request(path=SLEEP, key=token)["sleepTracked"], {DAY: "No"})
+        for path, event in ((WATER, DRINK), (URINE, {"id": "test-id", "volumeMl": 250})):
+            self.request(event, path=path, key=token)
+            self.request({}, path=path + "/test-id", verb="PUT", key=token, status=401)
+            self.request(path=path + "/test-id", verb="DELETE", key=token, status=401)
+            self.assertEqual(len(self.request(path=path, key=token)["entries"]), 1)
+        with patch.object(API, "URINE_LOG_ADMIN_KEY", "other"):
+            for path in (DAILY + "?date=" + DAY, SLEEP, WATER, URINE):
+                self.request(path=path, key=token, status=401)
+            self.request(path=SLEEP, key=KEY)
+
+    def test_sleep_overlay_private_and_independent(self):
+        self.assertEqual(self.request(path=SLEEP), {"ok": True, "sleepTracked": {}})
+        self.assertEqual(self.reads, 0)
+        path = API.WATER_LOG_DATA_PATH.with_name("kpi-sleep-tracked.json")
+        for old, new in (("", "No"), ("No", "Yes"), ("Yes", "")):
+            response = self.request({"date": DAY, "base": {"sleepTracked": old}, "changes": {"sleepTracked": new}})
+            self.assertEqual(response["fields"]["sleepTracked"], new)
+            self.assertEqual(self.request()["fields"]["sleepTracked"], new)
+            self.assertEqual(self.request(path=SLEEP)["sleepTracked"], {DAY: new} if new else {})
+        self.assertEqual(self.writes, 0)
+        self.assertFalse(API.WATER_LOG_DATA_PATH.exists())
+        self.assertFalse(API.URINE_LOG_DATA_PATH.exists())
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        path.write_text(json.dumps({DAY: "invalid"}))
+        self.request(path=SLEEP, status=503)
+        self.request({"date": DAY, "base": {"sleepTracked": ""}, "changes": {"sleepTracked": "No"}}, status=502)
+        self.assertEqual(json.loads(path.read_text()), {DAY: "invalid"})
+
+    def test_sleep_mixed_verify_before_overlay_and_hydration(self):
+        change = {"date": DAY, "base": {"sleepTracked": "", "workout": "NA"},
+                  "changes": {"sleepTracked": "Yes", "workout": "No"}}
+        self.fail = "mismatch"
+        self.request(change, status=502)
+        self.assertEqual(self.request(path=SLEEP)["sleepTracked"], {})
+        self.fail = None
+        self.row["workout"] = "NA"
+        self.assertEqual(self.request(change)["fields"]["sleepTracked"], "Yes")
+        self.request({"date": DAY, "base": {"sleepTracked": ""}, "changes": {"sleepTracked": "No"}}, status=409)
+        self.request(DRINK, path=WATER)
+        self.assertNotIn("sleepTracked", self.row)
+        self.assertEqual(self.request()["fields"]["sleepTracked"], "Yes")
+        self.assertEqual(self.request(path=SLEEP)["sleepTracked"], {DAY: "Yes"})
+
+    def test_live_clock_formats(self):
+        for value, expected in (
+            ("Sat Dec 30 1899 16:32:00 GMT-0500 (Eastern Standard Time)", "16:32"),
+            ("Sat Dec 30 1899 08:11:00 GMT+0800 (China Standard Time)", "08:11"),
+            ("1:22 pm", "13:22"), ("0:00 am", "00:00")
+        ):
+            self.row["stopWaterTime"] = value
+            self.assertEqual(self.request()["fields"]["stopWaterTime"], expected)
+
+    def test_legacy_water_is_preserved(self):
+        for water in ("0.56", "1.0", 0.6):
+            self.row.update(water=water, workout="NA")
+            self.assertEqual(self.request()["fields"]["water"], str(water))
+            self.request({"date": DAY, "base": {"workout": "NA"}, "changes": {"workout": "Yes"}})
+            self.assertEqual(self.row["water"], str(water))
+            self.assertEqual(self.request(DRINK, path=WATER, status=422)["error"], "legacy_water")
+            rejected = self.request({"date": DAY, "base": {"water": str(water)}, "changes": {"water": "400"}}, status=422)
+            self.assertEqual(rejected["error"], "legacy_water")
+            self.assertEqual(self.row["water"], str(water))
+        self.assertFalse(API.WATER_LOG_DATA_PATH.exists())
+        self.row["water"] = "0.00"
+        self.assertEqual(self.request()["fields"]["water"], "0.00")
+        self.assertEqual(self.request(DRINK, path=WATER)["totalMl"], 150)
+
+    def test_input_validation(self):
+        for day in ("2026-02-29", "2026-1-01", "2026-11-12&other=1"):
+            self.request(path=DAILY + "?date=" + day, status=400)
+        for key, value in (("unknown", "1"), ("badMood", "NA"), ("sleepScore", "101"), ("stretch", 5),
+                           ("nightUrination", "-1"), ("stopWaterTime", "24:20"), ("minutesAwake", "1.5"),
+                           ("water", None), ("moodReason", "a"*501), ("moodReason", "=test()")):
+            self.request({"date": DAY, "base": {key: ""}, "changes": {key: value}}, status=400)
+        self.request({"date": DAY, "base": {}, "changes": {"massage": "Yes"}}, status=400)
+        self.request(b'{"date":"2026-12-15","base":{},"changes":{},"changes":{}}', status=400)
+        self.request(b"0" * 17000, status=413)
+        self.assertEqual(self.reads, 0)
+
+    def test_empty_day_and_clock(self):
+        self.row = None
+        fields = self.request()["fields"]
+        self.assertEqual(fields, dict.fromkeys(FIELDS, ""))
+        saved = self.request({"date": DAY, "base": fields, "changes": {
+            "stopWaterTime": "00:09", "water": "0100", "badMood": "Yes", "moodReason": "出行",
+            "sleepScore": "0", "stretch": "NA", "sleepTracked": "No"}})
+        self.assertEqual(saved["fields"]["stopWaterTime"], "00:09")
+        self.assertEqual(self.row["stopWaterTime"], "12:09 AM")
+        self.assertEqual(self.row["water"], "100")
+        self.assertEqual(self.row["moodReason"], "出行")
+        self.row["stopWaterTime"] = "1899-12-30T17:05:00.000Z"
+        self.assertEqual(self.request()["fields"]["stopWaterTime"], "12:05")
+
+    def test_preserve_other_fields_conflict_and_retry(self):
+        snapshot = self.request()
+        self.assertEqual(snapshot["date"], DAY)
+        self.assertEqual(snapshot["fields"]["stopWaterTime"], "14:05")
+        self.assertEqual(set(snapshot["fields"]), FIELDS)
+        self.row["sleepScore"] = 91
+        change = {"date": DAY, "base": snapshot["fields"], "changes": {"workout": "No", "moodReason": ""}}
+        saved = self.request(change)
+        self.assertEqual(self.reads, 3)
+        self.assertEqual(saved["fields"]["sleepScore"], "91")
+        self.assertEqual(saved["fields"]["moodReason"], "")
+        self.assertEqual(saved["fields"]["minutesAwake"], "0")
+        self.assertEqual(self.request(change), saved)
+        self.assertEqual(self.writes, 1)
+        stale = {**change, "changes": {"sleepScore": "88", "footbath": "No"}}
+        self.assertEqual(self.request(stale, status=409), {**saved, "ok": False, "error": "conflict"})
+        self.assertEqual(self.writes, 1)
+
+    def test_upstream_errors(self):
+        change = {"date": DAY, "base": {"sleepScore": "0"}, "changes": {"sleepScore": "47"}}
+        for mode in ("unreadable", "bad_read", "wrong_day"):
+            self.fail = mode
+            self.request(change, status=502)
+        self.assertEqual(self.writes, 0)
+        self.fail = "mismatch"
+        self.request(change, status=502)
+
+    def test_water_add_backfill_edit_delete(self):
+        drink = self.request(DRINK, path=WATER)
+        self.assertEqual(drink["totalMl"], 600)
+        self.assertEqual(self.request(DRINK, path=WATER), drink)
+        self.assertEqual(self.writes, 1)
+        self.assertEqual(self.row["stopWaterTime"], "2:05 PM")
+        self.assertEqual(self.request({"amountMl": 230}, verb="PUT", path=WATER + "/test-id")["totalMl"], 680)
+        self.assertEqual(self.request(verb="DELETE", path=WATER + "/test-id")["totalMl"], 450)
+        self.assertEqual(self.row["stopWaterTime"], "2:05 PM")
+        self.assertEqual(self.row["nightUrination"], "0")
+        self.assertEqual(self.row["sleepScore"], "0")
+        self.assertEqual(self.request(path=WATER)["entries"], [])
+
+    def test_water_with_missing_siri_clock(self):
+        now = datetime(2026, 12, 16, 0, 55, tzinfo=timezone.utc)
+        status, body = API.add_water_entry({"amountMl": 250}, now=now)
+        self.assertEqual((status, body["entry"]["date"], body["entry"]["time"]), (200, DAY, "19:55"))
+        self.assertEqual(self.row["stopWaterTime"], "7:55 PM")
+
+    def test_water_delete_recovers_prior_unitemized_time(self):
+        self.request({**DRINK, "time": "15:20"}, path=WATER)
+        self.assertEqual(self.row["stopWaterTime"], "3:20 PM")
+        self.request(verb="DELETE", path=WATER + "/test-id")
+        self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("450", "2:05 PM"))
+
+    def test_water_total_cannot_erase_itemized_volume(self):
+        self.request(DRINK, path=WATER)
+        for value in ("", "0", "149"):
+            payload = {"date": DAY, "base": {"water": "600"}, "changes": {"water": value}}
+            self.assertEqual(self.request(payload, status=422)["error"], "water_below_entries")
+        self.assertEqual(self.writes, 1)
+        self.assertEqual(self.row["water"], "600")
+        self.request({"date": DAY, "base": {"water": "600"}, "changes": {"water": "150"}})
+        self.assertEqual(self.row["water"], "150")
+        history = self.request(path=WATER)
+        self.assertEqual(set(history), {"entries", "updatedAt"})
+        self.assertEqual(len(history["entries"]), 1)
+
+    def test_unreadable_history_is_not_overwritten(self):
+        for path, store, body, status in [
+            (WATER, API.WATER_LOG_DATA_PATH, DRINK, 502),
+            (URINE, API.URINE_LOG_DATA_PATH, {"volumeMl": 150}, 503),
+        ]:
+            store.write_text('{"entries": [')
+            self.request(path=path, status=503)
+            self.request(body, path=path, status=status)
+            self.assertEqual(store.read_text(), '{"entries": [')
+        self.assertEqual(self.reads, 0)
+
+    def test_water_interrupted_write_retry(self):
+        self.fail = "before"
+        self.request(DRINK, path=WATER, status=502)
+        self.assertEqual(self.request(path=WATER)["entries"], [])
+        self.fail = "after"
+        self.request(DRINK, path=WATER, status=502)
+        history = self.request(path=WATER)
+        self.assertEqual(set(history), {"entries", "updatedAt"})
+        self.assertEqual(history["entries"], [])
+        self.fail = None
+        self.assertEqual(self.request(DRINK, path=WATER)["totalMl"], 600)
+        self.assertEqual(len(self.request(path=WATER)["entries"]), 1)
+        self.assertEqual(self.writes, 2)
+        self.assertEqual(self.row["water"], "600")
+
+    def test_parallel_hydration_and_daily(self):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            actions = [
+                pool.submit(self.request, DRINK, path=WATER),
+                pool.submit(self.request, {**DRINK, "id": "other", "time": "15:00"}, path=WATER),
+                pool.submit(self.request, DRINK, path=WATER),
+                pool.submit(self.request, {"date": DAY, "base": {"workout": "NA"}, "changes": {"workout": "Yes"}})
+            ]
+            for action in actions:
+                self.assertTrue(action.result()["ok"])
+        self.assertEqual((self.row["water"], self.row["workout"], self.row["stopWaterTime"]), ("750", "Yes", "3:00 PM"))
+        self.assertEqual(len(self.request(path=WATER)["entries"]), 2)
+        self.assertEqual(self.writes, 3)
+        event = {"id": "visit", "date": DAY, "time": "00:30", "volumeMl": 250}
+        self.assertEqual(self.request(event, path=URINE), self.request(event, path=URINE))
+        self.assertEqual(len(self.request(path=URINE)["entries"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

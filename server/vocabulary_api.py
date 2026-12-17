@@ -4,6 +4,7 @@
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
@@ -17,6 +18,7 @@ import urllib.request
 import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from difflib import SequenceMatcher
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -61,6 +63,13 @@ TIME_TRACKER_PATH = "/api/time-entries/tracker"
 TIME_HISTORY_PATH = TIME_TRACKER_PATH + "/history"
 URINE_LOG_LOCK = threading.Lock()
 WATER_LOG_LOCK = threading.Lock()
+KPI_DAY_PATH = "/api/kpi-day"
+KPI_CHOICES = {"workout", "stretch", "footbath", "massage", "sleepOnTime"}
+KPI_BINARY = {"badMood", "wakeOnTime", "sleepTracked"}
+KPI_MAXIMUMS = {"sleepScore": 100, "minutesAwake": 1440, "nightUrination": 999, "water": 99999}
+KPI_REASONS = {"moodReason", "workoutNotes", "lateSleepReason"}
+KPI_FIELDS = KPI_CHOICES | KPI_BINARY | KPI_MAXIMUMS.keys() | KPI_REASONS | {"stopWaterTime"}
+KPI_SHEET_FIELDS = KPI_FIELDS - {"sleepTracked"}
 
 
 def env_path(name, default):
@@ -1555,7 +1564,7 @@ def clean_urine_entry(value, now=None):
         return None
     try:
         volume_ml = int(round(float(value.get("volumeMl", value.get("volume", 0)))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if not 5 <= volume_ml <= 5000:
         return None
@@ -1563,8 +1572,8 @@ def clean_urine_entry(value, now=None):
     date = clean_time_text(value.get("date"), 10) or now.strftime("%Y-%m-%d")
     entry_time = clean_time_text(value.get("time"), 5) or now.strftime("%H:%M")
     try:
-        datetime.strptime(date, "%Y-%m-%d")
-        datetime.strptime(entry_time, "%H:%M")
+        date = datetime.strptime(date, "%Y-%m-%d").date().isoformat()
+        entry_time = datetime.strptime(entry_time, "%H:%M").strftime("%H:%M")
     except ValueError:
         return None
     return {
@@ -1583,7 +1592,7 @@ def clean_urine_log_payload(value):
     incoming = value.get("entries", []) if isinstance(value, dict) else []
     entries = []
     seen = set()
-    for item in incoming[:10000] if isinstance(incoming, list) else []:
+    for item in incoming if isinstance(incoming, list) else []:
         entry = clean_urine_entry(item)
         if not entry or entry["id"] in seen:
             continue
@@ -1597,8 +1606,10 @@ def load_urine_log_payload():
     try:
         with URINE_LOG_DATA_PATH.open("r", encoding="utf-8") as handle:
             payload = json.load(handle)
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
         payload = DEFAULT_URINE_LOG_PAYLOAD.copy()
+    if not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
+        raise RuntimeError("Invalid urine history")
     return clean_urine_log_payload(payload)
 
 
@@ -1629,16 +1640,16 @@ def clean_water_entry(value, now=None):
         return None
     try:
         amount_ml = int(round(float(value.get("amountMl", value.get("amount", 0)))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if not 1 <= amount_ml <= 5000:
         return None
-    now = now or datetime.now().astimezone()
+    now = (now or datetime.now(timezone.utc)).astimezone(PERSONAL_TIME_ZONE)
     date = clean_time_text(value.get("date"), 10) or now.strftime("%Y-%m-%d")
     entry_time = clean_time_text(value.get("time"), 5) or now.strftime("%H:%M")
     try:
-        datetime.strptime(date, "%Y-%m-%d")
-        datetime.strptime(entry_time, "%H:%M")
+        date = datetime.strptime(date, "%Y-%m-%d").date().isoformat()
+        entry_time = datetime.strptime(entry_time, "%H:%M").strftime("%H:%M")
     except ValueError:
         return None
     return {
@@ -1655,18 +1666,20 @@ def load_water_log_payload():
     try:
         with WATER_LOG_DATA_PATH.open("r", encoding="utf-8") as handle:
             payload = json.load(handle)
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
         payload = DEFAULT_WATER_LOG_PAYLOAD.copy()
-    incoming = payload.get("entries", []) if isinstance(payload, dict) else []
+    if not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
+        raise RuntimeError("Invalid water history")
+    incoming = payload["entries"]
     entries = []
     seen = set()
-    for item in incoming[:10000] if isinstance(incoming, list) else []:
+    for item in incoming:
         entry = clean_water_entry(item)
         if entry and entry["id"] not in seen:
             seen.add(entry["id"])
             entries.append(entry)
     entries.sort(key=lambda item: (item["date"], item["time"], item["createdAt"]))
-    return {"entries": entries, "updatedAt": payload.get("updatedAt") if isinstance(payload, dict) else None}
+    return {**payload, "entries": entries, "updatedAt": payload.get("updatedAt")}
 
 
 def write_water_log(payload):
@@ -1674,57 +1687,224 @@ def write_water_log(payload):
 
 
 def kpi_api_request(params):
+    # Use the website's existing Apps Script parameter format. Never send the
+    # Personal key upstream or expose upstream URLs/errors to clients or logs.
     url = KPI_API_URL + "?" + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(url, timeout=20) as response:
-        return json.loads(response.read().decode("utf-8"))
-
-
-def kpi_add_water(entry):
-    current = kpi_api_request({"action": "getForDate", "date": entry["date"]})
     try:
-        current_total = int(round(float(current.get("water") or 0))) if current.get("found") else 0
-    except (TypeError, ValueError):
-        current_total = 0
-    fields = (
-        "workout", "workoutNotes", "stretch", "footbath", "massage", "badMood", "moodReason",
-        "wakeOnTime", "sleepOnTime", "sleepTracked", "sleepScore", "minutesAwake", "lateSleepReason",
-        "nightUrination",
-    )
-    update = {"action": "update", "date": entry["date"], "water": current_total + entry["amountMl"]}
-    for field in fields:
-        update[field] = current.get(field) or ""
-    hour, minute = (int(part) for part in entry["time"].split(":"))
-    update["stopWaterTime"] = f"{(hour - 1) % 12 + 1}:{minute:02d} {'PM' if hour >= 12 else 'AM'}"
-    result = kpi_api_request(update)
-    if not result.get("success"):
-        raise RuntimeError(result.get("message") or "KPI update failed")
-    return current_total + entry["amountMl"]
+        with urllib.request.urlopen(url, timeout=20) as response:
+            result = json.loads(response.read(128 * 1024).decode("utf-8"), parse_float=Decimal)
+    except (OSError, ValueError, RecursionError, http.client.HTTPException):
+        raise RuntimeError("KPI service unavailable") from None
+    if not isinstance(result, dict):
+        raise RuntimeError("Invalid KPI response")
+    return result
 
 
-def kpi_remove_water(entry, remaining_entries):
-    current = kpi_api_request({"action": "getForDate", "date": entry["date"]})
+def kpi_clock(value):
+    """Normalize web clock strings and older spreadsheet date/time cells."""
+    if not value:
+        return ""
+    # Apps Script may serialize a spreadsheet clock as a JavaScript Date.
+    # The web form uses the displayed clock, independent of the GMT offset.
+    clock = re.fullmatch(r"[A-Za-z]{3} [A-Za-z]{3} \d{1,2} \d{4} (\d\d:\d\d):\d\d GMT[+-]\d{4}(?: \([^)]*\))?",
+                         value.strip())
+    if clock:
+        value = clock[1]
+    if re.fullmatch(r"0{1,2}:[0-5]\d\s*am", value.strip(), re.I):
+        value = "00:" + value.split(":")[1][:2]
+    for pattern in ("%H:%M", "%I:%M %p", "%I:%M%p", "%H:%M:%S", "%I:%M:%S %p"):
+        try:
+            return datetime.strptime(value.strip(), pattern).strftime("%H:%M")
+        except ValueError:
+            pass
+    if "T" in value:
+        instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if instant.tzinfo:
+            instant = instant.astimezone(PERSONAL_TIME_ZONE)
+        return instant.strftime("%H:%M")
+    raise ValueError("Invalid stop time")
+
+
+def sleep_tracking():
+    # The sheet has no sleepTracked column. This companion file is private
+    # to the API, and all access is serialized with the daily/water lock.
     try:
-        current_total = int(round(float(current.get("water") or 0))) if current.get("found") else 0
-    except (TypeError, ValueError):
-        current_total = 0
-    fields = (
-        "workout", "workoutNotes", "stretch", "footbath", "massage", "badMood", "moodReason",
-        "wakeOnTime", "sleepOnTime", "sleepTracked", "sleepScore", "minutesAwake", "lateSleepReason",
-        "nightUrination",
-    )
-    update = {"action": "update", "date": entry["date"], "water": max(0, current_total - entry["amountMl"])}
-    for field in fields:
-        update[field] = current.get(field) or ""
-    latest = max((item for item in remaining_entries if item["date"] == entry["date"]), key=lambda item: item["time"], default=None)
-    if latest:
-        hour, minute = (int(part) for part in latest["time"].split(":"))
+        values = parse_unique_json(WATER_LOG_DATA_PATH.with_name("kpi-sleep-tracked.json").read_bytes())
+    except FileNotFoundError:
+        return {}
+    if not isinstance(values, dict) or any(
+        value not in ("Yes", "No") or datetime.strptime(day, "%Y-%m-%d").date().isoformat() != day
+        for day, value in values.items()
+    ):
+        raise RuntimeError("Invalid sleep tracking history")
+    return values
+
+
+class LegacyWaterError(ValueError):
+    response = {"ok": False, "error": "legacy_water",
+                "message": "This date has a decimal water value with unknown units. Check the original record before changing water."}
+
+
+def water_milliliters(value):
+    if not value or re.fullmatch(r"0+\.0+", value):
+        return 0
+    if not re.fullmatch(r"[0-9]+", value):
+        raise LegacyWaterError
+    return int(value)
+
+
+def kpi_fields(day):
+    raw = kpi_api_request({"action": "getForDate", "date": day})
+    if not isinstance(raw.get("found"), bool) or raw.get("error") or raw.get("success") is False:
+        raise RuntimeError("Could not read KPI date")
+    if raw.get("date") and str(raw["date"]).split("T")[0] != day:
+        raise RuntimeError("Unexpected KPI date")
+    fields = {}
+    for key in KPI_SHEET_FIELDS:
+        value = raw.get(key) if raw["found"] else None
+        if value is None:
+            value = ""
+        elif isinstance(value, Decimal):
+            value = str(value) if key == "water" or value % 1 else int(value)
+        if type(value) not in (str, int, float):
+            raise RuntimeError("Invalid KPI field")
+        fields[key] = str(value)
+    try:
+        fields["stopWaterTime"] = kpi_clock(fields["stopWaterTime"])
+    except (ValueError, OverflowError):
+        raise RuntimeError("Invalid KPI stop time") from None
+    return fields
+
+
+def kpi_save(day, fields):
+    update = {"action": "update", "date": day, **{k: fields[k] for k in KPI_SHEET_FIELDS}}
+    if fields["stopWaterTime"]:
+        hour, minute = map(int, fields["stopWaterTime"].split(":"))
         update["stopWaterTime"] = f"{(hour - 1) % 12 + 1}:{minute:02d} {'PM' if hour >= 12 else 'AM'}"
-    else:
-        update["stopWaterTime"] = ""
     result = kpi_api_request(update)
-    if not result.get("success"):
-        raise RuntimeError(result.get("message") or "KPI update failed")
-    return update["water"]
+    if result.get("success") is not True:
+        raise RuntimeError("KPI update failed")
+    saved = kpi_fields(day)
+    if saved != fields:
+        raise RuntimeError("KPI update could not be verified")
+    return saved
+
+
+def validate_kpi_changes(base, changes):
+    if not isinstance(base, dict) or not isinstance(changes, dict) or not changes.keys() <= base.keys() <= KPI_FIELDS:
+        raise ValueError
+    if not all(isinstance(v, str) for v in (*base.values(), *changes.values())):
+        raise ValueError
+    for key, value in changes.items():
+        if not value:
+            continue
+        if key in KPI_CHOICES and value not in ("Yes", "No", "NA"):
+            raise ValueError
+        if key in KPI_BINARY and value not in ("Yes", "No"):
+            raise ValueError
+        if key in KPI_MAXIMUMS and (not re.fullmatch("[0-9]{1,5}", value) or int(value) > KPI_MAXIMUMS[key]):
+            raise ValueError
+        if key in KPI_REASONS and (len(value) > 500 or value.lstrip().startswith("=")
+                                   or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in value)):
+            raise ValueError
+        if key == "stopWaterTime" and not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
+            raise ValueError
+
+
+def kpi_day(day, changes=None, base=None):
+    # The legacy service writes an entire day. Share the water lock and merge
+    # only touched fields into a fresh read so unrelated edits survive.
+    with WATER_LOG_LOCK:
+        tracked = sleep_tracking()
+        current = kpi_fields(day)
+        current["sleepTracked"] = tracked.get(day, "")
+        if changes:
+            if any(current[k] not in (base[k], v) for k, v in changes.items()):
+                return 409, {"ok": False, "error": "conflict", "date": day, "fields": current}
+            if changes.keys() & {"water", "stopWaterTime"}:
+                if "water" in changes:
+                    water_milliliters(current["water"])
+                history = load_water_log_payload()
+                settle_water(history, day, current)
+                if "water" in changes:
+                    itemized = sum(item["amountMl"] for item in history["entries"] if item["date"] == day)
+                    if int(changes["water"] or 0) < itemized:
+                        return 422, {"ok": False, "error": "water_below_entries",
+                                     "message": "The total is lower than your logged drinks. Correct individual drinks in Water history."}
+            updated = {**current, **changes}
+            if any(updated[k] != current[k] for k in KPI_SHEET_FIELDS):
+                saved = kpi_save(day, {k: updated[k] for k in KPI_SHEET_FIELDS})
+                current.update(saved)
+            if updated["sleepTracked"] != current["sleepTracked"]:
+                if updated["sleepTracked"]:
+                    tracked[day] = updated["sleepTracked"]
+                else:
+                    tracked.pop(day, None)
+                atomic_write(WATER_LOG_DATA_PATH.with_name("kpi-sleep-tracked.json"), tracked)
+                checked = sleep_tracking()
+                if checked != tracked:
+                    raise RuntimeError("Sleep tracking update could not be verified")
+                current["sleepTracked"] = checked.get(day, "")
+    return 200, {"ok": True, "date": day, "fields": current}
+
+
+def settle_water(payload, day, current):
+    # A crash or lost reply can happen after Sheets commits but before the
+    # local event file is written. Recover the saved event before adding more.
+    pending = payload.get("pending", {}).get(day)
+    if not pending:
+        return
+    observed = [current["water"], current["stopWaterTime"]]
+    if observed == pending["after"]:
+        entries = [item for item in payload["entries"] if item["id"] != pending["id"]]
+        if pending["entry"]:
+            entries.append(pending["entry"])
+        payload["entries"] = sorted(entries, key=lambda item: (item["date"], item["time"], item["createdAt"]))
+        payload["updatedAt"] = utc_iso_now()
+    elif observed != pending["before"]:
+        raise RuntimeError("Check water history before retrying")
+    del payload["pending"][day]
+    write_water_log(payload)
+
+
+def change_water(payload, entry, *, original=None, delete=False):
+    day = entry["date"]
+    current = kpi_fields(day)
+    total = water_milliliters(current["water"])
+    settle_water(payload, day, current)
+    matched = next((item for item in payload["entries"] if item["id"] == entry["id"]), None)
+    same_entry = matched and all(matched[k] == entry[k] for k in ("date", "time", "amountMl"))
+    if (matched is None and delete) or (same_entry and not delete):
+        return total, matched
+    if matched != original:
+        raise RuntimeError("Water entry changed")
+
+    # Legacy browser drinks may exist only as an aggregate and stop time.
+    # Preserve that last known time when the latest synced drink is removed.
+    events = [item for item in payload["entries"] if item["date"] == day]
+    itemized = sum(item["amountMl"] for item in events)
+    legacy_stops = payload.setdefault("legacyStops", {})
+    stop = current["stopWaterTime"]
+    if total <= itemized or not stop:
+        legacy_stops.pop(day, None)
+    elif not any(item["time"] == stop for item in events):
+        legacy_stops[day] = stop
+    if original and stop == original["time"]:
+        stop = max([legacy_stops.get(day, "")] + [item["time"] for item in events if item["id"] != entry["id"]])
+    if not delete:
+        stop = max(stop, entry["time"])
+    total = max(0, max(itemized, total) - (original["amountMl"] if original else 0) + (0 if delete else entry["amountMl"]))
+    updated = {**current, "water": str(total), "stopWaterTime": stop if total else ""}
+    # One private intent per day. Only confirmed entries appear in GET.
+    payload.setdefault("pending", {})[day] = {
+        "id": entry["id"], "entry": None if delete else entry,
+        "before": [current["water"], current["stopWaterTime"]],
+        "after": [updated["water"], updated["stopWaterTime"]],
+    }
+    write_water_log(payload)
+    saved = kpi_save(day, updated) if updated != current else current
+    settle_water(payload, day, saved)
+    return total, entry
 
 
 def add_water_entry(incoming, now=None):
@@ -1733,17 +1913,9 @@ def add_water_entry(incoming, now=None):
         return 400, {"ok": False, "error": "invalid_entry", "message": "Enter a water amount between 1 and 5000 milliliters."}
     with WATER_LOG_LOCK:
         payload = load_water_log_payload()
-        existing = next((item for item in payload["entries"] if item["id"] == entry["id"]), None)
-        if existing:
-            entry = existing
-            day_total = sum(item["amountMl"] for item in payload["entries"] if item["date"] == entry["date"])
-        else:
-            day_total = kpi_add_water(entry)
-            payload["entries"].append(entry)
-            payload["entries"].sort(key=lambda item: (item["date"], item["time"], item["createdAt"]))
-            payload["updatedAt"] = utc_iso_now()
-            write_water_log(payload)
+        day_total, entry = change_water(payload, entry)
     return 200, {"ok": True, "entry": entry, "totalMl": day_total, "message": f"Logged {entry['amountMl']} milliliters of water. Today's total is {day_total} milliliters."}
+
 
 def load_smart_shopping_payload():
     try:
@@ -2314,6 +2486,74 @@ class Handler(BaseHTTPRequestHandler):
         path = LOGIC_PROGRESS_DATA_PATH.with_name(LOGIC_PROGRESS_DATA_PATH.stem + "-open.json")
         return logic_open.handle(self, path, TIME_ENTRIES_ADMIN_KEY, atomic_write)
 
+    def daily_authorized(self, kind, key):
+        if not key.strip():
+            self.send_json(503, {"ok": False, "error": "sync_unavailable"}, cors=False)
+            return False
+        supplied = self.headers.get_all(f"X-{kind.title()}-Log-Admin-Key", [])
+        if len(supplied) == 1:
+            if hmac.compare_digest(supplied[0].encode(), key.encode()):
+                return True
+            if self.command in ("GET", "POST") and WATER_LOG_ADMIN_KEY == URINE_LOG_ADMIN_KEY:
+                digest = hmac.digest(WATER_LOG_ADMIN_KEY.encode(), b"personal/my-health/daily/v1", "sha256")
+                if hmac.compare_digest(supplied[0].encode(), base64.urlsafe_b64encode(digest).rstrip(b"=")):
+                    return True
+        self.send_json(401, {"ok": False, "error": "admin_key_required",
+                             "message": "The Personal site private key is required."}, cors=False)
+        return False
+
+    def kpi_day_request(self):
+        def error(status, reason):
+            return self.send_json(status, {"ok": False, "error": reason}, cors=False)
+
+        if not self.daily_authorized("water", WATER_LOG_ADMIN_KEY):
+            return
+        if self.command == "GET" and self.path == KPI_DAY_PATH + "?sleepTracked=1":
+            try:
+                with WATER_LOG_LOCK:
+                    values = sleep_tracking()
+            except (OSError, ValueError, RuntimeError):
+                return error(503, "history_unavailable")
+            return self.send_json(200, {"ok": True, "sleepTracked": values}, cors=False)
+        try:
+            changes = base = None
+            if self.command == "GET":
+                prefix = KPI_DAY_PATH + "?date="
+                if not self.path.startswith(prefix):
+                    raise ValueError
+                day = self.path[len(prefix):]
+            else:
+                if self.path != KPI_DAY_PATH or "Transfer-Encoding" in self.headers:
+                    raise ValueError
+                if len(self.headers.get_all("Content-Type", [])) != 1 or self.headers.get_content_type() != "application/json":
+                    return error(415, "json_required")
+                length, = self.headers.get_all("Content-Length", [])
+                if not length.isdecimal():
+                    raise ValueError
+                length = int(length)
+                if length > 16 * 1024:
+                    return error(413, "payload_too_large")
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise ValueError
+                incoming = parse_unique_json(raw)
+                if not isinstance(incoming, dict) or set(incoming) != {"date", "base", "changes"}:
+                    raise ValueError
+                day, base, changes = incoming["date"], incoming["base"], incoming["changes"]
+                validate_kpi_changes(base, changes)
+                changes = {k: str(int(v)) if k in KPI_MAXIMUMS and v else v for k, v in changes.items()}
+            if not isinstance(day, str) or datetime.strptime(day, "%Y-%m-%d").date().isoformat() != day:
+                raise ValueError
+        except (ValueError, RecursionError):
+            return error(400, "invalid_request")
+        try:
+            status, result = kpi_day(day, changes, base)
+        except LegacyWaterError:
+            return self.send_json(422, LegacyWaterError.response, cors=False)
+        except (OSError, ValueError, RuntimeError, OverflowError):
+            return error(502, "kpi_unavailable")
+        self.send_json(status, result, cors=False)
+
     def time_tracker_request(self):
         revision_only = self.command == "GET" and self.path == TIME_TRACKER_PATH + "?revisionOnly=1"
         history = self.path.split("?", 1)[0] == TIME_HISTORY_PATH
@@ -2565,7 +2805,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.life_journal_request()
         if self.path.split("?", 1)[0] == LOGIC_PROGRESS_PATH:
             return self.logic_progress_request()
-        if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS, WORD_PROGRESS_PATH, LOGIC_OPEN_PATH):
+        if self.path.split("?", 1)[0] in (*TRAVEL_PATHS, *BOOKS_PATHS, WORD_PROGRESS_PATH, LOGIC_OPEN_PATH, KPI_DAY_PATH):
             return self.send_json(405, {"error": "method_not_allowed"}, cors=False)
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -2617,17 +2857,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.word_progress_request()
         if path in TRAVEL_PATHS:
             return self.travel_request()
+        if path == KPI_DAY_PATH:
+            return self.kpi_day_request()
         if path == "/api/water-entries":
-            if WATER_LOG_ADMIN_KEY and self.headers.get("X-Water-Log-Admin-Key") != WATER_LOG_ADMIN_KEY:
-                self.send_json(401, {"ok": False, "error": "admin_key_required"})
+            if not self.daily_authorized("water", WATER_LOG_ADMIN_KEY):
                 return
-            self.send_json(200, load_water_log_payload())
+            try:
+                payload = load_water_log_payload()
+            except (OSError, ValueError, RuntimeError):
+                return self.send_json(503, {"ok": False, "error": "history_unavailable"})
+            self.send_json(200, {"entries": payload["entries"], "updatedAt": payload["updatedAt"]})
             return
         if path == "/api/urine-entries":
-            if URINE_LOG_ADMIN_KEY and self.headers.get("X-Urine-Log-Admin-Key") != URINE_LOG_ADMIN_KEY:
-                self.send_json(401, {"ok": False, "error": "admin_key_required"})
+            if not self.daily_authorized("urine", URINE_LOG_ADMIN_KEY):
                 return
-            self.send_json(200, load_urine_log_payload())
+            try:
+                payload = load_urine_log_payload()
+            except (OSError, ValueError, RuntimeError):
+                return self.send_json(503, {"ok": False, "error": "history_unavailable"})
+            self.send_json(200, payload)
             return
         if path == "/api/time-entries":
             if TIME_ENTRIES_ADMIN_KEY and self.headers.get("X-Time-Tracking-Admin-Key") != TIME_ENTRIES_ADMIN_KEY:
@@ -2667,8 +2915,7 @@ class Handler(BaseHTTPRequestHandler):
             prefix = f"/api/{kind}-entries/"
             if not path.startswith(prefix):
                 continue
-            if key and self.headers.get(f"X-{kind.title()}-Log-Admin-Key") != key:
-                self.send_json(401, {"ok": False, "error": "admin_key_required"})
+            if not self.daily_authorized(kind, key):
                 return
             entry_id = urllib.parse.unquote(path.removeprefix(prefix))
             try:
@@ -2685,18 +2932,20 @@ class Handler(BaseHTTPRequestHandler):
                     if entry is None:
                         self.send_json(400, {"ok": False, "error": "invalid_entry"})
                         return
-                    next_entries = [entry if e["id"] == entry_id else e for e in payload["entries"]]
                     total = None
                     if kind == "water":
-                        total = kpi_remove_water({**original, "amountMl": original["amountMl"] - entry["amountMl"]}, next_entries)
-                    payload["entries"] = next_entries
-                    payload["updatedAt"] = utc_iso_now()
-                    writer(payload)
+                        total, entry = change_water(payload, entry, original=original)
+                    else:
+                        payload["entries"] = [entry if e["id"] == entry_id else e for e in payload["entries"]]
+                        payload["updatedAt"] = utc_iso_now()
+                        writer(payload)
+            except LegacyWaterError:
+                return self.send_json(422, LegacyWaterError.response, cors=False)
             except (ValueError, TypeError, KeyError):
                 self.send_json(400, {"ok": False, "error": "invalid_json"})
                 return
-            except (urllib.error.URLError, TimeoutError, RuntimeError) as exc:
-                self.send_json(502, {"ok": False, "error": "kpi_update_failed", "message": str(exc)})
+            except (OSError, RuntimeError):
+                self.send_json(502, {"ok": False, "error": "kpi_update_failed"})
                 return
             self.send_json(200, {"ok": True, "entry": entry, "totalMl": total})
             return
@@ -2734,10 +2983,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.books_request(path)
         water_prefix = "/api/water-entries/"
         if path.startswith(water_prefix):
-            if WATER_LOG_ADMIN_KEY and self.headers.get("X-Water-Log-Admin-Key") != WATER_LOG_ADMIN_KEY:
-                self.send_json(401, {"ok": False, "error": "admin_key_required"})
+            if not self.daily_authorized("water", WATER_LOG_ADMIN_KEY):
                 return
-            entry_id = clean_time_text(path.removeprefix(water_prefix), 160)
+            entry_id = clean_time_text(urllib.parse.unquote(path.removeprefix(water_prefix)), 160)
             if not entry_id:
                 self.send_json(400, {"ok": False, "error": "invalid_entry_id"})
                 return
@@ -2746,35 +2994,35 @@ class Handler(BaseHTTPRequestHandler):
                     payload = load_water_log_payload()
                     entry = next((item for item in payload["entries"] if item["id"] == entry_id), None)
                     if entry:
-                        remaining = [item for item in payload["entries"] if item["id"] != entry_id]
-                        total = kpi_remove_water(entry, remaining)
-                        payload["entries"] = remaining
-                        payload["updatedAt"] = utc_iso_now()
-                        write_water_log(payload)
+                        total, _ = change_water(payload, entry, original=entry, delete=True)
                     else:
                         total = None
-            except (urllib.error.URLError, TimeoutError, RuntimeError) as exc:
-                self.send_json(502, {"ok": False, "error": "kpi_update_failed", "message": str(exc)})
+            except LegacyWaterError:
+                return self.send_json(422, LegacyWaterError.response, cors=False)
+            except (OSError, ValueError, RuntimeError):
+                self.send_json(502, {"ok": False, "error": "kpi_update_failed"})
                 return
             self.send_json(200, {"ok": True, "deleted": entry is not None, "totalMl": total})
             return
         urine_prefix = "/api/urine-entries/"
         if path.startswith(urine_prefix):
-            if URINE_LOG_ADMIN_KEY and self.headers.get("X-Urine-Log-Admin-Key") != URINE_LOG_ADMIN_KEY:
-                self.send_json(401, {"ok": False, "error": "admin_key_required"})
+            if not self.daily_authorized("urine", URINE_LOG_ADMIN_KEY):
                 return
-            entry_id = clean_time_text(path.removeprefix(urine_prefix), 160)
+            entry_id = clean_time_text(urllib.parse.unquote(path.removeprefix(urine_prefix)), 160)
             if not entry_id:
                 self.send_json(400, {"ok": False, "error": "invalid_entry_id"})
                 return
-            with URINE_LOG_LOCK:
-                payload = load_urine_log_payload()
-                original_count = len(payload["entries"])
-                payload["entries"] = [entry for entry in payload["entries"] if entry["id"] != entry_id]
-                deleted = len(payload["entries"]) != original_count
-                if deleted:
-                    payload["updatedAt"] = utc_iso_now()
-                    write_urine_log(payload)
+            try:
+                with URINE_LOG_LOCK:
+                    payload = load_urine_log_payload()
+                    original_count = len(payload["entries"])
+                    payload["entries"] = [entry for entry in payload["entries"] if entry["id"] != entry_id]
+                    deleted = len(payload["entries"]) != original_count
+                    if deleted:
+                        payload["updatedAt"] = utc_iso_now()
+                        write_urine_log(payload)
+            except (OSError, ValueError, RuntimeError):
+                return self.send_json(503, {"ok": False, "error": "history_unavailable"})
             self.send_json(200, {"ok": True, "deleted": deleted})
             return
         prefix = "/api/citizenship/question-progress/"
@@ -2808,9 +3056,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.word_progress_request()
         if path in TRAVEL_PATHS:
             return self.travel_request()
+        if path == KPI_DAY_PATH:
+            return self.kpi_day_request()
         if path == "/api/water-entries":
-            if WATER_LOG_ADMIN_KEY and self.headers.get("X-Water-Log-Admin-Key") != WATER_LOG_ADMIN_KEY:
-                self.send_json(401, {"ok": False, "error": "admin_key_required", "message": "The Personal site private key is required."})
+            if not self.daily_authorized("water", WATER_LOG_ADMIN_KEY):
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -2823,14 +3072,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 status, response = add_water_entry(incoming)
-            except (urllib.error.URLError, TimeoutError, RuntimeError) as exc:
-                self.send_json(502, {"ok": False, "error": "kpi_update_failed", "message": str(exc)})
+            except LegacyWaterError:
+                return self.send_json(422, LegacyWaterError.response, cors=False)
+            except (OSError, ValueError, RuntimeError):
+                self.send_json(502, {"ok": False, "error": "kpi_update_failed"})
                 return
             self.send_json(status, response)
             return
         if path == "/api/urine-entries":
-            if URINE_LOG_ADMIN_KEY and self.headers.get("X-Urine-Log-Admin-Key") != URINE_LOG_ADMIN_KEY:
-                self.send_json(401, {"ok": False, "error": "admin_key_required", "message": "The Personal site private key is required."})
+            if not self.daily_authorized("urine", URINE_LOG_ADMIN_KEY):
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -2841,7 +3091,10 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, json.JSONDecodeError):
                 self.send_json(400, {"ok": False, "error": "invalid_json", "message": "I could not understand that urine entry."})
                 return
-            status, response = add_urine_entry(incoming)
+            try:
+                status, response = add_urine_entry(incoming)
+            except (OSError, ValueError, RuntimeError):
+                return self.send_json(503, {"ok": False, "error": "history_unavailable"})
             self.send_json(status, response)
             return
         if path == "/api/time-command":
@@ -3012,7 +3265,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "payload": payload, "git": git_result})
 
     def log_message(self, fmt, *args):
-        if getattr(self, "path", "").split("?", 1)[0] == LIFE_JOURNAL_PATH:
+        path = getattr(self, "path", "").split("?", 1)[0]
+        if path in (LIFE_JOURNAL_PATH, KPI_DAY_PATH) or path.startswith(("/api/water-entries", "/api/urine-entries")):
             return
         if getattr(self, "path", "").split("?", 1)[0] in (LOGIC_PROGRESS_PATH, LOGIC_OPEN_PATH):
             return
