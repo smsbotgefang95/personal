@@ -14,7 +14,7 @@ const Journal = (() => {
     )
   }
   function check(test) {
-    if (!test) throw new Error('Invalid Life Events snapshot')
+    if (!test) throw new Error('Invalid Life Compass snapshot')
   }
   const blank = () => ({
     events: [],

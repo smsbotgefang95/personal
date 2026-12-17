@@ -163,7 +163,7 @@
       });
       if (res.status === 401) {
         node("pairing").hidden = false;
-        throw new TransferError("Pair this browser on the Life Events page. Then return here and reload to check the old entries.");
+        throw new TransferError("Pair this browser on the Life Compass page. Then return here and reload to check the old entries.");
       }
       ensure(res.ok);
       const baseline = canonicalRows(await res.json());

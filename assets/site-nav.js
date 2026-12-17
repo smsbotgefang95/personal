@@ -3,7 +3,7 @@ const SHARED_NAV_ITEMS = [
   { id: "citizenship", href: "citizenship-interview-prep.html", label: "🇺🇸 Citizenship" },
   { id: "english", href: "learning-english.html", label: "📘 Learning English" },
   { id: "time-analysis", href: "time-analysis.html", label: "⏰ Time Analysis" },
-  { id: "life", href: "life-events.html", label: "🗓️ Life Events" },
+  { id: "life", href: "life-events.html", label: "🗓️ Life Compass" },
   { id: "books", href: "books.html", label: "📚 Books in Practice" },
   { id: "gardening", href: "gardening-journal.html", label: "🌱 Gardening Journal" },
   { id: "traveling", href: "traveling.html", label: "✈️ Traveling" },

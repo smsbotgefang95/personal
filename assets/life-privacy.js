@@ -13,8 +13,8 @@ window.LifePrivacy = (() => {
     if (!panel) {
       panel = document.createElement('dialog')
       panel.id = 'life-locked'
-      panel.innerHTML = `<h1>Life Events is locked</h1>
-        <p>On your iPhone or Mac, open Life Events → Journal sync → Get browser code.</p>
+      panel.innerHTML = `<h1>Life Compass is locked</h1>
+        <p>On your iPhone or Mac, open Life Compass → Journal sync → Get browser code.</p>
         <form><label>One-time code<input type="password" inputmode="numeric" autocomplete="one-time-code"
           maxlength="8" pattern="[0-9]{8}" required></label>
         <button type="submit">Unlock</button></form><p role="status"></p>`
@@ -79,7 +79,7 @@ window.LifePrivacy = (() => {
     })
     if (response.status === 423) {
       shield()
-      throw new Error('Use a fresh eight-digit code from Life Events.')
+      throw new Error('Use a fresh eight-digit code from Life Compass.')
     }
     if (response.status === 401) throw new Error('Browser access expired. Reload to pair again.')
     if (!response.ok) throw new Error('Couldn’t reach your journal. Try again.')

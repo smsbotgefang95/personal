@@ -72,7 +72,7 @@ struct LifeEventsApp: App {
     var body: some Scene {
 #if os(macOS)
         // A single journal window keeps one writer for this Mac's pending edits.
-        Window("Life Events", id: "journal") {
+        Window("Life Compass", id: "journal") {
             JournalWindow(host: host)
                 .frame(minWidth: 760, minHeight: 560)
         }
@@ -113,7 +113,7 @@ private struct JournalWindow: View {
             .accessibilityHidden(phase != .active)
             if host.loadFailed {
                 ContentUnavailableView {
-                    Label("Couldn’t open Life Events", systemImage: "book.closed")
+                    Label("Couldn’t open Life Compass", systemImage: "book.closed")
                 } description: {
                     Text("The journal screen didn’t load. Your saved entries are unchanged.")
                 } actions: {
@@ -150,8 +150,8 @@ private struct PairDevice: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Connect Life Events").font(.title2.bold())
-            Text("Paste the private device key from your Life Events setup. It will be stored in this device’s Keychain.")
+            Text("Connect Life Compass").font(.title2.bold())
+            Text("Paste the private device key from your Life Compass setup. It will be stored in this device’s Keychain.")
             SecureField("Device key", text: $secret)
                 .autocorrectionDisabled()
                 .textFieldStyle(.roundedBorder)

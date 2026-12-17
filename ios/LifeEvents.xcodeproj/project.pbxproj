@@ -16,7 +16,7 @@
 		F11000000000000000000002 /* JournalBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalBridge.swift; sourceTree = "<group>"; };
 		F11000000000000000000003 /* Web */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Web; sourceTree = "<group>"; };
 		F11000000000000000000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		F11000000000000000000005 /* Life Events.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Life Events.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		F11000000000000000000005 /* Life Compass.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Life Compass.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -38,7 +38,7 @@
 		};
 		A11000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
-			children = (F11000000000000000000005 /* Life Events.app */);
+			children = (F11000000000000000000005 /* Life Compass.app */);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -55,7 +55,7 @@
 			buildRules = ();
 			dependencies = ();
 			name = LifeEvents;
-			productName = "Life Events";
+			productName = "Life Compass";
 			productReference = F11000000000000000000005;
 			productType = "com.apple.product-type.application";
 		};
@@ -98,7 +98,7 @@
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\ncd \"$SCRIPT_INPUT_FILE_1\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved orange Life Events icon before building.'; exit 1; }\n";
+			shellScript = "set -e\ncd \"$SCRIPT_INPUT_FILE_1\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved orange Life Compass icon before building.'; exit 1; }\n";
 		};
 		B11000000000000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -143,18 +143,18 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 47;
+				CURRENT_PROJECT_VERSION = 49;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 "INFOPLIST_FILE[sdk=iphoneos*]" = LifeEvents/Background.plist;
                 "INFOPLIST_FILE[sdk=iphonesimulator*]" = LifeEvents/Background.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Life Events";
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Compass";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.15.0;
+				MARKETING_VERSION = 1.16.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
-				PRODUCT_NAME = "Life Events";
+				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
@@ -169,18 +169,18 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 47;
+				CURRENT_PROJECT_VERSION = 49;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 "INFOPLIST_FILE[sdk=iphoneos*]" = LifeEvents/Background.plist;
                 "INFOPLIST_FILE[sdk=iphonesimulator*]" = LifeEvents/Background.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Life Events";
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Compass";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.15.0;
+				MARKETING_VERSION = 1.16.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
-				PRODUCT_NAME = "Life Events";
+				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;

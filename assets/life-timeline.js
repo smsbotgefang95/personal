@@ -15,7 +15,7 @@ const Journal = (() => {
     )
   }
   function check(test) {
-    if (!test) throw new Error('Invalid Life Events snapshot')
+    if (!test) throw new Error('Invalid Life Compass snapshot')
   }
   const blank = () => ({
     events: [],
@@ -2856,7 +2856,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         rows.push(`<div class="le-log"><details><summary>${period.label}${i?'':' · In progress'}<br>${summary}</summary>
           ${evidence || '<p>No recorded completions.</p>'}</details>
           ${saved?`<details><summary>Reviewed · ${esc(saved.choice)}</summary><p class="le-note">${esc(saved.notes)}</p>
-          <p>Preview a personal reflection. Only Save in the journal editor adds it to Life Events.</p>
+          <p>Preview a personal reflection. Only Save in the journal editor adds it to Life Compass.</p>
           ${btn('publishPlan','Preview journal reflection','le-ghost',id+':'+key)}</details>`:
           i && kind!=='Yearly' && (goal || entries.length)?btn('adjust','Review & adjust','le-ghost',id+':'+key):''}</div>`)
         const previous = adjacentReview(period,-1)
@@ -2893,6 +2893,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       <div class="le-split le-mini"><strong>${phase}</strong><span>${p.frequency} · ${period.label}</span></div>
       <h3>${esc(p.title)}</h3>
       ${p.purpose ? `<p>${esc(p.purpose)}</p>` : ''}
+      ${supportingGoals(id,p)}
       <div class="le-plan-count"><strong>${count} / ${p.target}</strong> done</div>
       <div class="le-track"><span style="width:${Math.min(100,100*count/p.target)}%"></span></div>
       <p class="le-mini">${span}</p>
@@ -2932,7 +2933,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       <p class="le-mini">Review journal matches by keyword. Confirm only completed activities. A manual log covers that date and takes priority over matches.</p>
       <div class="le-balance-actions">${btn('planNew','New commitment','le-go')}
         ${btn('patterns','Explore patterns','le-ghost') }${btn('lessons','Review lessons','le-ghost')}</div>
-      ${records.length ? records.map(([id,r])=>planCard(id,r,state.asOf)).join('') :
+      ${records.length ? records.filter(([id])=>!state.focusId||state.focusId===id).map(([id,r])=>planCard(id,r,state.asOf)).join('') :
         `<section class="le-look"><h3>What would you like to keep doing?</h3>
         <p>Start with a small, specific action. For example, meet a friend twice a month.</p>
         <p>Choose a target and link the memories that inspired it. Log each time you follow through.</p></section>`}
@@ -3044,7 +3045,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
       if (!Number.isInteger(target) || target < 1 || target > 9999) return fail('Use a whole target from 1 to 9,999.')
       if (!Journal.validDate(start) || (end && (!Journal.validDate(end) || end < start)))
         return fail('Choose a start date and an optional end date on or after it.')
-      const plan = {...state.original,title:title.trim(),purpose:purpose.trim(),target,frequency,start,end,status,
+      const plan = {...state.original,...(state.fromGoal?{area:goals()[state.fromGoal].area,alignment:[{date:today(),ids:[state.fromGoal]}]}:{}),title:title.trim(),purpose:purpose.trim(),target,frequency,start,end,status,
         linkedIds:[...state.links]}
       if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,preserveTerms(state.original,plan))
     }
@@ -3056,6 +3057,91 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 
   const goals = () => replica.view.data.goals ?? {}
   const horizons = ['Annual','Three years','Five years','Custom']
+  const goalIds = () => Object.keys(goals()).filter(id=>id.startsWith('goal-'))
+  const plans = () => Object.entries(planRecords()).filter(([,r])=>Journal.validPlan(r?.plan))
+  const aligned = p => p.alignment?.at(-1) || {ids:[]}
+  const supports = (p,id) => aligned(p).ids.includes(id)
+  const livePlan = (p,d) => p.status==='Active' && p.start<=d && (!p.end || p.end>=d)
+  function consistency(record,id,now) {
+    const p = record.plan
+    const since = [...p.alignment].reverse().find((a,i,list)=>a.ids.includes(id) && !list[i+1]?.ids.includes(id)).date
+    const logs = progress(record,now).logs
+    const versions = [...(p.history||[]),p]
+    const results = []
+    let day = adjacentReview({start:now},-1)
+    while(day && day>=since && results.length<4) {
+      const index = versions.findIndex(v=>!v.until || day<v.until)
+      const v = versions[index]
+      const span = v.frequency==='Daily'?{start:day,end:day}:reviewPeriod(v.frequency,day)
+      if (v.status==='Active' && span.end<=day && span.start>=since && span.start>=v.start &&
+          (!v.end || span.end<=v.end) && (!index || span.start>=versions[index-1].until) &&
+          [goals()[id],...goals()[id].history].filter((g,i,all)=>g.changed<=span.end && (!i || all[i-1].changed>span.start)).every(g=>g.status==='Active')) {
+        const count = logs.filter(([,x])=>x.date>=span.start && x.date<=span.end).length
+        results.push({...span,count,target:v.target})
+      }
+      day = adjacentReview({start:span.start},-1)
+    }
+    return results
+  }
+  function supportInfo(id) {
+    const now = today()
+    const rows = plans().filter(([,r])=>supports(r.plan,id)).map(([key,r])=>{
+      const p = r.plan
+      const span = p.frequency==='Daily'?{start:now,end:now,label:now}:reviewPeriod(p.frequency,now)
+      const count = progress(r,now).logs.filter(([,x])=>x.date>=span.start && x.date<=now && x.date>=p.start && (!p.end || x.date<=p.end)).length
+      const active = livePlan(p,now)
+      const past = consistency(r,id,now)
+      return {active,past,html:'<article>'+btn('seePlan',esc(p.title),'le-ghost',key)+
+        '<p>'+esc(p.area||'')+' · '+(active?'Active':p.status==='Active'?(now<p.start?'Upcoming':'Ended'):p.status)+' · '+p.frequency+' · '+span.label+' · '+count+' / '+p.target+'</p>'+
+        past.map(x=>'<p class="le-mini">'+x.start+' – '+x.end+' · '+x.count+' / '+x.target+(x.count>=x.target?' · Met':' · Below target')+'</p>').join('')+
+        btn('detach','Unlink','le-ghost',key+':'+id)+'</article>'}
+    })
+    const periods = rows.filter(r=>r.active).flatMap(r=>r.past)
+    const rate = periods.filter(x=>x.count>=x.target).length/periods.length
+    const status = goals()[id].status
+    const health = status!=='Active'?status:!rows.length?'No supporting commitments':
+      !rows.some(r=>r.active)?'Needs attention':periods.length<2?'Building history':
+      rate>=.8?'On track':rate>=.5?'Needs attention':'At risk'
+    return {health,rows}
+  }
+  function alignmentHistory(p,id) {
+    return (p.alignment||[]).map((a,i,list)=>{
+      const prior = list[i-1]?.ids||[]
+      const changes = [...new Set([...prior,...a.ids])].filter(k=>(!id||id===k)&&prior.includes(k)!==a.ids.includes(k))
+        .map(k=>(a.ids.includes(k)?'Linked · ':'Unlinked · ')+esc(id?p.title:goals()[k]?.title||k))
+      if (!id && !!a.independent!==!!list[i-1]?.independent) changes.push(a.independent?'Independent':'Independent designation removed')
+      return changes.length?'<p class="le-mini">'+a.date+' · '+changes.join(' · ')+'</p>':''
+    }).join('')
+  }
+  function supportingGoals(key,p) {
+    const a = aligned(p)
+    return '<h4>Supporting Goals</h4>'+esc(p.area||'')+
+      a.ids.map(id=>btn('seeGoal',esc(goals()[id]?.title||id),'le-ghost',id)+btn('detach','Unlink','le-ghost',key+':'+id)).join('')+
+      (!a.ids.length?btn('independent',a.independent?'Independent · undo':'Mark independent','le-ghost',key):'')+
+      '<details><summary>Link a goal</summary>'+(goalIds().filter(id=>!supports(p,id)).map(id=>btn('attach',esc(goals()[id].title),'le-ghost',key+':'+id)).join('')||'No other goals')+'</details>'+
+      btn('vision','Life Vision &amp; Goals','le-ghost')+'<details><summary>Alignment history</summary>'+alignmentHistory(p)+'</details>'
+  }
+  function supportingPlans(id,info) {
+    return '<h4>Goal Health · '+info.health+'</h4><h4>Supporting Commitments</h4>'+info.rows.map(r=>r.html).join('')+
+      btn('fromGoal','New commitment','le-ghost',id)+'<details><summary>Link existing commitment</summary>'+
+      (plans().filter(([,r])=>!supports(r.plan,id)).map(([k,r])=>btn('attach',esc(r.plan.title)+(aligned(r.plan).independent?' · replaces independent status':''),'le-ghost',k+':'+id)).join('')||'No other commitments')+
+      '</details><details><summary>Alignment history</summary>'+plans().map(([,r])=>alignmentHistory(r.plan,id)).join('')+'</details>'
+  }
+  function alignmentReview(info) {
+    const active = goalIds().filter(k=>goals()[k].status==='Active')
+    const current = plans().filter(([,r])=>livePlan(r.plan,today()))
+    const groups = [
+      ['Active goals',active],['With support',active.filter(k=>info[k].rows.length)],
+      ['Without support',active.filter(k=>!info[k].rows.length)],
+      ['Active commitments',current],['Linked commitments',current.filter(([,r])=>aligned(r.plan).ids.length)],
+      ['Independent commitments',current.filter(([,r])=>aligned(r.plan).independent)],
+      ['Goals needing attention',active.filter(k=>['At risk','Needs attention','No supporting commitments'].includes(info[k].health))],
+      ['Unlinked commitments to review',current.filter(([,r])=>!aligned(r.plan).ids.length&&!aligned(r.plan).independent)]
+    ]
+    return '<section class="le-look"><h3>Alignment Review</h3><p class="le-mini">Active goals and current commitments</p>'+
+      groups.map(([name,list])=>'<details><summary>'+name+' · '+list.length+'</summary>'+(list.map(k=>Array.isArray(k)?btn('seePlan',esc(k[1].plan.title),'le-ghost',k[0]):btn('seeGoal',esc(goals()[k].title)+' · '+info[k].health,'le-ghost',k)).join('')||'None')+'</details>').join('')+
+      '<details><summary>How Goal Health works</summary><p>Consistency measures follow-through. Mark goals and milestones manually. We pool up to four finished periods per active commitment since linking. Partial periods, pauses and changes mid-period are excluded. Fewer than two periods means Building history. Meeting at least 80% of targets is On track, 50–79% Needs attention, below 50% At risk. Missing or inactive support also appears in attention.</p></details></section>'
+  }
   function goalSummary(p) {
     return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
       <h3 style="white-space:pre-wrap">${esc(p.title)}</h3>
@@ -3065,15 +3151,18 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
   }
   function vision() {
     cover('Life Vision & Goals','Looking ahead')
+    const info = Object.fromEntries(goalIds().map(id=>[id,supportInfo(id)]))
     const card = id => {
       const p = goals()[id]
       return `<section class="le-look" style="overflow-wrap:anywhere">
         ${p ? goalSummary(p) : '<p>What do you want your life to look like?</p>'}
         ${btn('goalEdit',id==='vision' ? (p?'Edit vision':'Write my vision') : 'Edit goal','le-ghost',id)}
+        ${id==='vision'?'':supportingPlans(id,info[id])}
         ${p?.history.length ? '<details><summary>History · '+p.history.length+'</summary>'+p.history.map(old=>'<article><small>'+esc(old.changed)+'</small>'+goalSummary(old)+'</article>').join('')+'</details>' : ''}
       </section>`
     }
-    return `<div class="le-length le-plans"><h2>My life vision</h2>${card('vision')}
+    if(state.focusId) return '<div class="le-length le-plans">'+card(state.focusId)+'</div>'
+    return `<div class="le-length le-plans">${alignmentReview(info)}<h2>My life vision</h2>${card('vision')}
       <div class="le-row"><h2>Long-term goals</h2>${btn('goalEdit','New goal','le-go')}</div>
       ${Object.keys(goals()).filter(id=>id.startsWith('goal-')).map(card).join('')}</div>`
   }
@@ -4152,6 +4241,29 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
           state.seed={title:'Follow-up · '+g.label,action:g.kind==='Unfinished intention'?g.label:'Review '+g.label,
             linkedIds:[...g.hits.keys()]}
           break
+        }
+        case 'seeGoal':
+        case 'seePlan':
+          change(action==='seeGoal'?'vision':'commitments')
+          state.focusId=value
+          break
+        case 'fromGoal':
+          openPlan(null,{linkedIds:goals()[value].linkedIds})
+          state.fromGoal=value
+          break
+        case 'attach':
+        case 'detach':
+        case 'independent': {
+          const [key,id]=value.split(':')
+          const p=planRecords()[key].plan
+          const a=aligned(p)
+          const ids=new Set(a.ids)
+          if(action==='attach') ids.add(id)
+          if(action==='detach') ids.delete(id)
+          const entry={date:today(),ids:[...ids],independent:action==='independent'&&!a.independent&&!ids.size}
+          const next={...p,alignment:[...(p.alignment||[]),entry]}
+          if(await savePlanEdit(Journal.commitment(key,p,next))) render(scroller.scrollTop)
+          return
         }
         case 'planNew':
           openPlan()

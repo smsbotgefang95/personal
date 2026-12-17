@@ -10,8 +10,8 @@ enum JournalError: String, Error {
     var message: String {
         switch self {
         case .keychain: return "Couldn’t use Keychain. Unlock this device and try again."
-        case .unauthorized, .invalid: return "Check your Life Events device key and try again."
-        case .offline: return "Can’t reach Life Events. Check your connection and try again."
+        case .unauthorized, .invalid: return "Check your Life Compass device key and try again."
+        case .offline: return "Can’t reach Life Compass. Check your connection and try again."
         case .response: return "The journal service isn’t available right now. Try again later."
         case .storage: return "Couldn’t access local storage. No journal changes were made."
         }
