@@ -16,6 +16,7 @@ struct Dashboard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    if !model.demo { PeriodHistoryCard() }
                     if !flagged.isEmpty {
                         Button(action: reviewLabs) {
                             HStack(spacing: 12) {
@@ -250,5 +251,58 @@ private struct MetricTile: View {
         }
         if calendar.isDateInYesterday(reading.date) { return "Yesterday" }
         return reading.date.formatted(date: .abbreviated, time: .omitted)
+    }
+}
+
+private struct PeriodHistoryCard: View {
+    @State private var periods: [[String]] = []
+    @State private var failed = false
+
+    var body: some View {
+        VStack {
+            if failed {
+                Text("Couldn’t read period history.").foregroundStyle(.secondary)
+            } else if let latest = periods.last?.first {
+                NavigationLink {
+                    List {
+                        Section {
+                            ForEach(periods.indices.reversed(), id: \.self) { index in
+                                let days = periods[index]
+                                DisclosureGroup {
+                                    ForEach(days, id: \.self) { day in Text(day) }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(days[0]).font(.headline)
+                                        Text("\(days.count) recorded days").foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        } header: {
+                            Text("My Cycle · \(periods.count) periods")
+                        } footer: {
+                            Text("Dates are period starts. Expand each entry to see the recorded days. Predictions are excluded.")
+                        }
+                    }.navigationTitle("Period history")
+                } label: {
+                    HStack {
+                        Image(systemName: "drop.fill").foregroundStyle(.pink)
+                        VStack(alignment: .leading) {
+                            Text("Period history").font(.headline)
+                            Text("Latest recorded start · \(latest)").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }.padding().background(.background, in: .rect(cornerRadius: 20))
+                }.buttonStyle(.plain)
+            }
+        }.task {
+            let url = HealthFile().directory.appending(path: "periods-v1.json")
+            do {
+                let records = try JSONDecoder().decode([[String]].self, from: Data(contentsOf: url))
+                guard records.allSatisfy({ !$0.isEmpty }) else { failed = true; return }
+                periods = records
+            } catch CocoaError.fileReadNoSuchFile { periods = [] }
+            catch { failed = true }
+        }
     }
 }

@@ -189,6 +189,8 @@ final class HealthModel {
             return
         }
         do {
+            let periods = file.directory.appending(path: "periods-v1.json")
+            if FileManager.default.fileExists(atPath: periods.path) { try FileManager.default.removeItem(at: periods) }
             try commit(HealthArchive())
             clearSnapshot()
             pruneReportFiles()
