@@ -689,6 +689,10 @@
 #le-journal .le-field :is(input, textarea)::placeholder {
   color: var(--sub);
 }
+/* Match the width of “• ” and restart after each Return. */
+#le-journal .le-field textarea[name="notes"] {
+  text-indent: 0.69em hanging each-line;
+}
 #le-journal .le-field textarea {
   resize: vertical;
   min-height: 86px;
@@ -1850,10 +1854,6 @@ body {
 }
 
 @media (max-width: 759px) {
-  /* Match the width of “• ” and restart after each Return. */
-  #le-journal .le-field textarea[name="notes"] {
-    text-indent: 0.69em hanging each-line;
-  }
   /* Keep a single inline flow so timeline previews still clamp at three lines. */
   #le-journal :is(.le-note, .le-quote):has(> .le-marker) {
     padding-inline-start: 0.85em;
