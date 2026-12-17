@@ -55,10 +55,10 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   <p class="le-error" role="alert"></p>${content()}</form></div>`
   let picker
   const personWarning = 'Choose a person, add the name, or clear the search.'
-  function mount(names) {
+  function mount(names, aliases) {
     const container = document.getElementById('le-people')
     if (!container) return
-    picker = window.JournalPeople.mount(container, { value: raw?.people ?? '', names })
+    picker = window.JournalPeople.mount(container, { value: raw?.people ?? '', names, aliases })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
       if (warning.textContent === personWarning) warning.textContent = ''

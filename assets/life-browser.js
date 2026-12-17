@@ -258,6 +258,30 @@ window.LifeJournalWeb = (() => {
       if (gate.hidden) replica.changed()
     }
   }
+  async function applyReviewed(revision, data) {
+    if (writing || connecting || !gate.hidden) throw new Error('Reconnect to the journal and try again.')
+    writing = true
+    try {
+      await reading
+      if (!gate.hidden) throw new Error('Reconnect to the journal and try again.')
+      status('Saving…')
+      await Journal.publishReviewed(
+        replica.cache,
+        revision,
+        data,
+        async (payload) => {
+          const response = await request('web', payload)
+          return { revision: response.value.revision, data: response.value.data, status: response.status }
+        },
+        accept,
+      )
+    } catch (error) {
+      if (gate.hidden && replica.cache.revision === revision) status('Check sync', true)
+      throw error
+    } finally {
+      writing = false
+    }
+  }
   function showFailure() {
     const warning = app.querySelector('.le-error')
     if (warning) {
@@ -280,6 +304,7 @@ window.LifeJournalWeb = (() => {
       load: refresh,
       sync: refresh,
       enqueue: save,
+      applyReviewed,
       changed,
     }
     setInterval(() => {

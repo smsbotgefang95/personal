@@ -3,6 +3,7 @@
 // A pending patch includes the values seen by its editor. It stays on disk
 // until the server confirms it, even after a timeout or process restart.
 const Journal = (() => {
+  const people = typeof module !== 'undefined' ? require('./merge.js') : window.PeopleMerge
   const equal = (a, b) => {
     if (a === b) return true
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
@@ -102,21 +103,29 @@ const Journal = (() => {
         data.reflections[p.id] = p.text
         continue
       }
+      // A draft from before a merge may arrive from an offline device.
+      // Compare both sides using the chosen names, without touching unedited fields.
+      const normalize = (value) =>
+        data.peopleAliases?.length && value != null ? people.normalize(data, value) : value
+      const fields = Object.hasOwn(p.fields, 'people')
+        ? { ...p.fields, people: normalize(p.fields.people) }
+        : p.fields
       const pos = lookup.get(p.id)
       if (p.type === 'create') {
         if (pos === undefined) {
           lookup.set(p.id, data.events.length)
-          data.events.push(p.fields)
-        } else if (!equal(p.fields, data.events[pos])) clash(index, p, 'id', data.events[pos], p.fields)
+          data.events.push(fields)
+        } else if (!equal(fields, data.events[pos])) clash(index, p, 'id', data.events[pos], fields)
       } else {
         check(p.type === 'event' && pos !== undefined)
         const row = data.events[pos]
-        for (const [field, value] of Object.entries(p.fields)) {
+        for (const [field, value] of Object.entries(fields)) {
           check(knownFields.includes(field))
           const other = row[field] ?? null
-          if (!equal(other, p.before[field]) && !equal(other, value)) clash(index, p, field, other, value)
+          const before = field === 'people' ? normalize(p.before[field]) : p.before[field]
+          if (!equal(other, before) && !equal(other, value)) clash(index, p, field, other, value)
         }
-        data.events[pos] = { ...row, ...p.fields }
+        data.events[pos] = { ...row, ...fields }
       }
     }
     return { data, conflicts }
@@ -159,6 +168,22 @@ const Journal = (() => {
     // lost its connection before seeing the response.
     if (!view.conflicts.length && equal(view.data, next.data)) next.pending = []
     return next
+  }
+  // Publish a reviewed bulk edit as one compare-and-swap. Never reapply it
+  // to a journal the user hasn't reviewed, or queue an unconfirmed bulk edit.
+  async function publishReviewed(cache, revision, data, push, accept) {
+    if (cache.pending.length) throw new Error('Sync pending edits before merging people.')
+    const stale = 'Your journal changed. Review the latest memories before confirming again.'
+    if (cache.revision !== revision) throw new Error(stale)
+    const answer = await push({ revision, data })
+    if (answer.status === 409) {
+      await accept(answer)
+      if (equal(data, answer.data)) return // server saved it but the first reply was lost
+      throw new Error(stale)
+    }
+    if (answer.status !== 200 || answer.revision !== revision + 1 || !equal(data, answer.data))
+      throw new Error('Couldn’t confirm the update. Sync and check People before trying again.')
+    await accept(answer)
   }
   async function stats(cache) {
     const view = project(cache).data
@@ -221,6 +246,36 @@ const Journal = (() => {
     }
     choose(index, local) {
       return this.commit((c) => resolve(c, index, local))
+    }
+    async applyReviewed(revision, data) {
+      if (this.busy) await this.busy
+      await this.tail
+      if (this.busy || !this.paired) throw new Error('Finish syncing this device and try again.')
+      const operation = publishReviewed(
+        this.cache,
+        revision,
+        data,
+        async (payload) => {
+          const answer = await this.call({ op: 'push', ...payload })
+          if (![200, 409].includes(answer.status)) this.failed(answer)
+          return answer
+        },
+        async (answer) => {
+          await this.commit((c) => rebase(c, answer))
+          this.mode = 'Up to date'
+          this.lastSync = Date.now()
+        },
+      )
+      this.busy = operation.catch(() => {})
+      try {
+        await operation
+      } finally {
+        this.busy = null
+        if (this.again) {
+          this.again = false
+          this.sync()
+        }
+      }
     }
     sync() {
       if (!this.busy) {
@@ -285,6 +340,7 @@ const Journal = (() => {
   }
   return {
     Replica,
+    publishReviewed,
     patch,
     reflection,
     project,

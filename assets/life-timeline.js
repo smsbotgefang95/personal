@@ -4,6 +4,7 @@
 // A pending patch includes the values seen by its editor. It stays on disk
 // until the server confirms it, even after a timeout or process restart.
 const Journal = (() => {
+  const people = typeof module !== 'undefined' ? require('./merge.js') : window.PeopleMerge
   const equal = (a, b) => {
     if (a === b) return true
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
@@ -103,21 +104,29 @@ const Journal = (() => {
         data.reflections[p.id] = p.text
         continue
       }
+      // A draft from before a merge may arrive from an offline device.
+      // Compare both sides using the chosen names, without touching unedited fields.
+      const normalize = (value) =>
+        data.peopleAliases?.length && value != null ? people.normalize(data, value) : value
+      const fields = Object.hasOwn(p.fields, 'people')
+        ? { ...p.fields, people: normalize(p.fields.people) }
+        : p.fields
       const pos = lookup.get(p.id)
       if (p.type === 'create') {
         if (pos === undefined) {
           lookup.set(p.id, data.events.length)
-          data.events.push(p.fields)
-        } else if (!equal(p.fields, data.events[pos])) clash(index, p, 'id', data.events[pos], p.fields)
+          data.events.push(fields)
+        } else if (!equal(fields, data.events[pos])) clash(index, p, 'id', data.events[pos], fields)
       } else {
         check(p.type === 'event' && pos !== undefined)
         const row = data.events[pos]
-        for (const [field, value] of Object.entries(p.fields)) {
+        for (const [field, value] of Object.entries(fields)) {
           check(knownFields.includes(field))
           const other = row[field] ?? null
-          if (!equal(other, p.before[field]) && !equal(other, value)) clash(index, p, field, other, value)
+          const before = field === 'people' ? normalize(p.before[field]) : p.before[field]
+          if (!equal(other, before) && !equal(other, value)) clash(index, p, field, other, value)
         }
-        data.events[pos] = { ...row, ...p.fields }
+        data.events[pos] = { ...row, ...fields }
       }
     }
     return { data, conflicts }
@@ -160,6 +169,22 @@ const Journal = (() => {
     // lost its connection before seeing the response.
     if (!view.conflicts.length && equal(view.data, next.data)) next.pending = []
     return next
+  }
+  // Publish a reviewed bulk edit as one compare-and-swap. Never reapply it
+  // to a journal the user hasn't reviewed, or queue an unconfirmed bulk edit.
+  async function publishReviewed(cache, revision, data, push, accept) {
+    if (cache.pending.length) throw new Error('Sync pending edits before merging people.')
+    const stale = 'Your journal changed. Review the latest memories before confirming again.'
+    if (cache.revision !== revision) throw new Error(stale)
+    const answer = await push({ revision, data })
+    if (answer.status === 409) {
+      await accept(answer)
+      if (equal(data, answer.data)) return // server saved it but the first reply was lost
+      throw new Error(stale)
+    }
+    if (answer.status !== 200 || answer.revision !== revision + 1 || !equal(data, answer.data))
+      throw new Error('Couldn’t confirm the update. Sync and check People before trying again.')
+    await accept(answer)
   }
   async function stats(cache) {
     const view = project(cache).data
@@ -222,6 +247,36 @@ const Journal = (() => {
     }
     choose(index, local) {
       return this.commit((c) => resolve(c, index, local))
+    }
+    async applyReviewed(revision, data) {
+      if (this.busy) await this.busy
+      await this.tail
+      if (this.busy || !this.paired) throw new Error('Finish syncing this device and try again.')
+      const operation = publishReviewed(
+        this.cache,
+        revision,
+        data,
+        async (payload) => {
+          const answer = await this.call({ op: 'push', ...payload })
+          if (![200, 409].includes(answer.status)) this.failed(answer)
+          return answer
+        },
+        async (answer) => {
+          await this.commit((c) => rebase(c, answer))
+          this.mode = 'Up to date'
+          this.lastSync = Date.now()
+        },
+      )
+      this.busy = operation.catch(() => {})
+      try {
+        await operation
+      } finally {
+        this.busy = null
+        if (this.again) {
+          this.again = false
+          this.sync()
+        }
+      }
     }
     sync() {
       if (!this.busy) {
@@ -286,6 +341,7 @@ const Journal = (() => {
   }
   return {
     Replica,
+    publishReviewed,
     patch,
     reflection,
     project,
@@ -829,10 +885,10 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   <p class="le-error" role="alert"></p>${content()}</form></div>`
   let picker
   const personWarning = 'Choose a person, add the name, or clear the search.'
-  function mount(names) {
+  function mount(names, aliases) {
     const container = document.getElementById('le-people')
     if (!container) return
-    picker = window.JournalPeople.mount(container, { value: raw?.people ?? '', names })
+    picker = window.JournalPeople.mount(container, { value: raw?.people ?? '', names, aliases })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
       if (warning.textContent === personWarning) warning.textContent = ''
@@ -891,6 +947,181 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
 }
 
 ;
+'use strict'
+// Selection is local to this visit. Only the review screen can submit a change.
+window.JournalMergeView = function ({
+  root,
+  state,
+  data,
+  revision,
+  people,
+  byPerson,
+  get,
+  esc,
+  icon,
+  confirm,
+  scrollTop,
+}) {
+  const $ = (selector) => root.querySelector(selector)
+  const action = (id, title, kind = 'le-go') =>
+    `<button type="button" class="${kind}" id="lm-${id}">${title}</button>`
+  const count = (n) => n + (n === 1 ? ' memory' : ' memories')
+  const names = (state.names ??= new Set(state.ref && people.includes(state.ref) ? [state.ref] : []))
+  for (const name of names) if (!people.includes(name)) names.delete(name)
+  const error = (message) => {
+    $('#lm-error').textContent = message
+    $('#lm-error').scrollIntoView({ block: 'nearest' })
+  }
+  const alert = '<p id="lm-error" role="alert"></p>'
+  function choose() {
+    const last = data.lastPeopleMerge
+    root.innerHTML = `<div class="lm-choose">
+      <section>
+        <h2>Which names belong to one person?</h2>
+        <label class="lm-search">${icon('search', 18)}<input type="search" id="lm-search" aria-label="Search people" placeholder="Search by name" autocomplete="off" spellcheck="false" value="${esc(state.filter)}"></label>
+        <div id="lm-names" role="group" aria-label="Names to merge"></div>
+      </section>
+      <section class="lm-summary">
+        <div class="lm-selection">
+          <h3 id="lm-total" aria-live="polite"></h3>
+          <div id="lm-chips"></div>
+          <label class="le-field">Name to keep<select id="lm-keep"></select></label>
+          <label class="le-field" id="lm-new" hidden>New display name<input id="lm-custom" autocomplete="off" placeholder="Full name" value="${esc(state.custom)}"></label>
+          ${action('review', 'Review changes ' + icon('arrow', 16))}
+        </div>
+        ${last ? `<div class="lm-last"><span class="le-mini">Last merge</span><strong>${esc(last.keep)}</strong>${action('undo', 'Undo last merge', 'le-link')}</div>` : ''}
+        ${alert}
+      </section>
+    </div>`
+    const search = $('#lm-search'),
+      choices = $('#lm-names'),
+      keep = $('#lm-keep')
+    function filter() {
+      const q = search.value.trim().toLowerCase()
+      const matches = people.filter((name) => name.toLowerCase().includes(q))
+      choices.innerHTML =
+        matches
+          .map((name) => {
+            const stories = byPerson(name)
+            return `<label class="lm-name">
+          <input type="checkbox" value="${esc(name)}" aria-label="${esc(name)}" ${names.has(name) ? 'checked' : ''}>
+          <span><strong>${esc(name)}</strong><small>${esc(stories[0]?.title)}</small></span>
+          <span class="le-mini">${count(stories.length)}</span>
+        </label>`
+          })
+          .join('') || '<p class="le-mini">No matches. Try another spelling.</p>'
+      choices.scrollTop = 0
+    }
+    function syncKeep() {
+      state.keep = keep.value
+      $('#lm-new').hidden = keep.value !== ''
+      $('#lm-review').disabled = names.size < 2 || (!keep.value && !$('#lm-custom').value.trim())
+    }
+    function selection() {
+      $('#lm-error').textContent = ''
+      $('#lm-total').textContent = names.size ? names.size + ' selected' : 'Select at least two names'
+      $('#lm-chips').innerHTML = Array.from(
+        names,
+        (name) =>
+          `<button type="button" value="${esc(name)}" aria-label="Remove ${esc(name)}">${esc(name)} ${icon('close', 14)}</button>`,
+      ).join('')
+      const current = state.keep
+      keep.innerHTML =
+        Array.from(names, (name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('') +
+        (names.size
+          ? '<option value="">Use a different name…</option>'
+          : '<option value="">Choose names first</option>')
+      keep.disabled = !names.size
+      if ((current === '' && state.useCustom) || names.has(current)) keep.value = current
+      if (!names.size) state.useCustom = false
+      syncKeep()
+      $('#lm-new').hidden = !names.size || keep.value !== ''
+    }
+    search.oninput = () => {
+      state.filter = search.value
+      filter()
+    }
+    choices.onchange = (e) => {
+      const box = e.target
+      if (box.checked) names.add(box.value)
+      else names.delete(box.value)
+      selection()
+    }
+    $('#lm-chips').onclick = (e) => {
+      const chip = e.target.closest('button')
+      if (!chip) return
+      names.delete(chip.value)
+      for (const box of choices.querySelectorAll('input')) if (box.value === chip.value) box.checked = false
+      selection()
+    }
+    keep.onchange = () => {
+      state.useCustom = !keep.value
+      syncKeep()
+      if (state.useCustom) $('#lm-custom').focus()
+    }
+    $('#lm-custom').oninput = (e) => {
+      state.custom = e.target.value
+      syncKeep()
+    }
+    $('#lm-review').onclick = () => review(false)
+    if (last) $('#lm-undo').onclick = () => review(true)
+    filter()
+    selection()
+    if (state.mergeMessage) {
+      error(state.mergeMessage)
+      state.mergeMessage = ''
+    }
+  }
+  function review(undo) {
+    let plan
+    try {
+      plan = undo ? PeopleMerge.undo(data) : PeopleMerge.plan(data, [...names], state.keep || state.custom)
+    } catch (e) {
+      error(e.message)
+      return
+    }
+    const visible = plan.changes.filter((c) => get(c.id))
+    const privateCount = plan.changes.length - visible.length
+    const title = undo ? 'Restore the original names?' : 'Keep ' + plan.keep + '?'
+    const caption = undo ? 'Original names' : 'Selected names'
+    const affected = count(plan.changes.length)
+    const undoNotice =
+      !undo && data.lastPeopleMerge
+        ? '<p class="le-mini">This replaces the previous undo. Only the latest merge can be undone.</p>'
+        : ''
+    root.innerHTML = `<section class="lm-review le-length">
+      <div class="lm-selection">
+        <h2>${esc(title)}</h2>
+        <div><span class="le-mini">${caption}</span><div class="lm-list">${plan.names.map((name) => `<span>${esc(name)}</span>`).join('')}</div></div>
+        <p>${undo ? 'Restore the previous People tags in ' : 'Update People tags in '}${affected} across your journal. Notes and titles stay unchanged.</p>
+        ${undo ? '' : '<p class="le-mini">Searching an old name will find the person you keep. Each memory will list them once.</p>'}
+        ${privateCount ? `<p class="le-mini">Includes ${count(privateCount)} outside the timeline. Hidden and archived memories will stay that way.</p>` : ''}
+        ${undoNotice}
+      </div>
+      <div class="lm-actions">${action('edit', 'Go back', 'le-ghost')}${action('confirm', undo ? 'Restore names' : 'Merge people')}</div>
+      ${alert}
+      ${visible.length ? '<h3>Memories that will change</h3>' : ''}
+      ${visible
+        .map((c) => {
+          const story = get(c.id)
+          const date = story.period.endsWith('-00') ? story.date.slice(0, 4) : story.date
+          return `<article class="lm-change"><div class="le-mini">${esc(date)}</div><strong>${esc(story.title)}</strong>
+          <div class="lm-before">${esc(c.before)}</div>
+          <div class="lm-after">${icon('arrow', 16)}<span>${esc(c.after)}</span></div></article>`
+        })
+        .join('')}
+    </section>`
+    $('#lm-edit').onclick = () => {
+      choose()
+      scrollTop()
+    }
+    $('#lm-confirm').onclick = () => confirm(revision, plan, undo)
+    scrollTop()
+  }
+  choose()
+}
+
+;
 ;(() => {
   'use strict'
   const app = document.getElementById('le-journal'),
@@ -938,6 +1169,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     star: 'M12 2Q12 12 2 13q10 0 10 9 0-9 10-9Q12 12 12 2Zm7 0v6m-3-3h6',
     check: 'M4 12l5 5L20 6',
     compare: 'M3 4h18v16H3ZM12 4v16',
+    merge: 'M5 20v-3q0-3 3-5l4-3V3m7 17v-3q0-3-3-5l-4-3M7 8l5-5 5 5',
   }
   const I = (key, size = 17) =>
     `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
@@ -1070,7 +1302,37 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   }
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}</div><div class="le-entries">${people().map(personRow).join('')}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2><div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div><div class="le-entries">${people().map(personRow).join('')}</div>`
+  }
+  function formerNames(name) {
+    return (replica.cache.data.peopleAliases || [])
+      .filter(([, target]) => target === name)
+      .map(([old]) => old)
+  }
+  function mergePeople() {
+    cover('Merge people', 'Bring memories together under one name')
+    return '<div id="le-merge"></div>'
+  }
+  async function confirmMerge(revision, plan, reverting) {
+    if (saving) return
+    saving = true
+    app.inert = true
+    $('#lm-confirm').textContent = 'Updating…'
+    let success = false
+    try {
+      await replica.applyReviewed(revision, plan.data)
+      success = true
+    } catch (error) {
+      state.mergeMessage = /^Sync pending|^Your journal changed|^Finish syncing/.test(error.message)
+        ? error.message
+        : 'Update unconfirmed. Connect and check People before trying again.'
+    } finally {
+      saving = false
+      app.inert = false
+    }
+    if (success) home('people')
+    render()
+    if (success) notify((reverting ? 'Restored names in ' : 'Updated ') + memories(plan.changes.length))
   }
   function areaRow(a, tiny = false) {
     const items = allByYear().filter((x) => x.tags.includes(a))
@@ -1104,7 +1366,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + state.year)
     cover(head, sub)
-    return `<div class="le-length"><div class="le-split"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}</h2>${mode ? label(memories(list.length), true) : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+    return `<div class="le-length"><div class="le-split"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}</h2>${mode ? btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref) : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   function review() {
     const list = allByYear(),
@@ -1208,7 +1470,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const q = search.trim().toLowerCase()
     const person = state.ref === 'person'
     const list = person
-      ? people().filter((p) => p.toLowerCase().includes(q))
+      ? people().filter((p) => [p, ...formerNames(p)].some((name) => name.toLowerCase().includes(q)))
       : ordered().filter(
           (x) =>
             (!flagged || x.fav) &&
@@ -1219,6 +1481,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
               x.date,
               x.topic,
               ...x.people,
+              ...x.people.flatMap(formerNames),
               x.lesson,
               x.next,
               ...x.tags.map((a) => areas[a]),
@@ -1243,6 +1506,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     timeline,
     areas: areaView,
     people: directory,
+    merge: mergePeople,
     year: review,
     compare,
     person: filtered,
@@ -1298,6 +1562,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     $('nav').innerHTML = buttons.join('')
     const title = {
       edit: 'Edit event',
+      merge: 'Merge people',
       sync: 'Journal sync',
       new: 'New event',
       lesson: 'Reflection',
@@ -1315,7 +1580,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       : ''
     $('.le-tools').innerHTML = editor
       ? btn('save', v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
-      : v === 'search' || v === 'sync'
+      : v === 'search' || v === 'sync' || v === 'merge'
         ? ''
         : child
           ? iconBtn('search', 'search', 'Search journal', '', 21)
@@ -1400,7 +1665,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })
-    const people = uniq(window.JournalPeople.split(raw.people))
+    const people = uniq(PeopleMerge.split(PeopleMerge.normalize(replica.cache.data, raw.people)))
     const generated = [year, date].some((prefix) => raw.title === prefix + ' ' + area + ' - ' + topic)
     const line = note
       .trim()
@@ -1564,6 +1829,8 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       return
     }
     if (saving || editor) return
+    if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
+      state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
       const before = scroller.scrollTop
       const focused = $('#le-query') === document.activeElement
@@ -1571,7 +1838,11 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       rebuild()
       if (firstLoad && replica.cache.revision) {
         firstLoad = false
-        home('timeline')
+        if (browser && location.hash === '#merge-people') {
+          home('people')
+          change('merge')
+          window.history.replaceState(null, '', location.pathname + location.search)
+        } else home('timeline')
       }
       render(before)
       if (focused && $('#le-query')) {
@@ -1587,6 +1858,13 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
     const hasData = !!replica.cache.revision
     const v = hasData ? state.view : 'sync'
+    if (v === 'person' && !byPerson(state.ref).length) {
+      state.ref = PeopleMerge.resolve(replica.cache.data, state.ref)
+      if (!byPerson(state.ref).length) {
+        home('people')
+        return render()
+      }
+    }
     if (v === 'read' && !get(state.ref)) {
       home('timeline')
       return render()
@@ -1605,7 +1883,23 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         $('.le-tools').insertAdjacentHTML('beforeend', btn('new', I('plus', 18) + 'New event', 'le-go'))
     }
     main.innerHTML = renderers[v]()
-    editor?.mount(personIndex)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    if (v === 'merge')
+      window.JournalMergeView({
+        root: $('#le-merge'),
+        state,
+        data: replica.view.data,
+        revision: replica.cache.revision,
+        people: personIndex,
+        byPerson,
+        get,
+        esc,
+        icon: I,
+        confirm: confirmMerge,
+        scrollTop: () => {
+          scroller.scrollTop = 0
+        },
+      })
     banner()
     if (v === 'search') results()
     scroller.scrollTop = offset
@@ -1754,6 +2048,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         case 'person':
           change(action, value, 'people')
           break
+        case 'merge':
+          change('merge', value, 'people')
+          break
         case 'sync':
         case 'read':
         case 'topic':
@@ -1819,9 +2116,12 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   theme.addEventListener('change', landscape)
   new ResizeObserver(landscape).observe($('#le-cover'))
   window.addEventListener('online', () => replica.sync())
-  setInterval(() => {
-    if (!document.hidden && replica.paired && !replica.busy) replica.sync()
-  }, browser ? 30000 : 60000)
+  setInterval(
+    () => {
+      if (!document.hidden && replica.paired && !replica.busy) replica.sync()
+    },
+    browser ? 30000 : 60000,
+  )
   async function start() {
     try {
       await replica.load()

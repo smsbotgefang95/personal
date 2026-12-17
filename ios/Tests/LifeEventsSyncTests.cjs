@@ -4,6 +4,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { createHash, webcrypto } = require('node:crypto')
 const { Replica, patch, reflection, hidden, isYearly } = require('../LifeEvents/Web/model.js')
+const PeopleMerge = require('../LifeEvents/Web/merge.js')
 if (!globalThis.crypto) globalThis.crypto = webcrypto
 
 const copy = (value) => JSON.parse(JSON.stringify(value))
@@ -86,6 +87,39 @@ function journal(data = sample) {
   }
   return { server, mac: device(), phone: device() }
 }
+
+test('offline creates and tag edits adopt the merged name when the phone reconnects', async () => {
+  const { server, mac, phone } = journal()
+  const desktop = await mac.launch()
+  const mobile = await phone.launch()
+  phone.online = false
+  await mobile.enqueue(patch(null, created))
+  await mobile.enqueue(patch(imported, { people: 'Alex, Casey, Morgan' }))
+  const plan = PeopleMerge.plan(desktop.cache.data, ['Alex', 'Casey'], 'Casey')
+  await desktop.applyReviewed(desktop.cache.revision, plan.data)
+  phone.online = true
+  await mobile.sync()
+  await desktop.sync()
+  assert.equal(server.data.events.find((e) => e.id === created.id).people, 'Casey')
+  assert.equal(server.data.events[0].people, 'Casey, Morgan')
+  assert.equal(mobile.cache.pending.length, 0)
+  assert.deepEqual(desktop.view.data, mobile.view.data)
+  assert.throws(() => PeopleMerge.undo(server.data), /newer edits/)
+})
+
+test('a retry after a lost merge reply acknowledges the saved revision exactly once', async () => {
+  const { server, mac } = journal()
+  const desktop = await mac.launch()
+  const { data, revision } = desktop.cache
+  const plan = PeopleMerge.plan(data, ['Alex', 'Casey'], 'Casey')
+  mac.dropReply = true
+  await assert.rejects(desktop.applyReviewed(revision, plan.data))
+  assert.equal(server.revision, revision + 1)
+  await desktop.applyReviewed(revision, plan.data)
+  assert.equal(server.revision, revision + 1)
+  assert.deepEqual(desktop.cache.data, server.data)
+  assert.deepEqual(PeopleMerge.undo(server.data).data.events, sample.events)
+})
 
 test('first load waits for transfer, and a blank client cannot overwrite a journal', async () => {
   const { mac, server } = journal(null)

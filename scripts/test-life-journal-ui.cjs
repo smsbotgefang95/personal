@@ -12,6 +12,7 @@ const { JSDOM, VirtualConsole } = require('jsdom')
 
 const source = (file) => readFileSync(resolve(__dirname, '..', file), 'utf8')
 const html = source('life-events-table.html')
+const mergeApp = source('assets/life-merge.js')
 const peopleApp = source('assets/life-people.js')
 const app = source('assets/life-journal-web.js')
 const requestId = 'ab'.repeat(12)
@@ -44,7 +45,7 @@ function fixture() {
   })
 }
 
-function openPage(t, { locked = false, data = fixture() } = {}) {
+function openPage(t, { locked = false, data = fixture(), directory = {} } = {}) {
   const errors = []
   const virtualConsole = new VirtualConsole().on('jsdomError', (error) => errors.push(error))
   const dom = new JSDOM(html, {
@@ -93,7 +94,8 @@ function openPage(t, { locked = false, data = fixture() } = {}) {
       assert.equal(mode, 'web')
       if (server.locked) return respond(401, { error: 'device_required' })
       if (method === 'GET') return respond(200, {
-        ...snapshot(), directory: { known: ['Casey', 'Alex'], aliases: { Al: 'Alex' }, topics: [['Social', '聚会']] },
+        ...snapshot(),
+        directory: { known: ['Casey', 'Alex'], aliases: { Al: 'Alex' }, topics: [['Social', '聚会']], ...directory },
       })
       assert.equal(method, 'POST')
       assert.match(headers.get('Content-Type'), /^application\/json/)
@@ -142,7 +144,9 @@ function openPage(t, { locked = false, data = fixture() } = {}) {
   }
   const save = () => click('#eventForm [type="submit"]')
   assert.ok(find('link[rel="stylesheet"][href^="assets/life-people.css"]'))
+  assert.ok(find('script[src^="assets/life-merge.js"] + script[src^="assets/life-people.js"]'))
   assert.ok(find('script[src^="assets/life-people.js"] + script[src^="assets/life-journal-web.js"]'))
+  vm.runInContext(mergeApp, dom.getInternalVMContext(), { filename: 'assets/life-merge.js' })
   vm.runInContext(peopleApp, dom.getInternalVMContext(), { filename: 'assets/life-people.js' })
   vm.runInContext(app, dom.getInternalVMContext(), { filename: 'assets/life-journal-web.js' })
   return { window, server, find, get, click, fill, wait, showSocial, edit, save }
@@ -226,6 +230,46 @@ test('People filter still uses checkboxes and editing notes preserves original a
   save()
   await wait(() => server.revision === 8, 'note saved')
   assert.equal(server.data.events.find((entry) => entry.id === mobile.id).people, original)
+})
+
+test('explicit merges override legacy spellings, pinyin and display order in the table, filters and editor', async (t) => {
+  const data = fixture()
+  data.peopleAliases = [['Alex', 'Al'], ['Alexandra', 'Al']]
+  data.events[0].people = 'Alex, Al, Casey'
+  data.events[1].people = 'Al'
+  const directory = {
+    known: ['Alex', 'Alexandra', 'Casey'],
+    names: { Alex: 'Legacy', Al: 'Legacy' },
+    pinyin: { 乐: 'Al' },
+    order: { Casey: 1 },
+  }
+  const { server, get, find, click, showSocial, edit, fill, save, wait } = openPage(t, { data, directory })
+  await showSocial()
+  const link = get('#reviewTools a[href="life-events.html#merge-people"]')
+  assert.equal(link.textContent, 'Merge people')
+  assert.equal(link.closest('[hidden]'), null)
+  assert.equal(get('[data-entry="phone-1"]').closest('.cell-entry').querySelector('.cell-meta').textContent,
+    'Al, Casey')
+  assert.deepEqual(Array.from(get('#peopleSignals').querySelectorAll('.rank-row'), (row) =>
+    [row.querySelector('.rank-name').textContent, row.querySelector('.rank-score').textContent]),
+    [['Al', '2'], ['Casey', '1']])
+  assert.deepEqual(Array.from(get('#filterPeople').querySelectorAll('input'), (box) => box.value),
+    ['all', 'Al', 'Casey'])
+  click('#filterPeople input[value="Al"]')
+  assert.equal(get('#eventList').querySelectorAll('[data-entry]').length, 2)
+  edit(mobile.id)
+  assert.ok(find('#le-person-tags [aria-label="Remove Al"]'))
+  assert.equal(find('#le-person-tags [aria-label="Remove Alex"]'), null)
+  fill('#eventTitle', 'Revised walk')
+  save()
+  await wait(() => server.revision === 8 && get('#eventWorkspace').hidden, 'saved title')
+  assert.equal(server.data.events[0].people, 'Alex, Al, Casey')
+  click('#newEventBtn')
+  get('#le-person-query').focus()
+  assert.doesNotMatch(get('#le-person-options').textContent, /Alex|Legacy|乐/)
+  fill('#le-person-query', 'Alexandra')
+  click('#le-person-options [role="option"]')
+  assert.ok(find('#le-person-tags [aria-label="Remove Al"]'))
 })
 
 test('the editor removes tags, blocks unconfirmed text and adds a new name with Enter', async (t) => {
@@ -339,6 +383,73 @@ test('a stale write retries at the server revision without reverting unrelated c
   assert.equal(server.data.events.find((x) => x.id === mobile.id).notes, 'Web notes')
   assert.equal(server.data.events.find((x) => x.id === imported.id).notes, 'Mac notes')
   assert.equal(server.data.reflections['2026'], 'Mac reflection')
+})
+
+for (const creating of [true, false]) {
+  test('a merge on another device survives a stale ' + (creating ? 'new' : 'edited') + ' event', async (t) => {
+    const { server, showSocial, edit, click, get, find, fill, save, wait } = openPage(t)
+    await showSocial()
+    click('#filterPeople input[value="Alex"]')
+    if (creating) {
+      click('#newEventBtn')
+      fill('#eventTitle', 'Tea')
+      fill('#le-person-query', 'Alex')
+      click('#le-person-options [role="option"]')
+    } else {
+      edit(mobile.id)
+      click('#le-person-tags [aria-label="Remove Casey"]')
+    }
+    server.data.peopleAliases = [['Alex', 'Taylor']]
+    server.data.events[0].people = 'Taylor, Casey'
+    server.data.events[0].notes = 'Updated on another device'
+    server.revision++
+    save()
+    await wait(() => server.revision === 9 && get('#eventWorkspace').hidden, 'save after remote merge')
+    assert.deepEqual(server.requests.filter((x) => x.method === 'POST').map((x) => x.status), [409, 200])
+    assert.deepEqual(server.data.peopleAliases, [['Alex', 'Taylor']])
+    const saved = server.data.events.find((event) => creating ? event.title === 'Tea' : event.id === mobile.id)
+    assert.equal(saved.people, 'Taylor')
+    assert.equal(server.data.events.find((event) => event.id === mobile.id).notes, 'Updated on another device')
+    assert.ok(get('#filterPeople input[value="Taylor"]').checked)
+    assert.equal(find('#filterPeople input[value="Alex"]'), null)
+  })
+}
+
+test('a selected pinyin label follows its merged name while a draft stays open', async (t) => {
+  const data = fixture()
+  data.events[0].people = '乐'
+  const directory = { pinyin: { 乐: 'Le' } }
+  const { server, get, click, showSocial, edit, fill, wait } = openPage(t, { data, directory })
+  await showSocial()
+  click('#filterPeople input[value="Le 乐"]')
+  edit(mobile.id)
+  fill('#eventNotes', 'Draft in progress')
+  server.data.peopleAliases = [['乐', 'Taylor']]
+  server.data.events[0].people = 'Taylor'
+  server.revision++
+  click('#journalSyncNow')
+  await wait(() => get('#filterPeopleButton').textContent.trim() === 'Taylor', 'updated filter')
+  assert.equal(get('#eventNotes').value, 'Draft in progress')
+  click('#cancelEditBtn')
+  assert.ok(get('#filterPeople input[value="Taylor"]').checked)
+  assert.equal(get('#eventList').querySelectorAll('[data-entry]').length, 1)
+})
+
+test('a separate edit to People still asks before overwriting after a merge', async (t) => {
+  const { server, get, click, showSocial, edit, save, wait } = openPage(t)
+  await showSocial()
+  edit(mobile.id)
+  click('#le-person-tags [aria-label="Remove Casey"]')
+  server.data.peopleAliases = [['Alex', 'Taylor']]
+  server.data.events[0].people = 'Taylor, Jordan'
+  server.revision++
+  save()
+  await wait(() => !get('#journalConflict').hidden, 'people conflict')
+  assert.equal(get('#journalMine').textContent, 'Taylor')
+  assert.equal(get('#journalRemote').textContent, 'Taylor, Jordan')
+  click('#journalKeepMine')
+  await wait(() => server.revision === 9, 'resolved names')
+  assert.equal(server.data.events[0].people, 'Taylor')
 })
 
 for (const choice of ['Editing', 'Mine', 'Remote']) {

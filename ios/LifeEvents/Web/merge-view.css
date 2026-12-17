@@ -1,0 +1,203 @@
+#le-journal .lm-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#le-journal #le-merge [hidden] {
+  display: none;
+}
+#le-merge {
+  color: var(--body);
+  font-size: 15px;
+  max-width: 950px;
+  margin: auto;
+}
+#le-merge .lm-choose {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(285px, 1fr);
+  gap: clamp(24px, 4vw, 56px);
+}
+#le-merge .lm-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  min-height: 44px;
+  color: var(--sub);
+  margin: 16px 0 8px;
+  background: var(--paper);
+}
+#le-merge .lm-search:focus-within {
+  border-color: var(--pine);
+}
+#le-journal #lm-search {
+  flex: 1;
+  border: 0;
+  background: none;
+  outline: none;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+  padding: 8px 0;
+}
+#lm-names {
+  max-height: min(46dvh, 445px);
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+#le-merge .lm-name {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 6px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--edge);
+  cursor: pointer;
+  color: var(--ink);
+}
+#le-merge .lm-name:has(:checked) {
+  background: var(--shade);
+  color: var(--pine);
+}
+#le-merge .lm-name input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--pine);
+  cursor: pointer;
+}
+#le-merge .lm-name small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 13px;
+}
+#le-merge strong {
+  font-weight: 600;
+}
+#le-merge .lm-selection {
+  display: grid;
+  gap: 15px;
+  background: var(--shade);
+  padding: 22px;
+  border-radius: 18px;
+  color: var(--ink);
+}
+#le-merge .lm-selection select,
+#le-merge .lm-selection input {
+  font-size: 16px;
+  min-height: 44px;
+}
+#lm-chips,
+#le-merge .lm-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+#lm-chips:empty {
+  display: none;
+}
+#le-merge .lm-list {
+  margin-top: 6px;
+}
+#le-journal #lm-chips button,
+#le-merge .lm-list > span {
+  padding: 7px 11px;
+  background: var(--paper);
+  border-radius: 17px;
+  color: var(--pine);
+  font-weight: 570;
+  font-size: 14px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  min-height: 34px;
+}
+#le-journal #lm-chips button:hover {
+  text-decoration: line-through;
+}
+#le-merge .lm-last {
+  display: grid;
+  justify-items: start;
+  margin: 18px 6px 0;
+  gap: 4px;
+}
+#le-journal #lm-error:not(:empty) {
+  margin: 12px 0;
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-weight: 550;
+}
+#le-merge .lm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 26px;
+}
+#le-journal #le-merge :is(.le-go, .le-ghost) {
+  min-height: 44px;
+  font-size: 15px;
+}
+#le-merge .lm-change {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--edge);
+}
+#le-merge .lm-change strong {
+  display: block;
+  color: var(--ink);
+  margin: 2px 0 8px;
+}
+#le-merge .lm-before {
+  color: var(--sub);
+  font-size: 14px;
+}
+#le-merge .lm-after {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-weight: 550;
+  color: var(--pine);
+}
+#le-merge .lm-after svg {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+@media (max-width: 759px) {
+  #le-journal[data-view='merge'] #le-cover {
+    display: none;
+  }
+  #le-journal[data-view='merge'] nav {
+    display: none;
+  }
+  #le-merge .lm-choose {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  #le-merge .lm-selection {
+    padding: 16px;
+    gap: 12px;
+  }
+  #lm-names {
+    max-height: clamp(132px, 27dvh, 260px);
+  }
+  #le-merge .lm-name {
+    gap: 9px;
+    padding: 10px 6px;
+  }
+  #le-merge .lm-name small {
+    font-size: 12px;
+  }
+  #le-journal .lm-tools {
+    gap: 8px;
+  }
+  #le-journal .lm-tools .le-ghost {
+    min-height: 40px;
+  }
+}

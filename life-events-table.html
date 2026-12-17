@@ -527,6 +527,7 @@
   .area-option-bar, .tool-group { gap: 20px; }
   .tool-group { color: var(--text); }
   .picker-label, .tool-button, #modeSwitch button { min-height: 36px; padding: 0; }
+  a.tool-button { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--dim); }
   .picker-label { position: relative; min-width: 0; }
   .picker-label svg { position: absolute; right: 0; }
   .picker-label svg:first-child { left: 0; }
@@ -853,6 +854,7 @@
         <summary title="Manage topics" aria-label="Manage topics"><svg><use href="#settings"/></svg></summary>
         <div class="popup"><h3>Manage topics</h3><div id="topicManager"></div></div>
       </details>
+      <a class="tool-button" href="life-events.html#merge-people">Merge people</a>
       <span id="timelineSummary" role="status"></span>
       <div id="modeSwitch" role="group" aria-label="Timeline display">
         <button type="button" data-mode="notes" aria-pressed="true"><svg><use href="#notes"/></svg>Notes</button>
@@ -1083,7 +1085,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/life-people.js?v=8cb1c5fed4f2"></script>
-<script src="assets/life-journal-web.js?v=c8f262cb5c13"></script>
+<script src="assets/life-merge.js?v=510e17e68114"></script>
+<script src="assets/life-people.js?v=418aec07399c"></script>
+<script src="assets/life-journal-web.js?v=2e94a58abf7b"></script>
 </body>
 </html>

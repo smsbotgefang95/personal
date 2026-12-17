@@ -26,6 +26,7 @@ const fixtures = [
 async function screen(t, phone) {
   let revision = 1,
     cache = null
+  const bridge = { pushes: [], offline: false }
   let data = {
     events: copy(fixtures),
     reflections: {},
@@ -51,7 +52,14 @@ async function screen(t, phone) {
             cache = msg.cache
             return { ok: true }
           }
+          if (bridge.offline) return { status: 0 }
           if (msg.op === 'push') {
+            bridge.pushes.push(copy(msg))
+            if (bridge.beforePush) {
+              bridge.beforePush(data)
+              bridge.beforePush = null
+              revision++
+            }
             if (revision !== msg.revision) return { status: 409, revision, data: copy(data) }
             data = msg.data
             revision++
@@ -77,15 +85,150 @@ async function screen(t, phone) {
   const field = (name, value) => {
     select('[name="' + name + '"]').value = value
   }
-  const remote = async (change) => {
-    change(data)
-    revision++
+  bridge.resume = async () => {
     w.dispatchEvent(new w.CustomEvent('journal-command', { detail: 'active' }))
     await settle()
   }
+  const remote = async (change) => {
+    change(data)
+    revision++
+    await bridge.resume()
+  }
   await settle()
-  return { select, click, field, action, remote, data: () => data, cache: () => cache }
+  return { select, click, field, action, remote, bridge, data: () => data, cache: () => cache }
 }
+
+async function mergeScreen(t, phone) {
+  const device = await screen(t, phone)
+  const { select, click, remote } = device
+  await remote((d) => {
+    d.events[0].people = 'Test person， 小林, Lin'
+    d.events[0].notes = 'Do not change 小林 in this note.'
+    d.events[1].people = '  小林  '
+    d.events[2].people = 'Lin, Lin Jr.'
+    d.reflections['2024-04'] = 'A walk with 小林'
+  })
+  const original = copy(device.data())
+  const press = async (id) => {
+    const button = select('#lm-' + id)
+    assert.ok(button, 'Missing merge button ' + id)
+    button.click()
+    await new Promise((done) => setImmediate(done))
+  }
+  const review = async () => {
+    const search = select('#lm-search')
+    const w = search.ownerDocument.defaultView
+    for (const name of ['小林', 'Lin']) {
+      search.value = name.slice(-1)
+      search.dispatchEvent(new w.Event('input', { bubbles: true }))
+      const box = select('#lm-names input[type="checkbox"][value="' + name + '"]')
+      assert.ok(box, 'Missing merge candidate ' + name)
+      box.click()
+    }
+    const keep = select('#lm-keep')
+    keep.value = 'Lin'
+    keep.dispatchEvent(new w.Event('change', { bubbles: true }))
+    await press('review')
+  }
+  const preview = async () => {
+    await click('people')
+    await click('merge')
+    await review()
+    assert.ok(select('#lm-confirm'))
+    assert.equal(device.bridge.pushes.length, 0)
+    assert.deepEqual(device.cache().data, original)
+  }
+  return { ...device, original, press, review, preview }
+}
+
+for (const phone of [false, true]) {
+  const platform = phone ? 'iPhone' : 'Mac'
+  test(platform + ' previews, cancels, commits and undoes a merge in one push per confirmation', async (t) => {
+    const { original, preview, click, press, bridge, data, cache, action } = await mergeScreen(t, phone)
+    await preview()
+    await click('back')
+    assert.deepEqual(data(), original)
+    assert.equal(bridge.pushes.length, 0)
+    await preview()
+    await press('confirm')
+    assert.deepEqual(bridge.pushes.map((p) => p.revision), [2])
+    const { peopleAliases, lastPeopleMerge, ...merged } = data()
+    const expected = copy(original)
+    expected.events[0].people = 'Test person, Lin'
+    expected.events[1].people = 'Lin'
+    assert.deepEqual(merged, expected)
+    assert.deepEqual(peopleAliases, [['小林', 'Lin']])
+    assert.equal(lastPeopleMerge.keep, 'Lin')
+    assert.deepEqual([...lastPeopleMerge.names].sort(), ['Lin', '小林'])
+    assert.equal(lastPeopleMerge.changes.length, 2)
+    assert.deepEqual(cache().data, data())
+    assert.deepEqual(cache().pending, [])
+    assert.ok(action('person', 'Lin'))
+    assert.equal(action('person', '小林'), null)
+    await click('merge')
+    await press('undo')
+    assert.equal(bridge.pushes.length, 1)
+    await press('confirm')
+    assert.deepEqual(bridge.pushes.map((p) => p.revision), [2, 3])
+    const { peopleAliases: aliases, lastPeopleMerge: undo, ...restored } = data()
+    assert.deepEqual(restored, original)
+    assert.deepEqual(aliases ?? [], [])
+    assert.ok(!undo)
+    assert.deepEqual(cache().data, data())
+    assert.deepEqual(cache().pending, [])
+    assert.ok(action('person', '小林'))
+  })
+}
+
+test('a native merge cannot overwrite an entry another device changed after review', async (t) => {
+  const { preview, press, original, bridge, data, cache } = await mergeScreen(t, false)
+  await preview()
+  bridge.beforePush = (d) => {
+    d.events[0].people = 'Someone else'
+    d.events[0].notes = 'Another edit'
+  }
+  bridge.beforePush(original)
+  await press('confirm')
+  assert.deepEqual(bridge.pushes.map((p) => p.revision), [2])
+  assert.deepEqual(data(), original)
+  assert.deepEqual(cache().data, original)
+  assert.deepEqual(cache().pending, [])
+})
+
+test('a lost connection at confirmation does not queue a bulk merge for later', async (t) => {
+  const { preview, press, original, bridge, data, cache } = await mergeScreen(t, true)
+  await preview()
+  bridge.offline = true
+  await press('confirm')
+  assert.deepEqual(cache().pending, [])
+  assert.deepEqual(cache().data, original)
+  bridge.offline = false
+  await bridge.resume()
+  assert.deepEqual(bridge.pushes, [])
+  assert.deepEqual(data(), original)
+})
+
+test('an offline merge cannot join the queue or replace an unsynced bookmark', async (t) => {
+  const { original, click, bridge, data, cache, select, review, press } = await mergeScreen(t, true)
+  bridge.offline = true
+  await click('bookmark', 'first')
+  const pending = copy(cache().pending)
+  assert.equal(pending.length, 1)
+  await click('people')
+  await click('merge')
+  if (select('#lm-search')) await review()
+  if (select('#lm-confirm')) await press('confirm')
+  assert.deepEqual(cache().pending, pending)
+  assert.deepEqual(cache().data, original)
+  assert.deepEqual(data(), original)
+  bridge.offline = false
+  await bridge.resume()
+  const expected = copy(original)
+  expected.events[0].bookmarked = true
+  assert.deepEqual(data(), expected)
+  assert.deepEqual(cache().pending, [])
+})
+
 function peoplePicker(select) {
   const query = select('#le-person-query[role="combobox"]')
   assert.ok(query, 'People search is available in the event editor')
@@ -104,6 +247,23 @@ function peoplePicker(select) {
     )
   return { search, key, options, tags }
 }
+test('a merged alias cannot replace a separate active spelling when editing tags', async (t) => {
+  const { remote, click, select, data } = await screen(t, true)
+  await remote((d) => {
+    d.peopleAliases = [['Pat', 'Patrick'], ['Paddy', 'Patrick']]
+    d.events[0].people = 'pat'
+    d.events[2].people = 'Patrick'
+  })
+  await click('read', 'first')
+  await click('edit')
+  const { tags, key, search } = peoplePicker(select)
+  assert.deepEqual(tags(), ['pat'])
+  search('paddy')
+  key('Enter')
+  assert.deepEqual(tags(), ['pat', 'Patrick'])
+  await click('save')
+  assert.equal(data().events[0].people, 'pat, Patrick')
+})
 for (const phone of [false, true]) {
   const platform = phone ? 'iPhone' : 'Mac'
   test(platform + ' finds existing people and adds unique typed tags to a new memory', async (t) => {

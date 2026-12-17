@@ -45,6 +45,7 @@
     star: 'M12 2Q12 12 2 13q10 0 10 9 0-9 10-9Q12 12 12 2Zm7 0v6m-3-3h6',
     check: 'M4 12l5 5L20 6',
     compare: 'M3 4h18v16H3ZM12 4v16',
+    merge: 'M5 20v-3q0-3 3-5l4-3V3m7 17v-3q0-3-3-5l-4-3M7 8l5-5 5 5',
   }
   const I = (key, size = 17) =>
     `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
@@ -177,7 +178,37 @@
   }
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}</div><div class="le-entries">${people().map(personRow).join('')}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2><div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div><div class="le-entries">${people().map(personRow).join('')}</div>`
+  }
+  function formerNames(name) {
+    return (replica.cache.data.peopleAliases || [])
+      .filter(([, target]) => target === name)
+      .map(([old]) => old)
+  }
+  function mergePeople() {
+    cover('Merge people', 'Bring memories together under one name')
+    return '<div id="le-merge"></div>'
+  }
+  async function confirmMerge(revision, plan, reverting) {
+    if (saving) return
+    saving = true
+    app.inert = true
+    $('#lm-confirm').textContent = 'Updating…'
+    let success = false
+    try {
+      await replica.applyReviewed(revision, plan.data)
+      success = true
+    } catch (error) {
+      state.mergeMessage = /^Sync pending|^Your journal changed|^Finish syncing/.test(error.message)
+        ? error.message
+        : 'Update unconfirmed. Connect and check People before trying again.'
+    } finally {
+      saving = false
+      app.inert = false
+    }
+    if (success) home('people')
+    render()
+    if (success) notify((reverting ? 'Restored names in ' : 'Updated ') + memories(plan.changes.length))
   }
   function areaRow(a, tiny = false) {
     const items = allByYear().filter((x) => x.tags.includes(a))
@@ -211,7 +242,7 @@
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + state.year)
     cover(head, sub)
-    return `<div class="le-length"><div class="le-split"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}</h2>${mode ? label(memories(list.length), true) : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+    return `<div class="le-length"><div class="le-split"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}</h2>${mode ? btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref) : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   function review() {
     const list = allByYear(),
@@ -315,7 +346,7 @@
     const q = search.trim().toLowerCase()
     const person = state.ref === 'person'
     const list = person
-      ? people().filter((p) => p.toLowerCase().includes(q))
+      ? people().filter((p) => [p, ...formerNames(p)].some((name) => name.toLowerCase().includes(q)))
       : ordered().filter(
           (x) =>
             (!flagged || x.fav) &&
@@ -326,6 +357,7 @@
               x.date,
               x.topic,
               ...x.people,
+              ...x.people.flatMap(formerNames),
               x.lesson,
               x.next,
               ...x.tags.map((a) => areas[a]),
@@ -350,6 +382,7 @@
     timeline,
     areas: areaView,
     people: directory,
+    merge: mergePeople,
     year: review,
     compare,
     person: filtered,
@@ -405,6 +438,7 @@
     $('nav').innerHTML = buttons.join('')
     const title = {
       edit: 'Edit event',
+      merge: 'Merge people',
       sync: 'Journal sync',
       new: 'New event',
       lesson: 'Reflection',
@@ -422,7 +456,7 @@
       : ''
     $('.le-tools').innerHTML = editor
       ? btn('save', v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
-      : v === 'search' || v === 'sync'
+      : v === 'search' || v === 'sync' || v === 'merge'
         ? ''
         : child
           ? iconBtn('search', 'search', 'Search journal', '', 21)
@@ -507,7 +541,7 @@
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })
-    const people = uniq(window.JournalPeople.split(raw.people))
+    const people = uniq(PeopleMerge.split(PeopleMerge.normalize(replica.cache.data, raw.people)))
     const generated = [year, date].some((prefix) => raw.title === prefix + ' ' + area + ' - ' + topic)
     const line = note
       .trim()
@@ -671,6 +705,8 @@
       return
     }
     if (saving || editor) return
+    if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
+      state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
       const before = scroller.scrollTop
       const focused = $('#le-query') === document.activeElement
@@ -678,7 +714,11 @@
       rebuild()
       if (firstLoad && replica.cache.revision) {
         firstLoad = false
-        home('timeline')
+        if (browser && location.hash === '#merge-people') {
+          home('people')
+          change('merge')
+          window.history.replaceState(null, '', location.pathname + location.search)
+        } else home('timeline')
       }
       render(before)
       if (focused && $('#le-query')) {
@@ -694,6 +734,13 @@
     if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
     const hasData = !!replica.cache.revision
     const v = hasData ? state.view : 'sync'
+    if (v === 'person' && !byPerson(state.ref).length) {
+      state.ref = PeopleMerge.resolve(replica.cache.data, state.ref)
+      if (!byPerson(state.ref).length) {
+        home('people')
+        return render()
+      }
+    }
     if (v === 'read' && !get(state.ref)) {
       home('timeline')
       return render()
@@ -712,7 +759,23 @@
         $('.le-tools').insertAdjacentHTML('beforeend', btn('new', I('plus', 18) + 'New event', 'le-go'))
     }
     main.innerHTML = renderers[v]()
-    editor?.mount(personIndex)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    if (v === 'merge')
+      window.JournalMergeView({
+        root: $('#le-merge'),
+        state,
+        data: replica.view.data,
+        revision: replica.cache.revision,
+        people: personIndex,
+        byPerson,
+        get,
+        esc,
+        icon: I,
+        confirm: confirmMerge,
+        scrollTop: () => {
+          scroller.scrollTop = 0
+        },
+      })
     banner()
     if (v === 'search') results()
     scroller.scrollTop = offset
@@ -861,6 +924,9 @@
         case 'person':
           change(action, value, 'people')
           break
+        case 'merge':
+          change('merge', value, 'people')
+          break
         case 'sync':
         case 'read':
         case 'topic':
@@ -926,9 +992,12 @@
   theme.addEventListener('change', landscape)
   new ResizeObserver(landscape).observe($('#le-cover'))
   window.addEventListener('online', () => replica.sync())
-  setInterval(() => {
-    if (!document.hidden && replica.paired && !replica.busy) replica.sync()
-  }, browser ? 30000 : 60000)
+  setInterval(
+    () => {
+      if (!document.hidden && replica.paired && !replica.busy) replica.sync()
+    },
+    browser ? 30000 : 60000,
+  )
   async function start() {
     try {
       await replica.load()

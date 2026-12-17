@@ -16,10 +16,11 @@ function emit(name, content) {
 const header = '/* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */\n'
 emit('assets/life-people.css', header + shared('people.css'))
 emit('assets/life-people.js', header + shared('people.js'))
-emit('assets/life-timeline.css', header + shared('journal.css'))
+emit('assets/life-merge.js', header + shared('merge.js'))
+emit('assets/life-timeline.css', header + shared('journal.css') + '\n' + shared('merge-view.css'))
 emit(
   'assets/life-timeline.js',
-  header + ['model.js', 'landscape.js', 'editor.js', 'journal.js'].map(shared).join('\n;\n'),
+  header + ['model.js', 'landscape.js', 'editor.js', 'merge-view.js', 'journal.js'].map(shared).join('\n;\n'),
 )
 
 const block = /(<!-- Shared journal [^>]+-->)[\s\S]*?(<!-- End shared journal -->)/
@@ -32,12 +33,12 @@ emit(
   'life-events.html',
   shell
     .replace(block, (_, start, end) => start + ui.replace('id="le-journal"', 'id="le-journal" hidden') + end)
-    .replace(/(assets\/life-(?:timeline|browser|people)\.(?:js|css))(?:\?v=\w+)?/g, version),
+    .replace(/(assets\/life-(?:timeline|browser|people|merge)\.(?:js|css))(?:\?v=\w+)?/g, version),
 )
 emit(
   'life-events-table.html',
   read('life-events-table.html').replace(
-    /(assets\/life-(?:people|journal-web)\.(?:js|css))(?:\?v=[\w-]+)?/g,
+    /(assets\/life-(?:people|merge|journal-web)\.(?:js|css))(?:\?v=[\w-]+)?/g,
     version,
   ),
 )

@@ -7,6 +7,7 @@ Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or M
 - Choose a month or use search to find people, topics, years, and text. Imported dates that appear to be year placeholders are grouped under Yearly notes. Edit the event to confirm an exact date.
 - Add a memory with the plus button or New event. Select multiple life areas when needed. Optional end dates, topics, lessons, and next steps stay with the event.
 - In People, search for a name and choose it, or use Add to create a tag for a new person. A tag’s × removes that person from this memory only. You can paste a comma-separated list. Save to apply the changes, or cancel to leave the memory unchanged.
+- To combine different names for one person, open People → Merge people. Select two or more names, choose the spelling to keep or enter a new one, then review the affected memories and confirm online. Only matching People tags change, including in hidden and archived memories. Former names remain searchable. Undo last merge restores the original tags if the affected People lists have stayed unchanged. Each new merge replaces the previous undo.
 - Open a memory to edit or archive it. Journal sync lists user-archived memories for restoration. Hidden legacy topics and archived import duplicates stay outside the timeline.
 - On Mac, use Command-N for a new event, Command-F to search, and Command-R to sync. Use the circular arrows for sync status and conflict review on either device.
 
@@ -36,7 +37,7 @@ node -e "process.stdout.write(JSON.stringify(require('./scripts/life-events-expo
 
 The site uses `life-events.html` for the journal and `life-events-table.html` for the table. The browser adapter in `assets/life-browser.js` keeps edits in memory and uses the same revision and field comparison logic as the native apps. It waits for server confirmation and reuses the draft ID across retries. The browser does not persist journal contents.
 
-After editing the UI in `ios/LifeEvents/Web`, the website wrapper, or the browser adapter and styles, run `node scripts/build-life-timeline.cjs`. It updates the shared markup in `life-events.html`, the generated `assets/life-timeline` and `assets/life-people` scripts and styles, and their cache keys. Only presentation code and the journal model are bundled. The website and app keep separate network policies.
+After editing the UI in `ios/LifeEvents/Web`, the website wrapper, or the browser adapter and styles, run `node scripts/build-life-timeline.cjs`. It updates the shared markup in `life-events.html`, the generated `assets/life-timeline` and `assets/life-people` scripts and styles, the shared `assets/life-merge.js` logic, and the cache keys for both web views. Only presentation code and the journal model are bundled. The website and app keep separate network policies.
 
 ## Offline checks
 

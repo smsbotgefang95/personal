@@ -90,6 +90,7 @@
   };
 
   let events = [],
+    mergedPeople = new Map(),
     topicOrderByArea = {},
     hiddenTopicRows = {};
   let selectedAreaTab = "";
@@ -205,6 +206,15 @@
       throw new Error("invalid");
     const refresh = !snapshot || snapshot.revision !== revision || page.hidden;
     const first = !snapshot;
+    if (refresh) {
+      // Cache both alias and keeper spellings so rendering a table never
+      // walks the alias chain for every cell, checkbox and ranking.
+      const resolved = new Map();
+      for (const name of new Set((data.peopleAliases || []).flat())) {
+        resolved.set(name.trim(), window.PeopleMerge.resolve(data, name));
+      }
+      mergedPeople = resolved;
+    }
     snapshot = { revision, data };
     if (directory) {
       KNOWN_PEOPLE = directory.known || [];
@@ -329,13 +339,16 @@
   // Rebase each changed field on the latest revision, keeping all unrelated
   // event properties, tombstones, reflections and future app metadata.
   async function applyPatch(data, op) {
+    // Resolve against this attempt's revision. Another device can merge
+    // people while the form is open or between a rejected write and retry.
     if (op.create) {
-      const existing = data.events.find((e) => e.id === op.create.id);
+      const created = { ...op.create, people: window.PeopleMerge.normalize(data, op.create.people) };
+      const existing = data.events.find((e) => e.id === created.id);
       if (existing) {
-        if (same(existing, op.create)) return data;
+        if (same(existing, created)) return data;
         throw new Error("collision");
       }
-      return { ...data, events: [op.create, ...data.events] };
+      return { ...data, events: [created, ...data.events] };
     }
     const isEvent = op.type === "events";
     const current = isEvent ? data.events.find((e) => e.id === op.before.id) : data[op.type];
@@ -345,10 +358,14 @@
       return null;
     }
     const updated = { ...current };
-    for (const [key, value] of Object.entries(op.fields)) {
-      if (same(value, current[key])) continue;
-      if (!same(op.before[key], current[key])) {
-        const decision = await askConflict(key, value, current[key]);
+    for (const [key, change] of Object.entries(op.fields)) {
+      const normalize = (value) =>
+        isEvent && key === "people" ? window.PeopleMerge.normalize(data, value || "") : value;
+      const value = normalize(change);
+      const latest = normalize(current[key]);
+      if (same(value, latest)) continue;
+      if (!same(normalize(op.before[key]), latest)) {
+        const decision = await askConflict(key, value, latest);
         if (decision === "cancel") return null;
         if (decision === "remote") continue;
       }
@@ -599,13 +616,18 @@
       .filter(Boolean);
   }
 
-  function canonicalPersonName(name) {
-    const value = String(name || "").trim();
-    return PERSON_ALIASES[value] || value;
+  // Both ends of an explicit merge take priority over the legacy directory.
+  // In particular, the chosen spelling can itself be a legacy nickname.
+  function personDisplayName(name) {
+    const raw = String(name || "").trim();
+    const value = PERSON_ALIASES[raw] || raw;
+    const chosen = mergedPeople.get(raw) || mergedPeople.get(value);
+    if (chosen) return chosen;
+    const display = directoryDisplayName(value);
+    return mergedPeople.get(display) || display;
   }
 
-  function personDisplayName(name) {
-    const value = canonicalPersonName(name);
+  function directoryDisplayName(value) {
     if (PERSON_DISPLAY_NAMES[value]) {
       return PERSON_DISPLAY_NAMES[value];
     }
@@ -619,30 +641,33 @@
     return chineseName ? `${value} ${chineseName}` : value;
   }
 
-  function peopleList(value) {
-    return [...new Set(splitList(value).map(personDisplayName))].sort((a, b) => {
+  function orderedPeople(names) {
+    const unique = [...new Set(names)];
+    if (unique.some((name) => mergedPeople.has(name))) return unique;
+    return unique.sort((a, b) => {
       const orderA = PERSON_DISPLAY_ORDER[a] || Number.MAX_SAFE_INTEGER;
       const orderB = PERSON_DISPLAY_ORDER[b] || Number.MAX_SAFE_INTEGER;
       return orderA - orderB;
     });
   }
 
+  function peopleList(value) {
+    return orderedPeople(window.PeopleMerge.split(value).map(personDisplayName));
+  }
+
   function eventEntryPeopleList(value) {
-    return splitList(value)
-      .map((name) => {
+    return orderedPeople(
+      window.PeopleMerge.split(value).map((name) => {
         const displayName = personDisplayName(name);
+        if (mergedPeople.has(displayName)) return displayName;
         const chineseName = [...Object.keys(CHINESE_NAME_PINYIN), ...Object.keys(PERSON_DISPLAY_NAMES)].find(
           (key) => {
             return /[\u3400-\u9fff]/.test(key) && (key === name || personDisplayName(key) === displayName);
           },
         );
         return chineseName || displayName;
-      })
-      .sort((a, b) => {
-        const orderA = PERSON_DISPLAY_ORDER[a] || Number.MAX_SAFE_INTEGER;
-        const orderB = PERSON_DISPLAY_ORDER[b] || Number.MAX_SAFE_INTEGER;
-        return orderA - orderB;
-      });
+      }),
+    );
   }
 
   function formatDate(value) {
@@ -946,13 +971,12 @@
   }
 
   function updatePeopleOptions() {
-    const currentValues = selectedCheckboxValues(els.filterPeople);
     const options = peopleOptions();
-    const selectedValues = currentValues.filter((value) => options.includes(value));
+    const selectedValues = resolvePeopleFilters(selectedCheckboxValues(els.filterPeople), options);
     renderPeopleCheckboxes(
       els.filterPeople,
       options,
-      selectedValues.length ? selectedValues : ["all"],
+      selectedValues.size ? [...selectedValues] : ["all"],
       "All people",
     );
     updatePeopleTrigger(els.filterPeople, "All people");
@@ -1076,8 +1100,9 @@
     els.eventEnergy.value = event.energy || "Neutral";
     els.eventPattern.value = event.pattern || "One-time";
     peopleEditor = window.JournalPeople.mount(els.eventPeople, {
-      value: event.people || "",
+      value: window.PeopleMerge.normalize(snapshot.data, event.people || ""),
       names: eventPeopleOptions(),
+      aliases: snapshot.data.peopleAliases || [],
       label: "People involved",
     });
     updateEventTagOptions(event.tags || "");
@@ -1684,9 +1709,28 @@
     }, 120);
   }
 
+  function resolvePeopleFilters(values, options) {
+    const available = new Set(options);
+    const selected = new Set();
+    for (const value of values || []) {
+      if (value === "all") continue;
+      if (available.has(value)) selected.add(value);
+      else if (mergedPeople.has(value)) selected.add(mergedPeople.get(value));
+      else {
+        // A filter captured before the merge can still contain a legacy
+        // display label such as the pinyin spelling.
+        for (const [original, chosen] of mergedPeople) {
+          if (directoryDisplayName(PERSON_ALIASES[original] || original) === value) selected.add(chosen);
+        }
+      }
+    }
+    return new Set([...selected].filter((name) => available.has(name)));
+  }
+
   function restoreFilterPeopleSelection(selectedValues) {
-    const selected = new Set(selectedValues && selectedValues.length ? selectedValues : ["all"]);
-    els.filterPeople.querySelectorAll("input[type='checkbox']").forEach((input) => {
+    const boxes = [...els.filterPeople.querySelectorAll("input[type='checkbox']")];
+    const selected = resolvePeopleFilters(selectedValues, boxes.map((input) => input.value));
+    boxes.forEach((input) => {
       input.checked = selected.has(input.value);
     });
     normalizePeopleFilterSelection();

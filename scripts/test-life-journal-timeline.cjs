@@ -471,3 +471,99 @@ test('a browser can sign out from the shared journal without writing any events'
   assert.equal(server.locked, true)
   assert.equal(server.revision, 7)
 })
+
+async function mergePreview(t, phone = false) {
+  const data = fixture()
+  data.events[0].people = '  A. Chen， Alex Chen, 李华  '
+  data.events[0].notes = 'A. Chen\n原文不得改动'
+  data.events[1].people = 'A. Chen'
+  data.events[2].people = 'Alex Chen, Alex Chen Jr.'
+  data.events[3].people = 'A. Chen'
+  data.events[4].people = 'A. Chen, 李华'
+  const original = structuredClone(data)
+  const { server, get, click, select } = await screen(t, { phone, data })
+  const posts = () => server.log.filter((r) => r.method === 'POST')
+  const press = async (id) => {
+    get('#lm-' + id).click()
+    await new Promise((done) => setImmediate(done))
+  }
+  await click('people')
+  await click('merge')
+  const search = get('#lm-search')
+  const w = search.ownerDocument.defaultView
+  const filter = (query) => {
+    search.value = query
+    search.dispatchEvent(new w.Event('input', { bubbles: true }))
+  }
+  const name = (value) => '#lm-names input[type="checkbox"][value="' + value + '"]'
+  filter('A. Ch')
+  assert.equal(select(name('Alex Chen')), null)
+  get(name('A. Chen')).click()
+  filter('lex Ch')
+  get(name('Alex Chen')).click()
+  filter('')
+  assert.equal(get(name('A. Chen')).checked, true)
+  assert.equal(get(name('Alex Chen')).checked, true)
+  assert.equal(get(name('Alex Chen Jr.')).checked, false)
+  const keep = get('#lm-keep')
+  keep.value = 'Alex Chen'
+  keep.dispatchEvent(new w.Event('change', { bubbles: true }))
+  await press('review')
+  assert.ok(get('#lm-confirm'))
+  assert.equal(get('.lm-review').querySelectorAll('.lm-change').length, 2)
+  assert.match(get('.lm-review').textContent, /2 memories outside the timeline/)
+  assert.doesNotMatch(get('#le-content').textContent, /Excluded|Archived visit/)
+  assert.deepEqual(posts(), [], 'Preview must not send a write')
+  return { server, original, posts, press, click, select }
+}
+
+test('People merge commits one snapshot, removes duplicate tags and supports exact undo', async (t) => {
+  const { server, original, posts, press, click, select } = await mergePreview(t)
+  await press('confirm')
+  assert.deepEqual(posts().map((r) => [r.body.revision, r.status]), [[7, 200]])
+  assert.equal(server.revision, 8)
+  const { peopleAliases, lastPeopleMerge, ...journal } = server.data
+  const expected = structuredClone(original)
+  expected.events[0].people = 'Alex Chen, 李华'
+  expected.events[1].people = 'Alex Chen'
+  expected.events[3].people = 'Alex Chen'
+  expected.events[4].people = 'Alex Chen, 李华'
+  assert.deepEqual(journal, expected)
+  assert.deepEqual(peopleAliases, [['A. Chen', 'Alex Chen']])
+  assert.deepEqual([...lastPeopleMerge.names].sort(), ['A. Chen', 'Alex Chen'])
+  assert.equal(lastPeopleMerge.keep, 'Alex Chen')
+  assert.equal(lastPeopleMerge.changes.length, 4)
+  assert.ok(select('[data-do="person"][data-value="Alex Chen"]'))
+  assert.equal(select('[data-do="person"][data-value="A. Chen"]'), null)
+  await click('merge')
+  await press('undo')
+  assert.equal(posts().length, 1, 'Undo is also previewed before writing')
+  await press('confirm')
+  assert.deepEqual(posts().map((r) => [r.body.revision, r.status]), [[7, 200], [8, 200]])
+  const { peopleAliases: aliases, lastPeopleMerge: undo, ...restored } = server.data
+  assert.deepEqual(restored, original)
+  assert.deepEqual(aliases ?? [], [])
+  assert.ok(!undo)
+  assert.ok(select('[data-do="person"][data-value="A. Chen"]'))
+})
+
+test('phone Back cancels a People merge without changing the journal', async (t) => {
+  const { server, original, posts, click, select } = await mergePreview(t, true)
+  await click('back')
+  assert.equal(select('#lm-confirm'), null)
+  assert.deepEqual(posts(), [])
+  assert.deepEqual(server.data, original)
+})
+
+test('a stale merge cannot retry automatically against a different set of people', async (t) => {
+  const { server, original, posts, press } = await mergePreview(t)
+  server.beforePush = (data) => {
+    data.events[1].people = 'A. Chen, New person'
+    data.events[1].notes = 'A new note on the phone'
+  }
+  server.beforePush(original)
+  await press('confirm')
+  assert.deepEqual(posts().map((r) => [r.body.revision, r.status]), [[7, 409]])
+  assert.equal(server.revision, 8)
+  assert.deepEqual(server.data, original)
+})

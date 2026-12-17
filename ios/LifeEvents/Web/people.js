@@ -8,12 +8,22 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], label = 'People' } = {}) {
-    const original = split(value)
+  function mount(container, { value = '', names = [], aliases = [], label = 'People' } = {}) {
+    const previous = new Map(aliases)
+    const original = split(value).map((name) => previous.get(name) || name)
+    // Exact tags win. Only use a case-insensitive alias for typed input when
+    // it cannot redirect a separate, still-active spelling to another person.
+    const folded = new Map()
+    for (const [old, keep] of aliases) {
+      const id = key(old)
+      folded.set(id, folded.has(id) && folded.get(id) !== keep ? null : keep)
+    }
+    for (const name of [...original, ...names]) if (!previous.has(name)) folded.delete(key(name))
+    const canonical = (name) => previous.get(name) || folded.get(key(name)) || name
     const selected = new Map()
     const directory = new Map()
     for (const name of original) if (!selected.has(key(name))) selected.set(key(name), name)
-    for (const name of [...selected.values(), ...names]) {
+    for (const name of [...selected.values(), ...names.map(canonical)]) {
       if (key(name) && !directory.has(key(name))) directory.set(key(name), name)
     }
     const initial = [...selected.values()].join(', ')
@@ -96,7 +106,7 @@ window.JournalPeople = (() => {
       }
     }
     function add(names) {
-      for (const name of names) {
+      for (const name of names.map(canonical)) {
         const id = key(name)
         if (!id || selected.has(id)) continue
         if (!directory.has(id)) directory.set(id, clean(name))
@@ -125,12 +135,16 @@ window.JournalPeople = (() => {
         term = key(typed)
       clear.hidden = !input.value
       results = []
+      const former = new Set()
+      if (term) for (const [old, keep] of previous) if (key(old).includes(term)) former.add(key(keep))
       for (const [id, name] of directory) {
-        if (!selected.has(id) && id.includes(term)) results.push({ name, prefix: id.startsWith(term) })
+        if (!selected.has(id) && (id.includes(term) || former.has(id)))
+          results.push({ name, prefix: id.startsWith(term) })
       }
       results.sort((a, b) => Number(b.prefix) - Number(a.prefix))
-      const exact = directory.get(term)
-      if (exact && !selected.has(term)) {
+      const aliasKey = key(canonical(typed))
+      const exact = directory.get(aliasKey) || previous.get(typed) || folded.get(term)
+      if (exact && !selected.has(aliasKey)) {
         results = [{ name: exact }, ...results.filter((o) => o.name !== exact)]
       }
       if (term && !exact) results.splice(3, 0, { name: typed, create: true })
@@ -149,7 +163,7 @@ window.JournalPeople = (() => {
         option.onclick = () => add([result.name])
         list.append(option)
       }
-      if (selected.has(term)) hint.textContent = 'Already added'
+      if (selected.has(aliasKey)) hint.textContent = 'Already added'
       if (!results.length) return close()
       if (list.hidden) {
         list.hidden = false
