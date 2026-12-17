@@ -1120,6 +1120,15 @@ function chooseSavedTag(find, name, term, existing) {
   assert.ok(matches().find(o => o.value === name).disabled)
 }
 
+for (const phone of [false, true]) test('compact review link includes earlier years, phone=' + phone, async t => {
+  const data = fixture()
+  data.events[2].entryType = 'journal'
+  const { get, click } = await screen(t, { phone, data })
+  assert.equal(get('.le-filters + .le-tag-review').textContent, 'Untagged (1) · All years')
+  await click('untagged')
+  assert.ok(get('[data-do="edit"][data-value="older"]'))
+})
+
 for (const phone of [false, true]) test('web journal saves multiple saved tags with typed tags, phone=' + phone, async t => {
   const data = fixture()
   data.events[0].entryTags = 'Humor, Travel, 家庭, A, B, C, D, E'
