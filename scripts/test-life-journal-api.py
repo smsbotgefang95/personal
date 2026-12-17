@@ -95,6 +95,56 @@ class JournalTests(unittest.TestCase):
         return subprocess.run([sys.executable, "-B", str(SERVER / "life_journal.py"), *args],
                               input=stdin, capture_output=True, timeout=10)
 
+    def test_push_only_for_paired_devices_and_confirmed_peer_saves(self):
+        fields = {"kind":"registerPush", "token":"7f"*32, "environment":"development"}
+        def enroll(**kwargs):
+            return self.request("POST", data=fields, extras=[("X-Life-Action","1")], **kwargs)
+        self.assertEqual(enroll(token=None)[0], 401)
+        self.assertEqual(enroll(token=SECOND), (200, {"registered":True}))
+        self.assertFalse(self.path.exists())
+        store = self.root / "push-devices.json"
+        self.assertEqual(store.stat().st_mode & 0o777, 0o600)
+        fields["token"] = "77"*32 + '\ninvalid'
+        self.assertEqual(enroll(token=SECOND)[0], 400)
+        fields["token"] = "ab"*32
+        first = journal.push_destination("iphone")
+        self.assertEqual(enroll(token=SECOND)[0], 200)
+        journal.push_result("iphone", first, 0, "invalid")
+        current = journal.push_destination("iphone")
+        self.assertEqual(current["token"], fields["token"])
+        with patch.object(journal.life_push.delivery,"enqueue") as enqueue:
+            self.assertEqual(self.push(token=SECOND)[0], 200)
+            self.assertEqual(self.push()[0], 409)
+            enqueue.assert_not_called()
+            self.assertEqual(self.push(1)[0], 200)
+            enqueue.assert_called_once_with("iphone", 2, journal.push_destination, journal.push_result)
+            enqueue.side_effect = RuntimeError()
+            self.assertEqual(self.push(2)[0], 200)
+        self.assertNotIn(fields["token"], self.path.read_text())
+        journal.push_result("iphone", current, 3, "invalid")
+        self.assertIsNone(journal.push_destination("iphone"))
+
+    def test_background_payload_uses_no_personal_data_or_argv_credentials(self):
+        push = journal.life_push
+        from types import SimpleNamespace
+        device = "1a"*32
+        provider = SimpleNamespace(jwt=lambda _: "private-jwt")
+        with patch.object(push.subprocess, "run") as run:
+            run.return_value.stdout = b"200"
+            self.assertEqual(push.send(provider, "development", device), "accepted")
+            args, kwargs = run.call_args
+            self.assertNotIn(device, str(args))
+            self.assertNotIn("private-jwt", str(args))
+            config = kwargs["input"].decode().splitlines()
+            self.assertIn("api.sandbox.push.apple.com", config[0])
+            self.assertEqual(json.loads(json.loads(config[1].split(" = ",1)[1])), {"aps":{"content-available":1}})
+            self.assertIn('header = "apns-priority: 5"', config)
+            self.assertIn('header = "apns-push-type: background"', config)
+            self.assertIn('header = "apns-topic: com.homehomehooray.personal.LifeEvents"', config)
+            run.return_value.stdout = b'{"reason":"Unregistered"}410'
+            self.assertEqual(push.send(provider, "production", device), "invalid")
+            self.assertRaises(ValueError, push.send, provider, "development", device+'"/')
+
     def test_public_read_and_publication_are_retired(self):
         for method in ("GET", "POST"):
             self.assertEqual(self.request(method, path="/api/life-events", data=SOURCE)[0], 410)

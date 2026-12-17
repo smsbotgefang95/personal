@@ -25,6 +25,11 @@ import sys
 import tempfile
 import time
 
+if __package__:
+    from . import life_push
+else:
+    import life_push
+
 
 MAX_BYTES = 12 * 1024 * 1024
 WEB_DATA_SHA256 = "37a8d16c8f7b4f9af288131827011066f4a12018b04f9f4a1b369c38f5b377c2"
@@ -399,6 +404,47 @@ def entry_history(root, ident):
     return 200, {"revision": rev, "versions": versions}
 
 
+def push_devices(root):
+    try:
+        entries = read(root / "push-devices.json", 1024 * 1024)
+    except FileNotFoundError:
+        return {}
+    paired = devices(root)
+    return {name: item for name, item in entries.items()
+            if name in paired and isinstance(item, dict) and item.get("binding") == paired[name]
+            and life_push.valid(item.get("environment"), item.get("token"))}
+
+
+def push_destination(label):
+    with locked() as root:
+        return push_devices(root).get(label)
+
+
+def push_result(label, target, revision, result):
+    with locked() as root:
+        entries = push_devices(root)
+        if entries.get(label) != target:
+            return
+        if result == "invalid":
+            del entries[label]
+            write(root / "push-devices.json", entries)
+        write(root / ("push-result-" + label + ".json"),
+              {"revision": revision, "at": int(time.time()), "result": result})
+
+
+def register_push(root, label, fields):
+    env, token = fields.get("environment"), fields.get("token")
+    if not life_push.valid(env, token):
+        return 400, {"error": "invalid_registration"}
+    entries = push_devices(root)
+    target = {"binding": devices(root)[label], "environment": env, "token": token}
+    if entries.get(label) != target:
+        entries = {k: v for k, v in entries.items() if v["token"] != token}
+        entries[label] = target
+        write(root / "push-devices.json", entries)
+    return 200, {"registered": True}
+
+
 def private_action(root, label, request, fields, web):
     kind = fields.get("kind")
     if web:
@@ -417,6 +463,8 @@ def private_action(root, label, request, fields, web):
             access["active"] = 0 if kind == "lock" else int(time.time())
             write(path, access)
             return 200, {"minutes": access["minutes"], "seconds": remaining(access)}
+    elif kind == "registerPush":
+        return register_push(root, label, fields)
     elif kind == "code":
         return 200, issue_code(root)
     if kind == "history" and isinstance(fields.get("id"), str):
@@ -535,7 +583,16 @@ def process(request):
             return 401, {"error": "device_required"}
         if web and not remaining(browser_access(root, label, headers)[1]):
             return 423, {"error": "code_required"}
-        return save(root, value["revision"], value["data"])
+        result = save(root, value["revision"], value["data"])
+        if result[0] == 200:
+            # The journal is already durable. Notification failures must never fail a save.
+            try:
+                for recipient in push_devices(root):
+                    if recipient != label:
+                        life_push.delivery.enqueue(recipient, result[1]["revision"], push_destination, push_result)
+            except Exception:
+                pass
+        return result
 
 
 def handle(request):

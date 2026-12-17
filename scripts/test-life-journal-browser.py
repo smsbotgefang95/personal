@@ -96,6 +96,14 @@ class BrowserTests(unittest.TestCase):
             self.cli("approve-web", key, label)
         return token, key
 
+    def test_browser_cannot_register_push_token(self):
+        cookie, _ = self.pair("reader")
+        code, _, _ = self.call(cookie, data={"kind":"registerPush", "token":"ab"*32,
+            "environment":"development"}, extra=[("X-Life-Action","1")])
+        self.assertIn(code, (400,423))
+        with journal.locked() as root:
+            self.assertEqual(journal.push_devices(root), {})
+
     def test_pending_pairing_cli_and_private_files(self):
         cookie, key = self.pair()
         token = cookie.split("=")[1]
