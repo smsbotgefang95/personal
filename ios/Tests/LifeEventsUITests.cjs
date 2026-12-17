@@ -2360,8 +2360,28 @@ for (const phone of [true, false]) test('life event writing fields first and dat
   const { click, select } = await screen(t, phone)
   await click('read', 'first')
   await click('edit')
-  const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-choices', '#le-people', '.le-links', '[name=date]', '[name=endDate]']
+  const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-choices', '[name=mood]', '[name=energy]', '#le-people', '.le-links', '[name=date]', '[name=endDate]']
   for (let i = 1; i < fields.length; i++) {
     assert.ok(select(fields[i-1]).compareDocumentPosition(select(fields[i])) & 4, fields[i])
   }
+})
+
+for (const phone of [true, false]) test('event ratings persist and clear, phone=' + phone, async t => {
+  const { click, select, data, remote } = await screen(t, phone)
+  await remote(d => { d.events[0].energy = 'Energizing' })
+  await click('read', 'first')
+  await click('edit')
+  select('[name=mood][value=Good]').click()
+  await click('save')
+  assert.equal(data().events[0].energy, 'Energizing')
+  await click('edit')
+  select('[name=energy][value=High]').click()
+  await click('save')
+  await click('edit')
+  for (const [key, value] of [['mood','Good'], ['energy','High']]) {
+    assert.equal(select(`[name=${key}]:checked`).value, value)
+    select(`[name=${key}][value=""]`).click()
+  }
+  await click('save')
+  assert.ok(!data().events[0].mood && !data().events[0].energy)
 })

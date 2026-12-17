@@ -96,7 +96,8 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
   const initial = {}
   function rating(key, label, options) {
-    initial[key] = raw?.[key] || ''
+    // An older energy effect must survive edits that leave the level untouched.
+    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
     return `<div class="le-rating" role="group" aria-label="${label}">
       <strong>${label}</strong> · Optional
       <div>${[...options, ''].map((value,i)=>`<label>
@@ -185,7 +186,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
    ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
-   ${decision ? '' : people}
+   ${decision ? '' : checkIn() + people}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
