@@ -243,10 +243,33 @@ echo "🔁 Starting supervised vocabulary API..."
 /bin/bash "$BUILD_DIR/scripts/install-personal-api-service.sh"
 
 # 6. Write/Verify the Nginx Configuration Block
+# Keep the existing TLS listener during a deploy, including when ACME is offline.
+# A new host still uses the HTTP bootstrap and Certbot installer below.
+SITE_CONF="/etc/nginx/sites-available/$NGINX_CONF"
+LISTENER="listen 80;"
+REDIRECT=""
+if [ -f "$SITE_CONF" ] && grep -Eq '^[[:space:]]*listen .*443' "$SITE_CONF"; then
+    CERT_DIR="/etc/letsencrypt/live/$DOMAIN"
+    if ! grep -Fq "ssl_certificate $CERT_DIR/fullchain.pem;" "$SITE_CONF" ||
+       ! grep -Fq "ssl_certificate_key $CERT_DIR/privkey.pem;" "$SITE_CONF"; then
+        echo "Unexpected certificate paths. Leaving the current nginx configuration intact." >&2
+        exit 1
+    fi
+    LISTENER="listen 443 ssl;
+    ssl_certificate $CERT_DIR/fullchain.pem;
+    ssl_certificate_key $CERT_DIR/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;"
+    REDIRECT="server {
+    listen 80;
+    server_name $DOMAIN;
+    return 301 https://$DOMAIN\$request_uri;
+}"
+fi
 echo "🌐 Ensuring Nginx server configuration is updated..."
 sudo tee /etc/nginx/sites-available/$NGINX_CONF > /dev/null <<EOF
 server {
-    listen 80;
+    $LISTENER
     server_name $DOMAIN;
 
     root $WEB_ROOT;
@@ -480,6 +503,7 @@ server {
         add_header Cache-Control "public, no-transform";
     }
 }
+$REDIRECT
 EOF
 
 # 7. Activate the configuration block if not already linked
@@ -496,7 +520,18 @@ sudo systemctl reload nginx
 
 # 9. Secure with SSL via Certbot
 echo "🔒 Confirming SSL status via Certbot..."
-sudo certbot --nginx -d "$DOMAIN" --keep-until-expiring --non-interactive --agree-tos --register-unsafely-without-email
+# Avoid a dependency on ACME availability while the installed certificate
+# is trusted, matches this domain, and has more than 30 days remaining.
+if [ -n "$REDIRECT" ] && (
+    set -o pipefail
+    openssl s_client -connect 127.0.0.1:443 -servername "$DOMAIN" \
+        -verify_hostname "$DOMAIN" -verify_return_error </dev/null 2>/dev/null |
+        openssl x509 -noout -checkend 2592000
+); then
+    echo "Existing HTTPS certificate verified for $DOMAIN."
+else
+    sudo certbot --nginx -d "$DOMAIN" --keep-until-expiring --non-interactive --agree-tos --register-unsafely-without-email
+fi
 
 # Certbot can rewrite the active server block. Re-apply API upload limits after
 # its nginx installer runs so sync endpoints retain their intended payload sizes.
