@@ -774,8 +774,10 @@ function checkOpenHydrationEdit(kind, merged) {
   if (hydrationEventChanged(kind, target.entry, current)) {
     target.stale = true;
     document.getElementById('hydrationEditSave').disabled = true;
-    document.getElementById('hydrationEditStatus').textContent =
-      'This entry changed or was deleted on another device. Close this editor and review the updated history.';
+    const reason = current && current.date !== target.entry.date
+      ? 'This entry moved to ' + current.date + ' at ' + current.time + ' on another device.'
+      : 'This entry changed or was deleted on another device.';
+    document.getElementById('hydrationEditStatus').textContent = reason + ' Close this editor and review the updated history.';
   } else if (!target.entry.revision && current.revision) {
     // An older cached entry was confirmed unchanged. Use its first revision.
     target.entry = current;
@@ -999,29 +1001,14 @@ function renderFluidComparisonChart(rows = lastLoadedRows) {
     delete charts.fluidComparison;
   }
 
+  // The chart and table share the same 6 AM day and unitemized water calculation.
+  const allDays = hydrationDailyData(rows);
   const waterByDate = new Map();
-  rows.forEach(row => {
-    if (!isValidDateString(row.date) || !hasWaterValue(row.water)) return;
-    const amount = Number(row.water);
-    if (Number.isFinite(amount) && amount >= 0) waterByDate.set(row.date, amount);
-  });
-
-  // The API stores one calendar-date water total. Move any timestamped intake
-  // before 6 AM into the previous tracking day for this comparison.
-  readWaterLog().forEach(entry => {
-    const trackingDate = trackingDateForTimestamp(entry.date, entry.time);
-    if (trackingDate === entry.date) return;
-    const amount = Number(entry.amountMl || 0);
-    if (!Number.isFinite(amount) || amount <= 0) return;
-    waterByDate.set(entry.date, Math.max(0, (waterByDate.get(entry.date) || 0) - amount));
-    waterByDate.set(trackingDate, (waterByDate.get(trackingDate) || 0) + amount);
-  });
-
   const urineByDate = new Map();
-  readUrineLog().forEach(entry => {
-    const trackingDate = trackingDateForTimestamp(entry.date, entry.time);
-    urineByDate.set(trackingDate, (urineByDate.get(trackingDate) || 0) + Number(entry.volumeMl || 0));
-  });
+  for (const day of allDays) {
+    if (day.hasWater) waterByDate.set(day.date, day.waterTotal);
+    if (day.urineEntries.length) urineByDate.set(day.date, day.urineTotal);
+  }
 
   const dates = [...new Set([...waterByDate.keys(), ...urineByDate.keys()])]
     .sort()
@@ -1054,7 +1041,7 @@ function renderFluidComparisonChart(rows = lastLoadedRows) {
       }
     }
   });
-  renderHydrationDetails(rows);
+  renderHydrationDetails(rows, allDays);
 
   if (!dates.length) {
     insight.innerHTML = '<strong>No drink or urine volumes recorded yet.</strong>';
@@ -1090,13 +1077,11 @@ function hydrationDailyData(rows = lastLoadedRows) {
     const trackingDate = trackingDateForTimestamp(entry.date, entry.time);
     const amount = waterNumber(entry.amountMl);
     if (amount <= 0) return;
+    // Remove each timestamped drink from its calendar total first. Only
+    // the untimed remainder stays there when an event moves across 6 AM.
+    const calendarDay = days.get(entry.date);
+    if (calendarDay?.waterTotal != null) calendarDay.waterTotal = Math.max(0, calendarDay.waterTotal - amount);
     ensureDay(trackingDate).waterEntries.push(entry);
-    if (trackingDate !== entry.date) {
-      const calendarDay = ensureDay(entry.date);
-      if (calendarDay.waterTotal !== null) calendarDay.waterTotal = Math.max(0, calendarDay.waterTotal - amount);
-      const trackingDay = ensureDay(trackingDate);
-      if (trackingDay.waterTotal !== null) trackingDay.waterTotal += amount;
-    }
   });
 
   readUrineLog().forEach(entry => {
@@ -1108,7 +1093,8 @@ function hydrationDailyData(rows = lastLoadedRows) {
     day.waterEntries.sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
     day.urineEntries.sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
     day.waterItemized = day.waterEntries.reduce((sum, entry) => sum + waterNumber(entry.amountMl), 0);
-    day.waterTotal = Math.max(day.waterTotal === null ? 0 : day.waterTotal, day.waterItemized);
+    day.hasWater = day.waterTotal !== null || day.waterItemized > 0;
+    day.waterTotal = (day.waterTotal ?? 0) + day.waterItemized;
     day.urineTotal = day.urineEntries.reduce((sum, entry) => sum + Number(entry.volumeMl || 0), 0);
     return day;
   }).sort((a, b) => a.date.localeCompare(b.date));
@@ -1120,13 +1106,10 @@ function dateMinusDays(dateStr, count) {
   return localDateStr(date);
 }
 
+let hydrationRangeDays = 14;
 function setHydrationDateRange(days) {
-  const data = hydrationDailyData();
-  const availableDates = data.map(day => day.date);
-  const end = availableDates.length ? availableDates[availableDates.length - 1] : currentTrackingDateStr();
-  const start = days === 0 && availableDates.length ? availableDates[0] : dateMinusDays(end, Math.max(0, days - 1));
-  document.getElementById('hydrationStartDate').value = start;
-  document.getElementById('hydrationEndDate').value = end;
+  hydrationRangeDays = days;
+  document.getElementById('hydrationStartDate').value = '';
   renderHydrationDetails();
 }
 
@@ -1135,17 +1118,20 @@ function hydrationEntryTime(entry, trackingDate) {
   return `${entry.time}${nextDay}`;
 }
 
-function renderHydrationDetails(rows = lastLoadedRows) {
+function renderHydrationDetails(rows = lastLoadedRows, allDays = hydrationDailyData(rows)) {
   const table = document.getElementById('hydrationDetailTable');
   const summary = document.getElementById('hydrationDetailSummary');
   if (!table || !summary) return;
-  const allDays = hydrationDailyData(rows);
   const startInput = document.getElementById('hydrationStartDate');
   const endInput = document.getElementById('hydrationEndDate');
-  if (!startInput.value || !endInput.value) {
+  // Follow the latest tracking date for the presets, including after a phone
+  // date correction. A manually selected range stays fixed across refreshes.
+  const following = startInput.dataset.auto === startInput.value && endInput.dataset.auto === endInput.value;
+  if (!startInput.value || !endInput.value || following) {
     const end = allDays.length ? allDays[allDays.length - 1].date : currentTrackingDateStr();
-    endInput.value = end;
-    startInput.value = dateMinusDays(end, 13);
+    const start = hydrationRangeDays ? dateMinusDays(end, hydrationRangeDays - 1) : allDays[0]?.date || end;
+    endInput.value = endInput.dataset.auto = end;
+    startInput.value = startInput.dataset.auto = start;
   }
   if (startInput.value > endInput.value) {
     table.innerHTML = '<div class="hydration-detail-empty">The From date must be on or before the To date.</div>';
@@ -1214,7 +1200,7 @@ function renderQuickUrineLog() {
   const total = urineTotalForTrackingDate(trackingDate);
   const totalEl = document.getElementById('urineLogTotal');
   totalEl.textContent = `Urine saved: ${total} mL`;
-  totalEl.title = `${entries.length} visit${entries.length === 1 ? '' : 's'} since today at 6 AM · Open detailed urine log`;
+  totalEl.title = `${entries.length} visit${entries.length === 1 ? '' : 's'} since ${trackingDate} at 6 AM · Open detailed urine log`;
 }
 
 function logUrineQuick() {
@@ -1326,7 +1312,7 @@ function renderUrineLog(dateStr = currentTrackingDateStr()) {
   const entries = urineEntriesForTrackingDate(dateStr)
     .sort((a, b) => `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`) || String(b.createdAt).localeCompare(String(a.createdAt)));
   const total = entries.reduce((sum, entry) => sum + Number(entry.volumeMl), 0);
-  const label = dateStr === currentTrackingDateStr() ? "Today’s entries since 6 AM" : `${dateStr} entries from 6 AM`;
+  const label = dateStr === currentTrackingDateStr() && dateStr === localDateStr() ? "Today’s entries since 6 AM" : `${dateStr} entries from 6 AM`;
   const title = document.getElementById('urineHistoryTitle');
   title.dataset.trackingDate = dateStr;
   title.textContent = `${label} · ${entries.length} visit${entries.length === 1 ? '' : 's'} · ${total} mL`;
@@ -1335,7 +1321,7 @@ function renderUrineLog(dateStr = currentTrackingDateStr()) {
     const retry = entry.synced ? '' : urineAdminKey()
       ? `<button type="button" class="sync-connect-button" data-sync-id="${escapeHtml(entry.id)}">Sync this entry</button>`
       : '<span class="urine-log-detail">On this browser</span>';
-    return `<div class="urine-log-row"><div><div class="urine-log-main">${escapeHtml(entry.time)} · ${escapeHtml(entry.volumeMl)} mL</div>${details ? `<div class="urine-log-detail">${details}</div>` : ''}</div>${retry}<button type="button" class="urine-log-delete" data-delete-id="${escapeHtml(entry.id)}" aria-label="Delete urine entry">🗑</button></div>`;
+    return `<div class="urine-log-row"><div><div class="urine-log-main">${escapeHtml(hydrationEntryTime(entry, dateStr))} · ${escapeHtml(entry.volumeMl)} mL</div>${details ? `<div class="urine-log-detail">${details}</div>` : ''}</div>${retry}<button type="button" class="urine-log-delete" data-delete-id="${escapeHtml(entry.id)}" aria-label="Delete urine entry">🗑</button></div>`;
   }).join('') : '<div class="urine-log-detail">No entries for this date yet.</div>';
   renderUrineHistoryDays(dateStr);
 }
@@ -1360,9 +1346,9 @@ function renderUrineHistoryDays(selectedDate = currentTrackingDateStr()) {
     const total = dayEntries.reduce((sum, entry) => sum + Number(entry.volumeMl || 0), 0);
     const entryDetails = dayEntries.map(entry => {
       const details = [entry.color, entry.urgency ? `${entry.urgency} urgency` : ''].filter(Boolean).map(escapeHtml).join(' · ');
-      return `<span class="water-history-day-entry"><span><strong>${escapeHtml(entry.time)}</strong>${details ? `<span class="urine-log-detail">${details}</span>` : ''}</span><span>${escapeHtml(entry.volumeMl)} mL</span></span>`;
+      return `<span class="water-history-day-entry"><span><strong>${escapeHtml(hydrationEntryTime(entry, dateStr))}</strong>${details ? `<span class="urine-log-detail">${details}</span>` : ''}</span><span>${escapeHtml(entry.volumeMl)} mL</span></span>`;
     }).join('');
-    const dateLabel = dateStr === currentTrackingDateStr() ? `Today · ${dateStr}` : dateStr;
+    const dateLabel = dateStr === currentTrackingDateStr() && dateStr === localDateStr() ? `Today · ${dateStr}` : dateStr;
     return `<button type="button" class="water-history-day${dateStr === selectedDate ? ' active' : ''}" onclick="showUrineHistoryDate('${escapeHtml(dateStr)}')"><span class="water-history-day-header"><span class="water-history-day-date">${escapeHtml(dateLabel)}</span><span class="water-history-day-total">${escapeHtml(total)} mL</span></span><span class="water-history-day-entries">${entryDetails}</span></button>`;
   }).join('');
 }

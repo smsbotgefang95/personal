@@ -22,6 +22,7 @@ SPEC = importlib.util.spec_from_file_location("personal_api", ROOT / "server/voc
 API = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(API)
 DAY = "2026-12-15"
+NEXT_DAY = "2026-12-16"
 KEY = "test-grant"
 DAILY = "/api/kpi-day"
 SLEEP = DAILY + "?sleepTracked=1"
@@ -49,9 +50,19 @@ class Handler(API.Handler):
 
 
 class DayTest(unittest.TestCase):
+    @property
+    def row(self):
+        return self.rows[DAY]
+
+    @row.setter
+    def row(self, value):
+        self.rows[DAY] = value
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
+        self.rows = {}
+        self.commits = []
         self.row = {"date": DAY, "water": 450, "stopWaterTime": "2:05 PM", "sleepScore": 0,
                     "nightUrination": 0, "minutesAwake": 0, "moodReason": "Busy", "workout": "NA"}
         self.reads = self.writes = 0
@@ -74,11 +85,13 @@ class DayTest(unittest.TestCase):
         self.assertNotIn(KEY, url)
         self.assertNotIn(PAIRED, url)
         query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True))
-        self.assertEqual(query["date"], DAY)
+        day = query["date"]
+        self.assertIn(day, self.rows)
+        row = self.rows[day]
         action = query.pop("action")
         if action == "getForDate":
             self.reads += 1
-            result = {"found": self.row is not None, **(self.row or {})}
+            result = {"found": row is not None, **(row or {})}
             if self.fail == "bad_read":
                 result = {"error": url}
             if self.fail == "wrong_day":
@@ -88,27 +101,30 @@ class DayTest(unittest.TestCase):
         else:
             self.assertEqual(action, "update")
             self.writes += 1
-            if self.fail == "before":
+            if self.fail in ("before", ("before", day)):
                 raise TimeoutError(url)
+            if self.fail == "reject_creation" and row is None:
+                return io.BytesIO(b'{"success":false}')
             if "previousWater" in query:
                 self.assertEqual(set(query), {"date", "previousWater", "previousStopWaterTime", "water", "stopWaterTime"})
                 if self.fail == "racing_drink":
-                    self.row.update(water="500", stopWaterTime="3:12 PM")
-                if (str(self.row["water"]) != query["previousWater"] or
-                        API.kpi_clock(self.row["stopWaterTime"]) != query["previousStopWaterTime"]):
+                    row.update(water="500", stopWaterTime="3:12 PM")
+                if (str(row["water"]) != query["previousWater"] or
+                        API.kpi_clock(row["stopWaterTime"]) != query["previousStopWaterTime"]):
                     return io.BytesIO(b'{"success":false}')
-                self.row["water"] = "" if query["water"] == "0" else query["water"]
+                row["water"] = "" if query["water"] == "0" else query["water"]
                 if self.fail != "ignored_stop":
-                    self.row["stopWaterTime"] = ""
+                    row["stopWaterTime"] = ""
                 result = {"success": True, "waterUpdated": True}
             else:
                 self.assertEqual(set(query), (FIELDS - {"sleepTracked"}) | {"date"})
-                self.row = query
+                self.rows[day] = query
                 result = {"success": True}
-            if self.fail == "after":
+            self.commits.append(day)
+            if self.fail in ("after", ("after", day)):
                 raise TimeoutError(url)
             if self.fail == "mismatch":
-                self.row["badMood"] = "Yes"
+                self.rows[day]["badMood"] = "Yes"
         return io.BytesIO(json.dumps(result).encode())
 
     def request(self, body=None, *, status=200, path=None, key=KEY, headers=(), verb=None):
@@ -209,11 +225,194 @@ class DayTest(unittest.TestCase):
         self.request({}, path=endpoint, verb="PUT", headers=tag(original)+["Content-Length: 2"], key=PAIRED, status=400)
         body = {"time": "10:45", "amountMl": 200}
         for bad in [b'null', b'{"time":"09:00","amountMl":150,"amountMl":800}', b'[]', {}, {"time": "12:10"},
-                    {**body, "date": DAY}, {**body, "time": "24:00"}, {**body, "time": "7:30"},
+                    {**body, "id": original["id"]}, {**body, "time": "24:00"}, {**body, "time": "7:30"},
                     *({**body, "amountMl": v} for v in (False, 0, None, "102", 1.5, 5001))]:
             self.request(bad, path=endpoint, verb="PUT", headers=tag(original), key=PAIRED, status=400)
         self.assertEqual(self.request(path=WATER)["entries"], [original])
         self.assertEqual(self.writes, 1)
+
+    def test_urine_date_move_keeps_identity_and_exact_local_clock(self):
+        original = self.request(VISIT, path=URINE, key=PAIRED)["entry"]
+        endpoint = URINE + "/" + original["id"]
+        neighbor = self.request({**VISIT, "id": "earlier", "time": "06:00"}, path=URINE)["entry"]
+        # The client applies the 06:00 grouping rule. Never shift the actual
+        # date or time while moving between tracking days, including leap day.
+        body = {"date": "2028-02-29", "time": "05:59", "volumeMl": 260, "color": "", "urgency": "Moderate"}
+        moved = self.request(body, path=endpoint, verb="PUT", headers=tag(original), key=PAIRED)
+        self.assertIsNone(moved["totalMl"])
+        entry = moved["entry"]
+        self.assertNotEqual(entry["revision"], original["revision"])
+        self.assertEqual(entry, {**original, **body, "revision": entry["revision"]})
+        self.assertEqual(self.request(path=URINE)["entries"], [neighbor, entry])
+        self.request({**body, "date": DAY}, path=endpoint, verb="PUT", headers=tag(original), key=PAIRED, status=412)
+        self.request(path=endpoint, verb="DELETE", headers=tag(original), key=PAIRED, status=412)
+        self.assertEqual(self.request(path=URINE)["entries"], [neighbor, entry])
+        earlier = {**body, "date": "2026-01-01", "time": "06:00"}
+        restored = self.request(earlier, path=endpoint, verb="PUT", headers=tag(entry))["entry"]
+        self.assertEqual(self.request(path=URINE)["entries"], [restored, neighbor])
+        self.assertEqual(restored["id"], original["id"])
+        self.assertEqual(self.reads + self.writes, 0)
+        self.assertNotIn('"revision"', API.URINE_LOG_DATA_PATH.read_text())
+
+    def test_move_requires_canonical_day_complete_edit_and_revision(self):
+        for path, event, fields in (
+            (WATER, DRINK, ("amountMl", "time")),
+            (URINE, VISIT, ("volumeMl", "time", "color", "urgency")),
+        ):
+            original = self.request(event, path=path)["entry"]
+            endpoint = path + "/" + original["id"]
+            body = {k: original[k] for k in fields}
+            for day in ("", None, False, 20261231, "2026-02-29", "2026-2-09", "2026-13-01", DAY + "T10:32"):
+                self.request({**body, "date": day}, path=endpoint, verb="PUT", headers=tag(original),
+                             key=PAIRED, status=400)
+            different = {**body, "date": "2026-12-16"}
+            self.request(different, path=endpoint, verb="PUT", status=400)
+            self.request(different, path=endpoint, verb="PUT", key=PAIRED, status=428)
+            for grant in (KEY, PAIRED):
+                self.request({"date": different["date"], "time": "15:20"}, path=endpoint, verb="PUT",
+                             headers=tag(original), key=grant, status=400)
+                self.request(different, path=endpoint, verb="PUT", headers=['If-Match: "' + '0'*64 + '"'],
+                             key=grant, status=412)
+            self.assertEqual(self.request(path=path)["entries"], [original])
+            # Old clients include the same date, sometimes with partial edits.
+            unchanged = self.request({"date": DAY, "time": event["time"]}, path=endpoint, verb="PUT")
+            self.assertEqual(unchanged["entry"], original)
+            explicit = self.request({**body, "date": DAY}, path=endpoint, verb="PUT", headers=tag(original), key=PAIRED)
+            self.assertEqual(explicit["entry"], original)
+
+    def move_drink(self, original, *, status=200, **edits):
+        body = {"date": NEXT_DAY, "time": "00:01", "amountMl": 300, **edits}
+        return self.request(body, path=WATER + "/" + original["id"], verb="PUT", headers=tag(original),
+                            key=PAIRED, status=status)
+
+    def assert_balance(self, day, total, stop):
+        fields = self.request(path=DAILY + "?date=" + day)["fields"]
+        self.assertEqual((fields["water"], fields["stopWaterTime"]), (total, stop))
+        return fields
+
+    def test_water_move_preserves_both_legacy_balances_and_other_records(self):
+        # Both days already have a legacy amount and one other itemized drink.
+        self.rows[NEXT_DAY] = {"date": NEXT_DAY, "water": 225, "stopWaterTime": "5:30 PM",
+                               "sleepScore": 95, "massage": "Yes", "nightUrination": 0}
+        neighbor = self.request({**DRINK, "id": "stay", "time": "08:00", "amountMl": 100}, path=WATER)["entry"]
+        other = self.request({**DRINK, "id": "other", "date": NEXT_DAY, "time": "11:00", "amountMl": 50},
+                             path=WATER)["entry"]
+        original = self.request({**DRINK, "time": "16:40"}, path=WATER)["entry"]
+        self.request({"date": DAY, "base": {"sleepTracked": ""}, "changes": {"sleepTracked": "No"}})
+        before = self.assert_balance(DAY, "700", "16:40")
+        destination = self.assert_balance(NEXT_DAY, "275", "17:30")
+        self.commits.clear()
+        result = self.move_drink(original, time="14:10")
+        self.assertEqual(result["totalMl"], 575)
+        moved = result["entry"]
+        self.assertNotEqual(original["revision"], moved["revision"])
+        self.assertEqual(moved, {**original, "date": NEXT_DAY, "time": "14:10", "amountMl": 300,
+                                 "revision": moved["revision"]})
+        self.assertEqual(self.assert_balance(DAY, "550", "14:05"), {**before, "water": "550", "stopWaterTime": "14:05"})
+        self.assertEqual(self.assert_balance(NEXT_DAY, "575", "17:30"), {**destination, "water": "575"})
+        self.assertEqual(self.request(path=WATER)["entries"], [neighbor, other, moved])
+        self.move_drink(original, time="14:10", status=412)
+        self.assertEqual(self.commits, [NEXT_DAY, DAY])
+        self.assertNotIn("pendingMove", API.load_water_log_payload())
+        self.assertNotIn('"revision"', API.WATER_LOG_DATA_PATH.read_text())
+
+    def test_move_sole_drink_to_new_date_then_return(self):
+        self.row.update(water="", stopWaterTime="")
+        self.rows[NEXT_DAY] = None
+        original = self.request(DRINK, path=WATER)["entry"]
+        unchanged = {k: v for k, v in self.row.items() if k not in ("water", "stopWaterTime")}
+        result = self.move_drink(original)
+        self.assertEqual(result["totalMl"], 300)
+        self.assertEqual(self.row, {**unchanged, "water": "", "stopWaterTime": ""})
+        self.assert_balance(NEXT_DAY, "300", "00:01")
+        self.assertEqual(self.request(path=WATER)["entries"], [result["entry"]])
+        returned = self.move_drink(result["entry"], date=DAY, time="23:59", amountMl=125)
+        self.assert_balance(DAY, "125", "23:59")
+        self.assert_balance(NEXT_DAY, "", "")
+        self.assertEqual(self.request(path=WATER)["entries"], [returned["entry"]])
+        self.assertEqual(returned["entry"]["id"], original["id"])
+
+    def test_move_rejected_destination_leaves_original_day_alone(self):
+        original = self.request(DRINK, path=WATER)["entry"]
+        before = dict(self.row)
+        self.rows[NEXT_DAY] = None
+        self.commits.clear()
+        self.fail = "reject_creation"
+        self.move_drink(original, status=502)
+        self.fail = None
+        self.assertEqual(self.request(path=WATER)["entries"], [original])
+        self.assertIsNone(self.rows[NEXT_DAY])
+        self.assertNotIn("pendingMove", API.load_water_log_payload())
+        self.rows[NEXT_DAY] = {"date": NEXT_DAY, "water": "0.45", "stopWaterTime": "7:00 PM"}
+        self.move_drink(original, status=422)
+        self.assertEqual(self.commits, [])
+        self.assertEqual(self.row, before)
+        self.assertEqual(self.request(path=WATER)["entries"], [original])
+
+    def test_water_move_recovers_lost_replies_at_each_write(self):
+        # No first write means no change. Once the destination is committed,
+        # a normal read must finish the interrupted source exactly once.
+        for phase, day in (("before", NEXT_DAY), ("after", NEXT_DAY), ("before", DAY), ("after", DAY)):
+            store = API.WATER_LOG_DATA_PATH.with_name(f"move-{phase}-{day}.json")
+            with self.subTest(phase=phase, day=day), patch.object(API, "WATER_LOG_DATA_PATH", store):
+                self.row = {"date": DAY, "water": "", "stopWaterTime": "", "sleepScore": 0}
+                self.rows[NEXT_DAY] = {"date": NEXT_DAY, "water": 120, "stopWaterTime": "10:12 AM"}
+                original = self.request(DRINK, path=WATER)["entry"]
+                self.commits.clear()
+                self.fail = (phase, day)
+                self.move_drink(original, status=502)
+                self.fail = None
+                self.row["moodReason"] = "Interleaved note"
+                if phase == "before" and day == NEXT_DAY:
+                    self.assertEqual(self.request(path=WATER)["entries"], [original])
+                    self.assert_balance(DAY, "150", "10:32")
+                    self.assert_balance(NEXT_DAY, "120", "10:12")
+                    self.assertEqual(self.commits, [])
+                else:
+                    if day == DAY:
+                        self.assert_balance(DAY, "", "")
+                    history = self.request(path=WATER)
+                    self.assertEqual(set(history), {"entries", "updatedAt"})
+                    moved, = history["entries"]
+                    self.assertEqual((moved["id"], moved["date"], moved["amountMl"], moved["time"]),
+                                     (original["id"], NEXT_DAY, 300, "00:01"))
+                    self.assert_balance(DAY, "", "")
+                    self.assert_balance(NEXT_DAY, "420", "10:12")
+                    self.move_drink(original, status=412)
+                    self.assertEqual(self.commits, [NEXT_DAY, DAY])
+                self.assertNotIn("pendingMove", API.load_water_log_payload())
+                self.assertEqual(self.row["moodReason"], "Interleaved note")
+
+    def test_destination_changes_while_saving_the_origin(self):
+        self.rows[NEXT_DAY] = {"date": NEXT_DAY, "water": "", "stopWaterTime": ""}
+        original = self.request(DRINK, path=WATER)["entry"]
+        writer = API.write_water_balance
+
+        def intervening_edit(day, current, after):
+            receipt = writer(day, current, after)
+            if day == DAY:
+                self.rows[NEXT_DAY].update(water="", stopWaterTime="")
+            return receipt
+
+        self.commits.clear()
+        with patch.object(API, "write_water_balance", side_effect=intervening_edit):
+            self.move_drink(original, status=502)
+        self.request(path=WATER, status=503)
+        self.assertEqual(self.commits, [NEXT_DAY, DAY])
+        self.assertEqual(self.rows[NEXT_DAY]["water"], "")
+
+    def test_move_recovery_stops_if_a_day_changed(self):
+        self.rows[NEXT_DAY] = {"date": NEXT_DAY, "water": "", "stopWaterTime": ""}
+        original = self.request(DRINK, path=WATER)["entry"]
+        self.commits.clear()
+        self.fail = ("after", NEXT_DAY)
+        self.move_drink(original, status=502)
+        self.fail = None
+        self.row.update(water="735", stopWaterTime="7:50 PM")
+        self.request(path=WATER, status=503)
+        self.assertEqual(self.commits, [NEXT_DAY])
+        self.assertEqual((self.row["water"], self.row["stopWaterTime"]), ("735", "7:50 PM"))
+        self.assertIn("pendingMove", API.load_water_log_payload())
 
     def test_legacy_site_and_unrecognized_urine_labels(self):
         original = self.request({**VISIT, "color": "Amber"}, path=URINE)["entry"]

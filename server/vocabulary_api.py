@@ -1839,6 +1839,7 @@ def kpi_day(day, changes=None, base=None):
     # only touched fields into a fresh read so unrelated edits survive.
     with WATER_LOG_LOCK:
         tracked = sleep_tracking()
+        history = water_history(day)
         current = kpi_fields(day)
         current["sleepTracked"] = tracked.get(day, "")
         if changes:
@@ -1847,7 +1848,6 @@ def kpi_day(day, changes=None, base=None):
             if changes.keys() & {"water", "stopWaterTime"}:
                 if "water" in changes:
                     water_milliliters(current["water"])
-                history = load_water_log_payload()
                 settle_water(history, day, current)
                 if "water" in changes:
                     itemized = sum(item["amountMl"] for item in history["entries"] if item["date"] == day)
@@ -1909,6 +1909,110 @@ class HydrationConflict(Exception):
     pass
 
 
+def water_history(day=None):
+    # Called under WATER_LOG_LOCK. A reader must never see an old event ID on
+    # one day together with the new totals for the other. Unrelated check-ins
+    # can still proceed while a move awaits a worksheet retry.
+    payload = load_water_log_payload()
+    move = payload.get("pendingMove")
+    if move and (day is None or day in move["rows"]):
+        finish_water_move(payload)
+    return payload
+
+
+def water_balance(payload, day, current, original, replacement, legacy_stops):
+    """Compute one day's balance, retaining any older non-itemized amount."""
+    events = [item for item in payload["entries"] if item["date"] == day]
+    itemized = sum(item["amountMl"] for item in events)
+    extra = max(0, water_milliliters(current["water"]) - itemized)
+    stop = current["stopWaterTime"]
+    if not extra or not stop:
+        legacy_stops.pop(day, None)
+    elif not any(item["time"] == stop for item in events):
+        legacy_stops[day] = stop
+    if original:
+        events = [item for item in events if item["id"] != original["id"]]
+    if replacement:
+        events.append(replacement)
+    total = extra + sum(item["amountMl"] for item in events)
+    stop = max([legacy_stops.get(day, "")] + [item["time"] for item in events])
+    return {"water": str(total) if total else "", "stopWaterTime": stop if total else ""}
+
+
+def write_water_balance(day, current, after):
+    if not after["stopWaterTime"]:
+        return save_water_reduction(day, current, after["water"])
+    return kpi_save(day, {**current, **after})
+
+
+def water_pair(fields):
+    return {key: fields[key] for key in ("water", "stopWaterTime")}
+
+
+def finish_water_move(payload, initial=None):
+    # Sheets writes one row at a time. Only replay absolute balances, never
+    # increments. Keep the ID on its original date until both writes verify.
+    move = payload["pendingMove"]
+    origin, destination = move["original"]["date"], move["entry"]["date"]
+    rows = move["rows"]
+    if move["original"] not in payload["entries"]:
+        raise RuntimeError("Water entry changed during move")
+    observed = initial or {day: kpi_fields(day) for day in (origin, destination)}
+    if initial is None and all(water_pair(observed[d]) == rows[d]["before"] for d in rows):
+        # A failure before any write leaves nothing to apply on a refresh.
+        del payload["pendingMove"]
+        write_water_log(payload)
+        return
+    for day in rows:
+        if water_pair(observed[day]) not in (rows[day]["before"], rows[day]["after"]):
+            raise RuntimeError("Water balance changed during move")
+    if (water_pair(observed[origin]) == rows[origin]["after"] and
+            water_pair(observed[destination]) != rows[destination]["after"]):
+        # Our writer always saves the destination first. An out-of-order
+        # change can only be a different writer, never a retry to apply.
+        raise RuntimeError("Destination changed during move")
+    # Verify that the destination is writable before reducing the original.
+    for day in (destination, origin):
+        after = rows[day]["after"]
+        if water_pair(observed[day]) == after:
+            continue
+        current = kpi_fields(day) if day == origin else observed[day]
+        if water_pair(current) != rows[day]["before"]:
+            raise RuntimeError("Water balance changed during move")
+        saved = write_water_balance(day, current, after)
+        if water_pair(saved) != after:
+            raise RuntimeError("Could not verify water move")
+    # A legacy spreadsheet editor doesn't take the local API lock.
+    if water_pair(kpi_fields(destination)) != rows[destination]["after"]:
+        raise RuntimeError("Destination changed during move")
+    payload["entries"].remove(move["original"])
+    payload["entries"].append(move["entry"])
+    payload["entries"].sort(key=lambda item: (item["date"], item["time"], item["createdAt"]))
+    payload["updatedAt"] = utc_iso_now()
+    payload["legacyStops"] = move["legacyStops"]
+    del payload["pendingMove"]
+    write_water_log(payload)
+
+
+def move_water(payload, original, entry):
+    origin, destination = original["date"], entry["date"]
+    observed = {day: kpi_fields(day) for day in (origin, destination)}
+    for day, fields in observed.items():
+        settle_water(payload, day, fields)
+    if original not in payload["entries"]:
+        raise HydrationConflict
+    stops = dict(payload.get("legacyStops", {}))
+    rows = {}
+    for day, current in observed.items():
+        after = water_balance(payload, day, current, original if day == origin else None,
+                              entry if day == destination else None, stops)
+        rows[day] = {"before": water_pair(current), "after": after}
+    payload["pendingMove"] = {"original": original, "entry": entry, "rows": rows, "legacyStops": stops}
+    write_water_log(payload)
+    finish_water_move(payload, observed)
+    return int(rows[destination]["after"]["water"]), entry
+
+
 def change_water(payload, entry, *, original=None, delete=False, conditional=False):
     day = entry["date"]
     current = kpi_fields(day)
@@ -1925,22 +2029,8 @@ def change_water(payload, entry, *, original=None, delete=False, conditional=Fal
     if matched != original:
         raise RuntimeError("Water entry changed")
 
-    # Legacy browser drinks may exist only as an aggregate and stop time.
-    # Preserve that last known time when the latest synced drink is removed.
-    events = [item for item in payload["entries"] if item["date"] == day]
-    itemized = sum(item["amountMl"] for item in events)
-    legacy_stops = payload.setdefault("legacyStops", {})
-    stop = current["stopWaterTime"]
-    if total <= itemized or not stop:
-        legacy_stops.pop(day, None)
-    elif not any(item["time"] == stop for item in events):
-        legacy_stops[day] = stop
-    if original and stop == original["time"]:
-        stop = max([legacy_stops.get(day, "")] + [item["time"] for item in events if item["id"] != entry["id"]])
-    if not delete:
-        stop = max(stop, entry["time"])
-    total = max(0, max(itemized, total) - (original["amountMl"] if original else 0) + (0 if delete else entry["amountMl"]))
-    updated = {**current, "water": str(total) if total else "", "stopWaterTime": stop if total else ""}
+    updated = water_balance(payload, day, current, original, None if delete else entry,
+                            payload.setdefault("legacyStops", {}))
     # One private intent per day. Only confirmed entries appear in GET.
     payload.setdefault("pending", {})[day] = {
         "id": entry["id"], "entry": None if delete else entry,
@@ -1948,12 +2038,9 @@ def change_water(payload, entry, *, original=None, delete=False, conditional=Fal
         "after": [updated["water"], updated["stopWaterTime"]],
     }
     write_water_log(payload)
-    if delete and not updated["stopWaterTime"] and updated != current:
-        saved = save_water_reduction(day, current, updated["water"])
-    else:
-        saved = kpi_save(day, updated) if updated != current else current
+    saved = write_water_balance(day, current, updated) if updated != water_pair(current) else current
     settle_water(payload, day, saved)
-    return total, entry
+    return int(updated["water"] or 0), entry
 
 
 def add_water_entry(incoming, now=None):
@@ -1961,7 +2048,7 @@ def add_water_entry(incoming, now=None):
     if not entry:
         return 400, {"ok": False, "error": "invalid_entry", "message": "Enter a water amount between 1 and 5000 milliliters."}
     with WATER_LOG_LOCK:
-        payload = load_water_log_payload()
+        payload = water_history()
         day_total, entry = change_water(payload, entry)
     return 200, {"ok": True, "entry": entry, "totalMl": day_total, "message": f"Logged {entry['amountMl']} milliliters of water. Today's total is {day_total} milliliters."}
 
@@ -1976,23 +2063,30 @@ def hydration_item(entry):
     return {**entry, "revision": hydration_revision(entry)}
 
 
-def hydration_edit(kind, original, incoming, *, legacy):
+def hydration_edit(kind, original, incoming, *, legacy, conditional):
     volume = "amountMl" if kind == "water" else "volumeMl"
     editable = {"time", volume}
     if kind == "urine":
         editable.update(("color", "urgency"))
     if not isinstance(incoming, dict):
         raise ValueError
+    day = incoming.get("date", original["date"])
+    if not isinstance(day, str) or datetime.strptime(day, "%Y-%m-%d").date().isoformat() != day:
+        raise ValueError
+    # A day change affects two histories. Even the legacy site needs the
+    # current revision and a complete edit to move an entry.
+    if day != original["date"] and (not conditional or not editable.issubset(incoming)):
+        raise ValueError
     if legacy:
         # Older dashboards submit the whole cached object and may edit a
         # subset. Never copy its immutable fields or cache flags into storage.
-        fixed = {"id", "source", "createdAt", "date"}
-        if (not editable.intersection(incoming) or set(incoming) - editable - fixed - {"synced", "revision"}
+        fixed = {"id", "source", "createdAt"}
+        if (not editable.intersection(incoming) or set(incoming) - editable - fixed - {"date", "synced", "revision"}
                 or any(incoming[k] != original[k] for k in fixed.intersection(incoming))):
             raise ValueError
-    elif set(incoming) != editable:
+    elif set(incoming) - {"date"} != editable:
         raise ValueError
-    updated = {**original, **{k: incoming[k] for k in editable if k in incoming}}
+    updated = {**original, "date": day, **{k: incoming[k] for k in editable if k in incoming}}
     if not isinstance(updated["time"], str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", updated["time"], re.ASCII):
         raise ValueError
     if type(updated[volume]) is not int or not (1 if kind == "water" else 5) <= updated[volume] <= 5000:
@@ -2009,7 +2103,7 @@ def hydration_edit(kind, original, incoming, *, legacy):
 def mutate_hydration(kind, entry_id, edits, revision, *, legacy):
     water = kind == "water"
     with WATER_LOG_LOCK if water else URINE_LOG_LOCK:
-        payload = load_water_log_payload() if water else load_urine_log_payload()
+        payload = water_history() if water else load_urine_log_payload()
         original = next((e for e in payload["entries"] if e["id"] == entry_id), None)
         if revision and (original is None or not hmac.compare_digest(revision, hydration_revision(original))):
             raise HydrationConflict
@@ -2018,9 +2112,12 @@ def mutate_hydration(kind, entry_id, edits, revision, *, legacy):
             if delete:
                 return 200, {"ok": True, "deleted": False, "totalMl": None}
             return 404, {"ok": False, "error": "entry_not_found"}
-        entry = original if delete else hydration_edit(kind, original, edits, legacy=legacy)
+        entry = original if delete else hydration_edit(kind, original, edits, legacy=legacy,
+                                                        conditional=revision is not None)
         total = None
-        if water:
+        if water and entry["date"] != original["date"]:
+            total, entry = move_water(payload, original, entry)
+        elif water:
             total, entry = change_water(payload, entry, original=original, delete=delete,
                                         conditional=revision is not None)
         elif delete or original != entry:
@@ -3032,7 +3129,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.daily_authorized("water", WATER_LOG_ADMIN_KEY):
                 return
             try:
-                payload = load_water_log_payload()
+                with WATER_LOG_LOCK:
+                    payload = water_history()
             except (OSError, ValueError, RuntimeError):
                 return self.send_json(503, {"ok": False, "error": "history_unavailable"})
             self.send_json(200, {"entries": [hydration_item(e) for e in payload["entries"]], "updatedAt": payload["updatedAt"]})
