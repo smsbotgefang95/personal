@@ -1246,10 +1246,22 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
 })
 
 for (const phone of [true,false]) for (const journal of [true,false]) test('alphabetical Life Areas on create and edit, journal='+journal+' phone='+phone, async t => {
-  const {get:find,field,click,server} = await screen(t,{phone})
+  const data = fixture()
+  data.relationships={pat:{id:'pat',kind:'circle',person:'Pat',group:'Friends',additionalGroups:['Coach','Business partners'],date:'2026-01-01',history:[],refs:[]}}
+  const {get:find,field,click,server} = await screen(t,{phone,data})
   const saved = () => server.data.events.at(-1)
+  const pat = (term = 'Pat') => {
+    const input = find('#le-person-query')
+    input.focus()
+    input.value = term
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    const option = find('#le-person-options [role=option]')
+    assert.equal(option.lastElementChild.textContent,'Pat (Business partner · Coach · Friend)')
+    return option
+  }
   await click('compose')
   await click(journal ? 'write' : 'new')
+  pat().click()
   field('title','Area order')
   field('notes','Check the primary area')
   if (journal) chooseSavedTag(find,'Add “Custom”','Custom')
@@ -1302,7 +1314,9 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   assert.deepEqual(badges.map(artwork),created)
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Career'])
+  assert.equal(saved().people,'Pat')
   await click('edit')
+  assert.equal(pat('').getAttribute('aria-checked'),'true')
   search('')
   checkOrder(['Career','Social'])
   assert.deepEqual(chips().map(artwork),created)

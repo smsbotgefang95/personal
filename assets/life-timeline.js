@@ -1447,7 +1447,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
     })
     return true
   }
-  function mount(names, aliases, journalPerson) {
+  function mount(names, aliases, journalPerson, displayOption) {
     const container = document.getElementById('le-people')
     if (!container) return
     mountLinks()
@@ -1516,7 +1516,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
         if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
       },
     })
-    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases, displayPerson: journal ? journalPerson : undefined })
+    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases, displayOption, displayPerson: journal ? journalPerson : undefined })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
       if (warning.textContent === personWarning) warning.textContent = ''
@@ -3675,7 +3675,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     shared:{title:'Goal or experience',stage:'Stage',plan:'What we want to do',when:'Planned or actual date',reflection:'Looking back together'},
     review:{period:'Review period',joy:'Who brought me joy?',support:'Whom did I support?',closer:'Which relationships grew stronger?',care:'Which relationships did I neglect?',repair:'Whom could I thank, forgive or apologize to?',time:'How did I make time for loved ones?',become:'What kind of family member, friend or partner do I want to become?',practice:'How can I live my values and principles?'}
   }
-  const choices={group:['','Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Coach','Coachee','Mentee','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
+  const choices={group:['','Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Mentee','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
   const db=data.relationships||{}, name=p=>PeopleMerge.normalize(data,p||'')
@@ -3726,7 +3726,17 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     return 'Journal labels · '+(profileGroups(x).join(' · ')||'None')
   }
   function editor(){
-    const x=drafts[draftKey]?.fields||state.initial, k=x.kind, p=name(x.person)
+    const x={...(drafts[draftKey]?.fields||state.initial)}, k=x.kind, p=name(x.person)
+    // Keep retired labels editable without changing saved profiles on open.
+    if(k==='circle'){
+      const retired=g=>g==='Coach'||g==='Coachee'
+      if(retired(x.group)){
+        if(!x.custom?.trim()) x.custom=x.group
+        x.group='Custom'
+      }
+      const extra=(x.additionalGroups||[]).filter(retired)
+      if(extra.length) x.additionalCustom=[...extra,x.additionalCustom].filter(Boolean).join('\n')
+    }
     cover(menu[k][0],state.base?'Update · previous versions are kept':'New entry')
     const options=[...references()].filter(([id,s])=>k==='review'?id.startsWith('pv:'):
       k==='shared'&&!s.story&&!id.startsWith('pv:')&&!s.ref.startsWith('fwDay:'))
@@ -9722,12 +9732,14 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       return
     }
     // Refresh only the captions during sync so the live draft and caret survive.
-    if (!browser && editor && isJournalEditor() && renderedCache !== replica.cache) {
+    if (editor && renderedCache !== replica.cache) {
       const data = replica.view.data
-      circleLabels = window.circleLabels(data)
+      explorerLabels = window.circleLabels(data)
+      if (!browser) circleLabels = explorerLabels
       for (const el of main.querySelectorAll('[data-profile-name]')) {
         const name = el.dataset.profileName
-        el.textContent = journalPerson(PeopleMerge.resolve(data,name))
+        const format = el.closest('#le-person-options') ? sortedPerson : journalPerson
+        el.textContent = format(PeopleMerge.resolve(data,name))
       }
     }
     if (saving || editor || ['lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
@@ -9792,7 +9804,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
-    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson, sortedPerson)
     mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')

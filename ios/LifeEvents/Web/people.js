@@ -8,7 +8,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateArea, displayPerson } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateArea, displayPerson, displayOption = displayPerson } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -88,9 +88,9 @@ window.JournalPeople = (() => {
     const alphabetical = (a,b) => key(a.name).localeCompare(key(b.name))
     // Sort a display copy so saving preserves the original selection order.
     const sortedSelection = () => [...selected].map(([id,name]) => ({id,name})).sort(alphabetical)
-    function captionFor(el,name) {
-      if (displayPerson) el.dataset.profileName = name
-      el.textContent = displayPerson ? displayPerson(name) : name
+    function captionFor(el,name,format = displayPerson) {
+      if (format) el.dataset.profileName = name
+      el.textContent = format ? format(name) : name
     }
     function renderTags() {
       tags.replaceChildren()
@@ -185,7 +185,7 @@ window.JournalPeople = (() => {
         leading.textContent = result.create ? '+' : Array.from(result.name)[0].toUpperCase()
         const text = document.createElement('span')
         if (result.create) text.textContent = 'Add “' + result.name + '”'
-        else captionFor(text,result.name)
+        else captionFor(text,result.name,displayOption)
         option.append(leading, text)
         option.setAttribute('aria-checked', String(!!result.checked))
         if (decorateArea) {

@@ -3060,12 +3060,14 @@
       return
     }
     // Refresh only the captions during sync so the live draft and caret survive.
-    if (!browser && editor && isJournalEditor() && renderedCache !== replica.cache) {
+    if (editor && renderedCache !== replica.cache) {
       const data = replica.view.data
-      circleLabels = window.circleLabels(data)
+      explorerLabels = window.circleLabels(data)
+      if (!browser) circleLabels = explorerLabels
       for (const el of main.querySelectorAll('[data-profile-name]')) {
         const name = el.dataset.profileName
-        el.textContent = journalPerson(PeopleMerge.resolve(data,name))
+        const format = el.closest('#le-person-options') ? sortedPerson : journalPerson
+        el.textContent = format(PeopleMerge.resolve(data,name))
       }
     }
     if (saving || editor || ['lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
@@ -3130,7 +3132,7 @@
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
-    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson, sortedPerson)
     mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
