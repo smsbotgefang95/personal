@@ -6,6 +6,7 @@
 // The session intercepts every request. Cache tests use their own temporary
 // directory and an invalid bootstrap file to avoid accessing the real Keychain.
 import Foundation
+import CryptoKit
 
 private let fixtureKey = String(repeating: "a", count: 64)
 private let unauthorizedKey = String(repeating: "b", count: 64)
@@ -93,6 +94,29 @@ struct LifeEventsBridgeTests {
     }
 
     static func main() async throws {
+        do {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at:folder) }
+            let vault = LocalHealthVault(root:folder,testKey:SymmetricKey(size:.bits256))
+            let sample = "Fictional private observation"
+            try vault.save(["draft:vision":["title":sample]])
+            let restored = try vault.records()
+            precondition((restored["draft:vision"] as? [String:String])?["title"] == sample)
+            let raw = try Data(contentsOf:folder.appendingPathComponent("records"))
+            precondition(raw.range(of:Data(sample.utf8)) == nil)
+            let other = LocalHealthVault(root:folder,testKey:SymmetricKey(size:.bits256))
+            precondition((try? other.records()) == nil)
+            let id = UUID().uuidString
+            try vault.write(Data(sample.utf8),name:id)
+            let attachment = try vault.read(id)
+            precondition(attachment == Data(sample.utf8))
+            try raw.write(to:folder.appendingPathComponent(id))
+            precondition((try? vault.read(id)) == nil)
+            var tampered = raw
+            tampered[0] ^= 1
+            try tampered.write(to:folder.appendingPathComponent("records"))
+            precondition((try? vault.records()) == nil)
+        }
         try checkBackgroundPlan()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [JournalStub.self]

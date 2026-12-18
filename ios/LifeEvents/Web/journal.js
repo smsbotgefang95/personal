@@ -2055,7 +2055,7 @@
     undo()
     render()
   }
-  const centers = {...(!window.LifeJournalWeb?{fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -2368,6 +2368,21 @@
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  const healthSession={records:null,work:null,busy:false,clear(){
+    const wasOpen=this.records!==null
+    this.records=null
+    this.work=null
+    if(wasOpen)native({op:'localHealth',mode:'close'}).catch(()=>{})
+  }}
+  function health(){
+    return window.LifeHealth({state,current:()=>state,session:healthSession,native,now:today(),esc,btn,cover,change,undo,render,notify,stories,data:replica.view.data,wellLabels})
+  }
+  function lockHealth(){
+    if(state.view==='haEditor')undo()
+    healthSession.clear()
+    if(state.view==='haSection')render()
+  }
+  const healthPage=()=>health().page()
   const financePrivacy={open:false}
   function freedom(){
     return window.LifeFreedom({stories,reviewPeriod,state,getState:()=>state,data:replica.view.data,now:today(),planId,esc,btn,link,cover,native,
@@ -2463,6 +2478,7 @@
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
+    haHome:healthPage,haSecurity:healthPage,haSection:healthPage,haExample:healthPage,haEditor:healthPage,
     fiHome:financePage,fiSection:financePage,fiEditor:financePage,fiSample:financePage,fiConsent:financePage,fiSecurity:financePage,
     xpTransform:experimentPage,xpBoard:experimentPage,xpStats:experimentPage,xpWorks:experimentPage,xpHabits:experimentPage,xpPath:experimentPage,xpRecord:experimentPage,xpObservation:experimentPage,
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
@@ -2573,7 +2589,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, haHome:'Healthy aging',haEditor:'Private entry',haSection:'Healthy aging',haExample:'Example',haSecurity:'Health lock', fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -2598,6 +2614,8 @@
             )
   }
   function change(view, ref = '', tab = state.tab) {
+    if(state.view==='haEditor')undo()
+    if(view!=='haEditor'&&healthSession.records)healthSession.clear()
     if(!view.startsWith('fi'))financePrivacy.open=false
     if(state.view==='fiEditor')undo()
     if (history.length > 16) history.shift()
@@ -2605,6 +2623,7 @@
     state = { view, ref, tab, period: state.period, year: state.year, flash: state.flash }
   }
   function undo() {
+    if(healthSession.records)healthSession.clear()
     if(state.view.startsWith('fi'))financePrivacy.open=false
     state = history.pop() || {
       view: state.tab,
@@ -2616,6 +2635,7 @@
     }
   }
   function home(tab) {
+    if(healthSession.records)healthSession.clear()
     financePrivacy.open=false
     if (state.view === 'timeline' && tab !== 'timeline') state.year = state.period.slice(0, 4)
     if (tab === 'timeline' && state.period.slice(0, 4) !== state.year)
@@ -3048,7 +3068,7 @@
         el.textContent = journalPerson(PeopleMerge.resolve(data,name))
       }
     }
-    if (saving || editor || ['lsEditor','bkBuilder','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (saving || editor || ['lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -3227,6 +3247,7 @@
       return manager().act('tmCancel')
     if (action==='untagged' && !browser) manager().reset()
     if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
+    if(!browser&&/^ha[A-Z]/.test(action))return health().act(action,value)
     if(!browser&&/^fi[A-Z]/.test(action))return freedom().act(action,value)
     if(/^xp[A-Z]/.test(action))return experiments().act(action,value)
     if(/^dr[A-Z]/.test(action))return dreams().act(action,value)
@@ -3744,6 +3765,7 @@
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(event.target.closest('#ha-fields'))return health().input()
     if(event.target.closest('#fi-fields'))return freedom().input()
     if(event.target.closest('#xp-fields'))return experiments().input(event.target)
     if(event.target.closest('#dream-fields'))return dreams().input(event.target)
@@ -3856,6 +3878,7 @@
   }
   document.addEventListener('visibilitychange', refreshDay)
   window.addEventListener('journal-command', (e) => {
+    if (e.detail === 'healthLock')return lockHealth()
     if (e.detail === 'financeLock')return lockFinance()
     if (e.detail === 'active') refreshDay()
     if (!browser && e.detail === 'active') replica.resume()

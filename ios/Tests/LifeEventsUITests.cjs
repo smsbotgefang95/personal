@@ -47,6 +47,21 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
+          if(msg.op==='localHealth'){
+            const all=bridge.vault??={}
+            if(msg.mode==='open'){
+              if(bridge.deny)throw Error('locked')
+              return {records:copy(all)}
+            }
+            if(msg.mode==='remove')delete all[msg.id]
+            if(msg.mode==='draft')all['draft:'+msg.id]=msg.value
+            if(['save','discard'].includes(msg.mode))delete all['draft:'+msg.id]
+            if(msg.mode==='save'){
+              const id='h'+Object.keys(all).length
+              all[id]={...msg.value,id,created:id}
+            }
+            return {ok:true}
+          }
           if(msg.op==='financeAccess')return {ok:!bridge.deny,locked:!!bridge.deny}
           if(msg.op==='timeTotals'){bridge.reads=(bridge.reads||0)+1;return bridge.totals}
           if(msg.op==='bookPDF'){bridge.pdf=msg.payload;return {ok:true}}
@@ -3879,4 +3894,68 @@ for(const phone of [true,false])test('Financial Freedom private money reflection
   assert.equal(Object.keys(data().financialPlans).length,4)
   assert.deepEqual(data().events,events)
   assert.equal(bridge.reads,undefined)
+})
+
+for(const phone of [true,false])test('Healthy aging local-only drafts, history, metrics and lock '+phone,async t=>{
+  const {select,click,action,field,data,bridge}=await screen(t,phone)
+  const before=copy(data()),text=()=>select('main').textContent
+  await click('year')
+  await click('haHome')
+  for(const kind of ['vision','metrics','history']){
+    await click('haSection',kind)
+    await click('haExample',kind)
+    assert.match(text(),/Illustrative only/)
+    await click('back')
+    bridge.deny=true
+    await click('haReveal')
+    assert.equal(action('haNew'),null)
+    bridge.deny=false
+    await click('haReveal')
+    await click('haNew')
+    if(kind==='vision'){
+      field('age','80')
+      field('ability','Private walk <b>testing</b>')
+      select("[name=ability]").dispatchEvent(new (select("main").ownerDocument.defaultView.Event)("input",{bubbles:true}))
+      const w=select('main').ownerDocument.defaultView
+      w.dispatchEvent(new w.CustomEvent('journal-command',{detail:'healthLock'}))
+      assert.doesNotMatch(text(),/Private walk/)
+      await click('haReveal')
+      await click('haNew')
+      assert.match(select('[name=ability]').value,/Private walk/)
+    }else if(kind==='metrics'){
+      field('amount','-4')
+      field('unit','kg')
+      await click('haSave')
+      assert.ok(action('haSave'))
+      field('amount','60.5')
+    }else{
+      field('title','Private examination')
+      field('memory','first')
+    }
+    await click('haSave')
+    assert.match(text(),/Private records hidden/)
+    await click('haReveal')
+    assert.match(text(),kind==='vision'?/Private walk/:kind==='metrics'?/60.5 kg.*Monthly and yearly averages/s:/Private examination.*Memory · Walk/s)
+    assert.equal(select('main b'),null)
+    if(kind==='vision'){
+      await click('haRevise','h0')
+      field('age','90')
+      await click('haSave')
+      await click('haReveal')
+      assert.match(text(),/Age 90.*Age 80/s)
+    }
+    await click('back')
+  }
+  assert.equal(Object.keys(bridge.vault).length,4)
+  await click('haSection','history')
+  await click('haReveal')
+  await click('haAsk','h3')
+  await click('haCancel')
+  assert.equal(Object.keys(bridge.vault).length,4)
+  await click('haAsk','h3')
+  await click('haRemove','h3')
+  assert.equal(Object.keys(bridge.vault).length,3)
+  assert.deepEqual(data(),before)
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(bridge.drafts,undefined)
 })
