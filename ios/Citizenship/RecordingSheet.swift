@@ -162,7 +162,7 @@ struct RecordingSheet: View {
     }
 }
 
-private struct EmbeddedRecording: UIViewRepresentable {
+struct EmbeddedRecording: UIViewRepresentable {
     let start: TimeInterval
     let end: TimeInterval
     let token: Int

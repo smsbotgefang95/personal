@@ -17,12 +17,21 @@ final class CitizenshipUITests: XCTestCase {
         firstQuestion.tap()
         let reveal = app.buttons["Show answer"]
         XCTAssertTrue(reveal.waitForExistence(timeout: 10))
+        let pause = app.buttons["Pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        pause.tap()
+        let again = app.buttons["Repeat"]
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        again.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        pause.tap()
         reveal.tap()
         XCTAssertTrue(app.staticTexts["The Constitution"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["《宪法》"].exists)
         app.buttons["Next"].tap()
         XCTAssertTrue(app.staticTexts["What does the Constitution do?"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["The Constitution"].exists)
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
 
         app.tabBars.buttons["Words"].tap()
         XCTAssertTrue(app.navigationBars["Vocabulary"].waitForExistence(timeout: 5))

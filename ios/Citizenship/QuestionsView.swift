@@ -215,6 +215,9 @@ struct QuestionReader: View {
     @Environment(StudyPlayer.self) private var player
     @AppStorage("showChinese") private var showChinese = true
     @State private var revealed = false
+    @Environment(\.scenePhase) private var phase
+    @State private var playback = RecordingPlayback()
+    @State private var videoID: Int?
     @State private var position: Int
     private let deck: [StudyQuestion]
     private let playLearned: ((Int?) -> Void)?
@@ -266,6 +269,25 @@ struct QuestionReader: View {
             }.padding()
         }
         .id(position)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if videoID == item.id, let start = item.clipStart, let end = item.clipEnd {
+                EmbeddedRecording(start: start, end: end, token: playback.token) { event, token in
+                    guard videoID == item.id, token == playback.token else { return }
+                    playback.receiveCard(event, token: token)
+                    if event == .blocked || event == .error { useVoice(item) }
+                }
+                .frame(maxWidth: 400).frame(height: 200).background(Color.black)
+            }
+        }
+        .onChange(of: phase) {
+            if phase != .active && videoID != nil { stopCard() }
+        }
+        .onChange(of: player.offline) {
+            if player.offline && videoID == item.id { useVoice(item) }
+        }
+        .onChange(of: player.preview) {
+            if player.preview != nil { videoID = nil }
+        }
         .studyCanvas()
         .navigationTitle("Question \(item.id + 1)")
         .navigationBarTitleDisplayMode(.inline)
@@ -291,10 +313,34 @@ struct QuestionReader: View {
             .padding(.horizontal).frame(minHeight: 56).background(.regularMaterial)
         }
         .onChange(of: position, initial: true) {
-            player.stopPreview()
             revealed = false
+            startCard(item)
         }
-        .onDisappear { player.stopPreview() }
+        .onDisappear { stopCard() }
+    }
+
+    private func stopCard() {
+        videoID = nil
+        playback.interrupt()
+        player.stopPreview()
+    }
+
+    private func useVoice(_ item: StudyQuestion) {
+        videoID = nil
+        player.repeatCard(item)
+    }
+
+    private func startCard(_ item: StudyQuestion) {
+        player.stop()
+        #if DEBUG
+        if CommandLine.arguments.contains("-offlineUITest") { useVoice(item); return }
+        #endif
+        if player.source.available(for: item, offline: player.offline) == .youtube {
+            playback.restart()
+            videoID = item.id
+        } else {
+            useVoice(item)
+        }
     }
 
     private func passage(title: String, text: String, translated: String, question: StudyQuestion? = nil) -> some View {
@@ -303,7 +349,20 @@ struct QuestionReader: View {
                 Text(title).font(.caption.bold()).tracking(1.2).foregroundStyle(Color.ocean)
                 Spacer()
                 if let question {
-                    QuestionPlayButton(question: question, showTitle: true, playLearned: playLearned)
+                    let active = player.loopingID == question.id ||
+                        (videoID == question.id && playback.state != .paused)
+                    Button {
+                        if active { stopCard() } else { startCard(question) }
+                    } label: {
+                        Label(active ? "Pause" : "Repeat", systemImage: active ? "pause.fill" : "repeat.1")
+                            .font(.subheadline.bold()).frame(minHeight: 44)
+                    }
+                    .contextMenu {
+                        Button("Repeat with iPhone voice") { useVoice(question) }
+                        if progress.override(for: question.id) == .learned, let playLearned {
+                            Button("Play learned queue") { stopCard(); playLearned(question.id) }
+                        }
+                    }
                 } else {
                     Text("iPhone voice").font(.caption).foregroundStyle(.secondary)
                     SpeakButton(text: text)
