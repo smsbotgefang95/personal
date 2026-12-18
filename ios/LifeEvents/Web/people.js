@@ -108,12 +108,17 @@ window.JournalPeople = (() => {
         tags.append(tag)
       }
     }
-    function add(names) {
+    function add(names, fromSuggestion = false) {
       for (const name of names.map(canonical)) {
         const id = key(name)
         if (!id || selected.has(id)) continue
         if (!directory.has(id)) directory.set(id, clean(name))
         selected.set(id, directory.get(id))
+      }
+      if (fromSuggestion) {
+        close()
+        changed()
+        return
       }
       input.value = ''
       clear.hidden = true
@@ -258,6 +263,9 @@ window.JournalPeople = (() => {
     }
     renderTags()
     return {
+      suggestTag(name) {
+        if (tagMode && directory.has(key(name)) && !selected.has(key(name))) add([name],true)
+      },
       value() {
         const joined = [...selected.values()].join(', ')
         return joined === initial ? value : joined

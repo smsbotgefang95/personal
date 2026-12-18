@@ -2616,3 +2616,70 @@ for(const phone of [true,false]){
     assert.equal(bridge.pushes.length,0)
   })
 }
+
+for (const phone of [false,true]) test('Suggested Tags stay optional and local '+(phone?'phone':'Mac'),async t=>{
+  const {remote,select,click,bridge,data}=await screen(t,phone)
+  await remote(d=>{
+    Object.assign(d.events[2],{entryType:'journal',entryTags:'Travel, Cooking, Art',notes:'Basil tomato soup recipe'})
+    Object.assign(d.events[1],{entryType:'journal',entryTags:'Garden',notes:'Planting purple tulips beside greenhouse'})
+    Object.assign(d.events[3],{entryType:'journal',entryTags:'Hidden'})
+    d.events.push({...d.events[1],id:'archived',archived:true,entryTags:'Secret'})
+    Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'Family',title:'Travel',notes:'今晚做饭 Hidden Secret party'})
+  })
+  const original=copy(data())
+  await click('read','first')
+  await click('edit')
+  const ideas=()=>[...select('.le-tag-ideas').querySelectorAll('button')].map(b=>b.textContent)
+  const value=()=>select('[name=entryTags]').value
+  assert.deepEqual(ideas(),['#Travel','#Cooking'])
+  assert.equal(value(),'Family')
+  assert.deepEqual(data(),original)
+  assert.equal(bridge.pushes.length,0)
+  await click('save')
+  assert.equal(data().events[0].entryTags,'Family')
+  await click('edit')
+  select('.le-tag-ideas button').click()
+  assert.equal(value(),'Family, Travel')
+  assert.deepEqual(ideas(),['#Cooking'])
+  assert.equal(data().events[0].entryTags,'Family')
+  select('#le-tag-tags [aria-label="Remove Travel"]').click()
+  assert.equal(value(),'Family')
+  const type=(s,v)=>{
+    const el=select(s)
+    el.value=v
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  type('[name=title]','Spring')
+  type('[name=notes]','Planting purple tulips in the greenhouse')
+  await new Promise(r=>setTimeout(r,320))
+  assert.deepEqual(ideas(),['#Garden'])
+  select('.le-tag-ideas button').click()
+  await click('save')
+  assert.equal(data().events[0].entryTags,'Family, Garden')
+})
+
+for (const phone of [false,true]) test('New journal suggestions use existing names and preserve typed tags '+phone,async t=>{
+  const {remote,select,click,bridge}=await screen(t,phone)
+  await remote(d=>{d.events[0].entryTags='Reading, Cooking, HomeHomeHooray'})
+  await click('compose')
+  await click('write')
+  const panel=select('.le-tag-ideas')
+  assert.ok(panel.hidden)
+  const type=(el,v)=>{
+    el.value=v
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  type(select('[name=title]'),'Home Home Hooray')
+  type(select('[name=notes]'),'今天读完一本书，还做饭了。旅行')
+  await new Promise(r=>setTimeout(r,320))
+  const tags=select('[name=entryTags]')
+  assert.equal(tags.value,'')
+  assert.equal(panel.querySelectorAll('button').length,3)
+  assert.ok(!panel.textContent.includes('Travel'))
+  const query=select('#le-tag-query')
+  type(query,'Custom')
+  panel.querySelector('[aria-label="Add suggested tag Reading"]').click()
+  assert.equal(query.value,'Custom')
+  assert.equal(tags.value,'Reading, Custom')
+  assert.equal(bridge.pushes.length,0)
+})

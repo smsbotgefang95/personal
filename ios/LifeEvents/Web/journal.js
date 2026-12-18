@@ -175,6 +175,50 @@
       if (event.target !== input)
         input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
     })
+    if (!required || browser) return
+    const form = input.form
+    const fields = [...form.querySelectorAll(state.view === 'fwEvening'
+      ? 'textarea[name^="answer"]' : '[name="title"],textarea[name="notes"]')]
+    const panel = document.createElement('section')
+    panel.className = 'le-tag-ideas'
+    panel.setAttribute('aria-label','Suggested Tags')
+    panel.innerHTML = '<strong>Suggested Tags</strong><span class="le-mini">Tap to add</span><div></div>'
+    container.append(panel)
+    const buttons = panel.querySelector('div')
+    const names = options.map(t=>t.name)
+    const editing = state.view === 'edit' ? state.ref : null
+    const source = stories
+    let matches = [], timer
+    function display() {
+      const selected = new Set(Journal.entryTags(input.value).map(n=>n.toLowerCase()))
+      buttons.replaceChildren()
+      for (const name of matches.filter(n=>!selected.has(n.toLowerCase())).slice(0,4)) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = '#' + name
+        button.setAttribute('aria-label','Add suggested tag ' + name)
+        button.onclick = () => picker.suggestTag(name)
+        buttons.append(button)
+      }
+      panel.hidden = !buttons.childElementCount
+    }
+    function refresh() {
+      if (!panel.isConnected) return
+      matches = JournalTagSuggestions.find(source,names,editing,fields.map(f=>f.value).join('\n'))
+      display()
+    }
+    function schedule(event) {
+      clearTimeout(timer)
+      matches = []
+      panel.hidden = true
+      if (!event.isComposing) timer = setTimeout(refresh,250)
+    }
+    for (const field of fields) {
+      field.addEventListener('input',schedule)
+      field.addEventListener('compositionend',schedule)
+    }
+    container.addEventListener('input',display)
+    refresh()
   }
   function tags(x) {
     return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`

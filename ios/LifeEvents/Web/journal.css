@@ -2670,3 +2670,14 @@ body {
 #le-journal .tm button { max-width:100%; overflow-wrap:anywhere; white-space:normal }
 #le-journal .tm article strong { color:var(--pine) }
 #le-journal .tm-options button[hidden] { display:none }
+
+#le-journal .le-tag-ideas {
+  background:var(--shade); padding:12px 14px; border-radius:14px; color:var(--pine);
+}
+#le-journal .le-tag-ideas[hidden] { display:none }
+#le-journal .le-tag-ideas strong { margin-right:10px }
+#le-journal .le-tag-ideas div { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+#le-journal .le-tag-ideas button {
+  border:1px solid var(--edge); border-radius:20px; padding:7px 13px; min-height:44px;
+  max-width:100%; white-space:normal; overflow-wrap:anywhere; background:var(--paper); color:var(--pine);
+}
