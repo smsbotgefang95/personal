@@ -5143,7 +5143,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge}) {
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          ${values.map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].map(id=>{
+          ${values.map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
             const name=i===1 && id ? areaBadge(id) : esc(labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
