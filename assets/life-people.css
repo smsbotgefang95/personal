@@ -182,3 +182,15 @@
     font-size: 16px;
   }
 }
+
+#le-journal #le-area-tags > .le-tag {
+  --lp-accent: var(--tint);
+  padding: 0 0 0 10px;
+  gap: 0;
+}
+#le-area-tags > .le-tag > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#le-area-tags > .le-tag svg { flex: none }

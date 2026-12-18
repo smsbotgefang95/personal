@@ -156,6 +156,18 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if(p.type==='dream'){
+        const v=p.value, other=data.dreams?.[p.id]??null
+        const stages=['Dreaming','Exploring','Planning','Scheduled','Experienced','Reflected upon','No longer interested']
+        check(/^dream-[a-f0-9]{32}$/.test(p.id)&&v.id===p.id&&typeof v.title==='string'&&v.title.trim()&&
+          validDate(v.first)&&validDate(v.updated)&&v.first<=v.updated&&stages.includes(v.stage)&&
+          Array.isArray(v.refs)&&v.refs.every(r=>typeof r==='string')&&Array.isArray(v.history)&&
+          v.history.every((h,i)=>validDate(h.date)&&h.date>=(v.history[i-1]?.date||v.first)&&h.date<=v.updated&&
+            stages.includes(h.stage)&&typeof h.note==='string')&&v.stage===(v.history.at(-1)?.stage||'Dreaming'))
+        if(!equal(other,p.before)&&!equal(other,v))clash(index,p,null,other,v)
+        data.dreams={...data.dreams,[p.id]:v}
+        continue
+      }
       if(p.type==='rhythm'){
         const [kind,slot]=p.id.split(':'), v=p.value, other=data.lifeRhythm?.[p.id]??null
         check(p.id===kind+':'+slot&&(kind==='template'?/^[0-4]$/.test(slot):

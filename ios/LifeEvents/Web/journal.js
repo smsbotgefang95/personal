@@ -129,8 +129,9 @@
     memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
+  const areaIcon = a => I(areaPaint(a)[3], 14)
   const tag = (a) =>
-    btn('area', I(areaPaint(a)[3], 14) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
+    btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
   const star = (x) =>
     iconBtn(
       'bookmark',
@@ -274,11 +275,14 @@
   }
   function personRow(person, index) {
     const entries = byPerson(person)
+    const profile = !entries.length && Object.values(replica.view.data.relationships || {}).find(
+      x => x.kind === 'circle' && PeopleMerge.normalize(replica.view.data, x.person) === person,
+    )
     return btn(
-      'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0].title)}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      profile ? 'rcEdit' : 'person',
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || profile?.group || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
-      person,
+      profile ? profile.id : person,
     )
   }
   function directory() {
@@ -291,7 +295,7 @@
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
   // about an unordered pair and follows either person's subsequent rename.
@@ -2045,7 +2049,7 @@
     undo()
     render()
   }
-  const centers = {rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -2356,6 +2360,11 @@
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function dreams(){
+    return window.LifeDreams({state,getState:()=>state,data:replica.view.data,stories,people:people(),areas,
+      now:today(),planId,esc,btn,link,cover,mediaGrid,mapResource,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
+  }
+  const dreamPage=()=>dreams().page()
   function bookshelf() {
     return window.LifeBookshelf({state,getState:()=>state,data:replica.view.data,stories,mediaGrid,mapResource,scroller,
       now:today(),esc,btn,link,cover,planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
@@ -2420,6 +2429,7 @@
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
+    drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
     dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
@@ -2526,7 +2536,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -2680,6 +2690,11 @@
         if (!personMap.has(name)) personMap.set(name, [])
         personMap.get(name).push(x)
       }
+    for (const profile of Object.values(data.relationships || {})) {
+      if (profile.kind !== 'circle') continue
+      const name = PeopleMerge.normalize(data, profile.person)
+      if (name && !personMap.has(name)) personMap.set(name, [])
+    }
     personIndex = [...personMap.keys()].sort(
       (a, b) => byPerson(b).length - byPerson(a).length || a.localeCompare(b),
     )
@@ -2741,6 +2756,7 @@
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
           `aria-label="Untagged (${missing}) · All years — Review journal entries"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('dream:')) return link('drEdit','Continue dream · '+(draft.fields.title||'Untitled'),key.slice(6))
       if (key.startsWith('rh:')) return link('rhEdit','Continue draft · '+draft.fields.title,key.slice(3))
       if (key.startsWith('wb:')) return draft.fields.kind==='moment'&&!stories.some(s=>s.id===draft.fields.source)?'':link('wbEdit','Continue reflection · '+draft.fields.date,key.slice(3))
       if (key.startsWith('bk:')) return link('bkEdit','Continue book draft · '+(draft.fields.title||'Untitled'),key.slice(3))
@@ -2850,6 +2866,12 @@
     selected = item ? [...item.tags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
     const period = mode === 'reflect' ? state.ref : state.period
     editor = window.JournalEditor({
+      decorateAreaChip(chip, caption, name) {
+        const id = areas.indexOf(name)
+        chip.classList.add('le-tag')
+        chip.setAttribute('style', ac(id))
+        caption.insertAdjacentHTML('afterbegin', areaIcon(id))
+      },
       esc,
       btn,
       cover,
@@ -2974,7 +2996,7 @@
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    if (saving || editor || ['lsEditor','bkBuilder','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (saving || editor || ['lsEditor','bkBuilder','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -3153,6 +3175,7 @@
       return manager().act('tmCancel')
     if (action==='untagged' && !browser) manager().reset()
     if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
+    if(/^dr[A-Z]/.test(action))return dreams().act(action,value)
     if(action.startsWith('rh'))return rhythmAction(action,value)
     if(action.startsWith('tt'))return timeAction(action,value)
     if(action.startsWith('wb')) return wellAction(action,value)
@@ -3667,6 +3690,8 @@
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(event.target.closest('#dream-fields'))return dreams().input(event.target)
+    if(state.view==='drHome'&&['stage','category'].includes(event.target.name))return dreams().filter(event.target)
     if(event.target.closest('#rh-fields'))return rhythmDraft()
     if(event.target.closest('#wb-fields')) return void wellDraft().then(ok=>{if(!ok) notify('Draft could not be stored on this device.')})
     if(event.target.id==='wb-query'){

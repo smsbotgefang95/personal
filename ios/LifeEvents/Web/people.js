@@ -8,7 +8,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateChip } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -94,6 +94,7 @@ window.JournalPeople = (() => {
         const tag = document.createElement('span')
         const caption = document.createElement('span')
         caption.textContent = name
+        decorateChip?.(tag, caption, name)
         const remove = document.createElement('button')
         remove.type = 'button'
         remove.textContent = '×'

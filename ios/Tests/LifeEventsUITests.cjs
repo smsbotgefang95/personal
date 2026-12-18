@@ -3074,7 +3074,14 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   }
   search('')
   const sorted = names().sort((a,b) => a.localeCompare(b))
+  const artwork = el => [el.getAttribute('style'), el.querySelector('svg').outerHTML]
+  const chips = () => [...find('#le-area-tags').children]
   const checkOrder = selected => {
+    for (const chip of chips()) {
+      assert.ok(chip.classList.contains('le-tag'))
+      assert.match(chip.getAttribute('style'),/--dot:.*--tint:/)
+      assert.ok(chip.querySelector('svg'))
+    }
     assert.equal(find('#le-area-options').hidden,false)
     assert.deepEqual(names(),[...selected,...sorted.filter(name => !selected.includes(name))])
     assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.lastElementChild.textContent),selected)
@@ -3092,12 +3099,16 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   choices()[0].click()
   checkOrder(['Social'])
   await click('choose','Career')
+  const created = chips().map(artwork)
   await click('save')
+  const badges = [...find('.le-detail').querySelectorAll('[data-do="area"]')]
+  assert.deepEqual(badges.map(artwork),created)
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Career'])
   await click('edit')
   search('')
   checkOrder(['Career','Social'])
+  assert.deepEqual(chips().map(artwork),created)
   find('#le-area-tags button[aria-label="Remove Career"]').click()
   search('')
   checkOrder(['Social'])
@@ -3171,3 +3182,80 @@ for(const phone of [true,false]){
     assert.equal(bridge.reads,undefined)
   })
 }
+
+for(const phone of [true,false]){
+  test('Dream library, age ranges and timeline keep source records intact '+phone,async t=>{
+    const {select,click,field,data,bridge,action}=await screen(t,phone)
+    const original=copy(data().events)
+    await click('year')
+    await click('drHome')
+    await click('drTimeline','sample')
+    assert.match(select('main').textContent,/Iceland/)
+    assert.equal(bridge.pushes.length,0)
+    await click('back')
+    await click('drNew')
+    field('title','星空 <b>Trip</b>')
+    field('first','2020-05-04')
+    field('date','2021-05-04')
+    field('stage','Exploring')
+    field('entry','Look up trains')
+    field('period','Custom milestone')
+    field('milestone','Graduation')
+    field('minAge','60')
+    field('maxAge','50')
+    select('[name=drLink]').checked=true
+    await click('drSave')
+    assert.match(select('#dr-status').textContent,/ascending/)
+    field('maxAge','65')
+    await click('drSave')
+    const id=Object.keys(data().dreams)[0]
+    assert.deepEqual(data().dreams[id].refs,['p:Test person'])
+    assert.equal(select('main b'),null)
+    await click('drEdit',id)
+    field('stage','No longer interested')
+    field('date','2023-02-10')
+    await click('drSave')
+    await click('drTimeline',id)
+    const text=select('.dr-path').textContent
+    assert.match(text,/2020-05-04.*Exploring.*Look up trains.*No longer interested/s)
+    await click('back')
+    await click('drAges')
+    assert.match(select('main').textContent,/Graduation/)
+    await click('drGroup','age')
+    assert.match(select('main').textContent,/Ages 60–65/)
+    assert.ok(action('drDetail',id))
+    assert.deepEqual(data().events,original)
+  })
+  test('Dream draft remains private and can be resumed '+phone,async t=>{
+    const {select,click,bridge,data}=await screen(t,phone)
+    await click('dashboard')
+    await click('drHome')
+    await click('drNew')
+    const title=select('[name=title]')
+    title.value='An unexpected journey'
+    title.dispatchEvent(new title.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    await click('back')
+    await click('drEdit')
+    assert.equal(select('[name=title]').value,'An unexpected journey')
+    await click('drDiscard')
+    await click('drDiscard')
+    assert.equal(bridge.pushes.length,0)
+    assert.equal(data().dreams,undefined)
+  })
+}
+
+for (const phone of [true, false]) test('Add Person from People without a memory ' + phone, async t => {
+  const {click, field, select, action} = await screen(t, phone)
+  await click('people')
+  assert.match(action('rcNew', 'circle').textContent, /Add Person/)
+  await click('rcNew', 'circle')
+  const groups = Array.from(select('[name=group]').options, o => o.value)
+  assert.ok(groups.includes('Colleagues') && groups.includes('Business partners'))
+  assert.ok(!groups.includes('Colleagues / business partners'))
+  field('newName', 'Alex Example')
+  field('group', 'Classmate')
+  await click('rcSave')
+  assert.match(action('rcEdit').textContent, /Alex Example/)
+  await click('rcEdit')
+  assert.equal(select('[name=group]').value, 'Classmate')
+})
