@@ -13,7 +13,7 @@ window.LifeFocus = function lifeFocus({
     'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
   const adjustmentPrompt=steps[steps.length-1]
   const ahead=['What should I continue?','What should I change?','What should I stop doing?','What deserves more attention?']
-  const labels={fwAlign:'Am I Living the Life I Want?',fwHome:'My Daily Life Compass',fwWeek:'My weekly focus',fwDay:'Good Morning — My Daily Direction',fwEvening:'Good Evening — My Daily Reflection',fwTrack:'Follow-through'}
+  const labels={fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Am I Living the Life I Want?',fwHome:'My Daily Life Compass',fwWeek:'My weekly focus',fwDay:'Good Morning — My Daily Direction',fwEvening:'Good Evening — My Daily Reflection',fwTrack:'Follow-through'}
   const weekly=d=>reviewPeriod('Weekly',d)
   const store=data.focus||{}
   const dayKey=d=>'day:'+d
@@ -91,6 +91,24 @@ window.LifeFocus = function lifeFocus({
   }
   const layout=[...(window.dailyLayout||[])]
   for(const k of Object.keys(sections)) if(!layout.includes(k)&&!layout.includes('-'+k))layout.push(k)
+  const homeNames={daily:'My Daily Life Compass',mind:'Learning',joy:'Joy & Happiness',future:'My Future Life',
+    freedom:'Financial freedom',health:'Health',rhythm:'Life rhythm',values:'Values',people:'Relationships',
+    story:'Life story',books:'Bookshelf',dreams:'Dreams',experiments:'Experiments',overview:'Goals, reviews & quick actions'}
+  const homeOrder=[...(window.homeLayout||[])]
+  for(const k of Object.keys(homeNames))if(!homeOrder.includes(k)&&!homeOrder.includes('-'+k))homeOrder.push(k)
+  function compassHome(cards){
+    const controls=homeOrder.map((v,i)=>{
+      const k=v.replace(/^-/,'')
+      if(!Object.hasOwn(homeNames,k))return ''
+      return row('<strong>'+esc(homeNames[k])+'</strong>'+
+        (i?button('fwHomeLayout','↑',i+':up'):'')+
+        (i+1<homeOrder.length?button('fwHomeLayout','↓',i+':down'):'')+
+        button('fwHomeLayout',v===k?'Hide':'Show',i+':toggle'))
+    }).join('')
+    return row(open('fwPage',labels.fwPage,now,'le-go')+open('fwOrdinary',labels.fwOrdinary)+open('fwPatterns',labels.fwPatterns))+
+      fold('Customize Life Compass Home on this device',controls+button('fwHomeLayout','Restore default layout','reset'),state.homeCustomize)+
+      homeOrder.filter(k=>Object.hasOwn(cards,k)).map(k=>cards[k]?.()||'').join('')
+  }
   function todayBoard(linksOnly=false){
     const controls=layout.map((v,i)=>{
       const hidden=v.startsWith('-'), k=v.replace(/^-/,'')
@@ -108,6 +126,9 @@ window.LifeFocus = function lifeFocus({
     const tile=(name,icon,sub)=>btn('fwOpen',`<span class="lc-token">${I(icon,21)}</span><span class="lc-copy"><strong>${esc(labels[name])}</strong><span>${esc(sub)}</span></span>${I('right',17)}`,'lc-tile',name+':'+date)
     const drafting=name=>drafts['focus:'+name+':'+(name==='fwWeek'?week.start:date)]?'Continue draft · ':''
     return `<div class="pg-menu fw-menu">
+      ${tile('fwPage','calendar','Plans, people, memories and reflection')}
+      ${tile('fwOrdinary','bookmark','Revisit small moments you saved')}
+      ${tile('fwPatterns','leaf','Explore the days behind a pattern')}
       ${tile('fwWeek','calendar',drafting('fwWeek')+(priorities.length?priorities.length+' planned':week.label))}
       ${tile('fwDay','sun',drafting('fwDay')+(intentions.length?intentions.length+' planned':'Plan my day'))}
       ${tile('fwEvening','book',drafting('fwEvening')+(saved?'View saved reflection':'Look back on today'))}
@@ -203,6 +224,62 @@ window.LifeFocus = function lifeFocus({
       (byArea.has('')?line('Unmapped',byArea.get('')):'')+
       (missing.length?fold('No mapped time · '+missing.length,note(missing.join(' · '))+note('These activities may simply be untracked.')):'')
   }
+  const dated=['fwPage','fwPatterns','fwOrdinary'].includes(view)?stories.filter(x=>!meta.has(x.id)&&x.date<=date):[]
+  const onDay=dated.filter(x=>x.date===date)
+  function moment(x){
+    return '<article class="fw-slot">'+link('read',x.title,x.id)+
+      (x.note&&x.note!==x.title?note(Array.from(x.note).slice(0,160).join('')+(x.note.length>160?'…':'')):'')+
+      row(button('bookmark',x.fav?'Remove bookmark':'Bookmark this moment',x.id))+'</article>'
+  }
+  function onePage(){
+    const memories=onDay.filter(x=>!x.raw.focusDate)
+    const people=[...new Set(memories.flatMap(x=>x.people))]
+    const fields=drafts['focus:fwEvening:'+date]?.fields||{}
+    const eveningText=saved?'<p class="bk-prose">'+esc(saved.note)+'</p>'+link('read','Open saved reflection',saved.id):
+      [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+esc(q)+'</h4>'+note(fields['answer'+i]):'').join('')
+    return '<div class="fw-columns"><div>'+
+      box('My direction',items(intentions,describe,'No intentions saved.')+
+        morning.map((q,i)=>day?.answers[i]?'<h4>'+esc(q)+'</h4>'+note(day.answers[i]):'').join('')+
+        row(open('fwDay',drafts['focus:fwDay:'+date]?'Continue morning draft':'Daily direction')+open('fwTrack','Update results')))+
+      box('Where my time went',actualTime())+'</div><div>'+
+      box('Moments & people',(people.length?note(people.join(' · ')):'')+
+        items(memories,moment,'No memories recorded for this date.')+
+        (date===now?link('write','Write journal'):'')+open('fwOrdinary','Ordinary days'))+
+      box('Evening reflection',(eveningText||note('What made this day worth remembering?'))+
+        row(open('fwEvening',saved?'Review':'Reflect')+open('fwAlign','Evening alignment')+open('fwPatterns','Daily patterns')))+
+      '</div></div>'
+  }
+  function ordinary(){
+    const marked=dated.filter(x=>x.fav).sort((a,b)=>b.date.localeCompare(a.date))
+    const days=[...new Set(marked.map(x=>x.date))]
+    const limit=state.ordinaryLimit||10
+    return box('A moment worth keeping',note('Choose a date and bookmark a memory. This uses your journal bookmarks.')+
+      items(onDay.filter(x=>!x.fav),moment,'No other memories on this date.')+(date===now?link('write','Write journal'):''))+
+      box('Bookmarked days through '+longdate(date),items(days.slice(0,limit),d=>
+        fold(longdate(d),marked.filter(x=>x.date===d).map(moment).join('')+open('fwPage','See the whole day',d),d===date),
+        'Your bookmarked days will appear here.')+(days.length>limit?button('fwMore','Show more days'):''))
+  }
+  function patterns(){
+    const span=state.patternSpan||30
+    const start=new Date(Date.parse(date)-(span-1)*86400000).toISOString().slice(0,10)
+    const records=dated.filter(x=>x.date>=start)
+    const days=new Set(records.map(x=>x.date))
+    function series(title,keys){
+      const groups=new Map()
+      for(const x of records)for(const k of keys(x).filter(Boolean)){
+        if(!groups.has(k))groups.set(k,new Set())
+        groups.get(k).add(x.date)
+      }
+      const repeated=[...groups].filter(([,ds])=>ds.size>1).sort((a,b)=>b[1].size-a[1].size)
+      return box(title,items(repeated,([k,ds])=>fold(k+' · '+ds.size+' days',
+        row([...ds].sort().reverse().map(d=>open('fwPage',longdate(d),d)).join(''))),'No repeats across recorded days yet.'))
+    }
+    return row([7,30,90].map(n=>button('fwSpan',n+' days',n,n===span?'le-go':'le-ghost')).join(''))+
+      note(longdate(start)+' – '+longdate(date)+' · '+days.size+' days with entries. Each day counts once per group. Select a pattern to revisit its days.')+
+      '<div class="fw-columns">'+series('People in my memories',x=>x.people)+series('Recurring journal tags',x=>x.entryTags)+
+      series('Life areas in my memories',x=>x.tags.map(i=>areas[i]))+
+      series('Moments I bookmarked',x=>x.fav?x.tags.map(i=>areas[i]):[])+'</div>'
+  }
   function alignment(){
     const ideal=data.lifeRhythm?.['use:'+week.start]
     const weekday=(new Date(date).getUTCDay()+6)%7+1
@@ -289,7 +366,7 @@ window.LifeFocus = function lifeFocus({
     cover(heading,view==='fwWeek'?week.label:longdate(date))
     state.focusBase=draft?draft.base:store[key]||null
     const content=view==='fwHome'?home():navigation()+
-      (view==='fwAlign'?alignment():view==='fwTrack'?track():view==='fwEvening'?reflect():planner(state.focusBase))
+      (view==='fwPage'?onePage():view==='fwPatterns'?patterns():view==='fwOrdinary'?ordinary():view==='fwAlign'?alignment():view==='fwTrack'?track():view==='fwEvening'?reflect():planner(state.focusBase))
     return `<div class="${view==='fwHome'?'':'le-length '}lc-page pg fw-page">${content}</div>`
   }
   function restore() {
@@ -406,18 +483,24 @@ window.LifeFocus = function lifeFocus({
       remember()
       slot.focus()
       return
-    } else if(action==='fwLayout'){
+    } else if(action==='fwSpan')state.patternSpan=Number(value)
+    else if(action==='fwMore')state.ordinaryLimit=(state.ordinaryLimit||10)+10
+    else if(action==='fwLayout'||action==='fwHomeLayout'){
+      const home=action==='fwHomeLayout'
+      const opName=home?'homeLayout':'dailyLayout'
+      const order=home?homeOrder:layout
       const [index,op]=value.split(':'), i=Number(index)
-      if(op==='toggle')layout[i]=layout[i].startsWith('-')?layout[i].slice(1):'-'+layout[i]
+      if(value==='reset')order.length=0
+      else if(op==='toggle')order[i]=order[i].startsWith('-')?order[i].slice(1):'-'+order[i]
       else {
         const j=i+(op==='up'?-1:1)
-        if(!layout[j])return
-        ;[layout[i],layout[j]]=[layout[j],layout[i]]
+        if(!order[j])return
+        ;[order[i],order[j]]=[order[j],order[i]]
       }
       try {
-        await window.webkit.messageHandlers.journal.postMessage({op:'dailyLayout',layout})
-        window.dailyLayout=layout
-        state.dailyCustomize=true
+        await window.webkit.messageHandlers.journal.postMessage({op:opName,layout:order})
+        window[opName]=order
+        state[home?'homeCustomize':'dailyCustomize']=true
       } catch {return notify('Could not save dashboard layout.')}
     } else if(action==='fwOpen') {
       state.dailyCustomize=false
@@ -470,5 +553,5 @@ window.LifeFocus = function lifeFocus({
     }
     render()
   }
-  return {page,dashboard,review,act,remember,restore}
+  return {compassHome,page,dashboard,review,act,remember,restore}
 }

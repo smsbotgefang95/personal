@@ -507,10 +507,12 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     func makeView() -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        let layout = UserDefaults.standard.stringArray(forKey: "dailyLayout") ?? []
-        if let bytes = try? JSONEncoder().encode(layout), let json = String(data: bytes, encoding: .utf8) {
-            config.userContentController.addUserScript(WKUserScript(
-                source: "window.dailyLayout = " + json, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        for key in ["dailyLayout", "homeLayout"] {
+            let layout = UserDefaults.standard.stringArray(forKey: key) ?? []
+            if let bytes = try? JSONEncoder().encode(layout), let json = String(data: bytes, encoding: .utf8) {
+                config.userContentController.addUserScript(WKUserScript(
+                    source: "window." + key + " = " + json, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            }
         }
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "journal")
@@ -586,10 +588,10 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             replyHandler(nil, "invalid")
             return
         }
-        if op == "dailyLayout" {
+        if op == "dailyLayout" || op == "homeLayout" {
             guard let layout = input["layout"] as? [String], layout.count <= 20,
                   layout.allSatisfy({ $0.count <= 32 }) else { replyHandler(nil, "invalid layout"); return }
-            UserDefaults.standard.set(layout, forKey: "dailyLayout")
+            UserDefaults.standard.set(layout, forKey: op)
             replyHandler(true, nil)
             return
         }

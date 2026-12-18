@@ -47,7 +47,7 @@ async function screen(t, phone, drafts) {
     messageHandlers: {
       journal: {
         async postMessage(input) {
-          if(input.op==='dailyLayout')return true
+          if(['dailyLayout','homeLayout'].includes(input.op)){bridge[input.op]=copy(input.layout);return true}
           const msg = copy(input)
           if(msg.op==='openItinerary'){bridge.opened=msg.url;return true}
           if(['joyActivities','businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
@@ -5109,4 +5109,39 @@ for(const phone of [true,false])test('Lifelong learning histories, teaching, gui
   assert.doesNotMatch(text(),/Excluded/)
   assert.equal(bridge.reports,undefined)
   assert.ok(action('lsJoyRead'))
+})
+
+for(const phone of [true,false])test('Life Compass Home, ordinary days and distinct daily patterns '+phone,async t=>{
+  const {click,select,action,remote,data,bridge}=await screen(t,phone)
+  const today=balanceDate(0),prior=balanceDate(9)
+  await remote(db=>{
+    for(const [i,e] of db.events.entries()){
+      e.date=i===2?prior:today
+      e.people='Sam'
+      e.entryTags='Walk'
+    }
+  })
+  await click('dashboard')
+  await click('fwHomeLayout','0:down')
+  assert.equal(bridge.homeLayout[1],'daily')
+  await click('fwHomeLayout','1:toggle')
+  assert.equal(select('.fw-banner'),null)
+  await click('fwHomeLayout','reset')
+  assert.ok(select('.fw-banner'))
+  assert.equal(bridge.dailyLayout,undefined)
+  await click('fwOpen','fwPage:'+today)
+  assert.match(select('.fw-page').textContent,/Sam/)
+  assert.doesNotMatch(select('.fw-page').textContent,/Excluded/)
+  assert.equal(bridge.reads,undefined)
+  await click('bookmark','first')
+  assert.equal(data().events[0].bookmarked,true)
+  await click('fwOpen','fwOrdinary:'+today)
+  assert.ok(action('fwOpen','fwPage:'+today))
+  await click('fwOpen','fwPage:'+today)
+  await click('fwOpen','fwPatterns:'+today)
+  assert.match(select('.fw-page').textContent,/Sam · 2 days/)
+  assert.ok(action('fwOpen','fwPage:'+prior))
+  await click('fwSpan','7')
+  assert.doesNotMatch(select('.fw-page').textContent,/Sam · 2 days/)
+  assert.equal(data().events.length,4)
 })
