@@ -50,7 +50,7 @@
     merge: 'M5 20v-3q0-3 3-5l4-3V3m7 17v-3q0-3-3-5l-4-3M7 8l5-5 5 5',
   }
   const I = (key, size = 17) =>
-    `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
+    `<svg class="le-i" style="--isz:${size}px" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--area-icon-ink, currentColor)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`
   const esc = (x) =>
     String(x ?? '')
       .replaceAll('&', '&amp;')
@@ -150,7 +150,7 @@
     const [, ink] = areaPaint(id)
     const background = areas[id] === 'Financial' ? ';--area-bg:#fff4bd'
       : areas[id] === 'Intellectual' ? ';--area-bg:#ffdfb8'
-      : areas[id] === 'Quality of Life' ? ';--area-bg:#e5cbb5'
+      : areas[id] === 'Quality of Life' ? ';--area-bg:#e5cbb5;--area-icon-ink:#704529'
       : areas[id] === 'Life Vision' ? ';--area-bg:#e8e8e8'
       : ''
     return `${ac(id)};--area-ink:${ink}${background}`
