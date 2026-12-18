@@ -1433,3 +1433,41 @@ for(const phone of [false,true]) test('Relationship chips sorting and removal '+
  chips()[0].click()
  assert.deepEqual(labels(),['Remove Friend'])
 })
+
+test('memory search combines exact metadata, year and independent text filters', async t => {
+  const data = fixture()
+  data.events[0].entryTags = 'Birthday, Outdoors'
+  data.events[2].people = 'Test person Jr'
+  data.events[2].notes = 'Test person'
+  const {get, click} = await screen(t, {data, phone: true})
+  await click('search', '')
+  const type = text => {
+    const input = get('#le-query')
+    input.value = text
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input', {bubbles:true}))
+  }
+  const count = n => assert.match(get('#le-found').textContent, new RegExp('^' + n + ' memor'))
+  await click('searchScope', 'Person')
+  type('test')
+  count(2)
+  await click('searchExact', 'Test person')
+  count(1)
+  await click('searchScope', 'Tag')
+  type('#birth')
+  await click('searchExact', 'Birthday')
+  await click('searchScope', 'Topic')
+  await click('searchExact', 'Walking')
+  await click('searchScope', 'Year')
+  type('2021')
+  count(0)
+  type('2024')
+  count(1)
+  await click('clearFilters')
+  await click('searchScope', 'Memory')
+  type('Test person')
+  count(1)
+  assert.match(get('#le-found').textContent, /Dinner together/)
+  await click('removeFilter', 'Memory')
+  get('#le-only').click()
+  count(0)
+})

@@ -2321,7 +2321,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 ;
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
-  freedomCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  healthCard,freedomCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
   supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
@@ -2460,7 +2460,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return (freedomCard?.()||"")+(rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
+    return (freedomCard?.()||"")+(healthCard?.()||"")+(rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
       (dreams?.().dashboard()||"")+(experiments?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
@@ -5388,9 +5388,13 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
 'use strict'
 // Device-only data never becomes part of the journal replica or its draft map.
 window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,session,native,now,esc,btn,cover,change,undo,render,notify,stories,data,wellLabels}){
-  const names={fitness:'Physical Fitness & Functional Independence',nutrition:'Nutrition & Healthy Living',habits:'Health Habits & Time Investment',vision:'My Vision of Healthy Aging',metrics:'My Health & Longevity Dashboard',history:'My Health Timeline & Medical History'}
-  const verbs={fitness:'Set a capability goal',nutrition:'Write a nutrition reflection',habits:'Plan hours and map activities',vision:'Write a vision',metrics:'Record a measurement',history:'Add a health event'}
+  const names={care:'Preventive Care & Health Maintenance',experience:'Healthy Aging & Life Experiences',longevity:'Health & Longevity Review',enjoy:'My Freedom to Enjoy Life',fitness:'Physical Fitness & Functional Independence',nutrition:'Nutrition & Healthy Living',habits:'Health Habits & Time Investment',vision:'My Vision of Healthy Aging',metrics:'My Health & Longevity Dashboard',history:'My Health Timeline & Medical History'}
+  const verbs={care:'Plan or record care',experience:'Plan an experience',longevity:'Write a health review',fitness:'Set a capability goal',nutrition:'Write a nutrition reflection',habits:'Plan hours and map activities',vision:'Write a vision',metrics:'Record a measurement',history:'Add a health event'}
   const intro={
+    care:'Choose your own dates for visits, screenings, vaccinations, medication reviews and follow-ups. Reminders appear here and on your private dashboard.',
+    experience:'Decide when to pursue a dream and what you need to enjoy it.',
+    longevity:'Reflect on your health, time and priorities. Choose any monthly, quarterly or yearly period.',
+    enjoy:'Your private health dashboard.',
     fitness:'Track abilities you want to keep. Link a commitment, weekly priority or dream.',
     nutrition:'Keep personal principles, favorite meals and experiment results. Link a food and a Life Experiment.',
     habits:'Compare this week and last week with your own intentions. Only mappings you choose count toward health time.',
@@ -5402,6 +5406,10 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
   const categories=['Examination','Laboratory result','Diagnosis','Treatment','Surgery','Injury or recovery','Medication','Supplement','Allergy or reaction','Vaccination','Family history','Physical or mental health change','Question for my doctor','Other']
   const measures=['Weight','Waist circumference','Body fat','Blood pressure · systolic','Blood pressure · diastolic','Resting heart rate','Blood glucose','HbA1c','Total cholesterol','HDL','LDL','Triglycerides','Steps','Walking distance','Exercise duration','Strength','Balance','Mobility','Sleep duration','Sleep quality','Stress','Emotional well-being','Other']
   const sample={
+    care:[{date:'2026-03-10',type:'Dental',title:'Spring visit',visit:'2026-04-15',status:'Scheduled',remind:'2026-04-10',questions:'What should I bring from my previous dentist?'},{date:'2026-02-18',title:'Annual visit',status:'Completed',type:'Annual examination',follow:'Request a copy of the results.'}],
+    experience:[{date:'2026-03-12',title:'Explore Rome together',priority:'Preparing',needs:'Walking on uneven streets and climbing stairs.',timing:'Next spring',prepare:'Try a day trip with breaks.',trade:'Set aside time away from the business.'}],
+    longevity:[{date:'2026-03-31',period:'Quarterly',anchor:'2026-01-01',strength:'I have more energy on days I get outdoors.',habits:'Walking with a friend made it easier to keep going.',next:'Enjoy a full day of sightseeing.'}],
+    enjoy:[],
     fitness:[{date:'2026-03-10',capability:'Walking and hiking',title:'Explore Rome on foot',baseline:'A comfortable hour in the park.',practice:'Walk to the market with a friend.',progress:'Enjoyed a longer walk on Saturday.',next:'Try a route with a hill.'}],
     nutrition:[{date:'2026-03-10',principles:'Meals I enjoy making and sharing.',more:'Seasonal vegetables',meals:'Lentil soup with herbs',result:'Preparing ingredients on Sunday made lunch easier.',keep:'Keep a batch of soup in the freezer.'}],
     habits:[],
@@ -5533,7 +5541,7 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
       note('Only recorded time is included. Identical activity names are grouped. Simultaneous activities count once under Overlap.'))
   }
   function connection(rows){
-    if(!['nutrition','habits'].includes(k))return ''
+    if(!['nutrition','habits','enjoy'].includes(k))return ''
     const food=k==='nutrition',feed=session.feed
     const read=food?'Read Smart Shopping preferences':'Read Time Tracker activities'
     return box(food?'Smart Shopping':'Time Tracker',row(b('haLoad',feed?'Refresh read-only data':read)+
@@ -5585,14 +5593,100 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
     }).join('')
   }
 
-  const show=(items,demo=false)=>({fitness:living,nutrition:living,habits:living,vision:visions,metrics,history:timeline})[k](items,demo)
+  const careTypes=['Annual examination','Dental','Vision','Screening','Vaccination','Lab follow-up','Medication review','Other']
+  const stages=['Planning','Scheduled','Completed','Cancelled']
+  const reviews=['Monthly','Quarterly','Yearly']
+  const reflection={
+    changes:'How has my health changed?',strength:'Do I feel stronger and more energetic?',sleep:'How am I sleeping and recovering?',
+    habits:'Which habits genuinely improved my life?',learned:'What have I learned about my body?',work:'How has work affected my health?',
+    concerns:'What health concerns have I postponed?',time:'How much time have I invested in caring for myself?',
+    future:'What would my 80-year-old self thank me for doing today?',next:'My next meaningful health improvement'
+  }
+  const experiences={needs:'What physical abilities does this experience need?',timing:'When would I like to do it?',change:'What might become harder with age?',delay:'What am I postponing that I could enjoy now?',ability:'Which abilities do I want to maintain?',prepare:'How can I prepare today?',trade:'How do work and money affect my choices?'}
+  const careNotes={questions:'Questions for the visit',advice:'Recommendations I received',follow:'Follow-up I want to arrange'}
+  const dailyPrompt=()=>['What can I do today to enjoy life ten years from now?',reflection.future,experiences.delay,experiences.ability,reflection.habits][Math.floor(Date.parse(now)/86400000)%5]
+  const records=kind=>Object.values(db||{}).filter(x=>x.kind===kind&&x.id).sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created))
+  function latest(rows){
+    const seen=new Set()
+    return [...rows].sort((a,b)=>b.created.localeCompare(a.created)).filter(x=>{
+      const key=x.series||x.id
+      if(seen.has(key))return false
+      seen.add(key)
+      return true
+    })
+  }
+  function choices(){
+    return {...links(),goal:Object.entries(data.goals||{}).filter(([id])=>id.startsWith('goal-')).map(([id,g])=>({key:id,title:g.title,action:'seeGoal',ref:id})),
+      capability:records('fitness').map(x=>({key:x.id,title:x.title+' · '+x.date,action:'haSection',ref:'fitness'}))}
+  }
+  const labels={...linkLabels,goal:'Life Vision & Goals',capability:'Capability goal'}
+  function planningFields(x,field,pick){
+    const sources=choices()
+    const choose=key=>pick(key,labels[key],[['','No link'],...sources[key].map(y=>[y.key,y.title])])
+    const writing=prompts=>Object.entries(prompts).map(([key,t])=>field(key,t,'long')).join('')
+    if(k==='care')return pick('type','Care type',careTypes)+field('title','Visit or task')+pick('status','Status',stages)+field('visit','Appointment or completion date','date')+field('remind','Optional reminder date','date')+note('Reminders appear when you reveal your care list or health dashboard. No notifications or suggested screening intervals.')+writing(careNotes)
+    if(k==='experience')return field('title','Experience')+pick('priority','My priority',['Considering','Prioritize','Preparing','Experienced','Paused'])+choose('dream')+choose('capability')+choose('goal')+writing(experiences)
+    return pick('period','Review frequency',reviews)+field('anchor','Date within this period','date')+choose('experiment')+writing(reflection)
+  }
+  function planning(rows,demo){
+    const sources=choices()
+    const renderEntry=x=>{
+      const title=k==='care'?x.status+' · '+x.title:k==='experience'?x.title:x.period+' · '+reviewPeriod(x.period,x.anchor).label
+      let h=note('Recorded '+x.date)
+      if(k==='care')h+=note(x.type+(x.visit?' · '+x.visit:''))+(!['Completed','Cancelled'].includes(x.status)&&x.remind?note('Reminder · '+x.remind):'')+pairs(x,careNotes)
+      if(k==='experience')h+=note(x.priority)+pairs(x,experiences)
+      if(k==='longevity')h+=pairs(x,reflection)
+      if(!demo){
+        for(const key of (k==='experience'?['dream','capability','goal']:k==='longevity'?['experiment']:[])){
+          if(!x[key])continue
+          const ref=sources[key].find(y=>y.key===x[key])
+          h+=ref?b(ref.action,labels[key]+' · '+ref.title,ref.ref):note(labels[key]+' · Link unavailable')
+        }
+        h+=row(b('haRevise',k==='longevity'?'Revisit review':'Update status or details',x.id)+remove(x))
+      }
+      return box(title,h)
+    }
+    if(k==='longevity'||demo)return rows.map(renderEntry).join('')
+    const active=latest(rows),prior=rows.filter(x=>!active.includes(x))
+    return (k==='care'?reminders(active):'')+active.map(renderEntry).join('')+
+      (prior.length?'<details><summary>Earlier versions · '+prior.length+'</summary>'+prior.map(renderEntry).join('')+'</details>':'')
+  }
+  function reminders(rows){
+    const due=rows.filter(x=>x.remind&&x.remind<=now&&!['Completed','Cancelled'].includes(x.status))
+    return due.length?box('Personal reminders',due.map(x=>note(x.remind+' · '+x.title)).join('')):''
+  }
+  function enjoy(demo){
+    if(demo)return box('A week outdoors',pairs({energy:'Rested after a quieter weekend',goal:'Explore Rome on foot',time:'4 h walking · 1 h strength training',care:'Dental visit · 2026-04-15',commit:'Walk with a friend',dream:'A family walking holiday',next:'Enjoy a full day of sightseeing',review:'March 2026'},
+      {energy:'Energy',goal:'Capability',time:'This week',care:'Next appointment',commit:'Commitment',dream:'Preparing for',next:'Next milestone',review:'Last review'}))
+    const care=latest(records('care')),fitness=records('fitness'),plans=latest(records('experience')).filter(x=>['Preparing','Prioritize'].includes(x.priority))
+    const upcoming=[...care.filter(x=>x.status==='Scheduled'&&x.visit>=now).map(x=>[x.visit,x.title]),...records('history').filter(x=>x.date>=now&&x.category==='Examination').map(x=>[x.date,x.title])].sort(([a],[b])=>a.localeCompare(b))
+    const checkins=Object.values(data.wellness||{}).filter(x=>x.kind==='daily').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)
+    const recent=records('metrics'),last=recent[0]
+    const trend=last?recent.filter(x=>x.measure===last.measure&&x.unit===last.unit).slice(0,3).map(x=>note(x.date+' · '+x.measure+' · '+x.amount+' '+x.unit)).join(''):''
+    const activeGoals=[...new Map(fitness.map(x=>[x.title,x.title])).values()].slice(0,3)
+    const linked=links().commitment.filter(c=>fitness.some(x=>x.commitment===c.key))
+    const review=records('longevity')[0]
+    const list=items=>items.length?items.map(note).join(''):note('None recorded')
+    return reminders(care)+box('Recent readings and energy',trend+list(checkins.map(x=>x.date+' · '+(x.answers[0]||'No physical energy entry')))+b('haSection','Measurements','metrics'))+
+      box('Capabilities and commitments',list(activeGoals)+linked.map(c=>b(c.action,c.title,c.ref)).join('')+b('haSection','Fitness goals','fitness'))+
+      box('Upcoming appointments',list(upcoming.slice(0,3).map(x=>x.join(' · ')))+b('haSection','Preventive care','care'))+
+      box('Experiences to prepare for',list(plans.map(x=>x.title+(x.timing?' · '+x.timing:'')))+b('haSection','Life experiences','experience'))+
+      box('Next milestone',note(review?.next||fitness[0]?.next||'Not set')+note('Last health review · '+(review?.date||'None recorded'))+b('haSection','Health review','longevity'))+
+      connection(records('habits'))+b('haSection','Plan health time','habits')
+  }
+  function dashboardCard(){
+    return '<section class="lc-box fi-page"><h3>My Freedom to Enjoy Life</h3>'+note(dailyPrompt())+row(b('haSection','My Freedom to Enjoy Life','enjoy')+b('haSection','Health & Longevity Review','longevity'))+'</section>'
+  }
+
+  const show=(items,demo=false)=>({care:planning,experience:planning,longevity:planning,enjoy:(_,demo)=>enjoy(demo),fitness:living,nutrition:living,habits:living,vision:visions,metrics,history:timeline})[k](items,demo)
   function section(){
     cover(names[k],'Healthy aging')
     const draft=db?.['draft:'+k]
     const rows=db?Object.values(db).filter(x=>x.kind===k&&x.id).sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created)):[]
     return wrap(row(b('haExample','Fictional example',k)+b('haReveal',db?'Hide health records':'Reveal health records','',true))+
-      note(intro[k])+connection(rows)+(db?row(b('haNew',draft?'Resume encrypted draft':verbs[k],'',true))+(rows.length?'':note('No saved records on this device.'))+
-      (k==='history'?note('Attachments up to 12 MB. The original file stays where you selected it.'):'')+show(rows):box('Private records hidden',note(privacy))))
+      (k==='enjoy'?note(dailyPrompt())+(db?enjoy(false):box('Private records hidden',note(privacy))):
+      (state.healthPeriod?note(state.healthPeriod.label):'')+note(intro[k])+connection(rows)+(db?row(b('haNew',draft?'Resume encrypted draft':verbs[k],'',true))+(rows.length?'':note('No saved records on this device.'))+
+      (k==='history'?note('Attachments up to 12 MB. The original file stays where you selected it.'):'')+show(rows):box('Private records hidden',note(privacy)))))
   }
   function example(){
     cover(names[k],'Fictional example · No saved changes')
@@ -5608,6 +5702,7 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
     }).join('')+'</select></label>'
     const save=b('haSave','Save on this device','',true)
     let fields=field('date',k==='history'?'Event or appointment date':'Record date','date')
+    if(['care','experience','longevity'].includes(k))fields+=planningFields(x,field,pick)
     if(['fitness','nutrition','habits'].includes(k))fields+=livingFields(x,field,pick)
     if(k==='vision')fields+=field('age','Age to imagine · e.g. 60, 70, 80 or 90')+pick('goal','Life Vision & Goals',[['','No link'],...Object.entries(data.goals||{}).filter(([id])=>id.startsWith('goal-')).map(([id,g])=>[id,g.title])])+Object.entries(prompts).map(([key,t])=>field(key,t,'long')).join('')
     if(k==='metrics')fields+=pick('measure','Measurement',measures)+field('custom','Name if Other')+field('amount','Numeric value')+field('unit','Unit · e.g. kg, lb, mmHg, hours or steps')+field('note','Notes and context','long')
@@ -5625,6 +5720,7 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
       })
       x.mapping=JSON.stringify(mapping)
     }
+    if(session.work?.series)x.series=session.work.series
     session.work=x
     return x
   }
@@ -5637,6 +5733,17 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
   }
   function valid(x){
     if(!Journal.validDate(x.date)||(k!=='history'&&x.date>now))return 'Check your record date.'
+    if(['care','experience'].includes(k)&&!x.title)return 'Enter a title.'
+    if(k==='care'){
+      if((x.status==='Scheduled'||x.status==='Completed')&&!Journal.validDate(x.visit))return 'Enter a visit date.'
+      if(x.status==='Completed'&&x.visit>now)return 'Completion cannot be in the future.'
+      if(x.remind&&!Journal.validDate(x.remind))return 'Check the reminder date.'
+    }
+    if(k==='longevity'){
+      if(!reviews.includes(x.period)||!Journal.validDate(x.anchor)||reviewPeriod(x.period,x.anchor).start>now)return 'Choose a current or past period.'
+      if(!Object.keys(reflection).some(n=>x[n]))return 'Answer at least one question.'
+      x.anchor=reviewPeriod(x.period,x.anchor).start
+    }
     if(k==='fitness'&&!x.title)return 'Describe your capability goal.'
     if(k==='nutrition'&&!x.food&&!Object.keys(foodQuestions).some(n=>x[n]))return 'Choose a food or write a reflection.'
     if(k==='habits'){
@@ -5655,7 +5762,11 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
     if(session.busy)return
     session.busy=true
     try{
-      if(a==='haCatalog')session.catalog=!session.catalog
+      if(a==='haPeriod'){
+        const [kind,date]=v.split(':')
+        change('haSection','longevity')
+        current().healthPeriod=reviewPeriod(kind,date)
+      }else if(a==='haCatalog')session.catalog=!session.catalog
       else if(a==='haDisconnect'){session.feed=null;session.catalog=false}
       else if(a==='haLoad'){
         const op=k==='nutrition'?'shoppingPreferences':'healthActivities'
@@ -5687,7 +5798,10 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
         if(!db)return
         if(draft&&a==='haRevise')return notify('Resume or discard the existing draft first.')
         const prior=a==='haRevise'?db[v]:k==='habits'?Object.values(db).filter(x=>x.id&&x.kind===k).sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created))[0]:null
-        session.work=draft||{...prior,date:now,kind:k}
+        const period=state.healthPeriod
+        if(draft&&period&&(draft.period!==period.kind||!Journal.validDate(draft.anchor)||reviewPeriod(draft.period,draft.anchor).start!==period.start))return notify('Finish the existing draft from the health menu first.')
+        session.work=draft||{period:period?.kind||'Monthly',anchor:period?.start||now,...prior,date:now,kind:k}
+        if(prior&&['care','experience'].includes(k)&&!draft)session.work.series=prior.series||prior.id
         change('haEditor',k)
       }else if(a==='haSave'||a==='haDiscard'){
         const x=collect()
@@ -5720,7 +5834,7 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
     }catch{notify('Health records unavailable. Check device access and storage.')}
     finally{session.busy=false}
   }
-  return {act,input,filter,page:()=>({haHome:home,haSecurity:security,haSection:section,haExample:example,haEditor:editor})[state.view]()}
+  return {act,input,filter,dashboardCard,page:()=>({haHome:home,haSecurity:security,haSection:section,haExample:example,haEditor:editor})[state.view]()}
 }
 
 ;
@@ -7735,6 +7849,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
+      ${!browser&&period.kind!=='Weekly'?link('haPeriod','Health & Longevity Review',rhythmKey(period)):''}
       ${!browser&&period.kind!=='Weekly'?link('fiPeriod','Financial Freedom & Life Review',rhythmKey(period)):''}
       ${link('rhReview','Life Alignment Review',rhythmKey(period))}
       ${period.kind!=='Weekly'?link('xpTransform','Personal Transformation Review','transformation-'+period.kind+'-'+period.start)+link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
@@ -9233,36 +9348,79 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
+  const scopes = ['All', 'Memory', 'Tag', 'Topic', 'Person', 'Year']
+  let scope = 'All'
+  const memoryFilters = new Map()
+  function searchValues(x, field) {
+    switch (field) {
+      case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
+      case 'Tag': return x.entryTags
+      case 'Topic': return [x.topic]
+      case 'Person': return x.people
+      case 'Year': return [x.date.slice(0, 4)]
+      default: return [[x.title, x.note, x.detail, x.date, x.topic,
+        ...x.entryTags.map(name => '#' + name), ...x.people, ...x.people.flatMap(formerNames),
+        x.lesson, x.next, ...x.tags.map(a => areas[a])].join(' ')]
+    }
+  }
   function find() {
     const only = state.ref === 'person'
     cover(only ? 'Find a person' : 'Search memories', '')
-    return `<div class="le-length"><div class="le-form"><label class="le-field">${only ? 'Name' : 'Memory, tag, topic, person or year'}<input type="search" id="le-query" placeholder="${only ? 'Name' : 'Search in English or Chinese'}" value="${esc(search)}"></label>${only ? '' : `<label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}<div id="le-found" aria-live="polite"></div></div></div>`
+    const categories = scopes.map(name => btn('searchScope', name,
+      scope === name ? 'le-go' : 'le-ghost', name, `aria-pressed="${scope === name}"`)).join('')
+    return `<div class="le-length"><div class="le-form">
+      ${only ? '' : `<div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
+        <div class="le-search-row" id="le-filters"></div>`}
+      <label class="le-field">${only ? 'Name' : scope === 'All' ? 'Memory, tag, topic, person or year' : scope}
+        <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : 'Search in English or Chinese'}" value="${esc(search)}"></label>
+      ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
+        <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}
+      <div id="le-found" aria-live="polite"></div></div></div>`
+  }
+  function memoryResults() {
+    const entries = ordered()
+    const active = [...memoryFilters]
+    $('#le-filters').innerHTML = active.map(([name, filter]) =>
+      btn('removeFilter', esc(name + ': ' + filter.text) + ' ×', 'le-ghost', name,
+        `aria-label="Remove ${name} filter"`)).join('') +
+      (active.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
+    const choices = new Set()
+    const suggest = ['Tag', 'Topic', 'Person', 'Year'].includes(scope) && !memoryFilters.get(scope)?.exact
+    const matches = entries.filter(x => {
+      if (flagged && !x.fav) return false
+      for (const [name, filter] of active) {
+        if (name === scope) continue
+        if (!matchesFilter(x, name, filter)) return false
+      }
+      if (suggest) {
+        const term = memoryFilters.get(scope)?.term || ''
+        for (const value of searchValues(x, scope)) {
+          if (value && value.toLowerCase().includes(term)) choices.add(value)
+        }
+      }
+      return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
+    })
+    $('#le-suggestions').innerHTML = [...choices].sort().slice(0, 8)
+      .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
+    return matches
+  }
+  function matchesFilter(x, name, {term, exact}) {
+    return searchValues(x, name).some(value => {
+      const text = (value || '').toLowerCase()
+      return exact ? text === term : text.includes(term)
+    })
+  }
+  function setFilter(value, exact = false) {
+    const text = scope === 'Tag' ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    if (text) memoryFilters.set(scope, {text, term: text.toLowerCase(), exact})
+    else memoryFilters.delete(scope)
   }
   function results() {
     const q = search.trim().toLowerCase()
     const person = state.ref === 'person'
     const list = person
       ? people().filter((p) => [p, ...formerNames(p)].some((name) => name.toLowerCase().includes(q)))
-      : ordered().filter(
-          (x) =>
-            (!flagged || x.fav) &&
-            [
-              x.title,
-              x.note,
-              x.detail,
-              x.date,
-              x.topic,
-              ...x.entryTags.map(name => '#' + name),
-              ...x.people,
-              ...x.people.flatMap(formerNames),
-              x.lesson,
-              x.next,
-              ...x.tags.map((a) => areas[a]),
-            ]
-              .join(' ')
-              .toLowerCase()
-              .includes(q),
-        )
+      : memoryResults()
     $('#le-found').innerHTML =
       label(person ? num(list.length, 'person', 'people') : memories(list.length), true) +
       (person
@@ -9348,7 +9506,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({healthCard:browser?null:health().dashboardCard,freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -10349,8 +10507,23 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
           state.flash = (state.flash + (action === 'prevflash' ? -1 : 1) + archive.length) % archive.length
           offset = scroller.scrollTop
           break
+        case 'searchScope':
+        case 'removeFilter':
+        case 'clearFilters':
+        case 'searchExact':
+          if (action === 'searchScope') scope = value
+          if (action === 'removeFilter') memoryFilters.delete(value)
+          if (action === 'clearFilters') memoryFilters.clear()
+          if (action === 'searchExact') setFilter(value, true)
+          search = memoryFilters.get(scope)?.text || ''
+          state.limit = 5
+          render()
+          if (action === 'searchScope') $('#le-query').select()
+          return
         case 'search':
         case 'marks':
+          scope = 'All'
+          memoryFilters.clear()
           search = ''
           flagged = action === 'marks'
           change('search', value)
@@ -10724,6 +10897,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     }
     if (event.target.id === 'le-query') {
       search = event.target.value
+      if (state.ref !== 'person') setFilter(search)
       state.limit = 5
       results()
     }
