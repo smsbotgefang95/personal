@@ -170,3 +170,9 @@ Health Habits & Time Investment reads health-activities on demand. The report gr
 Preventive Care & Health Maintenance uses manually selected visit and reminder dates. Reminders appear inside the revealed care list and private dashboard only. No push alerts, suggested screening schedules or automatic medical interpretation. Updating a care plan or experience retains previous versions. The latest saved version determines its current status. Removing that version exposes the previous one if present.
 
 Healthy Aging & Life Experiences links a personally selected priority and timing to a dream, capability and life goal. Health & Longevity Review can be opened independently or for the selected guided monthly, quarterly or yearly period and can link to a Life Experiment. Review answers and care details stay in the device-only encrypted health store. My Freedom to Enjoy Life shows a daily prompt on the dashboard. Open and reveal to see personal details. The time comparison requires a separate read-only request and uses the latest activity mapping.
+
+### My Future Life
+
+Open Review → My Future Life. Age visions keep dated revisions and allow custom ages. Lifestyle designs link to existing people, goals and weekly templates. Select the lifestyle in a financial scenario or fitness goal to keep that association in the source record. Private fitness data stays on that device. The web edition omits the native finance and fitness controls.
+
+My Future Self reuses the existing letters collection and adds dated replies. The revisit date is an in-app reminder, including when you select a birthday. Letters remain readable before that date. Nothing is sent. Saving a reply marks the letter revisited. These reflections, letters and versions follow normal journal sync and backup rules. Drafts stay local.
