@@ -6131,6 +6131,9 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     const {click,select,remote,data} = await screen(t,phone)
     if (journal) await remote(d => { d.events[0].entryType = 'journal' })
     await click('read','first')
+    assert.equal(select('#le-history summary').textContent, 'Entry history')
+    assert.doesNotMatch(select('.le-detail').textContent, /Delete this entry|Archive this memory/)
+    assert.equal(select('#le-history').nextElementSibling, null)
     const menu = select('.le-detail-header .le-star + .le-entry-actions')
     const doc = menu.ownerDocument
     const summary = menu.querySelector('summary')
