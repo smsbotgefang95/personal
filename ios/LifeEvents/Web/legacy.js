@@ -15,7 +15,14 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
     chapterReview:['My Next Chapter Review','Notice what changed and what to try next','book','Write a review'],
     present:['My Future Is Becoming My Present','Bring my plans into today','leaf']
   }
+  const joy={
+    joySource:['My Sources of Joy','What lifts my spirits and how to make time for it','sun','Add a source of joy'],
+    joyMoment:['My Happiest Moments','Revisit memories I choose','calendar','Choose a memory'],
+    joyDay:['What Makes a Good Day for Me?','A short evening reflection','leaf','Reflect on today']
+  }
   const sections={
+    ...joy,
+    joyRecipe:['My ingredients for a good day','Things that make a day feel full','leaf','Choose ingredients'],
     ...future,
     chapters:['My Life Chapters','Places, people and years that shaped me','book','New chapter'],
     turns:['Life Turning Points','Decisions and changes in direction','sun','Add turning point'],
@@ -25,6 +32,10 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
     letters:['Letters to My Future Self & Loved Ones','Private letters to revisit in my own time','calendar','Write a letter']
   }
   const prompts={
+    joySource:{why:'Why does this make me happy?',company:'Who do I enjoy sharing it with?',time:'How much time do I need?',cost:'What does it cost?',lastEnjoyed:'When did I last enjoy it?',more:'How could I enjoy it more often?'},
+    joyMoment:{myAge:'My age then (optional)',place:'Place',activity:'Activity',scale:'Kind of experience',reason:'What made this moment special?'},
+    joyRecipe:{ingredients:'What makes a good day for me? Write one ingredient per line.'},
+    joyDay:{enjoyed:'What made today enjoyable?',repeat:'What would I like to repeat?'},
     waiting:{area:'What have I put off?',why:'Why does this matter to me?',barrier:'What am I waiting for?',small:'What smaller version could I enjoy now?',first:'What could I do today?',check:'When would I like to revisit this?',progress:'Where am I now?',outcome:'What happened?'},
     opportunities:{experience:'Experience',years:'Planning horizon in years',times:'How many times per year?',meaning:'Why do I want to make room for this?',first:'Which occasion would I like to plan first?'},
     chapterReview:{span:'Review period',anchor:'A date within this period',closer:'Am I getting closer to the life I want?',delay:'What am I still postponing unnecessarily?',gain:'What have I gained more freedom to do?',release:'What responsibilities could I release?',enjoy:'Am I enjoying the life I worked so hard to build?',thanks:'What would my future self thank me for doing this month?'},
@@ -41,6 +52,7 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
     letters:{recipient:'To',body:'My letter',revisit:'Optional date to revisit',seen:'I have revisited this letter'}
   }
   const choices={
+    scale:['Simple pleasure','Major experience','Other'],
     area:['Travel','Time together','Learning','Hobby','Vacation','Fewer responsibilities','Other'],
     progress:['Considering','Trying a smaller version','Enjoyed','Set aside'],
     experience:['Travel','Family gatherings','Holidays','Adventure','Traditions','Other'],
@@ -71,7 +83,7 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
   }
   function catalog(){
     const map=new Map()
-    if(['transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
+    if(['joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
       for(const [type,records] of Object.entries(rhythmSources())){
         if(!['Weekly Focus','Personal Commitments','Life Vision & Goals'].includes(type))continue
         for(const r of records)map.set(r.key,{...r,type})
@@ -103,7 +115,10 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
     const selected=state.selected
     const names=[...selected].map(k=>button('lsRemove','Remove · '+(state.catalog.get(k)?.title||'Unavailable link'),k))
     const results=[]
+    const moment=state.initial.kind==='joyMoment'
+    const chosen=moment&&[...selected].some(k=>k.startsWith('entry:'))
     for(const [key,s] of state.catalog){
+      if(moment&&((chosen&&key.startsWith('entry:'))||(!chosen&&!type&&!key.startsWith('entry:'))))continue
       if(selected.has(key)||type&&type!==s.type) continue
       if(query&&![s.title,s.story?.lesson,s.story?.note].some(t=>t?.toLowerCase().includes(query))) continue
       results.push(link('lsAdd',s.type+' · '+s.title,key))
@@ -114,11 +129,12 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
   function field(k,label,x){
     const v=x[k]||''
     if(k==='years'||k==='times')return '<label class="le-field">'+esc(label)+'<input type="number" name="'+k+'" min="1" step="1" value="'+esc(v)+'"></label>'
+    if(k==='myAge')return '<label class="le-field">'+esc(label)+'<input type="number" min="0" step="1" name="myAge" value="'+esc(v)+'"></label>'
     if(k==='hours')return '<label class="le-field">'+esc(label)+'<input type="number" name="hours" min="0" max="168" step="any" value="'+esc(v)+'"></label>'
     if(k==='age')return '<label class="le-field">Age<input name="age" type="number" min="1" step="1" value="'+esc(v)+'"></label>'
     if(k==='seen') return '<label class="fw-choice"><input type="checkbox" name="seen" '+(v?'checked':'')+'>'+esc(label)+'</label>'
     const control=choices[k]?'<select name="'+k+'"><option value="">Optional</option>'+choices[k].map(t=>'<option '+(t===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>':
-      ['date','end','revisit','target','check','anchor','title','recipient'].includes(k)?'<input type="'+(['title','recipient'].includes(k)?'text':'date')+'" name="'+k+'" value="'+esc(v)+'">':
+      ['date','lastEnjoyed','end','revisit','target','check','anchor','title','recipient'].includes(k)?'<input type="'+(['title','recipient'].includes(k)?'text':'date')+'" name="'+k+'" value="'+esc(v)+'">':
       '<textarea name="'+k+'" rows="'+(k==='body'?12:3)+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+esc(label)+control+'</label>'
   }
@@ -135,12 +151,16 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
     state.selected=new Set(refs(x))
     cover(sections[x.kind][0],state.base?'Edit entry':sections[x.kind][3])
     const types=[...new Set([...state.catalog.values()].map(s=>s.type))]
-    const guidance=x.kind==='letters'?box('Dear future me',note('What have you accomplished or stopped worrying about? What did you make time for? What do you still appreciate? What should you remember about today?')+note('Choose a birthday or another date to revisit in Life Compass. No message is sent.')):''
+    const guidance=x.kind==='joyMoment'?note('Select one visible journal entry or memory under Link sources. Its date, people and photos stay with the original. Add a personal caption if you like.'):
+      x.kind==='joyRecipe'?note('Try sleep, a meaningful conversation, movement, learning, satisfying work, time to play or a quiet hour.'):
+      x.kind==='joySource'?note('Link people, dreams and memories with their original photos under Link sources.'):
+      x.kind==='letters'?box('Dear future me',note('What have you accomplished or stopped worrying about? What did you make time for? What do you still appreciate? What should you remember about today?')+note('Choose a birthday or another date to revisit in Life Compass. No message is sent.')):''
     const planning=['readiness','independence','transition'].includes(x.kind)
     return wrap((planning?note('Journal sync and backups include these answers. Keep sensitive amounts and medical details in their own sections.'):'')+guidance+'<form id="ls-form" class="le-form">'+
-      Object.entries({title:'Title',date:x.kind==='chapters'?'Start date':'Date',...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
+      (x.kind==='joyDay'?ingredientPicker(x):'')+
+      Object.entries({...(x.kind==='joyMoment'?{title:'Personal caption (optional)'}:x.kind==='joyRecipe'?{}:{...(x.kind==='joyDay'?{}:{title:'Title'}),date:x.kind==='chapters'?'Start date':'Date'}),...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
       (x.kind==='opportunities'?'<output id="ls-estimate" aria-live="polite">'+esc(estimate(x))+'</output>':'')+
-      '<details class="pg-fold"><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
+      '<details class="pg-fold" '+(x.kind==='joyMoment'?'open':'')+'><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
       note(x.kind==='chapters'?'Memories in these dates appear automatically. Select favorites to feature their photos and videos.':'Choose existing records to keep their original details and media.')+
       '<label class="le-field">Source type<select id="ls-type"><option value="">All sources</option>'+types.map(t=>'<option>'+esc(t)+'</option>').join('')+'</select></label>'+
       '<label class="le-field">Find a person, date, title or lesson<input id="ls-search" type="search"></label><div id="ls-results">'+sourcePicker()+'</div></details>'+
@@ -149,6 +169,8 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
   function read(){
     const f=new FormData(document.querySelector('#ls-form'))
     const x={...state.initial,...Object.fromEntries(f),refs:[...state.selected]}
+    if(x.kind==='joyDay')x.picked=f.getAll('ingredient')
+    delete x.ingredient
     if(x.kind==='letters') x.seen=f.has('seen')
     return x
   }
@@ -167,7 +189,8 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
     status.textContent=await persistDrafts()?'Draft saved':'Draft storage unavailable. Save before leaving.'
   }
   function answers(x){
-    const header=x.kind==='opportunities'?box('My chosen horizon',note(estimate(x))):
+    const header=x.kind==='joyDay'&&x.picked?.length?box('What was there today',x.picked.map(note).join('')):
+      x.kind==='opportunities'?box('My chosen horizon',note(estimate(x))):
       x.kind==='chapterReview'?box(periodOf(x).label,note('Recorded '+x.date)):''
     return header+Object.entries(prompts[x.kind]).filter(([k])=>k!=='end'&&x[k])
       .map(([k,l])=>box(l,'<p class="ls-text">'+esc(k==='seen'?'Yes':x[k])+'</p>')).join('')
@@ -194,6 +217,9 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
   function sample(k){
     if(k==='present')return present(true)
     const x={
+      joySource:{why:'Gardening gives me a quiet start and fresh herbs.',company:'My neighbor and I trade seedlings.',time:'Twenty minutes before breakfast.',cost:'A packet of seeds each spring.',lastEnjoyed:'2026-05-10',more:'Leave the watering can by the door.'},
+      joyMoment:{myAge:'52',place:'The kitchen at home',activity:'Making dumplings together',scale:'Simple pleasure',reason:'Three generations at the same table, laughing at the shapes.'},
+      joyDay:{picked:['An unhurried morning','Time outdoors'],enjoyed:'A walk to the market with a friend.',repeat:'Leave the phone at home on Sunday walks.'},
       waiting:{area:'Time together',why:'I miss our long conversations.',barrier:'Waiting for a shared vacation week.',small:'A picnic near home this weekend.',first:'Choose a park together.',progress:'Trying a smaller version'},
       opportunities:{experience:'Travel',years:'10',times:'2',meaning:'See a new place with family each spring and fall.',first:'A spring train trip.'},
       chapterReview:{span:'Quarterly',anchor:'2026-04-01',date:'2026-06-30',closer:'I kept three Fridays free.',delay:'A family train trip.',gain:'Time for a long walk.',release:'Rotate meeting notes.',enjoy:'We ate outside most evenings.',thanks:'Choose a date for our trip.'},
@@ -204,7 +230,7 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
       idealLife:{style:'Semi-retirement',day:'Three mornings of work and two days outdoors.',location:'Home in spring, a month abroad in autumn.',company:'A standing lunch with friends.',needs:'Prepare for long walks and test a shorter workweek.',week:'Retirement'},
       letters:{recipient:'My future self',body:'Do you still take Friday walks with Dad? I hope you remember how slowly he tells a story and how much we laugh.',revisit:'2030-05-12'}
     }[k]
-    cover(future[k][0],'Fictional example · No saved changes')
+    cover((joy[k]||future[k])[0],'Fictional example · No saved changes')
     return wrap(answers({...x,kind:k})+(k==='letters'?box('Reply · 2030-05-12',note('We still walk on Fridays. Now I bring a notebook.')):''))
   }
   const businessGroups=['In Business','On Business','Personal','Unclassified','Overlap']
@@ -257,6 +283,61 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
       choices.map(([label,a,t,v],i)=>box(label+' freedom',note(Object.values(prompts.readiness)[i].split(' · ')[1])+
         (nativeOnly&&['fiSection','haSection'].includes(a)?note('Available in the app'):button(a,t,v)))).join('')
   }
+  const recipe=()=>list().find(x=>x.kind==='joyRecipe')
+  function ingredientPicker(x){
+    const options=[...new Set([...(recipe()?.ingredients||'').split('\n').map(s=>s.trim()).filter(Boolean),...(x.picked||[])])]
+    return options.length?box('What was part of today?',options.map(s=>'<label class="fw-choice"><input type="checkbox" name="ingredient" value="'+esc(s)+'" '+(x.picked?.includes(s)?'checked':'')+'>'+esc(s)+'</label>').join('')):''
+  }
+  function joyHome(){
+    cover('Joy & Happiness','Understanding my happiness')
+    return wrap('<div class="pg-menu">'+Object.entries(joy).map(([k,[t,d,i]])=>btn('lsJoyPage',
+      '<span class="lc-token">'+I(i,20)+'</span><span class="lc-copy"><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>'+
+      note('Choose the experiences that matter to you. Reflections follow journal sync and backup settings.'))
+  }
+  function moments(filter=''){
+    const visible=new Map(stories.map(s=>[s.id,s]))
+    const chapters=list().filter(x=>x.kind==='chapters')
+    const rows=[]
+    for(const x of list().filter(x=>x.kind==='joyMoment')){
+      const keys=refs(x),s=visible.get(keys.find(k=>k.startsWith('entry:'))?.slice(6))
+      if(!s)continue
+      const places=(Array.isArray(s.raw.appleJournalLocations)?s.raw.appleJournalLocations:[]).map(p=>p?.placeName||p?.city)
+      const fields={Year:[s.date.slice(0,4)],Age:[x.myAge],People:[...s.people,...keys.filter(k=>k.startsWith('person:')).map(k=>k.slice(7))],
+        Place:[x.place,...places],Activity:[x.activity],Chapter:chapters.filter(c=>includes(c,s)||keys.includes('story:'+c.id)).map(c=>c.title),Experience:[x.scale]}
+      const tags=Object.entries(fields).flatMap(([group,values])=>values.filter(Boolean).map(v=>group+' · '+v))
+      rows.push({s,x,tags})
+    }
+    rows.sort((a,b)=>b.s.date.localeCompare(a.s.date))
+    const day=rows.filter(({s})=>s.date<now&&s.date.slice(5)===now.slice(5))
+    const card=({s,x})=>box(s.date,link('read',s.title,s.id)+note([x.activity,x.scale].filter(Boolean).join(' · '))+open(x,'Reflection · '))
+    const tags=[...new Set(rows.flatMap(r=>r.tags))].sort()
+    const shown=rows.filter(r=>!filter||r.tags.includes(filter))
+    return box('My Happiest Moments on This Day',day.map(({s})=>link('read',s.date+' · '+s.title,s.id)).join('')||note('No chosen memories from this day in earlier years.'))+
+      '<label class="le-field">Explore by year, age, people, place, activity, chapter or experience<select id="joy-filter"><option value="">All chosen moments</option>'+
+      tags.map(t=>'<option '+(t===filter?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>'+
+      '<div id="joy-results">'+(shown.map(card).join('')||note('Choose a memory to begin.'))+'</div>'
+  }
+  function filter(value){
+    const content=document.createElement('div')
+    content.innerHTML=moments(value)
+    document.querySelector('#joy-results').innerHTML=content.querySelector('#joy-results').innerHTML
+    state.joyFilter=value
+  }
+  function joyPage(resume){
+    const [title,desc,,add]=joy[id]
+    cover(title,desc)
+    const entries=list().filter(x=>x.kind===id)
+    const today=entries.find(x=>x.date===now)
+    const daily=id==='joyDay',base=recipe()
+    const control=daily&&today?button('lsEdit','Update today’s reflection',today.id):btn('lsFutureNew',esc(add),'le-go',id)
+    let h=row(control+button('lsSample','Fictional example',id))+resume
+    if(id==='joyMoment')return wrap(h+moments(state.joyFilter))
+    if(daily)h+=box('My ingredients for a good day',(base?base.ingredients.split('\n').filter(Boolean).map(note).join(''):note('Think about rest, movement, learning, meaningful work or an unhurried conversation.'))+
+      row(base?button('lsEdit','Edit ingredients',base.id):button('lsFutureNew','Choose ingredients','joyRecipe')))+
+      note('A short evening reflection. Choose what was present and what you would like to repeat.')+button('fwOpen','Daily reflection','fwEvening:'+now)
+    else h+=note('What would you love to do more often? Think of family, nature, learning, creativity, helping others or quiet time alone.')
+    return wrap(h+entries.map(x=>box(x.date,open(x)+(x.lastEnjoyed?note('Last enjoyed · '+x.lastEnjoyed):''))).join(''))
+  }
   function futurePage(){
     cover('My Future Life','Designing my next chapter')
     return wrap('<div class="pg-menu">'+Object.entries(future).map(([k,[t,d,i]])=>btn('lsFuturePage',
@@ -290,18 +371,24 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
       (links?box(x.kind==='chapters'?'Favorites & connections':'Connections',links):'')+timeline)
   }
   function page(){
+    if(state.view==='lsJoy')return joyHome()
     if(state.view==='lsFuture')return futurePage()
     if(state.view==='lsExample')return sample(id)
     if(state.view==='lsEditor') return editor()
-    if(state.view==='lsDetail') return detail(db[id])
+    if(state.view==='lsDetail'){
+      const x=db[id]
+      if(x?.kind==='joyMoment'&&!stories.some(s=>x.refs.includes('entry:'+s.id)))return detail(null)
+      return detail(x)
+    }
     const home=state.view==='legacy'
     const period=state.chapterPeriod
     const inPeriod=x=>!period||(x.span===period.kind&&Journal.validDate(x.anchor)&&periodOf(x).start===period.start)
-    const resume=Object.entries(drafts).filter(([k,d])=>k.startsWith('ls:')&&(home||d.fields.kind===id&&inPeriod(d.fields)))
+    const resume=Object.entries(drafts).filter(([k,d])=>k.startsWith('ls:')&&(home||id==='joyDay'&&d.fields.kind==='joyRecipe'||d.fields.kind===id&&inPeriod(d.fields)))
       .map(([k,d])=>link('lsEdit','Continue draft · '+sections[d.fields.kind][0]+' · '+d.fields.date,k.slice(3))).join('')
+    if(state.view==='lsSection'&&joy[id])return joyPage(resume)
     if(home){
       cover('My Life Story & Legacy','The experiences I want to remember')
-      return wrap('<div class="pg-menu">'+Object.entries(sections).filter(([k])=>(!future[k]||k==='letters')).map(([k,[t,d,i]])=>btn('lsPage',
+      return wrap('<div class="pg-menu">'+Object.entries(sections).filter(([k])=>!k.startsWith('joy')&&(!future[k]||k==='letters')).map(([k,[t,d,i]])=>btn('lsPage',
         '<span class="lc-token">'+I(i,20)+'</span><span class="lc-copy"><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>'+resume)
     }
     if(state.future){
@@ -365,6 +452,8 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
   async function act(a,v){
     if(a==='lsReadBusiness')return readBusiness()
     if(a==='lsDisconnect')delete state.businessReport
+    else if(a==='lsJoy')change('lsJoy')
+    else if(a==='lsJoyPage')change('lsSection',v)
     else if(a==='lsFuture')change('lsFuture')
     else if(a==='lsPeriod'){
       const [kind,date]=v.split(':')
@@ -401,7 +490,27 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
       const status=document.querySelector('#ls-status')
       if(a==='lsSave'){
         const x=read()
-        x.title=x.title.trim()
+        x.title=(x.title||'').trim()
+        if(x.kind==='joyRecipe'){
+          if(!x.ingredients.trim())return status.textContent='Add at least one ingredient.'
+          x.title='My ingredients for a good day'
+          x.date=now
+        }
+        if(x.kind==='joyDay'){
+          if(!x.picked.length&&!x.enjoyed.trim()&&!x.repeat.trim())return status.textContent='Choose an ingredient or add a thought.'
+          if(x.date>now||list().some(y=>y.kind===x.kind&&y.date===x.date&&y.id!==id))return status.textContent='Choose a past or current day without an existing reflection.'
+          x.title='My day · '+x.date
+        }
+        if(x.kind==='joySource'&&x.lastEnjoyed&&(!Journal.validDate(x.lastEnjoyed)||x.lastEnjoyed>now))return status.textContent='Choose a past or current date.'
+        if(x.kind==='joyMoment'){
+          const keys=x.refs.filter(k=>k.startsWith('entry:'))
+          const source=state.catalog.get(keys[0])?.story
+          if(keys.length!==1||!source)return status.textContent='Choose exactly one memory or journal entry under Link sources.'
+          if(list().some(y=>y.kind===x.kind&&y.id!==id&&y.refs.includes(keys[0])))return status.textContent='This memory is already in My Happiest Moments.'
+          if(x.myAge&&!/^[0-9]{1,3}$/.test(x.myAge))return status.textContent='Use whole years for your age.'
+          x.date=source.date
+          x.title||='Happy moment · '+source.date
+        }
         if(x.kind==='independence'&&x.hours&&(!Number.isFinite(+x.hours)||+x.hours<0||+x.hours>168))
           return status.textContent='Choose between 0 and 168 hours a week.'
         if(x.kind==='transition'&&[x.target,x.check].some(d=>d&&!Journal.validDate(d)))return status.textContent='Choose valid dates.'
@@ -450,5 +559,5 @@ window.LifeLegacy=function({reviewPeriod,rhythms,rhythmSources,native,duration,s
     }
     render()
   }
-  return {page,act,input,related,dashboard,presentCard}
+  return {page,act,input,related,dashboard,presentCard,filter}
 }

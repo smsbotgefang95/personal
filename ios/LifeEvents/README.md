@@ -188,3 +188,9 @@ My Business Independence requests a 28-calendar-day snapshot only on demand thro
 Review → My Future Life offers small steps for postponed experiences, optional planning horizons and My Next Chapter Review. The calculator multiplies whole years by planned occasions per year. It uses no age or life expectancy information. Monthly, quarterly and yearly guided links keep the chosen period separate from the date written.
 
 My Future Is Becoming My Present opens from Dashboard or My Future Life. A rotating prompt is public within the dashboard. Select Show on dashboard on individual records to include the latest active milestone, transition, freedom or smaller step and all chosen opportunities. Completed or paused transitions and enjoyed or set-aside steps are omitted. These records use ordinary journal sync and backups.
+
+### Joy & Happiness
+
+Review → Joy & Happiness opens My Sources of Joy, My Happiest Moments and What Makes a Good Day for Me? Choose one visible journal entry or memory for each happy moment. The collection resolves its current title, media, people and date through the original record. Use the optional age, place, activity and experience fields for additional filters. On This Day uses earlier years only.
+
+A personal list of ingredients is reusable. Daily reflections preserve the ingredients selected at the time and allow one reflection per day. These records use journal sync and backup rules. No automatic mood classification, ratings or notifications are added.
