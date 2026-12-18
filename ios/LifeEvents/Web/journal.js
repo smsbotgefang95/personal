@@ -2475,7 +2475,7 @@
     for (const button of buttons) {
       button.onclick = async () => {
         try { await native({op:'mediaOpen', name:button.dataset.media}) }
-        catch { button.querySelector('span').textContent = 'Unavailable on this device' }
+        catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
       }
     }
     async function preview(button) {
@@ -3351,7 +3351,7 @@
         const open = document.createElement('button')
         open.type = 'button'
         open.textContent = (/\.(mp3|m4a|wav)$/i.test(name) ? '♫ Audio ' : 'Photo ') + (i+1)
-        open.onclick = () => native({op:'mediaOpen',name}).catch(()=>notify('Unavailable on this device'))
+        open.onclick = () => native({op:'mediaOpen',name}).catch(()=>notify('Not downloaded yet. Sync and try again.'))
         const remove = document.createElement('button')
         remove.type = 'button'
         remove.textContent = '×'
@@ -3359,12 +3359,12 @@
         remove.onclick = () => { files.splice(i,1); renderFiles(); form.dispatchEvent(new Event('input',{bubbles:true})) }
         extras.append(open,remove)
       }
-      if (files.length) extras.append('Files stay on the device where added.')
+      if (files.length) extras.append('Attachments sync after saving.')
     }
     renderFiles()
     const dialog = document.createElement('dialog')
     dialog.className = 'page-capture'
-    dialog.innerHTML = '<strong></strong><p>Files stay on this device only. Up to 12 MB each.</p><video muted playsinline autoplay hidden></video><p role="status"></p><button type="button" class="record" hidden></button><button type="button" class="choose">Choose file</button><button type="button" class="cancel">Cancel</button>'
+    dialog.innerHTML = '<strong></strong><p>Attachments sync after saving. Up to 12 MB each.</p><video muted playsinline autoplay hidden></video><p role="status"></p><button type="button" class="record" hidden></button><button type="button" class="choose">Choose file</button><button type="button" class="cancel">Cancel</button>'
     form.append(dialog)
     const video = dialog.querySelector('video'), status = dialog.querySelector('[role=status]')
     const record = dialog.querySelector('.record'), choose = dialog.querySelector('.choose')
