@@ -543,10 +543,14 @@ def body(request, *, empty=False, action=False):
         return 400, {"error": "invalid_snapshot"}
 
 
-def process(request):
+def process(request, time_totals=None):
     if request.command not in ("GET", "POST"):
         return 405, {"error": "method_not_allowed"}
-    if request.path != "/api/life-journal":
+    report = request.path == "/api/life-journal?view=time-totals"
+    if report and (request.command != "GET" or time_totals is None or any(
+            name in request.headers for name in ("X-Life-Journal", "X-Life-Action", "X-Life-Transfer"))):
+        return 403, {"error": "native_read_only"}
+    if not report and request.path != "/api/life-journal":
         return 400, {"error": "unexpected_query"}
     headers = request.headers
     if (headers.get_all("X-Forwarded-Proto", []) != ["https"]
@@ -580,6 +584,8 @@ def process(request):
         label = authorized(root, headers)
         if not label:
             return 401, {"error": "device_required"}
+        if report:
+            return 200, time_totals()
         if actions:
             return private_action(root, label, request, fields, bool(web))
         if web:
@@ -633,9 +639,9 @@ def process(request):
         return result
 
 
-def handle(request):
+def handle(request, time_totals=None):
     try:
-        code, value, *cookies = process(request)
+        code, value, *cookies = process(request, time_totals)
     except FAILURES:
         return request.send_json(503, {"error": "journal_unavailable"}, cors=False)
     if cookies:
