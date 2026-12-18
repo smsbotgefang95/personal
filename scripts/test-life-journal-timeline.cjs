@@ -1391,3 +1391,19 @@ for (const phone of [false,true]) test('Tag Explorer sorts selected and remainin
   await pick('Travel')
   assert.deepEqual(names(),groups[0])
 })
+
+for(const phone of [false,true]) test('Relationship chips sorting and removal '+phone,async t=>{
+ const data=fixture()
+ Object.assign(data.events[0],{entryType:'journal',people:'Pat'})
+ data.relationships={pat:{id:'pat',kind:'circle',person:'Pat',group:'Friends',additionalGroups:['Business partners'],date:'2026-01-01',history:[],refs:[]}}
+ const {click,get}=await screen(t,{phone,data})
+ await click('tagExplorer')
+ await click('teGroup','3')
+ await click('tePick','friend')
+ await click('tePick','business partner')
+ const chips=()=>[...get('.te-summary').querySelectorAll('[data-do=teRemove]')]
+ const labels=()=>chips().map(el=>el.getAttribute('aria-label'))
+ assert.deepEqual(labels(),['Remove Business partner','Remove Friend'])
+ chips()[0].click()
+ assert.deepEqual(labels(),['Remove Friend'])
+})
