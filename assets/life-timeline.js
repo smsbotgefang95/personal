@@ -157,6 +157,16 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if(p.type==='rhythm'){
+        const [kind,slot]=p.id.split(':'), v=p.value, other=data.lifeRhythm?.[p.id]??null
+        check(p.id===kind+':'+slot&&(kind==='template'?/^[0-4]$/.test(slot):
+          ['use','Weekly','Monthly','Quarterly','Yearly'].includes(kind)&&validDate(slot))&&
+          typeof v.title==='string'&&v.title.trim()&&Array.isArray(v.refs)&&v.refs.every(k=>typeof k==='string')&&
+          Array.isArray(v.answers)&&v.answers.length===(['template','use'].includes(kind)?9:10)&&v.answers.every(a=>typeof a==='string'))
+        if(!equal(other,p.before)&&!equal(other,v))clash(index,p,null,other,v)
+        data.lifeRhythm={...data.lifeRhythm,[p.id]:v}
+        continue
+      }
       if (p.type==='timePreference') {
         const other=data.timePreferences?.[p.id]??null
         check(Array.isArray(p.value)&&(p.id==='mapping'?
@@ -2237,7 +2247,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 ;
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
-  bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
   supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
@@ -2377,7 +2387,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
+    return (rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
       ${action('dashOpen','Start reflection','calendar')}${action('people','People')}</div></div>`
@@ -3002,7 +3012,7 @@ window.LifeFocus = function lifeFocus({
         pick('plan'+i,'Commitment',planChoices,x.plan)
       const links=[x.goal&&goals[x.goal]?.title,x.quarter,x.lesson&&stories.find(s=>s.id===x.lesson)?.lesson,
         priorityChoices.find(([k])=>k===x.priority)?.[1],data.commitments?.[x.plan]?.plan.title].filter(Boolean)
-      return `<div class="fw-slot">${text('title'+i,name,x.title)}
+      return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',areas.map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${fold(links.length?links.join(' · '):'Add optional links',connections)}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
@@ -3198,6 +3208,7 @@ window.LifeFocus = function lifeFocus({
       if(!Object.hasOwn(labels,name)||!Journal.validDate(d)) return
       change(name,d)
     } else if(action==='fwDate') {
+      delete state.rhPriority
       delete state.discarding
       if(!Journal.validDate(value)||value<'0001-01-08'||value>'9999-12-24') return
       state.ref=value
@@ -3205,6 +3216,7 @@ window.LifeFocus = function lifeFocus({
     else if(action==='fwDiscard') {
       if(state.discarding!==draftKey) {state.discarding=draftKey;return render()}
       await clear()
+      delete state.rhPriority
       delete state.discarding
     } else {
       const i=Number(value)
@@ -5824,6 +5836,7 @@ function journalTagFindings(events) {
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
+      ${link('rhReview','Life Alignment Review',rhythmKey(period))}
       ${period.kind!=='Weekly'?link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
       <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
@@ -6236,6 +6249,184 @@ function journalTagFindings(events) {
       }
       if(!await savePlanEdit({type:'timePreference',id:state.ref,before:state.before,value:values}))return
       undo()
+    }
+    render()
+  }
+  const rhythms=['Ordinary week','Vacation','Busy season','Retirement','Custom']
+  const rhythmFields=['My intention','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday','Flexible time and rest']
+  const alignmentFields=['What brought me the most joy?','What took the most energy?','Did I spend enough time with the people I love?',
+    'Which areas received too little attention?','How did my actions reflect my values?','What deserves more of my time?',
+    'What can I simplify?','What could I stop doing?','What would make next week more fulfilling?',
+    'What might I regret neglecting if I lived this way for five more years?']
+  const rhythmData=()=>replica.view.data.lifeRhythm||{}
+  const rhythmKey=p=>p.kind+':'+p.start
+  const rhythmWeek=()=>reviewPeriod('Weekly',today())
+  const rhythmNote=t=>'<p class="le-mini">'+esc(t)+'</p>'
+  function rhythmSources(){
+    const db=replica.view.data
+    const groups={'Life Vision & Goals':[],'Personal Commitments':[],'Weekly Focus':[],'Relationships & Connections':[],'Personal Values & Life Principles':[]}
+    const add=(i,key,title,action,ref)=>groups[Object.keys(groups)[i]].push({key,title,action,ref})
+    for(const [id,g] of Object.entries(goals()))add(0,'goal:'+id,g.title,'seeGoal',id)
+    for(const [id,r] of plans())add(1,'plan:'+id,r.plan.title,'seePlan',id)
+    for(const [slot,v] of Object.entries(db.focus||{}))if(slot.startsWith('week:'))
+      for(const item of v.items)add(2,'week:'+item.id,slot.slice(5)+' · '+item.title,'fwOpen','fwWeek:'+slot.slice(5))
+    for(const x of Object.values(db.relationships||{}))if(x.kind==='circle'&&x.person)
+      add(3,'person:'+x.id,PeopleMerge.normalize(db,x.person),'rcNotice',x.id)
+    for(const x of Object.values(db.valuesLibrary||{}))if(['value','principle'].includes(x.kind))
+      add(4,'value:'+x.id,x.title,'pvDetail',x.id)
+    return groups
+  }
+  function rhythmEvidence(p){
+    const periodEnd=p.end<today()?p.end:today()
+    const entries=stories.filter(x=>!meta.has(x.id)&&x.date>=p.start&&x.date<=periodEnd)
+    const meaningful=entries.filter(x=>wellness()['moment:'+x.id]?.answers[0]==='Yes')
+    const energizing=entries.filter(x=>x.raw.energy==='Energizing')
+    const time=timeSnapshot&&timeSnapshot.through>=p.start&&timeSnapshot.from<=p.end?timeStats(p):null
+    const top=time&&[...time.byCategory].filter(([name])=>name!==null).sort((a,b)=>b[1]-a[1])[0]
+    const intentions=replica.view.data.focus?.['week:'+p.start]?.items.filter(x=>x.status!=='Released')||[]
+    const assigned=rhythmData()['use:'+p.start]
+    const facts=[['Tracked time',time?duration(time.total):'No snapshot'],['Most tracked',top?top[0]:'No category'],
+      ['Family time',time?.byFocus.has('Family')?duration(time.byFocus.get('Family')):'No mapped time'],
+      ['Marked meaningful',meaningful.length?String(meaningful.length):'None marked'],
+      ['Marked energizing',energizing[0]?.title||'None marked']]
+    if(p.kind==='Weekly')facts.push(['Intention',assigned?.answers[0]||intentions[0]?.title||'Not set'])
+    return {facts,meaningful,energizing,intentions,assigned,time}
+  }
+  function rhythmFacts(x){
+    return '<div class="rh-facts">'+x.facts.map(([label,value])=>'<div><span class="le-mini">'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+
+      (x.time?rhythmNote('Time Tracker · '+timeSnapshot.asOf.replace('T',' ')+' · Eastern time'):'')
+  }
+  function rhythmDashboard(){
+    const p=rhythmWeek(), x=rhythmEvidence(p)
+    return '<section class="lc-box pv-summary rh-summary">'+wellRow(link('rhWeek','My Life This Week')+rhythmNote(p.label))+
+      rhythmFacts(x)+wellRow(link('rhIdeal','My Ideal Week')+link('rhReview','Life Alignment Review',rhythmKey(p)))+
+      rhythmNote('Week ends '+p.end+' · '+(rhythmData()[rhythmKey(p)]?'Review saved':'Optional reflection'))+'</section>'
+  }
+  function rhythmWeekPage(){
+    const p=rhythmWeek(), x=rhythmEvidence(p)
+    state.asOf=today()
+    cover('My Life This Week',p.label)
+    const collection=(name,items)=>'<details class="lc-box"><summary>'+name+' ('+items.length+')</summary>'+items.map(i=>compact(i)).join('')+'</details>'
+    return wellBox(rhythmFacts(x)+wellRow(wellBtn('rhIdeal','My Ideal Week')+wellBtn('rhReview','Life Alignment Review',rhythmKey(p),true))+
+      (x.assigned?rhythmCard(x.assigned,rhythmFields):rhythmNote('No rhythm selected for this week.'))+
+      '<h3>Weekly focus</h3>'+x.intentions.map(i=>rhythmNote(i.title)).join('')+link('fwOpen','Review weekly priorities','fwWeek:'+p.start)+
+      collection('Marked meaningful',x.meaningful)+collection('Marked energizing',x.energizing)+
+      wellRow(link('balance','Life Balance')+link('wbEnergy','My Energy & Well-being')+link('wbMeaning','Meaningful Time')+(browser?'':link('ttHome','Where My Time Goes')))+
+      rhythmNote('Moments use your own answers and energy labels. The most recent energizing activity appears above.'))
+  }
+  function rhythmCard(record,labels){
+    const sources=Object.values(rhythmSources()).flat()
+    return '<article class="lc-box"><h3>'+esc(record.title)+'</h3>'+record.answers.map((text,i)=>text?
+      '<h4>'+esc(labels[i])+'</h4><p class="bk-prose">'+esc(text)+'</p>':'').join('')+
+      wellRow(record.refs.map(key=>{
+        const s=sources.find(r=>r.key===key)
+        return s?link(s.action,s.title,s.ref):rhythmNote('Link unavailable')
+      }).join(''))+'</article>'
+  }
+  function rhythmIdeal(){
+    const p=reviewPeriod('Weekly',state.rhDate||today()), db=rhythmData(), applied=db['use:'+p.start]
+    const id='template:'+(state.rhIndex||0), record=db[id]
+    cover('My Ideal Week','Life rhythm · '+p.label)
+    return wellBox(wellRow(rhythms.map((name,i)=>wellBtn('rhSelect',name,i,id==='template:'+i)).join(''))+
+      rhythmNote('Design a reusable week. Applying a template copies it only to the week you choose. No targets or reminders are created.')+
+      wellRow(wellBtn('rhEdit',drafts['rh:'+id]?'Continue template':record?'Edit template':'Design this week',id,true)+
+        (record?wellBtn('rhUse','Use for this week',id):''))+
+      wellRow(wellBtn('rhMove','Previous week','-1')+rhythmNote(p.label)+wellBtn('rhMove','Next week','1'))+
+      (applied?'<details class="lc-box"><summary>Selected · '+esc(applied.title)+'</summary>'+rhythmCard(applied,rhythmFields)+'</details>':rhythmNote('No rhythm selected.'))+
+      (record?rhythmCard(record,rhythmFields):'<article class="lc-box"><h3>'+rhythms[state.rhIndex||0]+'</h3>'+rhythmNote('Start with one intention, such as a family dinner, an afternoon walk or a quiet Sunday. Leave any day open.')+'</article>')+
+      wellRow(link('fwOpen','Weekly Focus','fwWeek:'+p.start)+link('rhReview','Life Alignment Review',rhythmKey(p))))
+  }
+  function rhythmReview(){
+    const p=reviewPeriod(state.rhKind,state.rhDate), key=rhythmKey(p), db=rhythmData(), record=db[key]
+    cover('Life Alignment Review',p.label)
+    return wellBox(wellRow(reviewKinds.map(k=>wellBtn('rhUnit',k,k,k===p.kind)).join(''))+
+      wellRow(wellBtn('rhMove','Earlier','-1')+rhythmNote(p.label)+wellBtn('rhMove','Later','1'))+
+      wellRow(wellBtn('rhEdit',drafts['rh:'+key]?'Continue review':record?'Edit answers':'Reflect now',key,true)+link('rhIdeal','My Ideal Week'))+
+      (record?rhythmCard(record,alignmentFields)+'<label class="le-field">Choose an answer<select id="rh-choice">'+
+        record.answers.map((text,i)=>text?'<option value="'+i+'">'+esc(alignmentFields[i])+'</option>':'').join('')+'</select></label>'+
+        wellRow(wellBtn('rhPlan','Draft commitment')+wellBtn('rhFocus','Draft weekly priority'))+rhythmNote('Review and save separately. Weekly priorities open in the current week.'):'')+
+      '<h3>From this period</h3>'+rhythmFacts(rhythmEvidence(p))+
+      '<h3>Saved reviews</h3>'+ (Object.keys(db).filter(k=>reviewKinds.includes(k.split(':')[0])).sort((a,b)=>b.slice(-10).localeCompare(a.slice(-10))).map(k=>link('rhReview',db[k].title,k)).join('')||rhythmNote('No reviews saved yet.')))
+  }
+  function rhythmEditor(){
+    const x=state.rhFields, template=state.ref.startsWith('template:'), labels=template?rhythmFields:alignmentFields
+    cover(template?'Design my week':'Life Alignment Review',x.title)
+    const links=Object.entries(rhythmSources()).map(([label,items])=>'<details class="lc-box"><summary>'+esc(label)+'</summary>'+
+      (items.map(s=>'<label class="fw-choice"><input type="checkbox" value="'+esc(s.key)+'" '+(x.refs.includes(s.key)?'checked':'')+'>'+esc(s.title)+'</label>').join('')||rhythmNote('Nothing to link yet.'))+'</details>').join('')
+    return wellBox('<div id="rh-fields" class="le-form">'+rhythmNote('Every prompt is optional. Changes stay in a local draft until saved.')+
+      (template?'<label class="le-field">Rhythm name<input name="rhTitle" value="'+esc(x.title)+'"></label>':'')+
+      labels.map((label,i)=>(!template&&(i===0||i===5)?'<h3>'+(i?'Looking forward':'Looking back')+'</h3>':'')+
+        '<label class="le-field">'+esc(label)+'<textarea rows="2" name="rh'+i+'">'+esc(x.answers[i])+'</textarea></label>').join('')+
+      '<h3>Optional links</h3>'+links+wellRow(wellBtn('rhSave',template?'Save template':'Save alignment review','',true)+wellBtn('rhDiscard','Discard draft'))+'</div>')
+  }
+  function rhythmRead(){
+    const x=state.rhFields, root=$('#rh-fields')
+    x.title=root.querySelector('input[name=rhTitle]')?.value??x.title
+    x.answers=Array.from(root.querySelectorAll('textarea'),el=>el.value.trim())
+    const refs=new Set(x.refs)
+    for(const el of root.querySelectorAll('input[type=checkbox]'))el.checked?refs.add(el.value):refs.delete(el.value)
+    x.refs=[...refs]
+  }
+  function rhythmDraft(){
+    state.rhDiscarding=false
+    $('[data-do=rhDiscard]').textContent='Discard draft'
+    rhythmRead()
+    drafts['rh:'+state.ref]={id:state.ref,areas:[],originalAreas:[],fields:state.rhFields,base:state.rhBase}
+    persistDrafts().then(ok=>{if(!ok)notify('Could not store the draft on this device.')})
+  }
+  async function rhythmAction(action,value){
+    const db=rhythmData()
+    if(action==='rhWeek'||action==='rhIdeal')change(action)
+    else if(action==='rhReview'){
+      const [kind,date]=(value||rhythmKey(rhythmWeek())).split(':')
+      change(action)
+      state.rhKind=kind
+      state.rhDate=date
+    }else if(action==='rhSelect')state.rhIndex=Number(value)
+    else if(action==='rhUnit')state.rhKind=value
+    else if(action==='rhMove')state.rhDate=adjacentReview(reviewPeriod(state.rhKind||'Weekly',state.rhDate||today()),Number(value))||today()
+    else if(action==='rhEdit'){
+      const draft=drafts['rh:'+value], [kind,d]=value.split(':')
+      change('rhEditor',value)
+      state.rhBase=draft?draft.base:db[value]||null
+      state.rhFields=JSON.parse(JSON.stringify(draft?.fields||state.rhBase||{title:kind==='template'?rhythms[Number(d)]:kind+' · '+reviewPeriod(kind,d).label,answers:[],refs:[]}))
+    }else if(action==='rhUse'){
+      const id='use:'+reviewPeriod('Weekly',state.rhDate||today()).start
+      if(!db[value])return
+      if(db[id]&&!Journal.equal(db[id],db[value])&&state.rhConfirm!==id+value){
+        state.rhConfirm=id+value
+        return notify('Tap again to replace this week’s selection.')
+      }
+      if(!await savePlanEdit({type:'rhythm',id,before:db[id]||null,value:db[value]}))return
+      state.rhConfirm=''
+    }else if(action==='rhSave'||action==='rhDiscard'){
+      if(action==='rhDiscard'&&drafts['rh:'+state.ref]&&!state.rhDiscarding){
+        state.rhDiscarding=true
+        $('[data-do=rhDiscard]').textContent='Confirm discard'
+        return
+      }
+      if(action==='rhSave'){
+        rhythmRead()
+        const x=state.rhFields
+        if(!x.title.trim()||(!x.answers.some(Boolean)&&(!state.ref.startsWith('template:')||!x.refs.length)))return notify(state.ref.startsWith('template:')?'Keep a name and add an intention or link.':'Write at least one answer to save this review.')
+        if(!await savePlanEdit({type:'rhythm',id:state.ref,before:state.rhBase,value:JSON.parse(JSON.stringify(x))}))return
+      }
+      delete drafts['rh:'+state.ref]
+      if(!await persistDrafts())notify('Could not clear the local draft.')
+      undo()
+    }else if(action==='rhPlan'||action==='rhFocus'){
+      const record=db[rhythmKey(reviewPeriod(state.rhKind,state.rhDate))]
+      const title=record?.answers[Number($('#rh-choice')?.value)]
+      if(!title)return
+      if(action==='rhPlan')openPlan(null,{title,purpose:'Life Alignment Review · '+record.title})
+      else{
+        const start=rhythmWeek().start, items=replica.view.data.focus?.['week:'+start]?.items||[]
+        if(drafts['focus:fwWeek:'+start])return notify('Finish your weekly focus draft first.')
+        if(items.length>=3)return notify('This week already has three priorities.')
+        if(items.some(x=>x.title===title))return notify('Already in weekly focus.')
+        change('fwWeek',start)
+        state.rhPriority=title
+      }
     }
     render()
   }
@@ -6869,7 +7060,7 @@ function journalTagFindings(events) {
     undo()
     render()
   }
-  const centers = {bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -7222,7 +7413,7 @@ function journalTagFindings(events) {
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -7253,6 +7444,7 @@ function journalTagFindings(events) {
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
+    rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
     dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
@@ -7358,7 +7550,7 @@ function journalTagFindings(events) {
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -7573,6 +7765,7 @@ function journalTagFindings(events) {
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
           `aria-label="Untagged (${missing}) · All years — Review journal entries"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('rh:')) return link('rhEdit','Continue draft · '+draft.fields.title,key.slice(3))
       if (key.startsWith('wb:')) return draft.fields.kind==='moment'&&!stories.some(s=>s.id===draft.fields.source)?'':link('wbEdit','Continue reflection · '+draft.fields.date,key.slice(3))
       if (key.startsWith('bk:')) return link('bkEdit','Continue book draft · '+(draft.fields.title||'Untitled'),key.slice(3))
       if (key.startsWith('ls:')) return link('lsEdit','Continue life story draft · '+draft.fields.date,key.slice(3))
@@ -7806,7 +7999,7 @@ function journalTagFindings(events) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    if (saving || editor || ['lsEditor','bkBuilder','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (saving || editor || ['lsEditor','bkBuilder','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -7985,6 +8178,7 @@ function journalTagFindings(events) {
       return manager().act('tmCancel')
     if (action==='untagged' && !browser) manager().reset()
     if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
+    if(action.startsWith('rh'))return rhythmAction(action,value)
     if(action.startsWith('tt'))return timeAction(action,value)
     if(action.startsWith('wb')) return wellAction(action,value)
     if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
@@ -8509,6 +8703,7 @@ function journalTagFindings(events) {
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(event.target.closest('#rh-fields'))return rhythmDraft()
     if(event.target.closest('#wb-fields')) return void wellDraft().then(ok=>{if(!ok) notify('Draft could not be stored on this device.')})
     if(event.target.id==='wb-query'){
       state.find=event.target.value
@@ -8609,7 +8804,7 @@ function journalTagFindings(events) {
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments','dashboard','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','dashboard','rhWeek','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

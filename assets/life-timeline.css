@@ -2732,6 +2732,11 @@ body {
 #le-journal .tt-line .le-track { display:block; margin-top:6px; background:var(--mist,#dededc); height:7px; border-radius:6px }
 #le-journal .tt-line .le-track span { display:block; border-radius:6px; height:100%; background:var(--pine) }
 #le-journal #tt-editor select { width:100%; min-width:0 }
+#le-journal .rh-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(143px,100%),1fr)); gap:10px; margin:10px 0 }
+#le-journal .rh-facts > div { background:color-mix(in srgb,var(--pine) 7%,transparent); padding:10px 12px; border-radius:12px; min-width:0 }
+#le-journal .rh-facts strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; margin-top:4px }
+#le-journal #rh-fields details { margin:6px 0; overflow-wrap:anywhere }
+#le-journal #rh-choice { max-width:100%; min-width:0 }
 
 #le-journal .lm-tools {
   display: flex;

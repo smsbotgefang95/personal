@@ -127,7 +127,7 @@ window.LifeFocus = function lifeFocus({
         pick('plan'+i,'Commitment',planChoices,x.plan)
       const links=[x.goal&&goals[x.goal]?.title,x.quarter,x.lesson&&stories.find(s=>s.id===x.lesson)?.lesson,
         priorityChoices.find(([k])=>k===x.priority)?.[1],data.commitments?.[x.plan]?.plan.title].filter(Boolean)
-      return `<div class="fw-slot">${text('title'+i,name,x.title)}
+      return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',areas.map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${fold(links.length?links.join(' · '):'Add optional links',connections)}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
@@ -323,6 +323,7 @@ window.LifeFocus = function lifeFocus({
       if(!Object.hasOwn(labels,name)||!Journal.validDate(d)) return
       change(name,d)
     } else if(action==='fwDate') {
+      delete state.rhPriority
       delete state.discarding
       if(!Journal.validDate(value)||value<'0001-01-08'||value>'9999-12-24') return
       state.ref=value
@@ -330,6 +331,7 @@ window.LifeFocus = function lifeFocus({
     else if(action==='fwDiscard') {
       if(state.discarding!==draftKey) {state.discarding=draftKey;return render()}
       await clear()
+      delete state.rhPriority
       delete state.discarding
     } else {
       const i=Number(value)
