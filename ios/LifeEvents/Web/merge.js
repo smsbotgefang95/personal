@@ -44,6 +44,11 @@ const PeopleMerge = (() => {
     const names = new Set()
     for (const event of data.events)
       for (const name of split(event.people)) names.add(map.get(name) ?? name)
+    for (const profile of Object.values(data.relationships || {})) {
+      if (profile.kind !== 'circle') continue
+      const name = profile.person?.trim()
+      if (name) names.add(map.get(name) ?? name)
+    }
     return names
   }
   const list = (data) => [...directory(data, aliases(data.peopleAliases))]

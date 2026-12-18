@@ -278,12 +278,14 @@
     const profile = !entries.length && Object.values(replica.view.data.relationships || {}).find(
       x => x.kind === 'circle' && PeopleMerge.normalize(replica.view.data, x.person) === person,
     )
-    return btn(
+    const open = btn(
       profile ? 'rcEdit' : 'person',
       `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )
+    const edit = btn('rename', 'Edit', 'le-link le-person-edit', person, 'aria-label="Edit ' + esc(person) + '"')
+    return `<div class="le-person-row">${open}${edit}</div>`
   }
   const personNameOrder = new Intl.Collator(undefined, { sensitivity: 'base' })
   const personRows = names => [...names].sort(personNameOrder.compare).map(personRow).join('')
@@ -381,7 +383,8 @@
     }
     if (success) home('people')
     render()
-    if (success) notify((reverting ? 'Restored names in ' : 'Updated ') + memories(plan.changes.length))
+    if (success && !plan.changes.length) notify(reverting ? 'Names restored' : 'People updated')
+    else if (success) notify((reverting ? 'Restored names in ' : 'Updated ') + memories(plan.changes.length))
   }
   function areaRow(a, tiny = false) {
     const items = allByYear().filter((x) => x.tags.includes(a))
