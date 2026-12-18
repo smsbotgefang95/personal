@@ -20,7 +20,8 @@ private final class JournalStub: URLProtocol {
     override func startLoading() {
         let food = request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=shopping-preferences"
         let activity = request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=health-activities"
-        let totals = food || activity || request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=time-totals"
+        let business = request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=business-totals"
+        let totals = food || business || activity || request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=time-totals"
         precondition(totals || request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal")
         precondition(request.value(forHTTPHeaderField: "Cache-Control") == "no-store")
         precondition(request.value(forHTTPHeaderField: "Accept") == "application/json")
@@ -35,6 +36,10 @@ private final class JournalStub: URLProtocol {
                 status=200
                 if food {
                     body = #"{"kind":"shoppingPreferences","items":{"apple":{"weeklyStaple":true,"price":"secret"}}}"#
+                    break
+                }
+                if business {
+                    body = #"{"kind":"businessTotals","from":"2026-11-20","through":"2026-12-17","asOf":"now","rows":[["2026-12-17","On Business",60000]],"notes":"private"}"#
                     break
                 }
                 if activity {
@@ -138,7 +143,7 @@ struct LifeEventsBridgeTests {
     }
 
     private static func checkTransport(_ transport: JournalTransport) async throws {
-        for report in ["healthActivities","shoppingPreferences"] {
+        for report in ["businessTotals","healthActivities","shoppingPreferences"] {
             let result = try await transport.timeTotals(key:fixtureKey,report:report)
             let payload = result["value"] as! [String:Any]
             precondition(payload["kind"] as? String == report && payload["notes"] == nil)

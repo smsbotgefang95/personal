@@ -114,7 +114,7 @@ struct JournalTransport {
 
     // No generic URL, request body or Time Tracker write credential.
     func timeTotals(key:String, report:String = "timeTotals") async throws -> [String:Any] {
-        let views = ["timeTotals":"time-totals","healthActivities":"health-activities","shoppingPreferences":"shopping-preferences"]
+        let views = ["businessTotals":"business-totals","timeTotals":"time-totals","healthActivities":"health-activities","shoppingPreferences":"shopping-preferences"]
         guard let view = views[report] else { throw JournalError.invalid }
         guard DeviceKey.valid(key) else { throw JournalError.unauthorized }
         let url = endpoint.appending(queryItems:[URLQueryItem(name:"view",value:view)])
@@ -441,7 +441,7 @@ actor JournalBridge {
 
     func handle(_ op: String, input: [String: Any]) async throws -> [String: Any] {
         switch op {
-        case "timeTotals","shoppingPreferences","healthActivities":
+        case "businessTotals","timeTotals","shoppingPreferences","healthActivities":
             guard let key = try keychain.read() else { throw JournalError.unauthorized }
             return try await transport.timeTotals(key:key,report:op)
         case "read": return try read()

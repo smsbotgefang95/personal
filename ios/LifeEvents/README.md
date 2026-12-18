@@ -176,3 +176,9 @@ Healthy Aging & Life Experiences links a personally selected priority and timing
 Open Review → My Future Life. Age visions keep dated revisions and allow custom ages. Lifestyle designs link to existing people, goals and weekly templates. Select the lifestyle in a financial scenario or fitness goal to keep that association in the source record. Private fitness data stays on that device. The web edition omits the native finance and fitness controls.
 
 My Future Self reuses the existing letters collection and adds dated replies. The revisit date is an in-app reminder, including when you select a birthday. Letters remain readable before that date. Nothing is sent. Saving a reply marks the letter revisited. These reflections, letters and versions follow normal journal sync and backup rules. Drafts stay local.
+
+### Freedom readiness, business independence and transitions
+
+Open Review → My Future Life. Readiness links each question to an existing view. Private finance and health details require separate reveals. Plans and dated revisions follow journal sync and backup rules. Link sources includes experiments, goals, commitments and Weekly Focus.
+
+My Business Independence requests a 28-calendar-day snapshot only on demand through the paired native GET business-totals report. Resolved tracker list IDs distinguish In Business and On Business. Personal includes Survival. Unknown lists and cross-group overlap are shown separately. The weekly figure divides recorded business time by four, including today so far. It can be compared with the latest dated desired hours. Disconnect or leave the page to clear the snapshot. No tracker edits, task names, notes or extra credentials.
