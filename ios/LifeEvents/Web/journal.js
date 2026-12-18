@@ -148,8 +148,7 @@
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
   const badgePaint = id => {
     const [, ink] = areaPaint(id)
-    const background = areas[id] === 'Parent' ? ';--area-bg:#ffdad8' : ''
-    return `${ac(id)};--area-ink:${ink}${background}`
+    return `${ac(id)};--area-ink:${ink}`
   }
   const areaIcon = a => I(areaPaint(a)[3], 14)
   const tag = (a) =>
@@ -202,6 +201,11 @@
       if (event.target !== input)
         input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
     })
+    if (isJournalEditor() && editor?.syncAreas) {
+      const sync = () => editor.syncAreas(input.value)
+      container.addEventListener('input', sync)
+      sync()
+    }
     if (!required || browser) return
     const form = input.form
     const fields = [...form.querySelectorAll(state.view === 'fwEvening'
@@ -3022,7 +3026,9 @@
     if (yearly) meta.add(id)
     const year = /^\d{4}/.test(date) ? date.slice(0, 4) : '0000'
     const period = yearly ? year + '-00' : date.slice(0, 7)
-    const tags = uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean)).map((name) => {
+    // For tag-only entries the stored areas are a compatibility snapshot.
+    // Rebuild from current links so edits and catalog changes cannot pin old areas.
+    const tags = raw.entryType === 'journal' && raw.areasFromTags === true ? [] : uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean)).map((name) => {
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })
@@ -3277,6 +3283,7 @@
       cover,
       areas,
       selected,
+      tagAreas,
       story: item,
       period,
       text: reflections[period],

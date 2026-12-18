@@ -96,7 +96,7 @@ enum DailyKind: String, Identifiable {
     case water = "Water", urine = "Urine"
     var id: String { rawValue }
     var minimum: Int { self == .water ? 1 : 5 }
-    var presets: [Int] { self == .water ? [150, 250, 500] : [150, 250, 350] }
+    var presets: [Int] { self == .water ? [150, 250, 300] : [150, 250, 350] }
 
     func event(_ amount: Int, at date: Date, color: String = "", urgency: String = "") -> DailyEvent {
         DailyEvent(date: DailyDate.day(date), time: DailyDate.time(date),

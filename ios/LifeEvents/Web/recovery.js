@@ -4,10 +4,10 @@
 window.JournalRecovery = function ({ app, replica, native, browser, esc, notify, render }) {
   const fields = {
     date: 'Date', entryTime: 'Time', endDate: 'End date', exactDate: 'Exact date',
-    mood: 'Mood', energy: 'Energy', title: 'Title', notes: 'Notes', area: 'Primary area', areas: 'Life areas',
+    mood: 'Mood', energy: 'Energy', title: 'Title', notes: 'Notes', area: 'Primary area', areas: 'Life areas', areasFromTags: 'Life areas assigned by tags',
     people: 'People', sourceColumn: 'Topic', lesson: 'Lesson', action: 'Next step',
   }
-  const show = (key, value) => esc(Array.isArray(value) ? (key === 'areas' ? window.orderLifeAreas(value) : value).join(', ') : value === false ? 'No' : value || '—')
+  const show = (key, value) => esc(Array.isArray(value) ? (key === 'areas' ? window.orderLifeAreas(value) : value).join(', ') : value === true ? 'Yes' : value === false ? 'No' : value || '—')
   const format = (date) => new Date(date).toLocaleString()
   async function service(kind, fields = {}) {
     if (browser) return window.LifePrivacy.action(kind, fields)
@@ -111,7 +111,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
           if (event.id !== id || event.entryType !== current.entryType || !event.area) continue
           const changed = {}
           for (const key of Object.keys(fields)) {
-            const value = event[key] ?? (key === 'areas' ? [event.area] : key === 'exactDate' ? false : '')
+            const value = event[key] ?? (key === 'areas' ? [event.area] : ['exactDate','areasFromTags'].includes(key) ? false : '')
             const next = key === 'people' ? PeopleMerge.normalize(cache.data, value) : value
             if ((key in event || key in current) && !Journal.equal(current[key], next)) changed[key] = next
           }
