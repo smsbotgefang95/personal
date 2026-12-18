@@ -830,6 +830,7 @@
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
+      ${period.kind!=='Weekly'?link('lsPeriod','My Next Chapter Review',rhythmKey(period)):''}
       ${!browser&&period.kind!=='Weekly'?link('haPeriod','Health & Longevity Review',rhythmKey(period)):''}
       ${!browser&&period.kind!=='Weekly'?link('fiPeriod','Financial Freedom & Life Review',rhythmKey(period)):''}
       ${link('rhReview','Life Alignment Review',rhythmKey(period))}
@@ -2461,7 +2462,7 @@
   const bookPage=()=>bookshelf().page()
   function legacy() {
     return window.LifeLegacy({state,getState:()=>state,data:replica.view.data,stories,people:people(),mediaGrid,
-      rhythms,rhythmSources,native,duration,sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
+      reviewPeriod,rhythms,rhythmSources,native,duration,sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
       change,undo,render,savePlanEdit,notify})
   }
   const legacyPage=()=>legacy().page()
