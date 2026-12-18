@@ -5494,3 +5494,65 @@ for (const phone of [true,false]) test('Journal card shows clickable area and fu
   assert.equal(card.querySelectorAll('[data-do="entryTag"][data-value="Coaching"]').length,1)
   assert.equal(data().events[0].entryTags,'Coaching, Workshop, Run')
 })
+
+for(const phone of [true,false])test('Follow-ups group work by original, respect visibility and keep statuses independent '+phone,async t=>{
+  const {remote,select,click,data,action,bridge}=await screen(t,phone)
+  await remote(db=>{
+    const date=balanceDate(0),id='dream-'+'a'.repeat(32)
+    Object.assign(db.events[0],{title:'Garden walk',action:'Call Sam',decision:true,reviewDate:date})
+    db.events[3].action='Hidden next step'
+    db.goals={'goal-a':{title:'Visit the coast',area:'Health',status:'Active',changed:date,history:[],linkedIds:['first'],
+      steps:'Check dates\nFinished step',completedSteps:[{text:'Finished step',date}],milestoneDates:[{text:'Check dates',date}]}}
+    db.commitments={'plan-a':{plan:{title:'Take an evening walk',purpose:'',start:date,end:'',target:1,status:'Active',frequency:'Daily',linkedIds:['first']}}}
+    db.dreams={[id]:{id,title:'Lakeside trip',stage:'Planning',category:'Travel',first:date,updated:date,history:[{date,stage:'Planning',note:''}],
+      refs:['m:first','plan:plan-a','g:goal-a','shared:shared'],checklist:[{text:'Book a cabin',kind:'Travel',done:false,ref:'plan:plan-a'}]}}
+    db.relationships={shared:{id:'shared',kind:'shared',person:'Test person',title:'Outing',date,stage:'Planned',
+      refs:['plan:plan-a','goal:goal-a'],memory:'first',history:[]},
+      stay:{id:'stay',kind:'stay',person:'Test person',date,promise:'Invite for lunch',reminder:date,done:false,refs:[],history:[]}}
+  })
+  const original=copy(data())
+  await click('today')
+  await click('follow')
+  const results=()=>select('#le-center-results')
+  const count=()=>results().querySelectorAll('article').length
+  assert.equal(count(),5,results().textContent)
+  assert.match(results().textContent,/Check dates/)
+  assert.doesNotMatch(results().textContent,/Finished step|Hidden next step/)
+  assert.equal(action('read','first').closest('article').querySelectorAll('select').length,2)
+  assert.ok(action('planLog','plan-a'))
+  assert.ok(action('goalEdit','goal-a'))
+  assert.ok(action('drPlan','dream-'+'a'.repeat(32)))
+  changeControl(select('[data-filter=sourceFilter]'),'Relationships')
+  assert.equal(count(),1)
+  assert.ok(action('rcEdit','stay'))
+  changeControl(select('[data-filter=sourceFilter]'),'')
+  assert.deepEqual(data(),original)
+  assert.equal(bridge.pushes.length,0)
+  changeControl(select('[data-status=actionStatus]'),'Completed')
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(data().events[0].actionStatus,'Completed')
+  assert.equal(data().events[0].reviewStatus,undefined)
+  assert.ok(select('[data-status=reviewStatus]'))
+  assert.doesNotMatch(results().textContent,/Call Sam/)
+  changeControl(select('[data-filter=statusFilter]'),'Completed')
+  assert.match(results().textContent,/Call Sam/)
+  assert.match(results().textContent,/Finished step/)
+  assert.doesNotMatch(results().textContent,/Review decision|Check dates/)
+  await click('read','first')
+  const linked=()=>{
+    assert.equal(select('#le-journal main').querySelectorAll('[data-do=drDetail]').length,1)
+    assert.ok(action('rcNotice','shared'))
+  }
+  linked()
+  await click('follow','Completed')
+  assert.equal(select('[data-filter=statusFilter]').value,'Completed')
+  assert.match(results().textContent,/Call Sam/)
+  await click('back')
+  assert.ok(action('seePlan','plan-a'))
+  await click('seeGoal','goal-a')
+  linked()
+  await click('back')
+  await click('seePlan','plan-a')
+  linked()
+  for(const key of ['goals','commitments','dreams','relationships'])assert.deepEqual(data()[key],original[key])
+})

@@ -1640,6 +1640,10 @@
     const logs = entries.filter(([,x])=>!x.removed && !x.sourceId)
     const manual = new Set(logs.map(([,x])=>x.date))
     const review = []
+    if(!findMatches&&!entries.some(([,x])=>x.sourceId&&!x.removed)){
+      logs.sort((a,b)=>b[1].date.localeCompare(a[1].date))
+      return {logs,review}
+    }
     const groups = [
       ['meet','met','meeting'],['friend','friends','朋友','好友'],
       ['exercise','exercised','exercising','workout','锻炼','运动','健身'],
@@ -2506,7 +2510,7 @@
          .join('')}</div>`
      : ''
  }
- ${x.next ? link('follow','Follow-up Center · ' + (x.raw.actionStatus || 'Open')) : ''}
+ ${x.next ? link('follow','Follow-up Center · ' + (x.raw.actionStatus || 'Open'),x.raw.actionStatus || 'Open') : ''}
  ${connections(x)}
  <details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
@@ -3972,7 +3976,7 @@
         case 'decisions':
         case 'follow':
           change(action)
-          if(action==='follow') state.statusFilter='Open'
+          if(action==='follow') state.statusFilter=statuses.includes(value)?value:'Open'
           break
         case 'actionStatus':
         case 'reviewStatus': {

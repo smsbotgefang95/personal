@@ -253,6 +253,8 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     cover(menu[key][0],state.periodLabel||menu[key][1])
     const matches=rows.filter(x=>!person||name(x.person)===person)
     const entries=matches.filter(x=>x.kind===key)
+    // Open a linked promise or experience first, even for people with many entries.
+    if(state.focusId)entries.sort((a,b)=>Number(b.id===state.focusId)-Number(a.id===state.focusId))
     let body=entries.map(card).join('')
     if(key==='circle'){
       const groups=new Map()
@@ -337,11 +339,12 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       state.optionMessage=adding?text+' added.':removing?text+' removed. Existing labels are unchanged.':state.renameOption+' renamed to '+text+'.'
       state.renameOption=''
     }
-    else if(a==='rcPerson') {state.person=v;state.limit=30}
+    else if(a==='rcPerson') {state.person=v;state.limit=30;delete state.focusId}
     else if(a==='rcMore') state.limit=(state.limit||30)+30
     else if(a==='rcNotice'){
       change('rcSection',db[v].kind)
       getState().person=name(db[v].person)
+      getState().focusId=v
     }
     else if(a==='rcPage'||a==='rcReview'){
       change('rcSection',a==='rcReview'?'review':v)

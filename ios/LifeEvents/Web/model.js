@@ -91,8 +91,8 @@ const Journal = (() => {
   }
   function planText(day){
     if(!day)return ''
-    return [...day.items.map(x=>x.title+' · '+x.status+(x.to?' → '+x.to:'')),
-      ...morning.flatMap((q,i)=>day.answers[i]?[q+'\n'+day.answers[i]]:[])].join('\n\n')
+    return [...(day.items||[]).map(x=>x.title+' · '+x.status+(x.to?' → '+x.to:'')),
+      ...morning.flatMap((q,i)=>day.answers?.[i]?[q+'\n'+day.answers[i]]:[])].join('\n\n')
   }
   // A history index counted from the oldest version stays stable when new
   // versions are prepended. Check its contents in case a sync conflict
@@ -103,7 +103,7 @@ const Journal = (() => {
     return result
   }
   function focusPlanRef(day){
-    return day?{version:day.history.length,check:planCheck(planText(day))}:null
+    return day?{version:day.history?.length||0,check:planCheck(planText(day))}:null
   }
   function dailyText(raw,day){
     const body=withoutDailyLesson(raw)
@@ -111,13 +111,13 @@ const Journal = (() => {
     if(Object.hasOwn(raw,'focusPlanRef')){
       const ref=raw.focusPlanRef
       if(!ref)return {body}
-      const offset=day?.history.length-ref.version
-      const plan=planText(offset===0?day:day?.history[offset-1])
+      const offset=(day?.history?.length||0)-ref.version
+      const plan=planText(offset===0?day:day?.history?.[offset-1])
       return plan&&planCheck(plan)===ref.check?{body,plan}:{body,unavailable:true}
     }
     // Old builds wrote the plan at the start of the entry. Display it only
     // in the dated journal detail, even if the current status has changed.
-    for(const version of day?[day,...day.history]:[]){
+    for(const version of day?[day,...(day.history||[])]:[]){
       const plan=planText(version)
       if(plan&&(body===plan||body.startsWith(plan+'\n\n')))return {plan,body:body.slice(plan.length+2)}
     }

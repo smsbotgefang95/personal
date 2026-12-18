@@ -196,7 +196,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   const memoryId=x=>'memory-'+x.id
   const sharedFor=x=>Object.values(data.relationships||{}).filter(r=>r.kind==='shared'&&
-    (r.refs.includes('dream:'+x.id)||x.refs.includes('shared:'+r.id)))
+    (r.refs?.includes('dream:'+x.id)||x.refs.includes('shared:'+r.id)))
   const mayCreate=x=>x&&complete(x)&&!drafts['dream:'+x.id]&&
     !x.refs.some(k=>k.startsWith('m:'))&&!data.events.some(e=>e.id===memoryId(x))
   function memoryLinks(x,example,index){
@@ -268,7 +268,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     for(const name of people)map.set('p:'+name,{group:'People',name,action:'person',ref:name})
     for(const a of window.orderLifeAreas(areas))map.set('a:'+a,{group:'Life areas',name:a,action:'balanceArea',ref:a})
     for(const [key,x] of Object.entries(data.goals||{}))map.set('g:'+key,{group:'Goals and vision',name:x.title,action:'seeGoal',ref:key})
-    for(const [key,r] of Object.entries(data.commitments||{}))
+    for(const [key,r] of Object.entries(data.commitments||{}))if(r.plan)
       map.set('plan:'+key,{group:'Commitments',name:r.plan.title,action:'seePlan',ref:key})
     for(const x of Object.values(data.relationships||{}))if(x.kind==='shared')
       map.set('shared:'+x.id,{group:'Shared experiences',name:[x.title,PeopleMerge.normalize(data,x.person)].filter(Boolean).join(' · '),action:'rcNotice',ref:x.id})
