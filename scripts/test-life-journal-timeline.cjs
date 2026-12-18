@@ -1139,7 +1139,7 @@ for (const phone of [false, true]) test('compact review link includes earlier ye
   const data = fixture()
   data.events[2].entryType = 'journal'
   const { get, click } = await screen(t, { phone, data })
-  assert.equal(get('.le-filters + .le-tag-review').textContent, 'Untagged (1) · All years')
+  assert.equal(get('.le-filters ~ .le-tag-review[data-do="untagged"]').textContent, 'Untagged (1) · All years')
   await click('untagged')
   assert.equal(get('.le-block .le-missing-tag[data-value="older"]').textContent, 'Add tags')
   await click('edit', 'older')

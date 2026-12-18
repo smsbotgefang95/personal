@@ -260,6 +260,7 @@ private struct JournalWindow: View {
         }
 #endif
         .quickLookPreview($host.mediaURL)
+        .sheet(item: $host.archiveCopy) { copy in ArchiveProof(copy:copy) }
         .sheet(item: $host.printCopy) { copy in BookProof(copy: copy) }
         .sheet(isPresented: $host.pairing, onDismiss: { host.endPairing(false) }) {
             PairDevice(host: host)
@@ -451,6 +452,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
 
     @Published var loadFailed = false
     @Published var mediaURL: URL?
+    @Published var archiveCopy: ArchiveCopy?
     @Published var printCopy: BookCopy?
     private var makingCopy = false
     @Published var pairing = false
@@ -550,8 +552,8 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             replyHandler(true, nil)
             return
         }
-        if op == "bookPDF" {
-            guard active, !makingCopy, printCopy == nil,
+        if op == "bookPDF" || op == "bookArchive" {
+            guard active, !makingCopy, printCopy == nil, archiveCopy == nil,
                   let payload = input["payload"] as? [String: Any],
                   let bytes = try? JSONSerialization.data(withJSONObject: payload),
                   let book = try? JSONDecoder().decode(BookPDF.self, from: bytes),
@@ -561,6 +563,19 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             Task {
                 defer { makingCopy = false }
                 do {
+                    if op == "bookArchive" {
+                        do {
+                            let zip = try await Task.detached(priority:.userInitiated) {
+                                try book.archive(resolve:JournalMedia.file)
+                            }.value
+                            guard active else { replyHandler(nil,"inactive"); return }
+                            archiveCopy = ArchiveCopy(bytes:zip, book:book)
+                            replyHandler(true,nil)
+                        } catch {
+                            replyHandler(["problem":"Check that all originals are available and select less than 100 MB per archive."],nil)
+                        }
+                        return
+                    }
                     let pdf = try await Task.detached(priority:.userInitiated) {
                         try book.render(fontURL:font,resolve:JournalMedia.file)
                     }.value
@@ -712,4 +727,64 @@ private struct BookCanvas: NSViewRepresentable {
     view.displayMode = .singlePageContinuous
     view.autoScales = true
     return view
+}
+
+private struct ArchiveCopy: Identifiable {
+    let id = UUID()
+    let bytes: Data
+    let book: BookPDF
+}
+private struct ArchiveFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.zip]
+    let bytes: Data
+    init(_ bytes:Data) { self.bytes = bytes }
+    init(configuration:ReadConfiguration) throws { throw CocoaError(.fileReadUnsupportedScheme) }
+    func fileWrapper(configuration:WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents:bytes) }
+}
+private struct ArchiveProof: View {
+    let copy: ArchiveCopy
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var saving = false
+    @State private var failed = false
+    @State private var search = ""
+    var body: some View {
+        VStack(spacing:14) {
+            HStack {
+                Button("Close") { dismiss() }
+                Spacer()
+                Text("Digital Archive").font(.headline)
+                Spacer()
+                Button("Save ZIP") { saving = true }
+            }
+            ScrollView {
+                VStack(alignment:.leading,spacing:14) {
+                    Text(copy.book.title).font(.title.bold())
+                    Text(copy.book.subtitle)
+                    Text("Long-term Preservation").font(.title2.bold())
+                    Text("Extract the ZIP and open index.html offline. Use the contents links and Find to navigate. book.txt and book.json preserve the text independently.")
+                    Text("Keep two secure copies. Follow README.txt to verify SHA-256 checksums yearly. Original media may include private metadata.")
+                    Text("Unencrypted ZIP · \(copy.bytes.count) bytes").font(.caption)
+                    TextField("Search selected pages",text:$search).textFieldStyle(.roundedBorder)
+                    ForEach(copy.book.parts.indices,id:\.self) { i in
+                        let page = copy.book.parts[i]
+                        if search.isEmpty || (page.title+" "+page.body).localizedCaseInsensitiveContains(search) {
+                            Divider()
+                            Text(page.title).font(.headline)
+                            Text(page.body)
+                            if page.photo != nil { Text("Original included").font(.caption) }
+                        }
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }
+        }.padding()
+        #if os(macOS)
+        .frame(minWidth:520,minHeight:530)
+        #endif
+        .overlay { if phase != .active { Rectangle().fill(.background).ignoresSafeArea() } }
+        .fileExporter(isPresented:$saving,document:ArchiveFile(copy.bytes),contentType:.zip,defaultFilename:"Life Compass Archive") {
+            if case .failure = $0 { failed = true }
+        }
+        .alert("Unable to save this archive",isPresented:$failed) { Button("OK") {} }
+    }
 }

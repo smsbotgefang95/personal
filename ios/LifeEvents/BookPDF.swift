@@ -178,3 +178,111 @@ struct BookPDF: Decodable {
         return bytes as Data
     }
 }
+
+import CryptoKit
+import zlib
+
+// Store files verbatim in a standard ZIP. Only generated ASCII paths enter headers.
+// Bound the size because FileDocument and the share destination can both hold copies.
+private struct BookZip {
+    var bytes = Data(), directory = Data(), count = 0
+    var sums = ""
+    static let limit = 100 * 1024 * 1024
+
+    mutating func add(_ name:String, _ data:Data) throws {
+        guard data.count <= Self.limit - bytes.count, count < 10000 else { throw BookPDF.Failure.invalid }
+        let path = Data(name.utf8)
+        let crc = data.withUnsafeBytes { crc32(0, $0.bindMemory(to:Bytef.self).baseAddress, UInt32(data.count)) }
+        var fields = Data()
+        for n in [20,0,0,0,33] { fields.word(n) }
+        for n in [Int(crc),data.count,data.count] { fields.longWord(n) }
+        fields.word(path.count)
+        fields.word(0)
+        directory.longWord(0x02014b50)
+        directory.word(20)
+        directory.append(fields)
+        directory.append(Data(repeating:0,count:10))
+        directory.longWord(bytes.count)
+        directory.append(path)
+        bytes.longWord(0x04034b50)
+        bytes.append(fields)
+        bytes.append(path)
+        bytes.append(data)
+        count += 1
+        sums += SHA256.hash(data:data).map{String(format:"%02x",$0)}.joined()+"  "+name+"\n"
+    }
+    mutating func finish() throws -> Data {
+        try add("SHA256SUMS",Data(sums.utf8))
+        let offset = bytes.count
+        bytes.append(directory)
+        bytes.longWord(0x06054b50)
+        for n in [0,0,count,count] { bytes.word(n) }
+        bytes.longWord(directory.count)
+        bytes.longWord(offset)
+        bytes.word(0)
+        return bytes
+    }
+}
+private extension Data {
+    mutating func word(_ n:Int) {
+        append(UInt8(truncatingIfNeeded:n))
+        append(UInt8(truncatingIfNeeded:n >> 8))
+    }
+    mutating func longWord(_ n:Int) { word(n); word(n >> 16) }
+}
+
+extension BookPDF {
+    func archive(resolve:(String)->URL?) throws -> Data {
+        guard confirmed, !parts.isEmpty else { throw Failure.invalid }
+        func escape(_ s:String)->String {
+            s.replacingOccurrences(of:"&",with:"&amp;").replacingOccurrences(of:"<",with:"&lt;").replacingOccurrences(of:">",with:"&gt;")
+        }
+        var zip = BookZip()
+        var plain = title+"\n"+subtitle+"\n", links = "", pages = ""
+        var records = [[String:String]]()
+        for (n,p) in parts.enumerated() {
+            var record = ["title":p.title,"text":p.body]
+            plain += "\n\(n+1). \(p.title)\n\(p.body)\n"
+            links += "<li><a href='#p\(n)'>\(escape(p.title))</a></li>"
+            pages += "<article id='p\(n)'><h2>\(escape(p.title))</h2><p>\(escape(p.body))</p>"
+            if let file = p.photo {
+                let ext = (file as NSString).pathExtension
+                guard ["jpeg","png","gif","heic","mov","mp4"].contains(ext),
+                      let url = resolve(file),
+                      let size = try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,
+                      size > 0, size <= BookZip.limit - zip.bytes.count else { throw Failure.unavailablePhoto }
+                let path = "media/item-\(n+1)."+ext
+                let original = try Data(contentsOf:url,options:.mappedIfSafe)
+                guard original.count == size else { throw Failure.unavailablePhoto }
+                try zip.add(path,original)
+                record["media"] = path
+                plain += path+"\n"
+                pages += ["mov","mp4"].contains(ext) ? "<video controls preload='none' src='\(path)'></video>" : "<img loading='lazy' src='\(path)' alt='Selected photo'>"
+                pages += "<p><a href='\(path)'>Open original file</a></p>"
+            }
+            records.append(record)
+            pages += "<a href='#top'>Contents ↑</a></article>"
+        }
+        let html = """
+        <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'">
+        <title>\(escape(title))</title><style>body{background:#fffaf1;color:#223d37;font:1.2rem/1.65 Georgia,serif;max-width:38em;margin:auto;padding:5%;overflow-wrap:anywhere}article{border-top:2px solid #dc985a;margin:3em 0;padding:1em 0}p{white-space:pre-wrap}a{color:#086358}img,video{max-width:100%}</style>
+        <body id="top"><h1>\(escape(title))</h1><p>\(escape(subtitle))</p><nav><h2>Contents</h2><ol>\(links)</ol></nav>\(pages)</body></html>
+        """
+        let json = try JSONSerialization.data(withJSONObject:["version":1,"title":title,"subtitle":subtitle,"pages":records],options:[.prettyPrinted,.sortedKeys])
+        let guide = """
+        Life Compass family archive · format 1 · UTF-8
+        Extract the entire ZIP. Open index.html offline. Use Find (Command-F or Ctrl-F) and the contents links.
+        Open media files directly if your browser cannot play their format. Originals can contain private metadata.
+        book.txt is plain text. book.json lists pages in reading order with relative media paths.
+        Keep two independent copies in secure locations. Test reading them yearly and migrate aging storage.
+        From the extracted folder run shasum -a 256 -c SHA256SUMS on Mac or sha256sum -c SHA256SUMS on Linux.
+        If a file fails, recover it from a known good copy. Checksums detect corruption, not malicious replacement.
+        """
+        try zip.add("index.html",Data(html.utf8))
+        try zip.add("book.txt",Data(plain.utf8))
+        try zip.add("book.json",json)
+        try zip.add("README.txt",Data(guide.utf8))
+        return try zip.finish()
+    }
+}

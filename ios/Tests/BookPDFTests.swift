@@ -37,7 +37,18 @@ import ImageIO
             catch BookPDF.Failure.unavailablePhoto {}
             print(format,doc.pageCount)
         }
+        let archive = BookPDF(format:"Memoir",title:"<script>家</script>",subtitle:"&",parts:[
+            .init(title:"Photo",body:"家庭",photo:"fixture.jpeg"),
+            .init(title:"Video",body:"",photo:"clip.mp4")],confirmed:true)
+        let video = folder.appendingPathComponent("clip.mp4")
+        try Data("synthetic video bytes".utf8).write(to:video)
+        let output = try archive.archive { $0 == "fixture.jpeg" ? photo : video }
+        try output.write(to:folder.appendingPathComponent("archive.zip"))
+        do { _ = try archive.archive { _ in nil }; fatalError("missing original accepted") }
+        catch BookPDF.Failure.unavailablePhoto {}
         let denied = BookPDF(format:"A4",title:"Test",subtitle:"",parts:[.init(title:"Intro",body:"Text",photo:nil)],confirmed:false)
+        do { _ = try denied.archive { _ in nil }; fatalError("unapproved archive") }
+        catch BookPDF.Failure.invalid {}
         do { _ = try denied.render(fontURL:font){_ in nil}; fatalError("confirmation missing") }
         catch BookPDF.Failure.invalid {}
     }

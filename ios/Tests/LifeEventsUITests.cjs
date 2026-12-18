@@ -48,6 +48,7 @@ async function screen(t, phone, drafts) {
         async postMessage(input) {
           const msg = copy(input)
           if(msg.op==='bookPDF'){bridge.pdf=msg.payload;return {ok:true}}
+          if(msg.op==='bookArchive'){bridge.archive=msg.payload;return {ok:true}}
           if(msg.op==='patterns') return {ok:true,keys:[]}
           if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
           if (msg.op === 'service' && msg.kind === 'code') {
@@ -2581,3 +2582,37 @@ for (const phone of [false,true]) test('Convert to People review and safe undo '
   assert.ok(!action('tmApply'))
   assert.equal(bridge.pushes.length,3)
 })
+
+for(const phone of [true,false]){
+  test('Annual yearbook suggestions require explicit selection '+phone,async t=>{
+    const {click,select,bridge,data}=await screen(t,phone)
+    await click('year')
+    await click('bookshelf')
+    await click('bkYear')
+    assert.equal(select('#bk-annual').querySelectorAll('article').length,10)
+    assert.equal(select('#bk-annual input:checked'),null)
+    await click('bkChooseYear',data().events[0].date.slice(0,4))
+    const first=select('#bk-annual input')
+    assert.ok(first)
+    first.checked=true
+    await click('bkBuildYear')
+    assert.match(select('[name=title]').value,/Our Family/)
+    assert.equal(select('#bk-order').children.length,10)
+    assert.equal(bridge.pushes.length,0)
+  })
+  test('Digital archive sample requires approval '+phone,async t=>{
+    const {click,select,bridge}=await screen(t,phone)
+    await click('year')
+    await click('bookshelf')
+    await click('bpArchive')
+    await click('bpSample')
+    await click('bpFormat')
+    await click('bpGenerate')
+    assert.equal(bridge.archive,undefined)
+    select('#bp-agree').checked=true
+    await click('bpGenerate')
+    assert.equal(bridge.archive.title,'The Long Way Home')
+    assert.equal(bridge.archive.parts.length,4)
+    assert.equal(bridge.pushes.length,0)
+  })
+}

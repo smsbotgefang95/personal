@@ -3869,7 +3869,7 @@ window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc
       [x.photo,'Check faces, places and background details']
     ].filter(([yes])=>yes).map(([,label])=>label)
   }
-  function rows(b){
+  function rows(b,archive=state.archive){
     const out=[], map=sources(), events=new Map(stories.map(s=>[s.id,s]))
     function add(key,type,title,body,extra={}){
       const item={key,type,title,body:body||'',...extra}
@@ -3890,8 +3890,8 @@ window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc
         add(i.key,s.type,s.title,[s.date,s.text].filter(Boolean).join('\n\n'),hints)
         for(const m of i.media){
           const path=m.path, video=/\.(mov|mp4)$/i.test(path)
-          add(i.key+'|'+path,video?'Video · digital only':'Photo','Photo',m.caption,
-            {photo:path,blocked:video||!s.media?.includes(path)})
+          add(i.key+'|'+path,video?'Video · digital only':'Photo',video?'Video':'Photo',m.caption,
+            {photo:path,blocked:(video&&!archive)||!s.media?.includes(path)})
         }
       }
     }
@@ -3907,14 +3907,14 @@ window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc
     return !!who&&rule.level==='Selected people'&&rule.names.split(/[,，\n]/).some(n=>n.trim().toLowerCase()===who)
   }
   function card(x,i){
-    if(x.blocked) return '<article class="lc-box">'+note(x.type+' · Cannot be printed')+'</article>'
+    if(x.blocked) return '<article class="lc-box">'+note(x.type+' · Unavailable for this copy')+'</article>'
     const rule=policy(x)
     return '<article class="lc-box">'+note(x.type)+'<h3>'+esc(x.title)+'</h3>'+
       (x.photo?mediaGrid({appleResources:[x.photo]}):'')+prose(x.body)+
       (x.flags.length?'<p class="bp-flag">Review · '+esc(x.flags.join(' · '))+'</p>':'')+
       select('Permission','rule-'+i,rule.level,labels)+
       (rule.level==='Selected people'?field('Allowed names · separate with commas','names-'+i,rule.names):'')+
-      '<label class="fw-choice"><input type="checkbox" name="pick-'+i+'" '+(state.chosen.has(i)?'checked ':'')+(eligible(x)?'':'disabled')+'>Include in this PDF</label></article>'
+      '<label class="fw-choice"><input type="checkbox" name="pick-'+i+'" '+(state.chosen.has(i)?'checked ':'')+(eligible(x)?'':'disabled')+'>Include in this '+(state.archive?'archive':'PDF')+'</label></article>'
   }
   const chosen=()=>state.parts.filter((x,i)=>state.chosen.has(i)&&eligible(x))
   function status(){
@@ -3947,16 +3947,17 @@ window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc
     render(document.querySelector('#le-scroll').scrollTop)
   }
   function review(){
-    cover('Privacy Review',state.ref?'Private by default':'Fictional sample · No saved changes')
+    cover(state.archive?'Digital Archive':'Privacy Review',state.ref?'Private by default':'Fictional sample · No saved changes')
     if(state.stale||!current()) return view(note('This book or a source changed. Return to My Bookshelf and review it again.'))
     return view('<div id="bp-form" class="le-form">'+
       note('Nothing is included automatically. Check every line and photo. Local keyword and record checks can miss sensitive details.')+
       select('Intended audience','audience',state.audience,audience)+
       (state.audience==='Selected people'?field('One intended reader','who',state.who):'')+
-      note('Private copies may include any permitted item. Family and named copies require matching permissions. Excluded items never print. A saved PDF can be forwarded by anyone who has it.')+
-      row((state.ref?control('bpStore','Save permissions'):control('bpSample','Select sample pages'))+control('bpFormat','Print layouts','',true)+'<span id="bp-count">'+chosen().length+' selected</span>')+
+      (state.archive?note('Limit each archive to under 100 MB. Original files may contain GPS, faces, voices and hidden metadata. Anyone with this unencrypted ZIP can copy it. Review every file.'):'')+
+      note('Private copies may include any permitted item. Family and named copies require matching permissions. Excluded items stay out. A saved copy can be forwarded by anyone who has it.')+
+      row((state.ref?control('bpStore','Save permissions'):control('bpSample','Select sample pages'))+control('bpFormat',state.archive?'Review archive':'Print layouts','',true)+'<span id="bp-count">'+chosen().length+' selected</span>')+
       (state.dirty&&state.ref?note('Save permission changes before continuing. This clears your selection.'):'')+
-      state.parts.map(card).join('')+row((state.ref?control('bpStore','Save permissions'):'')+control('bpFormat','Print layouts','',true))+'</div>')
+      state.parts.map(card).join('')+row((state.ref?control('bpStore','Save permissions'):'')+control('bpFormat',state.archive?'Review archive':'Print layouts','',true))+'</div>')
   }
   function layout(){
     cover('Print Layouts','Choose the finished page size')
@@ -3966,14 +3967,14 @@ window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc
       row(control('bpConfirm','Review PDF','',true)+control('back','Change selection')))
   }
   function summary(){
-    cover('PDF Review',formats[state.format])
+    cover(state.archive?'Archive Review':'PDF Review',state.archive?'Offline reading and preservation':formats[state.format])
     return view(note('For '+(state.audience==='Selected people'?state.who:state.audience)+' · '+state.selected.length+' selected items')+
-      note('Only the items below will be printed. A neutral cover is used when the book title is not selected.')+
+      (state.archive?note('Includes searchable HTML, plain text, JSON, original selected files and SHA-256 checksums. No access controls after saving.'):note('Only the items below will be printed. A neutral cover is used when the book title is not selected.'))+
       state.selected.map(x=>'<article class="lc-box"><h3>'+esc(x.title)+'</h3>'+prose(x.body)+
         (x.photo?mediaGrid({appleResources:[x.photo]}):'')+note(x.flags.join(' · '))+'</article>').join('')+
       '<label class="fw-choice"><input id="bp-agree" type="checkbox">I reviewed this selection and approve this copy.</label>'+
-      row(control('bpGenerate','Generate PDF','',true)+control('back','Back to layouts'))+
-      note('The PDF opens locally. Saving or printing requires a separate action. No message is sent.'))
+      row(control('bpGenerate',state.archive?'Prepare archive':'Generate PDF','',true)+control('back',state.archive?'Change selection':'Back to layouts'))+
+      note('Prepared locally. Saving requires a separate action. No message is sent.'))
   }
   function page(){
     if(state.view==='bkPrivacy') return review()
@@ -3986,12 +3987,12 @@ window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc
     return !!b&&state.snapshot===snapshot(b,rows(b))
   }
   async function act(a,v){
-    if(a==='bpStart'){
+    if(a==='bpStart'||a==='bpArchive'){
       const b=v?books[v]:sample
       if(!b) return
-      const parts=rows(b)
+      const archive=a==='bpArchive', parts=rows(b,archive)
       change('bkPrivacy',v)
-      Object.assign(getState(),{parts,snapshot:snapshot(b,parts),rules:JSON.parse(JSON.stringify(b.permissions||{})),
+      Object.assign(getState(),{archive,parts,snapshot:snapshot(b,parts),rules:JSON.parse(JSON.stringify(b.permissions||{})),
         chosen:new Set(),who:'',audience:'Private'})
     } else if(!current()){
       state.stale=true
@@ -4013,8 +4014,8 @@ window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc
       if(state.dirty&&state.ref) return notify('Save your permission changes first.')
       const selected=chosen()
       if(!selected.some(x=>x.key!=='cover')) return notify('Select at least one page beyond the cover.')
-      change('bkLayout',state.ref)
-      Object.assign(getState(),{selected,snapshot:state.snapshot,format:'Memoir',who:state.who,audience:state.audience})
+      change(state.archive?'bkConfirm':'bkLayout',state.ref)
+      Object.assign(getState(),{archive:state.archive,selected,snapshot:state.snapshot,format:'Memoir',who:state.who,audience:state.audience})
     } else if(a==='bpSize') state.format=v
     else if(a==='bpConfirm'){
       change('bkConfirm',state.ref)
@@ -4027,12 +4028,12 @@ window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc
       $('#bp-agree').checked=false
       const action=$('[data-do=bpGenerate]')
       action.disabled=true
-      action.textContent='Preparing PDF…'
+      action.textContent='Preparing…'
       try{
-        const result=await window.webkit.messageHandlers.journal.postMessage({op:'bookPDF',payload})
+        const result=await window.webkit.messageHandlers.journal.postMessage({op:state.archive?'bookArchive':'bookPDF',payload})
         if(result?.problem) notify(result.problem)
-      } catch {notify('Could not generate the PDF. Check the selected photos and try again.')}
-      finally {action.disabled=false;action.textContent='Generate PDF'}
+      } catch {notify('Could not prepare your copy. Check the selected files and try again.')}
+      finally {action.disabled=false;action.textContent=state.archive?'Prepare archive':'Generate PDF'}
       return
     }
     render()
@@ -4080,15 +4081,47 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
   const printBook=()=>window.LifeBookPrint({state,getState,books,sample,sources,mediaGrid,esc,cover,control,select,field,view,row,note,prose,
     savePlanEdit,notify,change,render,stories})
   const nativePDF=!!window.webkit?.messageHandlers?.journal
+  const headings=['The year at a glance','Our favorite moments','Family milestones','Places we visited','People who mattered',
+    'Challenges we overcame','Things we accomplished','What we learned','What we are grateful for','A letter to our future selves']
+  function suggestions(year){
+    const events=new Map(stories.map(s=>['entry:'+s.id,s]))
+    return [...sources().values()].filter(s=>s.date.slice(0,4)===year).sort((a,b)=>a.date.localeCompare(b.date)).map(s=>{
+      const e=events.get(s.key), raw=e?.raw||{}
+      const tags=[raw.entryTags,raw.area,raw.areas].join(' ')
+      const group=s.favorite?1:s.type==='Letters'?9:s.type==='Lessons'?7:
+        /gratitude|thank|感恩|感谢/i.test(tags)?8:s.type==='Challenges'||/challenge|挑战/i.test(tags)?5:
+        s.type==='Achievements'||/achievement|成就/i.test(tags)?6:
+        s.type==='Turning points'||/milestone|birthday|anniversary|生日|纪念/i.test(tags)?2:
+        raw.appleJournalLocations?.length||/travel|旅行/i.test(tags)?3:
+        e?.people?.length||s.key.startsWith('relationship:')?4:0
+      return {s,group}
+    })
+  }
+  function annual(){
+    const year=state.bookYear
+    cover('Annual Family Yearbook','Our Family · '+year)
+    const matches=suggestions(year)
+    const years=[...new Set([now.slice(0,4),...[...sources().values()].map(s=>s.date.slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse()
+    return view(row(control('bkBuildYear','Open in Book Builder','',true)+control('back','Back to shelf'))+
+      note('Nothing is preselected. Only checked links enter your draft. Add photos and videos separately in the builder. Changing years clears checks.')+
+      '<div class="le-row">'+years.map(y=>control('bkChooseYear',y,y,y===year)).join('')+'</div>'+
+      note(matches.length+' suggestions by date. Favorites come first, then record types and tags, places and people. Other entries go in the overview. You can rearrange chapters later.')+
+      '<div id="bk-annual">'+headings.map((title,i)=>{
+        const group=matches.filter(x=>x.group===i)
+        return '<article class="lc-box"><h3>'+ (i+1)+' · '+title+'</h3>'+ (group.map(({s})=>
+          '<label class="fw-choice"><input type="checkbox" value="'+esc(s.key)+'">'+esc([s.date,s.type,s.title].join(' · '))+'</label>').join('')||
+          note(i===9?'Write your own letter in the builder.':'Add your own words in the builder.'))+'</article>'
+      }).join('')+'</div>'+control('bkBuildYear','Open in Book Builder','',true))
+  }
   function shelf(){
     cover('My Bookshelf','Your private collection')
     const all=byRecent(), filter=state.filter||'All'
     const list=all.filter(b=>filter==='All'||b.status===filter||filter==='Recent'&&reading[b.id])
-    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+(nativePDF?control('bpStart','Print sample'):'')+link('bkYear','Start a '+now.slice(0,4)+' yearbook'))+
+    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+(nativePDF?control('bpStart','Print sample')+control('bpArchive','Archive sample'):'')+link('bkYear','Annual Family Yearbook'))+
       Object.keys(drafts).filter(k=>k.startsWith('bk:')).map(k=>link('bkEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(3))).join('')+
       (all.length?row(['All','In progress','Completed','Recent'].map(t=>control('bkFilter',t,t,t===filter)).join('')):'')+
       '<div class="bk-shelf">'+list.map(b=>'<article>'+btn('bkRead',jacket(b),'bk-cover-button',b.id)+
-        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id)+(nativePDF?control('bpStart','Privacy & PDF',b.id):''))+'</article>').join('')+'</div>'+
+        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id)+(nativePDF?control('bpStart','Privacy & PDF',b.id)+control('bpArchive','Digital archive',b.id):''))+'</article>').join('')+'</div>'+
       (!all.length?'<article class="bk-example">'+jacket(sample)+'<div><h2>Start with a story</h2>'+note('Choose memories, arrange chapters and add your own words. The originals stay in your journal.')+
         link('bkSample','Open this sample')+'</div></article>':!list.length?note('No books in this view yet.'):''))
   }
@@ -4237,6 +4270,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
   function page(){
     if(state.view==='bkReader') return reader()
     if(state.view==='bkBuilder') return builder()
+    if(state.view==='bkAnnual') return annual()
     return shelf()
   }
   function reorder(from,to){
@@ -4276,15 +4310,24 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
   }
   async function act(a,v){
     if(a==='bkFilter') state.filter=v
-    else if(['bkNew','bkEdit','bkYear'].includes(a)){
+    else if(a==='bkYear'){change('bkAnnual','');getState().bookYear=now.slice(0,4)}
+    else if(a==='bkChooseYear') state.bookYear=v
+    else if(['bkNew','bkEdit','bkBuildYear'].includes(a)){
       const initial=a==='bkEdit'?books[v]:fresh()
+      if(a==='bkBuildYear'){
+        const picked=new Set([...document.querySelectorAll('#bk-annual input:checked')].map(el=>el.value))
+        initial.title='Our Family · '+state.bookYear
+        initial.style=styles[1]
+        initial.chapters=headings.map(title=>({...blank(),title}))
+        for(const {s,group} of suggestions(state.bookYear)) if(picked.has(s.key)) initial.chapters[group].items.push({key:s.key,media:[]})
+      }
       const key=a==='bkEdit'?v:initial.id, draft=drafts['bk:'+key]
       change('bkBuilder',key)
       const next=getState()
       next.base=draft?draft.base:books[key]||null
       next.book=clone(draft?.fields||initial)
       next.active=draft?.active||0
-      if(a==='bkYear'){next.book.title=now.slice(0,4)+' Yearbook';next.query=now.slice(0,4)}
+      if(a==='bkBuildYear') next.query=state.bookYear
     } else if(['bkPreview','bkRead','bkSample'].includes(a)){
       if(a==='bkPreview') read()
       if(a==='bkRead'&&books[v]){
@@ -4365,6 +4408,234 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
 }
 
 ;
+'use strict'
+
+// One reviewed transaction per operation. Keep only the affected IDs and
+// original field values for undo, never a second copy of journal text.
+function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
+  const key = s => s.toLowerCase()
+  const visible = data => data.events.filter(e =>
+    e.entryType === 'journal' && !e.archived && !Journal.hidden(e, data))
+  let source = '', target = '', search = '', alpha = false, preview, last, busy = false
+  let converting = false, person = '', replacement = '', allowEmpty = false
+  const tags = e => Journal.entryTags(e.entryTags)
+  function index(events) {
+    const map = new Map()
+    for (const e of events) for (const name of tags(e)) {
+      const k = key(name)
+      if (!map.has(k)) map.set(k, {name, count: 0})
+      map.get(k).count++
+    }
+    return map
+  }
+  function reset() {
+    source = target = search = ''
+    converting = allowEmpty = false
+    person = replacement = ''
+    preview = null
+  }
+  function directory(events,data) {
+    const names = new Set()
+    for (const e of events) {
+      if (e.archived || Journal.hidden(e,data)) continue
+      for (const name of PeopleMerge.split(PeopleMerge.normalize(data,e.people))) names.add(name)
+    }
+    return [...names].sort((a,b)=>a.localeCompare(b))
+  }
+  function conversionForm(data,events,count,cancel) {
+    const single = events.filter(e=>tags(e).length===1 && key(tags(e)[0])===key(source)).length
+    const names = directory(data.events,data)
+    return `<h2>Convert #${esc(source)} to People</h2>
+      <p>Remove this tag from ${count} visible journal entries and link one person. Existing people stay linked.</p>
+      <label>Person’s name<input id="tm-person" value="${esc(person)}" autocomplete="off" autocapitalize="off"></label>
+      <details><summary>Choose an existing person (${names.length})</summary>
+        <input type="search" id="tm-find" placeholder="Find a person" aria-label="Find a person">
+        <div class="tm-options">${names.map(n=>btn('tmPerson',esc(n),'le-ghost',n)).join('')}</div>
+      </details>
+      ${single ? `<h3>Only tag on ${single} entries</h3>
+        <label>Replacement topic for these entries<input id="tm-topic" maxlength="100" value="${esc(replacement)}" placeholder="Enter one topic"></label>
+        ${btn('tmEmpty',allowEmpty?'✓ Leave these entries untagged':'Or leave these entries untagged','le-ghost','', 'aria-pressed="'+allowEmpty+'"')}
+        <p class="le-mini">Untagged entries will need a tag the next time you edit them.</p>` : ''}
+      <div class="le-row">${cancel}${btn('tmConvertPreview','Preview conversion','le-go')}</div>`
+  }
+  function peopleText(value) {
+    return esc(PeopleMerge.split(value).join(', ') || 'None')
+  }
+  function show() {
+    const {data} = replica.view
+    const events = visible(data), list = index(events)
+    cover('Tag Manager', list.size + ' tags · ' + events.length + ' visible journals · All years')
+    const cancel = btn('tmCancel', 'Cancel', 'le-ghost')
+    const wrap = html => '<div class="le-length tm">' + html + '</div>'
+    if (preview) {
+      const {rows, label, undo, revision} = preview
+      const stale = replica.cache.revision !== revision || replica.cache.pending.length
+      return wrap(`<h2>${esc(label)}</h2>
+        <p>${rows.length} journal entries will change. ${preview.conversion ? 'Check the name and tags on each entry.' : 'Only tags will be updated.'}</p>
+        <p class="le-mini">${undo ? 'Restores the original spelling and order.' : 'Undo is available on this device until the next tag operation or app reload.'}</p>
+        ${stale ? '<p role="alert">Journal changed. Sync and preview again.</p>' : ''}
+        <div class="le-row">${cancel}${preview.conversion && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : 'Apply changes',
+          'le-go', '', stale || busy ? 'disabled' : '')}</div>
+        ${rows.map(r => `<article class="le-block"><small>${esc(r.date)}</small>
+          <h3>${esc(r.title)}</h3><div>Before · ${esc(r.before || "Untagged")}</div>
+          <strong>After · ${esc(r.after || "Untagged")}</strong>
+          ${preview.conversion ? `<div>People before · ${peopleText(r.peopleBefore)}</div>
+          <strong>People after · ${peopleText(r.peopleAfter)}</strong>` : ''}</article>`).join('')}`)
+    }
+    if (source) {
+      const entry = list.get(key(source))
+      if (!entry) return wrap('<p>Tag no longer available.</p>' + cancel)
+      if (converting) return wrap(conversionForm(data,events,entry.count,cancel))
+      return wrap(`<h2>#${esc(source)}</h2><p>Used in ${entry.count} journal entries.</p>
+        <div class="le-block">${btn('tmConvert','Convert to People','le-ghost')}</div>
+        <label>Rename or merge into<input id="tm-name" maxlength="100" value="${esc(target)}"
+          placeholder="Enter a tag" autocapitalize="off" autocomplete="off"></label>
+        <p class="le-mini">Choosing an existing tag merges the two. Duplicate tags appear only once.</p>
+        <div class="le-row">${cancel}${btn('tmPreview','Preview changes','le-go')}</div>
+        <h3>Merge into an existing tag</h3>
+        <div class="tm-options">${[...list.values()].filter(t=>key(t.name)!==key(source))
+          .sort((a,b)=>a.name.localeCompare(b.name)).map(t=>btn('tmPick',esc(t.name),'le-ghost',t.name)).join('')}</div>`)
+    }
+    const sorted = [...list.values()].sort((a,b)=>
+      (!alpha && b.count-a.count) || a.name.localeCompare(b.name))
+    return wrap(`${last ? '<div class="le-block">'+esc(last.label)+' · '+last.rows.length+' entries '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
+      <p>Select a tag to rename it, merge it or convert it to a person.</p>
+      <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
+      <div class="le-row">${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
+      ${btn('untagged','Untagged ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>
+      <p id="tm-empty" hidden>No matching tags</p>
+      ${sorted.map(t=>btn('tmSelect','<span>#'+esc(t.name)+'</span><strong>'+t.count+' ›</strong>',
+        'tm-item',t.name,key(t.name).includes(key(search))?'':'hidden')).join('')}`)
+  }
+  function input(el) {
+    if (el.id === 'tm-person') person = el.value
+    if (el.id === 'tm-topic') {
+      replacement = el.value
+      allowEmpty = false
+      const button = main.querySelector('[data-do="tmEmpty"]')
+      button.setAttribute('aria-pressed','false')
+      button.textContent = 'Or leave these entries untagged'
+    }
+    if (el.id === 'tm-find') {
+      for (const row of main.querySelectorAll('[data-do="tmPerson"]'))
+        row.hidden = !key(row.dataset.value).includes(key(el.value.trim()))
+    }
+    if (el.id === 'tm-name') target = el.value
+    if (el.id !== 'tm-search') return
+    search = el.value
+    let count = 0
+    for (const row of main.querySelectorAll('.tm-item')) {
+      row.hidden = !key(row.dataset.value).includes(key(search.trim()))
+      if (!row.hidden) count++
+    }
+    main.querySelector('#tm-empty').hidden = count > 0
+  }
+  function plan(undo) {
+    const {revision, pending, data} = replica.cache
+    if (pending.length) return notify('Sync pending edits before previewing.')
+    const events = visible(data), list = index(events)
+    const rows = []
+    const conversion = undo ? last.conversion : converting
+    let label
+    const add = (e,after,peopleAfter) => rows.push({id:e.id, before:e.entryTags, after,
+      ...(conversion ? {peopleBefore:e.people, peopleAfter} : {}),
+      date:e.date || '', title:e.title || (e.notes || '').slice(0,60) || 'Journal entry'})
+    if (undo) {
+      const byId = new Map(events.map(e=>[e.id,e]))
+      for (const r of last.rows) {
+        const e = byId.get(r.id)
+        if (!e || e.entryTags !== r.after || (conversion && !Journal.equal(e.people,r.peopleAfter))) return notify('Affected entries changed. Undo would overwrite edits.')
+        add(e,r.before,r.peopleBefore)
+      }
+      label = 'Undo · ' + last.label
+    } else if (conversion) {
+      const typed = person.trim()
+      if (!typed || /[,，\r\n]/.test(typed)) return notify('Enter one person’s name.')
+      const dest = PeopleMerge.resolve(data,typed)
+      const names = directory(data.events,data)
+      if (!names.includes(dest) && names.some(n=>key(n)===key(dest)))
+        return notify('Use the existing spelling from Choose an existing person.')
+      const topic = replacement.trim().replace(/^[#＃]+/,'').trim()
+      if (/[,，#＃]/.test(topic) || key(topic)===key(source)) return notify('Choose a different single topic.')
+      label = 'Convert #' + source + ' → ' + dest + (names.includes(dest) ? ' (existing person)' : ' (new person)')
+      for (const e of events) {
+        const old = tags(e)
+        const next = old.filter(t=>key(t)!==key(source))
+        if (old.length===next.length) continue
+        if (!next.length && !topic && !allowEmpty) return notify('Enter a replacement topic or choose to leave entries untagged.')
+        const linked = PeopleMerge.split(PeopleMerge.normalize(data,e.people)).includes(dest)
+        const people = linked ? e.people : Array.isArray(e.people) ? [...e.people,dest]
+          : e.people?.trim() ? e.people + ', ' + dest : dest
+        add(e,next.join(', ') || topic,people)
+      }
+    } else {
+      const name = target.trim().replace(/^[#＃]+/,'').trim()
+      if (!name || /[,，#＃]/.test(name)) return notify('Enter one tag without commas or #.')
+      const merge = key(name)!==key(source) && list.has(key(name))
+      const dest = merge ? list.get(key(name)).name : name
+      label = (merge ? 'Merge' : 'Rename') + ' #' + source + ' → #' + dest
+      for (const e of events) {
+        const old = tags(e)
+        if (!old.some(t=>key(t)===key(source) && t!==dest)) continue
+        const next = old.map(t=>key(t)===key(source) ? dest : t)
+        add(e,Journal.entryTags(next.join(',')).join(', '))
+      }
+    }
+    if (!rows.length) return notify('No changes to preview.')
+    preview = {rows, revision, label, undo, conversion}
+    render()
+  }
+  async function act(action,value) {
+    if (busy) return
+    if (action==='tmCancel') reset()
+    if (action==='tmRevise') preview = null
+    if (action==='tmSelect') source = value
+    if (action==='tmConvert') {
+      converting = true
+      person = source
+    }
+    if (action==='tmPerson') person = value
+    if (action==='tmEmpty') {
+      allowEmpty = !allowEmpty
+      replacement = ''
+    }
+    if (action==='tmConvertPreview') return plan(false)
+    if (action==='tmSort') alpha = !alpha
+    if (action==='tmPick') target = value
+    if (action==='tmPreview' || action==='tmPick') return plan(false)
+    if (action==='tmUndo' && last) return plan(true)
+    if (action==='tmApply' && preview) {
+      const p = preview, {revision,data,pending} = replica.cache
+      if (revision!==p.revision || pending.length) return notify('Sync and preview again.')
+      const edits = new Map(p.rows.map(r=>[r.id,r]))
+      const events = data.events.map(e=>{
+        const row = edits.get(e.id)
+        if (!row) return e
+        const updated = {...e,entryTags:row.after}
+        if (p.conversion) {
+          if (row.peopleAfter === undefined) delete updated.people
+          else updated.people = row.peopleAfter
+        }
+        return updated
+      })
+      busy = true
+      render()
+      try {
+        await replica.applyReviewed(revision,{...data,events})
+        last = p.undo ? null : {label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
+        reset()
+        notify(p.undo ? 'Original fields restored.' : p.conversion ? 'Tags and people updated.' : 'Tags updated.')
+      } catch {
+        preview = null
+        notify('Could not confirm changes. Sync and check tags before trying again.')
+      } finally { busy = false }
+    }
+    render()
+  }
+  return {show, act, input, reset}
+}
+
+;
 ;(() => {
   'use strict'
   const app = document.getElementById('le-journal'),
@@ -4404,6 +4675,8 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     sun: 'M12 2v3M2 12h3m14 0h3m-10 7v3M5 5l2 2M5 19l2-2M17 7l2-2m-2 12 2 2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0Z',
     heart: 'M12 21 3.7 12.6C-1.8 6 7 0 12 6.5 17 0 25.8 6 20.3 12.6L12 21Z',
     health: 'M2 12h5l3-9 4 18 3-9h5',
+    shieldCheck: 'M12 2L3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6',
+    visionTarget: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 12h.01',
     book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
     work: 'M4 7h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM8 7V5q0-2 2-2h4q2 0 2 2v2M2 12q9 4 20 0m-10 0v3',
     money: 'M19 8V4L5 5a2 2 0 0 0 0 4h16v11H5q-2 0-2-2V7m18 6h-4v3h4',
@@ -4451,8 +4724,16 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     ['#8297c5', '#485792', '#bdd2ff', 'star'],
     ['#e7a642', '#885406', '#ffcb76', 'sun'],
   ]
+  const characterPaint = ['#ce903c', '#895410', '#ffbd75', 'shieldCheck']
+  const visionPaint = ['#48a9bd', '#18697b', '#80def4', 'visionTarget']
+  function areaPaint(i) {
+    if (areas[i] === 'Character') return characterPaint
+    if (areas[i] === 'Life Vision') return visionPaint
+    const index = defaultAreas.indexOf(areas[i])
+    return paintKey[index < 0 ? i % paintKey.length : index]
+  }
   const ac = (a) =>
-    `--dot:${paintKey[a % paintKey.length][0]};--tint:light-dark(${paintKey[a % paintKey.length][1]},${paintKey[a % paintKey.length][2]})`
+    `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
   const navs = { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
@@ -4487,7 +4768,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
   const tag = (a) =>
-    btn('area', I(paintKey[a % paintKey.length][3], 14) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
+    btn('area', I(areaPaint(a)[3], 14) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
   const star = (x) =>
     iconBtn(
       'bookmark',
@@ -4689,7 +4970,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     const items = allByYear().filter((x) => x.tags.includes(a))
     return btn(
       'area',
-      `<span class="le-bubble" style="${ac(a)}">${I(paintKey[a % paintKey.length][3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac(a)}">${I(areaPaint(a)[3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
       'le-entry',
       a,
       `aria-label="${esc(areas[a])}, ${memories(items.length)}"`,
@@ -4712,7 +4993,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
-        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(paintKey[i % paintKey.length][3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
+        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
           btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
           btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
@@ -6292,9 +6573,12 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     const retained=state.application.evidence.filter(key=>!shown.has(key))
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
+  let tagManager
+  const manager = () => tagManager ??= createTagManager({replica,btn,esc,cover,render,notify,main})
   const renderers = {
+    tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
-    bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
+    bkAnnual:bookPage,bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
@@ -6388,8 +6672,8 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
-      bkPrivacy:'Book privacy',bkLayout:'Print layouts',bkConfirm:'PDF review',
-      bkBuilder:'Book Builder',bkReader:'Reading Mode',
+      bkPrivacy:'Book privacy',bkLayout:'Print layouts',bkConfirm:state.archive?'Archive review':'PDF review',
+      bkAnnual:'Annual yearbook',bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
       fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
@@ -6399,7 +6683,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      untagged: 'Untagged journal entries', entryTag: 'Tag',
+      tagManager: 'Tag Manager', untagged: 'Untagged journal entries', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -6634,7 +6918,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -7010,6 +7294,12 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if (action === 'tagManager') {
+      manager().reset()
+      change(action)
+      return render()
+    }
+    if (action.startsWith('tm') && state.view === 'tagManager') return manager().act(action,value)
     if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
     if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
@@ -7516,6 +7806,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (state.view === 'tagManager') return manager().input(event.target)
     if (event.target.closest('#bp-form')) return bookshelf().printBook().input(event.target)
     if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
     if (event.target.closest('#ls-form')) return legacy().input(event.target)
