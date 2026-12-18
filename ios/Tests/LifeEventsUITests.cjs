@@ -5910,3 +5910,23 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   assert.equal(reopened.firstChild.querySelectorAll('br').length,2)
   assert.equal(reopened.querySelector('strong').textContent,'Third')
 })
+
+for (const phone of [true, false]) test('Journal editor confirms recoverable deletion, phone=' + phone, async t => {
+  const { remote, click, select, data } = await screen(t, phone)
+  await remote(d => { Object.assign(d.events[0], {entryType:'journal', entryTime:'10:20'}) })
+  await click('read', 'first')
+  await click('edit')
+  const proto = select('#le-editor').ownerDocument.defaultView.HTMLDialogElement.prototype
+  proto.showModal = function () { this.open = true }
+  proto.close = function () { this.onclose() }
+  await click('askDelete')
+  select('.le-delete-dialog button').click()
+  assert.ok(select('#le-editor'))
+  assert.ok(!data().events[0].deletedAt)
+  await click('askDelete')
+  select('.le-delete-dialog button:last-child').click()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(!select('#le-editor'))
+  const entry = data().events.find(e => e.id === 'first')
+  assert.ok(entry.archived && entry.deletedAt)
+})

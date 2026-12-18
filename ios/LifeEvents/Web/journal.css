@@ -3090,3 +3090,17 @@ body {
 #le-journal .le-rich ol { list-style:decimal }
 #le-journal .le-rich li { display:list-item; margin:0 }
 #le-journal .le-field textarea[hidden] { display:none }
+
+#le-journal button.le-delete { color: #bf3434; margin-right: 8px; }
+#le-journal .le-delete-dialog {
+  margin: auto; padding: 24px; width: min(360px, 86vw); border: 0;
+  border-radius: 18px; background: var(--paper); color: var(--ink);
+  overflow-wrap: anywhere; text-align: center;
+}
+#le-journal .le-delete-dialog::backdrop { background: rgb(0 0 0 / 35%); }
+#le-journal .le-delete-dialog p { margin: 12px 0; }
+#le-journal .le-delete-dialog button { margin: 0 8px; }
+@media (max-width: 520px) {
+  #le-journal[data-child] .le-top:has(.le-delete) .le-navtitle { display: none; }
+  #le-journal[data-child] .le-top:has(.le-delete) { grid-template-columns: 1fr auto; }
+}

@@ -2920,7 +2920,8 @@
       ? btn('back', isJournalEditor() ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
     $('.le-tools').innerHTML = editor
-      ? btn('save', isJournalEditor() ? 'Done' : v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
+      ? (v === 'edit' && isJournalEditor() ? btn('askDelete', 'Delete', 'le-header-link le-delete') : '') +
+        btn('save', isJournalEditor() ? 'Done' : v === 'new' ? 'Add' : 'Save', 'le-header-link le-header-save')
       : v === 'search' || v === 'sync' || v === 'merge'
         ? ''
         : child
@@ -3540,6 +3541,32 @@
       notify('This topic is hidden. Choose another topic to keep the memory visible.')
       return
     }
+    return commitEditor(op)
+  }
+
+  function askDelete() {
+    const item = get(state.ref)
+    if (state.view !== 'edit' || !item?.journal || !editor) return
+    const dialog = document.createElement('dialog')
+    dialog.className = 'le-delete-dialog'
+    dialog.setAttribute('aria-labelledby', 'le-delete-title')
+    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(item.raw.title) + '”?</strong>' +
+      '<p>Unsaved edits will be discarded. You can restore this entry from Recently deleted in Journal sync for 30 days.</p>' +
+      '<button type="button" class="le-header-link" autofocus>Cancel</button>' +
+      '<button type="button" class="le-header-link le-delete">Delete entry</button>'
+    dialog.onclose = () => dialog.remove()
+    dialog.querySelector('button').onclick = () => dialog.close()
+    dialog.lastElementChild.onclick = () => {
+      dialog.close()
+      const current = get(item.id)
+      if (saving || !editor || state.ref !== item.id || !current?.journal) return
+      return commitEditor(Journal.patch(current.raw, { archived: true, deletedAt: new Date().toISOString() }), true)
+    }
+    app.append(dialog)
+    dialog.showModal()
+  }
+
+  async function commitEditor(op, deleting = false) {
     saving = true
     let cleared
     const form = $('#le-editor')
@@ -3556,14 +3583,15 @@
       form.inert = false
     }
     rebuild()
-    if (op.type === 'create' && get(op.id)) {
+    if (deleting) home('timeline')
+    else if (op.type === 'create' && get(op.id)) {
       home('timeline')
       if (filter === 'favorites' || (filter !== 'all' && get(op.id).journal !== (filter === 'journal'))) filter = 'all'
       jump('period', get(op.id).period)
       change('read', op.id)
     } else undo()
     render(state.offset)
-    notify(!cleared ? 'Saved, but couldn’t clear the local draft.' : browser ? 'Journal updated' : 'Saved on this device')
+    notify(deleting ? (cleared ? 'Moved to Recently deleted' : 'Entry deleted, but couldn’t clear the local draft.') : !cleared ? 'Saved, but couldn’t clear the local draft.' : browser ? 'Journal updated' : 'Saved on this device')
     if (!browser) replica.sync()
   }
   async function act(action, value = '') {
@@ -3580,6 +3608,7 @@
     }
     if (!replica.cache.revision) return
     let offset = 0
+    if (action === 'askDelete') return askDelete()
     if (editor && !['back', 'save', 'discard'].includes(action)) return
     if (action === 'tagExplorer' && explorer) {
       change(action)
