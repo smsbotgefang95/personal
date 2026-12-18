@@ -95,6 +95,41 @@ class JournalTests(unittest.TestCase):
         return subprocess.run([sys.executable, "-B", str(SERVER / "life_journal.py"), *args],
                               input=stdin, capture_output=True, timeout=10)
 
+    def test_saved_attachment_round_trip(self):
+        import base64
+        def media(kind, token=TOKEN, **fields):
+            return self.request("POST", data=dict(fields, kind=kind), token=token,
+                                extras=[("X-Life-Action", "media")])
+        name = "ABCDEF01-1234-5678-9012-123456789012.m4a"
+        data = deepcopy(SOURCE)
+        data["events"][0]["journalFiles"] = [name, "../journal.json"]
+        self.assertEqual(self.push(data=data)[0], 200)
+        self.assertEqual(media("list", None)[0], 401)
+        self.assertEqual(media("get", name="../journal.json", offset=0)[0], 404)
+        blob = b"audio" * 680000
+        meta = dict(name=name, size=len(blob), sha256=journal.sha(blob))
+        size = journal.MEDIA_CHUNK
+        def put(offset):
+            return media("put", offset=offset, data=base64.b64encode(blob[offset:offset+size]).decode(), **meta)
+        self.assertEqual(put(size)[0], 409)
+        self.assertEqual(put(0), (200, {"complete": False}))
+        self.assertEqual(media("list", SECOND)[1]["ready"], [])
+        self.assertEqual(media("get", SECOND, name=name, offset=0)[0], 404)
+        meta["sha256"] = "0"*64
+        self.assertEqual(put(size)[0], 400)
+        meta["sha256"] = journal.sha(blob)
+        put(0)
+        self.assertEqual(put(size), (200, {"complete": True}))
+        self.assertEqual(media("list", SECOND)[1]["ready"], [name])
+        chunks = [media("get", SECOND, name=name, offset=i)[1] for i in (0, size)]
+        self.assertEqual(b"".join(base64.b64decode(c["data"]) for c in chunks), blob)
+        meta["sha256"] = "0"*64
+        self.assertEqual(put(0)[0], 409)
+        self.assertEqual(self.request()[1]["revision"], 1)
+        data["events"][0]["journalFiles"] = []
+        self.assertEqual(self.push(1, data)[0], 200)
+        self.assertEqual(media("get", SECOND, name=name, offset=0)[0], 404)
+
     def test_native_time_totals(self):
         path = "/api/life-journal?view=time-totals"
         self.assertEqual(self.request(path=path, token=None)[0], 401)

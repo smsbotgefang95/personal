@@ -7,13 +7,7 @@ import ImageIO
 import AVFoundation
 
 private enum JournalMedia {
-    static var folder: URL {
-        #if os(macOS)
-        URL.applicationSupportDirectory.appending(path: "LifeEvents/AppleMedia")
-        #else
-        URL.applicationSupportDirectory.appending(path: "AppleMedia")
-        #endif
-    }
+    static var folder: URL { AttachmentStore.folder }
 
     static func store(_ data: Data, ext: String) throws -> String {
         guard ["jpeg","png","heic","gif","m4a","wav","mp3"].contains(ext),
@@ -706,15 +700,14 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             return
         }
         if op == "mediaPreview" || op == "mediaOpen" {
-            guard let name = input["name"] as? String, let url = JournalMedia.file(name) else {
-                replyHandler(nil, "missing")
-                return
-            }
-            if op == "mediaOpen" {
-                if active { mediaURL = url }
-                replyHandler(true, nil)
-            } else {
-                Task {
+            guard let name = input["name"] as? String else { replyHandler(nil,"missing"); return }
+            Task {
+                if JournalMedia.file(name) == nil { try? await bridge.fetchFile(name) }
+                guard let url = JournalMedia.file(name) else { replyHandler(nil,"missing"); return }
+                if op == "mediaOpen" {
+                    if active { mediaURL = url }
+                    replyHandler(true,nil)
+                } else {
                     do { replyHandler(try await JournalMedia.preview(url), nil) }
                     catch { replyHandler(nil, "preview") }
                 }
