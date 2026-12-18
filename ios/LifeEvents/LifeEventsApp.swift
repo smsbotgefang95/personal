@@ -511,16 +511,37 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     let bridge = JournalBridge()
 
     #if os(macOS)
-    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
-        guard frame.isMainFrame, trusted(frame.request.url), let window = webView.window else {
-            completionHandler(nil)
+    // Keep the selection in AppKit. WebKit receives only an attachment ID.
+    private func pickAttachment(audio: Bool, reply: @escaping (Any?, String?) -> Void) {
+        guard active, let window = webView?.window, window.attachedSheet == nil else {
+            reply(nil, "Picker unavailable")
             return
         }
+        let extensions = audio ? ["m4a", "wav", "mp3"] : ["jpeg", "jpg", "png", "heic", "gif"]
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image, .audio]
+        panel.title = audio ? "Choose audio" : "Choose picture"
+        panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
         panel.beginSheetModal(for: window) { result in
-            completionHandler(result == .OK ? panel.urls : nil)
+            guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
+            let ext = url.pathExtension.lowercased()
+            guard extensions.contains(ext) else { reply(["error":"format"], nil); return }
+            Task {
+                do {
+                    let result: [String:String] = try await Task.detached {
+                        let access = url.startAccessingSecurityScopedResource()
+                        defer { if access { url.stopAccessingSecurityScopedResource() } }
+                        let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
+                        guard info.isRegularFile == true, let size = info.fileSize,
+                              (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
+                        let data = try Data(contentsOf:url, options:.mappedIfSafe)
+                        guard data.count == size else { throw JournalError.storage }
+                        return ["name":try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)]
+                    }.value
+                    reply(result, nil)
+                } catch { reply(nil, "Cannot read attachment") }
+            }
         }
     }
     #endif
@@ -528,6 +549,10 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     func makeView() -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        #if os(macOS)
+        config.userContentController.addUserScript(WKUserScript(
+            source: "window.lifeMacPicker = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
         for key in ["dailyLayout", "homeLayout"] {
             let layout = UserDefaults.standard.stringArray(forKey: key) ?? []
             if let bytes = try? JSONEncoder().encode(layout), let json = String(data: bytes, encoding: .utf8) {
@@ -685,6 +710,13 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             }
             return
         }
+        #if os(macOS)
+        if op == "pickAttachment" {
+            guard let audio = input["audio"] as? Bool else { replyHandler(nil,"invalid"); return }
+            pickAttachment(audio:audio, reply:replyHandler)
+            return
+        }
+        #endif
         if op == "journalAttachment" {
             guard let encoded = input["data"] as? String, encoded.utf8.count <= 16 * 1024 * 1024,
                   let ext = input["ext"] as? String else { replyHandler(nil, "invalid file"); return }

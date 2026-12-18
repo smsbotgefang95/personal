@@ -191,6 +191,50 @@ for (const phone of [true,false]) test('Life event writing page preserves dates 
   assert.equal(item.notes,'Walk')
 })
 
+for (const kind of ['write','new']) test('Mac attachment picker handles cancel, retry and save for '+kind, async t => {
+  const {select,click,field,data} = await screen(t,false)
+  const w = select('main').ownerDocument.defaultView
+  w.lifeMacPicker = true
+  w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
+  w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
+  const bridge = w.webkit.messageHandlers.journal
+  const send = bridge.postMessage.bind(bridge)
+  const calls = []
+  let reply
+  bridge.postMessage = async input => {
+    if (input.op !== 'pickAttachment') return send(input)
+    calls.push(input.audio)
+    return reply
+  }
+  await click('compose')
+  await click(kind)
+  const dialog = select('.page-capture')
+  const choose = async value => {
+    reply = value
+    dialog.querySelector('.choose').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(dialog.querySelector('.choose').disabled,false)
+  }
+  select('[data-page=photo]').click()
+  await choose({cancelled:true})
+  assert.ok(dialog.open && select('.page-extras').hidden)
+  await choose({error:'size'})
+  assert.match(dialog.querySelector('[role=status]').textContent,/12 MB/)
+  await choose({name:'test.png'})
+  assert.ok(!dialog.open && !select('.page-extras').hidden)
+  assert.match(select('.page-extras').textContent,/Photo 1/)
+  select('[data-page=audio]').click()
+  await choose({name:'tone.wav'})
+  assert.match(select('.page-extras').textContent,/Audio 2/)
+  assert.deepEqual(calls,[false,false,false,true])
+  field('title','Media')
+  field('notes','Test')
+  if (kind==='write') chooseSavedTag(select,'Add “Custom”','Custom')
+  await click('choose','Health')
+  await click('save')
+  assert.deepEqual(data().events.at(-1).journalFiles,['test.png','tone.wav'])
+})
+
 async function mergeScreen(t, phone) {
   const device = await screen(t, phone)
   const { select, click, remote } = device

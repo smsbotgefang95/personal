@@ -3351,6 +3351,7 @@
     }
     form.revealInvalid = reveal
     if (browser) return
+    if (window.lifeMacPicker) box.closest('.le-field').before(extras)
     function renderFiles() {
       extras.hidden = !files.length
       extras.replaceChildren()
@@ -3385,6 +3386,26 @@
     dialog.onclose = stop
 
     dialog.querySelector('.cancel').onclick = () => dialog.close()
+    function finishAttachment(name,token) {
+      if (!name || !dialog.open || token !== generation || !form.isConnected) return
+      files.push(name)
+      renderFiles()
+      form.dispatchEvent(new Event('input',{bubbles:true}))
+      dialog.close()
+    }
+    async function chooseMacFile(audio,token) {
+      choose.disabled = record.disabled = true
+      status.textContent = ''
+      try {
+        const result = await native({op:'pickAttachment',audio})
+        if (!dialog.open || token !== generation || result.cancelled) return
+        if (result.error === 'size') status.textContent = 'Choose a nonempty file up to 12 MB.'
+        else if (result.error === 'format') status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
+        else if (result.name) finishAttachment(result.name,token)
+        else throw new Error('Missing attachment')
+      } catch { status.textContent = 'Could not add this file. Try another.' }
+      finally { choose.disabled = record.disabled = false }
+    }
     async function attach(blob,ext,token) {
       if (!dialog.open || token !== generation) return
       if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
@@ -3399,11 +3420,7 @@
         })
         if (!dialog.open || token !== generation) return
         const name = await native({op:'journalAttachment',data,ext})
-        if (!dialog.open || token !== generation || !form.isConnected) return
-        files.push(name)
-        renderFiles()
-        form.dispatchEvent(new Event('input',{bubbles:true}))
-        dialog.close()
+        finishAttachment(name,token)
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
@@ -3418,6 +3435,7 @@
       choose.hidden = false
       choose.textContent = audio ? 'Choose audio' : 'Choose picture'
       choose.onclick = () => {
+        if (window.lifeMacPicker) return chooseMacFile(audio,token)
         const input = document.createElement('input')
         input.type = 'file'
         input.accept = audio ? '.m4a,.wav,.mp3' : 'image/*'
