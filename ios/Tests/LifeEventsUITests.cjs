@@ -4726,3 +4726,66 @@ for (const phone of [true,false]) test('Direct parent filters, reviewed multi-pa
   assert.ok(!action('tmApply'))
   assert.equal(bridge.pushes.length,2)
 })
+
+for (const phone of [false,true]) test('Remove or replace only one direct parent across selected tags '+phone,async t=>{
+  const {remote,click,select,action,data,bridge}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=['Old','New','Keep'].map(name=>({name,area:''})).concat([
+      {name:'A',area:'Career',parents:['Old','Keep']},
+      {name:'B',area:'Career',parents:['Keep','Old','New']},
+      {name:'C',area:'Career',parents:['Old']},
+      {name:'D',area:'Career',parents:['Keep']},
+      {name:'Leaf',area:'',parents:['A']}])
+  })
+  const original=copy(data())
+  const pick=(name,value)=>{
+    const el=select('#tm-'+name)
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  await click('tagManager')
+  pick('area-filter','Career')
+  await click('tmStart')
+  await click('tmShown')
+  pick('parent-filter','p:old')
+  await click('tmRemoveParent')
+  assert.equal(select('#tm-parent-source').value,'p:old')
+  await click('tmAssign')
+  assert.match(select('.tm').textContent,/3 tags · 1 skipped/)
+  assert.equal(bridge.pushes.length,0)
+  await click('tmApply')
+  const expected=copy(original)
+  expected.tagCatalog[3].parents=['Keep']
+  expected.tagCatalog[4].parents=['Keep','New']
+  delete expected.tagCatalog[5].parents
+  assert.deepEqual(data(),expected)
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+  pick('parent-filter','')
+  await click('tmStart')
+  await click('tmShown')
+  await click('tmReplaceParent')
+  pick('parent-source','p:old')
+  pick('parent-destination','p:old')
+  assert.ok(action('tmAssign').disabled)
+  for(const id of ['a','leaf']){
+    pick('parent-destination','p:'+id)
+    await click('tmAssign')
+    assert.ok(!action('tmApply'))
+    assert.deepEqual(data(),original)
+  }
+  pick('parent-destination','p:new')
+  await click('tmAssign')
+  await click('tmCancel')
+  assert.equal(select('#tm-count').textContent,'4 selected')
+  await click('tmAssign')
+  await click('tmApply')
+  expected.tagCatalog[3].parents=['New','Keep']
+  expected.tagCatalog[5].parents=['New']
+  assert.deepEqual(data(),expected)
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+  assert.equal(bridge.pushes.length,4)
+})

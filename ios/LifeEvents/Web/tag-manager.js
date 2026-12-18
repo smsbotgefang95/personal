@@ -287,16 +287,20 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     const controls = group ? `<div class="le-block">
       <div class="le-row"><strong id="tm-count">${group.ids.size} selected</strong>
       ${btn('tmShown','Select all shown','le-ghost')}${btn('tmClear','Clear selection','le-ghost')}</div>
-      <div class="le-row">${btn('tmAreaMode','Assign Life Area',group.parent?'le-ghost':'le-go')}
-      ${btn('tmParentMode','Add parent tag',group.parent?'le-go':'le-ghost')}</div>
-      ${group.parent ? `<label>Parent tag<select id="tm-parent-destination">
+      <div class="le-row">${Object.entries(modes).map(([action,title])=>
+        btn(action,title,group.mode===action?'le-go':'le-ghost','','aria-pressed="'+(group.mode===action)+'"')).join('')}</div>
+      ${editingLink() ? `<label>Current parent<select id="tm-parent-source">
+        <option value="*" disabled ${group.from==='*'?'selected':''}>Choose current parent</option>
+        ${parentOptions(names.filter(n=>used.has(key(n))),group.from)}</select></label>
+        <p class="le-mini">Only tags directly linked to this parent will change. Other parents stay linked.</p>` : ''}
+      ${group.mode==='tmRemoveParent' ? '' : group.mode!=='tmAreaMode' ? `<label>${editingLink()?'New parent':'Parent tag'}<select id="tm-parent-destination">
         <option value="*" disabled ${group.to==='*'?'selected':''}>Choose parent tag</option>
         ${parentOptions(names,group.to)}</select></label>
-        <p class="le-mini">Keeps existing parents and skips tags already linked to this parent.</p>`
+        ${editingLink()?'':'<p class="le-mini">Keeps existing parents and skips tags already linked to this parent.</p>'}`
         : `<label>Assign selected tags to<select id="tm-destination">
         <option value="*" disabled ${group.to==='*'?'selected':''}>Choose Life Area</option>
         <option value="" ${group.to===''?'selected':''}>Unassigned</option>${options(group.to)}</select></label>`}
-      <div class="le-row">${btn('tmEnd','Cancel','le-ghost')}${btn('tmAssign','Preview changes','le-go','',group.ids.size && group.to!=='*'?'':'disabled')}</div></div>`
+      <div class="le-row">${btn('tmEnd','Cancel','le-ghost')}${btn('tmAssign','Preview changes','le-go','',canPreview()?'':'disabled')}</div></div>`
       : btn('tmStart','Select multiple tags','le-go')
     return wrap(`${!group && last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
       ${group ? '' : `<div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
@@ -319,9 +323,15 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}</label>`
       }).join('')}`)
   }
+  const modes = {tmAreaMode:'Assign Life Area',tmParentMode:'Add parent tag',
+    tmRemoveParent:'Remove parent',tmReplaceParent:'Replace parent'}
+  const editingLink = () => group.mode==='tmRemoveParent' || group.mode==='tmReplaceParent'
+  const canPreview = () => group.ids.size && (!editingLink() || group.from!=='*') &&
+    (group.mode==='tmRemoveParent' || group.to!=='*') &&
+    (group.mode!=='tmReplaceParent' || group.from!==group.to)
   function updateSelection() {
     main.querySelector('#tm-count').textContent = group.ids.size+' selected'
-    main.querySelector('[data-do="tmAssign"]').disabled = !group.ids.size || group.to==='*'
+    main.querySelector('[data-do="tmAssign"]').disabled = !canPreview()
   }
   function input(el) {
     if (el.id==='tm-filter') {
@@ -361,6 +371,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       const id = key(el.parentElement.dataset.value)
       if (el.checked) group.ids.add(id)
       else group.ids.delete(id)
+      return updateSelection()
+    }
+    if (el.id==='tm-parent-source') {
+      group.from = el.value
       return updateSelection()
     }
     if (el.id==='tm-destination' || el.id==='tm-parent-destination') {
@@ -407,32 +421,44 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       assignmentChanges = last.assignmentChanges?.map(c=>({name:c.name,from:c.to,to:c.from}))
     } else if (operation==='tmAssign') {
       if (group.revision!==revision) return notify('Tags changed. Cancel and select again.')
-      if (group.to==='*') return notify(group.parent?'Choose a parent tag.':'Choose a Life Area.')
-      const parent = group.parent && list.get(group.to.slice(2))
-      if (group.parent && !parent) return notify('Parent unavailable. Select again.')
-      if (parent && group.ids.has(key(parent.name))) return notify('Deselect #'+parent.name+' first. A tag cannot be its own parent.')
+      if (!canPreview()) return notify('Select tags and complete the assignment.')
+      const old = editingLink() && list.get(group.from.slice(2))
+      const needsParent = group.mode==='tmParentMode' || group.mode==='tmReplaceParent'
+      const parent = needsParent && list.get(group.to.slice(2))
+      if ((editingLink() && !old) || (needsParent && !parent)) return notify('Parent unavailable. Select again.')
       const directory = new Map(before.map(t=>[key(t.name),t]))
       assignmentChanges = []
       for (const id of group.ids) {
         const tag = list.get(id)
         if (!tag) return notify('Tags changed. Cancel and select again.')
-        if (parent) {
+        if (old || parent) {
           const parents = tag.parents || []
-          if (parents.some(n=>key(n)===key(parent.name))) continue
-          const next = [...parents,parent.name]
+          const position = old ? parents.findIndex(n=>key(n)===key(old.name)) : -1
+          if (old && position<0) continue
+          if (parent && id===key(parent.name)) return notify('Deselect #'+parent.name+' first. A tag cannot be its own parent.')
+          const linked = parent && parents.some(n=>key(n)===key(parent.name))
+          if (!old && linked) continue
+          const next = parents.slice()
+          if (old) next.splice(position,1)
+          if (parent && !linked) next.splice(old ? position : next.length,0,parent.name)
           const describe = values => values.map(n=>'#'+n).join(', ') || 'No parent'
           assignmentChanges.push({name:tag.name,from:describe(parents),to:describe(next)})
-          directory.set(id,{...(directory.get(id) || {name:tag.name,area:''}),parents:next})
+          const updated = {...(directory.get(id) || {name:tag.name,area:''}),parents:next}
+          if (!next.length) delete updated.parents
+          directory.set(id,updated)
           continue
         }
         if ((tag.area || '')===group.to) continue
         assignmentChanges.push({name:tag.name,from:tag.area || '',to:group.to})
         directory.set(id,{...(directory.get(id) || {name:tag.name}),area:group.to})
       }
-      if (!assignmentChanges.length) return notify('Selected tags already have this assignment.')
+      if (!assignmentChanges.length) return notify(old?'None of the selected tags has this parent.':'Selected tags already have this assignment.')
       if (parent && !directory.has(key(parent.name))) directory.set(key(parent.name),{name:parent.name,area:''})
       catalog = [...directory.values()]
-      label = assignmentChanges.length+' tag'+(assignmentChanges.length===1?'':'s')+' → '+(parent ? 'Parent #'+parent.name : group.to || 'Unassigned')
+      const summary = old ? (parent ? 'Replace #'+old.name+' with #'+parent.name : 'Remove parent #'+old.name)
+        : parent ? 'Add parent #'+parent.name : group.to || 'Unassigned'
+      const skipped = group.ids.size-assignmentChanges.length
+      label = summary+' · '+assignmentChanges.length+' tag'+(assignmentChanges.length===1?'':'s')+(skipped?' · '+skipped+' skipped':'')
     } else if (operation==='tmLinksPreview') {
       if (links.revision!==revision || !list.has(key(source))) return notify('Tags changed. Reopen the tag.')
       const changes = []
@@ -538,11 +564,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   }
   async function act(action,value) {
     if (busy) return
-    if (action==='tmStart') group = {ids:new Set(),to:'*',revision:replica.cache.revision}
-    if (action==='tmParentMode' || action==='tmAreaMode') {
-      const parent = action==='tmParentMode'
-      if (!!group.parent!==parent) group.to = '*'
-      group.parent = parent
+    if (action==='tmStart') group = {ids:new Set(),mode:'tmAreaMode',from:'*',to:'*',revision:replica.cache.revision}
+    if (Object.hasOwn(modes,action) && group.mode!==action) {
+      if (!editingLink()) group.from = filterParent.startsWith('p:') ? filterParent : '*'
+      group.mode = action
+      group.to = '*'
     }
     if (action==='tmEnd') group = null
     if (action==='tmShown') {
