@@ -280,7 +280,7 @@
     )
     return btn(
       profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || profile?.group || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )
@@ -2429,7 +2429,7 @@
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
-    drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
+    drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
     dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
@@ -2536,7 +2536,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -2866,10 +2866,9 @@
     selected = item ? [...item.tags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
     const period = mode === 'reflect' ? state.ref : state.period
     editor = window.JournalEditor({
-      decorateAreaChip(chip, caption, name) {
+      decorateArea(element, caption, name) {
         const id = areas.indexOf(name)
-        chip.classList.add('le-tag')
-        chip.setAttribute('style', ac(id))
+        element.setAttribute('style', ac(id))
         caption.insertAdjacentHTML('afterbegin', areaIcon(id))
       },
       esc,

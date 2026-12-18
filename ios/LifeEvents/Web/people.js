@@ -8,7 +8,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateChip } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateArea } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -94,7 +94,8 @@ window.JournalPeople = (() => {
         const tag = document.createElement('span')
         const caption = document.createElement('span')
         caption.textContent = name
-        decorateChip?.(tag, caption, name)
+        if (decorateArea) tag.classList.add('le-tag')
+        decorateArea?.(tag, caption, name)
         const remove = document.createElement('button')
         remove.type = 'button'
         remove.textContent = '×'
@@ -182,7 +183,10 @@ window.JournalPeople = (() => {
         text.textContent = result.create ? 'Add “' + result.name + '”' : result.name
         option.append(leading, text)
         option.setAttribute('aria-checked', String(!!result.checked))
-        if (result.checked) leading.textContent = '✓'
+        if (decorateArea) {
+          leading.textContent = ''
+          decorateArea(option, leading, result.name)
+        } else if (result.checked) leading.textContent = '✓'
         option.onclick = () => choose(result)
         list.append(option)
       }

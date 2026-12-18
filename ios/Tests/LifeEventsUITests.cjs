@@ -3077,6 +3077,11 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   const artwork = el => [el.getAttribute('style'), el.querySelector('svg').outerHTML]
   const chips = () => [...find('#le-area-tags').children]
   const checkOrder = selected => {
+    for (const option of choices()) {
+      assert.match(option.getAttribute('style'), /--dot:.*--tint:/)
+      assert.ok(option.firstElementChild.querySelector('svg'))
+    }
+    assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(artwork), chips().map(artwork))
     for (const chip of chips()) {
       assert.ok(chip.classList.contains('le-tag'))
       assert.match(chip.getAttribute('style'),/--dot:.*--tint:/)
@@ -3249,7 +3254,12 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   await click('people')
   assert.match(action('rcNew', 'circle').textContent, /Add Person/)
   await click('rcNew', 'circle')
-  const groups = Array.from(select('[name=group]').options, o => o.value)
+  const options = select('[name=group]').options
+  assert.deepEqual(Array.from(options, o => o.textContent), [
+    'Optional', 'Family member', 'Close friend', 'Friend', 'Classmate', 'Mentor',
+    'Colleague', 'Business partner', 'Other', 'Custom',
+  ])
+  const groups = Array.from(options, o => o.value)
   assert.ok(groups.includes('Colleagues') && groups.includes('Business partners'))
   assert.ok(!groups.includes('Colleagues / business partners'))
   field('newName', 'Alex Example')
@@ -3259,3 +3269,50 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   await click('rcEdit')
   assert.equal(select('[name=group]').value, 'Classmate')
 })
+
+for(const phone of [true,false]){
+  test('Adventure map and shared family links use one dream '+phone,async t=>{
+    const {select,click,field,data,bridge}=await screen(t,phone)
+    await click('year')
+    await click('drHome')
+    await click('drShared')
+    await click('drFamily')
+    await click('drDetail','demo')
+    assert.match(select('main').textContent,/Italy 2027/)
+    assert.equal(bridge.pushes.length,0)
+    await click('back')
+    await click('drNew')
+    assert.equal(select('[name=family]').value,'Yes')
+    field('title','Rome together')
+    field('place0_place','Rome')
+    field('place0_country','Italy')
+    field('place0_lat','99')
+    field('place0_lon','12.5')
+    field('place0_status','Planning')
+    select('[name=drLink]').checked=true
+    await click('drSave')
+    assert.match(select('#dr-status').textContent,/coordinates/)
+    field('place0_lat','41.9')
+    await click('drAddPlace')
+    field('place1_place','Naples')
+    await click('drSave')
+    const [d]=Object.values(data().dreams)
+    assert.equal(d.places.length,2)
+    assert.deepEqual(d.refs,['p:Test person'])
+    await click('back')
+    assert.match(select('main').textContent,/Rome together/)
+    await click('drShared')
+    assert.match(select('main').textContent,/Rome together/)
+    await click('back')
+    await click('back')
+    await click('back')
+    await click('drMap')
+    await click('drKind','Planning')
+    await click('drLevel','Country')
+    assert.match(select('main').textContent,/Italy/)
+    assert.ok(select('.dr-pin'))
+    await click('drPlace','0')
+    assert.match(select('main').textContent,/Rome together/)
+    assert.equal(Object.keys(data().dreams).length,1)
+  })
+}
