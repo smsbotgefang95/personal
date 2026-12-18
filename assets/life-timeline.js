@@ -4814,12 +4814,14 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
     })
   }
+  const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
+  const sortedLabels = values => [...values].sort(labelOrder.compare)
   function tags(x) {
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${sortedLabels(x.entryTags).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   const peerRow = (x) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}${x.people.map((p) => btn('person', esc(p), 'le-person', p, `aria-label="${esc(p)}"`)).join('')}</div>`
+      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p, `aria-label="${esc(p)}"`)).join('')}</div>`
       : ''
   const bulletNotes = (text) =>
     text
