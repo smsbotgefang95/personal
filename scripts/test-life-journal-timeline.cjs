@@ -1203,6 +1203,24 @@ test('existing entry can add a saved tag without changing its type', async t => 
   assert.equal(server.data.events[0].entryType,undefined)
 })
 
+for (const phone of [false, true]) test('Web Tag Manager separates parents, areas and counts, phone=' + phone, async t => {
+  const data = fixture()
+  Object.assign(data.events[0], {entryType:'journal', entryTags:'Reading'})
+  data.tagCatalog = [{name:'Reading', area:'Intellectual', parents:['Learning Resources']}, {name:'Learning Resources'}]
+  const {click, get} = await screen(t, {phone, data})
+  await click('tagManager')
+  for (const bulk of [false, true]) {
+    if (bulk) await click('tmStart')
+    const row = get('.tm-item[data-value="Reading"]')
+    assert.equal(row.querySelector('b').textContent, '#Reading')
+    assert.ok(row.querySelector('small svg'))
+    assert.match(row.querySelector('small').textContent, /Learning Resources/)
+    assert.equal(row.querySelector('.tm-area').textContent, 'Intellectual')
+    assert.equal(row.querySelector('strong').textContent, bulk ? '1' : '1 ›')
+    assert.equal(get('.tm-item[data-value="Learning Resources"]').querySelector('small'), null)
+  }
+})
+
 for (const phone of [false, true]) test('Web Tag Manager previews, merges, undoes and renames, phone=' + phone, async t => {
   const data = fixture()
   Object.assign(data.events[0], {entryType:'journal', entryTags:'Walk, Fun'})
