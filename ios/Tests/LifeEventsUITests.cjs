@@ -47,6 +47,7 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
+          if(['shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
           if(msg.op==='localHealth'){
             const all=bridge.vault??={}
             if(msg.mode==='open'){
@@ -3986,4 +3987,64 @@ for(const phone of [true,false]) test('People relationship options '+phone,async
   await click('rcEdit')
   assert.equal(select('[name=custom]').value,'Teammate')
   assert.ok(select('[name=group] option[value=Teacher]'))
+})
+
+for(const phone of [true,false])test('Healthy aging living, shopping and activity mapping '+phone,async t=>{
+  const {select,click,action,field,data,bridge}=await screen(t,phone)
+  const initial=copy(data()),text=()=>select('main').textContent
+  bridge.shoppingPreferences={status:200,value:{kind:'shoppingPreferences',items:{test:{name:'Synthetic lentils',category:'Beans',weeklyStaple:true}}}}
+  bridge.healthActivities={status:200,value:{kind:'healthActivities',from:'2026-03-02',through:'2026-03-13',rows:[
+    ['2026-03-04','Walk',3600000],['2026-03-11','Walk',5400000],['2026-03-10',null,60000],['2026-03-10','Unselected',3600000]]}}
+  await click('year')
+  await click('haHome')
+  for(const k of ['fitness','nutrition','habits']){
+    await click('haSection',k)
+    await click('haExample',k)
+    assert.match(text(),/Illustrative only/)
+    await click('back')
+    if(k==='nutrition'){
+      assert.equal(bridge.reports,undefined)
+      await click('haLoad')
+      await click('haCatalog')
+      assert.match(text(),/Synthetic lentils/)
+      const el=select('#ha-food-search')
+      el.value='lentils'
+      el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+      assert.doesNotMatch(text(),/Organic Cucumber/)
+      await click('haCatalog')
+    }
+    if(k==='habits')await click('haLoad')
+    await click('haReveal')
+    await click('haNew')
+    if(k==='fitness')field('title','Walk in Rome')
+    if(k==='nutrition'){field('food','test');field('meals','Soup')}
+    if(k==='habits'){
+      field('map1','Walking')
+      field('hours0','169')
+      await click('haSave')
+      assert.ok(action('haSave'))
+      field('hours0','3.5')
+    }
+    await click('haSave')
+    assert.match(text(),/Private records hidden/)
+    if(k!=='fitness')await click('haLoad')
+    await click('haReveal')
+    if(k==='fitness')assert.match(text(),/Walk in Rome/)
+    if(k==='nutrition')assert.match(text(),/Soup.*Synthetic lentils/s)
+    if(k==='habits'){
+      assert.match(text(),/Walking1h 30m1h 00m3.5 h/)
+      assert.match(text(),/Unassigned1h 00m/)
+      assert.match(text(),/Overlap0h 01m/)
+      assert.doesNotMatch(JSON.stringify(bridge.vault),/Unselected|5400000/)
+    }
+    if(k!=='fitness'){
+      await click('haDisconnect')
+      assert.doesNotMatch(text(),/Connected ·|Weekly comparison/)
+    }
+    await click('back')
+  }
+  assert.deepEqual(bridge.reports,['shoppingPreferences','shoppingPreferences','healthActivities','healthActivities'].map(op=>({op})))
+  assert.deepEqual(data(),initial)
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(bridge.drafts,undefined)
 })

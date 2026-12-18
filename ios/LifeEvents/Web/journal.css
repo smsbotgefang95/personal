@@ -2812,3 +2812,9 @@ body {
 #le-journal .rc-option { padding:8px 0; gap:12px; border-bottom:1px solid rgba(128,128,128,.22) }
 #le-journal .rc-option strong { overflow-wrap:anywhere; min-width:0 }
 #le-journal .rc-option button { flex:none; min-height:44px }
+.ha-times{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.88em}
+.ha-times th,.ha-times td{padding:9px 3px;text-align:right;border-bottom:1px solid #80978d35;overflow-wrap:normal}
+.ha-times th:first-child{width:32%;text-align:left;overflow-wrap:anywhere}
+#ha-foods details{padding:10px 0;border-bottom:1px solid #80978d35}
+#ha-foods summary{cursor:pointer}
+@media(max-width:460px){.ha-times{font-size:12px}.ha-times th,.ha-times td{padding:8px 2px;overflow-wrap:anywhere}}

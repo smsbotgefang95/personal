@@ -18,7 +18,9 @@ private final class JournalStub: URLProtocol {
     override func stopLoading() {}
 
     override func startLoading() {
-        let totals = request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=time-totals"
+        let food = request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=shopping-preferences"
+        let activity = request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=health-activities"
+        let totals = food || activity || request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=time-totals"
         precondition(totals || request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal")
         precondition(request.value(forHTTPHeaderField: "Cache-Control") == "no-store")
         precondition(request.value(forHTTPHeaderField: "Accept") == "application/json")
@@ -29,7 +31,16 @@ private final class JournalStub: URLProtocol {
             if totals {
                 precondition(request.httpMethod=="GET" && request.httpBody==nil)
                 precondition(request.value(forHTTPHeaderField:"X-Time-Tracking-Admin-Key")==nil)
+                precondition(request.value(forHTTPHeaderField:"X-Smart-Shopping-Admin-Key")==nil)
                 status=200
+                if food {
+                    body = #"{"kind":"shoppingPreferences","items":{"apple":{"weeklyStaple":true,"price":"secret"}}}"#
+                    break
+                }
+                if activity {
+                    body = #"{"kind":"healthActivities","from":"2026-12-07","through":"2026-12-17","asOf":"now","rows":[["2026-12-17","Walk",60000]],"notes":"private"}"#
+                    break
+                }
                 body = #"{"kind":"timeTotals","from":"2024-01-01","through":"2026-12-17","asOf":"2026-12-17T12:00:00-05:00","rows":[["2026-12-17",null,60000]],"notes":"private"}"#
                 break
             }
@@ -127,6 +138,15 @@ struct LifeEventsBridgeTests {
     }
 
     private static func checkTransport(_ transport: JournalTransport) async throws {
+        for report in ["healthActivities","shoppingPreferences"] {
+            let result = try await transport.timeTotals(key:fixtureKey,report:report)
+            let payload = result["value"] as! [String:Any]
+            precondition(payload["kind"] as? String == report && payload["notes"] == nil)
+            if report == "shoppingPreferences" {
+                let items = payload["items"] as! [String:[String:Any]]
+                precondition(items["apple"]?["weeklyStaple"] as? Bool == true && items["apple"]?["price"] == nil)
+            }
+        }
         let totals = try await transport.timeTotals(key:fixtureKey)
         let value = totals["value"] as! [String:Any]
         precondition(value["notes"]==nil && (value["rows"] as! [[Any]]).count==1)
