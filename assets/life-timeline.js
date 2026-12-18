@@ -157,6 +157,21 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if(p.type==='experiment'){
+        const v=p.value, other=data.experiments?.[p.id]??null
+        check(v.id===p.id&&validDate(v.updated)&&typeof v.created==='string'&&Array.isArray(v.refs)&&v.refs.every(k=>typeof k==='string'))
+        if(v.kind==='trial'){
+          check(/^trial-[a-f0-9]{32}$/.test(v.id)&&typeof v.title==='string'&&v.title.trim()&&validDate(v.start)&&
+            (!v.end||validDate(v.end)&&v.end>=v.start)&&['Idea','Preparing','Experimenting','Reviewing','Adopted','Adjusted','Released'].includes(v.stage))
+        }else{
+          check(data.experiments?.[v.parent]?.kind==='trial')
+          check(v.kind==='compare'?v.id==='compare-'+v.parent:
+            v.kind==='observation'&&/^observation-[a-f0-9]{32}$/.test(v.id)&&validDate(v.date))
+        }
+        if(!equal(other,p.before)&&!equal(other,v))clash(index,p,null,other,v)
+        data.experiments={...data.experiments,[p.id]:v}
+        continue
+      }
       if(p.type==='dream'){
         const v=p.value, other=data.dreams?.[p.id]??null
         const stages=['Dreaming','Exploring','Planning','Scheduled','Experienced','Reflected upon','No longer interested']
@@ -1407,7 +1422,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
     })
     return true
   }
-  function mount(names, aliases) {
+  function mount(names, aliases, journalPerson) {
     const container = document.getElementById('le-people')
     if (!container) return
     mountLinks()
@@ -1476,7 +1491,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
         if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
       },
     })
-    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases })
+    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases, displayPerson: journal ? journalPerson : undefined })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
       if (warning.textContent === personWarning) warning.textContent = ''
@@ -3588,7 +3603,21 @@ window.relationshipGroupLabel = value => ({
   'Colleagues / business partners': 'Coworker / business partner',
 })[value] || value
 
-window.LifeRelationships=function({state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
+// Use the same current profile and custom group precedence as the circle directory.
+window.circleLabels = data => {
+  const labels = new Map()
+  const profiles = Object.values(data.relationships || {}).filter(row=>row.kind==='circle')
+    .sort((a,b)=>b.date.localeCompare(a.date))
+  for (const profile of profiles) {
+    const person = PeopleMerge.normalize(data,profile.person)
+    if (!person || labels.has(person)) continue
+    const group = profile.group === 'Custom' ? '' : window.relationshipGroupLabel(profile.group)
+    labels.set(person,profile.custom?.trim() || group || '')
+  }
+  return labels
+}
+
+window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
   planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const menu={
     circle:['My Relationship Circle','People, groups and how we met','leaf'],
@@ -3709,7 +3738,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     }
     if(key==='timeline'){
       const events=person?byPerson(person):stories.filter(s=>s.people.length)
-      const items=events.map(s=>({date:s.date,html:box((s.journal?'Journal':'Memory')+(s.raw.growthMilestone?' · Milestone':''),memory(s)+note(s.people.join(', '))+(s.lesson?note(s.lesson):'')+(s.raw.appleResources?.length?note('Photos & videos') :''))}))
+      const items=events.map(s=>({date:s.date,html:box((s.journal?'Journal':'Memory')+(s.raw.growthMilestone?' · Milestone':''),memory(s)+note((s.journal?s.people.map(journalPerson):s.people).join(', '))+(s.lesson?note(s.lesson):'')+(s.raw.appleResources?.length?note('Photos & videos') :''))}))
       for(const x of matches) if(x.kind==='timeline'||(x.kind==='shared'&&!linked(x)&&stages.indexOf(x.stage)>=2)) items.push({date:x.when||x.date,html:card(x)})
       const limit=state.limit||30
       body=items.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,limit).map(i=>i.html).join('')+
@@ -5058,7 +5087,7 @@ function journalTagFindings(events) {
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({btn, esc, compact, cover, areaBadge}) {
+function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson = p=>p}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -5148,7 +5177,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge}) {
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
           ${values.map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
-            const name=i===1 && id ? areaBadge(id) : esc(labels[i].get(id))
+            const name=i===1 && id ? areaBadge(id) : esc(i===2 && id ? journalPerson(id) : labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
         : '<p>No journal entries match. Remove a filter or choose Any within a group.</p>'}
@@ -5195,6 +5224,169 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge}) {
     panel.querySelector('#te-empty').hidden=found
   }
   return {initial,show,act,search}
+}
+
+;
+'use strict'
+// The three record types sync independently. Tracker rows only enter the rendered view.
+window.LifeExperiments=function({state,getState,data,stories,areas,now,planningSources,planId,esc,btn,link,cover,
+  drafts,persistDrafts,change,undo,render,savePlanEdit,notify,browser,timeSnapshot,timeStats,timeBusy,timeFailure,duration}){
+  const db=data.experiments||{}, id=state.ref
+  const titles={xpHome:'My Life Experiments',xpCompare:'Before & After Comparison',xpJournal:'Experiment Journal & Observations'}
+  const stages=['Idea','Preparing','Experimenting','Reviewing','Adopted','Adjusted','Released']
+  const prompts={why:'Why do I want to try this?',hope:'What do I hope will happen?',change:'What will I do differently?',watch:'What will I observe?',obstacles:'What could get in the way?'}
+  const questions={happened:'What happened?',worked:'What worked well?',hard:'What was difficult?',surprise:'What surprised me?',feeling:'How did I feel?',adjust:'What could I adjust?',learned:'What did I learn about myself?'}
+  const dimensions=['Energy and health','Happiness and peace of mind','Productivity','Relationships','Financial impact','Freedom and flexibility','Time for meaningful activities']
+  const sample={id:'sample',title:'A meeting-free Wednesday',stage:'Experimenting',area:'Career',why:'Make space for focused work.',watch:'Energy and time with family.',refs:[]}
+  const sampleNote={date:'2026-01-14',happened:'A quiet morning for reading.',worked:'I left my calendar open.',adjust:'Move calls to Thursday.',refs:[]}
+  const trials=Object.values(db).filter(x=>x.kind==='trial').sort((a,b)=>b.updated.localeCompare(a.updated))
+  const trial=id==='sample'?sample:db[id]
+  const button=(a,t,v='',on=false)=>btn(a,esc(t),on?'le-go':'le-ghost',v)
+  const row=s=>'<div class="le-row">'+s+'</div>'
+  const note=t=>'<p class="le-mini">'+esc(t)+'</p>'
+  const box=(t,s)=>'<article class="lc-box"><h3>'+esc(t)+'</h3>'+s+'</article>'
+  const wrap=s=>'<div class="le-length pg pv-page wb-page le-form xp-page">'+s+'</div>'
+  const field=(k,t,v='',type='long')=>'<label class="le-field">'+esc(t)+(type==='long'?'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>':'<input type="'+type+'" name="'+k+'" value="'+esc(v)+'">')+'</label>'
+  const pick=(k,t,v,items)=>'<label class="le-field">'+esc(t)+'<select name="'+k+'">'+items.map(s=>'<option '+(s===v?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'
+  const nav=k=>row(button('xpCompare',titles.xpCompare,k)+button('xpJournal',titles.xpJournal,k))
+  const summary=x=>[x.stage,x.area,x.start,x.end&&'through '+x.end].filter(Boolean).join(' · ')
+  const demo=()=>note('Fictional example · No saved changes')
+  function sources(){
+    const m=new Map()
+    for(const [group,items] of Object.entries(planningSources()))for(const s of items)m.set(s.key,[s.action,group+' · '+s.title,s.ref])
+    for(const x of Object.values(data.dreams||{}))m.set('dream:'+x.id,['drDetail','Dream · '+x.title,x.id])
+    for(const s of stories)m.set('story:'+s.id,['read',s.date+' · '+s.title+(s.raw.appleResources?.length?' · Media':''),s.id])
+    for(const [key,x] of Object.entries(data.reflections||{}))if(typeof x==='string'&&x.trim())m.set('review:'+key,['xpReview','Reflection · '+key,key])
+    return m
+  }
+  function answers(x,labels,index){
+    return Object.entries(labels).map(([k,t])=>x[k]?box(t,'<p>'+esc(x[k])+'</p>'):'').join('')+
+      row(x.refs.map(k=>index.has(k)?link(...index.get(k)):note('Linked source unavailable')).join(''))
+  }
+  function home(){
+    cover(titles.xpHome,'Try a change at your own pace')
+    return wrap(row(button('xpNew','New experiment','',true)+button('xpDetail','Sample experiment','sample'))+nav('')+
+      Object.entries(drafts).filter(([k])=>k.startsWith('xp:')).map(([k,d])=>link('xpEdit','Continue draft · '+(d.fields.title||d.fields.date||'Experiment'),k.slice(3))).join('')+
+      (trials.map(x=>box(x.title,note(summary(x))+link('xpDetail','View experiment',x.id))).join('')||
+      box('What would you like to try?',note('A walk after dinner, morning reading or a different work schedule. No ratings required.'))))
+  }
+  function detail(){
+    cover(trial?.title||'Experiment unavailable',trial?summary(trial):'')
+    return wrap(!trial?'':(id==='sample'?demo():button('xpEdit','Edit experiment',id,true))+nav(id)+answers(trial,prompts,sources()))
+  }
+  const shift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
+  function tracker(x){
+    if(browser)return note('Read-only Time Tracker comparisons are available in the paired app.')
+    const controls=timeBusy?note('Reading totals…'):row(button('ttLoad',timeSnapshot?'Refresh totals':'Read Time Tracker totals','',true)+(timeSnapshot?button('ttDisconnect','Disconnect'):''))
+    let h=note('Read-only · Eastern time · Daily category totals stay in memory until disconnect or reload.')+controls+note(timeFailure)
+    if(!timeSnapshot)return box('Time Tracker',h)
+    const {through,from,asOf}=timeSnapshot
+    const yesterday=shift(through,-1)
+    const start=x?.start||shift(through,-7),end=x?.end&&x.end<through?x.end:yesterday
+    h+=note('Snapshot · '+asOf)+(x?.start?'':note('Preview · Last seven complete days and the preceding week.'))
+    if(end<start)return box('Time Tracker',h+note('No completed experiment days in this snapshot.'))
+    const n=(Date.parse(end)-Date.parse(start))/86400000+1
+    if(start<from||Date.parse(start)-86400000*n<Date.parse(from))return box('Time Tracker',h+note('Not enough coverage for two equal periods. Available from '+from+'.'))
+    const prior={start:shift(start,-n),end:shift(start,-1)}
+    const a=timeStats(prior), b=timeStats({start,end})
+    const pair=(a,b)=>'<div class="xp-pair"><span>'+esc(a)+'</span><span>'+esc(b)+'</span></div>'
+    const line=(label,a,b)=>'<div class="xp-line"><strong>'+esc(label)+'</strong>'+pair(duration(a||0),duration(b||0))+'</div>'
+    return box('Time Tracker',h+pair('Before · '+prior.start+' – '+prior.end,(x?.start?'During':'Recent')+' · '+start+' – '+end)+
+      line('Recorded time',a.total,b.total)+[...new Set([...a.byCategory.keys(),...b.byCategory.keys()])].map(k=>line(k??'Overlap',a.byCategory.get(k),b.byCategory.get(k))).join('')+
+      note('Only recorded time is shown. Simultaneous categories count once under Overlap.'))
+  }
+  function section(){
+    const compare=state.view==='xpCompare'
+    cover(titles[state.view],trial?.title||titles.xpHome)
+    if(!trial)return wrap(row(button(state.view,compare?'Sample comparison':'Sample journal','sample')+button('xpNew','New experiment'))+
+      trials.map(x=>link(state.view,x.title,x.id)).join('')+(compare?tracker(null):note('Choose an experiment to record a dated observation or link an existing entry.')))
+    const fictional=id==='sample'
+    if(compare){
+      const x=fictional?{before0:'Tired by lunch',after0:'Steadier energy',before2:'Frequent interruptions',after2:'One quiet morning'}:db['compare-'+id]||{}
+      return wrap((fictional?demo():button('xpEdit','Write comparison','compare-'+id,true))+
+        dimensions.map((t,i)=>box(t,'<div class="xp-pair"><div>Before'+note(x['before'+i]||'—')+'</div><div>After'+note(x['after'+i]||'—')+'</div></div>')).join('')+
+        (fictional?'':tracker(trial)))
+    }
+    const list=fictional?[sampleNote]:Object.values(db).filter(x=>x.kind==='observation'&&x.parent===id).sort((a,b)=>a.date.localeCompare(b.date)||a.created.localeCompare(b.created))
+    const index=sources()
+    return wrap((fictional?demo():button('xpNote','Add observation',id,true))+note('Earliest first')+
+      list.map(x=>box(x.date,answers(x,questions,index)+(fictional?'':link('xpEdit','Edit observation',x.id)))).join(''))
+  }
+  function choices(q=''){
+    const index=sources(), selected=state.work.refs
+    const option=(k,on)=>'<label class="fw-choice"><input type="checkbox" name="xpLink" value="'+esc(k)+'" '+(on?'checked':'')+'>'+esc(index.get(k)?.[1]||'Unavailable link')+'</label>'
+    const matches=[...index].filter(([k,v])=>!selected.includes(k)&&v[1].toLowerCase().includes(q.trim().toLowerCase()))
+    return selected.map(k=>option(k,true)).join('')+matches.slice(0,state.limit||15).map(([k])=>option(k,false)).join('')+
+      (matches.length>(state.limit||15)?button('xpMore','More links'):'')
+  }
+  function editor(){
+    const x=state.work, obs=x.kind==='observation',compare=x.kind==='compare'
+    cover(compare?titles.xpCompare:obs?'Observation':state.base?'Edit experiment':'New experiment',db[x.parent]?.title||titles.xpHome)
+    const save=button('xpSave','Save','',true)
+    return wrap('<div class="le-form" id="xp-fields">'+row(save+button('xpDiscard','Discard draft'))+'<p role="status" id="xp-status"></p>'+
+      (compare?dimensions.map((t,i)=>box(t,'<div class="xp-pair">'+field('before'+i,'Before',x['before'+i])+field('after'+i,'After',x['after'+i])+'</div>')).join(''):
+      (obs?field('date','Observation date',x.date,'date'):
+        field('title','What would I like to try?',x.title,'text')+pick('stage','Stage',x.stage,stages)+pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])])+
+        '<div class="bk-pair">'+field('start','Start date',x.start,'date')+field('end','End date (optional)',x.end,'date')+'</div>')+
+      Object.entries(obs?questions:prompts).map(([k,t])=>field(k,t,x[k])).join('')+
+      '<h3>Optional links</h3>'+note('Find goals, values, commitments, dreams, reflections or dated entries. Photos stay with the original entry.')+
+      field('query','Search links','','search')+'<div id="xp-options">'+choices()+'</div>')+save+'</div>')
+  }
+  const root=()=>document.getElementById('xp-fields')
+  function read(){
+    const x=state.work,refs=new Set(x.refs)
+    for(const el of root().querySelectorAll('[name]')){
+      if(el.name==='xpLink')el.checked?refs.add(el.value):refs.delete(el.value)
+      else if(el.name!=='query')x[el.name]=el.value.trim()
+    }
+    x.refs=[...refs]
+  }
+  function options(){root().querySelector('#xp-options').innerHTML=choices(root().querySelector('[name=query]').value)}
+  function input(el){
+    if(el.name==='query'){state.limit=15;return options()}
+    read()
+    state.confirm=false
+    root().querySelector('[data-do=xpDiscard]').textContent='Discard draft'
+    drafts['xp:'+id]={id,areas:[],originalAreas:[],fields:state.work,base:state.base}
+    const status=root().querySelector('#xp-status')
+    persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
+  }
+  async function act(a,v){
+    if(a==='xpMore'){state.limit=(state.limit||15)+15;return options()}
+    if(['xpNew','xpNote','xpEdit'].includes(a)){
+      const key=a==='xpNew'?planId('trial'):a==='xpNote'?planId('observation'):v
+      const draft=drafts['xp:'+key],base=draft?draft.base:db[key]||null
+      const kind=key.split('-')[0]
+      change('xpEditor',key)
+      const next=getState()
+      next.base=base
+      next.work=JSON.parse(JSON.stringify(draft?.fields||base||{id:key,kind,refs:[],created:new Date().toISOString(),
+        ...(kind==='trial'?{stage:'Idea',start:now}:kind==='compare'?{parent:key.slice(8)}:{parent:v,date:now})}))
+    }else if(a==='xpSave'||a==='xpDiscard'){
+      const x=state.work
+      if(a==='xpSave'){
+        read()
+        const fail=t=>{const el=root().querySelector('#xp-status');el.textContent=t;el.scrollIntoView({block:'nearest'})}
+        if(x.kind==='trial'&&(!x.title||!Journal.validDate(x.start)||x.end&&(!Journal.validDate(x.end)||x.end<x.start)))return fail('Enter a title and a start date. The end cannot precede the start.')
+        if(x.kind==='observation'&&(!Journal.validDate(x.date)||x.date>now||(!x.refs.length&&!Object.keys(questions).some(k=>x[k]))))return fail('Choose a date through today and add an observation or link.')
+        if(x.kind==='compare'&&!dimensions.some((_,i)=>x['before'+i]||x['after'+i]))return fail('Add at least one observation.')
+        if(!await savePlanEdit({type:'experiment',id,before:state.base,value:{...x,updated:now}}))return
+      }else if(drafts['xp:'+id]&&!state.confirm){
+        state.confirm=true
+        root().querySelector('[data-do=xpDiscard]').textContent='Confirm discard'
+        return
+      }
+      delete drafts['xp:'+id]
+      if(!await persistDrafts())notify('Could not clear local draft.')
+      undo()
+      const view=x.kind==='trial'?'xpDetail':x.kind==='compare'?'xpCompare':'xpJournal', ref=x.parent||id
+      if(a==='xpSave'&&(getState().view!==view||getState().ref!==ref))change(view,ref)
+    }else change(a,v)
+    render()
+  }
+  function reflection(){cover('Linked reflection',id);return wrap(note(data.reflections?.[id]||'Reflection unavailable'))}
+  const page=()=>({xpHome:home,xpCompare:section,xpJournal:section,xpDetail:detail,xpReview:reflection,xpEditor:editor})[state.view]()
+  return {page,act,input}
 }
 
 ;
@@ -5874,9 +6066,15 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const areaIds = sortedAreaIds(x.tags)
     return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(x.entryTags).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
+  // Labels are display text only. Navigation, aliases and saved fields use raw names.
+  let circleLabels = new Map()
+  const journalPerson = name => {
+    const label = circleLabels.get(name)
+    return label ? name + ' (' + label + ')' : name
+  }
   const peerRow = (x) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p, `aria-label="${esc(p)}"`)).join('')}</div>`
+      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(x.journal ? journalPerson(p) : p), 'le-person', p)).join('')}</div>`
       : ''
   const bulletNotes = (text) =>
     text
@@ -6846,7 +7044,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       }catch{
         timeFailure='Unable to read totals. Check pairing and connectivity.'+(timeSnapshot?' Showing the previous snapshot.':'')
       }finally{if(token===timeRequest)timeBusy=false}
-      if(state.view!=='ttHome'||token!==timeRequest)return
+      if(!['ttHome','xpCompare'].includes(state.view)||token!==timeRequest)return
     }else if(action==='ttDisconnect'){
       timeRequest++
       timeSnapshot=null
@@ -7690,7 +7888,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     undo()
     render()
   }
-  const centers = {drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -8003,6 +8201,12 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function experiments(){
+    return window.LifeExperiments({state,getState:()=>state,data:replica.view.data,stories,areas,now:today(),
+      planningSources:rhythmSources,planId,esc,btn,link,cover,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,
+      browser,timeSnapshot,timeStats,timeBusy,timeFailure,duration})
+  }
+  const experimentPage=()=>experiments().page()
   function dreams(){
     return window.LifeDreams({planningSources:rhythmSources,browser,state,getState:()=>state,data:replica.view.data,stories,people:people(),areas,
       now:today(),planId,esc,btn,link,cover,mediaGrid,mapResource,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
@@ -8020,7 +8224,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   const legacyPage=()=>legacy().page()
   function relationships() {
-    return window.LifeRelationships({state,getState:()=>state,data:replica.view.data,stories,people:people(),byPerson,
+    return window.LifeRelationships({journalPerson,state,getState:()=>state,data:replica.view.data,stories,people:people(),byPerson,
       sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,persistDrafts,
       change,undo,render,savePlanEdit,notify})
   }
@@ -8060,7 +8264,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
-    btn, esc, compact, cover,
+    btn, esc, compact, cover, journalPerson,
     areaBadge(name) {
       const id = areas.indexOf(name)
       return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`
@@ -8078,6 +8282,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
+    xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
     dashboard: lifeDashboard, dashSection: lifeDashboard,
@@ -8185,7 +8390,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -8333,6 +8538,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       .sort((a, b) => b.period.localeCompare(a.period) || b.date.localeCompare(a.date) ||
         (b.raw.entryTime || '').localeCompare(a.raw.entryTime || '') ||
         (b.journal && a.journal ? (b.raw.createdAt || '').localeCompare(a.raw.createdAt || '') : 0))
+    if (!browser) circleLabels = window.circleLabels(data)
     personMap.clear()
     for (const x of stories)
       for (const name of x.people) {
@@ -8644,7 +8850,16 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    if (saving || editor || ['lsEditor','bkBuilder','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    // Refresh only the captions during sync so the live draft and caret survive.
+    if (!browser && editor && isJournalEditor() && renderedCache !== replica.cache) {
+      const data = replica.view.data
+      circleLabels = window.circleLabels(data)
+      for (const el of main.querySelectorAll('[data-profile-name]')) {
+        const name = el.dataset.profileName
+        el.textContent = journalPerson(PeopleMerge.resolve(data,name))
+      }
+    }
+    if (saving || editor || ['lsEditor','bkBuilder','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -8706,7 +8921,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
-    editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson)
     mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
@@ -8823,6 +9038,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       return manager().act('tmCancel')
     if (action==='untagged' && !browser) manager().reset()
     if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
+    if(/^xp[A-Z]/.test(action))return experiments().act(action,value)
     if(/^dr[A-Z]/.test(action))return dreams().act(action,value)
     if(action.startsWith('rh'))return rhythmAction(action,value)
     if(action.startsWith('tt'))return timeAction(action,value)
@@ -9338,6 +9554,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(event.target.closest('#xp-fields'))return experiments().input(event.target)
     if(event.target.closest('#dream-fields'))return dreams().input(event.target)
     if(state.view==='drHome'&&['stage','category'].includes(event.target.name))return dreams().filter(event.target)
     if(event.target.closest('#rh-fields'))return rhythmDraft()

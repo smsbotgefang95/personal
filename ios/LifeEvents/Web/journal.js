@@ -1207,7 +1207,7 @@
       }catch{
         timeFailure='Unable to read totals. Check pairing and connectivity.'+(timeSnapshot?' Showing the previous snapshot.':'')
       }finally{if(token===timeRequest)timeBusy=false}
-      if(state.view!=='ttHome'||token!==timeRequest)return
+      if(!['ttHome','xpCompare'].includes(state.view)||token!==timeRequest)return
     }else if(action==='ttDisconnect'){
       timeRequest++
       timeSnapshot=null
@@ -2051,7 +2051,7 @@
     undo()
     render()
   }
-  const centers = {drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -2364,6 +2364,12 @@
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  function experiments(){
+    return window.LifeExperiments({state,getState:()=>state,data:replica.view.data,stories,areas,now:today(),
+      planningSources:rhythmSources,planId,esc,btn,link,cover,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,
+      browser,timeSnapshot,timeStats,timeBusy,timeFailure,duration})
+  }
+  const experimentPage=()=>experiments().page()
   function dreams(){
     return window.LifeDreams({planningSources:rhythmSources,browser,state,getState:()=>state,data:replica.view.data,stories,people:people(),areas,
       now:today(),planId,esc,btn,link,cover,mediaGrid,mapResource,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
@@ -2439,6 +2445,7 @@
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
+    xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
     dashboard: lifeDashboard, dashSection: lifeDashboard,
@@ -2546,7 +2553,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -3015,7 +3022,7 @@
         el.textContent = journalPerson(PeopleMerge.resolve(data,name))
       }
     }
-    if (saving || editor || ['lsEditor','bkBuilder','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (saving || editor || ['lsEditor','bkBuilder','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -3194,6 +3201,7 @@
       return manager().act('tmCancel')
     if (action==='untagged' && !browser) manager().reset()
     if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
+    if(/^xp[A-Z]/.test(action))return experiments().act(action,value)
     if(/^dr[A-Z]/.test(action))return dreams().act(action,value)
     if(action.startsWith('rh'))return rhythmAction(action,value)
     if(action.startsWith('tt'))return timeAction(action,value)
@@ -3709,6 +3717,7 @@
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(event.target.closest('#xp-fields'))return experiments().input(event.target)
     if(event.target.closest('#dream-fields'))return dreams().input(event.target)
     if(state.view==='drHome'&&['stage','category'].includes(event.target.name))return dreams().filter(event.target)
     if(event.target.closest('#rh-fields'))return rhythmDraft()

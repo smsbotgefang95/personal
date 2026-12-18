@@ -156,6 +156,21 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if(p.type==='experiment'){
+        const v=p.value, other=data.experiments?.[p.id]??null
+        check(v.id===p.id&&validDate(v.updated)&&typeof v.created==='string'&&Array.isArray(v.refs)&&v.refs.every(k=>typeof k==='string'))
+        if(v.kind==='trial'){
+          check(/^trial-[a-f0-9]{32}$/.test(v.id)&&typeof v.title==='string'&&v.title.trim()&&validDate(v.start)&&
+            (!v.end||validDate(v.end)&&v.end>=v.start)&&['Idea','Preparing','Experimenting','Reviewing','Adopted','Adjusted','Released'].includes(v.stage))
+        }else{
+          check(data.experiments?.[v.parent]?.kind==='trial')
+          check(v.kind==='compare'?v.id==='compare-'+v.parent:
+            v.kind==='observation'&&/^observation-[a-f0-9]{32}$/.test(v.id)&&validDate(v.date))
+        }
+        if(!equal(other,p.before)&&!equal(other,v))clash(index,p,null,other,v)
+        data.experiments={...data.experiments,[p.id]:v}
+        continue
+      }
       if(p.type==='dream'){
         const v=p.value, other=data.dreams?.[p.id]??null
         const stages=['Dreaming','Exploring','Planning','Scheduled','Experienced','Reflected upon','No longer interested']
