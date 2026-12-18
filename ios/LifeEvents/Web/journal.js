@@ -2506,8 +2506,9 @@
       displayDate(x),
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + orderAreas(x.tags.map((a) => areas[a])).join(' · '),
     )
+    const direct = field => x.journal ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${note ? `<p class="le-note">${prose(x, note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note ? `<p class="le-note"${direct("notes")}>${prose(x, note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -3235,6 +3236,7 @@
   }
   function autosave() {
     if (!draftKey || saving) return
+    if (state.direct) state.direct.changed = true
     drafts[draftKey] = editor.snapshot()
     const status = $('#le-draft-status')
     status.textContent = 'Saving draft…'
@@ -3492,7 +3494,8 @@
     if (draftKey) {
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
-      if (!editor.guided) ($('#le-editor .le-rich') || $('#le-editor [name="notes"]')).focus({ preventScroll: true })
+
+      if (!state.direct && !editor.guided) ($('#le-editor .le-rich') || $('#le-editor [name="notes"]')).focus({ preventScroll: true })
     }
     if (v === 'merge')
       window.JournalMergeView({
@@ -3516,6 +3519,7 @@
     banner()
     if (v === 'search') results()
     scroller.scrollTop = offset
+    if (draftKey && state.direct) focusDirect(state.direct)
     requestAnimationFrame(landscape)
   }
 
@@ -3802,6 +3806,7 @@
           undo()
           break
         case 'back':
+          if (state.direct?.changed) return save()
           if (draftKey && drafts[draftKey] && !await leaveDraft(false)) return
           undo()
           offset = state.offset || 0
@@ -4149,7 +4154,43 @@
       state.groups={...state.groups,[el.dataset.group]:el.open}
     }
   },true)
+  // List labels and paragraph gaps in the reader aren't editable characters.
+  function directOffset(element, event) {
+    const point = document.caretPositionFromPoint?.(event.clientX, event.clientY)
+    const range = point ? document.createRange() : document.caretRangeFromPoint?.(event.clientX, event.clientY)
+    if (point) range.setStart(point.offsetNode, point.offset)
+    if (!range || !element.contains(range.startContainer)) return element.textContent.length
+    range.collapse(true)
+    range.setStart(element, 0)
+    const prefix = range.cloneContents()
+    prefix.querySelectorAll('[data-list-label]').forEach(label => label.remove())
+    return prefix.textContent.length
+  }
+  function focusDirect({field, offset}) {
+    const title = field === 'title'
+    const target = title ? $('#le-editor [name="title"]') : $('#le-editor .le-rich')
+    target.focus({preventScroll:true})
+    if (title) target.setSelectionRange(offset, offset)
+    else {
+      const walker = document.createTreeWalker(target, 4)
+      let node = walker.nextNode()
+      while (node && offset > node.length) {
+        offset -= node.length
+        node = walker.nextNode()
+      }
+      window.getSelection().collapse(node || target, node ? offset : target.childNodes.length)
+    }
+    target.scrollIntoView({block:'nearest'})
+  }
   app.addEventListener('click', (event) => {
+    const direct = event.target.closest('.le-detail [data-direct]')
+    if (direct && state.view === 'read' && !saving && !event.target.closest('a,button')) {
+      if (!window.getSelection().isCollapsed) return
+      const offset = directOffset(direct, event)
+      change('edit', state.ref)
+      state.direct = {field:direct.dataset.direct, offset}
+      return render()
+    }
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
       return manager().reviewAction(button.dataset.do,button.dataset.value,button)

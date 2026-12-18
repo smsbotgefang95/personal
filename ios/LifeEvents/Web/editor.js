@@ -591,7 +591,7 @@ function renderJournalText(text, format, esc, editing) {
       html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
       if (paragraphStart) html += '\n'
-      html += list === 'ol' ? ++number+'. ' : list ? '• ' : ''
+      if (list) html += '<span data-list-label>'+(list === 'ol' ? ++number+'. ' : '• ')+'</span>'
       html += kind === 'h' ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
     }
     paragraphStart = i + 1
