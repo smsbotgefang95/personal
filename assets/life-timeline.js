@@ -10654,6 +10654,16 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   let scope = 'All'
   const memoryFilters = new Map()
   function searchValues(x, field) {
+    const tag = memoryFilters.get('Tag')
+    if (tag && (field === 'Parent Tag' || field === 'Life Areas')) {
+      // Resolve these facets from matching tags, never from unrelated tags on the memory.
+      const keys = searchValues(x, 'Tag').filter(name => matchesValue(name, tag))
+        .map(name => name.toLowerCase())
+      if (field === 'Life Areas') return keys.map(key => tagAreas.get(key)).filter(Boolean)
+      const area = memoryFilters.get('Life Areas')
+      return keys.flatMap(key => tagAncestors.get(key) || [])
+        .filter(name => !area || matchesValue(tagAreas.get(name.toLowerCase()), area))
+    }
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
       case 'Tag':
@@ -10718,7 +10728,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
     })
     const scopedTags = scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))
-    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags ? choices.size : 8)
+    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags || (scope === 'Parent Tag' && memoryFilters.has('Tag')) ? choices.size : 8)
     $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
     return matches

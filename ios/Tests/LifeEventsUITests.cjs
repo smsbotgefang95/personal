@@ -5679,3 +5679,31 @@ for (const phone of [false,true]) test('Parent filter follows the parent life ar
   set('area','*')
   assert.deepEqual(parents(),['#Friends','#Other','#Work'])
 })
+
+for (const phone of [false,true]) test('Selected tag limits parents and areas on mixed memories '+phone,async t=>{
+  const {click,select,remote,action}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Run',area:'Health',parents:['Sport','Outside']},{name:'Sport',area:'Health',parents:['Fitness']},
+      {name:'Fitness',area:'Health'},{name:'Outside',area:'Health'},{name:'Friends',area:'Social',parents:['People']},
+      {name:'People',area:'Social'},{name:'Solo',area:'Social'}]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Run, Friends, Solo'})
+  })
+  const choices=()=>Array.from(select('#le-suggestions').children,b=>b.textContent)
+  await click('search')
+  await click('searchScope','Tag')
+  await click('searchExact','Run')
+  await click('searchScope','Parent Tag')
+  assert.deepEqual(choices(),['Fitness','Outside','Sport'])
+  await click('searchExact','Fitness')
+  await click('searchScope','Life Areas')
+  assert.deepEqual(choices(),['Health'])
+  await click('searchExact','Health')
+  assert.ok(action('read','first'))
+  await click('clearFilters')
+  await click('searchScope','Tag')
+  await click('searchExact','Solo')
+  await click('searchScope','Parent Tag')
+  assert.deepEqual(choices(),[])
+  await click('searchScope','Life Areas')
+  assert.deepEqual(choices(),['Social'])
+})
