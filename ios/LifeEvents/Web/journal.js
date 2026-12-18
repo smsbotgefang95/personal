@@ -62,8 +62,19 @@
     `<button type="button" class="${cls} cursor-interaction" data-do="${act}" data-value="${esc(val)}" ${attr}>${html}</button>`
   const iconBtn = (act, ico, label, val = '', size = 18, cls = 'le-icon', attr = '') =>
     btn(act, I(ico, size), cls, val, `aria-label="${esc(label)}" ${attr}`)
+  // Reorder display copies only, including older snapshots and filtered lists.
+  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
+    const result = [...items]
+    const character = result.findIndex(x => name(x) === 'Character')
+    if (character >= 0 && result.some(x => name(x) === 'Health')) {
+      const [item] = result.splice(character, 1)
+      result.splice(result.findIndex(x => name(x) === 'Health') + 1, 0, item)
+    }
+    return result
+  }
   const defaultAreas = [
     'Health',
+    'Character',
     'Intellectual',
     'Career',
     'Financial',
@@ -76,6 +87,7 @@
   ]
   const paintKey = [
     ['#40ac86', '#19765e', '#80e0b8', 'health'],
+    ['#b17b50', '#895410', '#ffbd75', 'shieldCheck'],
     ['#a18ad3', '#7151a1', '#d8bcff', 'book'],
     ['#6b9de3', '#325fa0', '#9cc6ff', 'work'],
     ['#a7af56', '#646f1b', '#d6dd8e', 'money'],
@@ -86,10 +98,8 @@
     ['#5651b7', '#485792', '#bdd2ff', 'star'],
     ['#f4cc25', '#885406', '#ffcb76', 'sun'],
   ]
-  const characterPaint = ['#b17b50', '#895410', '#ffbd75', 'shieldCheck']
   const visionPaint = ['#48a9bd', '#18697b', '#80def4', 'visionTarget']
   function areaPaint(i) {
-    if (areas[i] === 'Character') return characterPaint
     if (areas[i] === 'Life Vision') return visionPaint
     const index = defaultAreas.indexOf(areas[i])
     return paintKey[index < 0 ? i % paintKey.length : index]
@@ -227,7 +237,7 @@
   }
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
-  const sortedAreaIds = ids => [...ids].sort((a,b) => labelOrder.compare(areas[a], areas[b]))
+  const sortedAreaIds = ids => orderAreas([...ids].sort((a,b) => labelOrder.compare(areas[a], areas[b])), i => areas[i])
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
@@ -412,8 +422,6 @@
   function areaView() {
     // Keep original indices for the counts, icons and drill-down links.
     const rows = Array.from(areas.entries()).filter(([, name]) => name !== 'Apple Journal')
-    const character = rows.findIndex(([, name]) => name === 'Character')
-    if (character > 1) rows.splice(1, 0, rows.splice(character, 1)[0])
     const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
@@ -539,7 +547,7 @@
     const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Mood</th><th scope="col">Energy</th></tr></thead>
       <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${esc(key)}</th>
         <td>${ratingAverage(items,'mood')}</td><td>${ratingAverage(items,'energy')}</td></tr>`).join('')}</tbody></table>`
-    const byArea = mentions(list,x=>x.tags).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
+    const byArea = orderAreas(mentions(list,x=>x.tags), ([i])=>areas[i]).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
     return `<details class="le-revisit le-history"><summary>Ratings by week and life area</summary>
       <p class="le-mini">Weeks start Monday. Only dates in this month count. An entry can have several areas.</p>
       ${table('Week of',[...weeks].reverse().map(([start,entries])=>[mo(start).slice(0,3)+' '+Number(start.slice(8)),entries]))}
@@ -552,12 +560,15 @@
       x.raw.reviewPeriod.start === period.start)
     const legacyKey = ['Weekly','Quarterly'].includes(period.kind) ? '' : period.start.slice(0, period.kind === 'Yearly' ? 4 : 7)
     const legacy = legacyKey && reflections[legacyKey]
-    const ranked = names => mentions(list, names).slice(0, 3).map(([name,n]) => name + ' (' + n + ')').join(' · ') || '—'
+    const ranked = (names, isArea=false) => {
+      const top = mentions(list, names).slice(0, 3)
+      return (isArea ? orderAreas(top, ([name])=>name) : top).map(([name,n]) => name + ' (' + n + ')').join(' · ') || '—'
+    }
     const stats = {
       Memories: String(list.length),
       Mood: ratingAverage(list,'mood'),
       Energy: ratingAverage(list,'energy'),
-      'Top areas': ranked(x => x.tags.map(i => areas[i])),
+      'Top areas': ranked(x => x.tags.map(i => areas[i]), true),
       People: ranked(x => x.people),
     }
     return { period, list, saved, legacy, stats }
@@ -729,7 +740,7 @@
     const pct = v=>v==null?'—':esc(v)+'%'
     return `<div class="le-history"><p class="le-mini">Each tagged memory counts once, split evenly between its areas. Shares measure recorded activity, not time or satisfaction. A dash means no data or no target.</p>
       <table><thead><tr><th>Life area</th><th>${esc(q.previous)}</th><th>${esc(q.period.label)}</th><th>Desired</th></tr></thead>
-      <tbody>${q.balance.map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${pct(row.prior)}</td><td>${pct(row.share)}</td><td>${pct(row.target)}</td></tr>`).join('')}</tbody></table></div>
+      <tbody>${orderAreas(q.balance,r=>r.name).map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${pct(row.prior)}</td><td>${pct(row.share)}</td><td>${pct(row.target)}</td></tr>`).join('')}</tbody></table></div>
       <p class="le-mini">Desired shares as of ${esc(q.recorded)}.</p>
       ${live?link('balance','Review balance targets'):''}
       <p>Am I giving what matters enough time? Which area have I neglected? Where have I made progress? Do my priorities still fit?</p>`
@@ -892,8 +903,11 @@
       return [...groups]
     }
     const detail=(name,list)=>`<details><summary>${name} · ${list.length}</summary>${list.map(x=>ratings(x)+compact(x)).join('')}</details>`
-    const rank=(list,keys,min=1)=>group(list,keys).filter(([,a])=>a.length>=min)
-      .sort((a,b)=>b[1].length-a[1].length).map(([k,a])=>detail(esc(k),a)).join('')
+    const rank=(list,keys,min=1)=>{
+      const rows=group(list,keys).filter(([,a])=>a.length>=min)
+      .sort((a,b)=>b[1].length-a[1].length)
+      return (keys===areaNames ? orderAreas(rows,([name])=>name) : rows).map(([k,a])=>detail(esc(k),a)).join('')
+    }
     const trend=(key,scale)=>group(stories.filter(x=>scale.includes(x.raw[key])&&!meta.has(x.id)),x=>[x.period])
       .map(([month,list])=>{
         const avg=list.reduce((s,x)=>s+1+scale.indexOf(x.raw[key]),0)/list.length
@@ -1033,7 +1047,7 @@
     const records=Object.entries(wellness()).filter(([,x])=>x.kind==='daily').sort((a,b)=>b[1].date.localeCompare(a[1].date))
     const recent=records.map(([,x])=>x).filter(x=>x.date>=since&&x.date<=end)
     const rated=stories.filter(x=>!meta.has(x.id)&&x.date>=since&&x.date<=end&&(x.raw.mood||x.raw.energy))
-    const byArea=uniq(rated.flatMap(x=>x.tags)).map(i=>{
+    const byArea=orderAreas(uniq(rated.flatMap(x=>x.tags)),i=>areas[i]).map(i=>{
       const entries=rated.filter(x=>x.tags.includes(i))
       return '<details><summary>'+esc(areas[i])+' · '+entries.length+'</summary><p>Mood · '+ratingAverage(entries,'mood')+'<br>Energy level · '+ratingAverage(entries,'energy')+'</p>'+effectSummary(entries)+entries.map(compactEntry=>compact(compactEntry)).join('')+'</details>'
     }).join('')
@@ -1180,7 +1194,7 @@
       '<article class="lc-box"><h3>Time by category</h3><p>Tracker category, falling back to list name. Simultaneous categories count once under Overlap.</p>'+
       ([...byCategory].sort((a,b)=>b[1]-a[1]).map(([name,n])=>line(name??'Overlap',n)).join('')||'No time recorded for this period.')+'</article>'+
       '<article class="lc-box"><h3>Life areas · Planned and actual</h3><p>Plans cover the entire selected period. Only your mappings assign time.</p>'+
-      uniq([...plan.keys(),...byArea.keys()]).map(k=>line((k||'Unassigned')+(plan.has(k)?' · Planned '+duration(plan.get(k)*3600000):''),byArea.get(k)||0)).join('')+'</article>'+
+      orderAreas(uniq([...plan.keys(),...byArea.keys()])).map(k=>line((k||'Unassigned')+(plan.has(k)?' · Planned '+duration(plan.get(k)*3600000):''),byArea.get(k)||0)).join('')+'</article>'+
       group('Work and personal time',timeTypes,byType)+group('Time together, health and learning',timeFocus,byFocus)+
       '<article class="lc-box"><h3>'+p.kind+' trend</h3>'+trends.map(([label,n])=>line(label,n,max)).join('')+'</article>')
   }
@@ -1439,7 +1453,7 @@
     const active = ranked.filter(r => r.now.length)
     const gaps = ranked.filter(r => r.now.length <= 1)
     cover('My Life Balance',range)
-    const legend = active.slice(0,3).map(r => btn('balanceArea',
+    const legend = orderAreas(active.slice(0,3),r=>r.name).map(r => btn('balanceArea',
       `<i></i><span>${esc(r.name)}</span><strong>${percentage(r.share)}</strong>`,
       'le-key',r.name,`style="${ac(r.index)}"`)).join('')
     const card = r => {
@@ -1459,17 +1473,17 @@
       ${reviewKinds.includes(days)?wellRow(wellBtn('balanceShift','Earlier','-1')+(report.end<today()?wellBtn('balanceShift','Later','1'):'')+'<span>'+range+'</span>'):''}
       <div class="le-filters" role="group" aria-label="Period ending today">
         ${[30,90,365].map(n=>btn('balanceDays',n+' days','',n,`aria-pressed="${n===days}"`)).join('')}</div>
-      <section class="le-overview">${balanceChart(active,counts.now)}
+      <section class="le-overview">${balanceChart(orderAreas(active,r=>r.name),counts.now)}
         <div>${legend ? '<h3>Top areas</h3>'+legend : '<h3>No tagged memories</h3><p>Try a longer period.</p>'}</div>
       </section>
       <div class="le-baseline">Previous · ${previous} · ${memories(counts.prior)}</div>
       <p>Shares describe recorded activity. They do not measure time or satisfaction. Each memory is split equally among its areas.</p>
       <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}
         ${btn('balanceGaps',`Few or none (${gaps.length})`,'le-ghost','',`aria-pressed="${!!state.gaps}"`)}</div>
-      <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(Object.entries(h.targets).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
+      <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(orderAreas(Object.entries(h.targets), ([name])=>name).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
       <h3>${state.gaps?'One or no memories':'All life areas'}</h3>
       <p>Choose a slice or area to see the entries. Averages use recorded ratings only.</p>
-      <div class="le-balance-cards">${(state.gaps ? gaps : ranked).map(card).join('') || 'Every area has at least two memories.'}</div>
+      <div class="le-balance-cards">${orderAreas(state.gaps ? gaps : ranked,r=>r.name).map(card).join('') || 'Every area has at least two memories.'}</div>
       <details class="le-revisit"><summary>How Life Balance works</summary>
       <p>${reviewKinds.includes(days)?'Current periods run through today and compare with the preceding full period.':'The last '+days+' days include today.'} Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
       <p>Each recorded rating counts once in each tagged area. Mood runs from Difficult (1) to Great (5). Energy levels run from Very low (1) to Very high (5). Older event effects are counted separately. A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
@@ -2095,7 +2109,7 @@
     })
     const items=rows.map(r=>r.x)
     const controls=lessons?`<label class="le-field">Search lessons<input type="search" id="le-lesson-query" value="${esc(state.query||'')}"></label>
-      <div class="le-pair">${pickFilter('areaFilter','All life areas',items.flatMap(x=>x.tags.map(i=>areas[i])))}
+      <div class="le-pair">${pickFilter('areaFilter','All life areas',orderAreas(uniq(items.flatMap(x=>x.tags.map(i=>areas[i])))))}
       ${pickFilter('personFilter','All people',items.flatMap(x=>x.people).sort())}</div>
       <div class="le-pair">${pickFilter('yearFilter','All years',items.map(x=>x.period.slice(0,4)))}
       ${pickFilter('kindFilter','All lessons',['Bookmarked','Recurring'])}</div>`:
@@ -2147,8 +2161,7 @@
     <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
  <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
  ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
- <aside class="le-rail"><div><div class="le-rhead le-split">Life areas ${link('areas', 'See all')}</div>${topAreas
-   .slice(0, 4)
+ <aside class="le-rail"><div><div class="le-rhead le-split">Life areas ${link('areas', 'See all')}</div>${orderAreas(topAreas.slice(0, 4),([i])=>areas[i])
    .map(([i]) => areaRow(i, true))
    .join('')}</div>${reflect(state.year)}</aside></div>`
   }
@@ -2309,7 +2322,7 @@
     const x = get(state.ref)
     cover(
       displayDate(x),
-      meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
+      meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + orderAreas(x.tags.map((a) => areas[a])).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
     return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x, x.journal ? journalPerson : null)}${decisionInfo(x)}${savedQuarter(x)}

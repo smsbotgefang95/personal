@@ -157,7 +157,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
   function snapshot(x) {
     const s=sources.get(x.id)
     return note(x.date+' · '+x.title)+
-      (x.kind==='value'?note((x.core?'Core':'Additional')+' · Priority '+x.rank+' · '+x.areas.join(', ')):'')+
+      (x.kind==='value'?note((x.core?'Core':'Additional')+' · Priority '+x.rank+' · '+window.orderLifeAreas(x.areas).join(', ')):'')+
       (x.status?note(x.status):'')+(x.origin?source(sources.get(x.origin)):'')+
       (x.score?note('My rating · '+x.score+'/10'):'')+
       (x.independent?note('Intentionally independent'):'')+(x.moment?note(x.moment):'')+

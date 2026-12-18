@@ -561,7 +561,7 @@ for (const phone of [false, true]) {
     await click('people')
     await click('person', 'Test person')
     await click('read', 'older')
-    await click('area', '6')
+    await click('area', select('.le-detail [data-do="area"]').dataset.value)
     assert.ok(action('read', 'older'), 'Open the life area in the year of the selected memory')
     await click('back')
     await click('back')
@@ -858,9 +858,10 @@ test('dashboard counts secondary tags and drills into the selected month', async
   changeControl(select('#le-areaMonth'),'04')
   assert.equal(select('.le-stats label:first-of-type .le-picker span').textContent, 'April')
   assert.equal(select('.le-stats label:last-of-type .le-picker span').textContent, '2024')
-  assert.equal(action('monthArea','6').textContent,'1')
+  const social = select('[aria-label="Social, 1 in 2024-04"]')
+  assert.equal(social.textContent,'1')
   assert.equal(select('[aria-label="Social, 2 in 2024"]').textContent,'2')
-  await click('monthArea','6')
+  await click('monthArea',social.dataset.value)
   assert.ok(action('read','first'))
   assert.equal(action('read','march'),null)
 })
@@ -3105,6 +3106,12 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
     query().dispatchEvent(new (query().ownerDocument.defaultView.Event)('input',{bubbles:true}))
   }
   search('')
+  const paired = list => {
+    const rest = list.filter(name => name !== 'Character')
+    rest.splice(rest.indexOf('Health') + 1, 0, 'Character')
+    return rest
+  }
+  assert.ok(names().includes('Character'))
   const sorted = names().sort((a,b) => a.localeCompare(b))
   const artwork = el => [el.getAttribute('style'), el.querySelector('svg').outerHTML]
   const chips = () => [...find('#le-area-tags').children]
@@ -3120,7 +3127,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
       assert.ok(chip.querySelector('svg'))
     }
     assert.equal(find('#le-area-options').hidden,false)
-    assert.deepEqual(names(),[...selected,...sorted.filter(name => !selected.includes(name))])
+    assert.deepEqual(names(),paired([...selected,...sorted.filter(name => !selected.includes(name))]))
     assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.lastElementChild.textContent),selected)
     assert.deepEqual([...find('#le-area-tags').children].map(chip => chip.firstElementChild.textContent),selected)
   }

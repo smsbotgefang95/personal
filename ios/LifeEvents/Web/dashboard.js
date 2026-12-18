@@ -115,7 +115,7 @@ window.LifeCompassDashboard = function lifeDashboard({
     const notice = active.filter(x=>['At risk','Needs attention','No supporting commitments'].includes(x.health)).length
     const counts = plans.filter(x=>x.met).length
     const next = calendar.find(x=>x.draft)||calendar.filter(x=>!x.saved && !x.legacy).sort((a,b)=>a.period.end.localeCompare(b.period.end))[0]
-    const top = ranked.filter(r=>r.share>0).slice(0,3)
+    const top = window.orderLifeAreas(ranked.filter(r=>r.share>0).slice(0,2),r=>r.name)
     const summary = {
       vision:focusText,
       goals:active.length?`${active.length} active · ${notice} ${notice===1?'needs':'need'} attention`:'Start with a goal',
@@ -189,7 +189,7 @@ window.LifeCompassDashboard = function lifeDashboard({
     return `<div class="le-filters">${ranges.map(([key,name])=>btn('dashRange',name,'',key,`aria-pressed="${key===balance.days}"`)).join('')}</div>
       ${note(balance.range+' · Compared with '+balance.previous)}
       ${note('Each tagged memory is split evenly across its areas. These shares measure recorded activity, not time or satisfaction. The orange marker shows your desired share.')}
-      ${box(ranked.map(r=>disclosure(r.name+' · '+(r.share==null?'—':+r.share.toFixed(1)+'%'),
+      ${box(window.orderLifeAreas(ranked,r=>r.name).map(r=>disclosure(r.name+' · '+(r.share==null?'—':+r.share.toFixed(1)+'%'),
         `<h4>Current period</h4>${r.now.map(x=>link('read',x.title,x.id)).join('')||empty('No memories.')}
          <h4>Previous period</h4>${r.prior.map(x=>link('read',x.title,x.id)).join('')||empty('No memories.')}`,null,
         `${bar(r.share,r.target)}<small>Desired ${percentage(r.target)} · Previous ${percentage(r.before)}</small>`)).join(''))}

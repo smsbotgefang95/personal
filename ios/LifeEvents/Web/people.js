@@ -87,7 +87,8 @@ window.JournalPeople = (() => {
     }
     const alphabetical = (a,b) => key(a.name).localeCompare(key(b.name))
     // Sort a display copy so saving preserves the original selection order.
-    const sortedSelection = () => [...selected].map(([id,name]) => ({id,name})).sort(alphabetical)
+    const displayOrder = rows => areaMode ? window.orderLifeAreas(rows, row => row.name) : rows
+    const sortedSelection = () => displayOrder([...selected].map(([id,name]) => ({id,name})).sort(alphabetical))
     function captionFor(el,name) {
       if (displayPerson) el.dataset.profileName = name
       el.textContent = displayPerson ? displayPerson(name) : name
@@ -173,7 +174,7 @@ window.JournalPeople = (() => {
       if (!areaMode && term && !exact) results.splice(3, 0, { name: typed, create: true })
       const checked = sortedSelection().filter(({id}) => matches(id))
         .map(({name}) => ({name, checked:true}))
-      results = checked.concat(results)
+      results = displayOrder(checked.concat(results))
       list.replaceChildren()
       for (const [i, result] of results.entries()) {
         const option = document.createElement('div')

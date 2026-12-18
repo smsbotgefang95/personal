@@ -41,11 +41,12 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     return view.any[i] ? keys.some(has) : keys.every(has)
   }
   const pressed = value=>'aria-pressed="'+value+'"'
+  const ordered = (i, rows, name) => i === 1 ? window.orderLifeAreas(rows, name) : rows
   function panel(view,counts) {
     const i = view.active
-    const options = [...labels[i]].sort(([a,x],[b,y])=>
+    const options = ordered(i, [...labels[i]].sort(([a,x],[b,y])=>
       Number(view.selected[i].has(b))-Number(view.selected[i].has(a)) ||
-      x.localeCompare(y))
+      x.localeCompare(y)), ([id])=>id)
     const term = fold(view.query.trim())
     return `<section class="te-panel" aria-label="${groups[i].title} choices">
       <div class="te-line"><span>Match</span>
@@ -80,7 +81,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
       if (!choices.length) return ''
       choices.sort(([,a],[,b])=>a.localeCompare(b))
       return `<div class="te-line"><small>${g.title}${choices.length>1 ? view.any[i]?' · Any':' · All':''}</small>
-        ${choices.map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
+        ${ordered(i,choices,([id])=>id).map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
           'aria-label="Remove '+esc(name)+'"')).join('')}</div>`
     }).join('')
     return `<div class="le-length te">
@@ -94,7 +95,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
+          ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${ordered(i,[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b)))).map(id=>{
             const name=i===1 && id ? areaBadge(id) : esc(i===2 && id ? journalPerson(id) : labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
