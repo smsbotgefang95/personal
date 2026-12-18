@@ -144,3 +144,101 @@ const PeopleSuggestions = (() => {
 })()
 if (typeof window !== 'undefined') window.PeopleSuggestions = PeopleSuggestions
 if (typeof module !== 'undefined') module.exports = PeopleSuggestions
+
+// The visible story array is replaced on each journal rebuild. Keep the index
+// in memory only and never send journal text to a service.
+const JournalTagSuggestions = (() => {
+  const indexes = new WeakMap()
+  const clean = text => text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ')
+  // These are clues, never new tags. Match only keys already in the picker.
+  const clues = {
+    travel:'traveling|travelling|vacation|flight|airport|itinerary|旅行|旅游|机场|航班|行程',
+    cooking:'recipe|cooked|baking|baked|烹饪|做饭|做菜|食谱|烘焙',
+    reading:'read a book|finished reading|novel|audiobook|读书|阅读|看书|读完',
+    exercise:'workout|gym|jogging|treadmill|yoga|锻炼|跑步|健身|瑜伽|运动',
+    humor:'funny|hilarious|joke|笑话|搞笑|笑死|幽默|哈哈哈',
+    sleep:'insomnia|slept|bedtime|失眠|睡眠|睡觉',
+    dream:'dreamt|dreamed|做梦|梦见',
+    english:'英语|英文', chinese:'中文|汉语|普通话',
+    movie:'film|cinema|电影', music:'concert|音乐|演唱会',
+    family:'家人|家庭', 家庭:'family', 旅行:'travel|vacation|flight',
+    gratitude:'grateful|thankful|感恩', writing:'wrote|写作', shopping:'购物|买东西',
+  }
+  const stop = new Set('the and that this with from have for was had are you she they not but today yesterday about what when our his her some then were just would into there very also 我们 他们 今天 这个 一个 自己 没有 觉得 时候 还是 因为 所以 就是 但是'.split(' '))
+  function terms(text) {
+    const words = new Set()
+    for (const part of text.match(/\p{Script=Han}+|[\p{Script=Latin}\d]+/gu) || []) {
+      if (/\p{Script=Han}/u.test(part)) {
+        const chars = Array.from(part)
+        for (let i=1;i<chars.length;i++) words.add(chars[i-1]+chars[i])
+      } else if (part.length>=3 && /[a-z]/.test(part)) words.add(part)
+    }
+    for (const word of stop) words.delete(word)
+    return words
+  }
+  function build(stories) {
+    const postings = new Map(), sizes = new Map()
+    for (const x of stories) {
+      if (!x.journal || !x.entryTags.length) continue
+      const words = terms(clean([x.raw.title,x.note].join(' ').slice(0,4000)))
+      sizes.set(x,words.size)
+      for (const word of words) {
+        if (!postings.has(word)) postings.set(word,[])
+        postings.get(word).push(x)
+      }
+    }
+    indexes.set(stories,{postings,sizes})
+    return indexes.get(stories)
+  }
+  function matches(text, phrase) {
+    if (phrase.length<2) return false
+    if (/\p{Script=Han}/u.test(phrase)) return text.includes(phrase)
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+    return new RegExp('(?:^|[^a-z0-9])'+escaped+'(?:$|[^a-z0-9])').test(text)
+  }
+  function find(stories, names, id, content) {
+    const text = clean(content.slice(0,8000))
+    if (!text) return []
+    const scores = new Map()
+    for (const name of names) {
+      const key = clean(name)
+      const spaced = clean(name.replace(/([a-z])([A-Z])/g,'$1 $2'))
+      if (matches(text,key) || (spaced!==key && matches(text,spaced)))
+        scores.set(key,100)
+      else if (Object.hasOwn(clues,key) && clues[key].split('|').some(term=>matches(text,term)))
+        scores.set(key,70)
+    }
+    // Ignore common vocabulary. Require multiple shared words and prefer
+    // independent support from several journals over a single long entry.
+    const {postings,sizes} = indexes.get(stories) || build(stories)
+    const overlap = new Map(), support = new Map(), signals = new Map()
+    const query = terms(text)
+    for (const word of query) {
+      const entries = postings.get(word)
+      if (!entries || entries.length>Math.max(4,stories.length*0.06)) continue
+      const frequency = new Map()
+      let total = 0
+      for (const x of entries) if (x.id!==id) {
+        overlap.set(x,(overlap.get(x)||0)+1)
+        total++
+        for (const tag of x.entryTags) {
+          const key = clean(tag)
+          frequency.set(key,(frequency.get(key)||0)+1)
+        }
+      }
+      // A recurring phrase can identify a topic even across unrelated stories.
+      for (const [key,n] of frequency) if (n>=3 && n/total>=0.7)
+        signals.set(key,(signals.get(key)||0)+Math.min(8,n))
+    }
+    for (const [x,count] of overlap) if (count>=3 && count/Math.sqrt(sizes.get(x)*query.size)>=0.08) for (const tag of x.entryTags) {
+      const key = clean(tag)
+      support.set(key,(support.get(key)||0)+Math.min(5,count))
+    }
+    for (const [key,n] of signals) if (n>=5)
+      scores.set(key,(scores.get(key)||0)+Math.min(60,30+n))
+    for (const [key,weight] of support) if (weight>=4)
+      scores.set(key,(scores.get(key)||0)+Math.min(30,weight))
+    return names.filter(n=>scores.has(clean(n))).sort((a,b)=>scores.get(clean(b))-scores.get(clean(a)))
+  }
+  return {find}
+})()
