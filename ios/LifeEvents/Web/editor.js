@@ -182,7 +182,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}`
     const notes = field('notes', 'Notes', 'What stood out?', 5)
     const people = '<div id="le-people"></div>'
-    return `${field('title', decision ? 'Decision' : 'What happened?', decision ? 'What did you decide?' : 'A moment worth remembering…')}
+    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'A moment worth remembering…')}
    ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags', 'Travel, family time, gratitude')}
    ${decision ? '' : people}
