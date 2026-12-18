@@ -1447,7 +1447,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
     })
     return true
   }
-  function mount(names, aliases, journalPerson) {
+  function mount(names, aliases, journalPerson, displayOption) {
     const container = document.getElementById('le-people')
     if (!container) return
     mountLinks()
@@ -1516,7 +1516,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
         if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
       },
     })
-    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases, displayPerson: journal ? journalPerson : undefined })
+    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases, displayOption, displayPerson: journal ? journalPerson : undefined })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
       if (warning.textContent === personWarning) warning.textContent = ''
@@ -9722,12 +9722,14 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       return
     }
     // Refresh only the captions during sync so the live draft and caret survive.
-    if (!browser && editor && isJournalEditor() && renderedCache !== replica.cache) {
+    if (editor && renderedCache !== replica.cache) {
       const data = replica.view.data
-      circleLabels = window.circleLabels(data)
+      explorerLabels = window.circleLabels(data)
+      if (!browser) circleLabels = explorerLabels
       for (const el of main.querySelectorAll('[data-profile-name]')) {
         const name = el.dataset.profileName
-        el.textContent = journalPerson(PeopleMerge.resolve(data,name))
+        const format = el.closest('#le-person-options') ? sortedPerson : journalPerson
+        el.textContent = format(PeopleMerge.resolve(data,name))
       }
     }
     if (saving || editor || ['lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
@@ -9792,7 +9794,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
-    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson, sortedPerson)
     mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
