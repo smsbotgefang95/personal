@@ -183,6 +183,9 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
 
 function peoplePicker(get) {
   const query = get('#le-person-query[role="combobox"]')
+  for (const id of ['#le-tag-query', '#le-person-query']) {
+    assert.equal(get(id).hasAttribute('placeholder'), false)
+  }
   const w = query.ownerDocument.defaultView
   const names = () => Array.from(get('#le-person-tags').querySelectorAll('button[aria-label^="Remove "]'),
     (button) => button.getAttribute('aria-label').slice('Remove '.length))

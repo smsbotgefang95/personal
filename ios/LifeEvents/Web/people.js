@@ -41,7 +41,7 @@ window.JournalPeople = (() => {
       <span id="le-${kind}-hint" aria-live="polite"></span>
       <div class="lp-find">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
-        <input id="le-${kind}-query" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="${tagMode ? 'none' : 'words'}" enterkeyhint="done" placeholder="Search or add a ${tagMode ? 'tag' : 'name'}" aria-expanded="false" aria-autocomplete="list" aria-controls="le-${kind}-options" aria-describedby="le-${kind}-hint">
+        <input id="le-${kind}-query" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="${tagMode ? 'none' : 'words'}" enterkeyhint="done" aria-expanded="false" aria-autocomplete="list" aria-controls="le-${kind}-options" aria-describedby="le-${kind}-hint">
         <button class="lp-clear" type="button" aria-label="Clear ${tagMode ? 'tag' : 'people'} search" hidden>×</button>
         <div id="le-${kind}-options" role="listbox" aria-label="${tagMode ? 'Tag' : 'Name'} suggestions" hidden></div>
       </div>
