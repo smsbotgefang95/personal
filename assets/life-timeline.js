@@ -1157,7 +1157,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const type = name === 'entryTime' ? 'time' : date && (!value || Journal.validDate(value)) ? 'date' : 'text'
     // Native text controls normalize newlines. Keep untouched source values verbatim.
     initial[name] = String(value).replace(/\r\n?|\n/g, rows ? '\n' : '')
-    const attrs = `name="${name}" placeholder="${esc(placeholder)}"${journal && name === 'title' ? ' required' : ''}`
+    const attrs = `name="${name}"${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}${journal && name === 'title' ? ' required' : ''}`
     const input = rows
       ? `<textarea ${attrs} rows="${rows}">\n${esc(initial[name])}</textarea>`
       : `<input ${attrs} type="${type}" value="${esc(initial[name])}">`
@@ -1211,9 +1211,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (decision) initial.again = raw?.again || ''
     const dates = `<div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}`
-    const notes = field('notes', decision ? 'Notes' : 'Event', 'What stood out?', decision ? 5 : 10)
+    const notes = field('notes', decision ? 'Notes' : 'Event', decision ? 'What stood out?' : '', decision ? 5 : 10)
     const people = '<div id="le-people"></div>'
-    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'A moment worth remembering…')}
+    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : '')}
    ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags', 'Travel, family time, gratitude')}
    ${decision ? '' : people}
@@ -1267,7 +1267,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     box.setAttribute('aria-label', decision ? 'Notes' : 'Event')
     if (!decision) box.classList.add('le-event-editor')
     box.setAttribute('aria-multiline', 'true')
-    box.setAttribute('data-placeholder', notes.placeholder)
+    if (notes.placeholder) box.setAttribute('data-placeholder', notes.placeholder)
     const mark = (row) => {
       row.classList.toggle('le-bulleted', /^[•*-] /.test(row.textContent))
     }

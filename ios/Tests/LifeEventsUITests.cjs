@@ -383,6 +383,9 @@ for (const phone of [false, true]) {
     await click('compose')
     await click('new')
     const box = select('.le-note-editor')
+    assert.equal(select('[name=title]').hasAttribute('placeholder'), false)
+    assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
+    assert.equal(box.hasAttribute('data-placeholder'), false)
     assert.ok(box.classList.contains('le-event-editor'))
     assert.equal(box.getAttribute('aria-label'), 'Event')
     const row = box.firstChild
