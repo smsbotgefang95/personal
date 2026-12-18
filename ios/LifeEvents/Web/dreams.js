@@ -195,12 +195,25 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       note('Use Optional links below to connect memories or journal entries. Saving answers never creates a memory.')+'</details>'
   }
   const memoryId=x=>'memory-'+x.id
-  function memoryLinks(x,example){
+  const sharedFor=x=>Object.values(data.relationships||{}).filter(r=>r.kind==='shared'&&
+    (r.refs.includes('dream:'+x.id)||x.refs.includes('shared:'+r.id)))
+  const mayCreate=x=>x&&complete(x)&&!drafts['dream:'+x.id]&&
+    !x.refs.some(k=>k.startsWith('m:'))&&!data.events.some(e=>e.id===memoryId(x))
+  function memoryLinks(x,example,index){
     if(example||!complete(x))return ''
     const keys=new Set(x.refs.filter(r=>r.startsWith('m:')).map(r=>r.slice(2)))
     const linked=stories.filter(s=>keys.has(s.id)||memoryId(x)===s.id)
-    return box('Linked memories',linked.map(s=>link('read',s.date+' · '+s.title,s.id)).join('')+
-      row(button('drChoose','Link existing memory',x.id)+(!keys.size&&!data.events.some(e=>e.id===memoryId(x))?button('drPreview','Preview new memory',x.id):'')))
+    const create=mayCreate(x)
+    const choices=create?window.lifeMemoryChoices({stories,source:x,date:memoryFields(x).date,
+      companions:companions(x),related:sharedFor(x),action:'drReuse',link,btn}):''
+    const unavailable=[...keys].some(k=>!linked.some(s=>s.id===k))||
+      (data.events.some(e=>e.id===memoryId(x))&&!linked.some(s=>s.id===memoryId(x)))
+    return box(linked.length?'Linked memories':'Memories',linked.map(s=>{
+      const paths=keys.has(s.id)&&index?.get('m:'+s.id)?.paths
+      return link('read',s.date+' · '+s.title,s.id)+(paths?mediaGrid({appleResources:paths}):'')
+    }).join('')+(unavailable?note('Linked memory unavailable'):'')+
+      choices+row(button('drChoose',drafts['dream:'+x.id]?'Continue draft':'Link existing memory',x.id,true)+
+        (create?button('drPreview','Preview new memory',x.id):'')))
   }
   function memoryFields(x){
     return {id:memoryId(x),title:x.title,date:x.experienced||x.history.find(h=>h.stage==='Experienced')?.date||x.history.at(-1)?.date||now,
@@ -209,7 +222,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function preview(){
     cover('Preview new memory','Nothing saved yet')
     const x=db[id]
-    if(!x||!complete(x)||x.refs.some(k=>k.startsWith('m:'))||data.events.some(e=>e.id===memoryId(x)))return wrap(note('Return to your dream to review its links.'))
+    if(!mayCreate(x))return wrap(note('Return to your dream to review its links.'))
     const m=memoryFields(x)
     return wrap(box(m.title,[m.date,m.area,m.people,m.notes,m.lesson].filter(Boolean).map(note).join(''))+
       note('This creates one life event. Future edits to your dream will not change this memory.')+row(button('drCreate','Create linked memory',id,true)+button('back','Cancel')))
@@ -255,6 +268,10 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     for(const name of people)map.set('p:'+name,{group:'People',name,action:'person',ref:name})
     for(const a of window.orderLifeAreas(areas))map.set('a:'+a,{group:'Life areas',name:a,action:'balanceArea',ref:a})
     for(const [key,x] of Object.entries(data.goals||{}))map.set('g:'+key,{group:'Goals and vision',name:x.title,action:'seeGoal',ref:key})
+    for(const [key,r] of Object.entries(data.commitments||{}))
+      map.set('plan:'+key,{group:'Commitments',name:r.plan.title,action:'seePlan',ref:key})
+    for(const x of Object.values(data.relationships||{}))if(x.kind==='shared')
+      map.set('shared:'+x.id,{group:'Shared experiences',name:[x.title,PeopleMerge.normalize(data,x.person)].filter(Boolean).join(' · '),action:'rcNotice',ref:x.id})
     for(const x of Object.values(data.valuesLibrary||{}))if(['value','principle'].includes(x.kind))
       map.set('v:'+x.id,{group:'Values and principles',name:x.title,action:'pvDetail',ref:x.id})
     for(const s of stories){
@@ -274,13 +291,15 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const index=sources()
     return wrap((['sample','demo'].includes(id)?note('Fictional example · No saved changes'):'')+row((['sample','demo'].includes(id)?'':button('drEdit','Edit or add milestone',id,true))+
       (id==='demo'?'':link('drTimeline','My Dream Timeline',id))+link('drAges','Life stages'))+note('First dreamed · '+x.first)+
-      (!db[id]?'':row(button('drPrepare',prepTitle,id)+(complete(x)?button('drFulfilled',reviewTitle,id):''))+memoryLinks(x,false)) +
+      (!db[id]?'':row(button('drPrepare',prepTitle,id)+(complete(x)?button('drFulfilled',reviewTitle,id):''))+memoryLinks(x,false,index)) +
       (x.collection||family(x)?note([x.collection,family(x)?'Family Adventures':'Shared Dreams'].filter(Boolean).join(' · ')):'')+
       (x.places||[]).map(p=>note(placeName(p)+' · '+p.status)).join('')+
       (x.planner==='Italy 2027'?button('drItaly','Open Italy 2027 itinerary ↗'):'')+
       (x.itinerary?box('Itinerary',/^https:\/\/[^\s]+$/i.test(x.itinerary)?button('drTrip',x.itinerary):note(x.itinerary)):'')+
       Object.entries(prompts).map(([k,t])=>x[k]?box(t,'<p>'+esc(x[k])+'</p>'):'').join('')+
-      normalize(x.refs).map(k=>{
+      (db[id]?sharedFor(x).filter(r=>!x.refs.includes('shared:'+r.id)).map(r=>
+        box('Shared experience',link('rcNotice',r.title+' · '+PeopleMerge.normalize(data,r.person),r.id))).join(''):'')+
+      normalize(x.refs).filter(k=>!complete(x)||!k.startsWith('m:')).map(k=>{
         const s=index.get(k)
         return s?box(s.group,link(s.action,s.name,s.ref)+(s.paths?mediaGrid({appleResources:s.paths}):'')):note('Linked source unavailable')
       }).join(''))
@@ -311,7 +330,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       '<div class="bk-pair">'+field('minAge','From age',x.minAge,'number')+field('maxAge','Upper age',x.maxAge,'number')+'</div>'+
       Object.entries(prompts).filter(([k])=>k!=='why').map(([k,t])=>field(k,t,x[k],['cost','time','timing','companions'].includes(k)?'text':'long')).join('')+
       '<h3>Optional links</h3>'+note('Link existing records. Photos stay with their memories.')+
-      select('group','Find links',state.group,['People','Life areas','Goals and vision','Values and principles','Memories with photos','Memories and journal'])+
+      select('group','Find links',state.group,['People','Life areas','Goals and vision','Commitments','Shared experiences','Values and principles','Memories with photos','Memories and journal'])+
       field('query','Search links','','search')+'<div id="dr-options">'+choices()+'</div>'+button('drSave','Save dream','',true)+'</div>')
   }
   const root=()=>document.getElementById('dream-fields')
@@ -354,9 +373,15 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       root().querySelector('#dr-tasks').insertAdjacentHTML('beforeend',stepFields({},steps.length,taskSources()))
       steps.push({})
       return
+    }else if(a==='drReuse'){
+      const x=db[id], memory=v.slice(id.length+1)
+      if(!mayCreate(x)||!v.startsWith(id+':')||!stories.some(s=>s.id===memory))
+        return notify('Reopen the dream to check its links.')
+      if(!await savePlanEdit({type:'dream',id,before:x,value:{...x,updated:now,refs:[...x.refs,'m:'+memory]}}))return
+      notify('Memory linked')
     }else if(a==='drCreate'){
       const x=db[id]
-      if(state.view!=='drPreview'||id!==v||!x||!complete(x)||x.refs.some(k=>k.startsWith('m:'))||data.events.some(e=>e.id===memoryId(x)))return
+      if(state.view!=='drPreview'||id!==v||!mayCreate(x))return
       const fields=memoryFields(x)
       if(JSON.stringify(fields)!==state.preview)return notify('The dream changed. Please preview it again.')
       if(!await savePlanEdit(Journal.patch(null,fields)))return

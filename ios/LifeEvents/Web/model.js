@@ -67,6 +67,71 @@ const Journal = (() => {
         return true
       })
   }
+  const morning=['How do I want to show up today?','What would make today meaningful?','Who would I like to connect with?','What will I make time to enjoy?','What small step would help my future self?','What can I let go of?']
+  const evening=['What went well today?','What challenged me?','Did I follow through on my intentions?',
+    'What am I grateful for?','What did I learn?','What would I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
+  const steps=['What mattered today that I hadn’t planned?','What got in the way of my intentions?',
+    'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
+  const dailyPrompts={morning,evening,steps}
+  const dailyQuestions=[...evening,...steps]
+  const lessonText=lesson=>evening[4]+'\n'+lesson
+  // Older daily entries included the lesson in both editable fields. Only
+  // collapse the exact generated block. Preserve differing or extended prose.
+  function withoutDailyLesson(raw) {
+    const notes=raw.notes||''
+    if(!raw.focusDate||!raw.lesson)return notes
+    const block=lessonText(raw.lesson)
+    const marker='\n\n'+block
+    const hit=('\n\n'+notes).indexOf(marker)
+    if(hit===-1)return notes
+    const start=hit
+    const rest=notes.slice(start+block.length)
+    if(rest&&!dailyQuestions.some(q=>rest.startsWith('\n\n'+q+'\n')))return notes
+    return [notes.slice(0,Math.max(0,start-2)),rest.slice(2)].filter(Boolean).join('\n\n')
+  }
+  function planText(day){
+    if(!day)return ''
+    return [...day.items.map(x=>x.title+' · '+x.status+(x.to?' → '+x.to:'')),
+      ...morning.flatMap((q,i)=>day.answers[i]?[q+'\n'+day.answers[i]]:[])].join('\n\n')
+  }
+  // A history index counted from the oldest version stays stable when new
+  // versions are prepended. Check its contents in case a sync conflict
+  // replaced that branch. Never substitute today's plan for a lost version.
+  function planCheck(text){
+    let result=0
+    for(let i=0;i<text.length;i++)result=(Math.imul(result,31)+text.charCodeAt(i))|0
+    return result
+  }
+  function focusPlanRef(day){
+    return day?{version:day.history.length,check:planCheck(planText(day))}:null
+  }
+  function dailyText(raw,day){
+    const body=withoutDailyLesson(raw)
+    if(!raw.focusDate)return {body}
+    if(Object.hasOwn(raw,'focusPlanRef')){
+      const ref=raw.focusPlanRef
+      if(!ref)return {body}
+      const offset=day?.history.length-ref.version
+      const plan=planText(offset===0?day:day?.history[offset-1])
+      return plan&&planCheck(plan)===ref.check?{body,plan}:{body,unavailable:true}
+    }
+    // Old builds wrote the plan at the start of the entry. Display it only
+    // in the dated journal detail, even if the current status has changed.
+    for(const version of day?[day,...day.history]:[]){
+      const plan=planText(version)
+      if(plan&&(body===plan||body.startsWith(plan+'\n\n')))return {plan,body:body.slice(plan.length+2)}
+    }
+    // If plan history isn't on this device, separate only an unmistakable
+    // generated prefix. Always retain the original text in the saved entry.
+    const paragraphs=body.split('\n\n')
+    const first=paragraphs.findIndex(p=>dailyQuestions.some(q=>p.startsWith(q+'\n')))
+    const before=first===-1?paragraphs:paragraphs.slice(0,first)
+    if(before.length&&before.every(p=>morning.some(q=>p.startsWith(q+'\n'))||
+      /^.+ · (Unfinished|Completed|Partially completed|Released|Rescheduled(?: → \d{4}-\d\d-\d\d)?)$/.test(p))){
+      return {plan:before.join('\n\n'),body:paragraphs.slice(before.length).join('\n\n')}
+    }
+    return {body}
+  }
   const knownFields = [
     'growthMilestone','lessonApplication','outcomeMatch',
     'date',
@@ -631,7 +696,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed,
+    entryTags, publishReviewed, dailyPrompts, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,

@@ -48,6 +48,32 @@ window.circleLabels = data => {
   return labels
 }
 
+// Match only records already visible to the journal. Related plans can point to the
+// same event under different titles. Suggestions never change a plan or the event.
+window.lifeMemoryChoices=function({stories,source,date,companions=[],related=[],action,link,btn}){
+  const ids=new Set()
+  for(const x of related){
+    ids.add('memory-'+x.id)
+    if(x.memory)ids.add(x.memory)
+    for(const k of x.refs||[])if(k.startsWith('m:')||k.startsWith('entry:'))ids.add(k.slice(k.indexOf(':')+1))
+  }
+  const title=(source.title||'').trim().toLowerCase()
+  const hits=[]
+  for(const s of stories){
+    const shared=ids.has(s.id)
+    const sameDate=s.date===date&&!Journal.isYearly(s.raw)
+    const sameTitle=title&&(s.title||'').trim().toLowerCase()===title
+    if(!shared&&!sameDate&&!sameTitle)continue
+    const together=companions.some(p=>s.people.includes(p))
+    hits.push({s,rank:(shared?8:0)+(sameDate?4:0)+(sameTitle?2:0)+(together?1:0)})
+  }
+  if(!hits.length)return ''
+  return '<p class="le-mini">Already recorded? Open a memory to check it, or link it here.</p>'+
+    hits.sort((a,b)=>b.rank-a.rank).slice(0,3).map(({s})=>
+      '<div class="le-row">'+link('read',s.date+' · '+s.title,s.id)+
+        btn(action,'Link this memory','le-ghost',source.id+':'+s.id)+'</div>').join('')
+}
+
 window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
   planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const menu={
@@ -104,6 +130,8 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   function references(){
     if(index) return index
     index=new Map(sources())
+    for(const d of Object.values(data.dreams||{}))
+      index.set('dream:'+d.id,{type:'Dream',title:d.title,action:'drDetail',ref:d.id})
     for(const v of Object.values(data.valuesLibrary||{})) if(['value','principle'].includes(v.kind))
       index.set('pv:'+v.id,{type:v.kind,title:v.title,action:'pvDetail',ref:v.id})
     return index
@@ -151,9 +179,10 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     return '<form id="rc-form" class="le-form">'+picker('name="person"',p,k==='review'?'Everyone':'Choose a person')+
       (k==='circle'?'<label class="le-field">Or add a name<input name="newName" value="'+esc(x.newName||'')+'"></label>':'')+
       Object.entries({date:'Entry date',...fields[k]}).map(([f,l])=>control(f,l,x)+(k==='circle' && f==='custom'?additional(x):'')).join('')+
-      (k==='shared'&&!linked(x)?'<label class="le-field">Link an existing memory<select name="memory">'+option('','Choose later',x.memory)+
+      (k==='shared'&&(!linked(x)||x.memory)?'<label class="le-field">Link an existing memory<select name="memory">'+option('','No link',x.memory)+
+        (x.memory&&!linked(x)?option(x.memory,'Earlier link unavailable',x.memory):'')+
         stories.filter(s=>s.people.length&&(!p||s.people.includes(p)||s.id===x.memory)).map(s=>option(s.id,s.date+' · '+s.title,x.memory)).join('')+'</select></label>':'')+
-      (options.length?fold(k==='review'?'Values & principles':'Vision, goals, commitments & weekly focus',options.map(([id,s])=>
+      (options.length?fold(k==='review'?'Values & principles':'Dreams, vision, goals, commitments & weekly focus',options.map(([id,s])=>
         '<label class="fw-choice"><input type="checkbox" name="refs" value="'+esc(id)+'" '+(x.refs.includes(id)?'checked':'')+'>'+esc(s.type+' · '+s.title)+'</label>').join('')):'')+
       row(btn('rcSave','Save','le-go')+button('back','Back')+button('rcDiscard','Discard draft'))+'</form>'
   }
@@ -176,12 +205,24 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     return (labels.length?note('Relationships · '+labels.join(' · ')):'')+
       Object.entries(fields[x.kind]).filter(([k])=>x[k] && !(x.kind==='circle' && ['group','custom'].includes(k))).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?label(x[k]):x[k])))).join('')
   }
+  function memoryActions(x,related){
+    if(x.kind!=='shared'||stages.indexOf(x.stage)<2)return ''
+    if(data.events.some(e=>e.id==='memory-'+x.id))return note('Linked memory unavailable')
+    if(drafts['rc:'+x.id])return note('Finish your draft before linking a memory.')
+    const choices=window.lifeMemoryChoices({stories:byPerson(name(x.person)),source:x,date:x.when||x.date,
+      related,action:'rcReuse',link,btn})
+    const create=button('rcMemory','Create linked memory',x.id)
+    return choices+row(button('rcChoose','Link existing memory',x.id)+(choices?fold('Create a separate memory',create):create))
+  }
   function card(x){
     const s=linked(x)
+    const dreams=x.kind==='shared'?Object.values(data.dreams||{}).filter(d=>
+      d.refs.includes('shared:'+x.id)||x.refs.includes('dream:'+d.id)):[]
+    const reverse=dreams.filter(d=>!x.refs.includes('dream:'+d.id)).map(d=>link('drDetail','Dream · '+d.title,d.id)).join('')
     return box([name(x.person),x.title||menu[x.kind][0],x.date].filter(Boolean).join(' · '),details(x)+
       row(x.refs.map(id=>{const r=references().get(id);return r?link(r.action,r.title,r.ref):note('Linked source unavailable')}).join('')+
-      (s?memory(s):x.memory?note('Linked memory unavailable'):x.kind==='shared'&&stages.indexOf(x.stage)>=2?
-        button('rcMemory','Create linked memory',x.id):'')+button('rcEdit','Edit',x.id))+
+      reverse+(s?memory(s):x.memory?note('Linked memory unavailable'):'')+button('rcEdit','Edit',x.id))+
+      (!s&&!x.memory?memoryActions(x,dreams):'')+
       (x.history.length?fold('Dated history',x.history.map(h=>box(h.updated,details(h))).join('')):''))
   }
   function page(){
@@ -306,7 +347,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       change('rcSection',a==='rcReview'?'review':v)
       getState().person=person
       if(a==='rcReview') getState().periodLabel=v
-    } else if(a==='rcNew'||a==='rcEdit'){
+    } else if(a==='rcNew'||a==='rcEdit'||a==='rcChoose'){
       const id=a==='rcNew'?planId('relationship'):v, old=drafts['rc:'+id]
       change('rcEditor',id)
       const next=getState()
@@ -328,7 +369,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         if(x.kind==='circle'&&!state.base&&rows.some(r=>r.kind==='circle'&&name(r.person)===x.person))
           return notify('This person already has a profile. Edit it to keep their history.')
         if(['timeline','shared'].includes(x.kind)&&!x.title?.trim()) return notify('Enter a title.')
-        if(x.memory&&!state.base?.memory&&!byPerson(x.person).some(s=>s.id===x.memory)) return notify('Choose a memory with this person.')
+        if(x.memory&&(x.memory!==state.base?.memory||x.person!==name(state.base?.person))&&!byPerson(x.person).some(s=>s.id===x.memory)) return notify('Choose a memory with this person.')
         if(state.base){const {history,...previous}=state.base;x.history=[previous,...history]}
         x.updated=now
         if(!await savePlanEdit({type:'relationship',id:key,before:state.base,value:x})) return
@@ -340,12 +381,21 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       delete drafts[draftKey]
       await persistDrafts()
       undo()
-    } else if(a==='rcMemory'){
-      const x=db[v], id='memory-'+v
-      if(!x||x.memory||data.events.some(e=>e.id===id)) return notify('Check the existing linked memory in your journal.')
-      if(!await savePlanEdit(Journal.patch(null,{id,date:x.when||x.date,title:x.title,notes:x.plan||'',lesson:x.reflection||'',people:name(x.person),area:'Relationships'}))) return
+    } else if(a==='rcMemory'||a==='rcReuse'){
+      const key=a==='rcReuse'?v.slice(0,v.indexOf(':')):v
+      const x=db[key], id='memory-'+key
+      if(x?.kind!=='shared'||stages.indexOf(x.stage)<2||drafts['rc:'+key]||x.memory||data.events.some(e=>e.id===id))
+        return notify('Check your shared experience and its existing links.')
+      if(a==='rcReuse'){
+        const memory=v.slice(key.length+1)
+        if(!byPerson(name(x.person)).some(s=>s.id===memory))return notify('Choose a visible memory with this person.')
+        const {history,...prior}=x
+        if(!await savePlanEdit({type:'relationship',id:key,before:x,value:{...x,memory,updated:now,history:[prior,...history]}}))return
+        notify('Memory linked')
+      }else if(!await savePlanEdit(Journal.patch(null,{id,date:x.when||x.date,title:x.title,notes:x.plan||'',lesson:x.reflection||'',people:name(x.person),area:'Relationships'}))) return
     }
     render()
+    if(a==='rcChoose')document.querySelector('#rc-form [name=memory]')?.focus()
   }
   return {page,act,remember,dashboard}
 }

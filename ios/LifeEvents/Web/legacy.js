@@ -172,7 +172,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
   const refs=x=>[...new Set(x.refs.map(canonical))]
   function sourcePicker(){
     const query=document.querySelector('#ls-search')?.value.trim().toLowerCase()||''
-    const type=document.querySelector('#ls-type')?.value||''
+    const type=document.querySelector('#ls-type')?.value??(state.chooseMemory?'entries':'')
     const selected=state.selected
     const names=[...selected].map(k=>button('lsRemove','Remove · '+(state.catalog.get(k)?.title||'Unavailable link'),k))
     const results=[]
@@ -180,7 +180,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     const chosen=moment&&[...selected].some(k=>k.startsWith('entry:'))
     for(const [key,s] of state.catalog){
       if(moment&&((chosen&&key.startsWith('entry:'))||(!chosen&&!type&&!key.startsWith('entry:'))))continue
-      if(selected.has(key)||type&&type!==s.type) continue
+      if(selected.has(key)||(type==='entries'?!key.startsWith('entry:'):type&&type!==s.type)) continue
       if(query&&![s.title,s.story?.lesson,s.story?.note].some(t=>t?.toLowerCase().includes(query))) continue
       results.push(link('lsAdd',s.type+' · '+s.title,key))
       if(results.length===20) break
@@ -233,9 +233,10 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       (x.kind==='joyDay'?ingredientPicker(x):'')+
       Object.entries({...(x.kind==='joyMoment'?{title:'Personal caption (optional)'}:x.kind==='joyRecipe'?{}:{...(x.kind==='joyDay'?{}:{title:({belief:'Belief or topic',teaching:'Lesson title',studyReview:'Title (optional)',knowledge:'Idea',studyTime:'Activity name',applied:'Application title',curiosity:'My question',skill:'Skill or learning goal',discovery:'Title (optional)'})[x.kind]||'Title'}),date:x.kind==='chapters'?'Start date':'Date'}),...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
       (x.kind==='opportunities'?'<output id="ls-estimate" aria-live="polite">'+esc(estimate(x))+'</output>':'')+
-      '<details class="pg-fold" '+(x.kind==='joyMoment'?'open':'')+'><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
+      '<details class="pg-fold" '+(x.kind==='joyMoment'||state.chooseMemory?'open':'')+'><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
       note(x.kind==='chapters'?'Memories in these dates appear automatically. Select favorites to feature their photos and videos.':'Choose existing records to keep their original details and media.')+
-      '<label class="le-field">Source type<select id="ls-type"><option value="">All sources</option>'+types.map(t=>'<option>'+esc(t)+'</option>').join('')+'</select></label>'+
+      '<label class="le-field">Source type<select id="ls-type"><option value="">All sources</option>'+
+      (x.kind==='joyPlan'?'<option value="entries" '+(state.chooseMemory?'selected':'')+'>Memories and journal</option>':'')+types.map(t=>'<option>'+esc(t)+'</option>').join('')+'</select></label>'+
       '<label class="le-field">Find a person, date, title or lesson<input id="ls-search" type="search"></label><div id="ls-results">'+sourcePicker()+'</div></details>'+
       '<p class="le-mini" role="status" id="ls-status"></p>'+row(btn('lsSave','Save','le-go')+button('back','Back')+button('lsDiscard','Discard draft'))+'</form>')
   }
@@ -346,7 +347,9 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
           note('Recorded business time per week · '+duration(work/4)+(target?' · Desired '+target.hours+' h ('+target.date+')':'')):
           note('No time recorded for these dates.'))+note('Snapshot · '+feed.asOf.replace('T',' '))
     }
-    return box('Time Tracker · Read-only',h+note('Last 28 calendar days including today. Personal includes Survival. Cross-group overlaps count once, separately. No task names or notes. Disconnect or leave to clear the snapshot.'))
+    return box('Optional financial scenario',note('Save your responsibilities and handoffs here. Open a saved plan to reuse its target hours in Financial Freedom. Income figures stay in financial planning.')+
+      button('fiSection','View business scenarios','owner'))+
+      box('Time Tracker · Read-only',h+note('Business time adds In Business and On Business over 28 days. Financial Freedom uses all categories mapped to Work, which can include other jobs. Personal includes Survival. Cross-group overlaps count once, separately. No task names or notes. Disconnect or leave to clear the snapshot.'))
   }
   async function readBusiness(){
     if(window.LifeJournalWeb||id!=='independence'||state.businessReport?.busy)return
@@ -583,8 +586,22 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
   }
   const memoryId=x=>'memory-'+x.id
   function newMemory(x){
-    if(x?.kind!=='joyPlan'||x.outcome!=='Completed'||x.refs.some(k=>k.startsWith('entry:'))||data.events.some(e=>e.id===memoryId(x)))return
+    if(x?.kind!=='joyPlan'||x.outcome!=='Completed'||drafts['ls:'+x.id]||x.refs.some(k=>k.startsWith('entry:'))||data.events.some(e=>e.id===memoryId(x)))return
     return {id:memoryId(x),title:x.title,date:x.when||x.date,notes:x.afterward||'',lesson:'',people:'',area:'Quality of Life'}
+  }
+  function joyMemory(x){
+    if(x.kind!=='joyPlan')return ''
+    const memory=stories.find(s=>s.id===memoryId(x))
+    if(memory)return link('read','Linked memory · '+memory.date,memory.id)
+    const m=newMemory(x)
+    if(!m)return ''
+    if(state.preview)return box('Preview new memory',[m.title,m.date,m.area,m.notes].filter(Boolean).map(note).join('')+
+      row(button('lsCreate','Create linked memory',id)+button('lsCancel','Cancel')))
+    const related=x.refs.map(k=>k.startsWith('dream:')?data.dreams?.[k.slice(6)]:
+      k.startsWith('shared:')?data.relationships?.[k.slice(7)]:null).filter(Boolean)
+    const companions=refs(x).filter(k=>k.startsWith('person:')).map(k=>k.slice(7))
+    return box('Memories',window.lifeMemoryChoices({stories,source:x,date:m.date,companions,related,action:'lsReuse',link,btn})+
+      row(btn('lsChooseMemory','Link existing memory','le-go',id)+button('lsPreview','Preview new memory',id)))
   }
   function joyPage(resume){
     if(id==='joyLiving')return living()
@@ -631,11 +648,12 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       if(s.checkin)return box('Energy check-in · '+s.title,note(['Physical energy','Mental energy','Emotional well-being'].map((l,i)=>s.checkin.answers[i]?l+' · '+s.checkin.answers[i]:'').filter(Boolean).join(' / '))+link('wbEnergy','My Energy & Well-being'))
       return '<div>'+link(s.action,s.type+' · '+s.title,s.ref)+(s.story?mediaGrid(s.story.raw):'')+'</div>'
     }).join('')
-    const m=newMemory(x)
-    const memory=x.kind==='joyPlan'&&stories.find(s=>s.id===memoryId(x))
-    const text=(memory?link('read','Linked memory · '+memory.date,memory.id):m?state.preview?box('Preview new memory',[m.title,m.date,m.area,m.notes].filter(Boolean).map(note).join('')+row(button('lsCreate','Create linked memory',id)+button('lsCancel','Cancel'))):button('lsPreview','Preview new memory',id):'')+answers(x)+(x.replies||[]).map(r=>box('Reply · '+r.date,note(r.body))).join('')+
+    const text=joyMemory(x)+answers(x)+(x.replies||[]).map(r=>box('Reply · '+r.date,note(r.body))).join('')+
       (x.versions||[]).slice().reverse().map(v=>'<details class="lc-box"><summary>Earlier version · '+esc(v.date)+' · '+esc(v.title)+'</summary>'+answers(v)+refs(v).map(k=>note(index.get(k)?.title||'Unavailable link')).join('')+'</details>').join('')
-    const connections=x.kind==='idealLife'?box('Plan this lifestyle',
+    const connections=x.kind==='independence'&&!window.LifeJournalWeb?
+      box('Optional financial scenario',note('Link this plan and use its target hours. Keep income figures in Financial Freedom.')+
+        button('fiOwnerFrom','Use this plan in Financial Freedom',x.id)):
+      x.kind==='idealLife'?box('Plan this lifestyle',
       button('lsWeek',x.week||'My Ideal Week',x.week)+
       (window.LifeJournalWeb?note('Connect scenarios and fitness goals in the app.'):note('Choose this lifestyle when editing a financial scenario or fitness goal. Private details stay in their own sections.')+
       row(button('fiSection','Financial What-If Scenarios','scenario')+button('haSection','Fitness goals','fitness')))):''
@@ -764,6 +782,13 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     else if(a==='lsJoy')change('lsJoy')
     else if(a==='lsJoyPage')change('lsSection',v)
     else if(a==='lsFuture')change('lsFuture')
+    else if(a==='lsReuse'){
+      const x=db[id], memory=v.slice(id.length+1)
+      if(state.view!=='lsDetail'||!newMemory(x)||!v.startsWith(id+':')||!stories.some(s=>s.id===memory))
+        return notify('Reopen the plan to check its links.')
+      if(!await savePlanEdit({type:'legacy',id,before:x,value:{...x,refs:[...x.refs,'entry:'+memory]}}))return
+      notify('Memory linked')
+    }
     else if(['lsPreview','lsCreate','lsCancel'].includes(a)){
       if(state.view!=='lsDetail'||v!==id)return
       const m=newMemory(db[id])
@@ -792,10 +817,11 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       else state.selected.delete(v)
       refreshPicker()
       return input()
-    } else if(a==='lsApply'||a==='lsPractice'||a==='lsJoyPick'||a==='lsAge'||a==='lsFutureNew'||a==='lsEdit'||a==='lsNew'||a==='lsAchieve'){
-      const key=a==='lsEdit'?v:planId('story'), draft=drafts['ls:'+key]
+    } else if(a==='lsChooseMemory'||a==='lsApply'||a==='lsPractice'||a==='lsJoyPick'||a==='lsAge'||a==='lsFutureNew'||a==='lsEdit'||a==='lsNew'||a==='lsAchieve'){
+      const key=a==='lsEdit'||a==='lsChooseMemory'?v:planId('story'), draft=drafts['ls:'+key]
       change('lsEditor',key)
       const next=getState()
+      next.chooseMemory=a==='lsChooseMemory'
       next.base=draft?draft.base:db[key]||null
       next.initial=draft?.fields||next.base||{kind:v,id:key,date:now,refs:[]}
       if(a==='lsNew'&&v==='curiosity')next.initial.phase='Curious'
@@ -920,6 +946,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       undo()
     }
     render()
+    if(a==='lsChooseMemory')document.querySelector('#ls-search')?.focus()
   }
   return {page,act,input,related,dashboard,presentCard,joyCard,mindCard,filter}
 }

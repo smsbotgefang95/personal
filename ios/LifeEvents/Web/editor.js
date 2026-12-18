@@ -1,6 +1,9 @@
 'use strict'
 window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
+  // Display the single editable lesson separately from any journal prose.
+  // Untouched legacy entries retain their exact original representation.
+  const dailyNotes = raw?.focusDate ? Journal.withoutDailyLesson(raw) : null
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
@@ -114,7 +117,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
     return draftId
   }
   function field(name, label, placeholder = '', rows = 0) {
-    let value = raw?.[name] ?? ''
+    let value = name === 'notes' && dailyNotes !== null ? dailyNotes : raw?.[name] ?? ''
     if (name === 'title' && !raw && review) value = review.kind + ' review · ' + review.label
     if (!raw && !draft && ['title','action','notes'].includes(name) && seed?.[name]) value=seed[name]
     if (name === 'date' && !raw) value = today
@@ -172,7 +175,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
         <details ${raw?.sourceColumn || draft?.fields.sourceColumn ? 'open' : ''}><summary>Topic</summary>
         <div class="le-form le-cue">
         ${field('sourceColumn', 'Topic')}</div></details>
-        ${guided ? '' : `<details><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`}
+        ${guided ? '' : `<details ${raw?.focusDate&&(draft?.fields?.lesson??raw.lesson)?'open':''}><summary>Lessons and next steps</summary><div class="le-form le-cue">${lessonFields()}</div></details>`}
         <div class="le-pair">${field('date', 'Date')}${field('entryTime', 'Time')}</div>`
     }
     cover(decision ? 'Decision Journal' : raw ? 'Edit event' : 'New event')
@@ -339,8 +342,11 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
     mountLinks()
     const notes = document.querySelector('#le-editor textarea[name="notes"]')
     if (draft) {
-      for (const name of Object.keys(initial))
+      for (const name of Object.keys(initial)) {
+        // A pre-upgrade draft can still contain the original generated lesson.
+        if(name==='notes'&&dailyNotes!==null&&draft.fields.notes===raw.notes)continue
         notes.form.elements.namedItem(name).value = draft.fields[name] ?? initial[name]
+      }
     }
     if (guided) {
       const panel = notes.form.querySelector('.le-writing')
@@ -433,6 +439,16 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
       if (!fields.reflection.trim()) throw new Error('Write a reflection before saving.')
       return Journal.reflection(period, text || null, fields.reflection)
     }
+    if(dailyNotes!==null&&('lesson' in fields||'notes' in fields)){
+      const notes=fields.notes??dailyNotes
+      const lesson=fields.lesson??raw.lesson
+      if(!notes.trim()){
+        if(!lesson?.trim())throw new Error('Keep a journal note or a lesson in this reflection.')
+        fields.notes=Journal.lessonText(lesson)
+      }else if(raw.notes!==dailyNotes&&!('notes' in fields)){
+        fields.notes=dailyNotes
+      }
+    }
     if (mode !== 'lesson') {
       if (!Journal.equal([...linked], raw?.linkedIds ?? [])) fields.linkedIds = [...linked]
       if (!raw && review) fields.reviewPeriod = review
@@ -451,7 +467,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
         else if ('reviewDate' in fields || 'actual' in fields || 'again' in fields) fields.reviewStatus = 'Open'
       }
       if (journal && !values.title.trim()) throw new Error('Enter a journal title before saving.')
-      if (journal && !values.notes.trim()) throw new Error('Write something in your journal before saving.')
+      if (journal && !values.notes.trim() && !(raw?.focusDate&&values.lesson?.trim())) throw new Error('Write something in your journal before saving.')
       if (journal && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.entryTime)) throw new Error('Enter a valid time.')
       if ((!raw || 'title' in fields || 'notes' in fields) && !values.title.trim() && !values.notes.trim())
         throw new Error('Give this event a title or add a note.')
