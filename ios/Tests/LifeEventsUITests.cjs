@@ -2455,3 +2455,35 @@ test('Book PDF sample works without writes or journal content',async t=>{
   assert.match(bridge.pdf.parts[0].body,/厨房/)
   assert.equal(bridge.pushes.length,0)
 })
+
+for (const phone of [false,true]) test('Tag Manager preview, merge, undo and stale review '+(phone?'phone':'Mac'), async t=>{
+  const {remote,click,select,action,data,bridge} = await screen(t,phone)
+  await remote(d=>{
+    for(const i of [0,1,3]) Object.assign(d.events[i],{entryType:'journal',entryTags:i===1?'趣事, Walk':'#Walk， fun'})
+    d.events[2].entryTags='Walk'
+  })
+  const original=copy(data())
+  await click('tagManager')
+  assert.equal(select('.tm-item strong').textContent,'2 ›')
+  await click('tmSelect','Walk')
+  await click('tmPick','趣事')
+  assert.equal(select('.tm').querySelectorAll('article').length,2)
+  assert.equal(bridge.pushes.length,0)
+  await click('tmApply')
+  assert.deepEqual(data().events.map(e=>e.entryTags),['趣事, fun','趣事','Walk','#Walk， fun'])
+  await click('tmUndo')
+  assert.equal(bridge.pushes.length,1)
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+  await click('tmSelect','Walk')
+  const input=select('#tm-name')
+  input.value='Hiking'
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('tmPreview')
+  assert.match(select('.tm').textContent,/Hiking/)
+  bridge.beforePush=d=>{d.events[0].entryTags='Other'}
+  await click('tmApply')
+  assert.equal(data().events[0].entryTags,'Other')
+  assert.equal(data().events[1].entryTags,'趣事, Walk')
+  assert.ok(!action('tmUndo'))
+})

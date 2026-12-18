@@ -1925,7 +1925,10 @@
     const retained=state.application.evidence.filter(key=>!shown.has(key))
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
+  let tagManager
+  const manager = () => tagManager ??= createTagManager({replica,btn,esc,cover,render,notify,main})
   const renderers = {
+    tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
@@ -2032,7 +2035,7 @@
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      untagged: 'Untagged journal entries', entryTag: 'Tag',
+      tagManager: 'Tag Manager', untagged: 'Untagged journal entries', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -2267,7 +2270,7 @@
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -2643,6 +2646,12 @@
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if (action === 'tagManager') {
+      manager().reset()
+      change(action)
+      return render()
+    }
+    if (action.startsWith('tm') && state.view === 'tagManager') return manager().act(action,value)
     if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
     if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
@@ -3149,6 +3158,7 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (state.view === 'tagManager') return manager().input(event.target)
     if (event.target.closest('#bp-form')) return bookshelf().printBook().input(event.target)
     if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
     if (event.target.closest('#ls-form')) return legacy().input(event.target)
