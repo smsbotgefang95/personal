@@ -121,7 +121,7 @@ window.JournalMergeView = function ({
       root.innerHTML = `<section class="lm-review le-length">
         <div class="lm-selection">
           <label class="le-field">Display name<input id="lm-custom" autocomplete="off" value="${esc(state.custom ?? state.ref)}"></label>
-          <p>Rename this person across all memories. Titles and notes stay unchanged.</p>
+          <p>Rename this person in People and any linked memories. Titles and notes stay unchanged.</p>
           ${action('review', 'Review changes ' + icon('arrow', 16))}
         </div>${alert}</section>`
       const input = $('#lm-custom')
@@ -273,7 +273,7 @@ window.JournalMergeView = function ({
       <div class="lm-selection">
         <h2>${esc(title)}</h2>
         <div><span class="le-mini">${caption}</span><div class="lm-list">${plan.names.map((name) => `<span>${esc(name)}</span>`).join('')}</div></div>
-        <p>${undo ? 'Restore the previous People tags in ' : 'Update People tags in '}${affected} across your journal. Notes and titles stay unchanged.</p>
+        <p>${plan.changes.length ? (undo ? 'Restore the previous People tags in ' : 'Update People tags in ') + affected + ' across your journal.' : 'Only the names in People change. No memories need updating.'} Notes and titles stay unchanged.</p>
         ${undo ? '' : '<p class="le-mini">Searching an old name will find the person you keep. Each memory will list them once.</p>'}
         ${privateCount ? `<p class="le-mini">Includes ${count(privateCount)} outside the timeline. Hidden and archived memories will stay that way.</p>` : ''}
         ${undoNotice}

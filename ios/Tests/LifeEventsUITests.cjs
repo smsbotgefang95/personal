@@ -3395,3 +3395,30 @@ for(const phone of [true,false]){
     assert.ok(action('read',m.id))
   })
 }
+
+for (const phone of [true, false]) test('People row Edit with and without memories ' + phone, async t => {
+  const { click, field, action, select, press, data } = await mergeScreen(t, phone)
+  await click('people')
+  await click('rcNew', 'circle')
+  field('newName', 'Alex Example')
+  field('group', 'In-law')
+  await click('rcSave')
+  const events = copy(data().events)
+  for (const [from, to] of [['Alex Example', 'Alex New'], ['小林', 'Lin Chen']]) {
+    assert.equal(action('rename', from).textContent, 'Edit')
+    await click('rename', from)
+    const input = select('#lm-custom')
+    assert.equal(input.value, from)
+    input.value = to
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input'))
+    await press('review')
+    await press('confirm')
+    assert.ok(action('rename', to))
+    assert.ok(!action('rename', from))
+    if (from === 'Alex Example') assert.deepEqual(data().events, events)
+  }
+  assert.equal(data().events[1].people, 'Lin Chen')
+  await click('rcEdit')
+  assert.equal(select('[name=person]').value, 'Alex New')
+  assert.equal(select('[name=group]').value, 'In-law')
+})

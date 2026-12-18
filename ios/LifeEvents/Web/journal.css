@@ -2757,3 +2757,24 @@ body {
 .dr-stats strong{display:block;font-size:1.4em}
 #dream-fields details summary{cursor:pointer;padding:8px 0}
 #dr-tasks select{max-width:100%;min-width:0}
+
+#le-journal .le-person-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+#le-journal .le-person-row .le-entry {
+  min-width: 0;
+  border-bottom: 0;
+}
+#le-journal .le-person-row .le-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#le-journal .le-person-row .le-person-edit {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}

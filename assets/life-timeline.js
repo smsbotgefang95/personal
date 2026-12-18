@@ -1933,7 +1933,7 @@ window.JournalMergeView = function ({
       root.innerHTML = `<section class="lm-review le-length">
         <div class="lm-selection">
           <label class="le-field">Display name<input id="lm-custom" autocomplete="off" value="${esc(state.custom ?? state.ref)}"></label>
-          <p>Rename this person across all memories. Titles and notes stay unchanged.</p>
+          <p>Rename this person in People and any linked memories. Titles and notes stay unchanged.</p>
           ${action('review', 'Review changes ' + icon('arrow', 16))}
         </div>${alert}</section>`
       const input = $('#lm-custom')
@@ -2085,7 +2085,7 @@ window.JournalMergeView = function ({
       <div class="lm-selection">
         <h2>${esc(title)}</h2>
         <div><span class="le-mini">${caption}</span><div class="lm-list">${plan.names.map((name) => `<span>${esc(name)}</span>`).join('')}</div></div>
-        <p>${undo ? 'Restore the previous People tags in ' : 'Update People tags in '}${affected} across your journal. Notes and titles stay unchanged.</p>
+        <p>${plan.changes.length ? (undo ? 'Restore the previous People tags in ' : 'Update People tags in ') + affected + ' across your journal.' : 'Only the names in People change. No memories need updating.'} Notes and titles stay unchanged.</p>
         ${undo ? '' : '<p class="le-mini">Searching an old name will find the person you keep. Each memory will list them once.</p>'}
         ${privateCount ? `<p class="le-mini">Includes ${count(privateCount)} outside the timeline. Hidden and archived memories will stay that way.</p>` : ''}
         ${undoNotice}
@@ -5925,12 +5925,14 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const profile = !entries.length && Object.values(replica.view.data.relationships || {}).find(
       x => x.kind === 'circle' && PeopleMerge.normalize(replica.view.data, x.person) === person,
     )
-    return btn(
+    const open = btn(
       profile ? 'rcEdit' : 'person',
       `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )
+    const edit = btn('rename', 'Edit', 'le-link le-person-edit', person, 'aria-label="Edit ' + esc(person) + '"')
+    return `<div class="le-person-row">${open}${edit}</div>`
   }
   const personNameOrder = new Intl.Collator(undefined, { sensitivity: 'base' })
   const personRows = names => [...names].sort(personNameOrder.compare).map(personRow).join('')
@@ -6028,7 +6030,8 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     }
     if (success) home('people')
     render()
-    if (success) notify((reverting ? 'Restored names in ' : 'Updated ') + memories(plan.changes.length))
+    if (success && !plan.changes.length) notify(reverting ? 'Names restored' : 'People updated')
+    else if (success) notify((reverting ? 'Restored names in ' : 'Updated ') + memories(plan.changes.length))
   }
   function areaRow(a, tiny = false) {
     const items = allByYear().filter((x) => x.tags.includes(a))
