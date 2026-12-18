@@ -2398,3 +2398,18 @@ for (const phone of [true, false]) test('event ratings persist and clear, phone=
   await click('save')
   assert.ok(!data().events[0].mood && !data().events[0].energy)
 })
+
+for (const phone of [false,true]) test('Journal map precedes numbered photos on '+(phone?'phone':'Mac'), async t => {
+  const {select,click,remote} = await screen(t,phone)
+  const base = '../Resources/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'
+  await remote(d => Object.assign(d.events[0], {
+    appleExportFile:'entry.html', appleResources:[base+'.jpeg',base+'.heic'],
+    appleJournalLocations:[{source:'multiPinMap',placeName:'Park'}]
+  }))
+  await click('read','first')
+  const map = select('.le-detail .le-map')
+  assert.match(map.previousElementSibling.textContent,/Location · Park/)
+  assert.equal(map.textContent,'Location map')
+  assert.equal(map.nextElementSibling.textContent,'Photo 1')
+  assert.equal(map.querySelector('button').dataset.media,base.split('/').pop()+'.heic')
+})
