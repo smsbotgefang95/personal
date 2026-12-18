@@ -112,7 +112,8 @@
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const navs = { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
+  const primaryTabs = {today:'Today',timeline:'Timeline',areas:'Life Areas',year:'Review'}
+  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' } : {...primaryTabs,people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -436,8 +437,8 @@
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
-    cover('Life areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? btn('tagManager','Manage tags','le-ghost') : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
+    cover(browser?'Life areas':'Life Areas', totals(allByYear()) + ' in ' + state.year)
+    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+toolsLink()+btn('tagManager','Manage tags','le-ghost')+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
@@ -467,7 +468,7 @@
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + (state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year))
     cover(head, sub)
-    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${!browser && view==='area'?areaTools(head):''}${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
   // UTC here represents calendar dates only. Daylight saving must not shorten a week.
@@ -2149,7 +2150,68 @@
     })
     return `<div class="le-length le-form le-center">${controls}<div id="le-center-results">${cards.join('')||'<p>No matching entries.</p>'}</div></div>`
   }
+  // The directory and area shortcuts open the original tools. They do not load
+  // any private modules or copy personal records into the navigation.
+  const toolGroups = [
+    ['Direction & Goals','visionTarget','Values, planning and follow-up',
+      ['vision','values','commitments','fwHome','fwWeek','rhIdeal','rhWeek','rhReview','follow']],
+    ['People & Relationships','people','People, connections and shared memories',['people','relationships']],
+    ['Dreams & Experiences','sun','Future plans, bucket list and adventures',['lsFuture','drHome','drAges','drTimeline']],
+    ['Health & Well-being','heart','Health, energy, happiness and time',['haHome','wbEnergy','lsJoy','wbMeaning','ttHome','balance']],
+    ['Learning & Growth','leaf','Lessons, experiments, decisions and patterns',
+      ['lsLearning','lessons','decisions','xpHome','growth','patterns','fwPatterns','insights']],
+    ['Financial Freedom','money','Finances, scenarios and business planning',['fiHome']],
+    ['My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf']],
+  ]
+  const areaLinks = {
+    Health:['haHome','wbEnergy'],Character:['values','growth'],Intellectual:['lsLearning','lessons'],
+    Career:['vision','fiHome'],Financial:['fiHome'],Love:['relationships'],Parent:['relationships'],
+    Social:['people','relationships'],Emotional:['lsJoy','wbEnergy'],Spiritual:['values','wbMeaning'],
+    'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
+  }
+  const dayTools = {fwHome:'My Daily Life Compass',fwWeek:'Weekly Focus',fwPatterns:'Daily Patterns & Discoveries',
+    fwOrdinary:'Ordinary Days Worth Remembering'}
+  const toolsLink = () => link('allTools','All Tools')
+  function toolLink(key) {
+    if(Object.hasOwn(dayTools,key))return link('fwOpen',dayTools[key],key+':'+today())
+    return link(key,centers[key]||navs[key])
+  }
+  function areaTools(area) {
+    const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
+    return '<div class="le-row lc-area-links">'+keys.map(toolLink).join('')+toolsLink()+'</div>'
+  }
+  function todayView() {
+    state.asOf=today()
+    cover('Today',longdate(state.asOf))
+    return '<div class="le-length lc-page pg fw-page">'+lifeFocus().today()+
+      '<div class="le-row lc-tools-row">'+toolsLink()+link('dashboard','Full Dashboard')+'</div></div>'
+  }
+  // Remember open groups only in the current navigation stack, including on Back.
+  function toolGroup(key,title,icon,hint,body) {
+    return `<details class="lc-directory-group" data-group="${key}" ${state.groups?.[key]?'open':''}>
+      <summary><span class="lc-token">${I(icon,20)}</span>
+        <span class="lc-copy"><strong>${esc(title)}</strong><small>${esc(hint)}</small></span>${I('down',16)}</summary>
+      <div class="lc-directory-items">${body}</div></details>`
+  }
+  function allTools() {
+    state.asOf=today()
+    cover('All Tools','Life Compass')
+    return '<div class="le-length lc-directory">'+toolGroups.map(([title,icon,hint,keys],i)=>
+      toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
+      '<div class="le-row lc-tools-row">'+link('dashboard','Full Dashboard')+link('year','Review')+'</div></div>'
+  }
+  function reviewMenu() {
+    const group=(key,title,icon,hint,keys)=>toolGroup(key,title,icon,hint,keys.map(toolLink).join(''))
+    return '<div class="le-length lc-directory">'+
+      toolGroup('periods','My Reviews','calendar','Weekly, monthly, quarterly and yearly',
+        reviewKinds.map(k=>link('guide',k,k)).join('')+toolLink('rhReview'))+
+      group('balance','Life Balance','compare','Life areas, priorities and tracked time',['balance','ttHome','wbMeaning','wbEnergy'])+
+      group('discover','Discoveries','star','Patterns, insights and personal growth',['fwPatterns','patterns','insights','growth','lessons','decisions'])+
+      group('story','My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf'])+
+      '<div class="le-row lc-tools-row">'+toolsLink()+'</div></div>'
+  }
   function review() {
+    state.asOf=today()
     const list = allByYear(),
       favs = list.filter((x) => x.fav),
       insights = list.filter((x) => x.lesson || x.next)
@@ -2167,7 +2229,8 @@
       totals(list),
       true,
     )
-    return `<section class="le-row le-centers">${btn('fwOpen','Today &amp; This Week','le-ghost','fwHome:'+today())}${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>
+    const menu = browser ? `<section class="le-row le-centers">${btn('fwOpen','Today &amp; This Week','le-ghost','fwHome:'+today())}${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>` : reviewMenu()
+    return `${menu}
     <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
  <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
  ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
@@ -2508,7 +2571,7 @@
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)
   const valuesPage=()=>lifeValues().page()
   function lifeFocus() {
-    return window.LifeFocus({showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
@@ -2560,7 +2623,7 @@
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
-    dashboard: lifeDashboard, dashSection: lifeDashboard,
+    today: todayView, allTools, dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
@@ -2634,12 +2697,12 @@
   }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
-    const child = !Object.hasOwn(navs, v)
+    const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='allTools')
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const iconsFor = { dashboard:'home', timeline: 'journal', areas: 'grid', year: 'calendar' }
-    const labels = { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' }
+    const iconsFor = { today:'sun', dashboard:'home', timeline: 'journal', areas: 'grid', year: 'calendar' }
+    const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' } : primaryTabs
     const buttons = Object.keys(labels).map((k) =>
       btn(k, I(iconsFor[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
@@ -2654,7 +2717,7 @@
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
       fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      allTools:'All Tools', people:'People', dashboard:'Full Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -2677,8 +2740,8 @@
       : v === 'search' || v === 'sync' || v === 'merge'
         ? ''
         : child
-          ? iconBtn('search', 'search', 'Search journal', '', 21)
-          : (narrow.matches ? iconBtn('people','people','People','',20) : '') +
+          ? iconBtn('search', 'search', v==='people'?'Find a person':'Search journal', v==='people'?'person':'', 21)
+          : (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
             iconBtn(
@@ -2925,11 +2988,16 @@
       if (key === 'new') return link('write', 'Continue journal draft')
       if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
       return ''
-    }).join('')
+    }).filter(Boolean)
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + browseTags + reviewTags + resume : ''}${arr.join('')}</section>`
+    const tags=(['all','journal'].includes(filter)?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review'):'')+browseTags+reviewTags
+    const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
+      <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
+    const utilities=browser?tags+resume.join(''):`<div class="lc-timeline-tools">
+      ${tray('tags','Tags',tags)}${tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))}</div>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + utilities : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -3208,10 +3276,11 @@
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
     else {
       $('.le-top').insertBefore(nav, $('.le-tools'))
-      nav.innerHTML = Object.entries(navs)
+      const tabs = Object.entries(browser ? navs : primaryTabs)
         .map(([id, name]) => btn(id, name, '', '', state.tab === id ? 'aria-current="page"' : ''))
-        .join('')
-      if (!app.hasAttribute('data-child'))
+      if (!browser) tabs.splice(2, 0, iconBtn('compose','plus','New entry','',20,'le-add'))
+      nav.innerHTML = tabs.join('')
+      if (browser && !app.hasAttribute('data-child'))
         $('.le-tools').insertAdjacentHTML('beforeend', btn('compose', I('plus', 18) + 'New entry', 'le-go'))
     }
     relatedValues=null
@@ -3351,7 +3420,8 @@
     if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
     if(action.startsWith('fw')) return lifeFocus().act(action,value)
-    if (Object.hasOwn(navs, action)) home(action)
+    if (action==='people' && state.view==='allTools') change('people')
+    else if (Object.hasOwn(navs, action)) home(action)
     else
       switch (action) {
         case 'filter':
@@ -3756,6 +3826,8 @@
           state.links = new Set(state.values.linkedIds || [])
           break
         case 'goalSave': return saveGoal()
+        case 'allTools':
+        case 'dashboard':
         case 'bookshelf':
         case 'legacy':
         case 'relationships':
@@ -3850,6 +3922,12 @@
       if (browser) browser.showFailure()
       else notify('Couldn’t finish. Try again on this device.')
     })
+  main.addEventListener('toggle', event => {
+    const el=event.target
+    if(el.matches('details[data-group]') && main.contains(el)){
+      state.groups={...state.groups,[el.dataset.group]:el.open}
+    }
+  },true)
   app.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
@@ -3980,7 +4058,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments','dashboard','rhWeek','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)
