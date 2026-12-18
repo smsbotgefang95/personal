@@ -2683,3 +2683,77 @@ for (const phone of [false,true]) test('New journal suggestions use existing nam
   assert.equal(tags.value,'Reading, Custom')
   assert.equal(bridge.pushes.length,0)
 })
+
+for (const phone of [false,true]) test('Tag Cleanup reviews spelling, duplicates and selected vague tags '+phone,async t=>{
+  const {remote,click,select,action,bridge,data}=await screen(t,phone)
+  await remote(d=>{
+    for (const e of d.events) Object.assign(e,{entryType:'journal',entryTime:'09:30'})
+    d.events[0].entryTags='#AquisitionManager， Stuff, Travel'
+    d.events[1].entryTags='Stuff, Travle, Travel'
+    d.events[2].entryTags='travel, 家庭'
+    d.events[3].entryTags='AquisitionManager, Hidden'
+    d.events.push({...d.events[1],id:'archive',archived:true,entryTags:'Other'})
+    d.events.push({id:'event',area:'Social',date:'2024-02-01',entryTags:'Stuff, Misc'})
+  })
+  const original=copy(data())
+  const review=async name=>{
+    const b=select('[aria-label="Review #'+name+'"]')
+    assert.ok(b,name)
+    await click('tmReview',b.dataset.value)
+  }
+  const type=val=>{
+    const el=select('#tm-name')
+    el.value=val
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  await click('tagManager')
+  await click('tmCleanup')
+  assert.match(select('.tm').textContent,/Spelling issues · 1/)
+  assert.match(select('.tm').textContent,/Vague tags · 1/)
+  assert.doesNotMatch(select('.tm').textContent,/Hidden|Other|Misc/)
+  await review('AquisitionManager')
+  assert.equal(select('#tm-name').value,'AcquisitionManager')
+  await click('tmPreview')
+  assert.equal(select('.tm').querySelectorAll('article').length,1)
+  await click('tmCancel')
+  assert.equal(bridge.pushes.length,0)
+  await review('Travle')
+  await click('tmPreview')
+  assert.match(select('.tm').textContent,/After · Stuff, Travel/)
+  await click('tmApply')
+  assert.equal(data().events[1].entryTags,'Stuff, Travel')
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+  await click('tmCleanup')
+  await review('travel')
+  await click('tmSwap')
+  assert.equal(select('#tm-name').value,'travel')
+  await click('tmPreview')
+  assert.equal(select('.tm').querySelectorAll('article').length,2)
+  await click('tmCancel')
+  await review('Stuff')
+  assert.equal(select('#tc-count').textContent,'0 of 2 selected')
+  type('家庭')
+  await click('tmPreview')
+  assert.ok(!action('tmApply'))
+  select('[data-entry="first"]').click()
+  await click('tmPreview')
+  await click('tmRevise')
+  assert.ok(select('[data-entry="first"]').checked)
+  await click('tmPreview')
+  await click('tmApply')
+  const expected=copy(original)
+  expected.events[0].entryTags='AquisitionManager, 家庭, Travel'
+  assert.deepEqual(data(),expected)
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+  await click('tmCleanup')
+  await review('AquisitionManager')
+  await click('tmPreview')
+  bridge.beforePush=d=>{d.events[0].entryTags='Different'}
+  await click('tmApply')
+  assert.equal(data().events[0].entryTags,'Different')
+  assert.ok(!action('tmUndo'))
+})

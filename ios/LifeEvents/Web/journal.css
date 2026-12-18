@@ -2681,3 +2681,14 @@ body {
   border:1px solid var(--edge); border-radius:20px; padding:7px 13px; min-height:44px;
   max-width:100%; white-space:normal; overflow-wrap:anywhere; background:var(--paper); color:var(--pine);
 }
+
+#le-journal .tc-group { margin-top:24px }
+#le-journal .tc-group button { min-height:44px }
+#le-journal .tm .tc-entry {
+  display:flex; align-items:flex-start; gap:12px; padding:14px 4px;
+  border-bottom:1px solid var(--edge); cursor:pointer; color:var(--body);
+}
+#le-journal .tm .tc-entry input {
+  appearance:auto; width:22px; height:22px; flex:none; padding:0; margin:2px 0; accent-color:var(--pine);
+}
+#le-journal .tc-entry small { color:var(--sub) }
