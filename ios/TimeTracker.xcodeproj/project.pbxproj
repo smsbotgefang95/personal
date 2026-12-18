@@ -10,6 +10,8 @@
 		B10100000000000000000001 /* TimeTrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000001 /* TimeTrackerApp.swift */; };
 		B10100000000000000000002 /* TrackerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000002 /* TrackerView.swift */; };
 		B10100000000000000000004 /* TrackerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000004 /* TrackerStore.swift */; };
+		B101000000000000000000E1 /* ActivitySearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F101000000000000000000E1 /* ActivitySearch.swift */; };
+		B101000000000000000000E2 /* ActivitySearchRank.swift in Sources */ = {isa = PBXBuildFile; fileRef = F101000000000000000000E2 /* ActivitySearchRank.swift */; };
 		B1010000000000000000000E /* TrackerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1010000000000000000000E /* TrackerModel.swift */; };
 		B1010000000000000000000D /* ConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1010000000000000000000D /* ConnectionView.swift */; };
 		B10100000000000000000005 /* TrackerTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000005 /* TrackerTransport.swift */; };
@@ -56,6 +58,8 @@
 		F10100000000000000000001 /* TimeTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTrackerApp.swift; sourceTree = "<group>"; };
 		F10100000000000000000002 /* TrackerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerView.swift; sourceTree = "<group>"; };
 		F10100000000000000000004 /* TrackerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerStore.swift; sourceTree = "<group>"; };
+		F101000000000000000000E1 /* ActivitySearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySearch.swift; sourceTree = "<group>"; };
+		F101000000000000000000E2 /* ActivitySearchRank.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../../macos/TimeTracker/ActivitySearchRank.swift"; sourceTree = "<group>"; };
 		F1010000000000000000000E /* TrackerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerModel.swift; sourceTree = "<group>"; };
 		F1010000000000000000000D /* ConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionView.swift; sourceTree = "<group>"; };
 		F10100000000000000000005 /* TrackerTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerTransport.swift; sourceTree = "<group>"; };
@@ -110,6 +114,8 @@
 				F10100000000000000000001 /* TimeTrackerApp.swift */,
 				F10100000000000000000002 /* TrackerView.swift */,
 				F10100000000000000000004 /* TrackerStore.swift */,
+				F101000000000000000000E1 /* ActivitySearch.swift */,
+				F101000000000000000000E2 /* ActivitySearchRank.swift */,
 				F1010000000000000000000E /* TrackerModel.swift */,
 				F1010000000000000000000D /* ConnectionView.swift */,
 				F10100000000000000000005 /* TrackerTransport.swift */,
@@ -253,6 +259,8 @@
 				B10100000000000000000001 /* TimeTrackerApp.swift in Sources */,
 				B10100000000000000000002 /* TrackerView.swift in Sources */,
 				B10100000000000000000004 /* TrackerStore.swift in Sources */,
+				B101000000000000000000E1 /* ActivitySearch.swift in Sources */,
+				B101000000000000000000E2 /* ActivitySearchRank.swift in Sources */,
 				B1010000000000000000000E /* TrackerModel.swift in Sources */,
 				B1010000000000000000000D /* ConnectionView.swift in Sources */,
 				B10100000000000000000005 /* TrackerTransport.swift in Sources */,
@@ -320,14 +328,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = TimeTracker/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -343,14 +351,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = TimeTracker/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -366,12 +374,12 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTrackerWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -389,12 +397,12 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTrackerWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

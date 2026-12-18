@@ -307,7 +307,7 @@ private struct HistoryActivityPicker: View {
     @State private var search = ""
 
     var body: some View {
-        let matches = store.search(search)
+        let matches = store.rankedSearch(search)
         List {
             if search.isEmpty {
                 if let original, !store.tasks.contains(where: { $0.id == original.id }) {
