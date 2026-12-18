@@ -122,7 +122,8 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       const directory=[...groups].map(([group,members])=>fold(group+' · '+members.length,
         row(members.map(n=>button('rcPerson',n,n)).join('')))).join('')
       if(!person) body=directory+body
-      else body=box(person,row(link('rcPage','Shared memories','timeline')+link('rcPage','Gratitude','thanks')+link('rcPage','Shared goals','shared')))+body
+      else body=Object.values(data.dreams||{}).filter(d=>d.refs.some(k=>k.startsWith('p:')&&name(k.slice(2))===person))
+        .map(d=>box('Shared Dreams',link('drDetail',d.title,d.id))).join('')+box(person,row(link('rcPage','Shared memories','timeline')+link('rcPage','Gratitude','thanks')+link('rcPage','Shared goals','shared')))+body
     }
     if(key==='timeline'){
       const events=person?byPerson(person):stories.filter(s=>s.people.length)

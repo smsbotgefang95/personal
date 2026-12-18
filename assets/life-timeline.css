@@ -2744,6 +2744,15 @@ body {
 #le-journal .dr-path article { position:relative; padding:12px 0 }
 #le-journal .dr-path article::before { content:''; position:absolute; left:-25px; top:16px; width:12px; height:12px; border-radius:50%; background:var(--gold) }
 #le-journal .dr-page #dr-options { max-height:320px; overflow:auto; padding:0 8px }
+.dr-world{position:relative;background:#deedf2;border-radius:16px;margin:16px 0}
+.dr-world svg{display:block;width:100%;fill:#83ae99}
+.dr-world button.dr-pin{position:absolute;transform:translate(-50%,-50%);padding:0;width:24px;height:24px;min-height:0;border:0;background:transparent;font-size:19px;line-height:1;text-shadow:0 0 3px white,0 0 2px white}
+.dr-world .dr-s0{color:#da5800}
+.dr-world .dr-s1{color:#005db7}
+.dr-world .dr-s2{color:#006833}
+.dr-world .dr-s3{color:#a76b00}
+.dr-fields{min-width:0;border:1px solid #869e9880;border-radius:14px;padding:12px;margin:12px 0}
+.dr-page .le-link,.dr-page .le-ghost{overflow-wrap:anywhere;max-width:100%}
 
 #le-journal .lm-tools {
   display: flex;

@@ -539,6 +539,21 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             replyHandler(nil, "invalid")
             return
         }
+        if op == "openItinerary" {
+            guard active, let value = input["url"] as? String,
+                  let url = URL(string: value), url.scheme?.lowercased() == "https",
+                  url.host != nil, url.user == nil, url.password == nil else {
+                replyHandler(nil, "invalid itinerary")
+                return
+            }
+            #if os(macOS)
+            replyHandler(NSWorkspace.shared.open(url), nil)
+            #else
+            UIApplication.shared.open(url)
+            replyHandler(true, nil)
+            #endif
+            return
+        }
         if op == "memoryMap", let webView {
             if input["clear"] as? Bool == true {
                 memoryMap?.clip.removeFromSuperview()
