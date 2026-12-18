@@ -507,6 +507,11 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     func makeView() -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        let layout = UserDefaults.standard.stringArray(forKey: "dailyLayout") ?? []
+        if let bytes = try? JSONEncoder().encode(layout), let json = String(data: bytes, encoding: .utf8) {
+            config.userContentController.addUserScript(WKUserScript(
+                source: "window.dailyLayout = " + json, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "journal")
         let view = WKWebView(frame: .zero, configuration: config)
@@ -579,6 +584,13 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
               message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url),
               let input = message.body as? [String: Any], let op = input["op"] as? String else {
             replyHandler(nil, "invalid")
+            return
+        }
+        if op == "dailyLayout" {
+            guard let layout = input["layout"] as? [String], layout.count <= 20,
+                  layout.allSatisfy({ $0.count <= 32 }) else { replyHandler(nil, "invalid layout"); return }
+            UserDefaults.standard.set(layout, forKey: "dailyLayout")
+            replyHandler(true, nil)
             return
         }
         if op == "openItinerary" {

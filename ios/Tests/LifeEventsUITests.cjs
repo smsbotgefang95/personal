@@ -47,6 +47,7 @@ async function screen(t, phone, drafts) {
     messageHandlers: {
       journal: {
         async postMessage(input) {
+          if(input.op==='dailyLayout')return true
           const msg = copy(input)
           if(msg.op==='openItinerary'){bridge.opened=msg.url;return true}
           if(['joyActivities','businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
@@ -1825,6 +1826,12 @@ for(const phone of [false,true]){
     assert.equal(select('.lc-board').querySelectorAll('.lc-tile').length,7)
     assert.match(select('.fw-banner').textContent,/Today & This Week/)
     await click('fwOpen','fwHome:'+today)
+    assert.match(select('.fw-page').textContent,/My Today Dashboard/)
+    await click('fwLayout','0:down')
+    await click('fwLayout','0:toggle')
+    assert.equal(action('rhIdeal'),null)
+    await click('fwLayout','0:toggle')
+    assert.ok(action('rhIdeal'))
     await click('fwOpen','fwWeek:'+today)
     field('title0','Exercise')
     field('area0','Health')
@@ -1845,6 +1852,7 @@ for(const phone of [false,true]){
     field('priority0',priority.id)
     field('plan0','plan-a')
     field('answer0','Curious')
+    field('answer5','Let go of rushing')
     field('title1','Read a chapter')
     changeControl(select('[name=answer1]'),'Enjoy the day')
     await click('back')
@@ -1869,12 +1877,17 @@ for(const phone of [false,true]){
     await click('fwOpen','fwEvening:'+today)
     assert.match(select('.fw-page').textContent,/Curious/)
     field('answer0','Dinner with family')
+    field('answer10','A quiet walk')
+    field('memory','first')
     field('answer4','Make time')
     field('entryTags','Reflection')
     await click('fwSave')
     const entry=data().events.find(e=>e.focusDate===today)
     assert.match(entry.notes,/Walk a mile · Completed/)
     assert.match(entry.notes,/Curious/)
+    assert.match(entry.notes,/Let go of rushing/)
+    assert.match(entry.notes,/A quiet walk/)
+    assert.deepEqual(entry.linkedIds,['first'])
     assert.equal(entry.lesson,'Make time')
     await click('back')
     assert.ok(action('read',entry.id))

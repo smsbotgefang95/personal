@@ -139,7 +139,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return (legacy?.().mindCard?.()||"")+(legacy?.().joyCard?.()||"")+(legacy?.().presentCard?.()||"")+(freedomCard?.()||"")+(healthCard?.()||"")+(rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
+    return lifeFocus().dashboard()+(legacy?.().mindCard?.()||"")+(legacy?.().joyCard?.()||"")+(legacy?.().presentCard?.()||"")+(freedomCard?.()||"")+(healthCard?.()||"")+(rhythmDashboard?.()||"")+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
       (dreams?.().dashboard()||"")+(experiments?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
