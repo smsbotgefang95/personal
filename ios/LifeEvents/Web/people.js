@@ -148,12 +148,14 @@ window.JournalPeople = (() => {
       for (const [id, name] of directory) {
         if (!selected.has(id) && matches(id)) results.push({ name })
       }
-      results.sort((a,b) => key(a.name).localeCompare(key(b.name)))
+      const alphabetical = (a,b) => key(a.name).localeCompare(key(b.name))
+      results.sort(alphabetical)
       const aliasKey = key(canonical(typed))
       const exact = directory.get(aliasKey) || previous.get(typed) || folded.get(term)
       if (term && !exact) results.splice(3, 0, { name: typed, create: true })
       const checked = [...selected].filter(([id]) => matches(id))
         .map(([,name]) => ({name, checked:true}))
+        .sort(alphabetical)
       results = checked.concat(results)
       list.replaceChildren()
       for (const [i, result] of results.entries()) {
