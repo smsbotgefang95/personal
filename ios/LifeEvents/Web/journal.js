@@ -230,7 +230,7 @@
     return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(x.entryTags).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
-  let circleLabels = new Map()
+  let circleLabels = new Map(), explorerLabels = new Map()
   const relationshipsFor = name => circleLabels.get(name) || []
   const journalPerson = name => {
     const label = relationshipsFor(name).join(' · ')
@@ -2428,7 +2428,7 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
-    btn, esc, compact, cover, journalPerson, relationshipsFor,
+    btn, esc, compact, cover, journalPerson, relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)
       return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`
@@ -2703,7 +2703,8 @@
       .sort((a, b) => b.period.localeCompare(a.period) || b.date.localeCompare(a.date) ||
         (b.raw.entryTime || '').localeCompare(a.raw.entryTime || '') ||
         (b.journal && a.journal ? (b.raw.createdAt || '').localeCompare(a.raw.createdAt || '') : 0))
-    if (!browser) circleLabels = window.circleLabels(data)
+    explorerLabels = window.circleLabels(data)
+    if (!browser) circleLabels = explorerLabels
     personMap.clear()
     for (const x of stories)
       for (const name of x.people) {
