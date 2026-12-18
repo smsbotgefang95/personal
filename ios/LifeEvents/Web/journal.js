@@ -2446,6 +2446,7 @@
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
+    xpWorks:experimentPage,xpHabits:experimentPage,xpPath:experimentPage,xpRecord:experimentPage,xpObservation:experimentPage,
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
@@ -2554,7 +2555,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
