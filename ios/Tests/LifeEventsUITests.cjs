@@ -5532,6 +5532,11 @@ for (const phone of [true,false]) test('Journal card shows clickable area and fu
       {name:'Run',area:'Health',parents:['Trail','Sport']},{name:'Trail',area:'Health',parents:['Outside']}]
   })
   const card=select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
+  for (const trail of card.querySelectorAll('.le-trail')) {
+    const area = trail.querySelector('[data-do="area"]')
+    assert.ok(area.style.getPropertyValue('--dot'))
+    assert.equal(trail.style.getPropertyValue('--dot'), area.style.getPropertyValue('--dot'))
+  }
   assert.deepEqual([...card.querySelectorAll('.le-trail')].map(el=>el.textContent),
     ['Health›#Outside›#Trail›#Run','Health›#Sport›#Run','Career›#Coaching›#Workshop'])
   assert.equal(card.querySelectorAll('[data-do="entryTag"][data-value="Coaching"]').length,1)

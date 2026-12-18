@@ -380,6 +380,8 @@
   gap: 5px;
 }
 /* One opaque swatch for area tags, their table icons and picker icons. */
+#le-journal .le-trail:has([data-do="area"]) .le-entry-tag { --dot: inherit }
+#le-journal .le-trail:has([data-do="area"]) .le-entry-tag,
 #le-journal .le-tag:not(.le-entry-tag),
 #le-journal .le-bubble.le-area-icon,
 #le-journal #le-area-options [role="option"] > span:first-child {

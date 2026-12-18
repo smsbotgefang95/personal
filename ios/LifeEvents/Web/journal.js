@@ -258,12 +258,12 @@
       const group = groups.get(id) || loose
       for (const path of hierarchy.paths(name)) group.push(path.map(chip))
     }
-    const trail = parts => '<span class="le-trail">' + parts.map((part,i) =>
+    const trail = (parts, id) => `<span class="le-trail"${id == null ? '' : ` style="--dot:${areaPaint(id)[0]}"`}>` + parts.map((part,i) =>
       i ? '<span class="le-step"><span aria-hidden="true">›</span>' + part + '</span>' : part
     ).join('') + '</span>'
     return [...groups].map(([id, paths]) => paths.length
-      ? paths.map(path => trail([tag(id), ...path])).join('')
-      : tag(id)).join('') + loose.map(trail).join('')
+      ? paths.map(path => trail([tag(id), ...path], id)).join('')
+      : tag(id)).join('') + loose.map(path => trail(path)).join('')
   }
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
