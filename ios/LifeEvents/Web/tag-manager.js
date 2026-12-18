@@ -235,6 +235,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       const {rows, label, undo, revision} = preview
       const stale = replica.cache.revision !== revision || replica.cache.pending.length
       return wrap(`<h2>${esc(label)}</h2>
+        ${preview.mergeInfo ? `<div class="le-block"><strong>${undo?'Merged tag being undone':'Merged tag'}</strong>
+          <p>Life Area · ${esc(preview.mergeInfo.area)}</p><p>Parents · ${esc(preview.mergeInfo.parents)}</p>
+          <p>Children · ${esc(preview.mergeInfo.children)}</p>
+          ${preview.mergeInfo.internal?'<p>Links between merged tags collapse into the same tag.</p>':''}
+          <p>Each journal entry stays separate. Hidden and archived entries stay unchanged.</p></div>` : ''}
         <p>${preview.catalog && !rows.length ? 'Only the tag directory changes. Manual Life Areas stay in place.' : rows.length+' journal entries will change.'} ${preview.conversion ? 'Check the name and tags on each entry.' : preview.catalog ? '' : 'Only tags will be updated.'}</p>
         <p class="le-mini">${undo ? 'Restores the original spelling and order.' : 'Undo is available on this device until the next tag operation or app reload.'}</p>
         ${stale ? '<p role="alert">Journal changed. Sync and preview again.</p>' : ''}
@@ -293,7 +298,13 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         <option value="*" disabled ${group.from==='*'?'selected':''}>Choose current parent</option>
         ${parentOptions(names.filter(n=>used.has(key(n))),group.from)}</select></label>
         <p class="le-mini">Only tags directly linked to this parent will change. Other parents stay linked.</p>` : ''}
-      ${group.mode==='tmRemoveParent' ? '' : group.mode!=='tmAreaMode' ? `<label>${editingLink()?'New parent':'Parent tag'}<select id="tm-parent-destination">
+      ${group.mode==='tmMergeMode' ? `<label>Merge into<input id="tm-merge-name" list="tm-merge-options"
+        maxlength="100" autocapitalize="off" autocomplete="off" placeholder="Choose or type a tag" value="${esc(group.destination)}"></label>
+        <datalist id="tm-merge-options">${names.map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
+        <label>Life Area for merged tag<select id="tm-merge-area">
+          <option value="">Keep destination or shared area</option>${options(group.mergeArea)}</select></label>
+        <p class="le-mini">Select at least two tags. The destination can be selected, another existing tag or a new name. Only visible journal entries are retagged.</p>`
+        : group.mode==='tmRemoveParent' ? '' : group.mode!=='tmAreaMode' ? `<label>${editingLink()?'New parent':'Parent tag'}<select id="tm-parent-destination">
         <option value="*" disabled ${group.to==='*'?'selected':''}>Choose parent tag</option>
         ${parentOptions(names,group.to)}</select></label>
         ${editingLink()?'':'<p class="le-mini">Keeps existing parents and skips tags already linked to this parent.</p>'}`
@@ -324,9 +335,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       }).join('')}`)
   }
   const modes = {tmAreaMode:'Assign Life Area',tmParentMode:'Add parent tag',
-    tmRemoveParent:'Remove parent',tmReplaceParent:'Replace parent'}
+    tmRemoveParent:'Remove parent',tmReplaceParent:'Replace parent',tmMergeMode:'Merge tags'}
   const editingLink = () => group.mode==='tmRemoveParent' || group.mode==='tmReplaceParent'
-  const canPreview = () => group.ids.size && (!editingLink() || group.from!=='*') &&
+  const canPreview = () => group.mode==='tmMergeMode' ? group.ids.size>=2 && !!group.destination.trim() :
+    group.ids.size && (!editingLink() || group.from!=='*') &&
     (group.mode==='tmRemoveParent' || group.to!=='*') &&
     (group.mode!=='tmReplaceParent' || group.from!==group.to)
   function updateSelection() {
@@ -373,6 +385,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       else group.ids.delete(id)
       return updateSelection()
     }
+    if (el.id==='tm-merge-name') {
+      group.destination = el.value
+      return updateSelection()
+    }
+    if (el.id==='tm-merge-area') group.mergeArea = el.value
     if (el.id==='tm-parent-source') {
       group.from = el.value
       return updateSelection()
@@ -400,7 +417,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     const rows = []
     if (undo) batch = last.batch
     const conversion = undo ? last.conversion : !batch && converting
-    let label, catalog, assignmentChanges
+    let label, catalog, assignmentChanges, mergeInfo
     const before = data.tagCatalog || []
     const without = name => before.filter(t=>key(t.name)!==key(name))
     const add = (e,after,peopleAfter) => rows.push({id:e.id, before:e.entryTags, after,
@@ -417,8 +434,43 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         if (!e || e.entryTags !== r.after || (conversion && !Journal.equal(e.people,r.peopleAfter))) return notify('Affected entries changed. Undo would overwrite edits.')
         add(e,r.before,r.peopleBefore)
       }
+      mergeInfo = last.mergeInfo
       label = 'Undo · ' + last.label
       assignmentChanges = last.assignmentChanges?.map(c=>({name:c.name,from:c.to,to:c.from}))
+    } else if (operation==='tmMerge') {
+      if (group.revision!==revision || [...group.ids].some(id=>!list.has(id)))
+        return notify('Tags changed. Cancel and select again.')
+      const name = group.destination.trim().replace(/^[#＃]+/,'').trim()
+      if (!canPreview() || !name || /[,，#＃]/.test(name)) return notify('Select two or more tags and enter one destination.')
+      const destId = key(name)
+      const dest = list.get(destId)?.name || name
+      const ids = new Set([destId,...group.ids])
+      const members = [...ids].map(id=>list.get(id)).filter(Boolean)
+      const areasUsed = [...new Set(members.map(t=>t.area).filter(Boolean))]
+      const mapped = group.mergeArea || list.get(destId)?.area || (areasUsed.length===1 ? areasUsed[0] : '')
+      if (!mapped && areasUsed.length>1) return notify('These tags have different Life Areas. Choose one for the merged tag.')
+      const unique = names => [...new Map(names.map(n=>[key(n),n])).values()]
+      const parents = unique(members.flatMap(t=>t.parents || []).filter(n=>!ids.has(key(n))))
+      const redirect = n => ids.has(key(n)) ? dest : n
+      const children = []
+      catalog = before.filter(t=>!ids.has(key(t.name))).map(t=>{
+        if (!t.parents?.some(n=>ids.has(key(n)))) return t
+        children.push(t.name)
+        return {...t,parents:unique(t.parents.map(redirect))}
+      })
+      const merged = {...before.find(t=>key(t.name)===destId),name:dest,area:mapped}
+      if (parents.length) merged.parents = parents
+      else delete merged.parents
+      catalog.push(merged)
+      for (const e of events) {
+        const old = tags(e)
+        if (!old.some(n=>ids.has(key(n)) && n!==dest)) continue
+        add(e,unique(old.map(redirect)).join(', '))
+      }
+      const describe = names => names.map(n=>'#'+n).join(', ') || 'None'
+      label = 'Merge '+describe(members.filter(t=>key(t.name)!==destId).map(t=>t.name))+' → #'+dest
+      mergeInfo = {parents:describe(parents),children:describe(children),area:mapped || 'Unassigned',
+        internal:members.some(t=>t.parents?.some(n=>ids.has(key(n))))}
     } else if (operation==='tmAssign') {
       if (group.revision!==revision) return notify('Tags changed. Cancel and select again.')
       if (!canPreview()) return notify('Select tags and complete the assignment.')
@@ -559,12 +611,12 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     if (catalog && !undo && tagGraph(catalog).cyclic()) return notify('A tag cannot be its own ancestor. Remove the circular link.')
     if (!rows.length && !catalog) return notify('No changes to preview.')
-    preview = {assignmentChanges,catalog,before,rows, revision, label, undo, conversion, batch}
+    preview = {mergeInfo,assignmentChanges,catalog,before,rows, revision, label, undo, conversion, batch}
     render()
   }
   async function act(action,value) {
     if (busy) return
-    if (action==='tmStart') group = {ids:new Set(),mode:'tmAreaMode',from:'*',to:'*',revision:replica.cache.revision}
+    if (action==='tmStart') group = {ids:new Set(),mode:'tmAreaMode',destination:'',mergeArea:'',from:'*',to:'*',revision:replica.cache.revision}
     if (Object.hasOwn(modes,action) && group.mode!==action) {
       if (!editingLink()) group.from = filterParent.startsWith('p:') ? filterParent : '*'
       group.mode = action
@@ -575,7 +627,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       for (const row of main.querySelectorAll('.tm-item:not([hidden])')) group.ids.add(key(row.dataset.value))
     }
     if (action==='tmClear') group.ids.clear()
-    if (action==='tmAssign') return plan(false,false,action)
+    if (action==='tmAssign') return plan(false,false,group.mode==='tmMergeMode'?'tmMerge':action)
     if (action==='tmCancel' && group) { preview = null; return render() }
     if (action==='tmParents' || action==='tmChildren') {
       const list = index(visible(replica.view.data))
@@ -646,7 +698,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       try {
         await replica.applyReviewed(revision,{...data,events,...(p.catalog ? {tagCatalog:p.catalog} : {})})
         if (p.batch && !p.undo) choices.clear()
-        last = p.undo ? null : {assignmentChanges:p.assignmentChanges,catalog:p.catalog,before:p.before,batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
+        last = p.undo ? null : {mergeInfo:p.mergeInfo,assignmentChanges:p.assignmentChanges,catalog:p.catalog,before:p.before,batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
         const keep = {filterArea,filterParent,search}
         reset()
         if (p.assignmentChanges) ({filterArea,filterParent,search} = keep)
