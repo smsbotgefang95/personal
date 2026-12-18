@@ -1211,7 +1211,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     if (decision) initial.again = raw?.again || ''
     const dates = `<div class="le-pair">${field('date', 'Date', 'YYYY-MM-DD')}${field('endDate', 'End date (optional)', 'YYYY-MM-DD')}</div>
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}`
-    const notes = field('notes', 'Notes', 'What stood out?', 5)
+    const notes = field('notes', decision ? 'Notes' : 'Event', 'What stood out?', 5)
     const people = '<div id="le-people"></div>'
     return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'A moment worth remembering…')}
    ${decision ? dates + people : notes}
