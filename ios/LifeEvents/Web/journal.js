@@ -298,7 +298,7 @@
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => x.journal
-    ? x.raw.noteFormat === "markdown" ? window.journalProse(text, esc)
+    ? x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false)
     : esc(text).replace(/\r?\n(?:[ \t]*\r?\n)+/g, '<span class="le-paragraph-gap"></span>')
     : noteHTML(text)
   // Keep the original note for searching, editing and existing book sources.
@@ -3488,7 +3488,7 @@
     if (draftKey) {
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
-      if (!editor.guided) $('#le-editor [name="notes"]').focus({ preventScroll: true })
+      if (!editor.guided) ($('#le-editor .le-rich') || $('#le-editor [name="notes"]')).focus({ preventScroll: true })
     }
     if (v === 'merge')
       window.JournalMergeView({

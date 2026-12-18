@@ -3041,4 +3041,10 @@ body {
 #le-journal .le-format button:nth-child(2) { font:italic 18px Georgia,serif }
 #le-journal .le-format button:is(:hover,[aria-pressed=true]) { background:#176555; color:white }
 #le-journal .le-section-title { font-size:1.3em; line-height:1.6; font-weight:750 }
-#le-journal .le-preview { white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; border-left:3px solid #176555 }
+#le-journal .le-field .le-rich { min-height: 16em; max-height: 55vh; resize: vertical; font-size:16px }
+#le-journal .le-rich h2 { margin:0; font: 750 1.3em/1.6 var(--sans); color:inherit }
+#le-journal .le-rich :is(ul,ol) { margin:0; padding-inline-start:1.6em }
+#le-journal .le-rich ul { list-style:disc }
+#le-journal .le-rich ol { list-style:decimal }
+#le-journal .le-rich li { display:list-item; margin:0 }
+#le-journal .le-field textarea[hidden] { display:none }

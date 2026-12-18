@@ -133,6 +133,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const input = rows
       ? `<textarea ${attrs} rows="${rows}">\n${esc(initial[name])}</textarea>`
       : `<input ${attrs} type="${type}" value="${esc(initial[name])}">`
+    if (journal && name === 'notes') return `<div class="le-field"><span id="le-body-label">${label}</span>${input}</div>`
     return `<label class="le-field">${label}${input}</label>`
   }
   function lessonFields() {
@@ -346,7 +347,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     })
     return true
   }
-  let formatted = draft?.formatted ?? (raw?.noteFormat === "markdown")
+  let noteFormat = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : raw?.noteFormat || '')
   function mount(names, aliases, displayPerson) {
     const container = document.getElementById('le-people')
     if (!container) return
@@ -372,7 +373,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       })
     }
     // Use the native input event so Return also works on the iPhone keyboard.
-    if (journal) mountJournalTools(notes, esc, () => { formatted = true }, formatted)
+    if (journal) mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value })
     if (!journal && !mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
@@ -429,7 +430,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
-      ...(formatted ? {formatted} : {}),
+      ...(journal ? {noteFormat} : {}),
       id: raw?.id ?? ensureId(), createdAt, base: raw,
       ...(quarter?{quarter,planning:readPlanning(controls)}:{}),
       linkedIds: [...linked], reviewPeriod: review, promptIndex: guided ? promptIndex : undefined,
@@ -516,7 +517,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       }
     }
     if (raw?.actionStatus && 'action' in fields) fields.actionStatus = 'Open'
-    if (journal && formatted && raw?.noteFormat !== "markdown") fields.noteFormat = "markdown"
+    if (journal && noteFormat !== (raw?.noteFormat || '')) fields.noteFormat = noteFormat
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
@@ -532,66 +533,143 @@ window.journalProse = (text, esc) => text.split(/\r?\n/).map(line => {
   return heading ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
 }).join('\n').replace(/\n(?:[ \t]*\n)+/g, '<span class="le-paragraph-gap"></span>')
 
-function mountJournalTools(notes, esc, enable, formatted) {
+// Keep prose available to search, export and older clients. Formatting stores
+// only block types and UTF-16 run lengths. Never restore user-supplied HTML.
+function renderJournalText(text, format, esc, editing) {
+  if (!editing && format === 'markdown') return window.journalProse(text, esc)
+  let styles
+  if (typeof format === 'string' && format.startsWith('rich1:')) {
+    try { styles = JSON.parse(format.slice(6)) } catch { styles = null }
+  }
+  const lines = text.split('\n')
+  let list = '', number = 0, html = ''
+  for (const [i,line] of lines.entries()) {
+    let body = esc(line), kind = ''
+    if (format === 'markdown') {
+      const prefix = line.match(/^(##|•|\d+\.) /)?.[0] || ''
+      kind = prefix === '## ' ? 'h' : prefix === '• ' ? 'ul' : prefix ? 'ol' : ''
+      body = window.journalProse(line.slice(prefix.length), esc)
+    } else if (Array.isArray(styles?.[i])) {
+      const [block, runs] = styles[i]
+      let offset = 0, result = ''
+      if (Array.isArray(runs)) {
+        for (const run of runs) {
+          if (!Array.isArray(run) || !Number.isSafeInteger(run[0]) || run[0] <= 0) break
+          const [length, flags] = run
+          let part = esc(line.slice(offset,offset+length))
+          if (flags & 1) part = '<strong>'+part+'</strong>'
+          if (flags & 2) part = '<em>'+part+'</em>'
+          result += part
+          offset += length
+        }
+        if (offset === line.length) { body = result; kind = block }
+      }
+    }
+    const next = kind === 'ul' || kind === 'ol' ? kind : ''
+    if (list !== next) {
+      if (editing && list) html += '</'+list+'>'
+      list = next
+      number = 0
+      if (editing && list) html += '<'+list+'>'
+    }
+    if (editing) {
+      const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
+      html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
+    } else {
+      if (i) html += '\n'
+      html += list === 'ol' ? ++number+'. ' : list ? '• ' : ''
+      html += kind === 'h' ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
+    }
+  }
+  if (editing && list) html += '</'+list+'>'
+  return editing ? html : html.replace(/\n(?:[ \t]*\n)+/g, '<span class="le-paragraph-gap"></span>')
+}
+
+function readJournalText(box) {
+  const lines = [], styles = []
+  let row, styled = false
+  function begin(kind) {
+    row = []
+    styles.push([kind,row])
+    lines.push('')
+    if (kind) styled = true
+  }
+  function visit(node, flags = 0, kind = '') {
+    if (node.nodeType === 3) {
+      node.data.split('\n').forEach((text,i) => {
+        if (i || !row) begin(kind)
+        if (!text) return
+        lines[lines.length-1] += text
+        if (flags) styled = true
+        if (row.at(-1)?.[1] === flags) row.at(-1)[0] += text.length
+        else row.push([text.length, flags])
+      })
+      return
+    }
+    if (node.nodeType !== 1) return
+    const tag = node.localName
+    if (tag === 'br') {
+      if (!row || node.nextSibling) begin(kind)
+      return
+    }
+    const block = ['h2','div','p','li'].includes(tag)
+    if (tag === 'li') kind = node.parentElement.localName === 'ol' ? 'ol' : 'ul'
+    if (tag === 'h2') kind = 'h'
+    if (block && !node.firstChild?.matches?.('div,p,h2,ul,ol')) begin(kind)
+    if (tag === 'b' || tag === 'strong' || /bold|[6-9]00/.test(node.style.fontWeight)) flags |= 1
+    if (tag === 'i' || tag === 'em' || node.style.fontStyle === 'italic') flags |= 2
+    for (const child of node.childNodes) visit(child, flags, kind)
+    if (block) row = null
+  }
+  for (const child of box.childNodes) visit(child)
+  return [lines.join('\n'), styled ? 'rich1:'+JSON.stringify(styles) : '']
+}
+
+function mountJournalTools(notes, esc, format, update) {
   const bar = document.createElement('div')
   bar.className = 'le-format'
   bar.setAttribute('role','group')
   bar.setAttribute('aria-label','Journal formatting')
-  const preview = document.createElement('div')
-  preview.className = 'le-note le-preview'
-  preview.hidden = true
-  notes.parentElement.before(bar)
-  notes.parentElement.after(preview)
-  const render = () => {
-    if (!preview.hidden) preview.innerHTML = formatted ? window.journalProse(notes.value, esc) : esc(notes.value)
+  const box = document.createElement('div')
+  box.className = 'le-note-editor le-rich'
+  box.contentEditable = 'true'
+  box.setAttribute('role','textbox')
+  box.setAttribute('aria-multiline','true')
+  box.setAttribute('aria-labelledby','le-body-label')
+  box.innerHTML = renderJournalText(notes.value, format, esc, true)
+  notes.hidden = true
+  notes.after(bar,box)
+  function sync() {
+    const [value,style] = readJournalText(box)
+    notes.value = value
+    update(style)
+    notes.dispatchEvent(new Event('input',{bubbles:true}))
   }
-  notes.addEventListener('input', render)
-  const prefixes = {Heading:'## ', Bullets:'• ', Numbers:'1. '}
-  function apply(name) {
-    const value = notes.value
-    let a = notes.selectionStart, b = notes.selectionEnd
-    const mark = {Bold:'**', Italic:'_'}[name]
-    let replacement, start, end
-    if (mark) {
-      const n = mark.length
-      const unwrap = a >= n && value.slice(a-n,a) === mark && value.startsWith(mark,b)
-      if (unwrap) { a -= n; b += n }
-      const part = value.slice(a,b)
-      const remove = unwrap || (part.length >= 2*n && part.startsWith(mark) && part.endsWith(mark))
-      replacement = remove ? part.slice(n,-n) : mark + part + mark
-      start = a + (remove ? 0 : n)
-      end = a + replacement.length - (remove ? 0 : n)
-    } else {
-      const caret = a === b
-      if (!caret && value[b-1] === '\n') b--
-      a = value.slice(0,a).lastIndexOf('\n') + 1
-      const newline = value.indexOf('\n', b)
-      b = newline < 0 ? value.length : newline
-      const lines = value.slice(a,b).split('\n')
-      const matches = line => name === 'Numbers' ? /^\d+\. /.test(line) : line.startsWith(prefixes[name])
-      const remove = lines.every(line => !line || matches(line)) && lines.some(matches)
-      let number = 0
-      replacement = lines.map(line => {
-        if (!line && lines.length > 1) return ''
-        const prefix = name === 'Numbers' ? ++number + '. ' : prefixes[name]
-        return (remove ? '' : prefix) + line.replace(/^(?:##|•|\d+\.) /,'')
-      }).join('\n')
-      end = a + replacement.length
-      start = caret ? end : a
-    }
-    notes.focus()
-    notes.setSelectionRange(a,b)
-    formatted = true
-    enable()
-    // Native insertion keeps the operation in WebKit's undo history.
-    if (!document.execCommand?.('insertText', false, replacement)) {
-      notes.setRangeText(replacement,a,b)
-      notes.dispatchEvent(new Event('input',{bubbles:true}))
-    }
-    notes.setSelectionRange(start,end)
-    render()
+  box.addEventListener('input', event => {
+    event.stopPropagation()
+    sync()
+  })
+  box.addEventListener('paste', event => {
+    event.preventDefault()
+    const text = event.clipboardData?.getData('text/plain')
+    if (text) document.execCommand('insertText',false,text)
+  })
+  box.addEventListener('drop', event => event.preventDefault())
+  const commands = [
+    ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
+    ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList']
+  ]
+  let saved
+  const active = command => command === 'formatBlock'
+    ? document.queryCommandValue(command).toLowerCase() === 'h2'
+    : document.queryCommandState(command)
+  function refresh() {
+    const selection = window.getSelection()
+    if (!selection.rangeCount || !box.contains(selection.anchorNode) || !box.contains(selection.focusNode)) return
+    saved = selection.getRangeAt(0).cloneRange()
+    commands.forEach(([, ,command],i) => bar.children[i].setAttribute('aria-pressed',String(active(command))))
   }
-  for (const [name,label] of Object.entries({Bold:'B',Italic:'I',Heading:'Heading',Bullets:'• List',Numbers:'1. List',Preview:'Preview'})) {
+  for (const [name,label,command] of commands) {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = label
@@ -599,16 +677,29 @@ function mountJournalTools(notes, esc, enable, formatted) {
     button.setAttribute('aria-label',name)
     button.onmousedown = event => event.preventDefault()
     button.onclick = () => {
-      if (name !== 'Preview') return apply(name)
-      preview.hidden = !preview.hidden
-      button.setAttribute('aria-pressed',String(!preview.hidden))
-      render()
+      const range = saved
+      box.focus({preventScroll:true})
+      if (range && !box.contains(window.getSelection().anchorNode) && box.contains(range.commonAncestorContainer)) {
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+      }
+      const value = command === 'formatBlock' ? (active(command) ? 'div' : 'h2') : null
+      document.execCommand(command,false,value)
+      refresh()
     }
     bar.append(button)
   }
-  notes.addEventListener('keydown', event => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
-    const name = {b:'Bold',i:'Italic'}[event.key.toLowerCase()]
-    if (name) { event.preventDefault(); apply(name) }
+  box.addEventListener('keydown',event => {
+    const command = {b:'bold',i:'italic'}[event.key.toLowerCase()]
+    if (!command || !(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
+    event.preventDefault()
+    document.execCommand(command)
+    refresh()
   })
+  function selectionChanged() {
+    if (!box.isConnected) document.removeEventListener('selectionchange',selectionChanged)
+    else refresh()
+  }
+  document.addEventListener('selectionchange',selectionChanged)
 }
