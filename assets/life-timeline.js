@@ -160,7 +160,10 @@ const Journal = (() => {
       if(p.type==='experiment'){
         const v=p.value, other=data.experiments?.[p.id]??null
         check(v.id===p.id&&validDate(v.updated)&&typeof v.created==='string'&&Array.isArray(v.refs)&&v.refs.every(k=>typeof k==='string'))
-        if(v.kind==='trial'){
+        if(v.kind==='transformation'){
+          const match=/^transformation-(Monthly|Quarterly|Yearly)-(\d{4}-\d{2}-01)$/.exec(v.id)
+          check(match&&validDate(match[2])&&(match[1]==='Monthly'||(match[1]==='Quarterly'?[1,4,7,10]:[1]).includes(Number(match[2].slice(5,7)))))
+        }else if(v.kind==='trial'){
           check(/^trial-[a-f0-9]{32}$/.test(v.id)&&typeof v.title==='string'&&v.title.trim()&&validDate(v.start)&&
             (!v.end||validDate(v.end)&&v.end>=v.start)&&['Idea','Preparing','Experimenting','Reviewing','Adopted','Adjusted','Released'].includes(v.stage))
         }else if(['discovery','practice','milestone','checkin'].includes(v.kind)){
@@ -2290,7 +2293,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 ;
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
-  dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
   supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
@@ -2430,7 +2433,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
     return (rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
-      (dreams?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
+      (dreams?.().dashboard()||"")+(experiments?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
       ${action('dashOpen','Start reflection','calendar')}${action('people','People')}</div></div>`
@@ -5275,7 +5278,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
 ;
 'use strict'
 // The three record types sync independently. Tracker rows only enter the rendered view.
-window.LifeExperiments=function({state,getState,data,stories,areas,now,planningSources,planId,esc,btn,link,cover,
+window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data,stories,areas,now,planningSources,planId,esc,btn,link,cover,
   drafts,persistDrafts,change,undo,render,savePlanEdit,notify,browser,timeSnapshot,timeStats,timeBusy,timeFailure,duration}){
   const db=data.experiments||{}, id=state.ref
   const titles={xpHome:'My Life Experiments',xpCompare:'Before & After Comparison',xpJournal:'Experiment Journal & Observations'}
@@ -5366,12 +5369,78 @@ window.LifeExperiments=function({state,getState,data,stories,areas,now,planningS
       note([x.group,x.area,x.kind==='practice'?decision(x):''].filter(Boolean).join(' · '))+
       answers(x,fields[x.kind],index)+related(id)+reviews.map(r=>box(r.date+' · '+r.decision,answers(r,fields.checkin,index))).join(''))
   }
+  const reviewTitle='Personal Transformation Review', boardTitle='Learning About Myself'
+  const periods=['Monthly','Quarterly','Yearly']
+  const promptsForReview={
+    changed:'What have I changed about the way I live?',
+    happier:'Which changes have made me happier?',
+    learned:'What have I learned about myself?',
+    assumptions:'Which assumptions turned out to be wrong?',
+    habit:'What am I still doing out of habit?',
+    released:'What have I gained by letting something go?',
+    next:'What would I like to experiment with next?',
+    becoming:'Am I becoming the person I want to be?'
+  }
+  const reviewId=p=>'transformation-'+p.kind+'-'+p.start
+  function periodFor(key){
+    const kind=key?.split('-')[1]
+    return periods.includes(kind)?reviewPeriod(kind,key.slice(-10)):reviewPeriod('Monthly',now)
+  }
+  function transform(){
+    const p=periodFor(id),key=reviewId(p),saved=db[key]
+    cover(reviewTitle,p.label)
+    const prev=adjacentReview(p,-1),next=adjacentReview(p,1)
+    const controls=row(periods.map(kind=>button('xpPeriod',kind,reviewId(reviewPeriod(kind,p.start<=now&&now<=p.end?now:p.start)),kind===p.kind)).join(''))+
+      row((prev?button('xpPeriod','Earlier',reviewId(reviewPeriod(p.kind,prev))):'')+
+        '<strong>'+esc(p.label)+'</strong>'+(next&&next<=now?button('xpPeriod','Later',reviewId(reviewPeriod(p.kind,next))):''))
+    const evidence=records.filter(x=>{
+      if(x.kind==='trial')return x.start<=p.end&&(!x.end||x.end>=p.start)
+      return x.date>=p.start&&x.date<=p.end
+    }).sort((a,b)=>(a.start||a.date).localeCompare(b.start||b.date))
+    const items=evidence.map(x=>{
+      if(x.kind==='trial')return link('xpDetail','Experiment · '+x.title,x.id)
+      if(x.kind==='observation')return link('xpObservation',x.date+' · '+(x.happened||x.learned||'Observation'),x.id)
+      if(x.kind==='checkin')return link('xpRecord',x.date+' · '+x.decision+' · '+db[x.parent]?.title,x.parent)
+      return books[x.kind]?openRecord(x):''
+    }).join('')
+    const history=records.filter(x=>x.kind==='transformation'&&x.id!==key).sort((a,b)=>b.id.slice(-10).localeCompare(a.id.slice(-10)))
+    return wrap(controls+row(button('xpEdit',drafts['xp:'+key]?'Continue review':saved?'Edit review':'Write review',key,true)+button('xpBoard',boardTitle))+
+      note('Choose any prompts. Your answers stay separate from your guided reflection.')+
+      (items?'<details class="lc-box"><summary>Revisit this period</summary>'+items+'</details>':'')+
+      Object.entries(promptsForReview).map(([k,q])=>box(q,saved?.[k]?'<p>'+esc(saved[k])+'</p>':'')).join('')+
+      (history.length?box('Other saved reviews',history.map(x=>link('xpTransform',periodFor(x.id).label,x.id)).join('')):''))
+  }
+  function dashboard(full=false){
+    const discoveries=records.filter(x=>x.kind==='discovery')
+    const featured=discoveries.filter(x=>x.featured==='Yes').sort((a,b)=>a.id.localeCompare(b.id))
+    const pick=featured.length?featured[Math.floor(Date.parse(now)/86400000)%featured.length]:null
+    const practices=records.filter(x=>x.kind==='practice')
+    const stats=[
+      ['Active experiments',trials.filter(x=>x.stage==='Experimenting'&&(!x.end||x.end>=now)&&x.start<=now)],
+      ['Ready to review',trials.filter(x=>x.stage==='Reviewing'||x.stage==='Experimenting'&&x.end&&x.end<now)],
+      ['Personal discoveries',discoveries],
+      ['Practices worth keeping',practices.filter(x=>!['Pause','Release'].includes(decision(x)))],
+      ['Things I have released',[...trials.filter(x=>x.stage==='Released'),...practices.filter(x=>decision(x)==='Release')]]
+    ]
+    const idea=trials.find(x=>x.stage==='Idea')
+    const last=records.filter(x=>x.kind==='transformation'&&x.next).sort((a,b)=>b.updated.localeCompare(a.updated))[0]
+    const card=box('Something I have learned about myself',pick?openRecord(pick)+note(pick.context||''):
+      note('Select “Feature on dashboard” when editing a discovery to include it in the daily rotation.'))
+    const counts='<div class="dr-stats">'+stats.map(([name,list],i)=>btn('xpStats','<strong>'+list.length+'</strong>'+esc(name),'le-ghost xp-stat',String(i))).join('')+'</div>'
+    const actions=row(button('xpTransform',reviewTitle)+button('xpHome',titles.xpHome))
+    const next=box('Something to try next',last?link('xpTransform',last.next,last.id):idea?link('xpDetail',idea.title,idea.id):note('Save an experiment as an idea or name your next step in a review.'))
+    if(!full)return '<section class="lc-box pv-summary">'+link('xpBoard',boardTitle)+counts+card+next+actions+'</section>'
+    const group=stats[state.ref]
+    cover(group?group[0]:boardTitle,group?boardTitle:'Experiments, discoveries and practices')
+    if(group)return wrap(row(button('xpBoard',boardTitle))+(group[1].map(x=>x.kind==='trial'?link('xpDetail',x.title,x.id):openRecord(x)).join('')||note('No matching records yet.')))
+    return wrap(actions+counts+card+next+row(button('xpWorks',books.discovery[0])+button('xpHabits',books.practice[0])+button('xpPath',books.milestone[0])))
+  }
   function manualFields(x){
     const review=x.kind==='checkin'
     return (review?pick('decision','My decision',x.decision,decisions):field('title',books[x.kind][2],x.title,'text'))+
       field('date',review?'Review date':'Date',x.date,'date')+
       (review?'':pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])]))+
-      (x.kind==='discovery'?pick('group','Collection',x.group,groups):'')+
+      (x.kind==='discovery'?pick('group','Collection',x.group,groups)+pick('featured','Feature on dashboard',x.featured,['No','Yes']):'')+
       Object.entries(fields[x.kind]).map(([k,t])=>field(k,t,x[k])).join('')+
       '<h3>Optional connections</h3>'+note('Select sources to revisit. Linking does not edit a plan, commitment or memory.')+
       field('query','Find experiments, observations, decisions, lessons or plans','','search')+'<div id="xp-options">'+choices()+'</div>'
@@ -5405,7 +5474,7 @@ window.LifeExperiments=function({state,getState,data,stories,areas,now,planningS
   }
   function home(){
     cover(titles.xpHome,'Try a change at your own pace')
-    return wrap(row(button('xpNew','New experiment','',true)+button('xpDetail','Sample experiment','sample'))+nav('')+
+    return wrap(row(button('xpTransform',reviewTitle)+button('xpBoard',boardTitle))+row(button('xpNew','New experiment','',true)+button('xpDetail','Sample experiment','sample'))+nav('')+
       row(button('xpWorks',books.discovery[0])+button('xpHabits',books.practice[0])+button('xpPath',books.milestone[0]))+
       Object.entries(drafts).filter(([k])=>k.startsWith('xp:')).map(([k,d])=>link('xpEdit','Continue draft · '+(d.fields.title||d.fields.date||'Experiment'),k.slice(3))).join('')+
       (trials.map(x=>box(x.title,note(summary(x))+link('xpDetail','View experiment',x.id))).join('')||
@@ -5462,10 +5531,10 @@ window.LifeExperiments=function({state,getState,data,stories,areas,now,planningS
   }
   function editor(){
     const x=state.work, obs=x.kind==='observation',compare=x.kind==='compare'
-    cover(fields[x.kind]?(books[x.kind]?.[0]||'Review practice'):compare?titles.xpCompare:obs?'Observation':state.base?'Edit experiment':'New experiment',db[x.parent]?.title||titles.xpHome)
+    cover(x.kind==='transformation'?reviewTitle:fields[x.kind]?(books[x.kind]?.[0]||'Review practice'):compare?titles.xpCompare:obs?'Observation':state.base?'Edit experiment':'New experiment',x.kind==='transformation'?periodFor(x.id).label:db[x.parent]?.title||titles.xpHome)
     const save=button('xpSave','Save','',true)
     return wrap('<div class="le-form" id="xp-fields">'+row(save+button('xpDiscard','Discard draft'))+'<p role="status" id="xp-status"></p>'+
-      (fields[x.kind]?manualFields(x):compare?dimensions.map((t,i)=>box(t,'<div class="xp-pair">'+field('before'+i,'Before',x['before'+i])+field('after'+i,'After',x['after'+i])+'</div>')).join(''):
+      (x.kind==='transformation'?note('All prompts are optional. Save at least one answer.')+Object.entries(promptsForReview).map(([k,t])=>field(k,t,x[k])).join(''):fields[x.kind]?manualFields(x):compare?dimensions.map((t,i)=>box(t,'<div class="xp-pair">'+field('before'+i,'Before',x['before'+i])+field('after'+i,'After',x['after'+i])+'</div>')).join(''):
       (obs?field('date','Observation date',x.date,'date'):
         field('title','What would I like to try?',x.title,'text')+pick('stage','Stage',x.stage,stages)+pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])])+
         '<div class="bk-pair">'+field('start','Start date',x.start,'date')+field('end','End date (optional)',x.end,'date')+'</div>')+
@@ -5493,6 +5562,7 @@ window.LifeExperiments=function({state,getState,data,stories,areas,now,planningS
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
   async function act(a,v){
+    if(a==='xpPeriod'){state.ref=v;return render()}
     if(a==='xpMore'){state.limit=(state.limit||15)+15;return options()}
     const adding={xpLearn:'discovery',xpKeep:'practice',xpMark:'milestone',xpCheck:'checkin',xpAdd:v}[a]
     if(adding||['xpNew','xpNote','xpEdit'].includes(a)){
@@ -5503,12 +5573,13 @@ window.LifeExperiments=function({state,getState,data,stories,areas,now,planningS
       const next=getState()
       next.base=base
       next.work=JSON.parse(JSON.stringify(draft?.fields||base||{id:key,kind,refs:[],created:new Date().toISOString(),
-        ...(fields[kind]?{date:now,...(kind==='checkin'?{parent:v}:adding&&a!=='xpAdd'?{refs:['experiment:'+v],area:db[v]?.area||''}:{})}:kind==='trial'?{stage:'Idea',start:now}:kind==='compare'?{parent:key.slice(8)}:{parent:v,date:now})}))
+        ...(kind==='transformation'?{title:periodFor(key).label}:fields[kind]?{date:now,...(kind==='checkin'?{parent:v}:adding&&a!=='xpAdd'?{refs:['experiment:'+v],area:db[v]?.area||''}:{})}:kind==='trial'?{stage:'Idea',start:now}:kind==='compare'?{parent:key.slice(8)}:{parent:v,date:now})}))
     }else if(a==='xpSave'||a==='xpDiscard'){
       const x=state.work
       if(a==='xpSave'){
         read()
         const fail=t=>{const el=root().querySelector('#xp-status');el.textContent=t;el.scrollIntoView({block:'nearest'})}
+        if(x.kind==='transformation'&&!Object.keys(promptsForReview).some(k=>x[k]))return fail('Write at least one answer before saving.')
         if(fields[x.kind]&&(!Journal.validDate(x.date)||x.date>now||(x.kind!=='checkin'&&!x.title)))return fail('Use a date through today and give your entry a title.')
         if(x.kind==='checkin'&&!x.meaning&&!x.next)return fail('Add a review note or next step.')
         if(x.kind==='trial'&&(!x.title||!Journal.validDate(x.start)||x.end&&(!Journal.validDate(x.end)||x.end<x.start)))return fail('Enter a title and a start date. The end cannot precede the start.')
@@ -5523,8 +5594,9 @@ window.LifeExperiments=function({state,getState,data,stories,areas,now,planningS
       delete drafts['xp:'+id]
       if(!await persistDrafts())notify('Could not clear local draft.')
       undo()
-      const view=fields[x.kind]?'xpRecord':x.kind==='trial'?'xpDetail':x.kind==='compare'?'xpCompare':'xpJournal', ref=x.parent||id
-      if(a==='xpSave'&&(getState().view!==view||getState().ref!==ref))change(view,ref)
+      const view=x.kind==='transformation'?'xpTransform':fields[x.kind]?'xpRecord':x.kind==='trial'?'xpDetail':x.kind==='compare'?'xpCompare':'xpJournal', ref=x.parent||id
+      if(a==='xpSave'&&view==='xpTransform'&&getState().view===view)getState().ref=id
+      else if(a==='xpSave'&&(getState().view!==view||getState().ref!==ref))change(view,ref)
     }else change(a,v)
     render()
   }
@@ -5534,8 +5606,8 @@ window.LifeExperiments=function({state,getState,data,stories,areas,now,planningS
     cover('Observation',x?.date||'')
     return wrap(x?answers(x,questions,sources())+link('xpJournal','Original experiment journal',x.parent):note('Observation unavailable'))
   }
-  const page=()=>({xpWorks:manual,xpHabits:manual,xpPath:manual,xpRecord:record,xpObservation:observation,xpHome:home,xpCompare:section,xpJournal:section,xpDetail:detail,xpReview:reflection,xpEditor:editor})[state.view]()
-  return {page,act,input}
+  const page=()=>({xpTransform:transform,xpBoard:()=>dashboard(true),xpStats:()=>dashboard(true),xpWorks:manual,xpHabits:manual,xpPath:manual,xpRecord:record,xpObservation:observation,xpHome:home,xpCompare:section,xpJournal:section,xpDetail:detail,xpReview:reflection,xpEditor:editor})[state.view]()
+  return {page,act,input,dashboard}
 }
 
 ;
@@ -6815,7 +6887,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
       ${link('rhReview','Life Alignment Review',rhythmKey(period))}
-      ${period.kind!=='Weekly'?link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
+      ${period.kind!=='Weekly'?link('xpTransform','Personal Transformation Review','transformation-'+period.kind+'-'+period.start)+link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
       <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
         <div class="le-row">${btn('begin', title, 'le-go')}
@@ -8352,7 +8424,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
   function experiments(){
-    return window.LifeExperiments({state,getState:()=>state,data:replica.view.data,stories,areas,now:today(),
+    return window.LifeExperiments({reviewPeriod,adjacentReview,state,getState:()=>state,data:replica.view.data,stories,areas,now:today(),
       planningSources:rhythmSources,planId,esc,btn,link,cover,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,
       browser,timeSnapshot,timeStats,timeBusy,timeFailure,duration})
   }
@@ -8395,7 +8467,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -8432,7 +8504,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
-    xpWorks:experimentPage,xpHabits:experimentPage,xpPath:experimentPage,xpRecord:experimentPage,xpObservation:experimentPage,
+    xpTransform:experimentPage,xpBoard:experimentPage,xpStats:experimentPage,xpWorks:experimentPage,xpHabits:experimentPage,xpPath:experimentPage,xpRecord:experimentPage,xpObservation:experimentPage,
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
@@ -8541,7 +8613,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
