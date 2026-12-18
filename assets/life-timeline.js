@@ -3597,7 +3597,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     shared:{title:'Goal or experience',stage:'Stage',plan:'What we want to do',when:'Planned or actual date',reflection:'Looking back together'},
     review:{period:'Review period',joy:'Who brought me joy?',support:'Whom did I support?',closer:'Which relationships grew stronger?',care:'Which relationships did I neglect?',repair:'Whom could I thank, forgive or apologize to?',time:'How did I make time for loved ones?',become:'What kind of family member, friend or partner do I want to become?',practice:'How can I live my values and principles?'}
   }
-  const choices={group:['','Family','Close friends','Friends','Classmate','Mentors','Colleagues / business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
+  const choices={group:['','Family','Close friends','Friends','Classmate','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
   const db=data.relationships||{}, name=p=>PeopleMerge.normalize(data,p||'')
@@ -3625,7 +3625,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
   function control(k,label,x){
     const v=x[k]||''
     if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+label+'</label>'
-    const input=choices[k]?'<select name="'+k+'">'+choices[k].map(t=>option(t,t||'Optional',v)).join('')+'</select>':
+    const input=choices[k]?'<select name="'+k+'">'+(k==='group' && v==='Colleagues / business partners' ? [...choices[k],v] : choices[k]).map(t=>option(t,t||'Optional',v)).join('')+'</select>':
       dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+label+input+'</label>'
   }
