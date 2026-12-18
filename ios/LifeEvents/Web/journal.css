@@ -2948,3 +2948,20 @@ body {
 #le-journal :is(.lc-timeline-tools,.lc-directory) summary::-webkit-details-marker { display:none }
 #le-journal :is(.lc-timeline-tools,.lc-directory) details[open] > summary > .le-i { transform:rotate(180deg) }
 #le-journal .lc-timeline-tools .le-link { display:flex }
+
+#le-journal .le-meta .le-cats { min-width: 0; }
+#le-journal .le-trail, #le-journal .le-step {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  gap: 4px;
+  color: var(--sub);
+}
+#le-journal .le-trail { flex-wrap: wrap; }
+#le-journal .le-trail .le-tag {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

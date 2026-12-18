@@ -5289,3 +5289,17 @@ for(const phone of [true,false]){
     assert.ok(action('read',saved[0].id))
   })
 }
+
+for (const phone of [true,false]) test('Journal card shows clickable area and full tag paths '+phone, async t=>{
+  const {remote,select,data}=await screen(t,phone)
+  await remote(d=>{
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Coaching, Workshop, Run'})
+    d.tagCatalog=[{name:'Coaching',area:'Career'},{name:'Workshop',area:'Career',parents:['Coaching']},
+      {name:'Run',area:'Health',parents:['Trail','Sport']},{name:'Trail',area:'Health',parents:['Outside']}]
+  })
+  const card=select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
+  assert.deepEqual([...card.querySelectorAll('.le-trail')].map(el=>el.textContent),
+    ['Health›#Outside›#Trail›#Run','Health›#Sport›#Run','Career›#Coaching›#Workshop'])
+  assert.equal(card.querySelectorAll('[data-do="entryTag"][data-value="Coaching"]').length,1)
+  assert.equal(data().events[0].entryTags,'Coaching, Workshop, Run')
+})
