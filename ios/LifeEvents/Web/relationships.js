@@ -59,7 +59,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     shared:{title:'Goal or experience',stage:'Stage',plan:'What we want to do',when:'Planned or actual date',reflection:'Looking back together'},
     review:{period:'Review period',joy:'Who brought me joy?',support:'Whom did I support?',closer:'Which relationships grew stronger?',care:'Which relationships did I neglect?',repair:'Whom could I thank, forgive or apologize to?',time:'How did I make time for loved ones?',become:'What kind of family member, friend or partner do I want to become?',practice:'How can I live my values and principles?'}
   }
-  const choices={group:['','Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Coach','Coachee','Mentee','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
+  const choices={group:['','Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Mentee','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
   const db=data.relationships||{}, name=p=>PeopleMerge.normalize(data,p||'')
@@ -110,7 +110,17 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     return 'Journal labels · '+(profileGroups(x).join(' · ')||'None')
   }
   function editor(){
-    const x=drafts[draftKey]?.fields||state.initial, k=x.kind, p=name(x.person)
+    const x={...(drafts[draftKey]?.fields||state.initial)}, k=x.kind, p=name(x.person)
+    // Keep retired labels editable without changing saved profiles on open.
+    if(k==='circle'){
+      const retired=g=>g==='Coach'||g==='Coachee'
+      if(retired(x.group)){
+        if(!x.custom?.trim()) x.custom=x.group
+        x.group='Custom'
+      }
+      const extra=(x.additionalGroups||[]).filter(retired)
+      if(extra.length) x.additionalCustom=[...extra,x.additionalCustom].filter(Boolean).join('\n')
+    }
     cover(menu[k][0],state.base?'Update · previous versions are kept':'New entry')
     const options=[...references()].filter(([id,s])=>k==='review'?id.startsWith('pv:'):
       k==='shared'&&!s.story&&!id.startsWith('pv:')&&!s.ref.startsWith('fwDay:'))
