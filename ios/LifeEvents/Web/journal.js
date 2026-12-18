@@ -426,10 +426,9 @@
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
-        const paint = `style="${ac(i)}"`
-        return btn('area', `<span class="le-bubble">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i, paint) +
-          btn('monthArea', count, '', i, `${paint} aria-label="${esc(name)}, ${count} in ${period}"`) +
-          btn('area', list.length, '', i, `${paint} aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
+        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
+          btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
+          btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
   }
   function filtered() {

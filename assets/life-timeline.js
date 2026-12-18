@@ -5233,6 +5233,13 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   let source = '', target = '', search = '', alpha = false, preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
+  const menuAreas = areas.slice()
+  const health = menuAreas.indexOf('Health')
+  const character = menuAreas.indexOf('Character')
+  if (health >= 0 && character >= 0) {
+    menuAreas.splice(character, 1)
+    menuAreas.splice(menuAreas.indexOf('Health') + 1, 0, 'Character')
+  }
   let adding = false, area = ''
   function index(events) {
     const map = new Map()
@@ -5431,7 +5438,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
     const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
-      <option value="">Unassigned</option>${areas.map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
+      <option value="">Unassigned</option>${menuAreas.map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
       <p class="le-mini">Applies to current and future journals with this tag. Manually selected areas stay in place.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
       ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
@@ -7951,10 +7958,9 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
-        const paint = `style="${ac(i)}"`
-        return btn('area', `<span class="le-bubble">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i, paint) +
-          btn('monthArea', count, '', i, `${paint} aria-label="${esc(name)}, ${count} in ${period}"`) +
-          btn('area', list.length, '', i, `${paint} aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
+        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
+          btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
+          btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
   }
   function filtered() {
