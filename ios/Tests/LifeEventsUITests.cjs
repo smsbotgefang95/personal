@@ -387,6 +387,9 @@ for (const phone of [false, true]) {
     assert.equal(select('[name=title]').hasAttribute('placeholder'), false)
     assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
     assert.equal(box.hasAttribute('data-placeholder'), false)
+    for (const id of ['#le-tag-query', '#le-person-query']) {
+      assert.equal(select(id).hasAttribute('placeholder'), false)
+    }
     assert.ok(box.classList.contains('le-event-editor'))
     assert.equal(box.getAttribute('aria-label'), 'Event')
     const row = box.firstChild

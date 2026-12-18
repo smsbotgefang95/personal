@@ -1211,7 +1211,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       return `${field('title', 'Title (required)')}
         ${guidance()}
         ${field('notes', quarterly?'Reflection (required)':'Journal', 'What’s on your mind?', 10)}
-        ${field('entryTags', 'Tags (required)', 'Travel, family time, gratitude')}
+        ${field('entryTags', 'Tags (required)')}
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
@@ -1236,7 +1236,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const people = '<div id="le-people"></div>'
     return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : '')}
    ${decision ? dates + people : notes}
-   ${field('entryTags', 'Tags', 'Travel, family time, gratitude')}
+   ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
    ${decision ? '' : checkIn()}
