@@ -3603,6 +3603,21 @@ window.relationshipGroupLabel = value => ({
   'Colleagues / business partners': 'Coworker / business partner',
 })[value] || value
 
+// Keep the primary group and custom override intact on legacy profiles.
+function profileGroups(profile) {
+  const primary = profile.custom?.trim() || (profile.group==='Custom' ? '' : window.relationshipGroupLabel(profile.group))
+  const names = [primary,...(profile.additionalGroups||[]).map(window.relationshipGroupLabel),
+    ...(profile.additionalCustom||'').split(/\r?\n/)]
+  const unique = new Map()
+  for (const value of names) {
+    const title = value?.trim()
+    if (!title) continue
+    const key = title.normalize('NFC').toLowerCase()
+    if (!unique.has(key)) unique.set(key,title)
+  }
+  return [...unique.values()]
+}
+
 // Use the same current profile and custom group precedence as the circle directory.
 window.circleLabels = data => {
   const labels = new Map()
@@ -3611,8 +3626,7 @@ window.circleLabels = data => {
   for (const profile of profiles) {
     const person = PeopleMerge.normalize(data,profile.person)
     if (!person || labels.has(person)) continue
-    const group = profile.group === 'Custom' ? '' : window.relationshipGroupLabel(profile.group)
-    labels.set(person,profile.custom?.trim() || group || '')
+    labels.set(person,profileGroups(profile))
   }
   return labels
 }
@@ -3629,7 +3643,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   const stages=['Idea','Planned','Completed','Remembered','Reflected upon']
   const fields={
-    circle:{group:'Group',custom:'Custom group',met:'How and when we met',meaning:'What they mean to me',appreciate:'What I appreciate',lesson:'Lessons from them',experience:'Shared experiences',intent:'How I want to nurture our relationship',birthday:'Birthday',anniversary:'Anniversary',occasion:'Other important date',important:'Occasion',mind:'On my mind'},
+    circle:{group:'Primary group',custom:'Custom group',met:'How and when we met',meaning:'What they mean to me',appreciate:'What I appreciate',lesson:'Lessons from them',experience:'Shared experiences',intent:'How I want to nurture our relationship',birthday:'Birthday',anniversary:'Anniversary',occasion:'Other important date',important:'Occasion',mind:'On my mind'},
     timeline:{title:'Milestone',story:'What changed',lesson:'What I learned'},
     stay:{together:'Last meaningful time together',talk:'Last meaningful conversation',reconnect:'I want to reconnect',promise:'Promise or follow-up',time:'Time I want to spend together',rhythm:'How often would I like to connect?',reminder:'Remind me on my dashboard',done:'Follow-up complete'},
     thanks:{did:'What they did',why:'Why it mattered',appreciate:'What I appreciate',thank:'What to thank them for',lesson:'What I learned',expressed:'I expressed my gratitude'},
@@ -3674,6 +3688,18 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+label+input+'</label>'
   }
+  function additional(x) {
+    const choices = groupChoices('').filter(g=>g && g!=='Custom')
+    const boxes = choices.map(g=>'<label class="fw-choice"><input type="checkbox" name="additionalGroups" value="'+esc(g)+'" '+
+      ((x.additionalGroups||[]).includes(g)?'checked':'')+'>'+esc(window.relationshipGroupLabel(g))+'</label>').join('')
+    return note('A custom group replaces the primary label. Use additional relationships to keep both.')+
+      fold('Additional relationships', '<div class="rc-groups">'+boxes+'</div>'+
+        control('additionalCustom','Additional custom labels (one per line)',x))+
+      '<p id="rc-labels" class="le-mini" aria-live="polite">'+esc(labelPreview(x))+'</p>'
+  }
+  function labelPreview(x) {
+    return 'Journal labels · '+(profileGroups(x).join(' · ')||'None')
+  }
   function editor(){
     const x=drafts[draftKey]?.fields||state.initial, k=x.kind, p=name(x.person)
     cover(menu[k][0],state.base?'Update · previous versions are kept':'New entry')
@@ -3681,7 +3707,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       k==='shared'&&!s.story&&!id.startsWith('pv:')&&!s.ref.startsWith('fwDay:'))
     return '<form id="rc-form" class="le-form">'+picker('name="person"',p,k==='review'?'Everyone':'Choose a person')+
       (k==='circle'?'<label class="le-field">Or add a name<input name="newName" value="'+esc(x.newName||'')+'"></label>':'')+
-      Object.entries({date:'Entry date',...fields[k]}).map(([f,l])=>control(f,l,x)).join('')+
+      Object.entries({date:'Entry date',...fields[k]}).map(([f,l])=>control(f,l,x)+(k==='circle' && f==='custom'?additional(x):'')).join('')+
       (k==='shared'&&!linked(x)?'<label class="le-field">Link an existing memory<select name="memory">'+option('','Choose later',x.memory)+
         stories.filter(s=>s.people.length&&(!p||s.people.includes(p)||s.id===x.memory)).map(s=>option(s.id,s.date+' · '+s.title,x.memory)).join('')+'</select></label>':'')+
       (options.length?fold(k==='review'?'Values & principles':'Vision, goals, commitments & weekly focus',options.map(([id,s])=>
@@ -3690,16 +3716,22 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   function read(){
     const f=new FormData(document.querySelector('#rc-form')), x={...state.initial,...Object.fromEntries(f)}
+    if (x.kind==='circle') x.additionalGroups=f.getAll('additionalGroups')
     x.refs=[...f.getAll('refs'),...state.initial.refs.filter(id=>!references().has(id))]
     for(const k of checks) if(k in fields[x.kind]) x[k]=f.has(k)
     return x
   }
   function remember(){
-    drafts[draftKey]={fields:read(),id:'',areas:[],originalAreas:[],base:state.base}
+    const values=read()
+    const preview=document.getElementById('rc-labels')
+    if (preview) preview.textContent=labelPreview(values)
+    drafts[draftKey]={fields:values,id:'',areas:[],originalAreas:[],base:state.base}
     return persistDrafts()
   }
   function details(x){
-    return Object.entries(fields[x.kind]).filter(([k])=>x[k]).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?window.relationshipGroupLabel(x[k]):x[k])))).join('')
+    const labels=x.kind==='circle'?profileGroups(x):[]
+    return (labels.length?note('Relationships · '+labels.join(' · ')):'')+
+      Object.entries(fields[x.kind]).filter(([k])=>x[k] && !(x.kind==='circle' && ['group','custom'].includes(k))).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?window.relationshipGroupLabel(x[k]):x[k])))).join('')
   }
   function card(x){
     const s=linked(x)
@@ -3726,9 +3758,11 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       const groups=new Map()
       for(const n of names){
         const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
-        const group=profile?.custom||window.relationshipGroupLabel(profile?.group)||'Other'
-        if(!groups.has(group)) groups.set(group,[])
-        groups.get(group).push(n)
+        const memberships=profile?profileGroups(profile):[]
+        for (const group of memberships.length?memberships:['Other']) {
+          if(!groups.has(group)) groups.set(group,[])
+          groups.get(group).push(n)
+        }
       }
       const directory=[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>fold(group+' · '+members.length,
         row(members.map(n=>button('rcPerson',n,n)).join('')))).join('')
@@ -3796,6 +3830,11 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         x.person=name(x.newName?.trim()||x.person)
         delete x.newName
         if((!x.person&&x.kind!=='review')||/[,，\r\n]/.test(x.person)) return notify('Choose one person in My Relationship Circle.')
+        if (x.kind==='circle') {
+          x.additionalGroups=x.additionalGroups.filter(g=>g!==x.group || x.custom?.trim())
+          const standard=profileGroups({...x,additionalCustom:''})
+          x.additionalCustom=profileGroups(x).slice(standard.length).join('\n')
+        }
         if(x.kind==='circle'&&!state.base&&rows.some(r=>r.kind==='circle'&&name(r.person)===x.person))
           return notify('This person already has a profile. Edit it to keep their history.')
         if(['timeline','shared'].includes(x.kind)&&!x.title?.trim()) return notify('Enter a title.')
@@ -5087,11 +5126,12 @@ function journalTagFindings(events) {
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson = p=>p}) {
+function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson = p=>p, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
-    {title:'People', empty:'No people linked', prefix:''}
+    {title:'People', empty:'No people linked', prefix:''},
+    {title:'Relationships', empty:'No relationship assigned', prefix:''}
   ]
   const limit = 20
   const fold = text => text.normalize('NFC').toLowerCase()
@@ -5100,13 +5140,13 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     if (current===stories) return
     labels = groups.map(()=>new Map())
     rows = stories.filter(x=>x.journal).map(x=>{
-      const values = [x.entryTags,x.tags.map(i=>areas[i]),x.people].map((names,i)=>{
+      const values = [x.entryTags,x.tags.map(i=>areas[i]),x.people,x.people.flatMap(relationshipsFor)].map((names,i)=>{
         if (!names.length) {
           labels[i].set('',groups[i].empty)
           return new Set([''])
         }
         return new Set(names.map(name=>{
-          const id = i===0 ? fold(name) : name
+          const id = i===0 || i===3 ? fold(name) : name
           if (!labels[i].has(id)) labels[i].set(id,groups[i].prefix+name)
           return id
         }))
@@ -5116,7 +5156,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     current = stories
   }
   function initial() {
-    return {active:0, selected:groups.map(()=>new Map()), any:[false,false,false], query:'', count:limit, oldest:false}
+    return {active:0, selected:groups.map(()=>new Map()), any:groups.map(()=>false), query:'', count:limit, oldest:false}
   }
   function matches(view,row,i) {
     const keys = [...view.selected[i].keys()]
@@ -5136,12 +5176,13 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
         ${btn('teMode','All','le-ghost','all',pressed(!view.any[i]))}
         ${btn('teMode','Any','le-ghost','any',pressed(view.any[i]))}
         ${btn('teClose','Done','le-ghost')}</div>
+      ${i===3?'<p class="le-mini">Matches current profile labels across everyone in the entry. All can include roles held by different people.</p>':''}
       <input type="search" id="te-search" autocomplete="off" placeholder="Find ${groups[i].title.toLowerCase()}" aria-label="Find ${groups[i].title.toLowerCase()}" value="${esc(view.query)}">
       <div class="te-list">${options.map(([id,name])=>btn('tePick',
         (i===1 && id ? areaBadge(name) : '<span>'+esc(name)+'</span>')+'<small>'+(counts.get(id)||0)+'</small>','te-option',id,
         pressed(view.selected[i].has(id))+' data-name="'+esc(name)+'"'+(fold(name).includes(term)?'':' hidden'))).join('')}</div>
       <p class="le-mini" id="te-empty" ${options.some(([,name])=>fold(name).includes(term))?'hidden':''}>No matching choices</p>
-      <p class="le-mini">Counts reflect the other two groups. Tap a selected item to remove it.</p>
+      <p class="le-mini">Counts reflect the other groups. Tap a selected item to remove it.</p>
     </section>`
   }
   function show(view,stories,areas) {
@@ -5159,10 +5200,11 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     const total = results.length
     cover('Tag Explorer',total+' of '+rows.length+' journal entries · All years')
     const summary = groups.map((g,i)=>{
-      const choices = view.selected[i]
-      if (!choices.size) return ''
-      return `<div class="te-line"><small>${g.title}${choices.size>1 ? view.any[i]?' · Any':' · All':''}</small>
-        ${[...choices].map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
+      const choices = [...view.selected[i]]
+      if (!choices.length) return ''
+      if (i < 3) choices.sort(([,a],[,b])=>a.localeCompare(b))
+      return `<div class="te-line"><small>${g.title}${choices.length>1 ? view.any[i]?' · Any':' · All':''}</small>
+        ${choices.map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
           'aria-label="Remove '+esc(name)+'"')).join('')}</div>`
     }).join('')
     return `<div class="le-length te">
@@ -5176,7 +5218,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          ${values.map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
+          ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
             const name=i===1 && id ? areaBadge(id) : esc(i===2 && id ? journalPerson(id) : labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
@@ -6068,8 +6110,9 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map()
+  const relationshipsFor = name => circleLabels.get(name) || []
   const journalPerson = name => {
-    const label = circleLabels.get(name)
+    const label = relationshipsFor(name).join(' · ')
     return label ? name + ' (' + label + ')' : name
   }
   const peerRow = (x) =>
@@ -6123,7 +6166,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     )
     const open = btn(
       profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || relationshipsFor(person).join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )
@@ -8264,7 +8307,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
-    btn, esc, compact, cover, journalPerson,
+    btn, esc, compact, cover, journalPerson, relationshipsFor,
     areaBadge(name) {
       const id = areas.indexOf(name)
       return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`

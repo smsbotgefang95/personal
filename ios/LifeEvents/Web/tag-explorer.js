@@ -76,10 +76,11 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     const total = results.length
     cover('Tag Explorer',total+' of '+rows.length+' journal entries · All years')
     const summary = groups.map((g,i)=>{
-      const choices = view.selected[i]
-      if (!choices.size) return ''
-      return `<div class="te-line"><small>${g.title}${choices.size>1 ? view.any[i]?' · Any':' · All':''}</small>
-        ${[...choices].map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
+      const choices = [...view.selected[i]]
+      if (!choices.length) return ''
+      if (i < 3) choices.sort(([,a],[,b])=>a.localeCompare(b))
+      return `<div class="te-line"><small>${g.title}${choices.length>1 ? view.any[i]?' · Any':' · All':''}</small>
+        ${choices.map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
           'aria-label="Remove '+esc(name)+'"')).join('')}</div>`
     }).join('')
     return `<div class="le-length te">

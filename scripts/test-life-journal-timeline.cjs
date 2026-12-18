@@ -1377,7 +1377,13 @@ for (const phone of [false,true]) test('Tag Explorer sorts selected and remainin
     await pick(d)
     await pick(b)
     assert.deepEqual(names(),[b,d,a,c])
-    await pick(b)
+    const chips = () => [...get('.te-summary').querySelectorAll('[data-do="teRemove"]')]
+      .filter(el=>JSON.parse(el.dataset.value)[0]===i)
+    const labels = () => chips().map(el=>el.getAttribute('aria-label').replace(/^Remove #?/, ''))
+    assert.deepEqual(labels(),[b,d])
+    chips()[0].click()
+    assert.deepEqual(labels(),[d])
+    assert.equal(get('.te-head strong').textContent,'1 entry')
     assert.deepEqual(names(),[d,a,b,c])
   }
   await click('teGroup','0')
