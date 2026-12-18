@@ -393,7 +393,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
     const areaContainer = document.getElementById('le-choices')
     window.JournalPeople.mount(areaContainer, {
       decorateArea,
-      label: 'Life areas (choose at least one)',
+      label: 'Life areas',
       names: areas,
       value: selected.map(i => areas[i]),
       onAreasChange(names) {

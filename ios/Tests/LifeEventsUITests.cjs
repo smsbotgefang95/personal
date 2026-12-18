@@ -3073,6 +3073,9 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   field('notes','Check the primary area')
   if (journal) chooseSavedTag(find,'Add “Custom”','Custom')
   const query = () => find('#le-area-query')
+  assert.equal(query().labels[0].textContent, 'Life areas')
+  assert.equal(query().hasAttribute('placeholder'), false)
+  assert.equal(query().value, '')
   const choices = () => [...find('#le-area-options').children]
   const names = () => choices().map(option => option.lastElementChild.textContent)
   const search = term => {
