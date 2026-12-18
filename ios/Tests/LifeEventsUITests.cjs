@@ -3243,3 +3243,16 @@ for(const phone of [true,false]){
     assert.equal(data().dreams,undefined)
   })
 }
+
+for (const phone of [true, false]) test('Add Person from People without a memory ' + phone, async t => {
+  const {click, field, select, action} = await screen(t, phone)
+  await click('people')
+  assert.match(action('rcNew', 'circle').textContent, /Add Person/)
+  await click('rcNew', 'circle')
+  field('newName', 'Alex Example')
+  field('group', 'Classmate')
+  await click('rcSave')
+  assert.match(action('rcEdit').textContent, /Alex Example/)
+  await click('rcEdit')
+  assert.equal(select('[name=group]').value, 'Classmate')
+})

@@ -3597,7 +3597,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     shared:{title:'Goal or experience',stage:'Stage',plan:'What we want to do',when:'Planned or actual date',reflection:'Looking back together'},
     review:{period:'Review period',joy:'Who brought me joy?',support:'Whom did I support?',closer:'Which relationships grew stronger?',care:'Which relationships did I neglect?',repair:'Whom could I thank, forgive or apologize to?',time:'How did I make time for loved ones?',become:'What kind of family member, friend or partner do I want to become?',practice:'How can I live my values and principles?'}
   }
-  const choices={group:['','Family','Close friends','Friends','Mentors','Colleagues / business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
+  const choices={group:['','Family','Close friends','Friends','Classmate','Mentors','Colleagues / business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
   const db=data.relationships||{}, name=p=>PeopleMerge.normalize(data,p||'')
@@ -5514,11 +5514,14 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
   }
   function personRow(person, index) {
     const entries = byPerson(person)
+    const profile = !entries.length && Object.values(replica.view.data.relationships || {}).find(
+      x => x.kind === 'circle' && PeopleMerge.normalize(replica.view.data, x.person) === person,
+    )
     return btn(
-      'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0].title)}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      profile ? 'rcEdit' : 'person',
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || profile?.group || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
-      person,
+      profile ? profile.id : person,
     )
   }
   function directory() {
@@ -5531,7 +5534,7 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
   // about an unordered pair and follows either person's subsequent rename.
@@ -7926,6 +7929,11 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
         if (!personMap.has(name)) personMap.set(name, [])
         personMap.get(name).push(x)
       }
+    for (const profile of Object.values(data.relationships || {})) {
+      if (profile.kind !== 'circle') continue
+      const name = PeopleMerge.normalize(data, profile.person)
+      if (name && !personMap.has(name)) personMap.set(name, [])
+    }
     personIndex = [...personMap.keys()].sort(
       (a, b) => byPerson(b).length - byPerson(a).length || a.localeCompare(b),
     )
