@@ -2506,7 +2506,7 @@
       displayDate(x),
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + orderAreas(x.tags.map((a) => areas[a])).join(' · '),
     )
-    const direct = field => x.journal ? ' data-direct="'+field+'" style="cursor:text"' : ''
+    const direct = field => x.journal || !x.raw.decision ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
     return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note ? `<p class="le-note"${direct("notes")}>${prose(x, note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
@@ -2918,7 +2918,7 @@
     }
     $('.le-navtitle').textContent = title[v] || ''
     $('.le-leading').innerHTML = child
-      ? btn('back', isJournalEditor() ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
+      ? btn('back', isJournalEditor() || state.direct ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
     $('.le-tools').innerHTML = editor
       ? (v === 'edit' && isJournalEditor() ? btn('askDelete', 'Delete', 'le-header-link le-delete') : '') +
@@ -3236,7 +3236,6 @@
   }
   function autosave() {
     if (!draftKey || saving) return
-    if (state.direct) state.direct.changed = true
     drafts[draftKey] = editor.snapshot()
     const status = $('#le-draft-status')
     status.textContent = 'Saving draft…'
@@ -3491,6 +3490,10 @@
       const links = $('#le-plan-links')
       links.ontoggle = () => { if (links.isConnected) state.sourcesOpen = links.open }
     }
+    if (state.direct && editor) {
+      const direct = state.direct
+      $('#le-editor').addEventListener('input', () => { direct.changed = true })
+    }
     if (draftKey) {
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
@@ -3519,7 +3522,7 @@
     banner()
     if (v === 'search') results()
     scroller.scrollTop = offset
-    if (draftKey && state.direct) focusDirect(state.direct)
+    if (editor && state.direct) focusDirect(state.direct)
     requestAnimationFrame(landscape)
   }
 
@@ -4164,13 +4167,33 @@
     range.setStart(element, 0)
     const prefix = range.cloneContents()
     prefix.querySelectorAll('[data-list-label]').forEach(label => label.remove())
+    if (element.dataset.direct === 'notes' && !element.closest('.le-detail.le-prose')) {
+      // Plain event rows may gain a display-only bullet. Count from the
+      // right so both generated and saved markers land on the same word.
+      const rows = prefix.textContent.split('\n')
+      const line = rows.length - 1
+      return {line, remaining:element.textContent.split('\n')[line].length - rows[line].length}
+    }
     return prefix.textContent.length
   }
   function focusDirect({field, offset}) {
     const title = field === 'title'
-    const target = title ? $('#le-editor [name="title"]') : $('#le-editor .le-rich')
+    const target = title ? $('#le-editor [name="title"]') :
+      $('#le-editor .le-note-editor') || $('#le-editor [name="notes"]')
     target.focus({preventScroll:true})
-    if (title) target.setSelectionRange(offset, offset)
+    if (typeof offset === 'object') {
+      const {line, remaining} = offset
+      const row = target.children[line]
+      if (row) {
+        window.getSelection().collapse(row.firstChild || row, Math.max(0,row.textContent.length - remaining))
+        row.scrollIntoView({block:'nearest'})
+        return
+      }
+      const rows = (target.value || '').split('\n')
+      offset = rows.slice(0,line).reduce((n,row) => n + row.length + 1,0)
+        + Math.max(0,(rows[line] || '').length - remaining)
+    }
+    if (title || target.tagName === 'TEXTAREA') target.setSelectionRange(offset, offset)
     else {
       const walker = document.createTreeWalker(target, 4)
       let node = walker.nextNode()
