@@ -2230,6 +2230,12 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     })
     await click('read','first')
     await click('edit')
+    if (journal) {
+      const people = select('#le-people')
+      assert.equal(people.closest('details'), null)
+      assert.ok(people.previousElementSibling.contains(select('#le-tag-tags')))
+      assert.match(people.textContent, /Test person/)
+    }
     select('#le-tag-tags button').click()
     assert.equal(select('[name=entryTags]').value,'')
     chooseSavedTag(select,'Custom','cus')
