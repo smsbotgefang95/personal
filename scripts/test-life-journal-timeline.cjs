@@ -1314,9 +1314,17 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
 
 for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone='+phone, async t => {
   const data = fixture()
-  data.events[0].entryType = 'journal'
+  Object.assign(data.events[0], {entryType:'journal', area:'Social', areas:['Social','Health'],
+    entryTags:'Zoo, art', people:'Zoe, Adam'})
   const {click,get} = await screen(t,{phone,data})
   await click('tagExplorer')
+  const checkOrder = () => {
+    const rows = get('.te article').querySelectorAll('.te-meta > span')
+    assert.equal(rows[0].textContent,'#art · #Zoo')
+    assert.deepEqual([...rows[1].querySelectorAll('.le-tag')].map(el=>el.textContent),['Health','Social'])
+    assert.equal(rows[2].textContent,'Adam · Zoe')
+  }
+  checkOrder()
   await click('teGroup','1')
   const badge = () => get('[data-do="tePick"][data-value="Social"] .le-tag')
   const initial = badge().outerHTML
@@ -1325,6 +1333,7 @@ for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone
   assert.ok([...get('.te').querySelectorAll('.te-meta .le-tag')].some(el => el.outerHTML === initial))
   await click('tePick','Social')
   assert.equal(badge().outerHTML,initial)
+  checkOrder()
   assert.equal(get('.te-meta strong .le-tag').outerHTML, initial)
   assert.equal(get('[data-do="teRemove"] .le-tag').outerHTML,initial)
   await click('tePick','Social')

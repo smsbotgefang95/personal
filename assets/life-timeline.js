@@ -3584,9 +3584,9 @@ window.relationshipGroupLabel = value => ({
   'Close friends': 'Close friend',
   Friends: 'Friend',
   Mentors: 'Mentor',
-  Colleagues: 'Colleague',
+  Colleagues: 'Coworker',
   'Business partners': 'Business partner',
-  'Colleagues / business partners': 'Colleague / business partner',
+  'Colleagues / business partners': 'Coworker / business partner',
 })[value] || value
 
 window.LifeRelationships=function({state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
@@ -3608,7 +3608,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     shared:{title:'Goal or experience',stage:'Stage',plan:'What we want to do',when:'Planned or actual date',reflection:'Looking back together'},
     review:{period:'Review period',joy:'Who brought me joy?',support:'Whom did I support?',closer:'Which relationships grew stronger?',care:'Which relationships did I neglect?',repair:'Whom could I thank, forgive or apologize to?',time:'How did I make time for loved ones?',become:'What kind of family member, friend or partner do I want to become?',practice:'How can I live my values and principles?'}
   }
-  const choices={group:['','Family','Close friends','Friends','Classmate','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
+  const choices={group:['','Family','Relative','Close friends','Friends','Classmate','Neighbor','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
   const db=data.relationships||{}, name=p=>PeopleMerge.normalize(data,p||'')
@@ -3633,10 +3633,16 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       index.set('pv:'+v.id,{type:v.kind,title:v.title,action:'pvDetail',ref:v.id})
     return index
   }
+  const alphabetical = (a,b) => a.localeCompare(b,'en',{sensitivity:'base'})
+  function groupChoices(current){
+    const groups=choices.group.filter(Boolean)
+    if(current==='Colleagues / business partners') groups.push(current)
+    return ['', ...groups.sort((a,b)=>alphabetical(window.relationshipGroupLabel(a),window.relationshipGroupLabel(b)))]
+  }
   function control(k,label,x){
     const v=x[k]||''
     if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+label+'</label>'
-    const input=choices[k]?'<select name="'+k+'">'+(k==='group' && v==='Colleagues / business partners' ? [...choices[k],v] : choices[k]).map(t=>option(t,(k==='group'?window.relationshipGroupLabel(t):t)||'Optional',v)).join('')+'</select>':
+    const input=choices[k]?'<select name="'+k+'">'+(k==='group' ? groupChoices(v) : choices[k]).map(t=>option(t,(k==='group'?window.relationshipGroupLabel(t):t)||'Optional',v)).join('')+'</select>':
       dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+label+input+'</label>'
   }
@@ -3696,7 +3702,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         if(!groups.has(group)) groups.set(group,[])
         groups.get(group).push(n)
       }
-      const directory=[...groups].map(([group,members])=>fold(group+' · '+members.length,
+      const directory=[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>fold(group+' · '+members.length,
         row(members.map(n=>button('rcPerson',n,n)).join('')))).join('')
       if(!person) body=directory+body
       else body=Object.values(data.dreams||{}).filter(d=>d.refs.some(k=>k.startsWith('p:')&&name(k.slice(2))===person))
@@ -5143,7 +5149,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge}) {
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          ${values.map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].map(id=>{
+          ${values.map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
             const name=i===1 && id ? areaBadge(id) : esc(labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
