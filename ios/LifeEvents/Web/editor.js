@@ -685,12 +685,29 @@ function mountJournalTools(notes, esc, format, update) {
     button.textContent = label
     button.title = name
     button.setAttribute('aria-label',name)
+    // iOS can move the caret to the first paragraph before click fires.
+    // Capture the intended range before focus changes, even if a subsequent
+    // selectionchange reports a different position inside the same editor.
+    let pressed
+    button.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      refresh()
+      pressed = saved
+    })
+    button.onpointercancel = () => { pressed = null }
     button.onmousedown = event => event.preventDefault()
     button.onclick = () => {
-      const range = saved
-      box.focus({preventScroll:true})
-      if (range && !box.contains(window.getSelection().anchorNode) && box.contains(range.commonAncestorContainer)) {
-        const selection = window.getSelection()
+      const range = pressed || saved
+      pressed = null
+      if (document.activeElement !== box) box.focus({preventScroll:true})
+      const selection = window.getSelection()
+      const current = selection.rangeCount && selection.getRangeAt(0)
+      // Reapplying an unchanged caret clears WebKit's pending typing styles.
+      if (range && box.contains(range.commonAncestorContainer) &&
+          (!current || current.startContainer !== range.startContainer ||
+           current.startOffset !== range.startOffset || current.endContainer !== range.endContainer ||
+           current.endOffset !== range.endOffset)) {
         selection.removeAllRanges()
         selection.addRange(range)
       }
