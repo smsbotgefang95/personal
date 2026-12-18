@@ -844,6 +844,11 @@ test('Life areas keeps Character links after moving the row and hiding Apple Jou
   const paths = Array.from(select('.le-stats').querySelectorAll('.le-area-name svg path'), el => el.getAttribute('d'))
   assert.equal(new Set(paths).size, labels.length)
   assert.ok(!labels.includes('Apple Journal'))
+  const icons = [...select('.le-stats').querySelectorAll('.le-area-icon')]
+  assert.equal(icons.length, 12)
+  assert.equal(new Set(icons.map(icon => icon.style.getPropertyValue('--dot'))).size, 12)
+  assert.ok(icons.every(icon => icon.style.getPropertyValue('--area-ink')))
+  assert.ok([...select('.le-stats').querySelectorAll('button')].every(cell => !cell.hasAttribute('style')))
   await select('[aria-label="Character, 1 in 2024"]').click()
   assert.ok(action('read','first'))
 })
@@ -2987,6 +2992,7 @@ for (const phone of [false,true]) test('Tag Explorer filters visible journals ac
   await click('teGroup','1')
   const badge = () => action('tePick','Social').querySelector('.le-tag')
   const artwork = badge().outerHTML
+  assert.ok(badge().style.getPropertyValue('--area-ink'))
   assert.ok(badge().querySelector('svg'))
   assert.match(artwork,/--dot:.*--tint:/)
   assert.ok([...select('.te').querySelectorAll('.te-meta .le-tag')].some(el => el.outerHTML === artwork))
@@ -3122,6 +3128,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
     }
     assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(artwork), chips().map(artwork))
     for (const chip of chips()) {
+      assert.ok(chip.style.getPropertyValue('--area-ink'))
       assert.ok(chip.classList.contains('le-tag'))
       assert.match(chip.getAttribute('style'),/--dot:.*--tint:/)
       assert.ok(chip.querySelector('svg'))

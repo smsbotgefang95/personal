@@ -102,7 +102,13 @@
   function areaPaint(i) {
     if (areas[i] === 'Life Vision') return visionPaint
     const index = defaultAreas.indexOf(areas[i])
-    return paintKey[index < 0 ? i % paintKey.length : index]
+    if (index >= 0) return paintKey[index]
+    // Imported names can appear at different positions on different devices.
+    const name = areas[i]
+    if (!name) return paintKey[Math.max(0, i) % paintKey.length]
+    let hash = 0
+    for (const ch of name.normalize('NFC')) hash = (hash * 31 + ch.codePointAt(0)) >>> 0
+    return paintKey[hash % paintKey.length]
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
@@ -139,9 +145,13 @@
     memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
+  const badgePaint = id => {
+    const [, ink] = areaPaint(id)
+    return `${ac(id)};--area-ink:${ink}`
+  }
   const areaIcon = a => I(areaPaint(a)[3], 14)
   const tag = (a) =>
-    btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
+    btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${badgePaint(a)}"`)
   const star = (x) =>
     iconBtn(
       'bookmark',
@@ -413,7 +423,7 @@
     const items = allByYear().filter((x) => x.tags.includes(a))
     return btn(
       'area',
-      `<span class="le-bubble" style="${ac(a)}">${I(areaPaint(a)[3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
+      `<span class="le-bubble le-area-icon" style="${badgePaint(a)}">${I(areaPaint(a)[3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
       'le-entry',
       a,
       `aria-label="${esc(areas[a])}, ${memories(items.length)}"`,
@@ -434,7 +444,7 @@
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
-        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
+        return btn('area', `<span class="le-bubble le-area-icon" style="${badgePaint(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
           btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
           btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
@@ -2529,7 +2539,7 @@
     relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)
-      return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`
+      return `<span class="le-tag" style="${badgePaint(id)}">${areaIcon(id)}${esc(name)}</span>`
     }
   })
   let tagManager
@@ -3009,7 +3019,7 @@
     editor = window.JournalEditor({
       decorateArea(element, caption, name) {
         const id = areas.indexOf(name)
-        element.setAttribute('style', ac(id))
+        element.setAttribute('style', badgePaint(id))
         caption.insertAdjacentHTML('afterbegin', areaIcon(id))
       },
       esc,

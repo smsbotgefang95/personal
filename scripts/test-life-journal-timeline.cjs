@@ -344,7 +344,9 @@ for (const phone of [false, true]) {
     await click('people')
     await click('person', 'Test person')
     await click('read', 'older')
-    await click('area', '6')
+    const social = get('.le-detail .le-tag[data-do="area"]')
+    assert.equal(social.textContent, 'Social')
+    await click('area', social.dataset.value)
     assert.ok(select('[data-do="read"][data-value="older"]'))
     await click('back')
     await click('back')
@@ -1294,7 +1296,9 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
       assert.ok(chip.querySelector('svg'))
     }
     assert.equal(find('#le-area-options').hidden,false)
-    assert.deepEqual(names(),[...selected,...sorted.filter(name => !selected.includes(name))])
+    const order = [...selected,...sorted.filter(name => !selected.includes(name) && name !== 'Character')]
+    order.splice(order.indexOf('Health') + 1, 0, 'Character')
+    assert.deepEqual(names(),order)
     assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.lastElementChild.textContent),selected)
     assert.deepEqual([...find('#le-area-tags').children].map(chip => chip.firstElementChild.textContent),selected)
   }
@@ -1355,6 +1359,7 @@ for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone
   checkOrder()
   await click('teGroup','1')
   const badge = () => get('[data-do="tePick"][data-value="Social"] .le-tag')
+  assert.ok(badge().style.getPropertyValue('--area-ink'))
   const initial = badge().outerHTML
   assert.ok(badge().querySelector('svg'))
   assert.match(initial,/--dot:.*--tint:/)
