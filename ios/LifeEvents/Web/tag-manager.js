@@ -2,13 +2,14 @@
 
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
-function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
+function createTagManager({ areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
   const visible = data => data.events.filter(e =>
     e.entryType === 'journal' && !e.archived && !Journal.hidden(e, data))
   let source = '', target = '', search = '', alpha = false, preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
+  let adding = false, area = ''
   function index(events) {
     const map = new Map()
     for (const e of events) for (const name of tags(e)) {
@@ -16,6 +17,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       if (!map.has(k)) map.set(k, {name, count: 0})
       map.get(k).count++
     }
+    for (const t of replica.view.data.tagCatalog || [])
+      map.set(key(t.name),{...t,count:map.get(key(t.name))?.count || 0})
     return map
   }
   let cleanup = false, finding = null, selected = new Set(), findings = []
@@ -142,6 +145,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     render()
   }
   function reset() {
+    adding = false
+    area = ''
     clearing = false
     cleanup = false
     finding = null
@@ -189,7 +194,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       const {rows, label, undo, revision} = preview
       const stale = replica.cache.revision !== revision || replica.cache.pending.length
       return wrap(`<h2>${esc(label)}</h2>
-        <p>${rows.length} journal entries will change. ${preview.conversion ? 'Check the name and tags on each entry.' : 'Only tags will be updated.'}</p>
+        <p>${preview.catalog && !rows.length ? 'Only the tag directory changes. Manual Life Areas stay in place.' : rows.length+' journal entries will change.'} ${preview.conversion ? 'Check the name and tags on each entry.' : preview.catalog ? '' : 'Only tags will be updated.'}</p>
         <p class="le-mini">${undo ? 'Restores the original spelling and order.' : 'Undo is available on this device until the next tag operation or app reload.'}</p>
         ${stale ? '<p role="alert">Journal changed. Sync and preview again.</p>' : ''}
         <div class="le-row">${cancel}${(preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : 'Apply changes',
@@ -201,12 +206,18 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
           <strong>People after · ${peopleText(r.peopleAfter)}</strong>` : ''}</article>`).join('')}`)
     }
     if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
+    const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
+      <option value="">Unassigned</option>${areas.map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
+      <p class="le-mini">Applies to current and future journals with this tag. Manually selected areas stay in place.</p>`
+    if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
+      ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
     if (source) {
       const entry = list.get(key(source))
       if (!entry) return wrap('<p>Tag no longer available.</p>' + cancel)
       if (converting) return wrap(conversionForm(data,events,entry.count,cancel))
       return wrap(`<h2>#${esc(source)}</h2><p>Used in ${entry.count} journal entries.</p>
-        <div class="le-block">${btn('tmConvert','Convert to People','le-ghost')}</div>
+        <div class="le-block">${areaPicker()}${btn('tmSave','Preview area change','le-go')}</div>
+        ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : btn('tmRemove','Remove unused tag','le-ghost')}
         <label>Rename or merge into<input id="tm-name" maxlength="100" value="${esc(target)}"
           placeholder="Enter a tag" autocapitalize="off" autocomplete="off"></label>
         <p class="le-mini">Choosing an existing tag merges the two. Duplicate tags appear only once.</p>
@@ -219,13 +230,13 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       (!alpha && b.count-a.count) || a.name.localeCompare(b.name))
     return wrap(`${last ? '<div class="le-block">'+esc(last.label)+' · '+last.rows.length+' entries '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
       <div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
-      ${btn('tmCleanup','Tag Cleanup','le-ghost')}</div>
-      <p>Select a tag to rename it, merge it or convert it to a person.</p>
+      ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}</div>
+      <p>Select a tag to assign a Life Area, rename it, merge it or convert it to a person.</p>
       <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
       <div class="le-row">${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
       ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>
       <p id="tm-empty" hidden>No matching tags</p>
-      ${sorted.map(t=>btn('tmSelect','<span>#'+esc(t.name)+'</span><strong>'+t.count+' ›</strong>',
+      ${sorted.map(t=>btn('tmSelect','<span>#'+esc(t.name)+(t.area?' · '+esc(t.area):'')+'</span><strong>'+t.count+' ›</strong>',
         'tm-item',t.name,key(t.name).includes(key(search))?'':'hidden')).join('')}`)
   }
   function input(el) {
@@ -249,6 +260,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       for (const row of main.querySelectorAll('[data-do="tmPerson"]'))
         row.hidden = !key(row.dataset.value).includes(key(el.value.trim()))
     }
+    if (el.id === 'tm-area') area = el.value
     if (el.id === 'tm-name') target = el.value
     if (el.id !== 'tm-search') return
     search = el.value
@@ -259,18 +271,24 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     }
     main.querySelector('#tm-empty').hidden = count > 0
   }
-  function plan(undo,batch = false) {
+  function plan(undo,batch = false,operation = '') {
     const {revision, pending, data} = replica.cache
     if (pending.length) return notify('Sync pending edits before previewing.')
     const events = visible(data), list = index(events)
     const rows = []
     if (undo) batch = last.batch
     const conversion = undo ? last.conversion : !batch && converting
-    let label
+    let label, catalog
+    const before = data.tagCatalog || []
+    const without = name => before.filter(t=>key(t.name)!==key(name))
     const add = (e,after,peopleAfter) => rows.push({id:e.id, before:e.entryTags, after,
       ...(conversion ? {peopleBefore:e.people, peopleAfter} : {}),
       date:e.date || '', title:e.title || (e.notes || '').slice(0,60) || 'Journal entry'})
     if (undo) {
+      if (last.catalog) {
+        if (!Journal.equal(before,last.catalog)) return notify('Tag settings changed. Cannot undo safely.')
+        catalog = last.before
+      }
       const byId = new Map(events.map(e=>[e.id,e]))
       for (const r of last.rows) {
         const e = byId.get(r.id)
@@ -278,6 +296,22 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         add(e,r.before,r.peopleBefore)
       }
       label = 'Undo · ' + last.label
+    } else if (operation) {
+      const name = adding ? target.trim().replace(/^[#＃]+/,'').trim() : source
+      if (!name || /[,，#＃]/.test(name)) return notify('Enter one tag without commas or #.')
+      const existing = list.get(key(name))
+      if (adding && existing) return notify('That tag already exists.')
+      if (!adding && !existing) return notify('Tag no longer available.')
+      if (operation==='tmRemove') {
+        if (existing.count) return notify('Tag is in use.')
+        catalog = without(name)
+        label = 'Remove unused tag #' + name
+      } else {
+        if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
+        catalog = [...without(name),{name,area}]
+        label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
+          + ' · ' + (existing?.count || 0) + ' current journals'
+      }
     } else if (batch) {
       label = 'Add tags to selected journals'
       const byId = new Map(events.map(e=>[e.id,e]))
@@ -288,6 +322,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         if (after) add(e,after)
       }
     } else if (conversion) {
+      if (without(source).length!==before.length) catalog = without(source)
       const typed = person.trim()
       if (!typed || /[,，\r\n]/.test(typed)) return notify('Enter one person’s name.')
       const dest = PeopleMerge.resolve(data,typed)
@@ -313,7 +348,12 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       if (finding && !selected.size) return notify('Select at least one journal entry.')
       const merge = key(name)!==key(source) && list.has(key(name))
       const dest = merge && (!finding || name!==finding.other?.name && name!==finding.from.name) ? list.get(key(name)).name : name
-      label = (merge ? 'Merge' : 'Rename') + ' #' + source + ' → #' + dest
+      if (!finding && source!==dest && without(source).length!==before.length) {
+        const mapped = list.get(key(dest))?.area || list.get(key(source))?.area || ''
+        catalog = without(source).filter(t=>key(t.name)!==key(dest))
+        catalog.push({name:dest,area:mapped})
+      }
+      label = (merge ? 'Merge' : 'Rename') + ' #' + source + ' → #' + dest + (catalog ? ' · '+(catalog.at(-1).area || 'Unassigned') : '')
       for (const e of events) {
         const old = tags(e)
         if (finding && (!selected.has(e.id) || !old.includes(source))) continue
@@ -322,8 +362,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         add(e,Journal.entryTags(next.join(',')).join(', '))
       }
     }
-    if (!rows.length) return notify('No changes to preview.')
-    preview = {rows, revision, label, undo, conversion, batch}
+    if (!rows.length && !catalog) return notify('No changes to preview.')
+    preview = {catalog,before,rows, revision, label, undo, conversion, batch}
     render()
   }
   async function act(action,value) {
@@ -350,7 +390,12 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       selected = new Set(clear ? [] : ids)
     }
     if (action==='tmRevise') preview = null
-    if (action==='tmSelect') source = value
+    if (action==='tmAdd') adding = true
+    if (action==='tmSave' || action==='tmRemove') return plan(false,false,action)
+    if (action==='tmSelect') {
+      source = value
+      area = index(visible(replica.view.data)).get(key(value))?.area || ''
+    }
     if (action==='tmConvert') {
       converting = true
       person = source
@@ -383,9 +428,9 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       busy = true
       render()
       try {
-        await replica.applyReviewed(revision,{...data,events})
+        await replica.applyReviewed(revision,{...data,events,...(p.catalog ? {tagCatalog:p.catalog} : {})})
         if (p.batch && !p.undo) choices.clear()
-        last = p.undo ? null : {batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
+        last = p.undo ? null : {catalog:p.catalog,before:p.before,batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
         reset()
         notify(p.undo ? 'Original fields restored.' : p.conversion ? 'Tags and people updated.' : 'Tags updated.')
       } catch {
