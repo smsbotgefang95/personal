@@ -3526,7 +3526,7 @@ for (const phone of [true, false]) test('People row Edit with and without memori
   assert.equal(select('[name=group]').value, 'In-law')
 })
 
-for (const phone of [false,true]) test('Journal names follow current profile labels without changing people or tags '+phone,async t=>{
+for (const phone of [false,true]) test('Journal names stay plain across relationship changes without changing people or tags '+phone,async t=>{
   const {remote,select,action,click,data,bridge,field}=await screen(t,phone)
   await remote(d=>{
     Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',people:'Pat, 小林, Sam',entryTags:'Travel'})
@@ -3547,11 +3547,11 @@ for (const phone of [false,true]) test('Journal names follow current profile lab
   await remote(d=>{d.relationships.p.group='Mentors'})
   assert.equal(action('person','Pat').textContent,'Pat')
   await click('edit')
-  const chips=()=>select('#le-person-tags').textContent
-  assert.match(chips(),/Pat \(Mentor\)/)
+  const chips=()=>select('#le-person-tags [data-profile-name="Pat"]').textContent
+  assert.equal(chips(),'Pat')
   field('notes','Unsaved draft')
   await remote(d=>{d.relationships.p.custom='老师'})
-  assert.match(chips(),/Pat \(老师\)/)
+  assert.equal(chips(),'Pat')
   assert.equal(select('[name=notes]').value,'Unsaved draft')
   field('notes',original[0].notes)
   assert.deepEqual(data().events,original)
@@ -3562,7 +3562,8 @@ for (const phone of [false,true]) test('Journal names follow current profile lab
   await click('timeline')
   await click('tagExplorer')
   assert.equal(select('.te').querySelectorAll('[data-do="teGroup"]').length,4)
-  assert.equal(select('.te').textContent.split('Pat (老师)').length-1,2)
+  assert.ok(select('.te article').textContent.includes('Pat'))
+  assert.ok(!select('.te').textContent.includes('Pat ('))
   await remote(d=>{delete d.relationships.p})
   assert.ok(!select('.te').textContent.includes('Pat (老师)'))
   assert.equal(data().events[2].people,'Pat')
@@ -3666,7 +3667,8 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   await click('teGroup','3')
   await click('tePick','friend')
   await click('tePick','business partner')
-  assert.ok(select('.te article').textContent.includes('Pat ('+['Friend','Business partner','同学'].sort((a,b)=>a.localeCompare(b)).join(' · ')+')'))
+  assert.ok(select('.te article').textContent.includes('Pat'))
+  assert.ok(!select('.te').textContent.includes('Pat ('))
   const chips=()=>[...select('.te-summary').querySelectorAll('[data-do=teRemove]')]
   assert.deepEqual(chips().map(el=>el.getAttribute('aria-label')),['Remove Business partner','Remove Friend'])
   assert.deepEqual(ids(),['first','sheet-import-3'])
