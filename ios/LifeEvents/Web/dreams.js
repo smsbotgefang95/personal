@@ -1,6 +1,6 @@
 'use strict'
 // Each dream owns its writing and dated history. Resolve links against visible records.
-window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,esc,btn,link,cover,mediaGrid,mapResource,
+window.LifeDreams=function({planningSources,browser,state,getState,data,stories,people,areas,now,planId,esc,btn,link,cover,mediaGrid,mapResource,
   drafts,persistDrafts,change,undo,render,savePlanEdit,notify}){
   const db=data.dreams||{}, id=state.ref, draftKey='dream:'+id
   const stages=['Dreaming','Exploring','Planning','Scheduled','Experienced','Reflected upon','No longer interested']
@@ -115,10 +115,109 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
     return '<fieldset class="dr-fields"><legend>Destination '+(i+1)+'</legend>'+f('place','Place')+select('place'+i+'_status','Map marker',p.status||'Want to visit',labels)+
       '<div class="bk-pair">'+f('country','Country')+f('region','State or region')+f('city','City')+'</div><div class="bk-pair">'+f('lat','Latitude')+f('lon','Longitude')+'</div></fieldset>'
   }
+  const complete=x=>['Experienced','Reflected upon'].includes(x.stage)
+  const active=x=>!complete(x)&&x.stage!=='No longer interested'
+  const tasks=['Research','Financial','Physical','Scheduling','Family','Logistics','Learning','Other']
+  const beforeTrip=['What am I looking forward to?','Why have I always wanted to do this?','What do I hope to discover?']
+  const afterTrip=['How did it compare with my expectations?','What was the most unforgettable moment?','Who made it special?','What surprised me?','What did I learn about myself?','Was it worth the time, money and energy?','Would I do it again?','What new dreams did it inspire?']
+  const prepTitle='Dream Planning & Preparation', reviewTitle='Dreams Fulfilled & Experience Reflection'
+  const demoPlan={...demo,checklist:[{kind:'Research',text:'Choose a season for Rome',done:true},{kind:'Family',text:'Compare everyone’s dates'},{kind:'Learning',text:'Practice basic Italian'}]}
+  const demoReview={...sample,stage:'Reflected upon',experienced:'2026-03-14',before0:'Seeing the sky change color.',after1:'The first green ribbon over the water.',after4:'I enjoy the quiet wait as much as the view.'}
+  const dreamLinks=()=>row(button('drPrepare',prepTitle)+button('drFulfilled',reviewTitle))
+  function dashboard(full=false){
+    const selected=all.filter(x=>active(x)&&x.featured==='Yes')
+    const pick=selected.length&&selected[Math.floor(Date.parse(now)/86400000)%selected.length]
+    const next=all.filter(x=>active(x)&&x.scheduled>=now).sort((a,b)=>a.scheduled.localeCompare(b.scheduled))[0]
+    const revisit=all.filter(x=>active(x)&&['Dreaming','Exploring'].includes(x.stage)).at(-1)
+    const count=fn=>all.filter(fn).length
+    const stats=[['Dreams I cherish',count(x=>x.cherish==='Yes')],['Currently planning',count(x=>['Planning','Scheduled'].includes(x.stage))],
+      ['Experiences fulfilled',count(complete)],['Shared family dreams',count(family)],['Places to revisit',new Set(all.flatMap(x=>(x.places||[]).filter(p=>p.status==='Revisit').map(p=>placeName(p)||[p.lat,p.lon].join(',')))).size]]
+    const contents=(pick?box('Something to look forward to',link('drDetail',pick.title,pick.id)+note(pick.why||pick.timing||'')):
+      note('Choose “Something to look forward to” on a dream to feature it here.'))+
+      '<div class="dr-stats">'+stats.map(([label,n])=>'<span><strong>'+n+'</strong> '+label+'</span>').join('')+'</div>'+
+      (next?link('drDetail','Next adventure · '+next.scheduled+' · '+next.title,next.id):note('Next adventure · Dates open'))+
+      (revisit?link('drDetail','A dream worth revisiting · '+revisit.title,revisit.id):'')+
+      row(link('drHome','My Lifetime Bucket List')+link('drAges','Experiences Before Certain Ages')+link('drTimeline','My Dream Timeline'))+dreamLinks()
+    if(!full)return '<section class="lc-box pv-summary">'+link('drBoard','Dreams & Adventures')+contents+'</section>'
+    cover('Dreams & Adventures','Your dreams at a glance')
+    return wrap(contents+row(button('drMap','My Travel & Adventure Map')+button('drShared','Shared Dreams')+button('drFamily','Family Adventures')))
+  }
+  function journey(){
+    const review=state.view==='drFulfilled', example=id==='example'
+    const x=example?(review?demoReview:demoPlan):db[id]
+    const title=review?reviewTitle:prepTitle
+    cover(title,x?x.title:'My Lifetime Bucket List')
+    if(!x){
+      const list=all.filter(review?complete:active)
+      return wrap(row(button(state.view,review?'Sample reflection':'Sample checklist','example')+button('drHome','Bucket list')+button('drNew','Add a dream'))+
+        note(review?'Choose an experienced dream to reflect or make a linked memory. Mark a dream Experienced in its editor when you are ready.':'Choose a dream to plan at your own pace. Every step is optional.')+
+        list.map(d=>box(d.title,note(summary(d))+row(link(state.view,review?'View reflection':'View preparation',d.id)+link('drDetail','View dream',d.id)))).join(''))
+    }
+    const controls=example?note('Fictional example · No saved changes'):row(button(review?'drWrite':'drPlan',review?'Write reflection':'Edit checklist',id,true)+link('drDetail','View dream',id))
+    const answers=(items,key)=>items.map((t,i)=>box(t,note(x[key+i]||'Open'))).join('')
+    if(review)return wrap(controls+memoryLinks(x,example)+
+      (x.experienced?note('Experienced · '+x.experienced):'')+'<h3>Before the experience</h3>'+answers(beforeTrip,'before')+
+      '<h3>After the experience</h3>'+answers(afterTrip,'after')+(x.reflection?box('Personal reflections',note(x.reflection)):''))
+    const refs=taskSources()
+    return wrap(controls+(x.scheduled?note('Planned for '+x.scheduled):'')+
+      ((x.checklist||[]).map(t=>box(t.kind,note((t.done?'✓ Done · ':'Open · ')+t.text)+
+        (t.ref?refs.has(t.ref)?link(...refs.get(t.ref)):note('Linked item unavailable'):'') )).join('')||note('No preparation steps yet.'))+
+      (x.steps?box('Preparation and notes',note(x.steps)):'')+'<h3>Before the experience</h3>'+answers(beforeTrip,'before'))
+  }
+  function taskSources(){
+    const m=new Map()
+    for(const [group,items] of Object.entries(planningSources()))for(const item of items)
+      m.set(item.key,[item.action,group+' · '+item.title,item.ref])
+    m.set('ideal',['rhIdeal','My Ideal Week',''])
+    if(!browser)m.set('time',['ttHome','Time Tracker · Read-only totals',''])
+    m.set('week',['fwOpen','Weekly Focus','fwWeek:'+now])
+    m.set('circle',['relationships','Relationships & Connections',''])
+    return m
+  }
+  function stepFields(t,i,refs){
+    const key='task'+i+'_'
+    return '<fieldset class="dr-fields"><legend>Step '+(i+1)+'</legend>'+select(key+'kind','Preparation',t.kind,tasks)+field(key+'text','What needs to happen?',t.text)+
+      '<label class="le-field">Connect this step<select name="'+key+'ref"><option value="">Optional</option>'+
+      (t.ref&&!refs.has(t.ref)?'<option selected value="'+esc(t.ref)+'">Linked item unavailable</option>':'')+
+      [...refs].map(([k,[,title]])=>'<option value="'+esc(k)+'" '+(k===t.ref?'selected':'')+'>'+esc(title)+'</option>').join('')+
+      '</select></label><label class="fw-choice"><input type="checkbox" name="'+key+'done" '+(t.done?'checked':'')+'>Done</label></fieldset>'
+  }
+  function journeyFields(x){
+    const refs=taskSources()
+    const questions=(items,key)=>items.map((t,i)=>field(key+i,t,x[key+i],'long')).join('')
+    return select('cherish','A dream I cherish',x.cherish,['No','Yes'])+select('featured','Something to look forward to',x.featured,['No','Yes'])+
+      '<details class="lc-box" '+(state.section==='plan'?'open':'')+'><summary>Dream Planning &amp; Preparation</summary>'+
+      field('scheduled','Planned date (optional)',x.scheduled,'date')+note('Leave the step text empty to remove it. Links open existing tools without changing them.')+
+      '<div id="dr-tasks">'+x.checklist.map((t,i)=>stepFields(t,i,refs)).join('')+'</div>'+button('drStep','Add preparation step')+
+      '<h3>Before the experience</h3>'+questions(beforeTrip,'before')+'</details>'+
+      '<details class="lc-box" '+(state.section==='review'?'open':'')+'><summary>Dreams Fulfilled &amp; Experience Reflection</summary>'+
+      field('experienced','Experience date',x.experienced,'date')+questions(afterTrip,'after')+
+      note('Use Optional links below to connect memories or journal entries. Saving answers never creates a memory.')+'</details>'
+  }
+  const memoryId=x=>'memory-'+x.id
+  function memoryLinks(x,example){
+    if(example||!complete(x))return ''
+    const keys=new Set(x.refs.filter(r=>r.startsWith('m:')).map(r=>r.slice(2)))
+    const linked=stories.filter(s=>keys.has(s.id)||memoryId(x)===s.id)
+    return box('Linked memories',linked.map(s=>link('read',s.date+' · '+s.title,s.id)).join('')+
+      row(button('drChoose','Link existing memory',x.id)+(!keys.size&&!data.events.some(e=>e.id===memoryId(x))?button('drPreview','Preview new memory',x.id):'')))
+  }
+  function memoryFields(x){
+    return {id:memoryId(x),title:x.title,date:x.experienced||x.history.find(h=>h.stage==='Experienced')?.date||x.history.at(-1)?.date||now,
+      notes:[x.after1,x.after0,x.reflection].filter(Boolean).join('\n\n'),lesson:x.after4||'',people:companions(x).join(', '),area:x.refs.find(k=>k.startsWith('a:'))?.slice(2)||'Quality of Life'}
+  }
+  function preview(){
+    cover('Preview new memory','Nothing saved yet')
+    const x=db[id]
+    if(!x||!complete(x)||x.refs.some(k=>k.startsWith('m:'))||data.events.some(e=>e.id===memoryId(x)))return wrap(note('Return to your dream to review its links.'))
+    const m=memoryFields(x)
+    return wrap(box(m.title,[m.date,m.area,m.people,m.notes,m.lesson].filter(Boolean).map(note).join(''))+
+      note('This creates one life event. Future edits to your dream will not change this memory.')+row(button('drCreate','Create linked memory',id,true)+button('back','Cancel')))
+  }
   function shelf(){
     cover('My Lifetime Bucket List','Dreams & Adventures')
     const filtered=all.filter(x=>(!state.stage||x.stage===state.stage)&&(!state.category||x.category===state.category))
-    return wrap(nav()+row(button('drMap','My Travel & Adventure Map')+button('drShared','Shared Dreams')+button('drFamily','Family Adventures'))+Object.keys(drafts).filter(k=>k.startsWith('dream:')).map(k=>link('drEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(6))).join('')+
+    return wrap(nav()+row(button('drBoard','Dreams & Adventures'))+dreamLinks()+row(button('drMap','My Travel & Adventure Map')+button('drShared','Shared Dreams')+button('drFamily','Family Adventures'))+Object.keys(drafts).filter(k=>k.startsWith('dream:')).map(k=>link('drEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(6))).join('')+
       (all.length?'<div class="bk-pair">'+select('stage','Progress',state.stage||'All stages',['All stages',...stages])+
         select('category','Category',state.category||'All categories',['All categories',...categories])+'</div>'+
         (filtered.map(card).join('')||note('No dreams match these filters.')):
@@ -175,6 +274,7 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
     const index=sources()
     return wrap((['sample','demo'].includes(id)?note('Fictional example · No saved changes'):'')+row((['sample','demo'].includes(id)?'':button('drEdit','Edit or add milestone',id,true))+
       (id==='demo'?'':link('drTimeline','My Dream Timeline',id))+link('drAges','Life stages'))+note('First dreamed · '+x.first)+
+      (!db[id]?'':row(button('drPrepare',prepTitle,id)+(complete(x)?button('drFulfilled',reviewTitle,id):''))+memoryLinks(x,false)) +
       (x.collection||family(x)?note([x.collection,family(x)?'Family Adventures':'Shared Dreams'].filter(Boolean).join(' · ')):'')+
       (x.places||[]).map(p=>note(placeName(p)+' · '+p.status)).join('')+
       (x.planner==='Italy 2027'?button('drItaly','Open Italy 2027 itinerary ↗'):'')+
@@ -199,7 +299,7 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
     return wrap('<div class="le-form" id="dream-fields">'+row(button('drSave','Save dream','',true)+button('drDiscard','Discard draft'))+
       '<p id="dr-status" role="status"></p>'+field('title','What would I love to do?',x.title)+
       '<div class="bk-pair">'+select('category','Category',x.category,categories)+select('stage','Progress',x.stage,stages)+'</div>'+
-      field('first','First dreamed',x.first,'date')+field('why',prompts.why,x.why,'long')+
+      field('first','First dreamed',x.first,'date')+field('why',prompts.why,x.why,'long')+journeyFields(x)+
       '<h3>Shared Dreams &amp; Family Adventures</h3>'+select('collection','Collection',x.collection,['',...collections])+
       select('family','Include in Family Adventures',x.family,['No','Yes'])+select('planner','Travel planner',x.planner,['','Italy 2027'])+
       field('itinerary','Other itinerary link (https)',x.itinerary)+
@@ -220,7 +320,9 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
     for(const el of root().querySelectorAll('[name]')){
       const k=el.name
       const part=/^place([0-9]+)_(.+)$/.exec(k)
-      if(part)x.places[+part[1]][part[2]]=el.value.trim()
+      const task=/^task([0-9]+)_(.+)$/.exec(k)
+      if(task)x.checklist[+task[1]][task[2]]=el.type==='checkbox'?el.checked:el.value.trim()
+      else if(part)x.places[+part[1]][part[2]]=el.value.trim()
       else if(k==='drLink'){
         if(el.checked&&!x.refs.includes(el.value))x.refs.push(el.value)
         if(!el.checked)x.refs=x.refs.filter(key=>key!==el.value)
@@ -246,7 +348,25 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
   async function act(a,v){
-    if(a==='drPlace'){
+    if(a==='drStep'){
+      read()
+      const steps=state.work.checklist
+      root().querySelector('#dr-tasks').insertAdjacentHTML('beforeend',stepFields({},steps.length,taskSources()))
+      steps.push({})
+      return
+    }else if(a==='drCreate'){
+      const x=db[id]
+      if(state.view!=='drPreview'||id!==v||!x||!complete(x)||x.refs.some(k=>k.startsWith('m:'))||data.events.some(e=>e.id===memoryId(x)))return
+      const fields=memoryFields(x)
+      if(JSON.stringify(fields)!==state.preview)return notify('The dream changed. Please preview it again.')
+      if(!await savePlanEdit(Journal.patch(null,fields)))return
+      undo()
+      change('read',fields.id)
+    }else if(a==='drPreview'&&db[v]){
+      change(a,v)
+      getState().preview=JSON.stringify(memoryFields(db[v]))
+    }else if(['drBoard','drPrepare','drFulfilled'].includes(a))change(a,v)
+    else if(a==='drPlace'){
       const point=places().find(p=>p.key===v)
       change('drPlace',v)
       getState().point=point
@@ -266,14 +386,16 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
     }else if(['drMap','drShared','drFamily'].includes(a)||a==='drHome'||a==='drAges'||a==='drTimeline'||a==='drDetail')change(a,v)
     else if(a==='drGroup')state.sortAge=v==='age'
     else if(a==='drMore'){state.limit=(state.limit||15)+15;return options()}
-    else if(a==='drNew'||a==='drEdit'){
+    else if(['drNew','drEdit','drPlan','drWrite','drChoose'].includes(a)){
       const key=a==='drNew'?planId('dream'):v, draft=drafts['dream:'+key]
       if(['sample','demo'].includes(key))return
       change('drEditor',key)
       const next=getState()
       next.base=draft?draft.base:db[key]||null
-      next.group='People'
+      next.section=a==='drPlan'?'plan':a==='drWrite'?'review':''
+      next.group=a==='drChoose'?'Memories and journal':'People'
       next.work=JSON.parse(JSON.stringify(draft?.fields||{date:now,entry:'',first:now,category:'Travel',stage:'Dreaming',period:'Someday',refs:[],...next.base}))
+      if(!next.work.checklist?.length)next.work.checklist=[{}]
       if(!next.work.places?.length)next.work.places=[{}]
       if(a==='drNew'&&state.view==='drFamily')Object.assign(next.work,{family:'Yes',category:'Family',collection:'Family traditions'})
       if(a==='drNew'&&state.view==='drShared')next.work.collection='Other'
@@ -283,6 +405,9 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
         read()
         const {date,entry,...x}=state.work
         const fail=t=>{const status=root().querySelector('#dr-status');status.textContent=t;status.scrollIntoView({block:'nearest'})}
+        x.checklist=x.checklist.filter(t=>t.text)
+        if(x.scheduled&&!Journal.validDate(x.scheduled))return fail('Enter a valid planned date.')
+        if(x.experienced&&(!Journal.validDate(x.experienced)||x.experienced>now||x.experienced<x.first))return fail('Use an experience date from the first dream through today.')
         x.places=x.places.filter(p=>placeName(p)||p.lat||p.lon)
         if(x.places.some(p=>(p.lat||p.lon)&&!coords(p)))return fail('Use both coordinates within ±90 latitude and ±180 longitude.')
         if(x.itinerary&&!/^https:\/\/[^\s]+$/i.test(x.itinerary))return fail('Use an https link for the itinerary.')
@@ -307,11 +432,12 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
       if(a==='drSave'&&(getState().view!=='drDetail'||getState().ref!==id))change('drDetail',id)
     }
     render()
+    if(a==='drChoose')root()?.querySelector('[name=group]')?.scrollIntoView({block:'center'})
   }
   function filter(el){
     state[el.name]=el.selectedIndex?el.value:''
     render()
   }
-  const page=()=>({drMap:mapPage,drPlace:destination,drShared:shared,drFamily:shared,drHome:shelf,drAges:agePage,drTimeline:timeline,drDetail:detail,drEditor:editor})[state.view]()
-  return {page,act,input,filter}
+  const page=()=>({drBoard:()=>dashboard(true),drPrepare:journey,drFulfilled:journey,drPreview:preview,drMap:mapPage,drPlace:destination,drShared:shared,drFamily:shared,drHome:shelf,drAges:agePage,drTimeline:timeline,drDetail:detail,drEditor:editor})[state.view]()
+  return {page,act,input,filter,dashboard}
 }
