@@ -69,13 +69,11 @@ struct JournalTypography {
                     result.push(Number(shortcut.defaultPrevented && saved === 'First\\nSecond<br>Third' &&
                       rects.length === 2 && Math.abs(rects[1].top - rects[0].top - (step - 9)) < 1))
                     const button = document.querySelector('.le-format [title="Line break"]')
-                    if (innerWidth < 760) {
-                      button.click()
-                      document.execCommand('insertText', false, 'Fourth')
-                      result.push(Number(renderJournalText(notes.value, format, s => s, false) ===
-                        'First\\nSecond<br>Third<br>Fourth' && !button.hasAttribute('aria-pressed') &&
-                        button.getBoundingClientRect().right <= innerWidth))
-                    } else result.push(Number(!button))
+                    button.click()
+                    document.execCommand('insertText', false, 'Fourth')
+                    result.push(Number(renderJournalText(notes.value, format, s => s, false) ===
+                      'First\\nSecond<br>Third<br>Fourth' && !button.hasAttribute('aria-pressed') &&
+                      button.getBoundingClientRect().right <= innerWidth))
                     const sample = '周末的计划是去公园散步，然后回家读书。 A walk in the park, then a good book. '.repeat(34)
                     reader.textContent = sample
                     editor.innerHTML = '<div></div>'

@@ -681,8 +681,7 @@ function mountJournalTools(notes, esc, format, update) {
     ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
     ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList']
   ]
-  const buttons = [...commands]
-  if (/iPhone/.test(navigator.userAgent)) buttons.push(['Line break','↵ Break','insertLineBreak'])
+  const buttons = [...commands, ['Line break','↵ Break','insertLineBreak']]
   let saved
   const active = command => command === 'formatBlock'
     ? document.queryCommandValue(command).toLowerCase() === 'h2'

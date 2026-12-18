@@ -5866,9 +5866,10 @@ for (const phone of [true,false]) test('Journal paragraph spacing preserves blan
   assert.equal(select('[name=notes]').value,'中文\nMore\n\nEnglish')
 })
 
+for (const phone of [true,false])
 for (const [title,command] of [['Bold','bold'],['Line break','insertLineBreak']])
-for (const end of [1,4]) test('Journal toolbar restores iPhone selection for '+title+', end='+end, async t=>{
-  const {remote,click,select} = await screen(t,true)
+for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'Mac')+' selection for '+title+', end='+end, async t=>{
+  const {remote,click,select} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First\nSecond'}))
   await click('read','first')
   await click('edit')
@@ -5895,7 +5896,7 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))
   await click('read','first')
   await click('edit')
-  assert.equal(Boolean(select('.le-format [title="Line break"]')),phone)
+  assert.ok(select('.le-format [title="Line break"]'))
   const box = select('.le-rich')
   box.innerHTML = '<div>First\n第二行<br><b>Third</b></div><div>Next</div>'
   box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
