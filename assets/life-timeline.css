@@ -413,6 +413,10 @@
   text-align: left;
   line-height: inherit;
 }
+#le-journal .le-paragraph-gap {
+  display: block;
+  height: 0.25em;
+}
 #le-journal .le-note {
   margin-top: 7px;
   font-size: 14px;
