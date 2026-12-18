@@ -2076,12 +2076,8 @@ for (const phone of [true,false]) test('review untagged journals across years an
   await click('save')
   assert.match(select('.le-error').textContent,/at least one tag/)
   assert.equal(data().events[2].entryTags,undefined)
-  const input = select('[name=entryTags]')
-  input.value='Dinner, hu'
-  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
-  const suggestion = select('.le-tag-options button')
-  assert.equal(suggestion.textContent,'#Humor')
-  suggestion.click()
+  chooseSavedTag(select,'Add “Dinner”','Dinner')
+  chooseSavedTag(select,'Humor','hu')
   await click('save')
   assert.equal(data().events[2].entryTags,'Dinner, Humor')
   assert.match(select('body').textContent,/All visible journal entries have tags/)
@@ -2179,33 +2175,18 @@ test('Life story links completed goals without copying source records and permit
   assert.deepEqual(data().events,fixtures)
 })
 
-function chooseSavedTag(find, name, term, existing) {
-  const toggle = find('.le-tag-picker > button')
-  const panel = find('#le-tag-panel')
-  const search = panel.querySelector('input')
-  const w = search.ownerDocument.defaultView
-  const matches = () => [...panel.querySelectorAll('button:not([hidden])')]
-  const filter = value => {
-    search.value = value
-    search.dispatchEvent(new w.Event('input',{bubbles:true}))
-  }
-  assert.equal(toggle.getAttribute('aria-expanded'),'true')
-  assert.equal(search.ownerDocument.activeElement,search)
-  assert.equal(matches().find(o => o.value === existing).getAttribute('aria-pressed'),'true')
-  filter('zzzzz')
-  assert.equal(matches().length,0)
-  assert.equal(panel.querySelector('[role=status]').hidden,false)
-  filter(term)
-  assert.deepEqual(matches().map(o => o.value),[name])
-  matches()[0].click()
-  assert.equal(search.value,'')
-  assert.equal(panel.hidden,false)
-  assert.equal(toggle.getAttribute('aria-expanded'),'true')
-  assert.equal(search.ownerDocument.activeElement,search)
-  assert.equal(matches().find(o => o.value === name).getAttribute('aria-pressed'),'true')
-  const selected = find('[name=entryTags]').value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean)
-  assert.deepEqual(matches().slice(0,selected.length).map(o => o.value.toLowerCase()),selected)
-  assert.ok(matches().slice(selected.length).every(o => o.getAttribute('aria-pressed') === 'false'))
+function chooseSavedTag(find, name, term) {
+  const query = find('#le-tag-query')
+  query.focus()
+  query.value = term
+  query.dispatchEvent(new query.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  const list = find('#le-tag-options')
+  assert.equal(list.hidden,false)
+  const option = [...list.children].find(item => item.lastElementChild.textContent === name)
+  assert.ok(option,name)
+  option.click()
+  assert.equal(query.value,'')
+  assert.equal(list.hidden,true)
 }
 
 for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
@@ -2213,30 +2194,19 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   await remote(d => { d.events[0].entryTags = 'A,B,C,D,E,F,G,家庭' })
   await click('compose')
   await click('write')
-  field('entryTags','Custom, a')
-  const input = select('[name=entryTags]')
-  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
-  select('.le-tag-picker > button').click()
-  chooseSavedTag(select,'家庭','庭','A')
-  chooseSavedTag(select,'G','g','家庭')
-  assert.equal(select('[name=entryTags]').value,'Custom, a, 家庭, G, ')
-  const tag = select('#le-tag-panel button[value="G"]')
-  tag.click()
-  assert.equal(tag.getAttribute('aria-pressed'),'false')
-  assert.equal(input.value,'Custom, a, 家庭, ')
-  const order = () => [...select('.le-tag-results').children].map(o => o.value)
-  assert.deepEqual(order().slice(0,4),['Custom','A','家庭','B'])
-  assert.equal(select('#le-tag-panel').hidden,false)
-  tag.click()
-  assert.equal(input.value,'Custom, a, 家庭, G, ')
-  assert.deepEqual(order().slice(0,5),['Custom','A','家庭','G','B'])
-  const search = select('#le-tag-panel input')
-  const w = search.ownerDocument.defaultView
-  search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))
-  assert.equal(w.document.activeElement.value,'Custom')
-  w.document.activeElement.click()
-  assert.equal(input.value,'a, 家庭, G, ')
-  assert.deepEqual(order().slice(0,4),['A','家庭','G','B'])
+  chooseSavedTag(select,'Add “Custom”','#Custom')
+  chooseSavedTag(select,'A','a')
+  chooseSavedTag(select,'家庭','庭')
+  const query = select('#le-tag-query')
+  const w = query.ownerDocument.defaultView
+  query.value = 'g'
+  query.dispatchEvent(new w.Event('input',{bubbles:true}))
+  for (const key of ['ArrowDown','Enter'])
+    query.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
+  assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭, G')
+  select('#le-tag-tags [aria-label="Remove G"]').click()
+  assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭')
+  assert.ok(select('#le-person-query'))
 })
 
 for (const phone of [true,false]) for (const journal of [true,false]) {
@@ -2249,14 +2219,12 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     })
     await click('read','first')
     await click('edit')
-    select('.le-tag-picker > button').click()
-    const custom = select('#le-tag-panel button[value="Custom"]')
-    custom.click()
+    select('#le-tag-tags button').click()
     assert.equal(select('[name=entryTags]').value,'')
-    custom.click()
-    chooseSavedTag(select,'Travel','VEL','Custom')
-    chooseSavedTag(select,'家庭','家','Travel')
-    select('#le-tag-panel button[value="Travel"]').click()
+    chooseSavedTag(select,'Custom','cus')
+    chooseSavedTag(select,'Travel','VEL')
+    chooseSavedTag(select,'家庭','家')
+    select('#le-tag-tags [aria-label="Remove Travel"]').click()
     await click('save')
     assert.equal(data().events[0].entryTags,'Custom, 家庭')
     assert.equal(data().events[0].entryType === 'journal',journal)
@@ -2264,54 +2232,6 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     assert.equal(select('[name=entryTags]').value,'Custom, 家庭')
   })
 }
-
-test('saved tag search keeps partial text and Enter never submits the journal', async t => {
-  const {remote,click,select,field} = await screen(t,false)
-  await remote(d => { d.events[0].entryTags = 'Travel, Trail, Family' })
-  await click('compose')
-  await click('write')
-  field('entryTags','Custom')
-  const search = select('[aria-label="Search saved tags"]')
-  const input = select('[name=entryTags]')
-  const w = search.ownerDocument.defaultView
-  function type(value) {
-    search.value = value
-    search.dispatchEvent(new w.Event('input',{bubbles:true}))
-  }
-  function enter() {
-    assert.equal(search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})),false)
-  }
-  const toggle = select('.le-tag-picker > button')
-  toggle.click()
-  search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))
-  const first = search.ownerDocument.activeElement
-  assert.equal(first.tagName,'BUTTON')
-  first.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
-  assert.ok(select('#le-tag-panel').hidden)
-  toggle.click()
-  type('tra')
-  enter()
-  assert.equal(input.value,'Custom')
-  type('ave')
-  enter()
-  assert.equal(input.value,'Custom, Travel, ')
-  assert.equal(search.value,'')
-  assert.equal(select('#le-tag-panel').hidden,false)
-  type('fam')
-  select('#le-tag-panel button:not([hidden])').click()
-  assert.equal(input.value,'Custom, Travel, Family, ')
-  const results = select('.le-tag-results')
-  results.scrollTop = 80
-  const trail = select('#le-tag-panel button[value="Trail"]')
-  trail.focus()
-  trail.click()
-  assert.equal(results.scrollTop,80)
-  assert.equal(input.value,'Custom, Travel, Family, Trail, ')
-  assert.equal(select('#le-tag-panel').hidden,false)
-  toggle.click()
-  assert.ok(select('#le-tag-panel').hidden)
-  assert.equal(search.value,'')
-})
 
 for(const phone of [true,false]) test('Bookshelf private preview, drafts, captions, ordering and reading '+phone,async t=>{
   const {select,action,click,field,remote,data,bridge}=await screen(t,phone)

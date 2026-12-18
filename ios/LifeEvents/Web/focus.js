@@ -156,7 +156,7 @@ window.LifeFocus = function lifeFocus({
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
     return box('My morning',summary+open('fwTrack','Update follow-through'))+
-      form(answers(evening)+'<label class="le-field">Tags (required) · separate with commas<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
+      form(answers(evening)+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
   function track() {

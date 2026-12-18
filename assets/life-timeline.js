@@ -362,6 +362,8 @@ const Journal = (() => {
       this.cache = initial()
       this.ready = false
       this.paired = false
+      this.retryDelay = 2
+      this.retryTimer = null
       this.mode = 'Opening journal'
       this.busy = null
     }
@@ -453,7 +455,12 @@ const Journal = (() => {
     }
     sync() {
       if (!this.busy) {
+        clearTimeout(this.retryTimer)
+        this.retryTimer = null
         this.busy = this.exchange()
+          .then(() => {
+            if (this.retryTimer === null) this.retryDelay = 2
+          })
           .catch(() => {
             this.mode = 'Sync interrupted'
           })
@@ -469,6 +476,20 @@ const Journal = (() => {
       return this.busy
     }
     failed(r) {
+      // Retry a complete exchange, never replay a possibly accepted upload.
+      const transient = [408, 500, 502, 503, 504].includes(r.status) ||
+        (r.status === 0 && r.error === 'offline')
+      if (transient && this.paired) {
+        const seconds = this.retryDelay
+        this.mode = 'Sync delayed · retrying in ' + seconds + 's'
+        this.retryDelay = Math.min(seconds * 2, 30)
+        clearTimeout(this.retryTimer)
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null
+          if (this.paired && !this.busy && !globalThis.document?.hidden) this.sync()
+        }, seconds * 1000)
+        return
+      }
       if (r.status === 401 || r.status === 403) {
         this.paired = false
         this.mode = 'Reconnect this device'
@@ -1106,7 +1127,8 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
   const initial = {}
   function rating(key, label, options) {
-    initial[key] = raw?.[key] || ''
+    // An older energy effect must survive edits that leave the level untouched.
+    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
     return `<div class="le-rating" role="group" aria-label="${label}">
       <strong>${label}</strong> · Optional
       <div>${[...options, ''].map((value,i)=>`<label>
@@ -1168,7 +1190,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
       return `${field('title', 'Title (required)')}
         ${guidance()}
         ${field('notes', quarterly?'Reflection (required)':'Journal', 'What’s on your mind?', 10)}
-        ${field('entryTags', 'Tags (required) · separate with commas', 'Travel, family time, gratitude')}
+        ${field('entryTags', 'Tags (required)', 'Travel, family time, gratitude')}
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
         <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
@@ -1193,9 +1215,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     const people = '<div id="le-people"></div>'
     return `${field('title', decision ? 'Decision' : 'What happened?', decision ? 'What did you decide?' : 'A moment worth remembering…')}
    ${decision ? dates + people : notes}
-   ${field('entryTags', 'Tags · separate with commas', 'Travel, family time, gratitude')}
+   ${field('entryTags', 'Tags', 'Travel, family time, gratitude')}
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
-   ${decision ? '' : people}
+   ${decision ? '' : checkIn() + people}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
@@ -1470,7 +1492,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
       }
       if (journal && !Journal.entryTags(values.entryTags).length) {
-        controls.namedItem('entryTags').focus()
+        document.getElementById('le-tag-query').focus()
         throw new Error('Add at least one tag before saving.')
       }
       if (!raw) {
@@ -2889,7 +2911,7 @@ window.LifeFocus = function lifeFocus({
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
     return box('My morning',summary+open('fwTrack','Update follow-through'))+
-      form(answers(evening)+'<label class="le-field">Tags (required) · separate with commas<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
+      form(answers(evening)+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
   function track() {
@@ -3826,7 +3848,7 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
 'use strict'
 // Only book-specific writing and stable source keys are saved. Resolve the
 // current sources on every view, respecting journal visibility and merges.
-window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,now,esc,btn,link,cover,
+window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource,scroller,now,esc,btn,link,cover,
   planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}){
   const books=data.lifeBooks||{}, reading=data.bookReading||{}, id=state.ref, dk='bk:'+id
   const styles=['Classic Memoir','Family Photo Book','Letters & Wisdom']
@@ -3881,7 +3903,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
     for(const s of stories){
       const media=(s.raw.appleResources||[])
       put('entry:'+s.id,s.raw.reviewPeriod?'Reflections':s.journal?'Journal':'Memories',s.title,s.date,
-        s.note===s.title?'':s.note,{favorite:s.fav,media:Array.isArray(media)?media.filter(p=>/^\.\.\/Resources\/[a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4)$/i.test(p)):[]})
+        s.note===s.title?'':s.note,{favorite:s.fav,media:Array.isArray(media)?media.filter(p=>p!==mapResource(s.raw) && /^\.\.\/Resources\/[a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4)$/i.test(p)):[]})
       if(s.lesson) put('lesson:'+s.id,'Lessons',s.title,s.date,s.lesson)
     }
     const labels={chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',
@@ -4295,140 +4317,22 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
       counts.get(key).count++
     }
     const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
-    const row = document.createElement('div')
-    row.className = 'le-row le-tag-options'
-    row.setAttribute('role','group')
-    row.setAttribute('aria-label','Suggested tags')
-    input.closest('label').after(row)
-    input.setAttribute('autocomplete','off')
-    input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
-    if ((isJournalEditor() || state.view === 'edit') && options.length) {
-      const picker = document.createElement('div')
-      picker.className = 'le-tag-picker le-field'
-      picker.innerHTML = `<button type="button" aria-expanded="false" aria-controls="le-tag-panel">Choose a saved tag</button>
-        <div id="le-tag-panel" hidden>
-          <input type="search" autocomplete="off" placeholder="Search saved tags…" aria-label="Search saved tags">
-          <div class="le-tag-results" role="group" aria-label="Saved tags"></div>
-          <span class="le-mini" role="status" hidden>No matching tags</span>
-        </div>`
-      row.before(picker)
-      const toggle = picker.firstElementChild
-      const panel = toggle.nextElementSibling
-      const search = panel.querySelector('input')
-      const results = panel.querySelector('.le-tag-results')
-      const query = () => search.value.trim().replace(/^[#＃]+/, '').trim().toLowerCase()
-      function tagItem({name,key}) {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.value = name
-        button.textContent = name
-        button.onclick = () => {
-          const tags = Journal.entryTags(input.value)
-          const index = tags.findIndex(tag => tag.toLowerCase() === key)
-          if (index < 0) tags.push(name)
-          else tags.splice(index, 1)
-          input.value = tags.length ? tags.join(', ') + ', ' : ''
-          input.dispatchEvent(new Event('input', {bubbles:true}))
-          search.focus({preventScroll:true})
-          const filtered = Boolean(query())
-          search.value = ''
-          refreshPicker(filtered)
-        }
-        return {key,button}
-      }
-      const saved = options.map(tagItem)
-      const byKey = new Map(saved.map(item => [item.key,item]))
-      let items = []
-      function refreshPicker(resetScroll = true) {
-        // Keep keyboard navigation in the same order as the displayed buttons.
-        const selected = Journal.entryTags(input.value).map(name => {
-          const key = name.toLowerCase()
-          return byKey.get(key) || tagItem({name,key})
-        })
-        const used = new Set(selected.map(item => item.key))
-        const ordered = selected.concat(saved.filter(item => !used.has(item.key)))
-        if (ordered.length !== items.length || ordered.some((item,i) => item !== items[i])) {
-          const scroll = results.scrollTop
-          items = ordered
-          results.replaceChildren(...items.map(item => item.button))
-          if (!resetScroll) results.scrollTop = scroll
-        }
-        const term = query()
-        for (const {key,button} of items) {
-          button.hidden = !key.includes(term)
-          button.setAttribute('aria-pressed', String(used.has(key)))
-        }
-        panel.lastElementChild.hidden = items.some(item => !item.button.hidden)
-        if (resetScroll) results.scrollTop = 0
-      }
-      function closePicker(restoreFocus) {
-        panel.hidden = true
-        toggle.setAttribute('aria-expanded','false')
-        search.value = ''
-        if (restoreFocus) toggle.focus()
-      }
-      toggle.onclick = () => {
-        if (!panel.hidden) return closePicker(true)
-        refreshPicker()
-        panel.hidden = false
-        toggle.setAttribute('aria-expanded','true')
-        search.focus()
-      }
-      // Safari does not focus buttons on pointer clicks. Keep the search
-      // focused until the selection's click has been handled.
-      picker.addEventListener('mousedown', event => {
-        if (event.target.closest('button')) event.preventDefault()
-      })
-      picker.addEventListener('focusout', event => {
-        if (!picker.contains(event.relatedTarget)) closePicker(false)
-      })
-      search.addEventListener('input', event => {
-        event.stopPropagation()
-        refreshPicker()
-      })
-      picker.addEventListener('keydown', event => {
-        if (panel.hidden || event.isComposing) return
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          return closePicker(true)
-        }
-        const available = items.filter(({button}) => !button.hidden)
-        if (event.key === 'Enter' && event.target === search) {
-          event.preventDefault()
-          const exact = available.find(item => item.key === query())
-          if (query() && (exact || available.length === 1)) (exact || available[0]).button.click()
-        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault()
-          const index = available.findIndex(item => item.button === event.target)
-          const next = index + (event.key === 'ArrowDown' ? 1 : -1)
-          if (next < 0) search.focus()
-          else available[next]?.button.focus()
-        }
-      })
-    }
-    function suggest() {
-      const parts = input.value.split(/[,，]/)
-      const term = parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
-      const used = new Set(Journal.entryTags(parts.join(',')).map(s => s.toLowerCase()))
-      const matches = options.filter(o => !used.has(o.key) && o.key.includes(term))
-      row.replaceChildren()
-      for (const {name} of matches.slice(0,6)) {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = 'le-hashtag'
-        button.textContent = '#' + name
-        button.onclick = () => {
-          input.value = Journal.entryTags([...parts,name].join(',')).join(', ') + ', '
-          input.dispatchEvent(new Event('input',{bubbles:true}))
-          input.focus()
-        }
-        row.append(button)
-      }
-      row.hidden = !row.childElementCount
-    }
-    input.addEventListener('input',suggest)
-    suggest()
+    const required = isJournalEditor() || state.view === 'fwEvening'
+    const container = document.createElement('div')
+    input.closest('label').replaceWith(container)
+    input.type = 'hidden'
+    const picker = window.JournalPeople.mount(container, {
+      tagMode: true, label: required ? 'Tags (required)' : 'Tags',
+      value: input.value, names: options.map(option => option.name),
+    })
+    container.append(input)
+    const query = container.querySelector('input[role=combobox]')
+    query.setAttribute('aria-required', String(required))
+    // Preserve a final typed tag when Done is tapped without pressing Return.
+    container.addEventListener('input', event => {
+      if (event.target !== input)
+        input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
+    })
   }
   function tags(x) {
     return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
@@ -5949,17 +5853,29 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
     cover('Compare years', 'Follow a topic or life area over time')
     return `<div class="le-compare"><div class="le-split le-headrow"><h2>Then and now</h2>${pick('axis', options, axis, 'Topic or area', labelKey)}</div><div class="le-pair">${pair}</div></div>`
   }
+  // Apple Journal exports the pin snapshot as a trailing HEIC without a photo pin.
+  function mapResource(raw) {
+    const pins = raw.appleJournalLocations
+    const path = raw.appleResources?.at?.(-1)
+    if (!raw.appleExportFile || !Array.isArray(pins) || !pins.some(p => p?.source === 'multiPinMap') ||
+        !/^\.\.\/Resources\/[a-f0-9-]{36}\.heic$/i.test(path)) return null
+    return pins.some(p => p?.source === 'photo' && String(p.file || '').split('/').pop().toLowerCase() === path.split('/').pop().toLowerCase()) ? null : path
+  }
+
   function mediaGrid(raw) {
     if (!window.webkit?.messageHandlers?.journal || !Array.isArray(raw.appleResources)) return ''
+    const map = mapResource(raw)
     let position = 0
     const items = raw.appleResources.map(path => {
+      if (path === map) return ''
       const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
       const label = (video ? '▶ Video ' : 'Photo ') + (++position)
       return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
     }).join('')
-    return items ? `<div class="le-media">${items}</div>` : ''
+    const location = map ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
+    return location + (items ? `<div class="le-media">${items}</div>` : '')
   }
 
   let mediaObserver
@@ -6073,7 +5989,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
   function bookshelf() {
-    return window.LifeBookshelf({state,getState:()=>state,data:replica.view.data,stories,mediaGrid,scroller,
+    return window.LifeBookshelf({state,getState:()=>state,data:replica.view.data,stories,mediaGrid,mapResource,scroller,
       now:today(),esc,btn,link,cover,planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
   const bookPage=()=>bookshelf().page()

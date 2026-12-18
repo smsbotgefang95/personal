@@ -2573,9 +2573,6 @@ body {
   color: var(--pine);
   text-decoration: underline;
 }
-#le-journal .le-tag-options { flex-wrap: wrap; gap: 7px }
-#le-journal .le-tag-options[hidden] { display: none }
-#le-journal .le-tag-options button { min-height: 36px }
 #le-journal .le-stream > .le-filters:has(+ .le-tag-review) { margin-bottom: 0 }
 #le-journal .le-tag-review {
   display: flex;
@@ -2647,28 +2644,4 @@ body {
   #le-journal .bk-example .bk-jacket { max-width:185px; min-height:180px; font-size:19px }
 }
 
-#le-journal .le-tag-picker {
-  min-width: 0;
-  gap: 0;
-  background: var(--paper);
-  border: 1px solid var(--edge);
-  border-radius: 10px;
-}
-#le-journal .le-tag-picker button {
-  width: 100%;
-  min-height: 44px;
-  text-align: left;
-  padding: 9px 12px;
-  color: var(--ink);
-  background: transparent;
-  overflow-wrap: anywhere;
-}
-#le-journal .le-tag-picker > button::after { content: '⌄'; float: right; color: var(--pine) }
-#le-journal .le-tag-picker > button[aria-expanded=true]::after { transform: rotate(180deg) }
-#le-journal #le-tag-panel { padding: 0 8px 8px }
-#le-journal .le-tag-results { max-height: min(32vh, 240px); overflow-y: auto; overscroll-behavior: contain }
-#le-journal .le-tag-picker [hidden] { display: none }
-#le-journal .le-tag-results button[aria-pressed=true] { color: var(--pine); font-weight: 600 }
-#le-journal .le-tag-results button[aria-pressed=true]::after { content: ' ✓' }
-#le-journal .le-tag-results button:enabled:is(:hover,:focus-visible) { background: var(--edge) }
 .le-story .le-map img:not([hidden]) { object-fit:contain }

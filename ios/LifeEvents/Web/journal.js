@@ -149,140 +149,22 @@
       counts.get(key).count++
     }
     const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
-    const row = document.createElement('div')
-    row.className = 'le-row le-tag-options'
-    row.setAttribute('role','group')
-    row.setAttribute('aria-label','Suggested tags')
-    input.closest('label').after(row)
-    input.setAttribute('autocomplete','off')
-    input.setAttribute('aria-required', String(isJournalEditor() || state.view === 'fwEvening'))
-    if ((isJournalEditor() || state.view === 'edit') && options.length) {
-      const picker = document.createElement('div')
-      picker.className = 'le-tag-picker le-field'
-      picker.innerHTML = `<button type="button" aria-expanded="false" aria-controls="le-tag-panel">Choose a saved tag</button>
-        <div id="le-tag-panel" hidden>
-          <input type="search" autocomplete="off" placeholder="Search saved tags…" aria-label="Search saved tags">
-          <div class="le-tag-results" role="group" aria-label="Saved tags"></div>
-          <span class="le-mini" role="status" hidden>No matching tags</span>
-        </div>`
-      row.before(picker)
-      const toggle = picker.firstElementChild
-      const panel = toggle.nextElementSibling
-      const search = panel.querySelector('input')
-      const results = panel.querySelector('.le-tag-results')
-      const query = () => search.value.trim().replace(/^[#＃]+/, '').trim().toLowerCase()
-      function tagItem({name,key}) {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.value = name
-        button.textContent = name
-        button.onclick = () => {
-          const tags = Journal.entryTags(input.value)
-          const index = tags.findIndex(tag => tag.toLowerCase() === key)
-          if (index < 0) tags.push(name)
-          else tags.splice(index, 1)
-          input.value = tags.length ? tags.join(', ') + ', ' : ''
-          input.dispatchEvent(new Event('input', {bubbles:true}))
-          search.focus({preventScroll:true})
-          const filtered = Boolean(query())
-          search.value = ''
-          refreshPicker(filtered)
-        }
-        return {key,button}
-      }
-      const saved = options.map(tagItem)
-      const byKey = new Map(saved.map(item => [item.key,item]))
-      let items = []
-      function refreshPicker(resetScroll = true) {
-        // Keep keyboard navigation in the same order as the displayed buttons.
-        const selected = Journal.entryTags(input.value).map(name => {
-          const key = name.toLowerCase()
-          return byKey.get(key) || tagItem({name,key})
-        })
-        const used = new Set(selected.map(item => item.key))
-        const ordered = selected.concat(saved.filter(item => !used.has(item.key)))
-        if (ordered.length !== items.length || ordered.some((item,i) => item !== items[i])) {
-          const scroll = results.scrollTop
-          items = ordered
-          results.replaceChildren(...items.map(item => item.button))
-          if (!resetScroll) results.scrollTop = scroll
-        }
-        const term = query()
-        for (const {key,button} of items) {
-          button.hidden = !key.includes(term)
-          button.setAttribute('aria-pressed', String(used.has(key)))
-        }
-        panel.lastElementChild.hidden = items.some(item => !item.button.hidden)
-        if (resetScroll) results.scrollTop = 0
-      }
-      function closePicker(restoreFocus) {
-        panel.hidden = true
-        toggle.setAttribute('aria-expanded','false')
-        search.value = ''
-        if (restoreFocus) toggle.focus()
-      }
-      toggle.onclick = () => {
-        if (!panel.hidden) return closePicker(true)
-        refreshPicker()
-        panel.hidden = false
-        toggle.setAttribute('aria-expanded','true')
-        search.focus()
-      }
-      // Safari does not focus buttons on pointer clicks. Keep the search
-      // focused until the selection's click has been handled.
-      picker.addEventListener('mousedown', event => {
-        if (event.target.closest('button')) event.preventDefault()
-      })
-      picker.addEventListener('focusout', event => {
-        if (!picker.contains(event.relatedTarget)) closePicker(false)
-      })
-      search.addEventListener('input', event => {
-        event.stopPropagation()
-        refreshPicker()
-      })
-      picker.addEventListener('keydown', event => {
-        if (panel.hidden || event.isComposing) return
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          return closePicker(true)
-        }
-        const available = items.filter(({button}) => !button.hidden)
-        if (event.key === 'Enter' && event.target === search) {
-          event.preventDefault()
-          const exact = available.find(item => item.key === query())
-          if (query() && (exact || available.length === 1)) (exact || available[0]).button.click()
-        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault()
-          const index = available.findIndex(item => item.button === event.target)
-          const next = index + (event.key === 'ArrowDown' ? 1 : -1)
-          if (next < 0) search.focus()
-          else available[next]?.button.focus()
-        }
-      })
-    }
-    function suggest() {
-      const parts = input.value.split(/[,，]/)
-      const term = parts.pop().trim().replace(/^[#＃]+/, '').trim().toLowerCase()
-      const used = new Set(Journal.entryTags(parts.join(',')).map(s => s.toLowerCase()))
-      const matches = options.filter(o => !used.has(o.key) && o.key.includes(term))
-      row.replaceChildren()
-      for (const {name} of matches.slice(0,6)) {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = 'le-hashtag'
-        button.textContent = '#' + name
-        button.onclick = () => {
-          input.value = Journal.entryTags([...parts,name].join(',')).join(', ') + ', '
-          input.dispatchEvent(new Event('input',{bubbles:true}))
-          input.focus()
-        }
-        row.append(button)
-      }
-      row.hidden = !row.childElementCount
-    }
-    input.addEventListener('input',suggest)
-    suggest()
+    const required = isJournalEditor() || state.view === 'fwEvening'
+    const container = document.createElement('div')
+    input.closest('label').replaceWith(container)
+    input.type = 'hidden'
+    const picker = window.JournalPeople.mount(container, {
+      tagMode: true, label: required ? 'Tags (required)' : 'Tags',
+      value: input.value, names: options.map(option => option.name),
+    })
+    container.append(input)
+    const query = container.querySelector('input[role=combobox]')
+    query.setAttribute('aria-required', String(required))
+    // Preserve a final typed tag when Done is tapped without pressing Return.
+    container.addEventListener('input', event => {
+      if (event.target !== input)
+        input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
+    })
   }
   function tags(x) {
     return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${x.tags.map(tag).join('')}${x.entryTags.map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`

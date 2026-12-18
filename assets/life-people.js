@@ -9,9 +9,12 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People' } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false } = {}) {
+    const kind = tagMode ? 'tag' : 'person'
+    const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
+    const typedValue = () => tagMode ? parse(input.value)[0] || '' : clean(input.value)
     const previous = new Map(aliases)
-    const original = split(value).map((name) => previous.get(name) || name)
+    const original = parse(value).map((name) => previous.get(name) || name)
     // Exact tags win. Only use a case-insensitive alias for typed input when
     // it cannot redirect a separate, still-active spelling to another person.
     const folded = new Map()
@@ -34,22 +37,22 @@ window.JournalPeople = (() => {
       touchingList = false
     // Only static markup here. Names and searches are always inserted as text.
     container.innerHTML = `<div class="lp-picker">
-      <label for="le-person-query"></label>
-      <div id="le-person-tags" role="group" aria-label="Selected people"></div>
-      <span id="le-person-hint" aria-live="polite"></span>
+      <label for="le-${kind}-query"></label>
+      <div id="le-${kind}-tags" role="group" aria-label="Selected ${tagMode ? 'tags' : 'people'}"></div>
+      <span id="le-${kind}-hint" aria-live="polite"></span>
       <div class="lp-find">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
-        <input id="le-person-query" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="done" placeholder="Search or add a name" aria-expanded="false" aria-autocomplete="list" aria-controls="le-person-options" aria-describedby="le-person-hint">
-        <button class="lp-clear" type="button" aria-label="Clear people search" hidden>×</button>
-        <div id="le-person-options" role="listbox" aria-label="Name suggestions" hidden></div>
+        <input id="le-${kind}-query" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="${tagMode ? 'none' : 'words'}" enterkeyhint="done" placeholder="Search or add a ${tagMode ? 'tag' : 'name'}" aria-expanded="false" aria-autocomplete="list" aria-controls="le-${kind}-options" aria-describedby="le-${kind}-hint">
+        <button class="lp-clear" type="button" aria-label="Clear ${tagMode ? 'tag' : 'people'} search" hidden>×</button>
+        <div id="le-${kind}-options" role="listbox" aria-label="${tagMode ? 'Tag' : 'Name'} suggestions" hidden></div>
       </div>
     </div>`
     const root = container.firstElementChild
     const find = (selector) => root.querySelector(selector)
     const input = find('input'),
       list = find('[role="listbox"]'),
-      tags = find('#le-person-tags')
-    const hint = find('#le-person-hint'),
+      tags = find('[role=group]')
+    const hint = find('[aria-live]'),
       clear = find('.lp-clear')
     find('label').textContent = label
     // Keep room for suggestions when a phone keyboard shrinks the visible page.
@@ -132,7 +135,7 @@ window.JournalPeople = (() => {
       }
     }
     function suggest() {
-      const typed = clean(input.value),
+      const typed = typedValue(),
         term = key(typed)
       clear.hidden = !input.value
       results = []
@@ -153,7 +156,7 @@ window.JournalPeople = (() => {
       for (const [i, result] of results.entries()) {
         const option = document.createElement('div')
         option.setAttribute('role', 'option')
-        option.id = 'lp-person-' + i
+        option.id = 'lp-' + kind + '-' + i
         if (result.create) option.className = 'lp-create'
         const leading = document.createElement('span')
         leading.setAttribute('aria-hidden', 'true')
@@ -178,7 +181,7 @@ window.JournalPeople = (() => {
     function inputChanged(event) {
       if (composing || event?.isComposing) return
       clearMessage()
-      if (/[,，\r\n]/.test(input.value)) add(split(input.value))
+      if (/[,，\r\n]/.test(input.value)) add(parse(input.value))
       else suggest()
     }
     input.addEventListener('input', inputChanged)
@@ -193,7 +196,7 @@ window.JournalPeople = (() => {
       const text = event.clipboardData?.getData('text/plain')
       if (!text || !/[,，\r\n]/.test(text)) return
       event.preventDefault()
-      add(split(input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd)))
+      add(parse(input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd)))
     })
     input.addEventListener('focus', suggest)
     input.addEventListener('click', () => {
@@ -221,7 +224,7 @@ window.JournalPeople = (() => {
       } else if (event.key === 'Enter') {
         event.preventDefault()
         event.stopPropagation()
-        const name = clean(input.value)
+        const name = typedValue()
         if (active >= 0) add([results[active].name])
         else if (name) add([name])
         else close()
