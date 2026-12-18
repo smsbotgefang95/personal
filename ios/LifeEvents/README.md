@@ -182,3 +182,9 @@ My Future Self reuses the existing letters collection and adds dated replies. Th
 Open Review → My Future Life. Readiness links each question to an existing view. Private finance and health details require separate reveals. Plans and dated revisions follow journal sync and backup rules. Link sources includes experiments, goals, commitments and Weekly Focus.
 
 My Business Independence requests a 28-calendar-day snapshot only on demand through the paired native GET business-totals report. Resolved tracker list IDs distinguish In Business and On Business. Personal includes Survival. Unknown lists and cross-group overlap are shown separately. The weekly figure divides recorded business time by four, including today so far. It can be compared with the latest dated desired hours. Disconnect or leave the page to clear the snapshot. No tracker edits, task names, notes or extra credentials.
+
+### Living my future today
+
+Review → My Future Life offers small steps for postponed experiences, optional planning horizons and My Next Chapter Review. The calculator multiplies whole years by planned occasions per year. It uses no age or life expectancy information. Monthly, quarterly and yearly guided links keep the chosen period separate from the date written.
+
+My Future Is Becoming My Present opens from Dashboard or My Future Life. A rotating prompt is public within the dashboard. Select Show on dashboard on individual records to include the latest active milestone, transition, freedom or smaller step and all chosen opportunities. Completed or paused transitions and enjoyed or set-aside steps are omitted. These records use ordinary journal sync and backups.
