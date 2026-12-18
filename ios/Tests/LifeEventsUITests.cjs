@@ -864,11 +864,12 @@ test('Life areas keeps Character links after moving the row and hiding Apple Jou
   for (const icon of icons) {
     const symbol = icon.querySelector('svg.le-area-symbol')
     assert.equal(symbol.getAttribute('fill'), icon.style.getPropertyValue('--dot'))
-    assert.match(icon.style.getPropertyValue('--area-ink'), /^#[0-9a-f]{6}$/)
-    assert.match(icon.style.getPropertyValue('--area-bg'), /color-mix/)
+    assert.equal(icon.style.getPropertyValue('--area-ink'), 'var(--tint)')
+    assert.match(icon.style.getPropertyValue('--tint'), /^light-dark\(/)
+    assert.match(icon.style.getPropertyValue('--area-bg'), /light-dark\(white, var\(--paper\)\)/)
   }
   assert.equal(new Set(icons.map(icon => icon.style.getPropertyValue('--dot'))).size, 12)
-  assert.equal(new Set(icons.map(icon => icon.style.getPropertyValue('--area-ink'))).size, 12)
+  assert.equal(new Set(icons.map(icon => icon.style.getPropertyValue('--tint'))).size, 12)
   assert.ok(icons.every(icon => icon.style.getPropertyValue('--area-ink')))
   assert.ok([...select('.le-stats').querySelectorAll('button')].every(cell => !cell.hasAttribute('style')))
   await select('[aria-label="Character, 1 in 2024"]').click()
