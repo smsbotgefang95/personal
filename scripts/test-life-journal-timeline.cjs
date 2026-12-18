@@ -276,9 +276,9 @@ test('mixed comma paste deduplicates names and removing one tag preserves unrela
   const picker = peoplePicker(get)
   assert.deepEqual(picker.names(), ['Test person'])
   picker.paste('Morgan Lee， 王小明, TEST PERSON, mOrGaN lee， Jordan')
-  assert.deepEqual(picker.names(), ['Test person', 'Morgan Lee', '王小明', 'Jordan'])
+  assert.deepEqual(picker.names(), ['Jordan', 'Morgan Lee', 'Test person', '王小明'])
   get('#le-person-tags button[aria-label="Remove Morgan Lee"]').click()
-  assert.deepEqual(picker.names(), ['Test person', '王小明', 'Jordan'])
+  assert.deepEqual(picker.names(), ['Jordan', 'Test person', '王小明'])
   server.beforePush = (data) => {
     data.events[0].notes = '另一个设备上的笔记'
     data.events[0].bookmarked = true
@@ -297,16 +297,16 @@ test('cancelling person edits and changing only the title preserves the original
   const { server, edit, get, click, field } = await screen(t, { data })
   await edit()
   const picker = peoplePicker(get)
-  assert.deepEqual(picker.names(), ['Test person', '李老师', 'Alex'])
+  assert.deepEqual(picker.names(), ['Alex', 'Test person', '李老师'])
   get('#le-person-tags button[aria-label="Remove Test person"]').click()
   picker.type('Taylor')
   picker.key('Enter')
-  assert.deepEqual(picker.names(), ['李老师', 'Alex', 'Taylor'])
+  assert.deepEqual(picker.names(), ['Alex', 'Taylor', '李老师'])
   await click('back')
   assert.deepEqual(server.data, original)
   assert.equal(server.revision, 7)
   await click('edit')
-  assert.deepEqual(peoplePicker(get).names(), ['Test person', '李老师', 'Alex'])
+  assert.deepEqual(peoplePicker(get).names(), ['Alex', 'Test person', '李老师'])
   field('title', 'Only the title changed')
   await click('save')
   original.events[0].title = 'Only the title changed'
@@ -1120,6 +1120,8 @@ function chooseSavedTag(find, name, term) {
   const names = rows.map(row => row.lastElementChild.textContent)
   assert.deepEqual(names.slice(0,selected.length),[...selected].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
   assert.ok(rows.slice(0,selected.length).every(row => row.getAttribute('aria-checked') === 'true'))
+  const chips = [...find('#le-tag-tags').querySelectorAll('button')].map(button => button.getAttribute('aria-label').slice(7))
+  assert.deepEqual(chips,names.slice(0,selected.length))
   const rest = names.slice(selected.length)
   assert.deepEqual(rest,[...rest].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
 }
