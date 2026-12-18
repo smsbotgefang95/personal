@@ -5855,3 +5855,25 @@ for (const phone of [true,false]) test('Journal paragraph spacing preserves blan
   assert.equal(box.querySelectorAll('.le-blank-row').length,1)
   assert.equal(select('[name=notes]').value,'中文\nMore\n\nEnglish')
 })
+
+for (const end of [1,4]) test('Journal toolbar restores iPhone selection after focus resets, end='+end, async t=>{
+  const {remote,click,select} = await screen(t,true)
+  await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First\nSecond'}))
+  await click('read','first')
+  await click('edit')
+  const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
+  const selection = w.getSelection(), target = box.lastElementChild.firstChild
+  doc.queryCommandState = () => false
+  doc.queryCommandValue = () => 'div'
+  let actual
+  doc.execCommand = cmd => { actual = [cmd, selection.anchorNode === target, selection.anchorOffset, selection.focusOffset] }
+  selection.setBaseAndExtent(target,1,target,end)
+  doc.dispatchEvent(new w.Event('selectionchange'))
+  const button = select('.le-format [title=Bold]')
+  button.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
+  box.focus = () => selection.collapse(box.firstElementChild.firstChild,0)
+  selection.collapse(box.firstElementChild.firstChild,0)
+  doc.dispatchEvent(new w.Event('selectionchange'))
+  button.click()
+  assert.deepEqual(actual,['bold',true,1,end])
+})
