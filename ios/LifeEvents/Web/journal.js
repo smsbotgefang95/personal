@@ -2524,7 +2524,17 @@
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
       case 'Tag': return x.filterTags
-      case 'Parent Tag': return x.filterTags.filter(name => parentTags.has(name.toLowerCase()))
+      case 'Parent Tag': {
+        const area = memoryFilters.get('Life Areas')
+        return x.filterTags.filter(name => {
+          const key = name.toLowerCase()
+          if (!parentTags.has(key)) return false
+          if (!area) return true
+          // A memory can span areas. Use the parent tag's own assignment.
+          const assigned = tagAreas.get(key)?.toLowerCase()
+          return area.exact ? assigned === area.term : assigned?.includes(area.term)
+        })
+      }
       case 'Life Areas': return x.tags.map(i => areas[i])
       case 'Topic': return [x.topic]
       case 'Person': return x.people
