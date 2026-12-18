@@ -3021,7 +3021,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   assert.equal(original.area,'Social')
   assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
-  assert.deepEqual(labels('.le-person'),['amy','Ben (Business partner · Friend)','Zoe'])
+  assert.deepEqual(labels('.le-person'),['amy','Ben','Zoe'])
   assert.equal(card.querySelectorAll('.le-person')[1].dataset.value,'Ben')
   assert.equal(original.entryTags, fields.entryTags)
   assert.equal(original.people, fields.people)
@@ -3539,13 +3539,13 @@ for (const phone of [false,true]) test('Journal names follow current profile lab
     }
   })
   const original=copy(data().events)
-  assert.equal(action('person','Pat').textContent,'Pat (Friend)')
-  assert.equal(action('person','小林').textContent,'小林 (姐姐 <家人>)')
+  assert.equal(action('person','Pat').textContent,'Pat')
+  assert.equal(action('person','小林').textContent,'小林')
   assert.equal(action('person','Sam').textContent,'Sam')
   await click('read','first')
-  assert.equal(action('person','Pat').textContent,'Pat (Friend)')
+  assert.equal(action('person','Pat').textContent,'Pat')
   await remote(d=>{d.relationships.p.group='Mentors'})
-  assert.equal(action('person','Pat').textContent,'Pat (Mentor)')
+  assert.equal(action('person','Pat').textContent,'Pat')
   await click('edit')
   const chips=()=>select('#le-person-tags').textContent
   assert.match(chips(),/Pat \(Mentor\)/)
@@ -3660,7 +3660,7 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   field('additionalCustom','同学')
   await click('rcSave')
   await click('timeline')
-  assert.equal(action('person','Pat').textContent,'Pat ('+['Friend','Business partner','同学'].sort((a,b)=>a.localeCompare(b)).join(' · ')+')')
+  assert.equal(action('person','Pat').textContent,'Pat')
   await click('tagExplorer')
   const ids=()=>[...select('.te').querySelectorAll('[data-do=read]')].map(e=>e.dataset.value)
   await click('teGroup','3')
@@ -4831,6 +4831,8 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   pick('area-filter','Career')
   await click('tmStart')
   await click('tmShown')
+  // Old has no assigned area. Keep the four selected children while broadening the filter.
+  pick('area-filter','*')
   pick('parent-filter','p:old')
   await click('tmRemoveParent')
   assert.equal(select('#tm-parent-source').value,'p:old')
@@ -4846,6 +4848,7 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   await click('tmUndo')
   await click('tmApply')
   assert.deepEqual(data(),original)
+  pick('area-filter','Career')
   pick('parent-filter','')
   await click('tmStart')
   await click('tmShown')
@@ -5532,6 +5535,11 @@ for (const phone of [true,false]) test('Journal card shows clickable area and fu
       {name:'Run',area:'Health',parents:['Trail','Sport']},{name:'Trail',area:'Health',parents:['Outside']}]
   })
   const card=select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
+  for (const trail of card.querySelectorAll('.le-trail')) {
+    const area = trail.querySelector('[data-do="area"]')
+    assert.ok(area.style.getPropertyValue('--dot'))
+    assert.equal(trail.style.getPropertyValue('--dot'), area.style.getPropertyValue('--dot'))
+  }
   assert.deepEqual([...card.querySelectorAll('.le-trail')].map(el=>el.textContent),
     ['Health›#Outside›#Trail›#Run','Health›#Sport›#Run','Career›#Coaching›#Workshop'])
   assert.equal(card.querySelectorAll('[data-do="entryTag"][data-value="Coaching"]').length,1)
@@ -5706,4 +5714,17 @@ for (const phone of [false,true]) test('Selected tag limits parents and areas on
   assert.deepEqual(choices(),[])
   await click('searchScope','Life Areas')
   assert.deepEqual(choices(),['Social'])
+})
+
+for (const phone of [true,false]) test('Life Areas search uses sidebar order, colors and icons '+phone, async t => {
+  const {remote,select,click} = await screen(t,phone)
+  await remote(d => Object.assign(d.events[0], {area:'Life Vision', areas:lifeAreaOrder.slice().reverse()}))
+  await click('search')
+  await click('searchScope','Life Areas')
+  const buttons = Array.from(select('#le-suggestions').children)
+  assert.deepEqual(buttons.map(b => b.textContent),lifeAreaOrder)
+  assert.ok(buttons.every(b => b.matches('.le-tag[data-do="searchExact"]') && b.style.getPropertyValue('--dot')))
+  assert.equal(new Set(buttons.map(b => b.style.getPropertyValue('--dot'))).size,12)
+  assert.equal(new Set(buttons.map(b => b.querySelector('svg').innerHTML)).size,12)
+  await click('searchExact','Health')
 })
