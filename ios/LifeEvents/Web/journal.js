@@ -2103,6 +2103,7 @@
       ${lessons?`<div class="le-row">${btn('bookmark',x.fav?'Bookmarked':'Bookmark','le-ghost',x.id)}
       ${btn('pvLesson','Create principle','le-ghost',x.id)}
       ${valueLinks('entry:'+x.id)}
+      ${Object.values(replica.view.data.dreams||{}).filter(d=>'memory-'+d.id===x.id||d.refs.includes('m:'+x.id)).map(d=>link('drDetail','Dream · '+d.title,d.id)).join('')}
       ${btn('lessonPlan','Make commitment','le-ghost',x.id)}
       ${btn('growthLesson','Application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id)}
       ${counts.get(key)>1?esc(counts.get(key))+' occurrences':''}</div>`:
@@ -2301,6 +2302,7 @@
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
     return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
+      ${Object.values(replica.view.data.dreams||{}).filter(d=>'memory-'+d.id===x.id||d.refs.includes('m:'+x.id)).map(d=>link('drDetail','Dream · '+d.title,d.id)).join('')}
       ${x.raw.focusDate?link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
       <div class="le-row">${btn('growthMark',x.raw.growthMilestone?'Remove personal growth milestone':'Mark as personal growth milestone','le-ghost',x.id)}
       ${x.lesson.trim()?btn('growthLesson','Lesson application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id):''}</div>
@@ -2361,7 +2363,7 @@
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
   function dreams(){
-    return window.LifeDreams({state,getState:()=>state,data:replica.view.data,stories,people:people(),areas,
+    return window.LifeDreams({planningSources:rhythmSources,browser,state,getState:()=>state,data:replica.view.data,stories,people:people(),areas,
       now:today(),planId,esc,btn,link,cover,mediaGrid,mapResource,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
   const dreamPage=()=>dreams().page()
@@ -2398,7 +2400,7 @@
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -2435,7 +2437,7 @@
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
-    drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
+    drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
     dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
@@ -2542,7 +2544,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''

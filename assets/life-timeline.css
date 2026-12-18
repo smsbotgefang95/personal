@@ -2751,6 +2751,11 @@ body {
 .dr-world button.dr-pin{position:absolute;transform:translate(-50%,-50%);padding:0;width:24px;height:24px;min-height:0;border:0;background:transparent;font-size:13px;line-height:1;text-shadow:0 0 2px white}
 .dr-fields{min-width:0;border:1px solid #869e9880;border-radius:14px;padding:12px;margin:12px 0}
 .dr-page .le-link,.dr-page .le-ghost{overflow-wrap:anywhere;max-width:100%}
+.dr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;margin:12px 0}
+.dr-stats span{padding:10px;background:rgba(115,151,126,.11);border-radius:12px;font-size:.9em}
+.dr-stats strong{display:block;font-size:1.4em}
+#dream-fields details summary{cursor:pointer;padding:8px 0}
+#dr-tasks select{max-width:100%;min-width:0}
 
 #le-journal .lm-tools {
   display: flex;
