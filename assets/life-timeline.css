@@ -380,6 +380,14 @@
   line-height: 1.35;
   gap: 5px;
 }
+/* One opaque swatch for area tags, their table icons and picker icons. */
+#le-journal .le-tag:not(.le-entry-tag),
+#le-journal .le-bubble.le-area-icon,
+#le-journal #le-area-options [role="option"] > span:first-child {
+  background: color-mix(in srgb, var(--dot) 15%, #fffefa);
+  color: var(--area-ink);
+}
+#le-journal .le-tag:not(.le-entry-tag):is(:hover, [aria-pressed="true"]) { color: var(--area-ink) }
 #le-journal .le-tag:hover,
 #le-journal .le-tag[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1px var(--tint);

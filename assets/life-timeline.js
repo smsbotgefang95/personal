@@ -2436,7 +2436,7 @@ window.LifeCompassDashboard = function lifeDashboard({
     const notice = active.filter(x=>['At risk','Needs attention','No supporting commitments'].includes(x.health)).length
     const counts = plans.filter(x=>x.met).length
     const next = calendar.find(x=>x.draft)||calendar.filter(x=>!x.saved && !x.legacy).sort((a,b)=>a.period.end.localeCompare(b.period.end))[0]
-    const top = ranked.filter(r=>r.share>0).slice(0,3)
+    const top = window.orderLifeAreas(ranked.filter(r=>r.share>0).slice(0,2),r=>r.name)
     const summary = {
       vision:focusText,
       goals:active.length?`${active.length} active · ${notice} ${notice===1?'needs':'need'} attention`:'Start with a goal',
@@ -2510,7 +2510,7 @@ window.LifeCompassDashboard = function lifeDashboard({
     return `<div class="le-filters">${ranges.map(([key,name])=>btn('dashRange',name,'',key,`aria-pressed="${key===balance.days}"`)).join('')}</div>
       ${note(balance.range+' · Compared with '+balance.previous)}
       ${note('Each tagged memory is split evenly across its areas. These shares measure recorded activity, not time or satisfaction. The orange marker shows your desired share.')}
-      ${box(ranked.map(r=>disclosure(r.name+' · '+(r.share==null?'—':+r.share.toFixed(1)+'%'),
+      ${box(window.orderLifeAreas(ranked,r=>r.name).map(r=>disclosure(r.name+' · '+(r.share==null?'—':+r.share.toFixed(1)+'%'),
         `<h4>Current period</h4>${r.now.map(x=>link('read',x.title,x.id)).join('')||empty('No memories.')}
          <h4>Previous period</h4>${r.prior.map(x=>link('read',x.title,x.id)).join('')||empty('No memories.')}`,null,
         `${bar(r.share,r.target)}<small>Desired ${percentage(r.target)} · Previous ${percentage(r.before)}</small>`)).join(''))}
@@ -2695,7 +2695,7 @@ window.PersonalGrowth = (()=>{
       const names=unique([...defaultAreas,...areas,...Object.keys(data.balanceTargets||{}),...targets.flatMap(t=>Object.keys(t.targets))])
       const list=exact.filter(x=>x.tags.length && dated(x.date,range))
       const share=(xs,name)=>xs.length?100*xs.reduce((n,x)=>n+(x.tags.some(i=>areas[i]===name)?1/x.tags.length:0),0)/xs.length:null
-      const sorted=names.sort((a,b)=>share(list,b)-share(list,a))
+      const sorted=window.orderLifeAreas(names.sort((a,b)=>share(list,b)-share(list,a)))
       const area=state.area||sorted[0]
       state.area=area
       const rows=periods(range,state.unit,reviewPeriod).map(p=>{
@@ -3490,7 +3490,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
   function snapshot(x) {
     const s=sources.get(x.id)
     return note(x.date+' · '+x.title)+
-      (x.kind==='value'?note((x.core?'Core':'Additional')+' · Priority '+x.rank+' · '+x.areas.join(', ')):'')+
+      (x.kind==='value'?note((x.core?'Core':'Additional')+' · Priority '+x.rank+' · '+window.orderLifeAreas(x.areas).join(', ')):'')+
       (x.status?note(x.status):'')+(x.origin?source(sources.get(x.origin)):'')+
       (x.score?note('My rating · '+x.score+'/10'):'')+
       (x.independent?note('Intentionally independent'):'')+(x.moment?note(x.moment):'')+
@@ -5233,13 +5233,6 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   let source = '', target = '', search = '', alpha = false, preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
-  const menuAreas = areas.slice()
-  const health = menuAreas.indexOf('Health')
-  const character = menuAreas.indexOf('Character')
-  if (health >= 0 && character >= 0) {
-    menuAreas.splice(character, 1)
-    menuAreas.splice(menuAreas.indexOf('Health') + 1, 0, 'Character')
-  }
   let adding = false, area = ''
   function index(events) {
     const map = new Map()
@@ -5438,7 +5431,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
     const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
-      <option value="">Unassigned</option>${menuAreas.map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
+      <option value="">Unassigned</option>${areas.map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
       <p class="le-mini">Applies to current and future journals with this tag. Manually selected areas stay in place.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
       ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
@@ -5791,11 +5784,12 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     return view.any[i] ? keys.some(has) : keys.every(has)
   }
   const pressed = value=>'aria-pressed="'+value+'"'
+  const ordered = (i, rows, name) => i === 1 ? window.orderLifeAreas(rows, name) : rows
   function panel(view,counts) {
     const i = view.active
-    const options = [...labels[i]].sort(([a,x],[b,y])=>
+    const options = ordered(i, [...labels[i]].sort(([a,x],[b,y])=>
       Number(view.selected[i].has(b))-Number(view.selected[i].has(a)) ||
-      x.localeCompare(y))
+      x.localeCompare(y)), ([id])=>id)
     const term = fold(view.query.trim())
     return `<section class="te-panel" aria-label="${groups[i].title} choices">
       <div class="te-line"><span>Match</span>
@@ -5830,7 +5824,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
       if (!choices.length) return ''
       choices.sort(([,a],[,b])=>a.localeCompare(b))
       return `<div class="te-line"><small>${g.title}${choices.length>1 ? view.any[i]?' · Any':' · All':''}</small>
-        ${choices.map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
+        ${ordered(i,choices,([id])=>id).map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
           'aria-label="Remove '+esc(name)+'"')).join('')}</div>`
     }).join('')
     return `<div class="le-length te">
@@ -5844,7 +5838,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
+          ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${ordered(i,[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b)))).map(id=>{
             const name=i===1 && id ? areaBadge(id) : esc(i===2 && id ? journalPerson(id) : labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
@@ -7594,8 +7588,19 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     `<button type="button" class="${cls} cursor-interaction" data-do="${act}" data-value="${esc(val)}" ${attr}>${html}</button>`
   const iconBtn = (act, ico, label, val = '', size = 18, cls = 'le-icon', attr = '') =>
     btn(act, I(ico, size), cls, val, `aria-label="${esc(label)}" ${attr}`)
+  // Reorder display copies only, including older snapshots and filtered lists.
+  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
+    const result = [...items]
+    const character = result.findIndex(x => name(x) === 'Character')
+    if (character >= 0 && result.some(x => name(x) === 'Health')) {
+      const [item] = result.splice(character, 1)
+      result.splice(result.findIndex(x => name(x) === 'Health') + 1, 0, item)
+    }
+    return result
+  }
   const defaultAreas = [
     'Health',
+    'Character',
     'Intellectual',
     'Career',
     'Financial',
@@ -7608,6 +7613,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   ]
   const paintKey = [
     ['#40ac86', '#19765e', '#80e0b8', 'health'],
+    ['#b17b50', '#895410', '#ffbd75', 'shieldCheck'],
     ['#a18ad3', '#7151a1', '#d8bcff', 'book'],
     ['#6b9de3', '#325fa0', '#9cc6ff', 'work'],
     ['#a7af56', '#646f1b', '#d6dd8e', 'money'],
@@ -7618,13 +7624,17 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     ['#5651b7', '#485792', '#bdd2ff', 'star'],
     ['#f4cc25', '#885406', '#ffcb76', 'sun'],
   ]
-  const characterPaint = ['#b17b50', '#895410', '#ffbd75', 'shieldCheck']
   const visionPaint = ['#48a9bd', '#18697b', '#80def4', 'visionTarget']
   function areaPaint(i) {
-    if (areas[i] === 'Character') return characterPaint
     if (areas[i] === 'Life Vision') return visionPaint
     const index = defaultAreas.indexOf(areas[i])
-    return paintKey[index < 0 ? i % paintKey.length : index]
+    if (index >= 0) return paintKey[index]
+    // Imported names can appear at different positions on different devices.
+    const name = areas[i]
+    if (!name) return paintKey[Math.max(0, i) % paintKey.length]
+    let hash = 0
+    for (const ch of name.normalize('NFC')) hash = (hash * 31 + ch.codePointAt(0)) >>> 0
+    return paintKey[hash % paintKey.length]
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
@@ -7661,9 +7671,13 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
+  const badgePaint = id => {
+    const [, ink] = areaPaint(id)
+    return `${ac(id)};--area-ink:${ink}`
+  }
   const areaIcon = a => I(areaPaint(a)[3], 14)
   const tag = (a) =>
-    btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
+    btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${badgePaint(a)}"`)
   const star = (x) =>
     iconBtn(
       'bookmark',
@@ -7759,7 +7773,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
-  const sortedAreaIds = ids => [...ids].sort((a,b) => labelOrder.compare(areas[a], areas[b]))
+  const sortedAreaIds = ids => orderAreas([...ids].sort((a,b) => labelOrder.compare(areas[a], areas[b])), i => areas[i])
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
@@ -7935,7 +7949,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const items = allByYear().filter((x) => x.tags.includes(a))
     return btn(
       'area',
-      `<span class="le-bubble" style="${ac(a)}">${I(areaPaint(a)[3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
+      `<span class="le-bubble le-area-icon" style="${badgePaint(a)}">${I(areaPaint(a)[3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
       'le-entry',
       a,
       `aria-label="${esc(areas[a])}, ${memories(items.length)}"`,
@@ -7944,8 +7958,6 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function areaView() {
     // Keep original indices for the counts, icons and drill-down links.
     const rows = Array.from(areas.entries()).filter(([, name]) => name !== 'Apple Journal')
-    const character = rows.findIndex(([, name]) => name === 'Character')
-    if (character > 1) rows.splice(1, 0, rows.splice(character, 1)[0])
     const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
@@ -7958,7 +7970,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
-        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
+        return btn('area', `<span class="le-bubble le-area-icon" style="${badgePaint(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
           btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
           btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
@@ -8071,7 +8083,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Mood</th><th scope="col">Energy</th></tr></thead>
       <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${esc(key)}</th>
         <td>${ratingAverage(items,'mood')}</td><td>${ratingAverage(items,'energy')}</td></tr>`).join('')}</tbody></table>`
-    const byArea = mentions(list,x=>x.tags).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
+    const byArea = orderAreas(mentions(list,x=>x.tags), ([i])=>areas[i]).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
     return `<details class="le-revisit le-history"><summary>Ratings by week and life area</summary>
       <p class="le-mini">Weeks start Monday. Only dates in this month count. An entry can have several areas.</p>
       ${table('Week of',[...weeks].reverse().map(([start,entries])=>[mo(start).slice(0,3)+' '+Number(start.slice(8)),entries]))}
@@ -8084,12 +8096,15 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       x.raw.reviewPeriod.start === period.start)
     const legacyKey = ['Weekly','Quarterly'].includes(period.kind) ? '' : period.start.slice(0, period.kind === 'Yearly' ? 4 : 7)
     const legacy = legacyKey && reflections[legacyKey]
-    const ranked = names => mentions(list, names).slice(0, 3).map(([name,n]) => name + ' (' + n + ')').join(' · ') || '—'
+    const ranked = (names, isArea=false) => {
+      const top = mentions(list, names).slice(0, 3)
+      return (isArea ? orderAreas(top, ([name])=>name) : top).map(([name,n]) => name + ' (' + n + ')').join(' · ') || '—'
+    }
     const stats = {
       Memories: String(list.length),
       Mood: ratingAverage(list,'mood'),
       Energy: ratingAverage(list,'energy'),
-      'Top areas': ranked(x => x.tags.map(i => areas[i])),
+      'Top areas': ranked(x => x.tags.map(i => areas[i]), true),
       People: ranked(x => x.people),
     }
     return { period, list, saved, legacy, stats }
@@ -8261,7 +8276,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const pct = v=>v==null?'—':esc(v)+'%'
     return `<div class="le-history"><p class="le-mini">Each tagged memory counts once, split evenly between its areas. Shares measure recorded activity, not time or satisfaction. A dash means no data or no target.</p>
       <table><thead><tr><th>Life area</th><th>${esc(q.previous)}</th><th>${esc(q.period.label)}</th><th>Desired</th></tr></thead>
-      <tbody>${q.balance.map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${pct(row.prior)}</td><td>${pct(row.share)}</td><td>${pct(row.target)}</td></tr>`).join('')}</tbody></table></div>
+      <tbody>${orderAreas(q.balance,r=>r.name).map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${pct(row.prior)}</td><td>${pct(row.share)}</td><td>${pct(row.target)}</td></tr>`).join('')}</tbody></table></div>
       <p class="le-mini">Desired shares as of ${esc(q.recorded)}.</p>
       ${live?link('balance','Review balance targets'):''}
       <p>Am I giving what matters enough time? Which area have I neglected? Where have I made progress? Do my priorities still fit?</p>`
@@ -8424,8 +8439,11 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       return [...groups]
     }
     const detail=(name,list)=>`<details><summary>${name} · ${list.length}</summary>${list.map(x=>ratings(x)+compact(x)).join('')}</details>`
-    const rank=(list,keys,min=1)=>group(list,keys).filter(([,a])=>a.length>=min)
-      .sort((a,b)=>b[1].length-a[1].length).map(([k,a])=>detail(esc(k),a)).join('')
+    const rank=(list,keys,min=1)=>{
+      const rows=group(list,keys).filter(([,a])=>a.length>=min)
+      .sort((a,b)=>b[1].length-a[1].length)
+      return (keys===areaNames ? orderAreas(rows,([name])=>name) : rows).map(([k,a])=>detail(esc(k),a)).join('')
+    }
     const trend=(key,scale)=>group(stories.filter(x=>scale.includes(x.raw[key])&&!meta.has(x.id)),x=>[x.period])
       .map(([month,list])=>{
         const avg=list.reduce((s,x)=>s+1+scale.indexOf(x.raw[key]),0)/list.length
@@ -8565,7 +8583,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const records=Object.entries(wellness()).filter(([,x])=>x.kind==='daily').sort((a,b)=>b[1].date.localeCompare(a[1].date))
     const recent=records.map(([,x])=>x).filter(x=>x.date>=since&&x.date<=end)
     const rated=stories.filter(x=>!meta.has(x.id)&&x.date>=since&&x.date<=end&&(x.raw.mood||x.raw.energy))
-    const byArea=uniq(rated.flatMap(x=>x.tags)).map(i=>{
+    const byArea=orderAreas(uniq(rated.flatMap(x=>x.tags)),i=>areas[i]).map(i=>{
       const entries=rated.filter(x=>x.tags.includes(i))
       return '<details><summary>'+esc(areas[i])+' · '+entries.length+'</summary><p>Mood · '+ratingAverage(entries,'mood')+'<br>Energy level · '+ratingAverage(entries,'energy')+'</p>'+effectSummary(entries)+entries.map(compactEntry=>compact(compactEntry)).join('')+'</details>'
     }).join('')
@@ -8712,7 +8730,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       '<article class="lc-box"><h3>Time by category</h3><p>Tracker category, falling back to list name. Simultaneous categories count once under Overlap.</p>'+
       ([...byCategory].sort((a,b)=>b[1]-a[1]).map(([name,n])=>line(name??'Overlap',n)).join('')||'No time recorded for this period.')+'</article>'+
       '<article class="lc-box"><h3>Life areas · Planned and actual</h3><p>Plans cover the entire selected period. Only your mappings assign time.</p>'+
-      uniq([...plan.keys(),...byArea.keys()]).map(k=>line((k||'Unassigned')+(plan.has(k)?' · Planned '+duration(plan.get(k)*3600000):''),byArea.get(k)||0)).join('')+'</article>'+
+      orderAreas(uniq([...plan.keys(),...byArea.keys()])).map(k=>line((k||'Unassigned')+(plan.has(k)?' · Planned '+duration(plan.get(k)*3600000):''),byArea.get(k)||0)).join('')+'</article>'+
       group('Work and personal time',timeTypes,byType)+group('Time together, health and learning',timeFocus,byFocus)+
       '<article class="lc-box"><h3>'+p.kind+' trend</h3>'+trends.map(([label,n])=>line(label,n,max)).join('')+'</article>')
   }
@@ -8971,7 +8989,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const active = ranked.filter(r => r.now.length)
     const gaps = ranked.filter(r => r.now.length <= 1)
     cover('My Life Balance',range)
-    const legend = active.slice(0,3).map(r => btn('balanceArea',
+    const legend = orderAreas(active.slice(0,3),r=>r.name).map(r => btn('balanceArea',
       `<i></i><span>${esc(r.name)}</span><strong>${percentage(r.share)}</strong>`,
       'le-key',r.name,`style="${ac(r.index)}"`)).join('')
     const card = r => {
@@ -8991,17 +9009,17 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       ${reviewKinds.includes(days)?wellRow(wellBtn('balanceShift','Earlier','-1')+(report.end<today()?wellBtn('balanceShift','Later','1'):'')+'<span>'+range+'</span>'):''}
       <div class="le-filters" role="group" aria-label="Period ending today">
         ${[30,90,365].map(n=>btn('balanceDays',n+' days','',n,`aria-pressed="${n===days}"`)).join('')}</div>
-      <section class="le-overview">${balanceChart(active,counts.now)}
+      <section class="le-overview">${balanceChart(orderAreas(active,r=>r.name),counts.now)}
         <div>${legend ? '<h3>Top areas</h3>'+legend : '<h3>No tagged memories</h3><p>Try a longer period.</p>'}</div>
       </section>
       <div class="le-baseline">Previous · ${previous} · ${memories(counts.prior)}</div>
       <p>Shares describe recorded activity. They do not measure time or satisfaction. Each memory is split equally among its areas.</p>
       <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}
         ${btn('balanceGaps',`Few or none (${gaps.length})`,'le-ghost','',`aria-pressed="${!!state.gaps}"`)}</div>
-      <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(Object.entries(h.targets).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
+      <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(orderAreas(Object.entries(h.targets), ([name])=>name).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
       <h3>${state.gaps?'One or no memories':'All life areas'}</h3>
       <p>Choose a slice or area to see the entries. Averages use recorded ratings only.</p>
-      <div class="le-balance-cards">${(state.gaps ? gaps : ranked).map(card).join('') || 'Every area has at least two memories.'}</div>
+      <div class="le-balance-cards">${orderAreas(state.gaps ? gaps : ranked,r=>r.name).map(card).join('') || 'Every area has at least two memories.'}</div>
       <details class="le-revisit"><summary>How Life Balance works</summary>
       <p>${reviewKinds.includes(days)?'Current periods run through today and compare with the preceding full period.':'The last '+days+' days include today.'} Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
       <p>Each recorded rating counts once in each tagged area. Mood runs from Difficult (1) to Great (5). Energy levels run from Very low (1) to Very high (5). Older event effects are counted separately. A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
@@ -9627,7 +9645,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     })
     const items=rows.map(r=>r.x)
     const controls=lessons?`<label class="le-field">Search lessons<input type="search" id="le-lesson-query" value="${esc(state.query||'')}"></label>
-      <div class="le-pair">${pickFilter('areaFilter','All life areas',items.flatMap(x=>x.tags.map(i=>areas[i])))}
+      <div class="le-pair">${pickFilter('areaFilter','All life areas',orderAreas(uniq(items.flatMap(x=>x.tags.map(i=>areas[i])))))}
       ${pickFilter('personFilter','All people',items.flatMap(x=>x.people).sort())}</div>
       <div class="le-pair">${pickFilter('yearFilter','All years',items.map(x=>x.period.slice(0,4)))}
       ${pickFilter('kindFilter','All lessons',['Bookmarked','Recurring'])}</div>`:
@@ -9679,8 +9697,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
  <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
  ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
- <aside class="le-rail"><div><div class="le-rhead le-split">Life areas ${link('areas', 'See all')}</div>${topAreas
-   .slice(0, 4)
+ <aside class="le-rail"><div><div class="le-rhead le-split">Life areas ${link('areas', 'See all')}</div>${orderAreas(topAreas.slice(0, 4),([i])=>areas[i])
    .map(([i]) => areaRow(i, true))
    .join('')}</div>${reflect(state.year)}</aside></div>`
   }
@@ -9841,7 +9858,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const x = get(state.ref)
     cover(
       displayDate(x),
-      meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
+      meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + orderAreas(x.tags.map((a) => areas[a])).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
     return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x, x.journal ? journalPerson : null)}${decisionInfo(x)}${savedQuarter(x)}
@@ -10048,7 +10065,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)
-      return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`
+      return `<span class="le-tag" style="${badgePaint(id)}">${areaIcon(id)}${esc(name)}</span>`
     }
   })
   let tagManager
@@ -10528,7 +10545,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     editor = window.JournalEditor({
       decorateArea(element, caption, name) {
         const id = areas.indexOf(name)
-        element.setAttribute('style', ac(id))
+        element.setAttribute('style', badgePaint(id))
         caption.insertAdjacentHTML('afterbegin', areaIcon(id))
       },
       esc,
