@@ -829,7 +829,7 @@
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
       ${link('rhReview','Life Alignment Review',rhythmKey(period))}
-      ${period.kind!=='Weekly'?link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
+      ${period.kind!=='Weekly'?link('xpTransform','Personal Transformation Review','transformation-'+period.kind+'-'+period.start)+link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
       <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
         <div class="le-row">${btn('begin', title, 'le-go')}
@@ -2366,7 +2366,7 @@
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
   function experiments(){
-    return window.LifeExperiments({state,getState:()=>state,data:replica.view.data,stories,areas,now:today(),
+    return window.LifeExperiments({reviewPeriod,adjacentReview,state,getState:()=>state,data:replica.view.data,stories,areas,now:today(),
       planningSources:rhythmSources,planId,esc,btn,link,cover,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,
       browser,timeSnapshot,timeStats,timeBusy,timeFailure,duration})
   }
@@ -2409,7 +2409,7 @@
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -2446,7 +2446,7 @@
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
-    xpWorks:experimentPage,xpHabits:experimentPage,xpPath:experimentPage,xpRecord:experimentPage,xpObservation:experimentPage,
+    xpTransform:experimentPage,xpBoard:experimentPage,xpStats:experimentPage,xpWorks:experimentPage,xpHabits:experimentPage,xpPath:experimentPage,xpRecord:experimentPage,xpObservation:experimentPage,
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
@@ -2555,7 +2555,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''

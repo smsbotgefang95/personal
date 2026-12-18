@@ -2794,6 +2794,8 @@ body {
 }
 #le-journal .rc-groups .fw-choice { min-height:44px; margin:0 }
 #le-journal #rc-labels { color:var(--pine); overflow-wrap:anywhere }
+#le-journal .dr-stats .xp-stat{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;gap:4px;height:auto;min-width:0;padding:12px;border-radius:12px;background:rgba(115,151,126,.11)}
+#le-journal .xp-stat strong{font-size:1.4em}
 
 #le-journal .lm-tools {
   display: flex;

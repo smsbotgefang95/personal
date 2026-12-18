@@ -159,7 +159,10 @@ const Journal = (() => {
       if(p.type==='experiment'){
         const v=p.value, other=data.experiments?.[p.id]??null
         check(v.id===p.id&&validDate(v.updated)&&typeof v.created==='string'&&Array.isArray(v.refs)&&v.refs.every(k=>typeof k==='string'))
-        if(v.kind==='trial'){
+        if(v.kind==='transformation'){
+          const match=/^transformation-(Monthly|Quarterly|Yearly)-(\d{4}-\d{2}-01)$/.exec(v.id)
+          check(match&&validDate(match[2])&&(match[1]==='Monthly'||(match[1]==='Quarterly'?[1,4,7,10]:[1]).includes(Number(match[2].slice(5,7)))))
+        }else if(v.kind==='trial'){
           check(/^trial-[a-f0-9]{32}$/.test(v.id)&&typeof v.title==='string'&&v.title.trim()&&validDate(v.start)&&
             (!v.end||validDate(v.end)&&v.end>=v.start)&&['Idea','Preparing','Experimenting','Reviewing','Adopted','Adjusted','Released'].includes(v.stage))
         }else if(['discovery','practice','milestone','checkin'].includes(v.kind)){
