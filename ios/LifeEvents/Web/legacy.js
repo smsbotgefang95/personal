@@ -1,7 +1,7 @@
 'use strict'
 // Life stories own only the author's writing. Resolve links from the current
 // visible journal so hidden memories, renamed people and edits stay in sync.
-window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,native,duration,state,getState,data,stories,people,mediaGrid,sources,now,esc,btn,link,I,cover,
+window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms,rhythmSources,native,duration,state,getState,data,stories,people,mediaGrid,sources,now,esc,btn,link,I,cover,
   planId,drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const future={
     ageVision:['My Life at Different Ages','Imagine an ordinary day at a milestone age','sun','Choose another age'],
@@ -27,7 +27,14 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     joyMoment:['My Happiest Moments','Revisit memories I choose','calendar','Choose a memory'],
     joyDay:['What Makes a Good Day for Me?','A short evening reflection','leaf','Reflect on today']
   }
+  const learning={
+    curiosity:['My Curiosity List','Keep questions and revisit your answers','sun','Add a question'],
+    skill:['My Learning Goals & Skills','Choose a skill and follow your practice','leaf','Add a skill'],
+    discovery:['My Learning Journal','Capture a discovery or a practice session','book','Record a discovery']
+  }
+  const topics={subject:'Subject',learningArea:'Life Area',interest:'Personal interest'}
   const sections={
+    ...learning,
     ...joy,
     joyRecipe:['My ingredients for a good day','Things that make a day feel full','leaf','Choose ingredients'],
     ...future,
@@ -40,6 +47,9 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
   }
   const benefits=['Joy','Meaning','Relaxation','Connection','Creativity','Accomplishment']
   const prompts={
+    curiosity:{phase:'Where am I with this question?',...topics,reasonToAsk:'Why am I curious?',understanding:'What have I found out?',application:'How have I used it?',explore:'What would I like to explore next?'},
+    skill:{currentLevel:'Current level',desiredLevel:'Desired level',...topics,motivation:'Why do I want to learn this?',proficiency:'What would proficiency look like?',resources:'Resources',practicePlan:'My learning and practice plan',milestones:'Milestones and accomplishments',ability:'What can I do now that I couldn’t do before?'},
+    discovery:{learned:'What did I learn or practice today?',sourceName:'Where did I learn it? (book, trip, person or experience)',surprised:'What surprised me?',reconsidered:'What did I previously misunderstand?',relevance:'How does this relate to my life or business?',explore:'What would I like to explore next?',...topics},
     joyPlan:{when:'When (optional)',anticipation:'What am I looking forward to?',outcome:'Where am I with this?',afterward:'What happened and what do I want to remember?'},
     joyThanks:{once:'What do I have today that I once wished for?',ordinary:'What do I take for granted?',priceless:'What do I have that money cannot buy?',season:'What do I appreciate about this stage of life?',surprise:'What went unexpectedly well today?',miss:'Which ordinary experience would I miss?'},
     joyReview:{span:'Review period',anchor:'A date within this period',happy:'What made me happiest?',alive:'When did I feel most alive?',who:'Who brought me joy?',worry:'What did I spend too much time worrying about?',neglected:'Which simple pleasures did I neglect?',enough:'Did I make enough time for enjoyment?',again:'What would I like to do more often?',stop:'What could I stop doing to make room for happiness?'},
@@ -66,6 +76,8 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     letters:{recipient:'To',body:'My letter',revisit:'Optional date to revisit',seen:'I have revisited this letter'}
   }
   const choices={
+    phase:['Curious','Exploring','Understood','Applied','Revisited'],
+    learningArea:learningAreas,
     outcome:['Looking forward','Completed','Set aside'],
     effect:['Energy giver','Energy drainer','Mixed','Unsure'],
     changePlan:['Increase','Reduce','Delegate','Simplify','Eliminate','Keep observing'],
@@ -97,8 +109,8 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
   const open=(x,prefix='')=>link('lsOpen',prefix+x.title,x.id)
   const ready=x=>x.kind==='letters'&&x.revisit&&x.revisit<=now&&!x.seen
   const dateLine=x=>x.date+(x.kind==='chapters'?' – '+(x.end||'Present'):'')
-  function related(key){
-    const linked=Object.values(db).filter(x=>!['letters','challenges'].includes(x.kind)&&x.refs.includes(key))
+  function related(key,skipPractice=false){
+    const linked=Object.values(db).filter(x=>!(skipPractice&&x.kind==='discovery')&&!['letters','challenges'].includes(x.kind)&&x.refs.includes(key))
     const completed=key.startsWith('goal:')?data.goals?.[key.slice(5)]:key.startsWith('plan:')?data.commitments?.[key.slice(5)]?.plan:null
     const add=completed?.status==='Completed'&&!linked.some(x=>x.kind==='achievements')
     return linked.map(x=>open(x,'Life story · ')).join('')+(add?link('lsAchieve','Record as achievement',key):'')
@@ -109,7 +121,11 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       for(const [key,x] of Object.entries(data.wellness||{}))if(x.kind==='daily')
         map.set('energy:'+key,{type:'Energy check-in',title:x.date,action:'wbEnergy',ref:'',checkin:x})
     }
-    if(['joyPlan','joyThanks','joyReview','joyTime','joyEnergy','joyHobby','joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
+    if(learning[state.initial?.kind||db[id]?.kind]){
+      for(const x of Object.values(data.lifeBooks||{}))
+        map.set('book:'+x.id,{type:'My Bookshelf',title:x.title,action:'bkRead',ref:x.id})
+    }
+    if(['curiosity','skill','discovery','joyPlan','joyThanks','joyReview','joyTime','joyEnergy','joyHobby','joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
       for(const [type,records] of Object.entries(rhythmSources())){
         if(!['Weekly Focus','Personal Commitments','Life Vision & Goals'].includes(type))continue
         for(const r of records)map.set(r.key,{...r,type})
@@ -181,7 +197,8 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     state.selected=new Set(refs(x))
     cover(sections[x.kind][0],state.base?'Edit entry':sections[x.kind][3])
     const types=[...new Set([...state.catalog.values()].map(s=>s.type))]
-    const guidance=x.kind==='joyPlan'?note('Link dreams, shared experiences, weekly plans or a memory under Link sources. Once completed, open the saved plan to preview a new memory if needed.'):
+    const guidance=learning[x.kind]?note('Use Link sources for goals, commitments, Weekly Focus, people, books, trips and memories. Your notes follow journal sync and backup settings.'):
+      x.kind==='joyPlan'?note('Link dreams, shared experiences, weekly plans or a memory under Link sources. Once completed, open the saved plan to preview a new memory if needed.'):
       x.kind==='joyTime'?note('Use the exact activity name from Time Tracker. Only your saved names, choices and targets enter journal sync and backups. Leave unwanted targets blank.'):
       x.kind==='joyEnergy'?note('Link a dated energy check-in, business independence plan or experiment under Link sources.'):
       x.kind==='joyMoment'?note('Select one visible journal entry or memory under Link sources. Its date, people and photos stay with the original. Add a personal caption if you like.'):
@@ -191,7 +208,7 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     const planning=['readiness','independence','transition'].includes(x.kind)
     return wrap((planning?note('Journal sync and backups include these answers. Keep sensitive amounts and medical details in their own sections.'):'')+guidance+'<form id="ls-form" class="le-form">'+
       (x.kind==='joyDay'?ingredientPicker(x):'')+
-      Object.entries({...(x.kind==='joyMoment'?{title:'Personal caption (optional)'}:x.kind==='joyRecipe'?{}:{...(x.kind==='joyDay'?{}:{title:'Title'}),date:x.kind==='chapters'?'Start date':'Date'}),...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
+      Object.entries({...(x.kind==='joyMoment'?{title:'Personal caption (optional)'}:x.kind==='joyRecipe'?{}:{...(x.kind==='joyDay'?{}:{title:({curiosity:'My question',skill:'Skill or learning goal',discovery:'Title (optional)'})[x.kind]||'Title'}),date:x.kind==='chapters'?'Start date':'Date'}),...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
       (x.kind==='opportunities'?'<output id="ls-estimate" aria-live="polite">'+esc(estimate(x))+'</output>':'')+
       '<details class="pg-fold" '+(x.kind==='joyMoment'?'open':'')+'><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
       note(x.kind==='chapters'?'Memories in these dates appear automatically. Select favorites to feature their photos and videos.':'Choose existing records to keep their original details and media.')+
@@ -253,6 +270,9 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     if(k==='joyLiving')return living(true)
     if(k==='present')return present(true)
     const x={
+      curiosity:{title:'How did Roman aqueducts carry water uphill?',phase:'Exploring',subject:'Ancient Rome',learningArea:'Intellectual',interest:'Travel',reasonToAsk:'I noticed the arches on a walk.',understanding:'Most channels used a gentle downhill slope. In some valleys a closed pipe let water rise again below its starting height.',explore:'Sketch the route across a valley.'},
+      skill:{title:'Evening photography',currentLevel:'I rely on automatic settings.',desiredLevel:'Choose exposure by hand',subject:'Photography',learningArea:'Intellectual',interest:'Travel',motivation:'Remember evening walks.',proficiency:'Capture a sharp street scene after sunset.',resources:'Camera manual and a tripod',practicePlan:'Try three shutter speeds each Friday.',milestones:'First clear twilight photo',ability:'I can control motion blur.'},
+      discovery:{title:'Light on the river',learned:'A slower shutter made the river look smooth.',sourceName:'An evening walk with a friend',surprised:'The bridge stayed sharp.',reconsidered:'I thought every long exposure would be blurry.',relevance:'I can photograph the places we visit at dusk.',explore:'Try moving lights next time.',subject:'Photography',learningArea:'Intellectual',interest:'Travel'},
       joyPlan:{when:'2026-06-20',anticipation:'Taking the ferry to see my sister.',outcome:'Completed',afterward:'We stayed on deck together until the last light faded.'},
       joyThanks:{once:'A small garden outside my kitchen.',ordinary:'Fresh water from the tap.',priceless:'A neighbor who knows my name.',season:'Time to grow herbs.',surprise:'The basil came back.',miss:'Picking leaves for dinner.'},
       joyReview:{span:'Monthly',anchor:'2026-06-01',date:'2026-06-30',happy:'Sunday breakfasts together.',alive:'Swimming at sunrise.',who:'My cousins.',worry:'Planning every detail.',neglected:'Sketching.',enough:'I enjoyed the slow weekends.',again:'Visit the lake.',stop:'Checking work email on Sundays.'},
@@ -272,8 +292,8 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       idealLife:{style:'Semi-retirement',day:'Three mornings of work and two days outdoors.',location:'Home in spring, a month abroad in autumn.',company:'A standing lunch with friends.',needs:'Prepare for long walks and test a shorter workweek.',week:'Retirement'},
       letters:{recipient:'My future self',body:'Do you still take Friday walks with Dad? I hope you remember how slowly he tells a story and how much we laugh.',revisit:'2030-05-12'}
     }[k]
-    cover((joy[k]||future[k])[0],'Fictional example · No saved changes')
-    return wrap((k==='joyTime'?box('Walking together',note('This week · 2h 30m recorded · 3h desired')):k==='joyHobby'?box('Sketch a leaf',note('Five minutes in the garden')):'')+answers({...x,kind:k})+(k==='letters'?box('Reply · 2030-05-12',note('We still walk on Fridays. Now I bring a notebook.')):''))
+    cover((learning[k]||joy[k]||future[k])[0],'Fictional example · No saved changes')
+    return wrap((learning[k]?box(x.title,''):'')+(k==='joyTime'?box('Walking together',note('This week · 2h 30m recorded · 3h desired')):k==='joyHobby'?box('Sketch a leaf',note('Five minutes in the garden')):'')+answers({...x,kind:k})+(k==='letters'?box('Reply · 2030-05-12',note('We still walk on Fridays. Now I bring a notebook.')):''))
   }
   const businessGroups=['In Business','On Business','Personal','Unclassified','Overlap']
   function business(entries){
@@ -329,6 +349,29 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
   function ingredientPicker(x){
     const options=[...new Set([...(recipe()?.ingredients||'').split('\n').map(s=>s.trim()).filter(Boolean),...(x.picked||[])])]
     return options.length?box('What was part of today?',options.map(s=>'<label class="fw-choice"><input type="checkbox" name="ingredient" value="'+esc(s)+'" '+(x.picked?.includes(s)?'checked':'')+'>'+esc(s)+'</label>').join('')):''
+  }
+  function learningHome(){
+    cover('My Learning Journey','Questions, skills and discoveries')
+    return wrap('<div class="pg-menu">'+Object.entries(learning).map(([k,[title,description,icon]])=>btn('lsPage',
+      '<span class="lc-token">'+I(icon,20)+'</span><span class="lc-copy"><strong>'+esc(title)+'</strong><span>'+esc(description)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>')
+  }
+  function learningPage(resume){
+    const [title,description,,add]=learning[id]
+    cover(title,description)
+    const rows=list().filter(x=>x.kind===id)
+    const groups=id==='curiosity'?{phase:'Stage',...topics}:topics
+    const filters=state.learningFilters||{}
+    const active=Object.entries(filters)
+    const controls=Object.entries(groups).map(([key,label])=>{
+      const values=[...new Set(rows.map(x=>x[key]).filter(Boolean))].sort()
+      if(!values.length)return ''
+      return box(label,row(values.map(v=>btn('lsFilter',esc(v),filters[key]===v?'le-go':'le-ghost',key+':'+v)).join('')))
+    }).join('')
+    const shown=rows.filter(x=>active.every(([k,v])=>x[k]===v))
+    return wrap(row(btn('lsNew',esc(add),'le-go',id)+button('lsSample','Fictional example',id))+resume+
+      (controls?'<details class="pg-fold" '+(active.length?'open':'')+'><summary>Filter · '+shown.length+' of '+rows.length+'</summary>'+controls+button('lsClearFilters','Clear filters')+'</details>':'')+
+      (shown.map(x=>box([x.date,x.phase,x.subject,x.learningArea,x.interest].filter(Boolean).join(' · '),open(x)+
+        (id==='skill'?note([x.currentLevel,x.desiredLevel].filter(Boolean).join(' → ')):''))).join('')||note(rows.length?'Try a different filter.':description)))
   }
   function joyHome(){
     cover('Joy & Happiness','Understanding my happiness')
@@ -523,10 +566,14 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       timeline=box('Memories from this chapter',moments.slice(0,limit).map(s=>'<div>'+link('read',s.date+' · '+s.title,s.id)+mediaGrid(s.raw)+'</div>').join('')+
         (moments.length>limit?button('lsMore','Earlier memories'):'')||note('No additional memories in these dates.'))
     }
-    return wrap(row(button('lsEdit',x.kind==='letters'?'Edit or reply':'Edit',x.id)+related('story:'+x.id))+connections+text+
+    const practice=['skill','curiosity'].includes(x.kind)?box(x.kind==='skill'?'Practice history':'Discoveries',
+      row(button('lsPractice',x.kind==='skill'?'Log practice':'Add a discovery',x.id))+
+      list().filter(y=>y.kind==='discovery'&&y.refs.includes('story:'+x.id)).map(y=>open(y,y.date+' · ')).join('')):''
+    return wrap(practice+row(button('lsEdit',x.kind==='letters'?'Edit or reply':'Edit',x.id)+related('story:'+x.id,!!practice))+connections+text+
       (links?box(x.kind==='chapters'?'Favorites & connections':'Connections',links):'')+timeline)
   }
   function page(){
+    if(state.view==='lsLearning')return learningHome()
     if(state.view==='lsJoy')return joyHome()
     if(state.view==='lsFuture')return futurePage()
     if(state.view==='lsExample')return sample(id)
@@ -541,10 +588,11 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     const inPeriod=x=>!period||(x.span===period.kind&&Journal.validDate(x.anchor)&&periodOf(x).start===period.start)
     const resume=Object.entries(drafts).filter(([k,d])=>k.startsWith('ls:')&&(home||id==='joyDay'&&d.fields.kind==='joyRecipe'||d.fields.kind===id&&inPeriod(d.fields)))
       .map(([k,d])=>link('lsEdit','Continue draft · '+sections[d.fields.kind][0]+' · '+d.fields.date,k.slice(3))).join('')
+    if(state.view==='lsSection'&&learning[id])return learningPage(resume)
     if(state.view==='lsSection'&&joy[id])return joyPage(resume)
     if(home){
       cover('My Life Story & Legacy','The experiences I want to remember')
-      return wrap('<div class="pg-menu">'+Object.entries(sections).filter(([k])=>!k.startsWith('joy')&&(!future[k]||k==='letters')).map(([k,[t,d,i]])=>btn('lsPage',
+      return wrap('<div class="pg-menu">'+Object.entries(sections).filter(([k])=>!learning[k]&&!k.startsWith('joy')&&(!future[k]||k==='letters')).map(([k,[t,d,i]])=>btn('lsPage',
         '<span class="lc-token">'+I(i,20)+'</span><span class="lc-copy"><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>'+resume)
     }
     if(state.future){
@@ -615,6 +663,15 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       state.hobbyFilter=Object.fromEntries([...document.querySelectorAll('#joy-finder select')].map(el=>[el.name,el.value]))
     }else if(a==='lsHobbyClear')delete state.hobbyFilter
     else if(a==='lsDisconnect')delete state.businessReport
+    else if(a==='lsLearning')change('lsLearning')
+    else if(a==='lsClearFilters')delete state.learningFilters
+    else if(a==='lsFilter'){
+      const i=v.indexOf(':'),key=v.slice(0,i),value=v.slice(i+1)
+      if(!['phase',...Object.keys(topics)].includes(key))return
+      const filters=state.learningFilters||={}
+      if(filters[key]===value)delete filters[key]
+      else filters[key]=value
+    }
     else if(a==='lsJoy')change('lsJoy')
     else if(a==='lsJoyPage')change('lsSection',v)
     else if(a==='lsFuture')change('lsFuture')
@@ -646,12 +703,17 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       else state.selected.delete(v)
       refreshPicker()
       return input()
-    } else if(a==='lsJoyPick'||a==='lsAge'||a==='lsFutureNew'||a==='lsEdit'||a==='lsNew'||a==='lsAchieve'){
+    } else if(a==='lsPractice'||a==='lsJoyPick'||a==='lsAge'||a==='lsFutureNew'||a==='lsEdit'||a==='lsNew'||a==='lsAchieve'){
       const key=a==='lsEdit'?v:planId('story'), draft=drafts['ls:'+key]
       change('lsEditor',key)
       const next=getState()
       next.base=draft?draft.base:db[key]||null
       next.initial=draft?.fields||next.base||{kind:v,id:key,date:now,refs:[]}
+      if(a==='lsNew'&&v==='curiosity')next.initial.phase='Curious'
+      if(a==='lsPractice'){
+        const source=db[v]
+        Object.assign(next.initial,{kind:'discovery',refs:['story:'+v],subject:source.subject,learningArea:source.learningArea,interest:source.interest})
+      }
       if(a==='lsJoyPick')Object.assign(next.initial,{kind:'joyTime',title:v})
       if(a==='lsFutureNew'&&['chapterReview','joyReview'].includes(v))Object.assign(next.initial,{span:state.chapterPeriod?.kind||'Monthly',anchor:state.chapterPeriod?.start||now})
       if(a==='lsAge')Object.assign(next.initial,{kind:'ageVision',age:v,title:'My life at '+v})
@@ -665,6 +727,18 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       if(a==='lsSave'){
         const x=read()
         x.title=(x.title||'').trim()
+        if(learning[x.kind]){
+          for(const k of Object.keys(prompts[x.kind]))x[k]=(x[k]||'').trim()
+          if(x.kind==='curiosity'&&!x.phase)x.phase='Curious'
+          if(x.kind==='discovery'){
+            if(!x.learned)return status.textContent='Describe what you learned or practiced.'
+            x.title||=x.learned.split('\n')[0].slice(0,80)
+          }
+          if(state.base){
+            const {versions=[],...previous}=state.base
+            x.versions=[...versions,previous]
+          }
+        }
         if(x.kind==='joyTime'){
           if(!x.benefits.length)return status.textContent='Choose what this activity gives you.'
           if(list().some(y=>y.kind===x.kind&&y.id!==id&&y.title===x.title))return status.textContent='Edit the existing activity to change its targets.'
