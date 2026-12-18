@@ -129,8 +129,9 @@
     memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
+  const areaIcon = a => I(areaPaint(a)[3], 14)
   const tag = (a) =>
-    btn('area', I(areaPaint(a)[3], 14) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
+    btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
   const star = (x) =>
     iconBtn(
       'bookmark',
@@ -2850,6 +2851,12 @@
     selected = item ? [...item.tags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
     const period = mode === 'reflect' ? state.ref : state.period
     editor = window.JournalEditor({
+      decorateAreaChip(chip, caption, name) {
+        const id = areas.indexOf(name)
+        chip.classList.add('le-tag')
+        chip.setAttribute('style', ac(id))
+        caption.insertAdjacentHTML('afterbegin', areaIcon(id))
+      },
       esc,
       btn,
       cover,

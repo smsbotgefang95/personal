@@ -1061,7 +1061,7 @@ function paint(canvas, season = 'fall', small = false) {
 
 ;
 'use strict'
-window.JournalEditor = function ({ esc, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, cover, areas, decorateAreaChip, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
@@ -1454,6 +1454,7 @@ window.JournalEditor = function ({ esc, cover, areas, selected, story, period, t
     }
     const areaContainer = document.getElementById('le-choices')
     window.JournalPeople.mount(areaContainer, {
+      decorateChip: decorateAreaChip,
       label: 'Life areas (choose at least one)',
       names: areas,
       value: selected.map(i => areas[i]),
@@ -5155,8 +5156,9 @@ function journalTagFindings(events) {
     memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
+  const areaIcon = a => I(areaPaint(a)[3], 14)
   const tag = (a) =>
-    btn('area', I(areaPaint(a)[3], 14) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
+    btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
   const star = (x) =>
     iconBtn(
       'bookmark',
@@ -7876,6 +7878,12 @@ function journalTagFindings(events) {
     selected = item ? [...item.tags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
     const period = mode === 'reflect' ? state.ref : state.period
     editor = window.JournalEditor({
+      decorateAreaChip(chip, caption, name) {
+        const id = areas.indexOf(name)
+        chip.classList.add('le-tag')
+        chip.setAttribute('style', ac(id))
+        caption.insertAdjacentHTML('afterbegin', areaIcon(id))
+      },
       esc,
       btn,
       cover,

@@ -3074,7 +3074,14 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   }
   search('')
   const sorted = names().sort((a,b) => a.localeCompare(b))
+  const artwork = el => [el.getAttribute('style'), el.querySelector('svg').outerHTML]
+  const chips = () => [...find('#le-area-tags').children]
   const checkOrder = selected => {
+    for (const chip of chips()) {
+      assert.ok(chip.classList.contains('le-tag'))
+      assert.match(chip.getAttribute('style'),/--dot:.*--tint:/)
+      assert.ok(chip.querySelector('svg'))
+    }
     assert.equal(find('#le-area-options').hidden,false)
     assert.deepEqual(names(),[...selected,...sorted.filter(name => !selected.includes(name))])
     assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.lastElementChild.textContent),selected)
@@ -3092,12 +3099,16 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   choices()[0].click()
   checkOrder(['Social'])
   await click('choose','Career')
+  const created = chips().map(artwork)
   await click('save')
+  const badges = [...find('.le-detail').querySelectorAll('[data-do="area"]')]
+  assert.deepEqual(badges.map(artwork),created)
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Career'])
   await click('edit')
   search('')
   checkOrder(['Career','Social'])
+  assert.deepEqual(chips().map(artwork),created)
   find('#le-area-tags button[aria-label="Remove Career"]').click()
   search('')
   checkOrder(['Social'])
