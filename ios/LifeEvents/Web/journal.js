@@ -171,7 +171,7 @@
       const search = panel.querySelector('input')
       const results = panel.querySelector('.le-tag-results')
       const query = () => search.value.trim().replace(/^[#＃]+/, '').trim().toLowerCase()
-      const items = options.map(({name,key}) => {
+      function tagItem({name,key}) {
         const button = document.createElement('button')
         button.type = 'button'
         button.value = name
@@ -188,11 +188,25 @@
           search.value = ''
           refreshPicker(filtered)
         }
-        results.append(button)
         return {key,button}
-      })
+      }
+      const saved = options.map(tagItem)
+      const byKey = new Map(saved.map(item => [item.key,item]))
+      let items = []
       function refreshPicker(resetScroll = true) {
-        const used = new Set(Journal.entryTags(input.value).map(name => name.toLowerCase()))
+        // Keep keyboard navigation in the same order as the displayed buttons.
+        const selected = Journal.entryTags(input.value).map(name => {
+          const key = name.toLowerCase()
+          return byKey.get(key) || tagItem({name,key})
+        })
+        const used = new Set(selected.map(item => item.key))
+        const ordered = selected.concat(saved.filter(item => !used.has(item.key)))
+        if (ordered.length !== items.length || ordered.some((item,i) => item !== items[i])) {
+          const scroll = results.scrollTop
+          items = ordered
+          results.replaceChildren(...items.map(item => item.button))
+          if (!resetScroll) results.scrollTop = scroll
+        }
         const term = query()
         for (const {key,button} of items) {
           button.hidden = !key.includes(term)
@@ -1789,17 +1803,29 @@
     cover('Compare years', 'Follow a topic or life area over time')
     return `<div class="le-compare"><div class="le-split le-headrow"><h2>Then and now</h2>${pick('axis', options, axis, 'Topic or area', labelKey)}</div><div class="le-pair">${pair}</div></div>`
   }
+  // Apple Journal exports the pin snapshot as a trailing HEIC without a photo pin.
+  function mapResource(raw) {
+    const pins = raw.appleJournalLocations
+    const path = raw.appleResources?.at?.(-1)
+    if (!raw.appleExportFile || !Array.isArray(pins) || !pins.some(p => p?.source === 'multiPinMap') ||
+        !/^\.\.\/Resources\/[a-f0-9-]{36}\.heic$/i.test(path)) return null
+    return pins.some(p => p?.source === 'photo' && String(p.file || '').split('/').pop().toLowerCase() === path.split('/').pop().toLowerCase()) ? null : path
+  }
+
   function mediaGrid(raw) {
     if (!window.webkit?.messageHandlers?.journal || !Array.isArray(raw.appleResources)) return ''
+    const map = mapResource(raw)
     let position = 0
     const items = raw.appleResources.map(path => {
+      if (path === map) return ''
       const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
       const label = (video ? '▶ Video ' : 'Photo ') + (++position)
       return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
     }).join('')
-    return items ? `<div class="le-media">${items}</div>` : ''
+    const location = map ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
+    return location + (items ? `<div class="le-media">${items}</div>` : '')
   }
 
   let mediaObserver
@@ -1913,7 +1939,7 @@
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
   function bookshelf() {
-    return window.LifeBookshelf({state,getState:()=>state,data:replica.view.data,stories,mediaGrid,scroller,
+    return window.LifeBookshelf({state,getState:()=>state,data:replica.view.data,stories,mediaGrid,mapResource,scroller,
       now:today(),esc,btn,link,cover,planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
   const bookPage=()=>bookshelf().page()

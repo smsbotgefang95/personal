@@ -1,7 +1,7 @@
 'use strict'
 // Only book-specific writing and stable source keys are saved. Resolve the
 // current sources on every view, respecting journal visibility and merges.
-window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,now,esc,btn,link,cover,
+window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource,scroller,now,esc,btn,link,cover,
   planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}){
   const books=data.lifeBooks||{}, reading=data.bookReading||{}, id=state.ref, dk='bk:'+id
   const styles=['Classic Memoir','Family Photo Book','Letters & Wisdom']
@@ -56,7 +56,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
     for(const s of stories){
       const media=(s.raw.appleResources||[])
       put('entry:'+s.id,s.raw.reviewPeriod?'Reflections':s.journal?'Journal':'Memories',s.title,s.date,
-        s.note===s.title?'':s.note,{favorite:s.fav,media:Array.isArray(media)?media.filter(p=>/^\.\.\/Resources\/[a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4)$/i.test(p)):[]})
+        s.note===s.title?'':s.note,{favorite:s.fav,media:Array.isArray(media)?media.filter(p=>p!==mapResource(s.raw) && /^\.\.\/Resources\/[a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4)$/i.test(p)):[]})
       if(s.lesson) put('lesson:'+s.id,'Lessons',s.title,s.date,s.lesson)
     }
     const labels={chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',

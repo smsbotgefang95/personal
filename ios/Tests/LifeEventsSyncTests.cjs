@@ -574,3 +574,39 @@ test('Bookshelf offline retry, reading progress and conflicting book edits',asyn
   assert.deepEqual(a.cache.data.bookReading[id].marks,['cover'])
   assert.deepEqual(server.data.events,sample.events)
 })
+
+test('deployment retries back off, pull before uploading and reset after recovery', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { phone, server } = journal()
+  const r = await phone.launch()
+  await r.enqueue(patch(null, created))
+  phone.rejectPush = 503
+  await r.sync()
+  assert.equal(phone.disk.pending.length, 1)
+  const bridge = r.call
+  let failure = {status:502}
+  r.call = req => req.op === 'pull' && failure ? failure : bridge(req)
+  for (const seconds of [2,4,8,16,30,30]) {
+    assert.match(r.mode, new RegExp('retrying in ' + seconds + 's$'))
+    t.mock.timers.tick(seconds * 1000)
+    assert.ok(r.busy)
+    await r.busy
+  }
+  failure = null
+  phone.rejectPush = null
+  server.revision++
+  server.data.events[0].title = 'Remote edit'
+  t.mock.timers.tick(30000)
+  await r.busy
+  assert.equal(r.mode, 'Up to date')
+  assert.deepEqual(server.attempts, [1,2])
+  assert.equal(server.data.events[0].title, 'Remote edit')
+  assert.equal(phone.disk.pending.length, 0)
+  failure = {status:0,error:'offline'}
+  await r.sync()
+  assert.match(r.mode,/retrying in 2s/)
+  failure = {status:401}
+  await r.sync()
+  assert.equal(r.retryTimer,null)
+  assert.equal(r.mode,'Reconnect this device')
+})

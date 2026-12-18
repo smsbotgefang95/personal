@@ -2671,3 +2671,4 @@ body {
 #le-journal .le-tag-results button[aria-pressed=true] { color: var(--pine); font-weight: 600 }
 #le-journal .le-tag-results button[aria-pressed=true]::after { content: ' ✓' }
 #le-journal .le-tag-results button:enabled:is(:hover,:focus-visible) { background: var(--edge) }
+.le-story .le-map img:not([hidden]) { object-fit:contain }

@@ -4317,7 +4317,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
       const search = panel.querySelector('input')
       const results = panel.querySelector('.le-tag-results')
       const query = () => search.value.trim().replace(/^[#＃]+/, '').trim().toLowerCase()
-      const items = options.map(({name,key}) => {
+      function tagItem({name,key}) {
         const button = document.createElement('button')
         button.type = 'button'
         button.value = name
@@ -4334,11 +4334,25 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,scroller,no
           search.value = ''
           refreshPicker(filtered)
         }
-        results.append(button)
         return {key,button}
-      })
+      }
+      const saved = options.map(tagItem)
+      const byKey = new Map(saved.map(item => [item.key,item]))
+      let items = []
       function refreshPicker(resetScroll = true) {
-        const used = new Set(Journal.entryTags(input.value).map(name => name.toLowerCase()))
+        // Keep keyboard navigation in the same order as the displayed buttons.
+        const selected = Journal.entryTags(input.value).map(name => {
+          const key = name.toLowerCase()
+          return byKey.get(key) || tagItem({name,key})
+        })
+        const used = new Set(selected.map(item => item.key))
+        const ordered = selected.concat(saved.filter(item => !used.has(item.key)))
+        if (ordered.length !== items.length || ordered.some((item,i) => item !== items[i])) {
+          const scroll = results.scrollTop
+          items = ordered
+          results.replaceChildren(...items.map(item => item.button))
+          if (!resetScroll) results.scrollTop = scroll
+        }
         const term = query()
         for (const {key,button} of items) {
           button.hidden = !key.includes(term)

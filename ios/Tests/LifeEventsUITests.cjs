@@ -2203,6 +2203,9 @@ function chooseSavedTag(find, name, term, existing) {
   assert.equal(toggle.getAttribute('aria-expanded'),'true')
   assert.equal(search.ownerDocument.activeElement,search)
   assert.equal(matches().find(o => o.value === name).getAttribute('aria-pressed'),'true')
+  const selected = find('[name=entryTags]').value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean)
+  assert.deepEqual(matches().slice(0,selected.length).map(o => o.value.toLowerCase()),selected)
+  assert.ok(matches().slice(selected.length).every(o => o.getAttribute('aria-pressed') === 'false'))
 }
 
 for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
@@ -2221,9 +2224,19 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   tag.click()
   assert.equal(tag.getAttribute('aria-pressed'),'false')
   assert.equal(input.value,'Custom, a, 家庭, ')
+  const order = () => [...select('.le-tag-results').children].map(o => o.value)
+  assert.deepEqual(order().slice(0,4),['Custom','A','家庭','B'])
   assert.equal(select('#le-tag-panel').hidden,false)
   tag.click()
   assert.equal(input.value,'Custom, a, 家庭, G, ')
+  assert.deepEqual(order().slice(0,5),['Custom','A','家庭','G','B'])
+  const search = select('#le-tag-panel input')
+  const w = search.ownerDocument.defaultView
+  search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))
+  assert.equal(w.document.activeElement.value,'Custom')
+  w.document.activeElement.click()
+  assert.equal(input.value,'a, 家庭, G, ')
+  assert.deepEqual(order().slice(0,4),['A','家庭','G','B'])
 })
 
 for (const phone of [true,false]) for (const journal of [true,false]) {
@@ -2384,4 +2397,19 @@ for (const phone of [true, false]) test('event ratings persist and clear, phone=
   }
   await click('save')
   assert.ok(!data().events[0].mood && !data().events[0].energy)
+})
+
+for (const phone of [false,true]) test('Journal map precedes numbered photos on '+(phone?'phone':'Mac'), async t => {
+  const {select,click,remote} = await screen(t,phone)
+  const base = '../Resources/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'
+  await remote(d => Object.assign(d.events[0], {
+    appleExportFile:'entry.html', appleResources:[base+'.jpeg',base+'.heic'],
+    appleJournalLocations:[{source:'multiPinMap',placeName:'Park'}]
+  }))
+  await click('read','first')
+  const map = select('.le-detail .le-map')
+  assert.match(map.previousElementSibling.textContent,/Location · Park/)
+  assert.equal(map.textContent,'Location map')
+  assert.equal(map.nextElementSibling.textContent,'Photo 1')
+  assert.equal(map.querySelector('button').dataset.media,base.split('/').pop()+'.heic')
 })
