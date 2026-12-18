@@ -2828,6 +2828,21 @@ body {
   #le-journal .rc-add .le-field { flex-basis:100% }
 }
 
+#le-journal .le-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#le-journal .le-search-row:empty { display: none; }
+#le-journal .le-search-row button {
+  width: auto;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 20px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;

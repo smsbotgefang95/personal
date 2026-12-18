@@ -9348,36 +9348,79 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
+  const scopes = ['All', 'Memory', 'Tag', 'Topic', 'Person', 'Year']
+  let scope = 'All'
+  const memoryFilters = new Map()
+  function searchValues(x, field) {
+    switch (field) {
+      case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
+      case 'Tag': return x.entryTags
+      case 'Topic': return [x.topic]
+      case 'Person': return x.people
+      case 'Year': return [x.date.slice(0, 4)]
+      default: return [[x.title, x.note, x.detail, x.date, x.topic,
+        ...x.entryTags.map(name => '#' + name), ...x.people, ...x.people.flatMap(formerNames),
+        x.lesson, x.next, ...x.tags.map(a => areas[a])].join(' ')]
+    }
+  }
   function find() {
     const only = state.ref === 'person'
     cover(only ? 'Find a person' : 'Search memories', '')
-    return `<div class="le-length"><div class="le-form"><label class="le-field">${only ? 'Name' : 'Memory, tag, topic, person or year'}<input type="search" id="le-query" placeholder="${only ? 'Name' : 'Search in English or Chinese'}" value="${esc(search)}"></label>${only ? '' : `<label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}<div id="le-found" aria-live="polite"></div></div></div>`
+    const categories = scopes.map(name => btn('searchScope', name,
+      scope === name ? 'le-go' : 'le-ghost', name, `aria-pressed="${scope === name}"`)).join('')
+    return `<div class="le-length"><div class="le-form">
+      ${only ? '' : `<div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
+        <div class="le-search-row" id="le-filters"></div>`}
+      <label class="le-field">${only ? 'Name' : scope === 'All' ? 'Memory, tag, topic, person or year' : scope}
+        <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : 'Search in English or Chinese'}" value="${esc(search)}"></label>
+      ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
+        <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}
+      <div id="le-found" aria-live="polite"></div></div></div>`
+  }
+  function memoryResults() {
+    const entries = ordered()
+    const active = [...memoryFilters]
+    $('#le-filters').innerHTML = active.map(([name, filter]) =>
+      btn('removeFilter', esc(name + ': ' + filter.text) + ' ×', 'le-ghost', name,
+        `aria-label="Remove ${name} filter"`)).join('') +
+      (active.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
+    const choices = new Set()
+    const suggest = ['Tag', 'Topic', 'Person', 'Year'].includes(scope) && !memoryFilters.get(scope)?.exact
+    const matches = entries.filter(x => {
+      if (flagged && !x.fav) return false
+      for (const [name, filter] of active) {
+        if (name === scope) continue
+        if (!matchesFilter(x, name, filter)) return false
+      }
+      if (suggest) {
+        const term = memoryFilters.get(scope)?.term || ''
+        for (const value of searchValues(x, scope)) {
+          if (value && value.toLowerCase().includes(term)) choices.add(value)
+        }
+      }
+      return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
+    })
+    $('#le-suggestions').innerHTML = [...choices].sort().slice(0, 8)
+      .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
+    return matches
+  }
+  function matchesFilter(x, name, {term, exact}) {
+    return searchValues(x, name).some(value => {
+      const text = (value || '').toLowerCase()
+      return exact ? text === term : text.includes(term)
+    })
+  }
+  function setFilter(value, exact = false) {
+    const text = scope === 'Tag' ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    if (text) memoryFilters.set(scope, {text, term: text.toLowerCase(), exact})
+    else memoryFilters.delete(scope)
   }
   function results() {
     const q = search.trim().toLowerCase()
     const person = state.ref === 'person'
     const list = person
       ? people().filter((p) => [p, ...formerNames(p)].some((name) => name.toLowerCase().includes(q)))
-      : ordered().filter(
-          (x) =>
-            (!flagged || x.fav) &&
-            [
-              x.title,
-              x.note,
-              x.detail,
-              x.date,
-              x.topic,
-              ...x.entryTags.map(name => '#' + name),
-              ...x.people,
-              ...x.people.flatMap(formerNames),
-              x.lesson,
-              x.next,
-              ...x.tags.map((a) => areas[a]),
-            ]
-              .join(' ')
-              .toLowerCase()
-              .includes(q),
-        )
+      : memoryResults()
     $('#le-found').innerHTML =
       label(person ? num(list.length, 'person', 'people') : memories(list.length), true) +
       (person
@@ -10464,8 +10507,23 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
           state.flash = (state.flash + (action === 'prevflash' ? -1 : 1) + archive.length) % archive.length
           offset = scroller.scrollTop
           break
+        case 'searchScope':
+        case 'removeFilter':
+        case 'clearFilters':
+        case 'searchExact':
+          if (action === 'searchScope') scope = value
+          if (action === 'removeFilter') memoryFilters.delete(value)
+          if (action === 'clearFilters') memoryFilters.clear()
+          if (action === 'searchExact') setFilter(value, true)
+          search = memoryFilters.get(scope)?.text || ''
+          state.limit = 5
+          render()
+          if (action === 'searchScope') $('#le-query').select()
+          return
         case 'search':
         case 'marks':
+          scope = 'All'
+          memoryFilters.clear()
           search = ''
           flagged = action === 'marks'
           change('search', value)
@@ -10839,6 +10897,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     }
     if (event.target.id === 'le-query') {
       search = event.target.value
+      if (state.ref !== 'person') setFilter(search)
       state.limit = 5
       results()
     }
