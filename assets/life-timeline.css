@@ -700,7 +700,7 @@
   cursor: text;
   position: relative;
 }
-#le-journal .le-event-editor {
+#le-journal .le-field .le-note-editor.le-event-editor {
   min-height: calc(14.5em + 22px);
   max-height: 55vh;
 }
