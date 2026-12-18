@@ -7,9 +7,9 @@ window.relationshipGroupLabel = value => ({
   'Close friends': 'Close friend',
   Friends: 'Friend',
   Mentors: 'Mentor',
-  Colleagues: 'Colleague',
+  Colleagues: 'Coworker',
   'Business partners': 'Business partner',
-  'Colleagues / business partners': 'Colleague / business partner',
+  'Colleagues / business partners': 'Coworker / business partner',
 })[value] || value
 
 window.LifeRelationships=function({state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,

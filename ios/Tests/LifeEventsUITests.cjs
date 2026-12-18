@@ -3264,7 +3264,7 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   const options = select('[name=group]').options
   assert.deepEqual(Array.from(options, o => o.textContent), [
     'Optional', 'Family member', 'Relative', 'Close friend', 'Friend', 'Classmate', 'Neighbor', 'Mentor',
-    'Colleague', 'Business partner', 'Other', 'Custom',
+    'Coworker', 'Business partner', 'Other', 'Custom',
   ])
   const groups = Array.from(options, o => o.value)
   assert.ok(groups.includes('Colleagues') && groups.includes('Business partners'))
