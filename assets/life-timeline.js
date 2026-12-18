@@ -8447,7 +8447,9 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
   const badgePaint = id => {
     const [, ink] = areaPaint(id)
-    const background = areas[id] === 'Financial' ? ';--area-bg:#fff4bd' : ''
+    const background = areas[id] === 'Financial' ? ';--area-bg:#fff4bd'
+      : areas[id] === 'Intellectual' ? ';--area-bg:#ffdfb8'
+      : ''
     return `${ac(id)};--area-ink:${ink}${background}`
   }
   const areaIcon = a => I(areaPaint(a)[3], 14)

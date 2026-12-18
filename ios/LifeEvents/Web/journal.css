@@ -636,8 +636,6 @@
   margin-top: 9px;
 }
 #le-journal .le-detail .le-note {
-  font-size: 15px;
-  line-height: 1.75;
   margin-top: 15px;
 }
 #le-journal .le-detail .le-peers {
@@ -1495,9 +1493,6 @@
   }
   #le-journal .le-review .le-block .le-compact:last-child {
     border-bottom: 0;
-  }
-  #le-journal .le-detail .le-note {
-    font-size: 16px;
   }
   #le-journal .le-detail .le-peers {
     margin: 6px 0;
@@ -3042,8 +3037,19 @@ body {
 #le-journal .le-format button:nth-child(2) { font:italic 18px Georgia,serif }
 #le-journal .le-format button:is(:hover,[aria-pressed=true]) { background:#176555; color:white }
 #le-journal .le-section-title { font-size:1.3em; line-height:1.6; font-weight:750 }
-#le-journal .le-field .le-rich { min-height: 16em; max-height: 55vh; resize: vertical; font-size:15px; line-height:1.75 }
-@media (max-width:759px) { #le-journal .le-field .le-rich { font-size:16px } }
+#le-journal .le-field .le-rich { min-height: 16em; max-height: 55vh; resize: vertical }
+#le-journal .le-detail .le-note,
+#le-journal .le-field .le-rich {
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--body);
+}
+@media (max-width: 759px) {
+  #le-journal .le-detail .le-note,
+  #le-journal .le-field .le-rich {
+    font-size: 16px;
+  }
+}
 #le-journal .le-rich > .le-blank-row { line-height:0.25em; margin:0 }
 #le-journal .le-rich > .le-blank-row + .le-blank-row { height:0; line-height:0 }
 #le-journal .le-rich h2 { margin:0; font: 750 1.3em/1.6 var(--sans); color:inherit }
