@@ -31,8 +31,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
   let adding = false, area = ''
-  let filterArea = '*', group = null
-  const matches = (name,assigned) => (filterArea==='*' || filterArea===(assigned || '')) &&
+  let filterArea = '*', filterParent = '', group = null
+  const matches = (name,assigned,parents=[]) =>
+    (!filterParent || (filterParent==='none' ? !parents.length : parents.some(n=>'p:'+key(n)===filterParent))) &&
+    (filterArea==='*' || filterArea===(assigned || '')) &&
     key(name).includes(key(search.trim()))
   function index(events) {
     const map = new Map()
@@ -182,6 +184,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   function reset() {
     group = null
     filterArea = '*'
+    filterParent = ''
     links = null
     adding = false
     area = ''
@@ -237,7 +240,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         ${stale ? '<p role="alert">Journal changed. Sync and preview again.</p>' : ''}
         <div class="le-row">${cancel}${(preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : 'Apply changes',
           'le-go', '', stale || busy ? 'disabled' : '')}</div>
-        ${(preview.areaChanges || []).map(c=>'<p>#'+esc(c.name)+' · '+esc(c.from || 'Unassigned')+' → '+esc(c.to || 'Unassigned')+'</p>').join('')}
+        ${(preview.assignmentChanges || []).map(c=>'<p>#'+esc(c.name)+' · '+esc(c.from || 'Unassigned')+' → '+esc(c.to || 'Unassigned')+'</p>').join('')}
         ${rows.map(r => `<article class="le-block"><small>${esc(r.date)}</small>
           <h3>${esc(r.title)}</h3><div>Before · ${esc(r.before || "Untagged")}</div>
           <strong>After · ${esc(r.after || "Untagged")}</strong>
@@ -274,13 +277,25 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       (!alpha && b.count-a.count) || a.name.localeCompare(b.name))
     const options = value => window.orderLifeAreas([...new Set([...areas,...sorted.map(t=>t.area).filter(Boolean)])])
       .map(a=>'<option '+(a===value?'selected':'')+'>'+esc(a)+'</option>').join('')
-    const shown = sorted.filter(t=>matches(t.name,t.area))
+    const names = sorted.map(t=>t.name).sort((a,b)=>a.localeCompare(b))
+    const used = new Set(sorted.flatMap(t=>t.parents || []).map(key))
+    const parentOptions = (names,current) => names.map(n=>{
+      const value = 'p:'+key(n)
+      return '<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>#'+esc(n)+'</option>'
+    }).join('')
+    const shown = sorted.filter(t=>matches(t.name,t.area,t.parents))
     const controls = group ? `<div class="le-block">
       <div class="le-row"><strong id="tm-count">${group.ids.size} selected</strong>
       ${btn('tmShown','Select all shown','le-ghost')}${btn('tmClear','Clear selection','le-ghost')}</div>
-      <label>Assign selected tags to<select id="tm-destination">
+      <div class="le-row">${btn('tmAreaMode','Assign Life Area',group.parent?'le-ghost':'le-go')}
+      ${btn('tmParentMode','Add parent tag',group.parent?'le-go':'le-ghost')}</div>
+      ${group.parent ? `<label>Parent tag<select id="tm-parent-destination">
+        <option value="*" disabled ${group.to==='*'?'selected':''}>Choose parent tag</option>
+        ${parentOptions(names,group.to)}</select></label>
+        <p class="le-mini">Keeps existing parents and skips tags already linked to this parent.</p>`
+        : `<label>Assign selected tags to<select id="tm-destination">
         <option value="*" disabled ${group.to==='*'?'selected':''}>Choose Life Area</option>
-        <option value="" ${group.to===''?'selected':''}>Unassigned</option>${options(group.to)}</select></label>
+        <option value="" ${group.to===''?'selected':''}>Unassigned</option>${options(group.to)}</select></label>`}
       <div class="le-row">${btn('tmEnd','Cancel','le-ghost')}${btn('tmAssign','Preview changes','le-go','',group.ids.size && group.to!=='*'?'':'disabled')}</div></div>`
       : btn('tmStart','Select multiple tags','le-go')
     return wrap(`${!group && last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
@@ -289,13 +304,17 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}
       <label>Filter by Life Area<select id="tm-area-filter">
         <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
-      <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
+      <label>Filter by parent tag<select id="tm-parent-filter">
+        <option value="">All tags</option><option value="none" ${filterParent==='none'?'selected':''}>No parent</option>
+        ${parentOptions(names.filter(n=>used.has(key(n)) || 'p:'+key(n)===filterParent),filterParent)}</select></label>
+      <input type="search" id="tm-search"  aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
       <div class="le-row"><span id="tm-shown">${shown.length} shown</span>${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}</div>
       ${controls}
       <p id="tm-empty" ${shown.length?'hidden':''}>No matching tags</p>
       ${sorted.map(t=>{
-        const attrs = 'data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area)?'':'hidden')
-        const caption = '<span>#'+esc(t.name)+' · '+esc(t.area || 'Unassigned')+'</span>'
+        const attrs = 'data-parents="'+esc(JSON.stringify(t.parents || []))+'" data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area,t.parents)?'':'hidden')
+        const caption = '<span>#'+esc(t.name)+' · '+esc(t.area || 'Unassigned')+
+          (t.parents?.length ? '<br><small>Under '+t.parents.map(n=>'#'+esc(n)).join(', ')+'</small>' : '')+'</span>'
         if (!group) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}</label>`
       }).join('')}`)
@@ -344,16 +363,17 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       else group.ids.delete(id)
       return updateSelection()
     }
-    if (el.id==='tm-destination') {
+    if (el.id==='tm-destination' || el.id==='tm-parent-destination') {
       group.to = el.value
       return updateSelection()
     }
     if (el.id==='tm-area-filter') filterArea = el.value
+    else if (el.id==='tm-parent-filter') filterParent = el.value
     else if (el.id==='tm-search') search = el.value
     else return
     let count = 0
     for (const row of main.querySelectorAll('.tm-item')) {
-      row.hidden = !matches(row.dataset.value,row.dataset.area)
+      row.hidden = !matches(row.dataset.value,row.dataset.area,JSON.parse(row.dataset.parents))
       if (!row.hidden) count++
     }
     main.querySelector('#tm-shown').textContent = count+' shown'
@@ -366,7 +386,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     const rows = []
     if (undo) batch = last.batch
     const conversion = undo ? last.conversion : !batch && converting
-    let label, catalog, areaChanges
+    let label, catalog, assignmentChanges
     const before = data.tagCatalog || []
     const without = name => before.filter(t=>key(t.name)!==key(name))
     const add = (e,after,peopleAfter) => rows.push({id:e.id, before:e.entryTags, after,
@@ -384,22 +404,35 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         add(e,r.before,r.peopleBefore)
       }
       label = 'Undo · ' + last.label
-      areaChanges = last.areaChanges?.map(c=>({name:c.name,from:c.to,to:c.from}))
+      assignmentChanges = last.assignmentChanges?.map(c=>({name:c.name,from:c.to,to:c.from}))
     } else if (operation==='tmAssign') {
       if (group.revision!==revision) return notify('Tags changed. Cancel and select again.')
-      if (group.to==='*') return notify('Choose a Life Area.')
+      if (group.to==='*') return notify(group.parent?'Choose a parent tag.':'Choose a Life Area.')
+      const parent = group.parent && list.get(group.to.slice(2))
+      if (group.parent && !parent) return notify('Parent unavailable. Select again.')
+      if (parent && group.ids.has(key(parent.name))) return notify('Deselect #'+parent.name+' first. A tag cannot be its own parent.')
       const directory = new Map(before.map(t=>[key(t.name),t]))
-      areaChanges = []
+      assignmentChanges = []
       for (const id of group.ids) {
         const tag = list.get(id)
         if (!tag) return notify('Tags changed. Cancel and select again.')
+        if (parent) {
+          const parents = tag.parents || []
+          if (parents.some(n=>key(n)===key(parent.name))) continue
+          const next = [...parents,parent.name]
+          const describe = values => values.map(n=>'#'+n).join(', ') || 'No parent'
+          assignmentChanges.push({name:tag.name,from:describe(parents),to:describe(next)})
+          directory.set(id,{...(directory.get(id) || {name:tag.name,area:''}),parents:next})
+          continue
+        }
         if ((tag.area || '')===group.to) continue
-        areaChanges.push({name:tag.name,from:tag.area || '',to:group.to})
+        assignmentChanges.push({name:tag.name,from:tag.area || '',to:group.to})
         directory.set(id,{...(directory.get(id) || {name:tag.name}),area:group.to})
       }
-      if (!areaChanges.length) return notify('Selected tags already have this assignment.')
+      if (!assignmentChanges.length) return notify('Selected tags already have this assignment.')
+      if (parent && !directory.has(key(parent.name))) directory.set(key(parent.name),{name:parent.name,area:''})
       catalog = [...directory.values()]
-      label = areaChanges.length+' tag'+(areaChanges.length===1?'':'s')+' → '+(group.to || 'Unassigned')
+      label = assignmentChanges.length+' tag'+(assignmentChanges.length===1?'':'s')+' → '+(parent ? 'Parent #'+parent.name : group.to || 'Unassigned')
     } else if (operation==='tmLinksPreview') {
       if (links.revision!==revision || !list.has(key(source))) return notify('Tags changed. Reopen the tag.')
       const changes = []
@@ -500,12 +533,17 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     if (catalog && !undo && tagGraph(catalog).cyclic()) return notify('A tag cannot be its own ancestor. Remove the circular link.')
     if (!rows.length && !catalog) return notify('No changes to preview.')
-    preview = {areaChanges,catalog,before,rows, revision, label, undo, conversion, batch}
+    preview = {assignmentChanges,catalog,before,rows, revision, label, undo, conversion, batch}
     render()
   }
   async function act(action,value) {
     if (busy) return
     if (action==='tmStart') group = {ids:new Set(),to:'*',revision:replica.cache.revision}
+    if (action==='tmParentMode' || action==='tmAreaMode') {
+      const parent = action==='tmParentMode'
+      if (!!group.parent!==parent) group.to = '*'
+      group.parent = parent
+    }
     if (action==='tmEnd') group = null
     if (action==='tmShown') {
       for (const row of main.querySelectorAll('.tm-item:not([hidden])')) group.ids.add(key(row.dataset.value))
@@ -582,10 +620,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       try {
         await replica.applyReviewed(revision,{...data,events,...(p.catalog ? {tagCatalog:p.catalog} : {})})
         if (p.batch && !p.undo) choices.clear()
-        last = p.undo ? null : {areaChanges:p.areaChanges,catalog:p.catalog,before:p.before,batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
-        const keep = {filterArea,search}
+        last = p.undo ? null : {assignmentChanges:p.assignmentChanges,catalog:p.catalog,before:p.before,batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
+        const keep = {filterArea,filterParent,search}
         reset()
-        if (p.areaChanges) ({filterArea,search} = keep)
+        if (p.assignmentChanges) ({filterArea,filterParent,search} = keep)
         notify(p.undo ? 'Original fields restored.' : p.conversion ? 'Tags and people updated.' : 'Tags updated.')
       } catch {
         preview = null
