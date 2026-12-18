@@ -3180,3 +3180,24 @@ body {
   #le-journal[data-page-editor] #le-content { padding-top:4px }
   #le-journal[data-page-editor] #le-editor :is(.le-note-editor,textarea[name=notes]) { min-height:calc(100dvh - 240px) }
 }
+
+#le-journal .le-entry-tools { display: flex; align-items: center; flex: none; }
+#le-journal .le-entry-text .le-star { margin-right: 0; }
+#le-journal .le-entry-actions { position: relative; flex: none; cursor: default; }
+#le-journal .le-entry-actions summary {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  cursor: pointer; color: var(--sub); font-size: 24px; border-radius: 50%;
+  list-style: none;
+}
+#le-journal .le-entry-actions summary::-webkit-details-marker { display: none; }
+#le-journal .le-entry-actions[open] summary,
+#le-journal .le-entry-option:is(:hover,:focus-visible) { background: var(--shade); }
+#le-journal .le-entry-actions > div {
+  position: absolute; right: 0; top: 100%; z-index: 10; width: 156px;
+  background: var(--paper); border: 1px solid var(--edge); border-radius: 14px;
+  padding: 5px; box-shadow: 0 5px 22px rgb(0 0 0 / 16%);
+}
+#le-journal .le-entry-actions button.le-entry-option {
+  display: block; width: 100%; min-height: 44px; padding: 0 14px;
+  text-align: left; margin: 0; border-radius: 9px; font-size: 16px;
+}

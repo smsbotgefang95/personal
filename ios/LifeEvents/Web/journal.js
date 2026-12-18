@@ -271,10 +271,17 @@
       ? paths.map(path => trail([tag(id), ...path], id)).join('')
       : tag(id)).join('') + loose.map(path => trail(path)).join('')
   }
-  function tags(x) {
+  function entryActions(x) {
+    return `<details class="le-entry-actions">
+      <summary aria-label="Entry actions">⋯</summary>
+      <div>${btn('archive','Archive','le-entry-option',x.id)}
+        ${btn('askDelete','Delete','le-entry-option le-delete',x.id)}</div>
+    </details>`
+  }
+  function tags(x, actions = false) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${actions ? '<div class="le-entry-tools">'+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -2512,7 +2519,7 @@
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -3766,12 +3773,13 @@
 
   function askDelete() {
     const item = get(state.ref)
-    if (state.view !== 'edit' || !item?.journal || !editor) return
+    const reading = state.view === 'read'
+    if (!item || (reading ? item.raw.decision : state.view !== 'edit' || !item.journal || !editor)) return
     const dialog = document.createElement('dialog')
     dialog.className = 'le-delete-dialog'
     dialog.setAttribute('aria-labelledby', 'le-delete-title')
-    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(item.raw.title) + '”?</strong>' +
-      '<p>Unsaved edits will be discarded. You can restore this entry from Recently deleted in Journal sync for 30 days.</p>' +
+    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(item.raw.title || item.title) + '”?</strong>' +
+      '<p>' + (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.</p>' +
       '<button type="button" class="le-header-link" autofocus>Cancel</button>' +
       '<button type="button" class="le-header-link le-delete">Delete entry</button>'
     dialog.onclose = () => dialog.remove()
@@ -3779,7 +3787,12 @@
     dialog.lastElementChild.onclick = () => {
       dialog.close()
       const current = get(item.id)
-      if (saving || !editor || state.ref !== item.id || !current?.journal) return
+      if (saving || state.ref !== item.id || !current) return
+      if (reading) {
+        if (state.view === 'read') run('trash', item.id)
+        return
+      }
+      if (!editor || !current.journal) return
       return commitEditor(Journal.patch(current.raw, { archived: true, deletedAt: new Date().toISOString() }), true)
     }
     app.append(dialog)
@@ -4427,6 +4440,18 @@
     }
     target.scrollIntoView({block:'nearest'})
   }
+  document.addEventListener('click', event => {
+    const menu = app.querySelector('.le-entry-actions[open]')
+    if (menu && (!menu.contains(event.target) || event.target.closest('button'))) menu.open = false
+  }, true)
+  app.addEventListener('keydown', event => {
+    const menu = app.querySelector('.le-entry-actions[open]')
+    if (menu && event.key === 'Escape') {
+      event.preventDefault()
+      menu.open = false
+      menu.querySelector('summary').focus()
+    }
+  })
   function openEntryText(element, event) {
     if (state.view !== 'read' || saving) return
     const field = element?.dataset.direct || 'notes'
@@ -4442,7 +4467,7 @@
     }
   })
   app.addEventListener('click', (event) => {
-    if (event.target.closest('.le-entry-text') && !event.target.closest('a,button,input,select,textarea,[role="button"],[data-do]')) {
+    if (event.target.closest('.le-entry-text') && !event.target.closest('.le-entry-actions,a,button,input,select,textarea,[role="button"],[data-do]')) {
       if (!window.getSelection().isCollapsed) return
       return openEntryText(event.target.closest('[data-direct]'), event)
     }

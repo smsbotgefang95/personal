@@ -6125,3 +6125,33 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     assert.ok(select('#le-editor'))
   })
 }
+
+for (const phone of [true,false]) for (const journal of [true,false]) {
+  for (const remove of [true,false]) test('entry actions menu phone='+phone+' journal='+journal+' delete='+remove, async t => {
+    const {click,select,remote,data} = await screen(t,phone)
+    if (journal) await remote(d => { d.events[0].entryType = 'journal' })
+    await click('read','first')
+    const menu = select('.le-detail-header .le-star + .le-entry-actions')
+    const doc = menu.ownerDocument
+    const summary = menu.querySelector('summary')
+    summary.click()
+    assert.ok(menu.open && !select('#le-editor'))
+    summary.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+    assert.ok(!menu.open)
+    summary.click()
+    if (remove) {
+      const proto = doc.defaultView.HTMLDialogElement.prototype
+      proto.showModal = function () { this.open = true }
+      proto.close = function () { this.onclose() }
+      await click('askDelete')
+      select('.le-delete-dialog button').click()
+      assert.ok(!menu.open && !data().events[0].archived)
+      summary.click()
+      await click('askDelete')
+      select('.le-delete-dialog button:last-child').click()
+    } else menu.querySelector('[data-do=archive]').click()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.ok(data().events[0].archived)
+    assert.equal(Boolean(data().events[0].deletedAt),remove)
+  })
+}
