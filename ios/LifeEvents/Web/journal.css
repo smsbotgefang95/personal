@@ -2645,3 +2645,4 @@ body {
 }
 
 .le-story .le-map img:not([hidden]) { object-fit:contain }
+.le-live-map { height:clamp(210px,32vh,340px); margin:12px 0; background:rgba(128,128,128,.09) }

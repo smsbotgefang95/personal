@@ -44,6 +44,84 @@ private enum JournalMedia {
 }
 
 import WebKit
+import MapKit
+
+#if os(macOS)
+private typealias MapContainer = NSView
+#else
+private typealias MapContainer = UIView
+#endif
+
+@MainActor
+private final class MemoryMap: NSObject, MKMapViewDelegate {
+    let clip = MapContainer(frame: .zero)
+    let map = MKMapView(frame: .zero)
+    private var locations: NSArray = []
+    private var pins: [MKPointAnnotation] = []
+
+    override init() {
+        super.init()
+        #if os(macOS)
+        clip.wantsLayer = true
+        clip.layer?.masksToBounds = true
+        map.showsZoomControls = true
+        #else
+        clip.clipsToBounds = true
+        #endif
+        clip.addSubview(map)
+        map.delegate = self
+    }
+
+    func update(_ input: [String:Any], in web: WKWebView) {
+        guard let values = input["frame"] as? [Double], values.count == 6,
+              values.allSatisfy({ $0.isFinite && abs($0) < 100000 }),
+              let rows = input["pins"] as? [[String:Any]] else { clip.isHidden = true; return }
+        let rect = CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
+        let visible = rect.intersection(CGRect(x: 0, y: values[4], width: web.bounds.width,
+                                              height: max(0,values[5]-values[4]))).intersection(web.bounds)
+        let viewport = visible.isEmpty ? rect : visible
+        if clip.superview == nil { web.addSubview(clip) }
+        var outer = viewport
+        var inner = rect.offsetBy(dx: -viewport.minX, dy: -viewport.minY)
+        #if os(macOS)
+        if !web.isFlipped { outer.origin.y = web.bounds.height - viewport.maxY }
+        inner.origin.y = viewport.maxY - rect.maxY
+        #endif
+        clip.frame = outer
+        map.frame = inner
+        clip.isHidden = visible.isEmpty
+        guard !locations.isEqual(to: rows) else { return }
+        locations = rows as NSArray
+        map.removeAnnotations(pins)
+        pins = rows.compactMap { row in
+            guard let lat = row["latitude"] as? Double, let lon = row["longitude"] as? Double else { return nil }
+            let point = MKPointAnnotation()
+            point.coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+            guard CLLocationCoordinate2DIsValid(point.coordinate) else { return nil }
+            point.title = row["name"] as? String
+            return point
+        }
+        map.addAnnotations(pins)
+        if let first = pins.first, pins.count == 1 {
+            map.setRegion(MKCoordinateRegion(center: first.coordinate, latitudinalMeters: 900, longitudinalMeters: 900), animated: false)
+        } else if !pins.isEmpty { map.showAnnotations(pins, animated: false) }
+    }
+
+    func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+        let marker = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: nil)
+        marker.canShowCallout = true
+        return marker
+    }
+
+    func open() {
+        guard let pin = (map.selectedAnnotations.first as? MKPointAnnotation) ?? pins.first else { return }
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: pin.coordinate))
+        item.name = pin.title
+        item.openInMaps()
+    }
+}
+
+
 import Network
 #if os(iOS)
 import BackgroundTasks
@@ -372,6 +450,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     @Published var mediaURL: URL?
     @Published var pairing = false
     private var pairingReply: ((Any?, String?) -> Void)?
+    private var memoryMap: MemoryMap?
     private weak var webView: WKWebView?
     private let entry = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web")
     let bridge = JournalBridge()
@@ -398,6 +477,8 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     }
 
     func load() {
+        memoryMap?.clip.removeFromSuperview()
+        memoryMap = nil
         guard let entry else { loadFailed = true; return }
         if loadFailed { loadFailed = false }
         webView?.loadFileURL(entry, allowingReadAccessTo: entry.deletingLastPathComponent())
@@ -449,6 +530,19 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
               message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url),
               let input = message.body as? [String: Any], let op = input["op"] as? String else {
             replyHandler(nil, "invalid")
+            return
+        }
+        if op == "memoryMap", let webView {
+            if input["clear"] as? Bool == true {
+                memoryMap?.clip.removeFromSuperview()
+                memoryMap = nil
+            } else if input["open"] as? Bool == true {
+                if active { memoryMap?.open() }
+            } else {
+                if memoryMap == nil { memoryMap = MemoryMap() }
+                memoryMap?.update(input, in: webView)
+            }
+            replyHandler(true, nil)
             return
         }
         if op == "mediaPreview" || op == "mediaOpen" {

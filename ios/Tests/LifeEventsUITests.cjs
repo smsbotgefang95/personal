@@ -2350,3 +2350,37 @@ for (const phone of [false,true]) test('Journal map precedes numbered photos on 
   assert.equal(map.nextElementSibling.textContent,'Photo 1')
   assert.equal(map.querySelector('button').dataset.media,base.split('/').pop()+'.heic')
 })
+
+for (const phone of [false,true]) test('Native memory map handles pins, directions and navigation on '+(phone?'phone':'Mac'), async t => {
+  const {select,click,remote} = await screen(t,phone)
+  const handler = select('main').ownerDocument.defaultView.webkit.messageHandlers.journal
+  const post = handler.postMessage, calls = []
+  handler.postMessage = input => {
+    if (input.op !== 'memoryMap') return post(input)
+    calls.push(copy(input))
+    return Promise.resolve(true)
+  }
+  const base = '../Resources/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'
+  const pin = {latitude:38, longitude:-78, placeName:'Park "A"'}
+  await remote(d => {
+    d.events[0].appleResources = [base+'.jpeg',base+'.heic']
+    d.events[0].appleExportFile = 'entry.html'
+    d.events[0].appleJournalLocations = [
+      {...pin,source:'multiPinMap'}, {...pin,source:'photo'}, {...pin,latitude:95},
+      {...pin,longitude:null}, {...pin,latitude:39}]
+  })
+  await click('read','first')
+  const slot = select('.le-live-map')
+  assert.match(slot.previousElementSibling.textContent,/Location · Park/)
+  assert.equal(calls.at(-1).pins.length,2)
+  assert.equal(calls.at(-1).pins[0].name,pin.placeName)
+  assert.equal(select('.le-detail').querySelector('.le-map'),null)
+  assert.equal(select('.le-media').textContent,'Photo 1')
+  select('.le-open-map').click()
+  assert.ok(calls.at(-1).open)
+  await click('back')
+  assert.ok(calls.at(-1).clear)
+  await remote(d => { d.events[0].appleJournalLocations = [pin]; delete d.events[0].appleResources })
+  await click('read','first')
+  assert.equal(calls.at(-1).pins.length,1)
+})
