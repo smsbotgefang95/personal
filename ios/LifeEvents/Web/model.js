@@ -162,6 +162,10 @@ const Journal = (() => {
         if(v.kind==='trial'){
           check(/^trial-[a-f0-9]{32}$/.test(v.id)&&typeof v.title==='string'&&v.title.trim()&&validDate(v.start)&&
             (!v.end||validDate(v.end)&&v.end>=v.start)&&['Idea','Preparing','Experimenting','Reviewing','Adopted','Adjusted','Released'].includes(v.stage))
+        }else if(['discovery','practice','milestone','checkin'].includes(v.kind)){
+          check(v.id.startsWith(v.kind+'-')&&/^[a-f0-9]{32}$/.test(v.id.slice(v.kind.length+1))&&validDate(v.date)&&v.date<=v.updated)
+          if(v.kind==='checkin')check(data.experiments?.[v.parent]?.kind==='practice'&&['Keep','Adjust','Pause','Release'].includes(v.decision))
+          else check(typeof v.title==='string'&&v.title.trim())
         }else{
           check(data.experiments?.[v.parent]?.kind==='trial')
           check(v.kind==='compare'?v.id==='compare-'+v.parent:
