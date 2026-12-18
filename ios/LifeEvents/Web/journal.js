@@ -258,7 +258,7 @@
       const group = groups.get(id) || loose
       for (const path of hierarchy.paths(name)) group.push(path.map(chip))
     }
-    const trail = (parts, id) => `<span class="le-trail"${id == null ? '' : ` style="--dot:${areaPaint(id)[0]}"`}>` + parts.map((part,i) =>
+    const trail = (parts, id) => `<span class="le-trail"${id == null ? '' : ` style="${badgePaint(id)}"`}>` + parts.map((part,i) =>
       i ? '<span class="le-step"><span aria-hidden="true">›</span>' + part + '</span>' : part
     ).join('') + '</span>'
     return [...groups].map(([id, paths]) => paths.length

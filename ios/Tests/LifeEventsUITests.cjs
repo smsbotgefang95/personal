@@ -5538,7 +5538,8 @@ for (const phone of [true,false]) test('Journal card shows clickable area and fu
   for (const trail of card.querySelectorAll('.le-trail')) {
     const area = trail.querySelector('[data-do="area"]')
     assert.ok(area.style.getPropertyValue('--dot'))
-    assert.equal(trail.style.getPropertyValue('--dot'), area.style.getPropertyValue('--dot'))
+    assert.ok(area.style.getPropertyValue('--area-ink'))
+    assert.equal(trail.style.cssText, area.style.cssText)
   }
   assert.deepEqual([...card.querySelectorAll('.le-trail')].map(el=>el.textContent),
     ['Health›#Outside›#Trail›#Run','Health›#Sport›#Run','Career›#Coaching›#Workshop'])
