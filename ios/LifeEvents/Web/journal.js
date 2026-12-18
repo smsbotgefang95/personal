@@ -251,7 +251,7 @@
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(x.entryTags).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(hierarchy.specific(x.entryTags)).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -2363,12 +2363,12 @@
   function searchValues(x, field) {
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
-      case 'Tag': return x.entryTags
+      case 'Tag': return x.filterTags
       case 'Topic': return [x.topic]
       case 'Person': return x.people
       case 'Year': return [x.date.slice(0, 4)]
       default: return [[x.title, x.note, x.detail, x.date, x.topic,
-        ...x.entryTags.map(name => '#' + name), ...x.people, ...x.people.flatMap(formerNames),
+        ...x.filterTags.map(name => '#' + name), ...x.people, ...x.people.flatMap(formerNames),
         x.lesson, x.next, ...x.tags.map(a => areas[a])].join(' ')]
     }
   }
@@ -2583,7 +2583,7 @@
       ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
     },
     entryTag() {
-      const list = ordered().filter(x => x.entryTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
+      const list = ordered().filter(x => x.filterTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
       cover('#' + state.ref, memories(list.length))
       return '<div class="le-length">' + list.map(x => compact(x, true)).join('') + '</div>'
     },
@@ -2773,6 +2773,7 @@
     return lines.join('\n')
   }
 
+  let hierarchy
   let tagAreas = new Map()
   function story(raw) {
     const { id, date, area } = raw
@@ -2812,7 +2813,7 @@
       period,
       tags,
       topic,
-      entryTags, manualTags,
+      entryTags, filterTags: hierarchy.expand(entryTags), manualTags,
       title,
       note,
       people,
@@ -2826,6 +2827,7 @@
     suggestions = undefined
     reflections = data.reflections
     meta.clear()
+    hierarchy = tagGraph(data.tagCatalog)
     tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))

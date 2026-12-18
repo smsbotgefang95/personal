@@ -4579,3 +4579,53 @@ for(const phone of [true,false])test('Living joy dashboard, memories, gratitude 
     assert.ok(action('lsOpen'))
   }
 })
+for (const phone of [false,true]) test('Tag hierarchy preserves direct tags and supports multiple parents '+phone,async t=>{
+  const {remote,click,select,data,action} = await screen(t,phone)
+  await remote(d=>{
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Employer, Laurel'})
+    Object.assign(d.events[2],{entryType:'journal',entryTags:'Laurel'})
+    d.tagCatalog=[{name:'Friends',area:''},{name:'Employer',area:'Career',parents:['Work']},{name:'Work',area:''}]
+  })
+  const original=copy(data())
+  await click('tagManager')
+  await click('tmSelect','Laurel')
+  await click('tmParents')
+  for(const name of ['Employer','Friends']) select('[data-related="'+name+'"] input').click()
+  await click('tmLinksPreview')
+  await click('tmApply')
+  assert.deepEqual(data().events,original.events)
+  assert.deepEqual(data().tagCatalog.at(-1).parents.sort(),['Employer','Friends'])
+  await click('tmSelect','Work')
+  await click('tmParents')
+  select('[data-related="Laurel"] input').click()
+  await click('tmLinksPreview')
+  assert.ok(!action('tmApply'))
+  await click('tmCancel')
+  await click('tagExplorer')
+  await click('tePick','work')
+  await click('tePick','friends')
+  assert.equal(select('.te').querySelectorAll('[data-do=read]').length,2)
+})
+
+test('Tag hierarchy bulk children, removal and undo preserve journal records',async t=>{
+  const {remote,click,select,data} = await screen(t,true)
+  await remote(d=>{
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'A, B, C'})
+    d.tagCatalog=[{name:'A',area:'Social'}]
+  })
+  const original=copy(data())
+  await click('tagManager')
+  for(const names of [['B','C'],['B']]){
+    await click('tmSelect','A')
+    await click('tmChildren')
+    for(const name of names) select('[data-related="'+name+'"] input').click()
+    await click('tmLinksPreview')
+    await click('tmApply')
+    assert.deepEqual(data().events,original.events)
+    assert.equal(data().tagCatalog.filter(t=>t.parents?.includes('A')).length,names.length)
+  }
+  await click('tmUndo')
+  await click('tmApply')
+  assert.equal(data().tagCatalog.filter(t=>t.parents?.includes('A')).length,2)
+  assert.deepEqual(data().events,original.events)
+})

@@ -2173,7 +2173,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     mood: 'Mood', energy: 'Energy', title: 'Title', notes: 'Notes', area: 'Primary area', areas: 'Life areas',
     people: 'People', sourceColumn: 'Topic', lesson: 'Lesson', action: 'Next step',
   }
-  const show = (value) => esc(Array.isArray(value) ? value.join(', ') : value === false ? 'No' : value || '—')
+  const show = (key, value) => esc(Array.isArray(value) ? (key === 'areas' ? window.orderLifeAreas(value) : value).join(', ') : value === false ? 'No' : value || '—')
   const format = (date) => new Date(date).toLocaleString()
   async function service(kind, fields = {}) {
     if (browser) return window.LifePrivacy.action(kind, fields)
@@ -2288,8 +2288,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
           section.className = 'le-version'
           section.innerHTML = `<summary>Revision ${number} · ${esc(event.date)}</summary>
             ${Object.entries(changed).map(([key, value]) => `<h3>${fields[key]}</h3>
-            <p>Current</p><blockquote>${show(current[key])}</blockquote>
-            <p>Earlier</p><blockquote>${show(value)}</blockquote>`).join('')}
+            <p>Current</p><blockquote>${show(key, current[key])}</blockquote>
+            <p>Earlier</p><blockquote>${show(key, value)}</blockquote>`).join('')}
             <button type="button" class="le-ghost">Restore these changes</button>`
           const button = section.querySelector('button')
           button.onclick = async () => {
@@ -2695,8 +2695,8 @@ window.PersonalGrowth = (()=>{
       const names=unique([...defaultAreas,...areas,...Object.keys(data.balanceTargets||{}),...targets.flatMap(t=>Object.keys(t.targets))])
       const list=exact.filter(x=>x.tags.length && dated(x.date,range))
       const share=(xs,name)=>xs.length?100*xs.reduce((n,x)=>n+(x.tags.some(i=>areas[i]===name)?1/x.tags.length:0),0)/xs.length:null
-      const sorted=window.orderLifeAreas(names.sort((a,b)=>share(list,b)-share(list,a)))
-      const area=state.area||sorted[0]
+      const sorted=window.orderLifeAreas(names)
+      const area=state.area||names.sort((a,b)=>share(list,b)-share(list,a))[0]
       state.area=area
       const rows=periods(range,state.unit,reviewPeriod).map(p=>{
         const all=list.filter(x=>dated(x.date,p))
@@ -3087,7 +3087,7 @@ window.LifeFocus = function lifeFocus({
       const links=[x.goal&&goals[x.goal]?.title,x.quarter,x.lesson&&stories.find(s=>s.id===x.lesson)?.lesson,
         priorityChoices.find(([k])=>k===x.priority)?.[1],data.commitments?.[x.plan]?.plan.title].filter(Boolean)
       return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
-        ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',areas.map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
+        ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${fold(links.length?links.join(' · '):'Add optional links',connections)}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     }).join('')
@@ -3115,7 +3115,7 @@ window.LifeFocus = function lifeFocus({
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
     return box('My morning',summary+open('fwTrack','Update follow-through'))+
-      form(answers(evening)+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
+      form(answers(evening)+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
   function track() {
@@ -3157,7 +3157,7 @@ window.LifeFocus = function lifeFocus({
       ${fold('Meaningful memories · '+selected.length,show(selected))}
       ${fold('Daily reflections',show(memories.filter(x=>x.raw.focusDate)))}
       ${fold('Lessons & decisions',show(memories.filter(x=>x.lesson.trim()||x.raw.decision)))}
-      ${fold('Life areas',items(areas.flatMap((a,i)=>{
+      ${fold('Life areas',items(window.orderLifeAreas(areas.entries(), ([,a])=>a).flatMap(([i,a])=>{
         const n=memories.filter(x=>x.tags.includes(i)).length
         return n?[a+' · '+n]:[]
       }),note,'No tagged memories.'))}
@@ -3417,7 +3417,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     let body=''
     if(kind==='value') body=field('title','Value name','text')+row(check('core','Core value · up to five','yes',x.core))+
       field('rank','Priority · 1 is highest','number','min="1"')+
-      fold('Related life areas',areas.map(a=>check('areas',a,a,x.areas?.includes(a))).join(''))
+      fold('Related life areas',window.orderLifeAreas(areas).map(a=>check('areas',a,a,x.areas?.includes(a))).join(''))
     if(kind==='principle') body=field('title','My principle')+select('status','Practice',choices(stages))+
       select('origin','Original memory or lesson',[['','No source'],...(x.origin&&!sources.has(x.origin)?[[x.origin,'Earlier source unavailable']]:[]),...entries.filter(s=>s.story).map(s=>[s.key,s.date+' · '+(s.story.lesson||s.title)])])+
       tags(values)
@@ -5293,6 +5293,27 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
 ;
 'use strict'
 
+// Direct links live only in the directory. Never materialize inherited tags on entries.
+function tagGraph(catalog = []) {
+  const key = name => name.toLowerCase()
+  const parents = new Map(catalog.map(t=>[key(t.name),t.parents || []]))
+  function expand(names) {
+    const seen = new Map(names.map(n=>[key(n),n]))
+    for (const id of seen.keys())
+      for (const parent of parents.get(id) || [])
+        if (!seen.has(key(parent))) seen.set(key(parent),parent)
+    return [...seen.values()]
+  }
+  function specific(names) {
+    if (names.length < 2) return names
+    const ancestors = new Set(expand(names.flatMap(n=>parents.get(key(n)) || [])).map(key))
+    const leaves = names.filter(n=>!ancestors.has(key(n)))
+    return leaves.length ? leaves : names
+  }
+  return {expand,specific,cyclic:()=>[...parents].some(([id,names])=>
+    expand(names).some(n=>key(n)===id))}
+}
+
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
 function createTagManager({ areas, replica, btn, esc, cover, render, notify, main }) {
@@ -5437,7 +5458,19 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     render()
   }
+  let links
+  const children = (list,name) => [...list.values()].filter(t=>t.parents?.some(n=>key(n)===key(name))).map(t=>t.name)
+  function linkForm(list,cancel) {
+    const names = [...list.values()].map(t=>t.name).filter(n=>key(n)!==key(source))
+    names.sort((a,b)=>Number(links.original.has(key(b)))-Number(links.original.has(key(a))) || a.localeCompare(b))
+    return `<h2>${links.children?'Children':'Parents'} of #${esc(source)}</h2>
+      <p>Choose any number of tags. Parent searches include all descendants. Entries keep their original tags.</p>
+      <div class="le-row">${cancel}${btn('tmLinksPreview','Preview links','le-go')}</div>
+      <input id="tm-filter" type="search" placeholder="Search tags" aria-label="Search related tags">
+      <div class="tm-options">${names.map(n=>`<label class="tc-entry" data-related="${esc(n)}"><input type="checkbox" ${links.selected.has(key(n))?'checked':''}>#${esc(n)}</label>`).join('')}</div>`
+  }
   function reset() {
+    links = null
     adding = false
     area = ''
     clearing = false
@@ -5498,9 +5531,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
           ${preview.conversion ? `<div>People before · ${peopleText(r.peopleBefore)}</div>
           <strong>People after · ${peopleText(r.peopleAfter)}</strong>` : ''}</article>`).join('')}`)
     }
+    if (links) return wrap(linkForm(list,cancel))
     if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
     const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
-      <option value="">Unassigned</option>${areas.map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
+      <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
       <p class="le-mini">Applies to current and future journals with this tag. Manually selected areas stay in place.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
       ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
@@ -5509,6 +5543,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if (!entry) return wrap('<p>Tag no longer available.</p>' + cancel)
       if (converting) return wrap(conversionForm(data,events,entry.count,cancel))
       return wrap(`<h2>#${esc(source)}</h2><p>Used in ${entry.count} journal entries.</p>
+        <section class="le-block"><h3>Tag hierarchy</h3>
+          <p>Parents · ${(entry.parents||[]).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
+          <p>Children · ${children(list,source).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
+          <div class="le-row">${btn('tmParents','Edit parents','le-ghost')}${btn('tmChildren','Edit children','le-ghost')}</div></section>
         <div class="le-block">${areaPicker()}${btn('tmSave','Preview area change','le-go')}</div>
         ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : btn('tmRemove','Remove unused tag','le-ghost')}
         <label>Rename or merge into<input id="tm-name" maxlength="100" value="${esc(target)}"
@@ -5524,7 +5562,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     return wrap(`${last ? '<div class="le-block">'+esc(last.label)+' · '+last.rows.length+' entries '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
       <div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
       ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}</div>
-      <p>Select a tag to assign a Life Area, rename it, merge it or convert it to a person.</p>
+      <p>Select a tag to group it under parents, assign a Life Area, rename it, merge it or convert it to a person.</p>
       <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
       <div class="le-row">${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
       ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>
@@ -5533,6 +5571,17 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         'tm-item',t.name,key(t.name).includes(key(search))?'':'hidden')).join('')}`)
   }
   function input(el) {
+    if (el.id==='tm-filter') {
+      for (const row of main.querySelectorAll('[data-related]'))
+        row.hidden = !key(row.dataset.related).includes(key(el.value.trim()))
+      return
+    }
+    if (links && el.type==='checkbox') {
+      const id = key(el.parentElement.dataset.related)
+      if (el.checked) links.selected.add(id)
+      else links.selected.delete(id)
+      return
+    }
     if (el.hasAttribute('data-entry') && finding) {
       if (el.checked) selected.add(el.dataset.entry)
       else selected.delete(el.dataset.entry)
@@ -5589,6 +5638,32 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         add(e,r.before,r.peopleBefore)
       }
       label = 'Undo · ' + last.label
+    } else if (operation==='tmLinksPreview') {
+      if (links.revision!==revision || !list.has(key(source))) return notify('Tags changed. Reopen the tag.')
+      const changes = []
+      for (const [id,t] of list) {
+        if (links.original.has(id)===links.selected.has(id)) continue
+        const [child,parent] = links.children ? [t.name,source] : [source,t.name]
+        const add = links.selected.has(id)
+        changes.push((add?'Add ':'Remove ')+'#'+child+' → #'+parent)
+        const item = list.get(key(child))
+        item.parents = (item.parents||[]).filter(n=>key(n)!==key(parent))
+        if (add) item.parents.push(parent)
+        if (!item.parents.length) delete item.parents
+      }
+      if (!changes.length) return notify('Choose a different set of links.')
+      const directory = new Map(before.map(t=>[key(t.name),t]))
+      for (const [id,t] of list) {
+        if (!t.parents && !directory.get(id)?.parents) continue
+        const updated = {...(directory.get(id) || {name:t.name,area:''})}
+        if (t.parents) updated.parents = t.parents
+        else delete updated.parents
+        directory.set(id,updated)
+        for (const name of t.parents || [])
+          if (!directory.has(key(name))) directory.set(key(name),{name,area:''})
+      }
+      catalog = [...directory.values()]
+      label = changes.join(' · ')
     } else if (operation) {
       const name = adding ? target.trim().replace(/^[#＃]+/,'').trim() : source
       if (!name || /[,，#＃]/.test(name)) return notify('Enter one tag without commas or #.')
@@ -5596,12 +5671,13 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if (adding && existing) return notify('That tag already exists.')
       if (!adding && !existing) return notify('Tag no longer available.')
       if (operation==='tmRemove') {
+        if (existing.parents?.length || children(list,name).length) return notify('Unlink this tag first.')
         if (existing.count) return notify('Tag is in use.')
         catalog = without(name)
         label = 'Remove unused tag #' + name
       } else {
         if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
-        catalog = [...without(name),{name,area}]
+        catalog = [...without(name),{...before.find(t=>key(t.name)===key(name)),name,area}]
         label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
           + ' · ' + (existing?.count || 0) + ' current journals'
       }
@@ -5615,6 +5691,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         if (after) add(e,after)
       }
     } else if (conversion) {
+      if (list.get(key(source))?.parents?.length || children(list,source).length) return notify('Unlink this tag before converting it.')
       if (without(source).length!==before.length) catalog = without(source)
       const typed = person.trim()
       if (!typed || /[,，\r\n]/.test(typed)) return notify('Enter one person’s name.')
@@ -5644,7 +5721,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if (!finding && source!==dest && without(source).length!==before.length) {
         const mapped = list.get(key(dest))?.area || list.get(key(source))?.area || ''
         catalog = without(source).filter(t=>key(t.name)!==key(dest))
-        catalog.push({name:dest,area:mapped})
+        const update = names => [...new Map(names.map(n=>key(n)===key(source)?dest:n).map(n=>[key(n),n])).values()]
+        catalog = catalog.map(t=>t.parents ? {...t,parents:update(t.parents)} : t)
+        const parents = update([...(list.get(key(source))?.parents||[]),...(list.get(key(dest))?.parents||[])])
+          .filter(n=>key(n)!==key(dest))
+        catalog.push({name:dest,area:mapped,...(parents.length?{parents}:{})})
       }
       label = (merge ? 'Merge' : 'Rename') + ' #' + source + ' → #' + dest + (catalog ? ' · '+(catalog.at(-1).area || 'Unassigned') : '')
       for (const e of events) {
@@ -5655,12 +5736,20 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         add(e,Journal.entryTags(next.join(',')).join(', '))
       }
     }
+    if (catalog && !undo && tagGraph(catalog).cyclic()) return notify('A tag cannot be its own ancestor. Remove the circular link.')
     if (!rows.length && !catalog) return notify('No changes to preview.')
     preview = {catalog,before,rows, revision, label, undo, conversion, batch}
     render()
   }
   async function act(action,value) {
     if (busy) return
+    if (action==='tmParents' || action==='tmChildren') {
+      const list = index(visible(replica.view.data))
+      const childMode = action==='tmChildren'
+      const original = new Set((childMode ? children(list,source) : list.get(key(source))?.parents || []).map(key))
+      links = {original,selected:new Set(original),children:childMode,revision:replica.cache.revision}
+    }
+    if (action==='tmLinksPreview') return plan(false,false,action)
     if (action==='tmCleanup') cleanup = true
     if (action==='tmList') reset()
     if (action==='tmCancel') {
@@ -5828,7 +5917,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     if (current===stories) return
     labels = groups.map(()=>new Map())
     rows = stories.filter(x=>x.journal).map(x=>{
-      const values = [x.entryTags,x.tags.map(i=>areas[i]),x.people,x.people.flatMap(relationshipsFor)].map((names,i)=>{
+      const values = [x.filterTags || x.entryTags,x.tags.map(i=>areas[i]),x.people,x.people.flatMap(relationshipsFor)].map((names,i)=>{
         if (!names.length) {
           labels[i].set('',groups[i].empty)
           return new Set([''])
@@ -6976,7 +7065,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     const review=x.kind==='checkin'
     return (review?pick('decision','My decision',x.decision,decisions):field('title',books[x.kind][2],x.title,'text'))+
       field('date',review?'Review date':'Date',x.date,'date')+
-      (review?'':pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])]))+
+      (review?'':pick('area','Life area',x.area,['',...window.orderLifeAreas(new Set([...areas,x.area].filter(Boolean)))]))+
       (x.kind==='discovery'?pick('group','Collection',x.group,groups)+pick('featured','Feature on dashboard',x.featured,['No','Yes']):'')+
       Object.entries(fields[x.kind]).map(([k,t])=>field(k,t,x[k])).join('')+
       '<h3>Optional connections</h3>'+note('Select sources to revisit. Linking does not edit a plan, commitment or memory.')+
@@ -7073,7 +7162,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     return wrap('<div class="le-form" id="xp-fields">'+row(save+button('xpDiscard','Discard draft'))+'<p role="status" id="xp-status"></p>'+
       (x.kind==='transformation'?note('All prompts are optional. Save at least one answer.')+Object.entries(promptsForReview).map(([k,t])=>field(k,t,x[k])).join(''):fields[x.kind]?manualFields(x):compare?dimensions.map((t,i)=>box(t,'<div class="xp-pair">'+field('before'+i,'Before',x['before'+i])+field('after'+i,'After',x['after'+i])+'</div>')).join(''):
       (obs?field('date','Observation date',x.date,'date'):
-        field('title','What would I like to try?',x.title,'text')+pick('stage','Stage',x.stage,stages)+pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])])+
+        field('title','What would I like to try?',x.title,'text')+pick('stage','Stage',x.stage,stages)+pick('area','Life area',x.area,['',...window.orderLifeAreas(new Set([...areas,x.area].filter(Boolean)))])+
         '<div class="bk-pair">'+field('start','Start date',x.start,'date')+field('end','End date (optional)',x.end,'date')+'</div>')+
       Object.entries(obs?questions:prompts).map(([k,t])=>field(k,t,x[k])).join('')+
       '<h3>Optional links</h3>'+note('Find goals, values, commitments, dreams, reflections or dated entries. Photos stay with the original entry.')+
@@ -7403,7 +7492,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function sources(){
     const map=new Map()
     for(const name of people)map.set('p:'+name,{group:'People',name,action:'person',ref:name})
-    for(const a of areas)map.set('a:'+a,{group:'Life areas',name:a,action:'balanceArea',ref:a})
+    for(const a of window.orderLifeAreas(areas))map.set('a:'+a,{group:'Life areas',name:a,action:'balanceArea',ref:a})
     for(const [key,x] of Object.entries(data.goals||{}))map.set('g:'+key,{group:'Goals and vision',name:x.title,action:'seeGoal',ref:key})
     for(const x of Object.values(data.valuesLibrary||{}))if(['value','principle'].includes(x.kind))
       map.set('v:'+x.id,{group:'Values and principles',name:x.title,action:'pvDetail',ref:x.id})
@@ -7658,15 +7747,6 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const iconBtn = (act, ico, label, val = '', size = 18, cls = 'le-icon', attr = '') =>
     btn(act, I(ico, size), cls, val, `aria-label="${esc(label)}" ${attr}`)
   // Reorder display copies only, including older snapshots and filtered lists.
-  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
-    const result = [...items]
-    const character = result.findIndex(x => name(x) === 'Character')
-    if (character >= 0 && result.some(x => name(x) === 'Health')) {
-      const [item] = result.splice(character, 1)
-      result.splice(result.findIndex(x => name(x) === 'Health') + 1, 0, item)
-    }
-    return result
-  }
   const defaultAreas = [
     'Health',
     'Character',
@@ -7679,7 +7759,16 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     'Emotional',
     'Spiritual',
     'Quality of Life',
+    'Life Vision',
   ]
+  const areaRank = new Map(defaultAreas.map((name, i) => [name, i]))
+  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
+    const rank = value => areaRank.get(value) ?? defaultAreas.length
+    return [...items].sort((a, b) => {
+      const left = name(a), right = name(b)
+      return rank(left) - rank(right) || String(left).localeCompare(String(right), 'en')
+    })
+  }
   const paintKey = [
     ['#40ac86', '#19765e', '#80e0b8', 'health'],
     ['#b17b50', '#895410', '#ffbd75', 'shieldCheck'],
@@ -7842,11 +7931,11 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
-  const sortedAreaIds = ids => orderAreas([...ids].sort((a,b) => labelOrder.compare(areas[a], areas[b])), i => areas[i])
+  const sortedAreaIds = ids => orderAreas(ids, i => areas[i])
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(x.entryTags).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(hierarchy.specific(x.entryTags)).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -8026,7 +8115,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   function areaView() {
     // Keep original indices for the counts, icons and drill-down links.
-    const rows = Array.from(areas.entries()).filter(([, name]) => name !== 'Apple Journal')
+    const rows = orderAreas(areas.entries(), ([,name])=>name).filter(([, name]) => name !== 'Apple Journal')
     const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
@@ -8742,7 +8831,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const timeTypes=['Work','Personal']
   const timeFocus=['Family','Friends','Health','Learning','Other']
   const timePrefs=()=>replica.view.data.timePreferences||{}
-  const timeAreas=()=>uniq([...defaultAreas,...areas,...(timePrefs().mapping||[]).map(m=>m.area)]).filter(Boolean)
+  const timeAreas=()=>orderAreas(uniq([...defaultAreas,...areas,...(timePrefs().mapping||[]).map(m=>m.area)]).filter(Boolean))
   function duration(ms){
     if(ms>0&&ms<60000)return 'Under 1 min'
     const minutes=Math.round(ms/60000)
@@ -8853,7 +8942,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       state.before=timePrefs()[key]||null
       state.options=timeAreas()
       state.names=mapping?uniq([...timeSnapshot.rows.map(r=>r[1]),...(state.before||[]).map(m=>m.name)]).filter(Boolean).sort((a,b)=>a.localeCompare(b)):
-        uniq([...state.options,...(state.before||[]).map(m=>m.area)])
+        orderAreas(uniq([...state.options,...(state.before||[]).map(m=>m.area)]))
     }else if(action==='ttSave'){
       const values=[]
       for(const [i,card] of Array.from($('#tt-editor').children).entries()){
@@ -9126,7 +9215,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     cover('Personal priorities','Life Balance')
     return `<div class="le-length le-balance"><p>Choose the share you want for each area. Use whole percentages totaling 100. Leave areas blank to skip them. Saved targets sync with your journal.</p>
       <div class="le-target-total" role="status">${priorityStatus().message}</div>
-      <div class="le-balance-cards">${Object.entries(state.inputs).map(([name,v])=>
+      <div class="le-balance-cards">${orderAreas(Object.entries(state.inputs), ([name])=>name).map(([name,v])=>
         `<label class="le-target-row"><span>${esc(name)}</span><input inputmode="numeric" type="text" maxlength="3" placeholder="—" data-goal="${esc(name)}" value="${esc(v)}">%</label>`).join('')}</div>
       <div class="le-balance-actions">${btn('saveTargets','Save priorities','le-go')}${btn('clearTargets','Clear all','le-ghost')}</div>
       <p>Clear all and save to remove your targets. Back cancels unsaved changes.</p></div>`
@@ -9645,7 +9734,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const select = (label,key,list) => `<label class="le-field">${label}<select name="${key}">${list.map(v=>'<option value="'+esc(v)+'" '+(v===p[key]?'selected':'')+'>'+esc(v==='Abandoned'?'Retired':v)+'</option>').join('')}</select></label>`
     return `<form id="le-plan-form" class="le-length le-form le-plans">
       ${field(personal?'The life I want to build':'Goal','title')}
-      ${personal?'':select('Life area','area',areas)+select('Horizon','horizon',horizons)+
+      ${personal?'':select('Life area','area',orderAreas(areas))+select('Horizon','horizon',horizons)+
         '<label class="le-field">Custom target date<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
       ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')+'<div id="le-milestones">'+milestoneControls(p)+'</div>'}
       ${personal?'':`<details id="pg-completion" ${p.status==='Completed'?'open':''}><summary>Goal completion reflection · optional</summary>${PersonalGrowth.completion.map(([key,label])=>field(label,key)).join('')}</details>`}
@@ -9785,7 +9874,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
           .map((x) => x.topic)
           .filter(Boolean),
       ).map((t) => 't:' + t),
-      ...areas.map((a, i) => 'a:' + i),
+      ...orderAreas(areas.keys(), i=>areas[i]).map(i => 'a:' + i),
     ]
     const labelKey = (k) =>
       k === 'all'
@@ -9958,12 +10047,12 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function searchValues(x, field) {
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
-      case 'Tag': return x.entryTags
+      case 'Tag': return x.filterTags
       case 'Topic': return [x.topic]
       case 'Person': return x.people
       case 'Year': return [x.date.slice(0, 4)]
       default: return [[x.title, x.note, x.detail, x.date, x.topic,
-        ...x.entryTags.map(name => '#' + name), ...x.people, ...x.people.flatMap(formerNames),
+        ...x.filterTags.map(name => '#' + name), ...x.people, ...x.people.flatMap(formerNames),
         x.lesson, x.next, ...x.tags.map(a => areas[a])].join(' ')]
     }
   }
@@ -10178,7 +10267,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
     },
     entryTag() {
-      const list = ordered().filter(x => x.entryTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
+      const list = ordered().filter(x => x.filterTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
       cover('#' + state.ref, memories(list.length))
       return '<div class="le-length">' + list.map(x => compact(x, true)).join('') + '</div>'
     },
@@ -10368,6 +10457,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     return lines.join('\n')
   }
 
+  let hierarchy
   let tagAreas = new Map()
   function story(raw) {
     const { id, date, area } = raw
@@ -10407,7 +10497,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       period,
       tags,
       topic,
-      entryTags, manualTags,
+      entryTags, filterTags: hierarchy.expand(entryTags), manualTags,
       title,
       note,
       people,
@@ -10421,6 +10511,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     suggestions = undefined
     reflections = data.reflections
     meta.clear()
+    hierarchy = tagGraph(data.tagCatalog)
     tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))

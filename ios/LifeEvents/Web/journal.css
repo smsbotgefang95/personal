@@ -2849,3 +2849,4 @@ body {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+#le-journal .tm [data-related][hidden] { display:none }
