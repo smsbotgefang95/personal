@@ -1220,7 +1220,7 @@ window.JournalEditor = function ({ esc, cover, areas, selected, story, period, t
       cover(guided ? review.label : raw ? 'Edit journal entry' : 'Write in Journal')
       return `${field('title', 'Title (required)')}
         ${guidance()}
-        ${field('notes', quarterly?'Reflection (required)':'Journal', 'What’s on your mind?', 10)}
+        ${field('notes', quarterly?'Reflection (required)':'Journal', quarterly ? 'What’s on your mind?' : '', 10)}
         ${field('entryTags', 'Tags (required)')}
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>

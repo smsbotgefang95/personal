@@ -2246,6 +2246,8 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   await remote(d => { d.events[0].entryTags = 'A,B,C,D,E,F,G,家庭' })
   await click('compose')
   await click('write')
+  assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
+  assert.equal(select('[name=notes]').value, '')
   chooseSavedTag(select,'Add “Custom”','#Custom')
   chooseSavedTag(select,'A','a')
   chooseSavedTag(select,'家庭','庭')

@@ -1168,6 +1168,8 @@ for (const phone of [false, true]) test('web journal saves multiple saved tags w
   assert.equal(get('.le-cats .le-tag.le-entry-tag[data-value="Humor"]').textContent, '#Humor')
   await click('compose')
   await click('write')
+  assert.equal(get('[name=notes]').hasAttribute('placeholder'), false)
+  assert.equal(get('[name=notes]').value, '')
   field('title', 'Travel notes')
   field('notes', 'Family vacation')
   chooseSavedTag(get,'Add “Custom”','Custom')
