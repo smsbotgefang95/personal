@@ -2279,8 +2279,10 @@
   function todayView() {
     state.asOf=today()
     cover('Today',longdate(state.asOf))
-    return '<div class="le-length lc-page pg fw-page">'+lifeFocus().today()+
-      '<div class="le-row lc-tools-row">'+toolsLink()+link('follow','Follow-ups')+link('dashboard','Full Dashboard')+'</div></div>'
+    const shortcuts='<div class="lc-today-tools" role="group" aria-label="Today shortcuts">'+
+      btn('follow','Follow-ups','le-link')+btn('allTools','All Tools','le-link')+
+      btn('dashboard','Full Dashboard','le-link')+'</div>'
+    return '<div class="le-length lc-page pg fw-page">'+shortcuts+lifeFocus().today()+'</div>'
   }
   // Remember open groups only in the current navigation stack, including on Back.
   function toolGroup(key,title,icon,hint,body) {
@@ -2521,6 +2523,16 @@
   let scope = 'All'
   const memoryFilters = new Map()
   function searchValues(x, field) {
+    const tag = memoryFilters.get('Tag')
+    if (tag && (field === 'Parent Tag' || field === 'Life Areas')) {
+      // Resolve these facets from matching tags, never from unrelated tags on the memory.
+      const keys = searchValues(x, 'Tag').filter(name => matchesValue(name, tag))
+        .map(name => name.toLowerCase())
+      if (field === 'Life Areas') return keys.map(key => tagAreas.get(key)).filter(Boolean)
+      const area = memoryFilters.get('Life Areas')
+      return keys.flatMap(key => tagAncestors.get(key) || [])
+        .filter(name => !area || matchesValue(tagAreas.get(name.toLowerCase()), area))
+    }
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
       case 'Tag':
@@ -2585,7 +2597,7 @@
       return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
     })
     const scopedTags = scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))
-    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags ? choices.size : 8)
+    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags || (scope === 'Parent Tag' && memoryFilters.has('Tag')) ? choices.size : 8)
     $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
     return matches
@@ -4214,7 +4226,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments','follow','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','follow','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)
