@@ -438,15 +438,6 @@
     cover(head, sub)
     return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
-  function anniversaries() {
-    const now = today()
-    const matches = stories.filter(x => !meta.has(x.id) && x.date < now && x.date.slice(5) === now.slice(5))
-    if (!matches.length) return ''
-    return `<section class="le-look"><h3>On this day</h3>${matches.map(x =>
-      `<div class="le-anniversary"><strong>${num(+now.slice(0,4) - +x.date.slice(0,4), 'year')} ago</strong>
-        ${compact(x)}${link('respond', 'Write a reflection', x.id)}</div>`).join('')}</section>`
-  }
-
   const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
   // UTC here represents calendar dates only. Daylight saving must not shorten a week.
   function reviewPeriod(kind, date) {
@@ -2789,7 +2780,7 @@
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + browseTags + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + browseTags + reviewTags + resume : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
