@@ -2053,7 +2053,7 @@
     undo()
     render()
   }
-  const centers = {xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {...(!window.LifeJournalWeb?{fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -2366,6 +2366,18 @@
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
+  const financePrivacy={open:false}
+  function freedom(){
+    return window.LifeFreedom({state,getState:()=>state,data:replica.view.data,now:today(),planId,esc,btn,link,cover,native,
+      drafts,persistDrafts,change,undo,render,savePlanEdit,notify,privacy:financePrivacy})
+  }
+  function lockFinance(){
+    if(!financePrivacy.open)return
+    financePrivacy.open=false
+    if(state.view==='fiEditor')undo()
+    if(state.view.startsWith('fi'))render()
+  }
+  const financePage=()=>freedom().page()
   function experiments(){
     return window.LifeExperiments({reviewPeriod,adjacentReview,state,getState:()=>state,data:replica.view.data,stories,areas,now:today(),
       planningSources:rhythmSources,planId,esc,btn,link,cover,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,
@@ -2449,6 +2461,7 @@
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
+    fiHome:financePage,fiSection:financePage,fiEditor:financePage,fiSample:financePage,fiConsent:financePage,fiSecurity:financePage,
     xpTransform:experimentPage,xpBoard:experimentPage,xpStats:experimentPage,xpWorks:experimentPage,xpHabits:experimentPage,xpPath:experimentPage,xpRecord:experimentPage,xpObservation:experimentPage,
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
@@ -2558,7 +2571,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -2583,11 +2596,14 @@
             )
   }
   function change(view, ref = '', tab = state.tab) {
+    if(!view.startsWith('fi'))financePrivacy.open=false
+    if(state.view==='fiEditor')undo()
     if (history.length > 16) history.shift()
     history.push({ ...state, offset: scroller.scrollTop })
     state = { view, ref, tab, period: state.period, year: state.year, flash: state.flash }
   }
   function undo() {
+    if(state.view.startsWith('fi'))financePrivacy.open=false
     state = history.pop() || {
       view: state.tab,
       tab: state.tab,
@@ -2598,6 +2614,7 @@
     }
   }
   function home(tab) {
+    financePrivacy.open=false
     if (state.view === 'timeline' && tab !== 'timeline') state.year = state.period.slice(0, 4)
     if (tab === 'timeline' && state.period.slice(0, 4) !== state.year)
       state.period = months().find((m) => m.startsWith(state.year)) || months()[0]
@@ -2988,7 +3005,8 @@
       esc(x == null || x === '' ? 'Empty' : typeof x === 'object' ? JSON.stringify(x) : String(x))
     const review = conflicts
       .map(
-        (c, i) =>
+        (c, i) => replica.cache.pending[c.index]?.type==='financialPlan'?
+          '<section class="le-saved"><h3>Private financial record</h3><p>Conflicting versions · Contents hidden</p>'+btn('mine','Use mine','le-go',i)+btn('theirs','Use synced version','le-ghost',i)+'</section>':
           `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
@@ -3028,7 +3046,7 @@
         el.textContent = journalPerson(PeopleMerge.resolve(data,name))
       }
     }
-    if (saving || editor || ['lsEditor','bkBuilder','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (saving || editor || ['lsEditor','bkBuilder','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -3207,6 +3225,7 @@
       return manager().act('tmCancel')
     if (action==='untagged' && !browser) manager().reset()
     if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
+    if(!browser&&/^fi[A-Z]/.test(action))return freedom().act(action,value)
     if(/^xp[A-Z]/.test(action))return experiments().act(action,value)
     if(/^dr[A-Z]/.test(action))return dreams().act(action,value)
     if(action.startsWith('rh'))return rhythmAction(action,value)
@@ -3723,6 +3742,7 @@
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(event.target.closest('#fi-fields'))return freedom().input()
     if(event.target.closest('#xp-fields'))return experiments().input(event.target)
     if(event.target.closest('#dream-fields'))return dreams().input(event.target)
     if(state.view==='drHome'&&['stage','category'].includes(event.target.name))return dreams().filter(event.target)
@@ -3834,6 +3854,7 @@
   }
   document.addEventListener('visibilitychange', refreshDay)
   window.addEventListener('journal-command', (e) => {
+    if (e.detail === 'financeLock')return lockFinance()
     if (e.detail === 'active') refreshDay()
     if (!browser && e.detail === 'active') replica.resume()
     else if (e.detail === 'active' || e.detail === 'sync') replica.sync()
