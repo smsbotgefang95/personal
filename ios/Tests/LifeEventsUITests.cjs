@@ -381,6 +381,8 @@ for (const phone of [false, true]) {
     await click('compose')
     await click('new')
     const box = select('.le-note-editor')
+    assert.ok(box.classList.contains('le-event-editor'))
+    assert.equal(box.getAttribute('aria-label'), 'Event')
     const row = box.firstChild
     function paste(prefix, text, suffix = '') {
       row.textContent = prefix + suffix
@@ -2335,6 +2337,7 @@ for (const phone of [true, false]) test('life event writing fields first and dat
   await click('edit')
   assert.equal(select('[name=title]').closest('label').textContent.trim(), 'Title')
   assert.equal(select('[name=notes]').closest('label').firstChild.textContent, 'Event')
+  assert.equal(select('[name=notes]').rows, 10)
   assert.equal(select('[name=notes]').value, fixtures[0].notes)
   const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-people', '#le-choices', '[name=mood]', '[name=energy]', '.le-links', '[name=date]', '[name=endDate]']
   for (let i = 1; i < fields.length; i++) {
