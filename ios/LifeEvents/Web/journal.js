@@ -289,7 +289,7 @@
     )
     const open = btn(
       profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || relationshipsFor(person).join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || explorerLabels.get(person)?.join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )
@@ -2368,14 +2368,18 @@
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
-  const healthSession={records:null,work:null,busy:false,clear(){
+  const healthSession={generation:0,records:null,work:null,busy:false,clear(){
     const wasOpen=this.records!==null
+    this.generation++
+    this.names=null
+    this.catalog=false
+    this.feed=null
     this.records=null
     this.work=null
     if(wasOpen)native({op:'localHealth',mode:'close'}).catch(()=>{})
   }}
   function health(){
-    return window.LifeHealth({state,current:()=>state,session:healthSession,native,now:today(),esc,btn,cover,change,undo,render,notify,stories,data:replica.view.data,wellLabels})
+    return window.LifeHealth({rhythmSources,reviewPeriod,duration,state,current:()=>state,session:healthSession,native,now:today(),esc,btn,cover,change,undo,render,notify,stories,data:replica.view.data,wellLabels})
   }
   function lockHealth(){
     if(state.view==='haEditor')undo()
@@ -2615,7 +2619,7 @@
   }
   function change(view, ref = '', tab = state.tab) {
     if(state.view==='haEditor')undo()
-    if(view!=='haEditor'&&healthSession.records)healthSession.clear()
+    if(view!=='haEditor'&&(healthSession.records||healthSession.feed||healthSession.catalog))healthSession.clear()
     if(!view.startsWith('fi'))financePrivacy.open=false
     if(state.view==='fiEditor')undo()
     if (history.length > 16) history.shift()
@@ -2623,7 +2627,7 @@
     state = { view, ref, tab, period: state.period, year: state.year, flash: state.flash }
   }
   function undo() {
-    if(healthSession.records)healthSession.clear()
+    if(healthSession.records||healthSession.feed||healthSession.catalog)healthSession.clear()
     if(state.view.startsWith('fi'))financePrivacy.open=false
     state = history.pop() || {
       view: state.tab,
@@ -2635,7 +2639,7 @@
     }
   }
   function home(tab) {
-    if(healthSession.records)healthSession.clear()
+    if(healthSession.records||healthSession.feed||healthSession.catalog)healthSession.clear()
     financePrivacy.open=false
     if (state.view === 'timeline' && tab !== 'timeline') state.year = state.period.slice(0, 4)
     if (tab === 'timeline' && state.period.slice(0, 4) !== state.year)
@@ -3767,6 +3771,7 @@
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(['ha-food-search','ha-weekly','ha-category'].includes(event.target.id))return health().filter()
     if(event.target.closest('#ha-fields'))return health().input()
     if(event.target.closest('#fi-fields'))return freedom().input()
     if(event.target.closest('#xp-fields'))return experiments().input(event.target)

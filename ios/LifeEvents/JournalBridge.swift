@@ -113,9 +113,11 @@ struct JournalTransport {
     }
 
     // No generic URL, request body or Time Tracker write credential.
-    func timeTotals(key:String) async throws -> [String:Any] {
+    func timeTotals(key:String, report:String = "timeTotals") async throws -> [String:Any] {
+        let views = ["timeTotals":"time-totals","healthActivities":"health-activities","shoppingPreferences":"shopping-preferences"]
+        guard let view = views[report] else { throw JournalError.invalid }
         guard DeviceKey.valid(key) else { throw JournalError.unauthorized }
-        let url = endpoint.appending(queryItems:[URLQueryItem(name:"view",value:"time-totals")])
+        let url = endpoint.appending(queryItems:[URLQueryItem(name:"view",value:view)])
         var request = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:25)
         request.httpMethod = "GET"
         request.setValue("Bearer " + key,forHTTPHeaderField:"Authorization")
@@ -124,11 +126,22 @@ struct JournalTransport {
         let (data,response) = try await session.data(for:request,delegate:RejectRedirects())
         guard let http = response as? HTTPURLResponse, http.url == url, http.statusCode == 200,
               data.count <= Self.maxBytes, let result = try JSONSerialization.jsonObject(with:data) as? [String:Any],
-              result["kind"] as? String == "timeTotals", let rows = result["rows"] as? [[Any]],
+              result["kind"] as? String == report else { throw JournalError.response }
+        if report == "shoppingPreferences" {
+            guard let items = result["items"] as? [String:[String:Any]] else { throw JournalError.response }
+            let safe = items.mapValues { item in
+                item.filter { key,value in
+                    (["name","category"].contains(key) && value is String) ||
+                    (["weeklyStaple","removed"].contains(key) && value is Bool)
+                }
+            }
+            return ["status":200,"value":["kind":report,"items":safe] as [String:Any]]
+        }
+        guard let rows = result["rows"] as? [[Any]],
               rows.allSatisfy({ $0.count == 3 && $0[0] is String && ($0[1] is String || $0[1] is NSNull) && $0[2] is Int }),
               let start = result["from"] as? String, let end = result["through"] as? String,
               let asOf = result["asOf"] as? String else { throw JournalError.response }
-        return ["status":200,"value":["kind":"timeTotals","rows":rows,"from":start,"through":end,"asOf":asOf] as [String:Any]]
+        return ["status":200,"value":["kind":report,"rows":rows,"from":start,"through":end,"asOf":asOf] as [String:Any]]
     }
 
     func request(key: String, push: [String: Any]? = nil, action: [String: Any]? = nil, registration: Data? = nil) async throws -> [String: Any] {
@@ -428,9 +441,9 @@ actor JournalBridge {
 
     func handle(_ op: String, input: [String: Any]) async throws -> [String: Any] {
         switch op {
-        case "timeTotals":
+        case "timeTotals","shoppingPreferences","healthActivities":
             guard let key = try keychain.read() else { throw JournalError.unauthorized }
-            return try await transport.timeTotals(key:key)
+            return try await transport.timeTotals(key:key,report:op)
         case "read": return try read()
         case "resume":
             let snapshot = try read()

@@ -24,6 +24,10 @@ for (const file of ['SourceHanSerifCN-Bold.otf', 'LICENSE.txt']) {
     fs.writeFileSync(dest, source)
   }
 }
+// Native offline lookup. Omit stores, purchases, prices, photos and other shopping data.
+const catalog = JSON.parse(read('ios/Grocery/Resources/grocery.json')).items.map(
+  ({sourceList,key,name,category,nutrition,weeklyStaple})=>({id:sourceList+'::'+key,name,category,nutrition,weeklyStaple}))
+emit('ios/LifeEvents/Web/food-reference.js','// Generated from the Smart Shopping catalog.\nwindow.LifeFoods='+JSON.stringify(catalog)+';\n')
 emit('assets/life-people.css', header + shared('people.css'))
 emit('assets/life-people.js', header + shared('people.js'))
 emit('assets/life-merge.js', header + shared('merge.js'))

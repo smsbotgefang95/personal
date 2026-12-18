@@ -266,7 +266,9 @@ const Journal = (() => {
       if (p.type === 'relationshipOption') {
         const other=data.relationshipOptions?.[p.id]??null
         check(typeof p.id==='string' && p.id.startsWith('label:') &&
-          (p.value===false || (typeof p.value==='string' && p.value.trim() && p.value.length<=60)))
+          (p.value===false || (typeof p.value==='string' && p.value.trim() && p.value.length<=60) ||
+          (typeof p.value?.key==='string' && p.value.key && typeof p.value.name==='string' &&
+           p.value.name.trim() && p.value.name.length<=60 && typeof p.value.removed==='boolean')))
         if(!equal(other,p.before)&&!equal(other,p.value)) clash(index,p,null,other,p.value)
         data.relationshipOptions={...data.relationshipOptions,[p.id]:p.value}
         continue
@@ -3638,9 +3640,16 @@ window.relationshipGroupLabel = value => ({
 })[value] || value
 
 // Keep the primary group and custom override intact on legacy profiles.
-function profileGroups(profile) {
-  const primary = profile.custom?.trim() || (profile.group==='Custom' ? '' : window.relationshipGroupLabel(profile.group))
-  const names = [primary,...(profile.additionalGroups||[]).map(window.relationshipGroupLabel),
+function relationshipLabels(data) {
+  const names=new Map()
+  for(const item of Object.values(data.relationshipOptions||{}))
+    if(item && typeof item==='object') names.set(item.key,item.name)
+  return key=>names.get(key)||window.relationshipGroupLabel(key)
+}
+
+function profileGroups(profile,display=window.relationshipGroupLabel) {
+  const primary = profile.custom?.trim() || (profile.group==='Custom' ? '' : display(profile.group))
+  const names = [primary,...(profile.additionalGroups||[]).map(display),
     ...(profile.additionalCustom||'').split(/\r?\n/)]
   const unique = new Map()
   for (const value of names) {
@@ -3654,13 +3663,13 @@ function profileGroups(profile) {
 
 // Use the same current profile and custom group precedence as the circle directory.
 window.circleLabels = data => {
-  const labels = new Map()
+  const labels = new Map(), display=relationshipLabels(data)
   const profiles = Object.values(data.relationships || {}).filter(row=>row.kind==='circle')
     .sort((a,b)=>b.date.localeCompare(a.date))
   for (const profile of profiles) {
     const person = PeopleMerge.normalize(data,profile.person)
     if (!person || labels.has(person)) continue
-    labels.set(person,profileGroups(profile))
+    labels.set(person,profileGroups(profile,display))
   }
   return labels
 }
@@ -3686,15 +3695,20 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   const choices={group:['','Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Mentee','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
   const defaults=choices.group.filter(g=>g && g!=='Custom')
-  const label=window.relationshipGroupLabel
+  const label=relationshipLabels(data)
+  const groupsFor=profile=>profileGroups(profile,label)
   const optionId=text=>'label:'+text.normalize('NFC').trim().toLowerCase()
   const settings=data.relationshipOptions||{}
-  const standard=new Map(defaults.map(g=>[optionId(label(g)),g]))
-  const active=new Map(standard)
+  const standard=new Map(defaults.map(g=>[optionId(window.relationshipGroupLabel(g)),g]))
+  const active=new Map(standard), removed=new Map()
   for(const [id,value] of Object.entries(settings)){
-    if(value===false) active.delete(id)
-    else if(typeof value==='string') active.set(id,standard.get(id)||value)
+    if(value===false || value?.removed){
+      active.delete(id)
+      removed.set(value?.name?optionId(value.name):id,id)
+    } else if(typeof value==='string') active.set(id,standard.get(id)||value)
+    else if(value?.key) active.set(id,value.key)
   }
+  const byName=new Map([...active].map(([id,g])=>[optionId(label(g)),id]))
   choices.group=['',...active.values(),'Custom']
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
@@ -3724,26 +3738,26 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   function groupChoices(current){
     const groups=choices.group.filter(Boolean)
     if(current==='Colleagues / business partners') groups.push(current)
-    return ['', ...groups.sort((a,b)=>alphabetical(window.relationshipGroupLabel(a),window.relationshipGroupLabel(b)))]
+    return ['', ...groups.sort((a,b)=>alphabetical(label(a),label(b)))]
   }
-  function control(k,label,x){
+  function control(k,caption,x){
     const v=x[k]||''
-    if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+label+'</label>'
-    const input=choices[k]?'<select name="'+k+'">'+(k==='group' ? groupChoices(v) : choices[k]).map(t=>option(t,(k==='group'?window.relationshipGroupLabel(t):t)||'Optional',v)).join('')+'</select>':
+    if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+caption+'</label>'
+    const input=choices[k]?'<select name="'+k+'">'+(k==='group' ? groupChoices(v) : choices[k]).map(t=>option(t,(k==='group'?label(t):t)||'Optional',v)).join('')+'</select>':
       dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
-    return '<label class="le-field">'+label+input+'</label>'
+    return '<label class="le-field">'+caption+input+'</label>'
   }
   function additional(x) {
     const choices = groupChoices('').filter(g=>g && g!=='Custom')
     const boxes = choices.map(g=>'<label class="fw-choice"><input type="checkbox" name="additionalGroups" value="'+esc(g)+'" '+
-      ((x.additionalGroups||[]).includes(g)?'checked':'')+'>'+esc(window.relationshipGroupLabel(g))+'</label>').join('')
+      ((x.additionalGroups||[]).includes(g)?'checked':'')+'>'+esc(label(g))+'</label>').join('')
     return note('A custom group replaces the primary label. Use additional relationships to keep both.')+
       fold('Additional relationships', '<div class="rc-groups">'+boxes+'</div>'+
         control('additionalCustom','Additional custom labels (one per line)',x))+
       '<p id="rc-labels" class="le-mini" aria-live="polite">'+esc(labelPreview(x))+'</p>'
   }
   function labelPreview(x) {
-    return 'Journal labels · '+(profileGroups(x).join(' · ')||'None')
+    return 'Journal labels · '+(groupsFor(x).join(' · ')||'None')
   }
   function editor(){
     const x={...(drafts[draftKey]?.fields||state.initial)}, k=x.kind, p=name(x.person)
@@ -3784,9 +3798,9 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     return persistDrafts()
   }
   function details(x){
-    const labels=x.kind==='circle'?profileGroups(x):[]
+    const labels=x.kind==='circle'?groupsFor(x):[]
     return (labels.length?note('Relationships · '+labels.join(' · ')):'')+
-      Object.entries(fields[x.kind]).filter(([k])=>x[k] && !(x.kind==='circle' && ['group','custom'].includes(k))).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?window.relationshipGroupLabel(x[k]):x[k])))).join('')
+      Object.entries(fields[x.kind]).filter(([k])=>x[k] && !(x.kind==='circle' && ['group','custom'].includes(k))).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?label(x[k]):x[k])))).join('')
   }
   function card(x){
     const s=linked(x)
@@ -3803,12 +3817,14 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       const items=groupChoices('').filter(g=>g && g!=='Custom').map(g=>{
         const text=label(g)
         return '<div class="le-split rc-option"><strong>'+esc(text)+'</strong>'+
-          btn('rcRemoveOption','Remove','le-ghost',text,'aria-label="Remove '+esc(text)+'"')+'</div>'
+          '<div class="rc-actions">'+btn('rcRenameOption','Rename','le-ghost',text,'aria-label="Rename '+esc(text)+'"')+
+          btn('rcRemoveOption','Remove','le-ghost',text,'aria-label="Remove '+esc(text)+'"')+'</div></div>'
       })
-      return wrap(note('Changes apply to primary and additional relationships. Removing an option keeps existing labels on people. Add it again to restore it.')+
-        '<div class="rc-add">'+
-        '<label class="le-field">New relationship<input name="relationshipOption" maxlength="60" placeholder="e.g. Teammate"></label>'+
-        btn('rcAddOption','Add','le-go')+'</div>'+
+      const editing=state.renameOption
+      return wrap(note('Renaming updates the label wherever this option is used. Removing it keeps existing labels on people.')+
+        '<div class="rc-add"><label class="le-field">'+(editing?'Rename '+esc(editing):'New relationship')+
+        '<input name="relationshipOption" maxlength="60" value="'+esc(editing||'')+'" placeholder="e.g. Teammate"></label>'+
+        (editing?btn('rcSaveOption','Save','le-go')+btn('rcCancelOption','Cancel','le-ghost'):btn('rcAddOption','Add','le-go'))+'</div>'+
         '<div class="le-mini" role="status">'+esc(state.optionMessage||'')+'</div>'+
         (items.join('')||note('No saved options yet.')))
     }
@@ -3827,7 +3843,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       const groups=new Map()
       for(const n of names){
         const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
-        const memberships=profile?profileGroups(profile):[]
+        const memberships=profile?groupsFor(profile):[]
         for (const group of memberships.length?memberships:['Other']) {
           if(!groups.has(group)) groups.set(group,[])
           groups.get(group).push(n)
@@ -3876,18 +3892,35 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   async function act(a,v){
     if(a==='rcOptions') change('rcSection','options')
-    else if(a==='rcAddOption'||a==='rcRemoveOption'){
-      const adding=a==='rcAddOption'
+    else if(a==='rcRenameOption'||a==='rcCancelOption'){
+      state.renameOption=a==='rcRenameOption'?v:''
+      state.optionMessage=''
+      render()
       const input=document.querySelector('[name=relationshipOption]')
-      const text=adding?input.value.trim().replace(/\s+/g,' '):v
-      const id=optionId(text)
-      if(adding){
-        if(!text) return notify('Enter a relationship name.')
-        if(active.has(id)||['label:custom','label:optional'].includes(id)) return notify('That option already exists.')
-        if(label(text)!==text) return notify('Use “'+label(text)+'” instead.')
+      if(state.renameOption && input){input.focus();input.select()}
+      return
+    }
+    else if(['rcAddOption','rcRemoveOption','rcSaveOption'].includes(a)){
+      const adding=a==='rcAddOption', removing=a==='rcRemoveOption'
+      const text=removing?v:document.querySelector('[name=relationshipOption]').value.trim().replace(/\s+/g,' ')
+      if(!text) return notify('Enter a relationship name.')
+      const target=optionId(text)
+      let id=adding?removed.get(target):byName.get(optionId(removing?v:state.renameOption))
+      if(!adding&&!id) return notify('This option changed. Please reopen Relationship options.')
+      if(!removing){
+        if(['label:custom','label:optional'].includes(target)||(byName.has(target)&&byName.get(target)!==id))
+          return notify('That option already exists.')
+        if(!adding && removed.has(target)) return notify('That name belongs to a removed option. Add it again to restore it.')
       }
-      if(!await savePlanEdit({type:'relationshipOption',id,before:settings[id]??null,value:adding?text:false})) return
-      state.optionMessage=text+(adding?' added.':' removed. Existing labels are unchanged.')
+      if(!id) id=active.has(target)||settings[target]!==undefined?'label:'+planId('option'):target
+      const before=settings[id]??null
+      const key=active.get(id)||before?.key||standard.get(id)
+      const value=key?{key,name:text,removed:removing}:
+        [...active.values(),...Object.values(settings).map(x=>x?.key)].includes(text)||window.relationshipGroupLabel(text)!==text
+          ?{key:planId('option'),name:text,removed:false}:text
+      if(!await savePlanEdit({type:'relationshipOption',id,before,value})) return
+      state.optionMessage=adding?text+' added.':removing?text+' removed. Existing labels are unchanged.':state.renameOption+' renamed to '+text+'.'
+      state.renameOption=''
     }
     else if(a==='rcPerson') {state.person=v;state.limit=30}
     else if(a==='rcMore') state.limit=(state.limit||30)+30
@@ -3915,8 +3948,8 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         if((!x.person&&x.kind!=='review')||/[,，\r\n]/.test(x.person)) return notify('Choose one person in My Relationship Circle.')
         if (x.kind==='circle') {
           x.additionalGroups=x.additionalGroups.filter(g=>g!==x.group || x.custom?.trim())
-          const standard=profileGroups({...x,additionalCustom:''})
-          x.additionalCustom=profileGroups(x).slice(standard.length).join('\n')
+          const standard=groupsFor({...x,additionalCustom:''})
+          x.additionalCustom=groupsFor(x).slice(standard.length).join('\n')
         }
         if(x.kind==='circle'&&!state.base&&rows.some(r=>r.kind==='circle'&&name(r.person)===x.person))
           return notify('This person already has a profile. Edit it to keep their history.')
@@ -5354,10 +5387,13 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
 ;
 'use strict'
 // Device-only data never becomes part of the journal replica or its draft map.
-window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,change,undo,render,notify,stories,data,wellLabels}){
-  const names={vision:'My Vision of Healthy Aging',metrics:'My Health & Longevity Dashboard',history:'My Health Timeline & Medical History'}
-  const verbs={vision:'Write a vision',metrics:'Record a measurement',history:'Add a health event'}
+window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,session,native,now,esc,btn,cover,change,undo,render,notify,stories,data,wellLabels}){
+  const names={fitness:'Physical Fitness & Functional Independence',nutrition:'Nutrition & Healthy Living',habits:'Health Habits & Time Investment',vision:'My Vision of Healthy Aging',metrics:'My Health & Longevity Dashboard',history:'My Health Timeline & Medical History'}
+  const verbs={fitness:'Set a capability goal',nutrition:'Write a nutrition reflection',habits:'Plan hours and map activities',vision:'Write a vision',metrics:'Record a measurement',history:'Add a health event'}
   const intro={
+    fitness:'Track abilities you want to keep. Link a commitment, weekly priority or dream.',
+    nutrition:'Keep personal principles, favorite meals and experiment results. Link a food and a Life Experiment.',
+    habits:'Compare this week and last week with your own intentions. Only mappings you choose count toward health time.',
     vision:'Imagine your everyday life at an age you choose. Save dated revisions and connect them to Life Vision & Goals.',
     metrics:'Compare your own measurements over months and years. Units stay separate. No medical interpretation or automatic targets.',
     history:'Keep dated events, questions and links to memories. Attach a photo or PDF after saving an event.'
@@ -5366,6 +5402,9 @@ window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,chang
   const categories=['Examination','Laboratory result','Diagnosis','Treatment','Surgery','Injury or recovery','Medication','Supplement','Allergy or reaction','Vaccination','Family history','Physical or mental health change','Question for my doctor','Other']
   const measures=['Weight','Waist circumference','Body fat','Blood pressure · systolic','Blood pressure · diastolic','Resting heart rate','Blood glucose','HbA1c','Total cholesterol','HDL','LDL','Triglycerides','Steps','Walking distance','Exercise duration','Strength','Balance','Mobility','Sleep duration','Sleep quality','Stress','Emotional well-being','Other']
   const sample={
+    fitness:[{date:'2026-03-10',capability:'Walking and hiking',title:'Explore Rome on foot',baseline:'A comfortable hour in the park.',practice:'Walk to the market with a friend.',progress:'Enjoyed a longer walk on Saturday.',next:'Try a route with a hill.'}],
+    nutrition:[{date:'2026-03-10',principles:'Meals I enjoy making and sharing.',more:'Seasonal vegetables',meals:'Lentil soup with herbs',result:'Preparing ingredients on Sunday made lunch easier.',keep:'Keep a batch of soup in the freezer.'}],
+    habits:[],
     vision:[{age:'80',date:'2026-01-02',ability:'Walk through a city and carry my own luggage.',enjoy:'Garden with my family.',today:'Reserve a morning for a walk with a friend.'}],
     metrics:['2025-01-15','2025-06-15','2026-01-15','2026-02-15'].map((date,i)=>({date,measure:'Walking distance',unit:'km',amount:String([2,3.2,2.8,4][i])})).reverse(),
     history:[{date:'2026-03-04',category:'Examination',title:'Annual visit',note:'Discussed plans for a walking holiday.',question:'What should I bring to the next visit?'},{date:'2025-09-11',category:'Injury or recovery',title:'First walk back in the garden',note:'A quiet afternoon outdoors.'}]
@@ -5432,13 +5471,127 @@ window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,chang
     }
     return h
   }
-  const show=(items,demo=false)=>({vision:visions,metrics,history:timeline})[k](items,demo)
+  const capabilities=['Walking and hiking','Strength and muscle maintenance','Balance and coordination','Flexibility and mobility','Cardiovascular endurance','Everyday independence','Other']
+  const fitness={title:'What do I want to be able to do?',baseline:'What can I do today?',practice:'How will I practice?',progress:'What has changed?',next:'Next step'}
+  const foodQuestions={principles:'My nutrition principles',more:'Foods to enjoy more often',limit:'Foods to limit',meals:'Favorite healthy meals',patterns:'Eating patterns and observations',hydration:'Hydration, alcohol and lifestyle',result:'Experiment and results',keep:'Sustainable changes to keep'}
+  const buckets=['Walking','Strength training','Other exercise','Meal preparation','Rest and relaxation','Other health time']
+  const activityNames=feed=>[...new Set((feed?.rows||[]).map(r=>r[1]).filter(Boolean))].sort((a,b)=>a.localeCompare(b))
+  const links=()=>{
+    const groups=rhythmSources()
+    return {
+      commitment:groups['Personal Commitments'],week:groups['Weekly Focus'],
+      dream:Object.values(data.dreams||{}).map(x=>({key:x.id,title:x.title,action:'drDetail',ref:x.id})),
+      experiment:Object.values(data.experiments||{}).filter(x=>x.kind==='trial').map(x=>({key:x.id,title:x.title,action:'xpDetail',ref:x.id}))
+    }
+  }
+  const linkLabels={commitment:'Personal Commitments',week:'Weekly Focus',dream:'My Lifetime Bucket List',experiment:'Life Experiments'}
+  function foods(){
+    const items=new Map(window.LifeFoods.map(x=>[x.id,x]))
+    for(const [id,patch] of Object.entries(session.feed?.items||{})){
+      if(patch.removed){items.delete(id);continue}
+      const original=items.get(id)
+      if(!original&&!patch.name)continue
+      const x={category:'Other',nutrition:[],...original,...patch,id}
+      if(original&&x.name!==original.name)x.nutrition=[]
+      items.set(id,x)
+    }
+    return [...items.values()]
+  }
+  function foodInfo(x){
+    return '<details><summary>'+esc(x.name)+'</summary>'+note(x.category+(x.weeklyStaple?' · Weekly staple':''))+
+      (x.nutrition.length?x.nutrition.map(n=>note(n.label+' · '+n.value)).join(''):note('Nutrition unavailable for this item.'))+'</details>'
+  }
+  function foodList(){
+    const list=foods()
+    return box('Smart Shopping catalog',note(list.length+' items · '+list.filter(x=>x.nutrition.length).length+' with nutrition · '+list.filter(x=>x.weeklyStaple).length+' weekly staples')+
+      note('Nutrition comes from the bundled catalog. Check the listed basis before comparing foods.')+
+      '<label class="le-field">Find a food<input type="search" id="ha-food-search" autocomplete="off"></label>'+
+      '<label class="le-field">Category<select id="ha-category"><option value="">All categories</option>'+[...new Set(list.map(x=>x.category))].sort().map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label>'+
+      '<label><input type="checkbox" id="ha-weekly"> Weekly staples only</label><div id="ha-foods">'+list.map(foodInfo).join('')+'</div>')
+  }
+  function filter(){
+    const q=document.getElementById('ha-food-search').value.trim().toLowerCase()
+    const cat=document.getElementById('ha-category').value
+    const weekly=document.getElementById('ha-weekly').checked
+    const matches=foods().filter(x=>(!cat||x.category===cat)&&(!weekly||x.weeklyStaple)&&x.name.toLowerCase().includes(q))
+    document.getElementById('ha-foods').innerHTML=matches.map(foodInfo).join('')||note('No matching foods.')
+  }
+  function comparison(feed,plan){
+    const start=reviewPeriod('Weekly',feed.through).start
+    const map=new Map(JSON.parse(plan?.mapping||'[]'))
+    const totals=Array.from({length:buckets.length+2},()=>[0,0])
+    for(const [day,name,ms] of feed.rows){
+      const target=name===null?buckets.length+1:buckets.indexOf(map.get(name))
+      totals[target<0?buckets.length:target][day<start?1:0]+=ms
+    }
+    const lines=[...buckets,'Unassigned','Overlap'].map((title,i)=>{
+      const goal=plan?.['hours'+i]
+      return '<tr><th scope="row">'+esc(title)+'</th><td>'+duration(totals[i][0])+'</td><td>'+duration(totals[i][1])+'</td><td>'+(goal?esc(goal)+' h':'—')+'</td></tr>'
+    }).join('')
+    return box('Weekly comparison',note('This week · '+start+' – '+feed.through+' · Eastern time')+note('Previous week starts '+feed.from+'. Both weeks use the latest selected mappings. Intended hours cover a full week.')+
+      '<table class="ha-times"><thead><tr><th>Activity</th><th>This week</th><th>Last week</th><th>Intended</th></tr></thead><tbody>'+lines+'</tbody></table>'+
+      note('Only recorded time is included. Identical activity names are grouped. Simultaneous activities count once under Overlap.'))
+  }
+  function connection(rows){
+    if(!['nutrition','habits'].includes(k))return ''
+    const food=k==='nutrition',feed=session.feed
+    const read=food?'Read Smart Shopping preferences':'Read Time Tracker activities'
+    return box(food?'Smart Shopping':'Time Tracker',row(b('haLoad',feed?'Refresh read-only data':read)+
+      (feed?b('haDisconnect','Disconnect'):'')+(food?b('haCatalog',session.catalog?'Close catalog':'Browse food catalog'):''))+
+      note(feed?(food?'Connected · Weekly preferences applied to the catalog.':'Connected · '+activityNames(feed).length+' activities · '+feed.from+' – '+feed.through):
+        (food?'Offline catalog available. Read weekly preferences on demand.':'Read two weeks of daily activity totals. Reveal records to map activities and compare your weeks.'))+
+      note('Read-only. No changes are sent to '+(food?'Smart Shopping.':'Time Tracker.')))+
+      (food&&session.catalog?foodList():'')+(!food&&feed&&db?comparison(feed,rows[0]):'')
+  }
+  function livingFields(x,field,pick){
+    if(k==='habits'){
+      const mapped=new Map(JSON.parse(x.mapping||'[]'))
+      const choices=[...new Set([...activityNames(session.feed),...mapped.keys()])]
+      session.names=choices
+      return note('Set personal weekly intentions in decimal hours. Leave unused hours blank.')+buckets.map((t,i)=>field('hours'+i,t+' · hours')).join('')+
+        field('note','My habits and reflections','long')+'<h3>Time Tracker activities</h3>'+
+        note('Choose one category per activity. Mappings stay encrypted on this device. Read totals before opening this form to see recent activities.')+
+        choices.map((name,i)=>pick('map'+i,name,[[ '', 'Unassigned' ],...buckets],mapped.get(name))).join('')
+    }
+    const sources=links()
+    const linked=keys=>keys.map(key=>pick(key,linkLabels[key],[['','No link'],...sources[key].map(s=>[s.key,s.title])])).join('')
+    const questions=k==='fitness'?fitness:foodQuestions
+    return (k==='fitness'?pick('capability','Capability',capabilities):pick('food','Smart Shopping food',[['','No link'],...foods().map(f=>[f.id,f.name])]))+
+      Object.entries(questions).map(([key,t])=>field(key,t,'long')).join('')+
+      linked(k==='fitness'?['commitment','week','dream']:['experiment'])
+  }
+  function living(rows,demo){
+    if(k==='habits'&&demo)return comparison({from:'2026-03-02',through:'2026-03-13',rows:[['2026-03-05','Walk',10800000],['2026-03-11','Walk',14400000],['2026-03-12','Lift',5400000],['2026-03-04','Lift',3600000],['2026-03-10','Cook',7200000]]},
+      {mapping:JSON.stringify([['Walk',buckets[0]],['Lift',buckets[1]],['Cook',buckets[3]]]),hours0:'5',hours1:'2',hours3:'3'})
+    const sources=links()
+    return rows.map(x=>{
+      let h=''
+      if(k==='habits'){
+        const mapped=JSON.parse(x.mapping)
+        h=buckets.map((t,i)=>x['hours'+i]?note(t+' · '+x['hours'+i]+' h'):'').join('')+note(x.note||'')+
+          '<details><summary>Selected activities · '+mapped.length+'</summary>'+mapped.map(([name,t])=>note(name+' · '+t)).join('')+'</details>'
+      }else{
+        h=pairs(x,k==='fitness'?fitness:foodQuestions)
+        if(x.food){
+          const item=foods().find(f=>f.id===x.food)
+          h+=item?foodInfo(item):note('Linked food unavailable. Refresh shopping preferences.')
+        }
+        for(const key of Object.keys(sources))if(x[key]){
+          const ref=sources[key].find(s=>s.key===x[key])
+          h+=ref?b(ref.action,linkLabels[key]+' · '+ref.title,ref.ref):note(linkLabels[key]+' · Link unavailable')
+        }
+      }
+      return box(x.date+' · '+(x.capability||(k==='nutrition'?'Nutrition reflection':'Weekly intentions')),h+(demo?'':row(b('haRevise','Update as new entry',x.id)+remove(x))))
+    }).join('')
+  }
+
+  const show=(items,demo=false)=>({fitness:living,nutrition:living,habits:living,vision:visions,metrics,history:timeline})[k](items,demo)
   function section(){
     cover(names[k],'Healthy aging')
     const draft=db?.['draft:'+k]
     const rows=db?Object.values(db).filter(x=>x.kind===k&&x.id).sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created)):[]
     return wrap(row(b('haExample','Fictional example',k)+b('haReveal',db?'Hide health records':'Reveal health records','',true))+
-      note(intro[k])+(db?row(b('haNew',draft?'Resume encrypted draft':verbs[k],'',true))+(rows.length?'':note('No saved records on this device.'))+
+      note(intro[k])+connection(rows)+(db?row(b('haNew',draft?'Resume encrypted draft':verbs[k],'',true))+(rows.length?'':note('No saved records on this device.'))+
       (k==='history'?note('Attachments up to 12 MB. The original file stays where you selected it.'):'')+show(rows):box('Private records hidden',note(privacy))))
   }
   function example(){
@@ -5449,12 +5602,13 @@ window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,chang
     const x=session.work
     cover(verbs[k],'On this device')
     const field=(key,title,type='text')=>'<label class="le-field">'+esc(title)+(type==='long'?'<textarea name="'+key+'" rows="3">'+esc(x[key]||'')+'</textarea>':'<input name="'+key+'" type="'+type+'" value="'+esc(x[key]||'')+'">')+'</label>'
-    const pick=(key,title,choices)=>'<label class="le-field">'+esc(title)+'<select name="'+key+'">'+choices.map(c=>{
+    const pick=(key,title,choices,selected=x[key])=>'<label class="le-field">'+esc(title)+'<select name="'+key+'">'+choices.map(c=>{
       const [v,t]=Array.isArray(c)?c:[c,c]
-      return '<option value="'+esc(v)+'" '+(x[key]===v?'selected':'')+'>'+esc(t)+'</option>'
+      return '<option value="'+esc(v)+'" '+(selected===v?'selected':'')+'>'+esc(t)+'</option>'
     }).join('')+'</select></label>'
     const save=b('haSave','Save on this device','',true)
     let fields=field('date',k==='history'?'Event or appointment date':'Record date','date')
+    if(['fitness','nutrition','habits'].includes(k))fields+=livingFields(x,field,pick)
     if(k==='vision')fields+=field('age','Age to imagine · e.g. 60, 70, 80 or 90')+pick('goal','Life Vision & Goals',[['','No link'],...Object.entries(data.goals||{}).filter(([id])=>id.startsWith('goal-')).map(([id,g])=>[id,g.title])])+Object.entries(prompts).map(([key,t])=>field(key,t,'long')).join('')
     if(k==='metrics')fields+=pick('measure','Measurement',measures)+field('custom','Name if Other')+field('amount','Numeric value')+field('unit','Unit · e.g. kg, lb, mmHg, hours or steps')+field('note','Notes and context','long')
     if(k==='history')fields+=pick('category','Event type',categories)+field('title','Title')+field('note','Observations, results or details','long')+field('question','Questions or next steps','long')+pick('memory','Existing memory',[['','No link'],...stories.map(s=>[s.id,s.date+' · '+s.title])])
@@ -5463,6 +5617,14 @@ window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,chang
   function collect(){
     const x={kind:k}
     for(const el of document.querySelectorAll('#ha-fields [name]'))x[el.name]=el.value
+    if(k==='habits'){
+      const mapping=[]
+      session.names.forEach((name,i)=>{
+        if(x['map'+i])mapping.push([name,x['map'+i]])
+        delete x['map'+i]
+      })
+      x.mapping=JSON.stringify(mapping)
+    }
     session.work=x
     return x
   }
@@ -5475,6 +5637,13 @@ window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,chang
   }
   function valid(x){
     if(!Journal.validDate(x.date)||(k!=='history'&&x.date>now))return 'Check your record date.'
+    if(k==='fitness'&&!x.title)return 'Describe your capability goal.'
+    if(k==='nutrition'&&!x.food&&!Object.keys(foodQuestions).some(n=>x[n]))return 'Choose a food or write a reflection.'
+    if(k==='habits'){
+      const hours=buckets.map((t,i)=>x['hours'+i]).filter(Boolean)
+      if(hours.some(n=>!/^\d{1,3}(\.\d{1,2})?$/.test(n))||hours.reduce((n,v)=>n+Number(v),0)>168)return 'Use nonnegative decimal hours totaling at most 168.'
+      if(!hours.length&&!x.note&&!JSON.parse(x.mapping).length)return 'Add an intention, activity or note.'
+    }
     if(k==='vision'&&(!/^[1-9][0-9]{0,2}$/.test(x.age)||!Object.keys(prompts).some(n=>x[n])))return 'Enter an age and answer at least one question.'
     if(k==='metrics'){
       if(x.measure==='Other')x.measure=x.custom
@@ -5486,7 +5655,22 @@ window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,chang
     if(session.busy)return
     session.busy=true
     try{
-      if(a==='haSecurity'||a==='haToggle'){
+      if(a==='haCatalog')session.catalog=!session.catalog
+      else if(a==='haDisconnect'){session.feed=null;session.catalog=false}
+      else if(a==='haLoad'){
+        const op=k==='nutrition'?'shoppingPreferences':'healthActivities'
+        const generation=session.generation
+        session.feed=null
+        notify('Reading…')
+        try{
+          const r=await native({op})
+          if(state!==current()||generation!==session.generation)return
+          const x=r?.value
+          if(r.status!==200||x?.kind!==op||(k==='nutrition'?!x.items:!Journal.validDate(x.from)||!Journal.validDate(x.through)||!Array.isArray(x.rows)||!x.rows.every(([d,t,n])=>Journal.validDate(d)&&(t===null||typeof t==='string')&&Number.isSafeInteger(n)&&n>0)))throw Error()
+          session.feed=x
+          notify('')
+        }catch{notify('Read unavailable. Check pairing and connectivity.')}
+      }else if(a==='haSecurity'||a==='haToggle'){
         const r=await api(a==='haSecurity'?'status':'toggle')
         if(state!==current())return
         if(a==='haSecurity')change('haSecurity')
@@ -5502,7 +5686,8 @@ window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,chang
         const draft=db?.['draft:'+k]
         if(!db)return
         if(draft&&a==='haRevise')return notify('Resume or discard the existing draft first.')
-        session.work=draft||{...(a==='haRevise'?db[v]:{}),date:now,kind:k}
+        const prior=a==='haRevise'?db[v]:k==='habits'?Object.values(db).filter(x=>x.id&&x.kind===k).sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created))[0]:null
+        session.work=draft||{...prior,date:now,kind:k}
         change('haEditor',k)
       }else if(a==='haSave'||a==='haDiscard'){
         const x=collect()
@@ -5535,7 +5720,7 @@ window.LifeHealth=function({state,current,session,native,now,esc,btn,cover,chang
     }catch{notify('Health records unavailable. Check device access and storage.')}
     finally{session.busy=false}
   }
-  return {act,input,page:()=>({haHome:home,haSecurity:security,haSection:section,haExample:example,haEditor:editor})[state.view]()}
+  return {act,input,filter,page:()=>({haHome:home,haSecurity:security,haSection:section,haExample:example,haEditor:editor})[state.view]()}
 }
 
 ;
@@ -7009,7 +7194,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     )
     const open = btn(
       profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || relationshipsFor(person).join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || explorerLabels.get(person)?.join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )
@@ -9088,14 +9273,18 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
             .join('') +
           (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
   }
-  const healthSession={records:null,work:null,busy:false,clear(){
+  const healthSession={generation:0,records:null,work:null,busy:false,clear(){
     const wasOpen=this.records!==null
+    this.generation++
+    this.names=null
+    this.catalog=false
+    this.feed=null
     this.records=null
     this.work=null
     if(wasOpen)native({op:'localHealth',mode:'close'}).catch(()=>{})
   }}
   function health(){
-    return window.LifeHealth({state,current:()=>state,session:healthSession,native,now:today(),esc,btn,cover,change,undo,render,notify,stories,data:replica.view.data,wellLabels})
+    return window.LifeHealth({rhythmSources,reviewPeriod,duration,state,current:()=>state,session:healthSession,native,now:today(),esc,btn,cover,change,undo,render,notify,stories,data:replica.view.data,wellLabels})
   }
   function lockHealth(){
     if(state.view==='haEditor')undo()
@@ -9335,7 +9524,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   function change(view, ref = '', tab = state.tab) {
     if(state.view==='haEditor')undo()
-    if(view!=='haEditor'&&healthSession.records)healthSession.clear()
+    if(view!=='haEditor'&&(healthSession.records||healthSession.feed||healthSession.catalog))healthSession.clear()
     if(!view.startsWith('fi'))financePrivacy.open=false
     if(state.view==='fiEditor')undo()
     if (history.length > 16) history.shift()
@@ -9343,7 +9532,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     state = { view, ref, tab, period: state.period, year: state.year, flash: state.flash }
   }
   function undo() {
-    if(healthSession.records)healthSession.clear()
+    if(healthSession.records||healthSession.feed||healthSession.catalog)healthSession.clear()
     if(state.view.startsWith('fi'))financePrivacy.open=false
     state = history.pop() || {
       view: state.tab,
@@ -9355,7 +9544,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     }
   }
   function home(tab) {
-    if(healthSession.records)healthSession.clear()
+    if(healthSession.records||healthSession.feed||healthSession.catalog)healthSession.clear()
     financePrivacy.open=false
     if (state.view === 'timeline' && tab !== 'timeline') state.year = state.period.slice(0, 4)
     if (tab === 'timeline' && state.period.slice(0, 4) !== state.year)
@@ -10487,6 +10676,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(['ha-food-search','ha-weekly','ha-category'].includes(event.target.id))return health().filter()
     if(event.target.closest('#ha-fields'))return health().input()
     if(event.target.closest('#fi-fields'))return freedom().input()
     if(event.target.closest('#xp-fields'))return experiments().input(event.target)
