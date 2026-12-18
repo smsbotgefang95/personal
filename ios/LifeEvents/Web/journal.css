@@ -2651,3 +2651,17 @@ body {
 #le-journal #bp-form .fw-choice { font-weight:600; color:var(--pine) }
 #le-journal #bp-form .bk-prose, #le-journal [data-view=bkConfirm] .bk-prose, #le-journal[data-view=bkConfirm] .bk-prose { white-space:pre-wrap; line-height:1.7 }
 #le-journal[data-view=bkLayout] .bk-pair button { min-height:72px; border-radius:12px }
+
+#le-journal .tm input {
+  display:block; width:100%; padding:12px; margin:8px 0 14px; font-size:16px;
+  color:var(--ink); background:var(--soft); border:1px solid var(--edge); border-radius:12px;
+}
+#le-journal .tm-item:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between; width:100%;
+  padding:14px 6px; gap:12px; border-bottom:1px solid var(--edge); font-size:16px;
+  color:var(--pine); text-align:left;
+}
+#le-journal .tm-item strong { white-space:nowrap; font-size:14px; color:var(--sub) }
+#le-journal .tm-options { display:flex; flex-wrap:wrap; gap:8px }
+#le-journal .tm button { max-width:100%; overflow-wrap:anywhere; white-space:normal }
+#le-journal .tm article strong { color:var(--pine) }
