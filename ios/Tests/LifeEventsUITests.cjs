@@ -3077,6 +3077,11 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   const artwork = el => [el.getAttribute('style'), el.querySelector('svg').outerHTML]
   const chips = () => [...find('#le-area-tags').children]
   const checkOrder = selected => {
+    for (const option of choices()) {
+      assert.match(option.getAttribute('style'), /--dot:.*--tint:/)
+      assert.ok(option.firstElementChild.querySelector('svg'))
+    }
+    assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(artwork), chips().map(artwork))
     for (const chip of chips()) {
       assert.ok(chip.classList.contains('le-tag'))
       assert.match(chip.getAttribute('style'),/--dot:.*--tint:/)

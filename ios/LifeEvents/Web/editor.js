@@ -1,5 +1,5 @@
 'use strict'
-window.JournalEditor = function ({ esc, cover, areas, decorateAreaChip, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
@@ -392,7 +392,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateAreaChip, selected
     }
     const areaContainer = document.getElementById('le-choices')
     window.JournalPeople.mount(areaContainer, {
-      decorateChip: decorateAreaChip,
+      decorateArea,
       label: 'Life areas (choose at least one)',
       names: areas,
       value: selected.map(i => areas[i]),

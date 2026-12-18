@@ -2866,10 +2866,9 @@
     selected = item ? [...item.tags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
     const period = mode === 'reflect' ? state.ref : state.period
     editor = window.JournalEditor({
-      decorateAreaChip(chip, caption, name) {
+      decorateArea(element, caption, name) {
         const id = areas.indexOf(name)
-        chip.classList.add('le-tag')
-        chip.setAttribute('style', ac(id))
+        element.setAttribute('style', ac(id))
         caption.insertAdjacentHTML('afterbegin', areaIcon(id))
       },
       esc,

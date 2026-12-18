@@ -1073,7 +1073,7 @@ function paint(canvas, season = 'fall', small = false) {
 
 ;
 'use strict'
-window.JournalEditor = function ({ esc, cover, areas, decorateAreaChip, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
@@ -1466,7 +1466,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateAreaChip, selected
     }
     const areaContainer = document.getElementById('le-choices')
     window.JournalPeople.mount(areaContainer, {
-      decorateChip: decorateAreaChip,
+      decorateArea,
       label: 'Life areas (choose at least one)',
       names: areas,
       value: selected.map(i => areas[i]),
@@ -8116,10 +8116,9 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
     selected = item ? [...item.tags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
     const period = mode === 'reflect' ? state.ref : state.period
     editor = window.JournalEditor({
-      decorateAreaChip(chip, caption, name) {
+      decorateArea(element, caption, name) {
         const id = areas.indexOf(name)
-        chip.classList.add('le-tag')
-        chip.setAttribute('style', ac(id))
+        element.setAttribute('style', ac(id))
         caption.insertAdjacentHTML('afterbegin', areaIcon(id))
       },
       esc,

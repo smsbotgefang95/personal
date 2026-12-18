@@ -193,3 +193,16 @@
   gap: 5px;
 }
 #le-area-tags > .le-tag svg { flex: none }
+
+#le-journal #le-area-options [role='option'] {
+  color: var(--tint);
+}
+#le-area-options [role='option'] > span:first-child {
+  color: var(--tint);
+  background: color-mix(in srgb, var(--dot) 15%, var(--paper));
+}
+#le-area-options [aria-checked='true']::after {
+  content: '✓';
+  margin-inline-start: auto;
+  font-weight: bold;
+}
