@@ -37,6 +37,8 @@
     sun: 'M12 2v3M2 12h3m14 0h3m-10 7v3M5 5l2 2M5 19l2-2M17 7l2-2m-2 12 2 2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0Z',
     heart: 'M12 21 3.7 12.6C-1.8 6 7 0 12 6.5 17 0 25.8 6 20.3 12.6L12 21Z',
     health: 'M2 12h5l3-9 4 18 3-9h5',
+    shieldCheck: 'M12 2L3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6',
+    visionTarget: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 12h.01',
     book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
     work: 'M4 7h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM8 7V5q0-2 2-2h4q2 0 2 2v2M2 12q9 4 20 0m-10 0v3',
     money: 'M19 8V4L5 5a2 2 0 0 0 0 4h16v11H5q-2 0-2-2V7m18 6h-4v3h4',
@@ -84,8 +86,16 @@
     ['#8297c5', '#485792', '#bdd2ff', 'star'],
     ['#e7a642', '#885406', '#ffcb76', 'sun'],
   ]
+  const characterPaint = ['#ce903c', '#895410', '#ffbd75', 'shieldCheck']
+  const visionPaint = ['#48a9bd', '#18697b', '#80def4', 'visionTarget']
+  function areaPaint(i) {
+    if (areas[i] === 'Character') return characterPaint
+    if (areas[i] === 'Life Vision') return visionPaint
+    const index = defaultAreas.indexOf(areas[i])
+    return paintKey[index < 0 ? i % paintKey.length : index]
+  }
   const ac = (a) =>
-    `--dot:${paintKey[a % paintKey.length][0]};--tint:light-dark(${paintKey[a % paintKey.length][1]},${paintKey[a % paintKey.length][2]})`
+    `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
   const navs = { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
@@ -120,7 +130,7 @@
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
   const tag = (a) =>
-    btn('area', I(paintKey[a % paintKey.length][3], 14) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
+    btn('area', I(areaPaint(a)[3], 14) + esc(areas[a]), 'le-tag', a, `style="${ac(a)}"`)
   const star = (x) =>
     iconBtn(
       'bookmark',
@@ -322,7 +332,7 @@
     const items = allByYear().filter((x) => x.tags.includes(a))
     return btn(
       'area',
-      `<span class="le-bubble" style="${ac(a)}">${I(paintKey[a % paintKey.length][3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac(a)}">${I(areaPaint(a)[3], tiny ? 16 : 20)}</span><span class="le-copy"><span class="le-name">${esc(areas[a])}</span>${tiny ? '' : `<span class="le-mini">${items.length ? esc(items[0].title) : 'No entries this year'}</span>`}</span><span class="le-unit">${items.length}</span>${I('right', 15)}`,
       'le-entry',
       a,
       `aria-label="${esc(areas[a])}, ${memories(items.length)}"`,
@@ -345,7 +355,7 @@
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
-        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(paintKey[i % paintKey.length][3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
+        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
           btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
           btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
