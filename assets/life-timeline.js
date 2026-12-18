@@ -8449,7 +8449,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
-  const badgePaint = id => `${ac(id)};--area-ink:#222126;--area-bg:color-mix(in srgb, var(--dot) 13%, white)`
+  const badgePaint = id => `${ac(id)};--area-ink:${areaPaint(id)[1]};--area-bg:color-mix(in srgb, var(--dot) 13%, white)`
   const areaIcon = (a, size = 17) => areaSymbol(areaPaint(a), size)
   const tag = (a) =>
     btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${badgePaint(a)}"`)

@@ -1995,9 +1995,13 @@ body {
   font-size: 16px;
   letter-spacing: -0.024em;
 }
-#le-journal .le-story.le-prose h3,
-#le-journal .le-detail.le-prose > h2 {
+#le-journal .le-story.le-prose h3 {
   font-size: 18px;
+}
+#le-journal .le-detail.le-prose > h2 {
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--body);
 }
 #le-journal .le-story.le-prose button.le-texttap {
   display: -webkit-box;
@@ -3045,10 +3049,13 @@ body {
   border-radius:8px; min-width:34px; min-height:36px; padding:4px 9px;
   font:500 13px var(--sans);
 }
+@media (max-width: 410px) {
+  #le-journal .le-format:has(button[title="Line break"]) button { padding-inline: 5px }
+}
 #le-journal .le-format button:first-child { font-weight:800 }
 #le-journal .le-format button:nth-child(2) { font:italic 18px Georgia,serif }
 #le-journal .le-format button:is(:hover,[aria-pressed=true]) { background:#176555; color:white }
-#le-journal .le-section-title { font-size:1.3em; line-height:1.6; font-weight:750 }
+#le-journal .le-section-title { font-size:17px; line-height:1.6; font-weight:500 }
 #le-journal .le-field .le-rich {
   /* Keep the border and padding outside the reader’s text column. */
   --inset: 10px;
@@ -3077,9 +3084,23 @@ body {
 }
 #le-journal .le-rich > .le-blank-row { line-height:var(--journal-gap); margin:0 }
 #le-journal .le-rich > .le-blank-row + .le-blank-row { height:0; line-height:0 }
-#le-journal .le-rich h2 { margin:0; font: 750 1.3em/1.6 var(--sans); color:inherit }
+#le-journal .le-rich h2 { margin:0; font: 500 17px/1.6 var(--sans); color:inherit }
 #le-journal .le-rich :is(ul,ol) { margin:0; padding-inline-start:1.6em }
 #le-journal .le-rich ul { list-style:disc }
 #le-journal .le-rich ol { list-style:decimal }
 #le-journal .le-rich li { display:list-item; margin:0 }
 #le-journal .le-field textarea[hidden] { display:none }
+
+#le-journal button.le-delete { color: #bf3434; margin-right: 8px; }
+#le-journal .le-delete-dialog {
+  margin: auto; padding: 24px; width: min(360px, 86vw); border: 0;
+  border-radius: 18px; background: var(--paper); color: var(--ink);
+  overflow-wrap: anywhere; text-align: center;
+}
+#le-journal .le-delete-dialog::backdrop { background: rgb(0 0 0 / 35%); }
+#le-journal .le-delete-dialog p { margin: 12px 0; }
+#le-journal .le-delete-dialog button { margin: 0 8px; }
+@media (max-width: 520px) {
+  #le-journal[data-child] .le-top:has(.le-delete) .le-navtitle { display: none; }
+  #le-journal[data-child] .le-top:has(.le-delete) { grid-template-columns: 1fr auto; }
+}

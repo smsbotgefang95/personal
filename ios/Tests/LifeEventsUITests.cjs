@@ -38,6 +38,7 @@ async function screen(t, phone, drafts) {
   const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', pretendToBeVisual: true })
   const w = dom.window
   t.after(() => w.close())
+  if (phone) Object.defineProperty(w.navigator, 'userAgent', {value:'Mozilla/5.0 (iPhone)'})
   w.matchMedia = (query) => ({ matches: phone && query.includes('max-width'), addEventListener() {} })
   w.ResizeObserver = class {
     observe() {}
@@ -863,10 +864,11 @@ test('Life areas keeps Character links after moving the row and hiding Apple Jou
   for (const icon of icons) {
     const symbol = icon.querySelector('svg.le-area-symbol')
     assert.equal(symbol.getAttribute('fill'), icon.style.getPropertyValue('--dot'))
-    assert.equal(icon.style.getPropertyValue('--area-ink'), '#222126')
+    assert.match(icon.style.getPropertyValue('--area-ink'), /^#[0-9a-f]{6}$/)
     assert.match(icon.style.getPropertyValue('--area-bg'), /color-mix/)
   }
   assert.equal(new Set(icons.map(icon => icon.style.getPropertyValue('--dot'))).size, 12)
+  assert.equal(new Set(icons.map(icon => icon.style.getPropertyValue('--area-ink'))).size, 12)
   assert.ok(icons.every(icon => icon.style.getPropertyValue('--area-ink')))
   assert.ok([...select('.le-stats').querySelectorAll('button')].every(cell => !cell.hasAttribute('style')))
   await select('[aria-label="Character, 1 in 2024"]').click()
@@ -5865,8 +5867,10 @@ for (const phone of [true,false]) test('Journal paragraph spacing preserves blan
   assert.equal(select('[name=notes]').value,'中文\nMore\n\nEnglish')
 })
 
-for (const end of [1,4]) test('Journal toolbar restores iPhone selection after focus resets, end='+end, async t=>{
-  const {remote,click,select} = await screen(t,true)
+for (const phone of [true,false])
+for (const [title,command] of [['Bold','bold'],['Line break','insertLineBreak']])
+for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'Mac')+' selection for '+title+', end='+end, async t=>{
+  const {remote,click,select} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First\nSecond'}))
   await click('read','first')
   await click('edit')
@@ -5878,13 +5882,14 @@ for (const end of [1,4]) test('Journal toolbar restores iPhone selection after f
   doc.execCommand = cmd => { actual = [cmd, selection.anchorNode === target, selection.anchorOffset, selection.focusOffset] }
   selection.setBaseAndExtent(target,1,target,end)
   doc.dispatchEvent(new w.Event('selectionchange'))
-  const button = select('.le-format [title=Bold]')
+  const button = select('.le-format [title="'+title+'"]')
+  if (command === 'insertLineBreak') assert.equal(button.hasAttribute('aria-pressed'),false)
   button.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
   box.focus = () => selection.collapse(box.firstElementChild.firstChild,0)
   selection.collapse(box.firstElementChild.firstChild,0)
   doc.dispatchEvent(new w.Event('selectionchange'))
   button.click()
-  assert.deepEqual(actual,['bold',true,1,end])
+  assert.deepEqual(actual,[command,true,1,end])
 })
 
 for (const phone of [true,false]) test('Journal soft breaks survive save and reopen '+phone, async t => {
@@ -5892,6 +5897,7 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))
   await click('read','first')
   await click('edit')
+  assert.ok(select('.le-format [title="Line break"]'))
   const box = select('.le-rich')
   box.innerHTML = '<div>First\n第二行<br><b>Third</b></div><div>Next</div>'
   box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
@@ -5904,4 +5910,24 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   assert.equal(reopened.children.length,2)
   assert.equal(reopened.firstChild.querySelectorAll('br').length,2)
   assert.equal(reopened.querySelector('strong').textContent,'Third')
+})
+
+for (const phone of [true, false]) test('Journal editor confirms recoverable deletion, phone=' + phone, async t => {
+  const { remote, click, select, data } = await screen(t, phone)
+  await remote(d => { Object.assign(d.events[0], {entryType:'journal', entryTime:'10:20'}) })
+  await click('read', 'first')
+  await click('edit')
+  const proto = select('#le-editor').ownerDocument.defaultView.HTMLDialogElement.prototype
+  proto.showModal = function () { this.open = true }
+  proto.close = function () { this.onclose() }
+  await click('askDelete')
+  select('.le-delete-dialog button').click()
+  assert.ok(select('#le-editor'))
+  assert.ok(!data().events[0].deletedAt)
+  await click('askDelete')
+  select('.le-delete-dialog button:last-child').click()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(!select('#le-editor'))
+  const entry = data().events.find(e => e.id === 'first')
+  assert.ok(entry.archived && entry.deletedAt)
 })

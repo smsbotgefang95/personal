@@ -1310,7 +1310,7 @@
         const active = area === selectedAreaTab;
         const art = areaArt.get(area === 'Family' ? 'Parent' : area);
         const icon = art ? areaSymbol(art, 19) : '';
-        return `<button type="button" class="area-tab${active ? " active" : ""}" style="--area-color:${art?.[0] || 'var(--accent)'}" data-area-tab="${escapeHtml(area)}" aria-pressed="${active}">${icon}${escapeHtml(area)}</button>`;
+        return `<button type="button" class="area-tab${active ? " active" : ""}" style="--area-color:${art?.[0] || 'var(--accent)'};--area-ink:${art?.[1] || 'var(--text)'}" data-area-tab="${escapeHtml(area)}" aria-pressed="${active}">${icon}${escapeHtml(area)}</button>`;
       })
       .join("");
     if (els.areaTabs.innerHTML !== tabs) els.areaTabs.innerHTML = tabs;
