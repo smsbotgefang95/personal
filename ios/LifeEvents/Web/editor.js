@@ -531,7 +531,7 @@ window.journalProse = (text, esc) => text.split(/\r?\n/).map(line => {
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>')
   return heading ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
-}).join('\n').replace(/\n(?:[ \t]*\n)+/g, '<span class="le-paragraph-gap"></span>')
+}).join('\n')
 
 // Keep prose available to search, export and older clients. Formatting stores
 // only block types and UTF-16 run lengths. Never restore user-supplied HTML.
@@ -582,7 +582,7 @@ function renderJournalText(text, format, esc, editing) {
     }
   }
   if (editing && list) html += '</'+list+'>'
-  return editing ? html : html.replace(/\n(?:[ \t]*\n)+/g, '<span class="le-paragraph-gap"></span>')
+  return editing ? html : html
 }
 
 function readJournalText(box) {

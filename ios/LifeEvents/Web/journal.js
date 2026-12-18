@@ -302,10 +302,12 @@
       .join('\n')
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
-  const prose = (x, text) => x.journal
-    ? x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false)
-    : esc(text).replace(/\r?\n(?:[ \t]*\r?\n)+/g, '<span class="le-paragraph-gap"></span>')
-    : noteHTML(text)
+  const prose = (x, text) => {
+    if (!x.journal) return noteHTML(text)
+    const html = x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false) : esc(text)
+    // A single Return and older blank-line separators each get one gap.
+    return html.replace(/\r?\n(?:[ \t]*\r?\n)*/g, '<span class="le-paragraph-gap"></span>')
+  }
   // Keep the original note for searching, editing and existing book sources.
   const displayNote = x => x.raw.focusDate
     ? Journal.dailyText(x.raw,replica.view.data.focus?.['day:'+x.raw.focusDate]).body : x.note

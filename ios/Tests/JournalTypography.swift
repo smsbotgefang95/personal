@@ -38,6 +38,18 @@ struct JournalTypography {
                     }
                     const reader = document.querySelector('.le-note')
                     const editor = document.querySelector('.le-rich')
+                    editor.innerHTML = '<div>First</div>'
+                    editor.focus()
+                    getSelection().collapse(editor.firstChild.firstChild, 5)
+                    document.execCommand('insertParagraph')
+                    document.execCommand('insertText', false, 'Second')
+                    function top(node) {
+                      const range = document.createRange()
+                      range.selectNodeContents(node)
+                      return range.getBoundingClientRect().top
+                    }
+                    const step = top(editor.lastChild.firstChild) - top(editor.firstChild.firstChild)
+                    result.push(Number(step === result[1] && step >= parseFloat(getComputedStyle(editor).lineHeight) + 8))
                     const sample = '周末的计划是去公园散步，然后回家读书。 A walk in the park, then a good book. '.repeat(34)
                     reader.textContent = sample
                     editor.innerHTML = '<div></div>'
@@ -69,8 +81,8 @@ struct JournalTypography {
                         continuation.resume(with: response.map { $0 as! [Double] })
                     }
                 }
-                print(file, "viewport, reader, editor, light match, dark match, width, wrapping, scrolling", result)
-                if result[0] != Double(width) || result[1] != result[2] || result.suffix(5).contains(0) { failed = true }
+                print(file, "viewport, reader, editor, light match, dark match, Return, width, wrapping, scrolling", result)
+                if result[0] != Double(width) || result[1] != result[2] || result.suffix(6).contains(0) { failed = true }
             }
         }
         if failed { exit(1) }

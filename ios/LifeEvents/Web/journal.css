@@ -1,4 +1,5 @@
 #le-journal {
+  --journal-gap: 9px;
   --paper: light-dark(#fffefa, #131e24);
   --ink: light-dark(#202f2c, #ecf2f3);
   --pine: light-dark(#196557, #7ddbc1);
@@ -415,7 +416,11 @@
 #le-journal .le-rich > .le-blank-row,
 #le-journal .le-paragraph-gap {
   display: block;
-  height: 0.25em;
+  height: var(--journal-gap);
+}
+#le-journal .le-rich > :not(.le-blank-row) + :not(.le-blank-row),
+#le-journal .le-rich li + li {
+  padding-block-start: var(--journal-gap);
 }
 #le-journal .le-note {
   margin-top: 7px;
@@ -3063,7 +3068,7 @@ body {
     font-size: 16px;
   }
 }
-#le-journal .le-rich > .le-blank-row { line-height:0.25em; margin:0 }
+#le-journal .le-rich > .le-blank-row { line-height:var(--journal-gap); margin:0 }
 #le-journal .le-rich > .le-blank-row + .le-blank-row { height:0; line-height:0 }
 #le-journal .le-rich h2 { margin:0; font: 750 1.3em/1.6 var(--sans); color:inherit }
 #le-journal .le-rich :is(ul,ol) { margin:0; padding-inline-start:1.6em }
