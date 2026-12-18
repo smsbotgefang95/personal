@@ -47,6 +47,7 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
+          if(msg.op==='timeTotals'){bridge.reads=(bridge.reads||0)+1;return bridge.totals}
           if(msg.op==='bookPDF'){bridge.pdf=msg.payload;return {ok:true}}
           if(msg.op==='bookArchive'){bridge.archive=msg.payload;return {ok:true}}
           if(msg.op==='patterns') return {ok:true,keys:[]}
@@ -2999,4 +3000,44 @@ test('Tag Explorer pages through a long list and updates after sync',async t=>{
   await remote(d=>{d.events.at(-1).entryTags='Other'})
   assert.equal(results().length,23)
   assert.equal(bridge.pushes.length,0)
+})
+for(const phone of [true,false])test('Time Tracker is opt-in, read-only and outside the journal '+phone,async t=>{
+  const {click,select,action,bridge,data}=await screen(t,phone)
+  const original=copy(data())
+  bridge.totals={status:200,value:{kind:'timeTotals',from:'2024-01-01',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
+    rows:[['2026-12-16','Study',5400000],['2026-12-16',null,1800000],['2026-12-01','Study',3600000],['2025-12-01','Study',7200000]]}}
+  await click('year')
+  await click('ttHome')
+  assert.equal(bridge.reads,undefined)
+  await click('ttLoad')
+  assert.match(select('main').textContent,/Tracked · 2h 00m/)
+  await click('ttUnit','Monthly')
+  assert.match(select('main').textContent,/Tracked · 3h 00m/)
+  await click('ttUnit','Yearly')
+  await click('ttShift','-1')
+  assert.match(select('main').textContent,/Tracked · 2h 00m/)
+  await click('ttShift','1')
+  assert.equal(bridge.reads,1)
+  assert.deepEqual(data(),original)
+  await click('ttMap')
+  const fields=select('#tt-editor').querySelectorAll('select')
+  fields[0].value='Intellectual'
+  fields[1].value='Personal'
+  fields[2].value='Learning'
+  await click('ttSave')
+  assert.match(select('main').textContent,/Learning2h 30m/)
+  await click('ttPlan')
+  select('#tt-editor input').value='12'
+  await click('ttSave')
+  assert.match(select('main').textContent,/Planned 12h 00m/)
+  assert.equal(data().timePreferences.Yearly2026,undefined)
+  assert.equal(data().timePreferences['Yearly2026-01-01'][0].hours,12)
+  bridge.totals={status:503}
+  await click('ttLoad')
+  assert.match(select('main').textContent,/previous snapshot/)
+  await click('ttDisconnect')
+  assert.ok(action('ttLoad'))
+  assert.doesNotMatch(select('main').textContent,/Study/)
+  assert.equal(JSON.stringify(data()).includes('5400000'),false)
+  assert.deepEqual(data().events,original.events)
 })

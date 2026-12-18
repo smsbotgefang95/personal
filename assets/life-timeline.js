@@ -157,6 +157,16 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if (p.type==='timePreference') {
+        const other=data.timePreferences?.[p.id]??null
+        check(Array.isArray(p.value)&&(p.id==='mapping'?
+          p.value.every(m=>[m.name,m.area,m.type,m.focus].every(v=>typeof v==='string')):
+          /^(Weekly|Monthly|Yearly)/.test(p.id)&&validDate(p.id.slice(-10))&&
+          p.value.every(m=>typeof m.area==='string'&&Number.isFinite(m.hours)&&m.hours>=0&&m.hours<=8785)))
+        if(!equal(other,p.before)&&!equal(other,p.value))clash(index,p,null,other,p.value)
+        data.timePreferences={...data.timePreferences,[p.id]:p.value}
+        continue
+      }
       if (p.type==='wellness') {
         const v=p.value, other=data.wellness?.[p.id]??null
         check(validDate(v.date)&&['area','daily','moment'].includes(v.kind)&&
@@ -4737,7 +4747,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     const sorted = [...list.values()].sort((a,b)=>
       (!alpha && b.count-a.count) || a.name.localeCompare(b.name))
     return wrap(`${last ? '<div class="le-block">'+esc(last.label)+' · '+last.rows.length+' entries '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
-      ${btn('tmCleanup','Tag Cleanup','le-go')}
+      <div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
+      ${btn('tmCleanup','Tag Cleanup','le-ghost')}</div>
       <p>Select a tag to rename it, merge it or convert it to a person.</p>
       <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
       <div class="le-row">${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
@@ -6090,6 +6101,143 @@ function journalTagFindings(events) {
     }
     render()
   }
+  // One foreground, explicitly requested snapshot. Never put totals in the
+  // journal, navigation history, drafts, backups or the offline retry queue.
+  let timeSnapshot=null, timeRequest=0, timeBusy=false, timeFailure=''
+  const timeUnits=['Weekly','Monthly','Yearly']
+  const timeTypes=['Work','Personal']
+  const timeFocus=['Family','Friends','Health','Learning','Other']
+  const timePrefs=()=>replica.view.data.timePreferences||{}
+  const timeAreas=()=>uniq([...defaultAreas,...areas,...(timePrefs().mapping||[]).map(m=>m.area)]).filter(Boolean)
+  function duration(ms){
+    if(ms>0&&ms<60000)return 'Under 1 min'
+    const minutes=Math.round(ms/60000)
+    return Math.floor(minutes/60)+'h '+String(minutes%60).padStart(2,'0')+'m'
+  }
+  function timePeriod(){
+    return reviewPeriod(state.timeUnit||'Weekly',state.timeAnchor||timeSnapshot.through)
+  }
+  function timeStats(period){
+    const byCategory=new Map(), byArea=new Map(), byType=new Map(), byFocus=new Map()
+    const mappings=new Map((timePrefs().mapping||[]).map(m=>[m.name,m]))
+    const add=(map,key,n)=>map.set(key,(map.get(key)||0)+n)
+    let total=0
+    for(const [date,name,ms] of timeSnapshot.rows){
+      if(date<period.start||date>period.end)continue
+      total+=ms
+      const rule=mappings.get(name)
+      add(byCategory,name,ms)
+      add(byArea,rule?.area||'',ms)
+      add(byType,rule?.type||'',ms)
+      add(byFocus,rule?.focus||'',ms)
+    }
+    return {total,byCategory,byArea,byType,byFocus}
+  }
+  function timeReport(){
+    cover('Where My Time Goes','Time Tracker · Read-only')
+    const error=timeFailure?'<p role="alert">'+esc(timeFailure)+'</p>':''
+    if(!timeSnapshot)return wellBox('<article class="lc-box"><h3>Connect Time Tracker</h3>'+
+      '<p>Use your Life Compass pairing to read daily category totals for this year and the two prior calendar years. No task titles, notes or timer controls are shared.</p>'+
+      '<p>Totals stay in memory until you disconnect or reload. Refresh only when you choose. You can save mappings and time plans separately in Life Compass.</p>'+
+      (timeBusy?'Reading totals…':wellBtn('ttLoad','Read Time Tracker totals','',true))+error+'</article>')
+    const p=timePeriod(), result=timeStats(p), {total,byCategory,byArea,byType,byFocus}=result
+    const prior=reviewPeriod(p.kind,adjacentReview(p,-1))
+    const plan=new Map((timePrefs()[p.kind+p.start]||[]).map(x=>[x.area,x.hours]))
+    function line(label,ms,base=total){
+      return '<div class="tt-line"><div class="le-balance-line"><span>'+esc(label)+'</span><strong>'+duration(ms)+'</strong></div>'+
+        '<div class="le-track"><span style="width:'+(base?100*ms/base:0)+'%"></span></div></div>'
+    }
+    function group(title,keys,values){
+      return '<article class="lc-box"><h3>'+title+'</h3>'+keys.map(k=>line(k,values.get(k)||0)).join('')+
+        (values.has('')?line('Unassigned',values.get('')):'')+'</article>'
+    }
+    const trends=[]
+    for(let cursor=p;cursor.end>=timeSnapshot.from&&trends.length<6;cursor=reviewPeriod(p.kind,adjacentReview(cursor,-1)))
+      trends.push([cursor.label+(cursor.start<timeSnapshot.from||cursor.end>timeSnapshot.through?' · Partial':''),timeStats(cursor).total])
+    const max=Math.max(...trends.map(t=>t[1]))
+    return wellBox(wellRow(timeUnits.map(u=>wellBtn('ttUnit',u,u,p.kind===u)).join(''))+
+      wellRow((prior.end>=timeSnapshot.from?wellBtn('ttShift','Earlier','-1'):'')+'<strong>'+esc(p.label)+'</strong>'+
+        (p.end<timeSnapshot.through?wellBtn('ttShift','Later','1'):''))+
+      '<article class="lc-box"><h3>Tracked · '+duration(total)+'</h3><p>Eastern time · Snapshot '+esc(timeSnapshot.asOf.replace('T',' '))+'</p>'+
+      (p.start<timeSnapshot.from||p.end>=timeSnapshot.through?'<p>Partial period · Includes running time up to refresh.</p>':'')+
+      wellRow(timeBusy?'Refreshing…':wellBtn('ttLoad','Refresh totals')+wellBtn('ttDisconnect','Disconnect'))+error+'</article>'+
+      wellRow(wellBtn('ttMap','Map categories','',true)+wellBtn('ttPlan','Plan hours'))+
+      '<article class="lc-box"><h3>Time by category</h3><p>Tracker category, falling back to list name. Simultaneous categories count once under Overlap.</p>'+
+      ([...byCategory].sort((a,b)=>b[1]-a[1]).map(([name,n])=>line(name??'Overlap',n)).join('')||'No time recorded for this period.')+'</article>'+
+      '<article class="lc-box"><h3>Life areas · Planned and actual</h3><p>Plans cover the entire selected period. Only your mappings assign time.</p>'+
+      uniq([...plan.keys(),...byArea.keys()]).map(k=>line((k||'Unassigned')+(plan.has(k)?' · Planned '+duration(plan.get(k)*3600000):''),byArea.get(k)||0)).join('')+'</article>'+
+      group('Work and personal time',timeTypes,byType)+group('Time together, health and learning',timeFocus,byFocus)+
+      '<article class="lc-box"><h3>'+p.kind+' trend</h3>'+trends.map(([label,n])=>line(label,n,max)).join('')+'</article>')
+  }
+  function timeEditor(){
+    if(!timeSnapshot){cover('Disconnected','');return wellBox('Return to Where My Time Goes.')}
+    const mapping=state.view==='ttMap', prior=state.before||[]
+    cover(mapping?'Map categories':'Plan hours',mapping?'Apply across all periods':state.label)
+    const pick=(key,values,current)=>'<label class="le-field">'+key+'<select><option value="">Unassigned</option>'+
+      values.map(v=>'<option value="'+esc(v)+'" '+(v===current?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
+    return wellBox('<p>'+(mapping?'Assign categories to life areas, work or personal time, and a focus. Leave any selection blank to skip it.':'Enter decimal hours for the whole period. Leave blank to omit a plan.')+
+      ' Only saved preferences sync with Life Compass. Time Tracker stays unchanged.</p>'+
+      '<div id="tt-editor">'+state.names.map((name,i)=>{
+        const old=prior.find(m=>(mapping?m.name:m.area)===name)
+        return '<article class="lc-box"><h3>'+esc(name)+'</h3>'+(mapping?
+          pick('Life area',state.options,old?.area)+pick('Time type',timeTypes,old?.type)+pick('Focus',timeFocus,old?.focus):
+          '<label class="le-field">Planned hours<input inputmode="decimal" type="number" min="0" step="any" value="'+esc(old?.hours??'')+'"></label>')+'</article>'
+      }).join('')+'</div>'+wellRow(wellBtn('ttSave',mapping?'Save mappings':'Save plan','',true)+wellBtn('back','Cancel')))
+  }
+  async function timeAction(action,value){
+    if(action==='ttHome')change('ttHome')
+    else if(action==='ttLoad'){
+      if(timeBusy||browser)return
+      const token=++timeRequest
+      timeBusy=true
+      timeFailure=''
+      render()
+      try{
+        const result=await native({op:'timeTotals'})
+        if(token!==timeRequest)return
+        const x=result?.value
+        if(result.status!==200||x?.kind!=='timeTotals'||!Journal.validDate(x.from)||!Journal.validDate(x.through)||
+          !Array.isArray(x.rows)||!x.rows.every(([d,k,n])=>Journal.validDate(d)&&(k===null||typeof k==='string')&&Number.isSafeInteger(n)&&n>0))throw Error()
+        timeSnapshot=x
+      }catch{
+        timeFailure='Unable to read totals. Check pairing and connectivity.'+(timeSnapshot?' Showing the previous snapshot.':'')
+      }finally{if(token===timeRequest)timeBusy=false}
+      if(state.view!=='ttHome'||token!==timeRequest)return
+    }else if(action==='ttDisconnect'){
+      timeRequest++
+      timeSnapshot=null
+      timeFailure=''
+      state.timeAnchor=null
+    }else if(!timeSnapshot)return
+    else if(action==='ttUnit'){state.timeUnit=value;state.timeAnchor=timeSnapshot.through}
+    else if(action==='ttShift')state.timeAnchor=adjacentReview(timePeriod(),Number(value))
+    else if(action==='ttMap'||action==='ttPlan'){
+      const p=timePeriod(), mapping=action==='ttMap'
+      const key=mapping?'mapping':p.kind+p.start
+      change(action,key)
+      state.label=p.label
+      state.before=timePrefs()[key]||null
+      state.options=timeAreas()
+      state.names=mapping?uniq([...timeSnapshot.rows.map(r=>r[1]),...(state.before||[]).map(m=>m.name)]).filter(Boolean).sort((a,b)=>a.localeCompare(b)):
+        uniq([...state.options,...(state.before||[]).map(m=>m.area)])
+    }else if(action==='ttSave'){
+      const values=[]
+      for(const [i,card] of Array.from($('#tt-editor').children).entries()){
+        const name=state.names[i]
+        if(state.view==='ttMap'){
+          const [area,type,focus]=Array.from(card.querySelectorAll('select'),el=>el.value)
+          if(area||type||focus)values.push({name,area,type,focus})
+        }else{
+          const input=card.querySelector('input')
+          if(!input.validity.valid||Number(input.value)>8785)return notify('Enter valid hours for '+name)
+          if(input.value!=='')values.push({area:name,hours:Number(input.value)})
+        }
+      }
+      if(!await savePlanEdit({type:'timePreference',id:state.ref,before:state.before,value:values}))return
+      undo()
+    }
+    render()
+  }
   function balanceView() {
     const report = balanceData(state.days || 30,state.anchor)
     const {rows,counts,days,range,previous,targets} = report
@@ -6113,7 +6261,7 @@ function journalTagFindings(events) {
         'le-balance-card',r.name,`style="${ac(r.index)}"`)
     }
     return `<div class="le-length le-balance">
-      ${wellRow(wellBtn('wbEnergy','My Energy & Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
+      ${wellRow((browser?'':wellBtn('ttHome','Where My Time Goes'))+wellBtn('wbEnergy','My Energy & Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
       ${wellRow(reviewKinds.map(k=>wellBtn('balanceUnit',k,k,k===days)).join(''))}
       ${reviewKinds.includes(days)?wellRow(wellBtn('balanceShift','Earlier','-1')+(report.end<today()?wellBtn('balanceShift','Later','1'):'')+'<span>'+range+'</span>'):''}
       <div class="le-filters" role="group" aria-label="Period ending today">
@@ -6720,7 +6868,7 @@ function journalTagFindings(events) {
     undo()
     render()
   }
-  const centers = {bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -7090,9 +7238,11 @@ function journalTagFindings(events) {
     const retained=state.application.evidence.filter(key=>!shown.has(key))
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
+  const explorer = typeof createTagExplorer === 'function' && createTagExplorer({btn,esc,compact,cover})
   let tagManager
   const manager = () => tagManager ??= createTagManager({replica,btn,esc,cover,render,notify,main})
   const renderers = {
+    tagExplorer: () => explorer.show(state.explore,stories,areas),
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bkAnnual:bookPage,bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
@@ -7109,7 +7259,7 @@ function journalTagFindings(events) {
     people: directory,
     merge: mergePeople,
     vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
-    patterns: patternsView, wbEnergy:energyView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
+    patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbEnergy:energyView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:center,
     year: review,
     guide,
@@ -7201,12 +7351,12 @@ function journalTagFindings(events) {
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
+      tagExplorer: 'Tag Explorer', tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -7414,6 +7564,8 @@ function journalTagFindings(events) {
         (filter === 'favorites' ? x.fav : x.journal === (filter === 'journal')))
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
+    const browseTags = explorer && ['all','journal'].includes(filter)
+      ? btn('tagExplorer','Tag Explorer' + I('right',14),'le-tag-review') : ''
     const missing = untagged().length
     const reviewTags = missing && ['all','journal'].includes(filter)
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
@@ -7437,7 +7589,7 @@ function journalTagFindings(events) {
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + browseTags + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -7652,7 +7804,7 @@ function journalTagFindings(events) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    if (saving || editor || ['lsEditor','bkBuilder','wbEditor'].includes(state.view)) return
+    if (saving || editor || ['lsEditor','bkBuilder','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -7813,6 +7965,15 @@ function journalTagFindings(events) {
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if (action === 'tagExplorer' && explorer) {
+      change(action)
+      state.explore = explorer.initial()
+      return render()
+    }
+    if (state.view==='tagExplorer' && action.startsWith('te')) {
+      explorer.act(state.explore,action,value)
+      return render(action==='teMore'?scroller.scrollTop:0)
+    }
     if (action === 'tagManager') {
       manager().reset()
       change(action)
@@ -7822,6 +7983,7 @@ function journalTagFindings(events) {
       return manager().act('tmCancel')
     if (action==='untagged' && !browser) manager().reset()
     if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
+    if(action.startsWith('tt'))return timeAction(action,value)
     if(action.startsWith('wb')) return wellAction(action,value)
     if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
     if(action.startsWith('bk')) return bookshelf().act(action,value)
@@ -8343,6 +8505,7 @@ function journalTagFindings(events) {
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
     if(event.target.closest('#wb-fields')) return void wellDraft().then(ok=>{if(!ok) notify('Draft could not be stored on this device.')})
     if(event.target.id==='wb-query'){

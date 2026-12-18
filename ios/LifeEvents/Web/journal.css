@@ -2726,3 +2726,8 @@ body {
 #le-journal .te-meta {display:grid; grid-template-columns:72px 1fr; align-items:baseline; margin:4px 0; color:var(--body)}
 #le-journal .te-meta small {color:var(--sub)}
 #le-journal .te-meta strong {color:var(--pine)}
+#le-journal .tt-line { margin-block:16px }
+#le-journal .tt-line strong { white-space:nowrap }
+#le-journal .tt-line .le-track { display:block; margin-top:6px; background:var(--mist,#dededc); height:7px; border-radius:6px }
+#le-journal .tt-line .le-track span { display:block; border-radius:6px; height:100%; background:var(--pine) }
+#le-journal #tt-editor select { width:100%; min-width:0 }
