@@ -341,14 +341,19 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       <div class="le-row"><span id="tm-shown">${shown.length} shown</span>${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}</div>
       ${controls}
       <p id="tm-empty" ${shown.length?'hidden':''}>No matching tags</p>
+      <div class="tm-list">
+      <div class="tm-heading"><span>Tag</span><span>Life Area</span><span>Uses</span></div>
       ${sorted.map(t=>{
         const attrs = 'data-count="'+t.count+'" data-parents="'+esc(JSON.stringify(t.parents || []))+'" data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area,t.parents,t.count)?'':'hidden')
-        const caption = '<span class="tm-caption"><b>#'+esc(t.name)+'</b> '+
-          '<span class="tm-area">'+esc(t.area || 'Unassigned')+'</span>'+
-          (t.parents?.length ? '<small>Under '+t.parents.map(n=>'#'+esc(n)).join(', ')+'</small>' : '')+'</span>'
+        const parents = t.parents?.length ? `<small>
+          <svg aria-hidden="true" width="17" height="16" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M2 5V4Q2 2 4 2H8L10 4H16Q18 4 18 6V14Q18 16 16 16H4Q2 16 2 14Z M2 7H18"/>
+          </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
+        const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${parents}</span>
+          <span class="tm-area">${esc(t.area || 'Unassigned')}</span>`
         if (!group) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
-      }).join('')}`)
+      }).join('')}</div>`)
   }
   const modes = {tmAreaMode:'Assign Life Area',tmParentMode:'Add parent tag',
     tmRemoveParent:'Remove parent',tmReplaceParent:'Replace parent',tmMergeMode:'Merge tags',tmDeleteMode:'Delete tags'}
