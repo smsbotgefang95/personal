@@ -698,6 +698,7 @@ function mountJournalTools(notes, esc, format, update) {
     button.onpointercancel = () => { pressed = null }
     button.onmousedown = event => event.preventDefault()
     button.onclick = () => {
+      if (!pressed && document.activeElement === box) refresh()
       const range = pressed || saved
       pressed = null
       if (document.activeElement !== box) box.focus({preventScroll:true})
