@@ -17,7 +17,14 @@ function tagGraph(catalog = []) {
     const leaves = names.filter(n=>!ancestors.has(key(n)))
     return leaves.length ? leaves : names
   }
-  return {expand,specific,cyclic:()=>[...parents].some(([id,names])=>
+  function paths(name, seen = new Set()) {
+    const id = key(name)
+    const next = (parents.get(id) || []).filter(p => !seen.has(key(p)) && key(p) !== id)
+    if (!next.length) return [[name]]
+    const branch = new Set(seen).add(id)
+    return next.flatMap(p => paths(p, branch).map(path => [...path, name]))
+  }
+  return {expand,specific,paths,cyclic:()=>[...parents].some(([id,names])=>
     expand(names).some(n=>key(n)===id))}
 }
 

@@ -3,7 +3,7 @@
 // Amounts are integer USD cents. No financial values go into events or books.
 window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId,esc,btn,link,cover,native,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,privacy,timeBusy,timeSnapshot,timeStats,timeFailure,duration}){
   const names={money:'My Relationship With Money',lifeReview:'Financial Freedom & Life Review',live:'My Freedom to Live',owner:'Business Owner Freedom',scenario:'Financial What-If Scenarios',funding:'Funding My Life Dreams',definition:'My Definition of Financial Freedom',lifestyle:'My Ideal Lifestyle & Cost of Living',snapshot:'My Financial Independence Dashboard'}
-  const verbs={money:'Reflect on money',lifeReview:'Write a private review',owner:'Plan my role',scenario:'Create a scenario',funding:'Plan funding',definition:'Write a definition',lifestyle:'Create a lifestyle',snapshot:'Record a snapshot'}
+  const verbs={money:'Reflect on money',lifeReview:'Write a private review',owner:'Model hours and income',scenario:'Create a scenario',funding:'Plan funding',definition:'Write a definition',lifestyle:'Create a lifestyle',snapshot:'Record a snapshot'}
   const prompts={freedom:'What does financial freedom mean to me?',work:'What would I do if I no longer needed to work for money?',enough:'How much is enough for me?',life:'What lifestyle would make me genuinely happy?',protect:'What am I unwilling to sacrifice?',business:'What responsibility would I keep in my business?',family:'What would I like to provide for my family?',regret:'What would I regret postponing?'}
   const categories=['Housing and utilities','Food and household','Transportation','Healthcare and insurance','Family support','Travel and adventures','Education','Entertainment and hobbies','Giving','Taxes','Home maintenance','Unexpected expenses']
   const balances={assets:['Cash and savings','Retirement accounts','Other investments','Real estate at market value','Business ownership','Other assets'],debts:['Mortgages','Other liabilities'],income:['Net rental income','Business distributions independent of my work','Investment income','Social Security and pensions','Other independent income']}
@@ -29,7 +29,7 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
     owner:{
       help:'Compare weekly hours and annual owner income today with a business that runs without you. Enter net distributions after replacement costs. Exclude sale proceeds.',
       fields:{hours:'Current weekly hours',target:'Desired weekly hours',pay:'Current annual owner income',residual:'Annual income without daily work'},
-      notes:{role:'What still depends on me?',delegate:'What could I delegate, automate or stop?',keep:'What would I keep doing?',absence:'What would break if I left for 90 days?',next:'Next step and who can take it'}
+      notes:{role:'Responsibilities',delegate:'Delegation, automation and changes',keep:'Work to keep',absence:'90-day absence',next:'Next step and owner'}
     },
     scenario:{
       help:'Compare working less, stepping away or selling. Use annual after-tax amounts. Include each income stream once. One-time capital stays separate from recurring income.',
@@ -57,25 +57,48 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
     const independent=x.business+x.other,gap=x.living-independent-x.earned
     return [['Annual cost',money(x.living)],['Business distributions',money(x.business)],['Other independent income',money(x.other)],['Independent income',money(independent)],['Active work',money(x.earned)],['Gap without active work',money(x.living-independent)],[gap<0?'Annual surplus':'Annual gap',money(Math.abs(gap))],['Accessible capital',money(x.capital)],['Transition costs',money(x.once)],['Capital after transition',money(x.capital-x.once)]]
   }
+  // The operational questionnaire stays in My Future Life. Only its reference,
+  // an editable name and the target used in a dated scenario cross into Finance.
+  const independence=key=>data.lifeStory?.[key]?.kind==='independence'?data.lifeStory[key]:null
+  function applyRole(x,source){
+    if(!source)return
+    if(!x.title)x.title=source.title
+    if(!x.target&&source.hours!=null&&String(source.hours).trim()!==''){
+      const n=Number(source.hours)
+      if(Number.isFinite(n)&&n>=0&&n<=168)x.target=String(Math.round(n*100)/100)
+    }
+  }
+  function rolePicker(x){
+    const options=Object.values(data.lifeStory||{}).filter(s=>s.kind==='independence').sort((a,b)=>b.date.localeCompare(a.date))
+    if(!options.length&&!x.independence)return ''
+    const choices=[['','Standalone scenario'],...options.map(s=>[s.id,s.title+' · '+s.date])]
+    if(x.independence&&!independence(x.independence))choices.push([x.independence,'Plan unavailable'])
+    return pick('independence','My Business Independence',x.independence,choices)+
+      button('fiUseRole','Fill blank name and target from plan')+
+      note('Responsibilities and handoffs stay in My Future Life. Check the hours below. Each scenario keeps its own target, even if the source changes.')
+  }
   function planReport(x){
     const dream=x.dream&&data.dreams?.[x.dream]
     return box(x.title,(dream?note('Linked dream · '+dream.title)+button('drDetail','View dream',x.dream):x.dream?note('Linked dream unavailable'):'')+
+      (x.kind==='owner'&&x.independence?(independence(x.independence)?
+        link('lsOpen','My Business Independence · '+independence(x.independence).title,x.independence):note('Linked business plan unavailable')):'')+
       (x.idealLife?button('lsOpen','My Ideal Lifestyle · '+(data.lifeStory?.[x.idealLife]?.title||'View'),x.idealLife):'')+
       (x.source?note('Lifestyle · '+(db[x.source]?.title||'Saved cost')):'')+pairs(metrics(x))+
       Object.entries(plans[x.kind].notes).map(([k,t])=>x[k]?note(t+' — '+x[k]):'').join(''))
   }
   function planFields(x){
     const p=plans[x.kind]
-    let h=field('title','Plan name',x.title)+note(p.help)
+    let h=(x.kind==='owner'?rolePicker(x):'')+field('title','Plan name',x.title)+note(p.help)
     if(x.kind==='funding')h+=pick('dream','Bucket list',x.dream,[['','Standalone plan'],...Object.values(data.dreams||{}).map(d=>[d.id,d.title])])
     if(x.kind==='scenario')h+=pick('idealLife','My Ideal Lifestyle',x.idealLife,[['','No link'],...Object.values(data.lifeStory||{}).filter(l=>l.kind==='idealLife').map(l=>[l.id,l.title])])
     if(x.kind==='scenario')h+=pick('source','Recurring cost',x.source,[['','Enter manually'],...list('lifestyle').map(l=>[l.id,l.title+' · '+l.date+' · '+money(annual(l))])])+note('A linked lifestyle replaces the manual cost. Include one-time costs only below.')
+    const notes=Object.entries(p.notes).map(([k,t])=>field(k,t,x[k],'long')).join('')
     return h+note('Blank amounts count as zero. Money is in USD.')+Object.entries(p.fields).map(([k,t])=>field(k,t,x[k],'cash')).join('')+
-      Object.entries(p.notes).map(([k,t])=>field(k,t,x[k],'long')).join('')
+      (x.kind==='owner'?'<details'+(Object.keys(p.notes).some(key=>x[key])?' open':'')+'><summary>Private scenario notes (optional)</summary>'+notes+'</details>':notes)
   }
   function tracker(){
     const controls=timeBusy?note('Reading totals…'):row(button('ttLoad',timeSnapshot?'Refresh totals':'Read Time Tracker totals')+(timeSnapshot?button('ttDisconnect','Disconnect'):''))
-    let h=controls+note('Read-only · Last 28 calendar days through the latest available date. Uses Where My Time Goes mappings. Totals stay in memory.')+(timeFailure?note(timeFailure):'')
+    let h=controls+note('Read-only · Last 28 calendar days through the latest available date. Includes every category mapped to Work in Where My Time Goes. My Business Independence counts In Business and On Business only. Totals stay in memory.')+(timeFailure?note(timeFailure):'')
     if(timeSnapshot){
       const end=timeSnapshot.through,start=new Date(Date.parse(end)-27*86400000).toISOString().slice(0,10)
       const {byType,byCategory,total}=timeStats({start,end})
@@ -216,7 +239,9 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
     const formula=k==='money'?'Reflect on money beliefs and financial lessons. Link decisions, lessons and your life story privately.':k==='lifeReview'?(state.financePeriod?.label||'Monthly, quarterly or yearly')+' · Reflect on time, trade-offs and what enough means to you.':plans[k]?.help || (k==='snapshot'?'Net worth = assets − liabilities. Annual gap = recurring cost − independent income. Coverage = independent income ÷ recurring cost × 100. A negative gap is a surplus. No coverage ratio is shown for zero cost.':
       k==='lifestyle'?'Annual recurring cost = monthly expenses × 12 + annual expenses. Divide by 12 for the monthly equivalent. One-time items are separate.':'Revisit your definition over time. Every revision keeps its original date and answers.')
     const draftsHere=Object.entries(drafts).filter(([key,d])=>key.startsWith('finance:')&&d.fields.kind===k)
-    return wrap(row(button('fiSample','Fictional example',k)+button('fiConsent',verbs[k],k,true))+
+    const role=k==='owner'?box('My Business Independence',note('Plan responsibilities, handoffs and time away in My Future Life. Reuse the plan here to explore changes in hours and income.')+
+      button('lsFuturePage','Open business plans','independence')):''
+    return wrap(role+row(button('fiSample','Fictional example',k)+button('fiConsent',verbs[k],k,true))+
       note(formula)+(k==='owner'?tracker():'')+(k==='snapshot'?note('Missing asset, debt and income lines count as zero. This is a snapshot, not a forecast.'):'')+box(visible?'Private records':'Private records hidden',row(button('fiReveal',visible?'Hide private records':'Reveal private records'))+
       (visible?draftsHere.map(([key])=>button('fiResume','Continue local draft',key.slice(8))).join('')+
         (rows.length?note('Most recent first'):'No saved records yet.'):'') )+
@@ -229,7 +254,8 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
   }
   function consent(){
     cover(verbs[id],names[id])
-    return wrap(box('Before you begin',note(policy)+note(storage)+note(protection)+row(button('fiBegin','Continue to private entry',id,true)+button('back','Cancel'))))
+    const source=id==='owner'&&independence(state.independence)
+    return wrap(box('Before you begin',(source?note('Link “'+source.title+'” and fill the name and desired hours. You can review them before saving.'):'')+note(policy)+note(storage)+note(protection)+row(button('fiBegin','Continue to private entry',id,true)+button('back','Cancel'))))
   }
   const blank=name=>({name,amount:'',unit:'Annual'})
   function line(k,x,i){
@@ -293,6 +319,7 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
       for(const key of Object.keys(p.fields)){
         x[key]=key==='living'&&x.source?annual(db[x.source]):cents(x[key]||'0')
       }
+      if(x.kind==='owner'&&x.independence&&!independence(x.independence))throw Error('Select an available business plan or choose a standalone scenario.')
       if(x.kind==='owner'&&(x.hours>16800||x.target>16800))throw Error('Weekly hours cannot exceed 168.')
       return {...x,id,created:new Date().toISOString()}
     }
@@ -333,6 +360,10 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
       for(const n of Object.keys(plans[k].fields))x[n]=old?String(old[n]/100):''
       if(k==='scenario')Object.assign(x,{source:old?.source||'',idealLife:old?.idealLife||''})
       if(k==='funding')x.dream=old?.dream||''
+      if(k==='owner'){
+        x.independence=old?.independence||state.independence||''
+        if(!old)applyRole(x,independence(x.independence))
+      }
     }
     if(k==='definition'&&old)for(const name of Object.keys(prompts))x[name]=old[name]
     if(k==='lifestyle')Object.assign(x,{title:old?.title||'',stage:old?.stage||'',costs:categories.map(name=>({...blank(name),unit:'Monthly'}))})
@@ -345,7 +376,22 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
     getState().work=x
   }
   async function act(a,v){
-    if(a==='fiPeriod'){
+    if(a==='fiOwnerFrom'){
+      if(!independence(v))return notify('This plan is unavailable.')
+      privacy.open=false
+      change('fiSection','owner')
+      change('fiConsent','owner')
+      getState().independence=v
+    }else if(a==='fiUseRole'){
+      if(!privacy.open||state.view!=='fiEditor'||state.work.kind!=='owner')return
+      read()
+      const source=independence(state.work.independence)
+      if(!source)return notify('Choose a business plan first.')
+      applyRole(state.work,source)
+      for(const key of ['title','target'])root().querySelector('[name='+key+']').value=state.work[key]
+      input()
+      return
+    }else if(a==='fiPeriod'){
       const [kind,date]=v.split(':')
       privacy.open=false
       change('fiSection','lifeReview')

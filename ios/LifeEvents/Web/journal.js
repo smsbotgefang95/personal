@@ -112,7 +112,8 @@
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const navs = { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' }
+  const primaryTabs = {today:'Today',timeline:'Timeline',areas:'Life Areas',year:'Review'}
+  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' } : {...primaryTabs,people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -248,10 +249,26 @@
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
   const sortedAreaIds = ids => orderAreas(ids, i => areas[i])
+  function cardPaths(x, areaIds) {
+    const groups = new Map(areaIds.map(id => [id, []]))
+    const loose = []
+    const chip = name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)
+    for (const name of sortedLabels(hierarchy.specific(x.entryTags))) {
+      const id = areas.indexOf(tagAreas.get(name.toLowerCase()))
+      const group = groups.get(id) || loose
+      for (const path of hierarchy.paths(name)) group.push(path.map(chip))
+    }
+    const trail = parts => '<span class="le-trail">' + parts.map((part,i) =>
+      i ? '<span class="le-step"><span aria-hidden="true">›</span>' + part + '</span>' : part
+    ).join('') + '</span>'
+    return [...groups].map(([id, paths]) => paths.length
+      ? paths.map(path => trail([tag(id), ...path])).join('')
+      : tag(id)).join('') + loose.map(trail).join('')
+  }
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(hierarchy.specific(x.entryTags)).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -277,12 +294,18 @@
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => x.journal ? esc(text) : noteHTML(text)
-  const entry = (x) =>
-    `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', prose(x, x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x, sortedPerson)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+  // Keep the original note for searching, editing and existing book sources.
+  const displayNote = x => x.raw.focusDate
+    ? Journal.dailyText(x.raw,replica.view.data.focus?.['day:'+x.raw.focusDate]).body : x.note
+  const excerpt = x => displayNote(x) || (x.raw.focusDate ? x.lesson : '')
+  const entry = (x) => {
+    const text = excerpt(x)
+    return `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x, sortedPerson)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+  }
   function compact(x, show = false, lesson = false) {
     return btn(
       'read',
-      `<span><span class="le-mini">${esc(displayDate(x))}${x.journal ? ' · ' + journalLabel(x) : ''}</span><span class="le-name">${esc(x.title)}</span>${show ? `<span class="le-quote">${lesson ? esc(x.lesson || x.next) : prose(x, x.note)}</span>` : ''}</span>${I('right', 16)}`,
+      `<span><span class="le-mini">${esc(displayDate(x))}${x.journal ? ' · ' + journalLabel(x) : ''}</span><span class="le-name">${esc(x.title)}</span>${show ? `<span class="le-quote">${lesson ? esc(x.lesson || x.next) : prose(x, excerpt(x))}</span>` : ''}</span>${I('right', 16)}`,
       'le-compact',
       x.id,
     )
@@ -436,8 +459,8 @@
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
-    cover('Life areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? btn('tagManager','Manage tags','le-ghost') : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
+    cover(browser?'Life areas':'Life Areas', totals(allByYear()) + ' in ' + state.year)
+    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+toolsLink()+btn('tagManager','Manage tags','le-ghost')+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
@@ -467,7 +490,7 @@
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + (state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year))
     cover(head, sub)
-    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${mode?'<div class="le-row lc-area-links">'+workLinks('person:'+ref)+'</div>':!browser && view==='area'?areaTools(head):''}${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
   // UTC here represents calendar dates only. Daylight saving must not shorten a week.
@@ -615,7 +638,7 @@
   function reviewSources(list) {
     if (!list.length) return ''
     return `<details class="le-revisit"><summary>Revisit ${memories(list.length)}</summary>
-      ${list.map(x => ratings(x) + compact(x, true) + (x.lesson ? '<p>Lesson · ' + esc(x.lesson) + '</p>' : '')).join('')}
+      ${list.map(x => ratings(x) + compact(x, !!displayNote(x)) + (x.lesson ? '<p>Lesson · ' + esc(x.lesson) + '</p>' : '')).join('')}
       </details>`
   }
   function reviewKey(period) {
@@ -1617,6 +1640,10 @@
     const logs = entries.filter(([,x])=>!x.removed && !x.sourceId)
     const manual = new Set(logs.map(([,x])=>x.date))
     const review = []
+    if(!findMatches&&!entries.some(([,x])=>x.sourceId&&!x.removed)){
+      logs.sort((a,b)=>b[1].date.localeCompare(a[1].date))
+      return {logs,review}
+    }
     const groups = [
       ['meet','met','meeting'],['friend','friends','朋友','好友'],
       ['exercise','exercised','exercising','workout','锻炼','运动','健身'],
@@ -2094,8 +2121,83 @@
       ${[['Reason',r.reason],['Expected',r.expected],['Review date',r.reviewDate],['Actual',r.actual],['Met expectations',r.outcomeMatch],['Would I do it again?',r.again]].filter(([,v])=>v).map(([k,v])=>`<p><strong>${k}</strong> · ${esc(v)}</p>`).join('')}
       ${link('edit','Review decision',x.id)}${link('pvEdit','Values & trade-offs','entry:'+x.id)}</section>`
   }
+  // Each original owns its state. Group tasks by source, never by a fuzzy title
+  // match. Changing one journal status cannot affect the other status or a plan.
+  function followUps() {
+    const now=state.asOf=today(), data=replica.view.data
+    const choices=['Journal','Relationships','Goals','Commitments','Dreams']
+    const matches=status=>!state.statusFilter||state.statusFilter===status
+    const include=source=>!state.sourceFilter||source===state.sourceFilter
+    const cards=[]
+    const add=(source,title,body,when='')=>{
+      if(!body)return
+      cards.push({when:when||'9999-12-31',html:`<article class="le-block lc-follow">
+        <p class="le-mini">${source}</p><h3>${title}</h3>${body}</article>`})
+    }
+    const select=(label,values,current,attrs)=>`<select class="le-select" aria-label="${esc(label)}" ${attrs}>${values.map(v=>
+      `<option value="${esc(v)}" ${v===current?'selected':''}>${esc(v||label)}</option>`).join('')}</select>`
+    const filters=select('All sources',['',...choices],state.sourceFilter,'data-filter="sourceFilter"')+
+      select('All statuses',['',...statuses],state.statusFilter,'data-filter="statusFilter"')
+    const line=(body,control)=>'<div class="lc-follow-line"><span>'+body+'</span>'+control+'</div>'
+    const labelDate=(date,kind='Due')=>date?'<small>'+kind+' · '+esc(date)+'</small>':''
+    if(include('Journal'))for(const x of stories){
+      const r=x.raw
+      const field=(key,title)=>select(title+' · '+x.title,statuses,r[key]||'Open',
+        `data-status="${key}" data-id="${esc(x.id)}"`)
+      const review=r.decision&&matches(r.reviewStatus||'Open')
+      const step=x.next.trim()&&matches(r.actionStatus||'Open')
+      if(!review&&!step)continue
+      const due=review&&r.reviewDate
+      const late=due&&due<now&&(r.reviewStatus||'Open')==='Open'
+      const body=(review?line(link('edit','Review decision',x.id)+labelDate(due,late?'Overdue':'Review date'),
+        field('reviewStatus','Decision review')):'')+
+        (step?line(esc(x.next),field('actionStatus','Next step')):'')
+      add('Journal · '+esc(displayDate(x)),link('read',x.title,x.id),body,due)
+    }
+    if(include('Relationships'))for(const r of Object.values(data.relationships||{})){
+      if(r.kind!=='stay'||!(r.promise?.trim()||r.reconnect||r.reminder)||!matches(r.done?'Completed':'Open'))continue
+      const name=PeopleMerge.normalize(data,r.person)||'Relationship'
+      add('Relationships',link('rcNotice',name,r.id),line(esc(r.promise?.trim()||'Reconnect')+
+        labelDate(r.reminder,'Reminder'),link('rcEdit',r.done?'Completed · Edit':'Update promise',r.id)),r.reminder)
+    }
+    if(include('Goals'))for(const id of goalIds()){
+      const g=goals()[id]
+      if(!['Active','Completed'].includes(g.status))continue
+      const steps=uniq(milestoneLines(g)).map(text=>({text,
+        date:g.milestoneDates?.find(m=>m.text===text)?.date,
+        done:g.completedSteps?.find(m=>m.text===text)?.date}))
+        .filter(t=>(t.done||g.status==='Active')&&matches(t.done?'Completed':'Open'))
+      if(!steps.length&&(!g.deadline||!matches(g.status==='Active'?'Open':'Completed')))continue
+      const body=steps.map(t=>line(esc(t.text),labelDate(t.done||t.date,t.done?'Completed':'Due'))).join('')+
+        line(labelDate(g.deadline,'Goal date'),link('goalEdit','Update milestones',id))
+      add('Goals',link('seeGoal',g.title,id),body,[...steps.map(t=>t.date),g.deadline].filter(Boolean).sort()[0])
+    }
+    if(include('Commitments'))for(const [id,r] of plans()){
+      const p=r.plan
+      if(!livePlan(p,now))continue
+      const period=p.frequency==='Daily'?{start:now,end:now}:reviewPeriod(p.frequency,now)
+      const count=progress(r,now,false).logs.filter(([,v])=>v.date>=period.start&&v.date>=p.start&&v.date<=now).length
+      const met=count>=p.target
+      if(!matches(met?'Completed':'Open'))continue
+      const end=p.end&&p.end<period.end?p.end:period.end
+      add('Commitments',link('seePlan',p.title,id),line(esc(p.frequency)+' · '+count+' / '+p.target+
+        labelDate(end,'Through'),met?'Target met':link('planLog','Log completion',id)),end)
+    }
+    if(include('Dreams'))for(const d of Object.values(data.dreams||{})){
+      if(['No longer interested','Experienced','Reflected upon'].includes(d.stage))continue
+      const steps=(d.checklist||[]).filter(t=>t.text&&matches(t.done?'Completed':'Open'))
+      if(steps.length)add('Dreams',link('drPrepare',d.title,d.id),
+        steps.map(t=>line(esc(t.text),t.done?'Done':'')).join('')+
+        line(labelDate(d.scheduled,'Planned'),link('drPlan','Update checklist',d.id)),d.scheduled)
+    }
+    cards.sort((a,b)=>a.when.localeCompare(b.when))
+    cover(centers.follow,num(cards.length,'record'))
+    return `<div class="le-length le-form le-center"><div class="le-pair">${filters}</div>
+      <p class="le-mini">Updates stay with the original record. Commitments show progress for the current period.</p>
+      <div id="le-center-results">${cards.map(c=>c.html).join('')||'<p>No matching follow-ups.</p>'}</div></div>`
+  }
   function center(){
-    const lessons=state.view==='lessons', decisions=state.view==='decisions'
+    const lessons=state.view==='lessons'
     cover(centers[state.view], 'Across all years')
     const rows=[]
     const counts=new Map()
@@ -2107,7 +2209,6 @@
           rows.push({x,key,text:x.lesson})
         }
       }else{
-        if(!decisions && x.next.trim()) rows.push({x,text:x.next,field:'actionStatus'})
         if(x.raw.decision) rows.push({x,text:'Review decision',field:'reviewStatus'})
       }
     }
@@ -2123,7 +2224,7 @@
       ${pickFilter('personFilter','All people',items.flatMap(x=>x.people).sort())}</div>
       <div class="le-pair">${pickFilter('yearFilter','All years',items.map(x=>x.period.slice(0,4)))}
       ${pickFilter('kindFilter','All lessons',['Bookmarked','Recurring'])}</div>`:
-      `${decisions?btn('decide','New decision','le-go'):''}${pickFilter('statusFilter','All statuses',statuses)}`
+      `${btn('decide','New decision','le-go')}${pickFilter('statusFilter','All statuses',statuses)}`
     const cards=rows.filter(({x,key,field})=> lessons?
       (!state.areaFilter||x.tags.some(i=>areas[i]===state.areaFilter)) &&
       (!state.personFilter||x.people.includes(state.personFilter)) &&
@@ -2132,24 +2233,81 @@
       [x.lesson,x.title].join(' ').toLowerCase().includes((state.query||'').trim().toLowerCase()):
       !state.statusFilter || (x.raw[field]||'Open')===state.statusFilter
     ).map(({x,key,text,field})=>{
-      const review=field==='reviewStatus'
-      const due=review && x.raw.reviewDate
       return `<article class="le-block">${tags(x)}<p class="le-mini">${esc(displayDate(x))} · ${link('read',x.title,x.id)}</p>
-      ${decisions?decisionInfo(x):`<h3>${esc(text)}</h3>`}
+      ${lessons?`<h3>${esc(text)}</h3>`:decisionInfo(x)}
       ${lessons?`<div class="le-row">${btn('bookmark',x.fav?'Bookmarked':'Bookmark','le-ghost',x.id)}
       ${btn('pvLesson','Create principle','le-ghost',x.id)}
       ${valueLinks('entry:'+x.id)}
-      ${Object.values(replica.view.data.dreams||{}).filter(d=>'memory-'+d.id===x.id||d.refs.includes('m:'+x.id)).map(d=>link('drDetail','Dream · '+d.title,d.id)).join('')}
-      ${btn('lessonPlan','Make commitment','le-ghost',x.id)}
+      ${btn('lessonPlan',plans().some(([,r])=>r.plan.linkedIds.includes(x.id))?'Add another commitment':'Make commitment','le-ghost',x.id)}
       ${btn('growthLesson','Application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id)}
       ${counts.get(key)>1?esc(counts.get(key))+' occurrences':''}</div>`:
-      `<div class="le-row">${due&&!decisions?link('edit',((x.raw.reviewStatus||'Open')==='Open' && due<=today() ? 'Due · ':'Review · ')+due,x.id):''}
-      <label>Status <select class="le-select" data-status="${field}" data-id="${esc(x.id)}">${options(statuses,x.raw[field]||'Open')}</select></label></div>`}
+      `<div class="le-row"><label>Status <select class="le-select" data-status="${field}" data-id="${esc(x.id)}">${options(statuses,x.raw[field]||'Open')}</select></label></div>`}
       </article>`
     })
     return `<div class="le-length le-form le-center">${controls}<div id="le-center-results">${cards.join('')||'<p>No matching entries.</p>'}</div></div>`
   }
+  // The directory and area shortcuts open the original tools. They do not load
+  // any private modules or copy personal records into the navigation.
+  const toolGroups = [
+    ['Direction & Goals','visionTarget','Values, planning and follow-up',
+      ['vision','values','commitments','fwHome','fwWeek','rhIdeal','rhWeek','rhReview','follow']],
+    ['People & Relationships','people','People, connections and shared memories',['people','relationships']],
+    ['Dreams & Experiences','sun','Future plans, bucket list and adventures',['lsFuture','drHome','drAges','drTimeline']],
+    ['Health & Well-being','heart','Health, energy, happiness and time',['haHome','wbEnergy','lsJoy','wbMeaning','ttHome','balance']],
+    ['Learning & Growth','leaf','Lessons, experiments, decisions and patterns',
+      ['lsLearning','lessons','decisions','xpHome','growth','patterns','fwPatterns','insights']],
+    ['Financial Freedom','money','Finances, scenarios and business planning',['fiHome']],
+    ['My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf']],
+  ]
+  const areaLinks = {
+    Health:['haHome','wbEnergy'],Character:['values','growth'],Intellectual:['lsLearning','lessons'],
+    Career:['vision','fiHome'],Financial:['fiHome'],Love:['relationships'],Parent:['relationships'],
+    Social:['people','relationships'],Emotional:['lsJoy','wbEnergy'],Spiritual:['values','wbMeaning'],
+    'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
+  }
+  const dayTools = {fwHome:'My Daily Life Compass',fwWeek:'Weekly Focus',fwPatterns:'Daily Patterns & Discoveries',
+    fwOrdinary:'Ordinary Days Worth Remembering'}
+  const toolsLink = () => link('allTools','All Tools')
+  function toolLink(key) {
+    if(Object.hasOwn(dayTools,key))return link('fwOpen',dayTools[key],key+':'+today())
+    return link(key,centers[key]||navs[key])
+  }
+  function areaTools(area) {
+    const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
+    return '<div class="le-row lc-area-links">'+keys.map(toolLink).join('')+toolsLink()+'</div>'
+  }
+  function todayView() {
+    state.asOf=today()
+    cover('Today',longdate(state.asOf))
+    return '<div class="le-length lc-page pg fw-page">'+lifeFocus().today()+
+      '<div class="le-row lc-tools-row">'+toolsLink()+link('follow','Follow-ups')+link('dashboard','Full Dashboard')+'</div></div>'
+  }
+  // Remember open groups only in the current navigation stack, including on Back.
+  function toolGroup(key,title,icon,hint,body) {
+    return `<details class="lc-directory-group" data-group="${key}" ${state.groups?.[key]?'open':''}>
+      <summary><span class="lc-token">${I(icon,20)}</span>
+        <span class="lc-copy"><strong>${esc(title)}</strong><small>${esc(hint)}</small></span>${I('down',16)}</summary>
+      <div class="lc-directory-items">${body}</div></details>`
+  }
+  function allTools() {
+    state.asOf=today()
+    cover('All Tools','Life Compass')
+    return '<div class="le-length lc-directory">'+toolGroups.map(([title,icon,hint,keys],i)=>
+      toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
+      '<div class="le-row lc-tools-row">'+link('dashboard','Full Dashboard')+link('year','Review')+'</div></div>'
+  }
+  function reviewMenu() {
+    const group=(key,title,icon,hint,keys)=>toolGroup(key,title,icon,hint,keys.map(toolLink).join(''))
+    return '<div class="le-length lc-directory">'+
+      toolGroup('periods','My Reviews','calendar','Weekly, monthly, quarterly and yearly',
+        reviewKinds.map(k=>link('guide',k,k)).join('')+toolLink('rhReview'))+
+      group('balance','Life Balance','compare','Life areas, priorities and tracked time',['balance','ttHome','wbMeaning','wbEnergy'])+
+      group('discover','Discoveries','star','Patterns, insights and personal growth',['fwPatterns','patterns','insights','growth','lessons','decisions'])+
+      group('story','My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf'])+
+      '<div class="le-row lc-tools-row">'+toolsLink()+'</div></div>'
+  }
   function review() {
+    state.asOf=today()
     const list = allByYear(),
       favs = list.filter((x) => x.fav),
       insights = list.filter((x) => x.lesson || x.next)
@@ -2167,7 +2325,8 @@
       totals(list),
       true,
     )
-    return `<section class="le-row le-centers">${btn('fwOpen','Today &amp; This Week','le-ghost','fwHome:'+today())}${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>
+    const menu = browser ? `<section class="le-row le-centers">${btn('fwOpen','Today &amp; This Week','le-ghost','fwHome:'+today())}${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>` : reviewMenu()
+    return `${menu}
     <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
  <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
  ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
@@ -2205,7 +2364,7 @@
       .map((y, i) => {
         const entries = set.filter((x) => x.period.startsWith(y))
         const story = (x) =>
-          compact(x, true) +
+          compact(x, !!displayNote(x)) +
           (x.lesson || x.next
             ? `<div class="le-reflect">${x.lesson ? label('What I learned') + '<p>' + esc(x.lesson) + '</p>' : ''}${x.next ? label('Next step') + '<p>' + esc(x.next) + '</p>' : ''}</div>`
             : '')
@@ -2330,14 +2489,15 @@
 
   function detail() {
     const x = get(state.ref)
+    const note = displayNote(x)
     cover(
       displayDate(x),
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + orderAreas(x.tags.map((a) => areas[a])).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x, x.journal ? journalPerson : null)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${note ? `<p class="le-note">${prose(x, note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x, x.journal ? journalPerson : null)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
-      ${Object.values(replica.view.data.dreams||{}).filter(d=>'memory-'+d.id===x.id||d.refs.includes('m:'+x.id)).map(d=>link('drDetail','Dream · '+d.title,d.id)).join('')}
+      ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
       <div class="le-row">${btn('growthMark',x.raw.growthMilestone?'Remove personal growth milestone':'Mark as personal growth milestone','le-ghost',x.id)}
       ${x.lesson.trim()?btn('growthLesson','Lesson application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id):''}</div>
@@ -2350,20 +2510,22 @@
          .join('')}</div>`
      : ''
  }
- ${x.raw.reviewPeriod && x.next ? link('follow','Follow-up Center · ' + (x.raw.actionStatus || 'Open')) : ''}
+ ${x.next ? link('follow','Follow-up Center · ' + (x.raw.actionStatus || 'Open'),x.raw.actionStatus || 'Open') : ''}
  ${connections(x)}
  <details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
-  const scopes = ['All', 'Memory', 'Tag', 'Topic', 'Person', 'Year']
+  const scopes = ['All', 'Memory', 'Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year']
   let scope = 'All'
   const memoryFilters = new Map()
   function searchValues(x, field) {
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
       case 'Tag': return x.filterTags
+      case 'Parent Tag': return x.filterTags.filter(name => parentTags.has(name.toLowerCase()))
+      case 'Life Areas': return x.tags.map(i => areas[i])
       case 'Topic': return [x.topic]
       case 'Person': return x.people
       case 'Year': return [x.date.slice(0, 4)]
@@ -2380,7 +2542,7 @@
     return `<div class="le-length"><div class="le-form">
       ${only ? '' : `<div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
         <div class="le-search-row" id="le-filters"></div>`}
-      <label class="le-field">${only ? 'Name' : scope === 'All' ? 'Memory, tag, topic, person or year' : scope}
+      <label class="le-field">${only ? 'Name' : scope === 'All' ? 'Memory, tag, parent tag, life area, topic, person or year' : scope}
         <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : 'Search in English or Chinese'}" value="${esc(search)}"></label>
       ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
         <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}
@@ -2394,7 +2556,7 @@
         `aria-label="Remove ${name} filter"`)).join('') +
       (active.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
     const choices = new Set()
-    const suggest = ['Tag', 'Topic', 'Person', 'Year'].includes(scope) && !memoryFilters.get(scope)?.exact
+    const suggest = ['Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year'].includes(scope) && !memoryFilters.get(scope)?.exact
     const matches = entries.filter(x => {
       if (flagged && !x.fav) return false
       for (const [name, filter] of active) {
@@ -2409,7 +2571,7 @@
       }
       return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
     })
-    $('#le-suggestions').innerHTML = [...choices].sort().slice(0, 8)
+    $('#le-suggestions').innerHTML = [...choices].sort().slice(0, scope === 'Life Areas' ? choices.size : 8)
       .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
     return matches
   }
@@ -2420,7 +2582,7 @@
     })
   }
   function setFilter(value, exact = false) {
-    const text = scope === 'Tag' ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
     if (text) memoryFilters.set(scope, {text, term: text.toLowerCase(), exact})
     else memoryFilters.delete(scope)
   }
@@ -2504,11 +2666,47 @@
       livePlan,reviewPeriod,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
       change,undo,render,savePlanEdit,notify})
   }
-  let relatedValues
-  const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)
+  // Resolve reverse links from their owners. A checklist step and a direct
+  // reference to the same dream produce a single link, with no mirror writes.
+  function workIndex() {
+    const data=replica.view.data, index=new Map()
+    function add(key,action,title,id){
+      if(!index.has(key))index.set(key,new Map())
+      index.get(key).set(action+':'+id,link(action,title,id))
+    }
+    for(const [id,g] of Object.entries(goals()))
+      for(const memory of g.linkedIds||[])add('entry:'+memory,'seeGoal',(id==='vision'?'Vision':'Goal')+' · '+g.title,id)
+    for(const [id,{plan}] of plans())
+      for(const memory of plan.linkedIds)add('entry:'+memory,'seePlan','Commitment · '+plan.title,id)
+    for(const d of Object.values(data.dreams||{})){
+      const dream=key=>add(key,'drDetail','Dream · '+d.title,d.id)
+      dream('entry:memory-'+d.id)
+      for(const ref of d.refs){
+        if(ref.startsWith('g:'))dream('goal:'+ref.slice(2))
+        else if(ref.startsWith('m:'))dream('entry:'+ref.slice(2))
+        else if(ref.startsWith('p:'))dream('person:'+PeopleMerge.normalize(data,ref.slice(2)))
+        else if(ref.startsWith('plan:'))dream(ref)
+      }
+      for(const t of d.checklist||[])if(t.ref?.startsWith('goal:')||t.ref?.startsWith('plan:'))dream(t.ref)
+    }
+    for(const r of Object.values(data.relationships||{}))if(r.kind==='shared'){
+      const name=PeopleMerge.normalize(data,r.person)
+      const shared=key=>add(key,'rcNotice','Shared · '+[name,r.title||r.date].filter(Boolean).join(' · '),r.id)
+      shared('entry:'+(r.memory||'memory-'+r.id))
+      shared('person:'+name)
+      for(const ref of r.refs||[])if(ref.startsWith('goal:')||ref.startsWith('plan:')||ref.startsWith('item:'))shared(ref)
+    }
+    // Explicit Joy links are already provided by LifeLegacy.related().
+    for(const r of Object.values(data.lifeStory||{}))if(r.kind==='joyPlan'&&!r.refs.includes('entry:memory-'+r.id))
+      add('entry:memory-'+r.id,'lsOpen','Life story · '+r.title,r.id)
+    return index
+  }
+  let relatedValues,relatedWork
+  const workLinks=key=>[...((relatedWork??=workIndex()).get(key)?.values()||[])].join('')
+  const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)+workLinks(key)
   const valuesPage=()=>lifeValues().page()
   function lifeFocus() {
-    return window.LifeFocus({showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
@@ -2560,7 +2758,7 @@
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
-    dashboard: lifeDashboard, dashSection: lifeDashboard,
+    today: todayView, allTools, dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
@@ -2569,7 +2767,7 @@
     merge: mergePeople,
     vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
     patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbEnergy:energyView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
-    insights:insightsView, lessons:center, decisions:center, follow:center,
+    insights:insightsView, lessons:center, decisions:center, follow:followUps,
     year: review,
     guide,
     compare,
@@ -2634,12 +2832,12 @@
   }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
-    const child = !Object.hasOwn(navs, v)
+    const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='allTools')
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const iconsFor = { dashboard:'home', timeline: 'journal', areas: 'grid', year: 'calendar' }
-    const labels = { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' }
+    const iconsFor = { today:'sun', dashboard:'home', timeline: 'journal', areas: 'grid', year: 'calendar' }
+    const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' } : primaryTabs
     const buttons = Object.keys(labels).map((k) =>
       btn(k, I(iconsFor[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
@@ -2654,7 +2852,7 @@
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
       fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      allTools:'All Tools', people:'People', dashboard:'Full Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -2677,8 +2875,8 @@
       : v === 'search' || v === 'sync' || v === 'merge'
         ? ''
         : child
-          ? iconBtn('search', 'search', 'Search journal', '', 21)
-          : (narrow.matches ? iconBtn('people','people','People','',20) : '') +
+          ? iconBtn('search', 'search', v==='people'?'Find a person':'Search journal', v==='people'?'person':'', 21)
+          : (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
             iconBtn(
@@ -2773,7 +2971,7 @@
     return lines.join('\n')
   }
 
-  let hierarchy
+  let hierarchy, parentTags
   let tagAreas = new Map()
   function story(raw) {
     const { id, date, area } = raw
@@ -2828,6 +3026,7 @@
     reflections = data.reflections
     meta.clear()
     hierarchy = tagGraph(data.tagCatalog)
+    parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents || []).map(name => name.toLowerCase()))
     tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
@@ -2925,11 +3124,16 @@
       if (key === 'new') return link('write', 'Continue journal draft')
       if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
       return ''
-    }).join('')
+    }).filter(Boolean)
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + browseTags + reviewTags + resume : ''}${arr.join('')}</section>`
+    const tags=(['all','journal'].includes(filter)?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review'):'')+browseTags+reviewTags
+    const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
+      <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
+    const utilities=browser?tags+resume.join(''):`<div class="lc-timeline-tools">
+      ${tray('tags','Tags',tags)}${tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))}</div>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + utilities : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -3208,13 +3412,15 @@
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
     else {
       $('.le-top').insertBefore(nav, $('.le-tools'))
-      nav.innerHTML = Object.entries(navs)
+      const tabs = Object.entries(browser ? navs : primaryTabs)
         .map(([id, name]) => btn(id, name, '', '', state.tab === id ? 'aria-current="page"' : ''))
-        .join('')
-      if (!app.hasAttribute('data-child'))
+      if (!browser) tabs.splice(2, 0, iconBtn('compose','plus','New entry','',20,'le-add'))
+      nav.innerHTML = tabs.join('')
+      if (browser && !app.hasAttribute('data-child'))
         $('.le-tools').insertAdjacentHTML('beforeend', btn('compose', I('plus', 18) + 'New entry', 'le-go'))
     }
     relatedValues=null
+    relatedWork=null
     main.innerHTML = renderers[v]()
     mountMap(main)
     void loadMedia(main)
@@ -3351,7 +3557,8 @@
     if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
     if(action.startsWith('fw')) return lifeFocus().act(action,value)
-    if (Object.hasOwn(navs, action)) home(action)
+    if (action==='people' && state.view==='allTools') change('people')
+    else if (Object.hasOwn(navs, action)) home(action)
     else
       switch (action) {
         case 'filter':
@@ -3756,6 +3963,8 @@
           state.links = new Set(state.values.linkedIds || [])
           break
         case 'goalSave': return saveGoal()
+        case 'allTools':
+        case 'dashboard':
         case 'bookshelf':
         case 'legacy':
         case 'relationships':
@@ -3770,7 +3979,7 @@
         case 'decisions':
         case 'follow':
           change(action)
-          if(action==='follow') state.statusFilter='Open'
+          if(action==='follow') state.statusFilter=statuses.includes(value)?value:'Open'
           break
         case 'actionStatus':
         case 'reviewStatus': {
@@ -3850,6 +4059,12 @@
       if (browser) browser.showFailure()
       else notify('Couldn’t finish. Try again on this device.')
     })
+  main.addEventListener('toggle', event => {
+    const el=event.target
+    if(el.matches('details[data-group]') && main.contains(el)){
+      state.groups={...state.groups,[el.dataset.group]:el.open}
+    }
+  },true)
   app.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
@@ -3980,7 +4195,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments','dashboard','rhWeek','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','follow','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

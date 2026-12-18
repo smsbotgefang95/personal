@@ -2,6 +2,24 @@
 
 Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or Mac. The SwiftUI host embeds the same local timeline and editor on both platforms. A signed build with a stable bundle identifier and signing identity keeps each installation connected through Keychain. For device builds, select the Personal development team in Xcode. Use a matching Apple Development identity for Mac releases. The website deployment excludes `ios/`.
 
+## Native navigation
+
+Life Compass opens on Timeline. Expand Tags to manage, explore or review tags. Continue Drafts appears when resumable drafts exist. The center + opens the journal and event choices. People is in the toolbar.
+
+Today shows intentions, moments and the evening reflection. Expand the optional prompts to see the complete forms. Checking an intention changes its result only. Use Follow-through to confirm a linked commitment separately. Full Dashboard on Today opens the customizable dashboard and its existing shortcuts.
+
+Review groups My Reviews, Life Balance, Discoveries and My Life Story above the selected year’s highlights. Older instructions that start at Review and name a specialist tool now start at All Tools, available from Today, Life Areas or Review. Open a life area for related tools without changing its existing memories or tags.
+
+## Reusing saved work
+
+**Today → Follow-ups** starts with open records. Filter by source or status. One journal entry can have a next step and a decision review with independent statuses. Relationship promises, goal milestones, current commitment targets and dream checklists open their original records. A dashboard deferral still only hides that reminder on the dashboard.
+
+Daily views show the current intentions once. Open the journal reflection to see the plan at the time of writing, when available. The lesson has one editable field. A later change to an intention leaves commitment logs alone.
+
+On completed dreams, shared experiences and joy plans, check suggested memories or choose **Link existing memory** before creating another. Only visible entries are offered. Shared experiences require the same person. Links appear on related records without creating copies or changing historical entries.
+
+Use **My Future Life → My Business Independence** for responsibilities and handoffs. In Financial Freedom, you can choose a business plan to fill a blank scenario name and target hours. Later changes to the plan leave saved scenarios intact. Scenario notes and income stay in Financial Freedom.
+
 ## Life Balance
 
 Open **Review → Life Balance**. The 30, 90 and 365 day windows end today and compare against the same number of calendar days immediately before them. Only visible, dated memories with at least one area count. Year-only notes and future dates are excluded.
