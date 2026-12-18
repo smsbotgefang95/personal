@@ -385,7 +385,7 @@
 #le-journal .le-tag:not(.le-entry-tag),
 #le-journal .le-bubble.le-area-icon,
 #le-journal #le-area-options [role="option"] > span:first-child {
-  background: color-mix(in srgb, var(--dot) 15%, #fffefa);
+  background: var(--area-bg, color-mix(in srgb, var(--dot) 15%, #fffefa));
   color: var(--area-ink);
 }
 #le-journal .le-tag:not(.le-entry-tag):is(:hover, [aria-pressed="true"]) { color: var(--area-ink) }
