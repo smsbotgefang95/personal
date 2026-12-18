@@ -2702,3 +2702,9 @@ body {
   color:var(--ct); background:var(--pine);
 }
 #le-journal .ur .tm-options button[aria-pressed=true]::before { content:'✓ ' }
+#le-journal .wb-page { overflow-wrap:anywhere }
+#le-journal .wb-page article { margin-block:12px }
+#le-journal .wb-page p { white-space:pre-wrap; line-height:1.65 }
+#le-journal .wb-page .fw-choice { display:flex; align-items:center; gap:12px; min-height:44px }
+#le-journal .wb-page input[type=checkbox] { width:21px; height:21px }
+#le-journal .le-balance > .le-row { margin-bottom:12px }
