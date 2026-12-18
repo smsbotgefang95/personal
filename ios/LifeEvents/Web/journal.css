@@ -419,6 +419,9 @@
   color: var(--body);
   white-space: pre-line;
 }
+#le-journal .le-names {
+  display: contents;
+}
 #le-journal .le-peers {
   margin-top: 12px;
   gap: 4px 8px;
@@ -1325,7 +1328,30 @@
   #le-journal .le-peers .le-i {
     margin-right: 6px;
   }
+  #le-journal .le-story .le-peers {
+    align-items: flex-start;
+    flex-wrap: nowrap;
+  }
+  #le-journal .le-story .le-peers .le-i {
+    flex: none;
+    margin-top: 5px;
+  }
+  #le-journal .le-story .le-names {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 1px 12px;
+    /* Clip separators that fall before the first name on a line. */
+    overflow: clip;
+  }
+  #le-journal .le-story .le-person + .le-person:before {
+    position: absolute;
+    left: -12px;
+    width: 12px;
+    text-align: center;
+  }
   #le-journal .le-story .le-peers .le-person {
+    position: relative;
     min-height: 26px;
   }
   #le-journal .le-peers .le-person {

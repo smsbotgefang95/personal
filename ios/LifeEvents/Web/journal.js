@@ -280,7 +280,7 @@
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
   const peerRow = (x) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</div>`
+      ? `<div class="le-peers">${I('people', 16)}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
   const bulletNotes = (text) =>
     text
