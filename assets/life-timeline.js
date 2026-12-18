@@ -1051,7 +1051,7 @@ function paint(canvas, season = 'fall', small = false) {
 
 ;
 'use strict'
-window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
@@ -1215,7 +1215,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
-        <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+        <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areaChoices()}</div></div>
         ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
@@ -1238,7 +1238,7 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
    ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags', 'Travel, family time, gratitude')}
    ${decision ? '' : people}
-   <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
+   <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areaChoices()}</div></div>
    ${decision ? '' : checkIn()}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
@@ -5225,9 +5225,10 @@ function journalTagFindings(events) {
   }
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
+  const sortedAreaIds = ids => [...ids].sort((a,b) => labelOrder.compare(areas[a], areas[b]))
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
-    const areaIds = [...x.tags].sort((a,b) => labelOrder.compare(areas[a], areas[b]))
+    const areaIds = sortedAreaIds(x.tags)
     return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(x.entryTags).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   const peerRow = (x) =>
@@ -7139,6 +7140,7 @@ function journalTagFindings(events) {
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
+  const areaChoices = () => sortedAreaIds(areas.keys()).map(choice).join('')
   const choice = (i) =>
     btn(
       'choose',
@@ -7681,7 +7683,7 @@ function journalTagFindings(events) {
     editor = window.JournalEditor({
       esc,
       btn,
-      choice,
+      areaChoices,
       cover,
       areas,
       selected,
@@ -8165,7 +8167,7 @@ function journalTagFindings(events) {
           const warning = $('.le-error')
           if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
           autosave()
-          $('#le-choices').innerHTML = areas.map((_, n) => choice(n)).join('')
+          $('#le-choices').innerHTML = areaChoices()
           return
         }
         case 'earlier':

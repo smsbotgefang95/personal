@@ -1227,3 +1227,33 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   assert.equal(original.entryTags, fields.entryTags)
   assert.equal(original.people, fields.people)
 })
+
+for (const phone of [true,false]) for (const journal of [true,false]) test('alphabetical Life Areas on create and edit, journal='+journal+' phone='+phone, async t => {
+  const {get:find,field,click,server} = await screen(t,{phone})
+  const saved = () => server.data.events.at(-1)
+  await click('compose')
+  await click(journal ? 'write' : 'new')
+  field('title','Area order')
+  field('notes','Check the primary area')
+  if (journal) chooseSavedTag(find,'Add “Custom”','Custom')
+  const choices = () => [...find('#le-choices').querySelectorAll('button')]
+  const names = () => choices().map(button => button.textContent.trim())
+  const sorted = names().sort((a,b) => a.localeCompare(b))
+  const toggle = async name => {
+    await click('choose',choices().find(button => button.textContent.trim() === name).dataset.value)
+    assert.deepEqual(names(),sorted)
+  }
+  assert.deepEqual(names(),sorted)
+  await toggle('Social')
+  await toggle('Career')
+  await click('save')
+  assert.equal(saved().area,'Social')
+  assert.deepEqual([...saved().areas],['Social','Career'])
+  await click('edit')
+  assert.deepEqual(names(),sorted)
+  await toggle('Career')
+  await toggle('Health')
+  await click('save')
+  assert.equal(saved().area,'Social')
+  assert.deepEqual([...saved().areas],['Social','Health'])
+})
