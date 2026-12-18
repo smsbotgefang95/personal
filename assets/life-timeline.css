@@ -381,6 +381,8 @@
   gap: 5px;
 }
 /* One opaque swatch for area tags, their table icons and picker icons. */
+#le-journal .le-trail:has([data-do="area"]) .le-entry-tag { --dot: inherit; --tint: inherit }
+#le-journal .le-trail:has([data-do="area"]) .le-entry-tag,
 #le-journal .le-tag:not(.le-entry-tag),
 #le-journal .le-bubble.le-area-icon,
 #le-journal #le-area-options [role="option"] > span:first-child {
@@ -3234,4 +3236,21 @@ body {
   #le-journal .lm-tools .le-ghost {
     min-height: 40px;
   }
+}
+
+#le-journal .le-meta .le-cats { min-width: 0; }
+#le-journal .le-trail, #le-journal .le-step {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  gap: 4px;
+  color: var(--sub);
+}
+#le-journal .le-trail { flex-wrap: wrap; }
+#le-journal .le-trail .le-tag {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

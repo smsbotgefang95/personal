@@ -5676,7 +5676,14 @@ function tagGraph(catalog = []) {
     const leaves = names.filter(n=>!ancestors.has(key(n)))
     return leaves.length ? leaves : names
   }
-  return {expand,specific,cyclic:()=>[...parents].some(([id,names])=>
+  function paths(name, seen = new Set()) {
+    const id = key(name)
+    const next = (parents.get(id) || []).filter(p => !seen.has(key(p)) && key(p) !== id)
+    if (!next.length) return [[name]]
+    const branch = new Set(seen).add(id)
+    return next.flatMap(p => paths(p, branch).map(path => [...path, name]))
+  }
+  return {expand,specific,paths,cyclic:()=>[...parents].some(([id,names])=>
     expand(names).some(n=>key(n)===id))}
 }
 
@@ -8541,10 +8548,26 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
   const sortedAreaIds = ids => orderAreas(ids, i => areas[i])
+  function cardPaths(x, areaIds) {
+    const groups = new Map(areaIds.map(id => [id, []]))
+    const loose = []
+    const chip = name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)
+    for (const name of sortedLabels(hierarchy.specific(x.entryTags))) {
+      const id = areas.indexOf(tagAreas.get(name.toLowerCase()))
+      const group = groups.get(id) || loose
+      for (const path of hierarchy.paths(name)) group.push(path.map(chip))
+    }
+    const trail = (parts, id) => `<span class="le-trail"${id == null ? '' : ` style="${badgePaint(id)}"`}>` + parts.map((part,i) =>
+      i ? '<span class="le-step"><span aria-hidden="true">›</span>' + part + '</span>' : part
+    ).join('') + '</span>'
+    return [...groups].map(([id, paths]) => paths.length
+      ? paths.map(path => trail([tag(id), ...path], id)).join('')
+      : tag(id)).join('') + loose.map(path => trail(path)).join('')
+  }
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(hierarchy.specific(x.entryTags)).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
