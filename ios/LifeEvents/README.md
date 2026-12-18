@@ -194,3 +194,9 @@ My Future Is Becoming My Present opens from Dashboard or My Future Life. A rotat
 Review → Joy & Happiness opens My Sources of Joy, My Happiest Moments and What Makes a Good Day for Me? Choose one visible journal entry or memory for each happy moment. The collection resolves its current title, media, people and date through the original record. Use the optional age, place, activity and experience fields for additional filters. On This Day uses earlier years only.
 
 A personal list of ingredients is reusable. Daily reflections preserve the ingredients selected at the time and allow one reflection per day. These records use journal sync and backup rules. No automatic mood classification, ratings or notifications are added.
+
+### Making more room for joy
+
+Review → Joy & Happiness opens My Happiness & Time, My Energy Givers & Drainers and My Simple Pleasures & Hobbies. The hobby finder uses your own ideas and upper limits for minutes, cost and energy. Energy reflections can reference dated wellness check-ins, business independence plans and experiments.
+
+The optional native joy-activities GET report uses the current Life Compass pairing. It returns daily Eastern time by resolved activity name from January 1 two years ago through the current snapshot. Identical names share a total. Cross-activity overlaps are shown separately and excluded from the comparisons. The report clears on disconnect or navigation. Only activities you choose to save, their personal labels and optional full-period hour targets enter journal sync and backups. Reconnect after saving to compare the activity with recorded time. No Time Tracker records are changed.

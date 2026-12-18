@@ -47,7 +47,7 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
-          if(['businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
+          if(['joyActivities','businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
           if(msg.op==='localHealth'){
             const all=bridge.vault??={}
             if(msg.mode==='open'){
@@ -4433,4 +4433,83 @@ for (const phone of [false,true]) test('Tag catalog creation, area inheritance, 
   await click('tmApply')
   assert.equal(data().tagCatalog[1].area,'Career')
   assert.equal(data().events[0].entryTags,'Walk')
+})
+
+for(const phone of [true,false])test('Joy time, energy links and hobby matching '+phone,async t=>{
+  const {click,action,field,select,bridge,data,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.wellness={day:{kind:'daily',date:'2026-12-12',answers:['Good','Rested']}}
+    d.lifeStory={role:{kind:'independence',date:'2026-11-01',title:'Delegate',refs:[],id:'role'}}
+    d.experiments={e:{kind:'trial',id:'e',title:'Meeting free',updated:'2026-12-12',start:'2026-12-01'}}
+  })
+  const text=()=>select('.ls-page').textContent
+  await click('year')
+  await click('lsJoy')
+  for(const k of ['joyTime','joyEnergy','joyHobby']){
+    await click('lsJoyPage',k)
+    await click('lsSample')
+    assert.match(text(),/Walking together|meetings|Sketch a leaf/)
+    await click('back')
+    await click('back')
+  }
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(bridge.reports,undefined)
+  await click('lsJoyPage','joyTime')
+  bridge.joyActivities={status:200,value:{kind:'joyActivities',from:'2024-01-01',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
+    rows:[['2026-12-15','Walk',3600000],['2026-12-15',null,7200000],['2026-12-01','Walk',7200000],['2026-02-01','Walk',3600000],['2026-12-17','Not saved',60000]]}}
+  await click('lsJoyRead')
+  assert.match(text(),/Overlapping activities · 2h 00m/)
+  assert.equal(bridge.pushes.length,0)
+  await click('lsJoyPick','Walk')
+  select('[name=benefit]').checked=true
+  field('weekly','2')
+  field('monthly','10')
+  field('yearly','120')
+  await click('lsSave')
+  assert.doesNotMatch(text(),/Not saved/)
+  await click('lsJoyRead')
+  assert.match(text(),/1h 00m · Desired 2 h/)
+  await click('lsJoyUnit','Monthly')
+  assert.match(text(),/3h 00m · Desired 10 h/)
+  await click('lsJoyUnit','Yearly')
+  assert.match(text(),/4h 00m · Desired 120 h/)
+  await click('lsJoyShift','-1')
+  assert.match(text(),/No records/)
+  await click('lsJoyClear')
+  assert.doesNotMatch(text(),/Connected/)
+  assert.doesNotMatch(JSON.stringify(data()),/Not saved|joyActivities/)
+  await click('back')
+  await click('lsJoyPage','joyEnergy')
+  await click('lsFutureNew','joyEnergy')
+  field('title','Planning calls')
+  field('effect','Mixed')
+  field('changePlan','Delegate')
+  for(const k of ['energy:day','story:role','trial:e'])await click('lsAdd',k)
+  await click('lsSave')
+  const obs=Object.values(data().lifeStory).find(x=>x.kind==='joyEnergy')
+  await click('lsOpen',obs.id)
+  assert.ok(action('xpDetail','e'))
+  assert.ok(action('lsOpen','role'))
+  assert.match(text(),/Rested/)
+  await click('back')
+  await click('back')
+  await click('lsJoyPage','joyHobby')
+  await click('lsFutureNew','joyHobby')
+  field('title','Sketch')
+  field('minutes','15')
+  field('effort','Low')
+  field('budget','Free')
+  field('setting','Anywhere')
+  field('companyType','Either')
+  await click('lsSave')
+  field('minutes','5')
+  await click('lsHobbyFind')
+  assert.doesNotMatch(text(),/Sketch/)
+  field('minutes','30')
+  field('setting','At home')
+  field('effort','Moderate')
+  field('budget','Inexpensive')
+  field('companyType','Alone')
+  await click('lsHobbyFind')
+  assert.match(text(),/Sketch/)
 })

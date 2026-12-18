@@ -2466,7 +2466,7 @@
   const bookPage=()=>bookshelf().page()
   function legacy() {
     return window.LifeLegacy({state,getState:()=>state,data:replica.view.data,stories,people:people(),mediaGrid,
-      reviewPeriod,rhythms,rhythmSources,native,duration,sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
+      reviewPeriod,adjacentReview,rhythms,rhythmSources,native,duration,sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
       change,undo,render,savePlanEdit,notify})
   }
   const legacyPage=()=>legacy().page()
@@ -2667,6 +2667,7 @@
             )
   }
   function change(view, ref = '', tab = state.tab) {
+    delete state.joyReport
     delete state.businessReport
     if(state.view==='haEditor')undo()
     if(view!=='haEditor'&&(healthSession.records||healthSession.feed||healthSession.catalog))healthSession.clear()
