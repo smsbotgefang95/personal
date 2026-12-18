@@ -256,7 +256,7 @@ const Journal = (() => {
       if (p.type === 'legacy') {
         const v=p.value, other=data.lifeStory?.[p.id]??null
         check(v.id===p.id && validDate(v.date) && typeof v.title==='string' && v.title.trim() &&
-          ['chapters','turns','achievements','challenges','wisdom','letters','ageVision','idealLife','readiness','independence','transition','waiting','opportunities','chapterReview','joySource','joyMoment','joyDay','joyRecipe','joyTime','joyEnergy','joyHobby','joyPlan','joyThanks','joyReview','curiosity','skill','discovery','knowledge','studyTime','applied'].includes(v.kind) &&
+          ['chapters','turns','achievements','challenges','wisdom','letters','ageVision','idealLife','readiness','independence','transition','waiting','opportunities','chapterReview','joySource','joyMoment','joyDay','joyRecipe','joyTime','joyEnergy','joyHobby','joyPlan','joyThanks','joyReview','curiosity','skill','discovery','knowledge','studyTime','applied','belief','teaching','studyReview'].includes(v.kind) &&
           Array.isArray(v.refs) && v.refs.every(r=>typeof r==='string') &&
           (!v.end || (validDate(v.end)&&v.end>=v.date)) && (!v.revisit || validDate(v.revisit)))
         if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
@@ -2460,7 +2460,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return (legacy?.().joyCard?.()||"")+(legacy?.().presentCard?.()||"")+(freedomCard?.()||"")+(healthCard?.()||"")+(rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
+    return (legacy?.().mindCard?.()||"")+(legacy?.().joyCard?.()||"")+(legacy?.().presentCard?.()||"")+(freedomCard?.()||"")+(healthCard?.()||"")+(rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
       (dreams?.().dashboard()||"")+(experiments?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
@@ -4007,6 +4007,10 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     joyDay:['What Makes a Good Day for Me?','A short evening reflection','leaf','Reflect on today']
   }
   const learning={
+    belief:['My Changing Beliefs & Understanding','Trace how an experience changed my thinking','sun','Record a change'],
+    teaching:['What I Can Teach Others','Collect lessons worth passing on','book','Add a lesson'],
+    studyReview:['My Lifelong Learning Review','Reflect on a month, quarter or year','calendar','Start a review'],
+    mind:['My Mind Is Still Growing','Revisit what I am learning today','leaf'],
     knowledge:['Books & Knowledge in Practice','Connect an idea to my life and work','book','Capture an idea'],
     studyTime:['My Learning & Time','Compare my chosen activities and targets','calendar','Add an activity'],
     applied:['Knowledge I Have Applied','Follow an idea from action to wisdom','leaf','Record an application'],
@@ -4029,6 +4033,9 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
   }
   const benefits=['Joy','Meaning','Relaxation','Connection','Creativity','Accomplishment']
   const prompts={
+    belief:{former:'What did I believe before?',origins:'Why did I believe it?',challengeEvent:'What experience challenged that belief?',presentView:'What do I believe now?',uncertain:'What am I still uncertain about?',behavior:'How has this changed my behavior?',...topics},
+    teaching:{teachCategory:'Category',expertise:'What can I teach?',pathToLearning:'How did I learn it?',audience:'Who might benefit?',teachToday:'What would I teach differently today?',example:'A story or exercise I would share',...topics},
+    studyReview:{span:'Review period',anchor:'A date within this period',valuable:'What was the most valuable thing I learned?',changedMind:'What changed my thinking?',newSkill:'What new skill did I develop?',used:'What knowledge did I actually apply?',fromOthers:'What did I learn from someone else?',passedOn:'What did I teach someone?',wonder:'What am I still curious about?',nextLearning:'What would I like to learn next?',timeEnough:'Am I making enough time for intellectual growth?'},
     knowledge:{medium:'Source type',originTitle:'Book, source or speaker',bookLink:'Books in Practice book URL (optional)',insight:'What did I learn from this source?',reality:'How does this relate to my reality?',judgment:'Where do I agree or disagree, and why?',personalChange:'What could I change in my personal life?',businessChange:'What could I change in my business?',experience:'What happened when I tried it?',...topics},
     studyTime:{subject:'Subject for this activity',weekly:'Desired hours per week',monthly:'Desired hours per month',yearly:'Desired hours per year'},
     applied:{lessonTaken:'What did I learn?',actionTaken:'How did I apply it?',observation:'What did I observe?',resultSeen:'What was the result?',wisdomGained:'What wisdom will I carry forward?',...topics},
@@ -4061,6 +4068,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     letters:{recipient:'To',body:'My letter',revisit:'Optional date to revisit',seen:'I have revisited this letter'}
   }
   const choices={
+    teachCategory:['Business and entrepreneurship','Real estate','Marriage and family','Financial independence','Health and longevity','Mistakes and lessons learned','Personal philosophy','Practical life skills','Other'],
     medium:['Book','Article','Course','Documentary','Podcast','Conversation','Other'],
     phase:['Curious','Exploring','Understood','Applied','Revisited'],
     learningArea:learningAreas,
@@ -4111,7 +4119,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       for(const x of Object.values(data.lifeBooks||{}))
         map.set('book:'+x.id,{type:'My Bookshelf',title:x.title,action:'bkRead',ref:x.id})
     }
-    if(['knowledge','studyTime','applied','curiosity','skill','discovery','joyPlan','joyThanks','joyReview','joyTime','joyEnergy','joyHobby','joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
+    if(['belief','teaching','studyReview','knowledge','studyTime','applied','curiosity','skill','discovery','joyPlan','joyThanks','joyReview','joyTime','joyEnergy','joyHobby','joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
       for(const [type,records] of Object.entries(rhythmSources())){
         if(!['Weekly Focus','Personal Commitments','Life Vision & Goals'].includes(type))continue
         for(const r of records)map.set(r.key,{...r,type})
@@ -4185,7 +4193,10 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     state.selected=new Set(refs(x))
     cover(sections[x.kind][0],state.base?'Edit entry':sections[x.kind][3])
     const types=[...new Set([...state.catalog.values()].map(s=>s.type))]
-    const guidance=x.kind==='knowledge'?note('Paste the address of an open book from Books in Practice or link a book from My Bookshelf below. Only your notes and links are saved here.'):
+    const guidance=x.kind==='belief'?note('Link a value, principle or dated experience under Link sources. Edit this record to keep earlier versions of your thinking.'):
+      x.kind==='teaching'?note('Use Link sources for life stories, books and people. You can select this lesson in My Bookshelf. Nothing is shared automatically.'):
+      x.kind==='studyReview'?note('Choose any questions that matter to you. Link discoveries, practice notes and applications below.'):
+      x.kind==='knowledge'?note('Paste the address of an open book from Books in Practice or link a book from My Bookshelf below. Only your notes and links are saved here.'):
       x.kind==='studyTime'?note('Enter the exact activity name from Time Tracker. Assign one subject to each activity and leave unwanted targets blank.'):
       x.kind==='applied'?note('Use Link sources for ideas, discoveries, experiments, decisions, lessons and personal growth milestones. Edit later to add results.'):
       learning[x.kind]?note('Use Link sources for goals, commitments, Weekly Focus, people, books, trips and memories. Your notes follow journal sync and backup settings.'):
@@ -4199,7 +4210,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     const planning=['readiness','independence','transition'].includes(x.kind)
     return wrap((planning?note('Journal sync and backups include these answers. Keep sensitive amounts and medical details in their own sections.'):'')+guidance+'<form id="ls-form" class="le-form">'+
       (x.kind==='joyDay'?ingredientPicker(x):'')+
-      Object.entries({...(x.kind==='joyMoment'?{title:'Personal caption (optional)'}:x.kind==='joyRecipe'?{}:{...(x.kind==='joyDay'?{}:{title:({knowledge:'Idea',studyTime:'Activity name',applied:'Application title',curiosity:'My question',skill:'Skill or learning goal',discovery:'Title (optional)'})[x.kind]||'Title'}),date:x.kind==='chapters'?'Start date':'Date'}),...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
+      Object.entries({...(x.kind==='joyMoment'?{title:'Personal caption (optional)'}:x.kind==='joyRecipe'?{}:{...(x.kind==='joyDay'?{}:{title:({belief:'Belief or topic',teaching:'Lesson title',studyReview:'Title (optional)',knowledge:'Idea',studyTime:'Activity name',applied:'Application title',curiosity:'My question',skill:'Skill or learning goal',discovery:'Title (optional)'})[x.kind]||'Title'}),date:x.kind==='chapters'?'Start date':'Date'}),...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
       (x.kind==='opportunities'?'<output id="ls-estimate" aria-live="polite">'+esc(estimate(x))+'</output>':'')+
       '<details class="pg-fold" '+(x.kind==='joyMoment'?'open':'')+'><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
       note(x.kind==='chapters'?'Memories in these dates appear automatically. Select favorites to feature their photos and videos.':'Choose existing records to keep their original details and media.')+
@@ -4234,7 +4245,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
   function answers(x){
     const header=x.kind==='joyDay'&&x.picked?.length?box('What was there today',x.picked.map(note).join('')):
       x.kind==='opportunities'?box('My chosen horizon',note(estimate(x))):
-      ['chapterReview','joyReview'].includes(x.kind)?box(periodOf(x).label,note('Recorded '+x.date)):''
+      ['chapterReview','joyReview','studyReview'].includes(x.kind)?box(periodOf(x).label,note('Recorded '+x.date)):''
     return header+Object.entries(prompts[x.kind]).filter(([k])=>k!=='end'&&x[k])
       .map(([k,l])=>box(l,'<p class="ls-text">'+esc(k==='seen'?'Yes':k==='benefits'?x[k].join(' · '):x[k])+'</p>')).join('')
   }
@@ -4258,9 +4269,13 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       (demo?'':note('Choose Show on dashboard in a record to feature it here. The latest active selection appears for each heading, with all selected opportunities.')))
   }
   function sample(k){
+    if(k==='mind')return mind(true)
     if(k==='joyLiving')return living(true)
     if(k==='present')return present(true)
     const x={
+      belief:{title:'What makes a good teacher?',former:'A good teacher has every answer.',origins:'I admired confident speakers.',challengeEvent:'A mentor asked me to demonstrate my approach before offering advice.',presentView:'Good teachers make room for the learner to think.',uncertain:'When should I step in?',behavior:'I ask a question before giving advice.'},
+      teaching:{title:'How to pass on a routine',teachCategory:'Business and entrepreneurship',expertise:'Explain the outcome, then demonstrate one complete example.',pathToLearning:'I trained a colleague to prepare handoffs.',audience:'A first-time team lead',teachToday:'Let the learner explain it back.',example:'Swap roles on the second handoff.'},
+      studyReview:{title:'Learning to teach',span:'Quarterly',anchor:'2026-04-01',date:'2026-06-30',valuable:'Practice beats a long explanation.',changedMind:'A colleague taught me to pause.',newSkill:'Asking open questions.',used:'We swapped roles.',fromOthers:'How to listen for confusion.',passedOn:'A handoff routine.',wonder:'How do people remember a new habit?',nextLearning:'Explore spaced practice.',timeEnough:'Protect one quiet hour on Fridays.'},
       knowledge:{title:'Make the next step visible',medium:'Book',originTitle:'The Small Workshop',insight:'Leave a clear starting point for tomorrow.',reality:'I spend the first part of the morning deciding where to start.',judgment:'Useful for routines, less so for an emergency.',personalChange:'Leave my sketchbook open.',businessChange:'End each meeting with an owner and a next step.',experience:'We started the next meeting with a decision.'},
       studyTime:{title:'Reading · 3h recorded this week',subject:'History',weekly:'4',monthly:'16',yearly:'180'},
       applied:{title:'A repeatable handoff',lessonTaken:'A written process makes delegation easier.',actionTaken:'Documented lead follow-up.',observation:'My team asked fewer routine questions.',resultSeen:'I had an uninterrupted hour for planning.',wisdomGained:'A clear handoff gives both people more freedom.'},
@@ -4358,13 +4373,44 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
   function applications(){
     return row(button('xpHome','My Life Experiments')+button('decisions','Decision Journal')+button('growth','Personal Growth')+button('lessons','Lessons Library'))
   }
+  const mindQuestions=['What do I understand today that I didn’t understand a year ago?','Which idea would I like to try today?','Who helped me see something differently?','What could I explain more simply now?','What am I curious enough to practice today?','What assumption could I revisit?','What could I teach someone this week?']
+  const mindPrompt=()=>note(mindQuestions[dayIndex%mindQuestions.length])
+  function mindCard(){
+    return '<section class="lc-box pv-summary">'+link('lsPage',learning.mind[0],'mind')+mindPrompt()+'</section>'
+  }
+  function mind(demo=false){
+    cover(learning.mind[0],demo?'Fictional example · No saved changes':learning.mind[1])
+    const rows=demo?[]:list()
+    const practiced=new Set(rows.filter(x=>x.kind==='applied').flatMap(x=>x.refs))
+    const lessons=demo?[]:stories.filter(s=>s.lesson?.trim()&&s.date<now)
+    const lesson=lessons[dayIndex%lessons.length]
+    function tile(label,k,example,filter=()=>true){
+      const x=rows.find(y=>y.kind===k&&filter(y))
+      return box(label,demo?note(example):(x?open(x):link('lsPage',learning[k][0],k)))
+    }
+    return wrap((demo?'':row(button('lsSample','Fictional example','mind')+button('lsPage','My Lifelong Learning Review','studyReview')))+mindPrompt()+
+      tile('Something I’m curious about','curiosity','How do eyes adapt to darkness?',x=>['Curious','Exploring','Revisited'].includes(x.phase))+
+      tile('What I’m learning','knowledge','A guide to night photography')+
+      tile('A recent discovery','discovery','Streetlights reflect off wet pavement')+
+      tile('A skill I’m developing','skill','Handheld evening photography')+
+      tile('An idea to apply','knowledge','Try a slower shutter',x=>!practiced.has('story:'+x.id)&&!x.experience)+
+      tile('Something I can teach','teaching','How to steady a camera')+
+      box('A lesson to revisit',demo?note('The best light can come after sunset.'):lesson?link('read',lesson.date+' · '+lesson.title,lesson.id)+note(lesson.lesson):link('lessons','Lessons Library'))+
+      (demo?box('Time spent learning',note('Photography · 2h this week')):link('lsPage','My Learning & Time','studyTime')+timeForJoy(rows.filter(x=>x.kind==='studyTime'),true)))
+  }
   function learningPage(resume){
+    if(id==='mind')return mind()
     const [title,description,,add]=learning[id]
     cover(title,description)
     const rows=list().filter(x=>x.kind===id)
     const tools=row(btn('lsNew',esc(add),'le-go',id)+button('lsSample','Fictional example',id))+resume
+    if(id==='studyReview'){
+      const p=state.chapterPeriod
+      const controls=p?box(p.label,button('lsPage','All learning reviews',id)):row(choices.span.map(s=>button('lsStudyPeriod',s,s+':'+now)).join(''))
+      return wrap(tools+controls+rows.filter(x=>!p||x.span===p.kind&&periodOf(x).start===p.start).map(x=>box(periodOf(x).label,open(x))).join(''))
+    }
     if(id==='studyTime')return wrap(tools+timeForJoy(rows,true))
-    const groups=id==='curiosity'?{phase:'Stage',...topics}:topics
+    const groups=id==='teaching'?{teachCategory:'Category',...topics}:id==='curiosity'?{phase:'Stage',...topics}:topics
     const filters=state.learningFilters||{}
     const active=Object.entries(filters)
     const controls=Object.entries(groups).map(([key,label])=>{
@@ -4373,7 +4419,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       return box(label,row(values.map(v=>btn('lsFilter',esc(v),filters[key]===v?'le-go':'le-ghost',key+':'+v)).join('')))
     }).join('')
     const shown=rows.filter(x=>active.every(([k,v])=>x[k]===v))
-    return wrap(tools+(id==='knowledge'?box('My reading',row(bookButton()+button('bookshelf','My Bookshelf'))+note('Books in Practice opens in your browser with its own library and sign-in.')):id==='applied'?applications():'')+
+    return wrap(tools+(id==='belief'?row(button('values','Personal Values & Life Principles')):id==='teaching'?row(button('legacy','My Life Story & Legacy')+button('bookshelf','My Bookshelf')):id==='knowledge'?box('My reading',row(bookButton()+button('bookshelf','My Bookshelf'))+note('Books in Practice opens in your browser with its own library and sign-in.')):id==='applied'?applications():'')+
       (controls?'<details class="pg-fold" '+(active.length?'open':'')+'><summary>Filter · '+shown.length+' of '+rows.length+'</summary>'+controls+button('lsClearFilters','Clear filters')+'</details>':'')+
       (shown.map(x=>box([x.date,x.phase,x.subject,x.learningArea,x.interest].filter(Boolean).join(' · '),open(x)+
         (id==='skill'?note([x.currentLevel,x.desiredLevel].filter(Boolean).join(' → ')):''))).join('')||note(rows.length?'Try a different filter.':description)))
@@ -4438,7 +4484,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     return reviewPeriod(state.joyUnit||'Weekly',state.joyAnchor||state.joyReport.feed.through)
   }
   async function readJoy(){
-    if(window.LifeJournalWeb||!['joyTime','joyLiving','studyTime'].includes(id)||state.joyReport?.busy)return
+    if(window.LifeJournalWeb||!['joyTime','joyLiving','studyTime','mind'].includes(id)||state.joyReport?.busy)return
     const report=state.joyReport={busy:true,feed:state.joyReport?.feed}
     render()
     try{
@@ -4689,7 +4735,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     else if(a==='lsClearFilters')delete state.learningFilters
     else if(a==='lsFilter'){
       const i=v.indexOf(':'),key=v.slice(0,i),value=v.slice(i+1)
-      if(!['phase',...Object.keys(topics)].includes(key))return
+      if(!['phase','teachCategory',...Object.keys(topics)].includes(key))return
       const filters=state.learningFilters||={}
       if(filters[key]===value)delete filters[key]
       else filters[key]=value
@@ -4707,10 +4753,10 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
         change('read',m.id)
       }else state.preview=a==='lsPreview'&&m?JSON.stringify(m):null
     }
-    else if(a==='lsPeriod'||a==='lsJoyPeriod'){
+    else if(a==='lsPeriod'||a==='lsJoyPeriod'||a==='lsStudyPeriod'){
       const [kind,date]=v.split(':')
       if(!choices.span.includes(kind)||!Journal.validDate(date))return
-      change('lsSection',a==='lsJoyPeriod'?'joyReview':'chapterReview')
+      change('lsSection',a==='lsStudyPeriod'?'studyReview':a==='lsJoyPeriod'?'joyReview':'chapterReview')
       getState().future=true
       getState().chapterPeriod=reviewPeriod(kind,date)
     }
@@ -4739,8 +4785,8 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
         const source=db[v]
         Object.assign(next.initial,{kind:'discovery',refs:['story:'+v],subject:source.subject,learningArea:source.learningArea,interest:source.interest})
       }
-      if(a==='lsJoyPick')Object.assign(next.initial,{kind:id==='studyTime'?'studyTime':'joyTime',title:v})
-      if(a==='lsFutureNew'&&['chapterReview','joyReview'].includes(v))Object.assign(next.initial,{span:state.chapterPeriod?.kind||'Monthly',anchor:state.chapterPeriod?.start||now})
+      if(a==='lsJoyPick')Object.assign(next.initial,{kind:['studyTime','mind'].includes(id)?'studyTime':'joyTime',title:v})
+      if((a==='lsFutureNew'||a==='lsNew')&&['chapterReview','joyReview','studyReview'].includes(v))Object.assign(next.initial,{span:state.chapterPeriod?.kind||'Monthly',anchor:state.chapterPeriod?.start||now})
       if(a==='lsAge')Object.assign(next.initial,{kind:'ageVision',age:v,title:'My life at '+v})
       if(a==='lsFutureNew'&&v==='letters')next.initial.recipient='My future self'
       if(a==='lsAchieve'){
@@ -4754,6 +4800,13 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
         x.title=(x.title||'').trim()
         if(learning[x.kind]){
           for(const k of Object.keys(prompts[x.kind]))x[k]=(x[k]||'').trim()
+          if(x.kind==='studyReview'){
+            if(!choices.span.includes(x.span)||!Journal.validDate(x.anchor))return status.textContent='Choose a period and a date within it.'
+            if(!Object.keys(prompts.studyReview).some(k=>!['span','anchor'].includes(k)&&x[k]))return status.textContent='Answer at least one question.'
+            x.title||='Learning · '+periodOf(x).label
+          }
+          if(x.kind==='belief'&&!x.former&&!x.presentView)return status.textContent='Describe your earlier or current belief.'
+          if(x.kind==='teaching'&&!x.expertise)return status.textContent='Describe what you can teach.'
           if(x.kind==='knowledge'&&x.bookLink&&!validBook(x.bookLink))return status.textContent='Paste a Books in Practice address ending in #book/ and the book ID, without other parameters.'
           if(x.kind==='applied'&&!x.actionTaken)return status.textContent='Describe the action you took.'
           if(x.kind==='curiosity'&&!x.phase)x.phase='Curious'
@@ -4847,7 +4900,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     }
     render()
   }
-  return {page,act,input,related,dashboard,presentCard,joyCard,filter}
+  return {page,act,input,related,dashboard,presentCard,joyCard,mindCard,filter}
 }
 
 ;
@@ -5143,7 +5196,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
         s.note===s.title?'':s.note,{favorite:s.fav,media:Array.isArray(media)?media.filter(p=>p!==mapResource(s.raw) && /^\.\.\/Resources\/[a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4)$/i.test(p)):[]})
       if(s.lesson) put('lesson:'+s.id,'Lessons',s.title,s.date,s.lesson)
     }
-    const labels={knowledge:'Ideas in practice',studyTime:'Learning activities',applied:'Applied knowledge',curiosity:'Questions',skill:'Skills',discovery:'Learning journal',joyPlan:'Anticipation',joyThanks:'Gratitude',joyReview:'Joy reviews',joyTime:'Time for joy',joyEnergy:'Energy reflections',joyHobby:'Simple pleasures',joySource:'Sources of joy',joyMoment:'Happy moments',joyDay:'Good days',joyRecipe:'Ingredients of a good day',waiting:'Things to try',opportunities:'Opportunities',chapterReview:'Next chapter reviews',readiness:'Freedom readiness',independence:'Business independence',transition:'Life transitions',ageVision:'Age visions',idealLife:'Ideal lifestyles',chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',
+    const labels={belief:'Changing beliefs',teaching:'What I can teach',studyReview:'Learning reviews',knowledge:'Ideas in practice',studyTime:'Learning activities',applied:'Applied knowledge',curiosity:'Questions',skill:'Skills',discovery:'Learning journal',joyPlan:'Anticipation',joyThanks:'Gratitude',joyReview:'Joy reviews',joyTime:'Time for joy',joyEnergy:'Energy reflections',joyHobby:'Simple pleasures',joySource:'Sources of joy',joyMoment:'Happy moments',joyDay:'Good days',joyRecipe:'Ingredients of a good day',waiting:'Things to try',opportunities:'Opportunities',chapterReview:'Next chapter reviews',readiness:'Freedom readiness',independence:'Business independence',transition:'Life transitions',ageVision:'Age visions',idealLife:'Ideal lifestyles',chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',
       shared:'Shared experiences',value:'Values',principle:'Principles'}
     const omit=new Set(['id','kind','date','updated','title','person','status','origin','revisit','rank','period','stage'])
     for(const [prefix,records] of [['life',data.lifeStory],['relationship',data.relationships],['value',data.valuesLibrary]]){
@@ -8887,7 +8940,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
-      ${period.kind!=='Weekly'?link('lsJoyPeriod','My Joy & Happiness Review',rhythmKey(period))+link('lsPeriod','My Next Chapter Review',rhythmKey(period)):''}
+      ${period.kind!=='Weekly'?link('lsStudyPeriod','My Lifelong Learning Review',rhythmKey(period))+link('lsJoyPeriod','My Joy & Happiness Review',rhythmKey(period))+link('lsPeriod','My Next Chapter Review',rhythmKey(period)):''}
       ${!browser&&period.kind!=='Weekly'?link('haPeriod','Health & Longevity Review',rhythmKey(period)):''}
       ${!browser&&period.kind!=='Weekly'?link('fiPeriod','Financial Freedom & Life Review',rhythmKey(period)):''}
       ${link('rhReview','Life Alignment Review',rhythmKey(period))}
