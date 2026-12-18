@@ -707,7 +707,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                     importingHealth = true
                 } else if mode == "preview", let bytes = try vault.read(id), let preview = HealthPreview(bytes) {
                     healthPreview = preview
-                } else if ["draft","save","discard"].contains(mode), ["vision","metrics","history","fitness","nutrition","habits"].contains(id) {
+                } else if ["draft","save","discard"].contains(mode), ["vision","metrics","history","fitness","nutrition","habits","care","experience","longevity"].contains(id) {
                     let draft = "draft:"+id
                     if mode == "discard" { all[draft] = nil }
                     else {

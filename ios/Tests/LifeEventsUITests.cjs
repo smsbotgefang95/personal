@@ -4086,3 +4086,71 @@ for(const phone of [true,false]) test('Rename built-in and added relationship op
   assert.equal(select('[name=group] option:checked').textContent,'Instructor')
   assert.equal(select('[name=additionalGroups]:checked').parentElement.textContent,'Team member')
 })
+
+for(const phone of [true,false])test('Healthy aging care, experiences, period reviews and private dashboard '+phone,async t=>{
+  const {select,click,action,field,data,bridge}=await screen(t,phone)
+  const initial=copy(data()),text=()=>select('main').textContent
+  await click('year')
+  await click('haHome')
+  for(const k of ['care','experience','longevity','enjoy']){
+    await click('haSection',k)
+    await click('haExample',k)
+    assert.match(text(),/Illustrative only/)
+    await click('back')
+    if(k==='enjoy'){await click('back');continue}
+    await click('haReveal')
+    await click('haNew')
+    if(k==='care'){
+      field('title','Private visit')
+      field('status','Scheduled')
+      await click('haSave')
+      assert.ok(action('haSave'))
+      field('visit','2099-01-01')
+      field('remind','2020-12-01')
+    }
+    if(k==='experience'){
+      field('title','Private trip')
+      field('priority','Preparing')
+      field('prepare','Practice walking')
+    }
+    if(k==='longevity')field('next','Private next step')
+    await click('haSave')
+    assert.match(text(),/Private records hidden/)
+    await click('back')
+  }
+  await click('back')
+  for(const period of ['Monthly','Quarterly','Yearly']){
+    await click('guide',period)
+    changeControl(select('#le-anchor'),'2024-11-12')
+    const key=action('haPeriod').dataset.value
+    await click('haPeriod',key)
+    await click('haReveal')
+    await click('haNew')
+    assert.equal(select('[name=period]').value,period)
+    assert.equal(select('[name=anchor]').value,key.split(':')[1])
+    await click('back')
+    await click('back')
+  }
+  await click('dashboard')
+  assert.match(text(),/My Freedom to Enjoy Life/)
+  assert.doesNotMatch(text(),/Private trip|Private visit|Private next step/)
+  await click('haSection','enjoy')
+  assert.doesNotMatch(text(),/Private trip|Private visit|Private next step/)
+  await click('haReveal')
+  assert.match(text(),/Personal reminders.*Private visit.*Private trip.*Private next step/s)
+  await click('haSection','care')
+  await click('haReveal')
+  await click('haRevise','h0')
+  field('status','Completed')
+  field('visit','2024-11-12')
+  await click('haSave')
+  await click('haReveal')
+  assert.match(text(),/Completed · Private visit.*Earlier versions/s)
+  assert.doesNotMatch(text(),/Personal reminders/)
+  await click('back')
+  await click('haReveal')
+  assert.doesNotMatch(text(),/Private visit/)
+  assert.deepEqual(data(),initial)
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(bridge.reports,undefined)
+})
