@@ -2374,7 +2374,6 @@ window.LifeCompassDashboard = function lifeDashboard({
   const decided = entries.filter(x=>x.raw.decision)
   const completed = milestones.filter(m=>m.done && m.done<=now).sort((a,b)=>b.done.localeCompare(a.done))
   const bookmarked = entries.filter(x=>x.fav)
-  const onDay = entries.filter(x=>x.date<now && x.date.slice(5)===now.slice(5))
   const quarters = reviews.filter(x=>x.raw.reviewPeriod.kind==='Quarterly')
   const balance = balanceData(state.window||30)
   const ranked = [...balance.rows].sort((a,b)=>b.share-a.share || b.before-a.before)
@@ -2394,7 +2393,7 @@ window.LifeCompassDashboard = function lifeDashboard({
       commitments:plans.length?`${counts} of ${plans.length} targets met · ${plans.filter(r=>r.soon).length} due soon`:'Create a commitment',
       balance:top.length?top.slice(0,2).map(r=>r.name+' '+Number(r.share.toFixed(1))+'%').join(' · '):'No tagged memories in 30 days',
       attention:visible.length?num(visible.length,'item')+' · '+visible[0].name:'No open reminders',
-      growth:num(learned.length,'lesson')+' · '+num(bookmarked.length,'bookmark')+' · '+onDay.length+' on this day',
+      growth:num(learned.length,'lesson')+' · '+num(bookmarked.length,'bookmark'),
       calendar:next?`${next.kind} · ${next.label}`:'All current reviews saved',
     }
     const extras = {
@@ -2481,8 +2480,8 @@ window.LifeCompassDashboard = function lifeDashboard({
       disclosure('Recent decisions',links(fresh(decided))+link('decisions','Decision Journal'))+
       disclosure('Completed milestones',fresh(completed).map(m=>link('seeGoal',m.done+' · '+m.text+' · '+m.goal,m.id)).join(''))+
       disclosure('Bookmarked memories',links(fresh(bookmarked))+link('marks','All bookmarks'))+
-      disclosure('Quarterly reflections',links(fresh(quarters))+link('dashReview','Quarterly review history','Quarterly:'+q.start))+
-      disclosure('On this day',links(onDay),onDay.length))+link('people','People')
+      disclosure('Quarterly reflections',links(fresh(quarters))+link('dashReview','Quarterly review history','Quarterly:'+q.start)))
+      +link('people','People')
   }
   function reviewCalendar() {
     return box(calendar.map(({kind,label,period,saved,draft,legacy})=>`<article><h3>${kind}</h3>
@@ -3738,10 +3737,9 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         if(Date.parse(year+md)-Date.parse(now)<=31*86400000) show((k==='occasion'?x.important:fields.circle[k])+' · '+md.slice(1))
       }
     }
-    const past=events.find(s=>s.date<now&&s.date.slice(4)===now.slice(4))
     return '<section class="lc-box pv-summary">'+link('relationships','Relationships & Connections')+
       (events.length?row(note('Recent moments')+events.slice(0,2).map(memory).join('')):'')+
-      (past?row(note('On this day together')+memory(past)):'')+row(notices.slice(0,4).join(''))+
+      row(notices.slice(0,4).join(''))+
       (notices.length>4?fold('More connections',row(notices.slice(4).join(''))):'')+'</section>'
   }
   async function act(a,v){
@@ -6085,15 +6083,6 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     cover(head, sub)
     return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
-  function anniversaries() {
-    const now = today()
-    const matches = stories.filter(x => !meta.has(x.id) && x.date < now && x.date.slice(5) === now.slice(5))
-    if (!matches.length) return ''
-    return `<section class="le-look"><h3>On this day</h3>${matches.map(x =>
-      `<div class="le-anniversary"><strong>${num(+now.slice(0,4) - +x.date.slice(0,4), 'year')} ago</strong>
-        ${compact(x)}${link('respond', 'Write a reflection', x.id)}</div>`).join('')}</section>`
-  }
-
   const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
   // UTC here represents calendar dates only. Daylight saving must not shorten a week.
   function reviewPeriod(kind, date) {
@@ -8436,7 +8425,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + browseTags + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + browseTags + reviewTags + resume : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
