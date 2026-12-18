@@ -73,6 +73,10 @@ async function screen(t, phone, drafts) {
           if(msg.op==='bookArchive'){bridge.archive=msg.payload;return {ok:true}}
           if(msg.op==='patterns') return {ok:true,keys:[]}
           if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
+          if (msg.op === 'service' && msg.kind === 'history' && bridge.versions) {
+            bridge.historyId = msg.id
+            return {status:200,value:{revision,versions:bridge.versions}}
+          }
           if (msg.op === 'service' && msg.kind === 'code') {
             return { status: 200, value: { code: '01234567', seconds: 120 } }
           }
@@ -6177,9 +6181,9 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     const {click,select,remote,data} = await screen(t,phone)
     if (journal) await remote(d => { d.events[0].entryType = 'journal' })
     await click('read','first')
-    assert.equal(select('#le-history summary').textContent, 'Entry history')
+    assert.equal(select('#le-history'), null)
     assert.doesNotMatch(select('.le-detail').textContent, /Delete this entry|Archive this memory/)
-    assert.equal(select('#le-history').nextElementSibling, null)
+    assert.equal(select('.le-entry-actions [data-do=entryHistory]').textContent, 'Entry history')
     const menu = select('.le-detail-header .le-star + .le-entry-actions')
     const doc = menu.ownerDocument
     const summary = menu.querySelector('summary')
@@ -6232,3 +6236,26 @@ for (const phone of [true,false]) test('Parent area cascades through descendants
   await click('tmApply')
   assert.deepEqual(data(),original)
 })
+
+for (const phone of [true,false]) for (const journal of [true,false]) {
+  test('entry history from menu phone='+phone+' journal='+journal, async t => {
+    const {click,select,remote,data,bridge} = await screen(t,phone)
+    if (journal) await remote(d => { d.events[0].entryType = 'journal' })
+    bridge.versions = [{revision:1,event:{...data().events[0],notes:'Earlier text'}}]
+    await click('read','first')
+    assert.equal(select('#le-history'),null)
+    select('.le-entry-actions summary').click()
+    await click('entryHistory')
+    assert.equal(bridge.historyId,'first')
+    assert.match(select('#le-history').textContent,/Earlier text/)
+    const restore = select('.le-version button')
+    restore.click()
+    assert.match(restore.textContent,/Confirm restore/)
+    assert.equal(data().events[0].notes,fixtures[0].notes)
+    restore.click()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(data().events[0].notes,'Earlier text')
+    await click('back')
+    assert.match(select('.le-detail').textContent,/Earlier text/)
+  })
+}

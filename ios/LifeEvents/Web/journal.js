@@ -274,7 +274,8 @@
   function entryActions(x) {
     return `<details class="le-entry-actions">
       <summary aria-label="Entry actions">⋯</summary>
-      <div>${btn('archive','Archive','le-entry-option',x.id)}
+      <div>${btn('entryHistory','Entry history','le-entry-option',x.id)}
+        ${btn('archive','Archive','le-entry-option',x.id)}
         ${btn('askDelete','Delete','le-entry-option le-delete',x.id)}</div>
     </details>`
   }
@@ -2536,9 +2537,9 @@
  }
  ${x.next ? link('follow','Follow-up Center · ' + (x.raw.actionStatus || 'Open'),x.raw.actionStatus || 'Open') : ''}
  ${connections(x)}
- <details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
+ ${editable ? '' : `<details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
- ${editable ? '' : `<details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
+ <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}</div>`
   }
   const scopes = ['All', 'Memory', 'Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year']
@@ -2849,6 +2850,11 @@
     topic: filtered,
     area: filtered,
     read: detail,
+    entryHistory: () => {
+      const item = get(state.ref)
+      cover(item.title, displayDate(item))
+      return `<div class="le-length" id="le-history" data-id="${esc(item.id)}"><p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></div>`
+    },
     lesson: refForm,
     reflect: refForm,
     new: create,
@@ -2918,7 +2924,7 @@
       lesson: 'Reflection',
       reflect: 'Reflection',
       person: 'People',
-      read: 'Memory',
+      read: 'Memory', entryHistory: 'Entry history',
       tagExplorer: 'Tag Explorer', tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
@@ -3688,7 +3694,7 @@
         return render()
       }
     }
-    if (v === 'read' && !get(state.ref)) {
+    if ((v === 'read' || v === 'entryHistory') && !get(state.ref)) {
       home('timeline')
       return render()
     }
@@ -4376,6 +4382,7 @@
           state.rename = action === 'rename'
           break
         case 'sync':
+        case 'entryHistory':
         case 'read':
         case 'untagged':
         case 'entryTag':
