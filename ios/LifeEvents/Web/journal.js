@@ -150,6 +150,8 @@
     const [, ink] = areaPaint(id)
     const background = areas[id] === 'Financial' ? ';--area-bg:#fff4bd'
       : areas[id] === 'Intellectual' ? ';--area-bg:#ffdfb8'
+      : areas[id] === 'Quality of Life' ? ';--area-bg:#e5cbb5'
+      : areas[id] === 'Life Vision' ? ';--area-bg:#e8e8e8'
       : ''
     return `${ac(id)};--area-ink:${ink}${background}`
   }
