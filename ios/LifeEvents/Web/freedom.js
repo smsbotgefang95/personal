@@ -1,9 +1,9 @@
 'use strict'
 // Native views only. Independent dated records preserve prior assumptions.
 // Amounts are integer USD cents. No financial values go into events or books.
-window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,native,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,privacy}){
-  const names={definition:'My Definition of Financial Freedom',lifestyle:'My Ideal Lifestyle & Cost of Living',snapshot:'My Financial Independence Dashboard'}
-  const verbs={definition:'Write a definition',lifestyle:'Create a lifestyle',snapshot:'Record a snapshot'}
+window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,native,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,privacy,timeBusy,timeSnapshot,timeStats,timeFailure,duration}){
+  const names={owner:'Business Owner Freedom',scenario:'Financial What-If Scenarios',funding:'Funding My Life Dreams',definition:'My Definition of Financial Freedom',lifestyle:'My Ideal Lifestyle & Cost of Living',snapshot:'My Financial Independence Dashboard'}
+  const verbs={owner:'Plan my role',scenario:'Create a scenario',funding:'Plan funding',definition:'Write a definition',lifestyle:'Create a lifestyle',snapshot:'Record a snapshot'}
   const prompts={freedom:'What does financial freedom mean to me?',work:'What would I do if I no longer needed to work for money?',enough:'How much is enough for me?',life:'What lifestyle would make me genuinely happy?',protect:'What am I unwilling to sacrifice?',business:'What responsibility would I keep in my business?',family:'What would I like to provide for my family?',regret:'What would I regret postponing?'}
   const categories=['Housing and utilities','Food and household','Transportation','Healthcare and insurance','Family support','Travel and adventures','Education','Entertainment and hobbies','Giving','Taxes','Home maintenance','Unexpected expenses']
   const balances={assets:['Cash and savings','Retirement accounts','Other investments','Real estate at market value','Business ownership','Other assets'],debts:['Mortgages','Other liabilities'],income:['Net rental income','Business distributions independent of my work','Investment income','Social Security and pensions','Other independent income']}
@@ -25,6 +25,66 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
     const assets=sum(x.assets),debts=sum(x.debts),income=sum(x.income),cost=x.cost
     return {assets,debts,net:assets-debts,income,cost,gap:cost-income,coverage:cost?(income/cost*100).toLocaleString('en-US',{maximumFractionDigits:1})+'%':'Not applicable'}
   }
+  const plans={
+    owner:{
+      help:'Compare weekly hours and annual owner income today with a business that runs without you. Enter net distributions after replacement costs. Exclude sale proceeds.',
+      fields:{hours:'Current weekly hours',target:'Desired weekly hours',pay:'Current annual owner income',residual:'Annual income without daily work'},
+      notes:{role:'What still depends on me?',delegate:'What could I delegate, automate or stop?',keep:'What would I keep doing?',absence:'What would break if I left for 90 days?',next:'Next step and who can take it'}
+    },
+    scenario:{
+      help:'Compare working less, stepping away or selling. Use annual after-tax amounts. Include each income stream once. One-time capital stays separate from recurring income.',
+      fields:{living:'Annual recurring cost if entered manually',earned:'Annual pay from active work',business:'Annual business distributions without active work',other:'Other annual independent income',capital:'Accessible capital including any net sale proceeds',once:'One-time transition costs'},
+      notes:{trade:'What would change for my family, time and responsibilities?',assume:'Assumptions and trade-offs'}
+    },
+    funding:{
+      help:'Plan one dream at a time. Remaining cost is the estimate less funds set aside, floored at zero. Monthly savings assume no growth. Avoid allocating the same savings twice.',
+      fields:{price:'Total estimated cost',saved:'Already set aside',monthly:'Planned savings per month'},
+      notes:{timing:'When would I like to do this and with whom?',time:'Time away and other resources needed',next:'What could I do now?'}
+    }
+  }
+  const examples={
+    owner:{title:'A business that runs while I travel',hours:4500,target:1500,pay:12000000,residual:7800000,delegate:'Train a manager to handle routine approvals.',absence:'Test handoffs during a week away.'},
+    scenario:{title:'Step away from operations',living:7200000,earned:0,business:4800000,other:1200000,capital:25000000,once:1000000,trade:'More family time, less recurring income.'},
+    funding:{title:'A family trip to Iceland',price:850000,saved:250000,monthly:50000,time:'Ten days in winter.'}
+  }
+  const hours=n=>Number((n/100).toFixed(2))+' h'
+  function metrics(x){
+    if(x.kind==='owner')return [['Weekly hours now',hours(x.hours)],['Desired hours',hours(x.target)],['Weekly hours freed',hours(x.hours-x.target)],['Annual owner income',money(x.pay)],['Without daily work',money(x.residual)],['Annual income change',money(x.residual-x.pay)]]
+    if(x.kind==='funding'){
+      const left=Math.max(0,x.price-x.saved)
+      return [['Estimated cost',money(x.price)],['Set aside',money(x.saved)],['Remaining',money(left)],['Monthly savings',money(x.monthly)],['Months to fund',!left?'Funded':x.monthly?String(Math.ceil(left/x.monthly)):'No monthly contribution']]
+    }
+    const independent=x.business+x.other,gap=x.living-independent-x.earned
+    return [['Annual cost',money(x.living)],['Business distributions',money(x.business)],['Other independent income',money(x.other)],['Independent income',money(independent)],['Active work',money(x.earned)],['Gap without active work',money(x.living-independent)],[gap<0?'Annual surplus':'Annual gap',money(Math.abs(gap))],['Accessible capital',money(x.capital)],['Transition costs',money(x.once)],['Capital after transition',money(x.capital-x.once)]]
+  }
+  function planReport(x){
+    const dream=x.dream&&data.dreams?.[x.dream]
+    return box(x.title,(dream?note('Linked dream · '+dream.title)+button('drDetail','View dream',x.dream):x.dream?note('Linked dream unavailable'):'')+
+      (x.source?note('Lifestyle · '+(db[x.source]?.title||'Saved cost')):'')+pairs(metrics(x))+
+      Object.entries(plans[x.kind].notes).map(([k,t])=>x[k]?note(t+' — '+x[k]):'').join(''))
+  }
+  function planFields(x){
+    const p=plans[x.kind]
+    let h=field('title','Plan name',x.title)+note(p.help)
+    if(x.kind==='funding')h+=pick('dream','Bucket list',x.dream,[['','Standalone plan'],...Object.values(data.dreams||{}).map(d=>[d.id,d.title])])
+    if(x.kind==='scenario')h+=pick('source','Recurring cost',x.source,[['','Enter manually'],...list('lifestyle').map(l=>[l.id,l.title+' · '+l.date+' · '+money(annual(l))])])+note('A linked lifestyle replaces the manual cost. Include one-time costs only below.')
+    return h+note('Blank amounts count as zero. Money is in USD.')+Object.entries(p.fields).map(([k,t])=>field(k,t,x[k],'cash')).join('')+
+      Object.entries(p.notes).map(([k,t])=>field(k,t,x[k],'long')).join('')
+  }
+  function tracker(){
+    const controls=timeBusy?note('Reading totals…'):row(button('ttLoad',timeSnapshot?'Refresh totals':'Read Time Tracker totals')+(timeSnapshot?button('ttDisconnect','Disconnect'):''))
+    let h=controls+note('Read-only · Last 28 calendar days through the latest available date. Uses Where My Time Goes mappings. Totals stay in memory.')+(timeFailure?note(timeFailure):'')
+    if(timeSnapshot){
+      const end=timeSnapshot.through,start=new Date(Date.parse(end)-27*86400000).toISOString().slice(0,10)
+      const {byType,byCategory,total}=timeStats({start,end})
+      const work=byType.get('Work')||0
+      h+=note((start<timeSnapshot.from?timeSnapshot.from+' · Partial':start)+' – '+end)+pairs([['Recorded',duration(total)],['Mapped work',duration(work)],['Personal',duration(byType.get('Personal')||0)],['Unassigned including overlaps',duration(byType.get('')||0)]])
+      if(work&&start>=timeSnapshot.from)h+=note('Recorded work per week · '+duration(work/4)+(privacy.open&&list('owner').length?' · Desired '+hours(list('owner')[0].target):''))
+      h+=note('Work may include other jobs. Missing records do not establish time off.')+'<details><summary>Recorded categories</summary>'+pairs([...byCategory].map(([k,v])=>[k??'Overlap',duration(v)]))+'</details>'
+    }
+    return box('Time Tracker',h)
+  }
+
   const samples={
     definition:{kind:'definition',freedom:'Choosing how I spend my mornings and taking long trips with family.',protect:'Time with the people I love.',business:'Keep strategic decisions and delegate daily operations.'},
     lifestyle:{kind:'lifestyle',title:'A year of travel',stage:'Semi-retirement',costs:[{name:'Living costs',unit:'Monthly',cents:500000},{name:'Travel',unit:'Annual',cents:1200000},{name:'Moving',unit:'One-time',cents:250000}]},
@@ -54,6 +114,7 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
       '<details><summary>Snapshot details</summary>'+Object.keys(balances).map(k=>'<h4>'+headings[k]+'</h4>'+pairs(x[k].map(c=>[c.name+(c.unit?' · '+c.unit:''),money(c.cents)]))).join('')+'</details>')
   }
   function show(x){
+    if(plans[x.kind])return planReport(x)
     return x.kind==='snapshot'?report(x):x.kind==='lifestyle'?costs(x):Object.entries(prompts).map(([k,t])=>x[k]?box(t,'<p>'+esc(x[k])+'</p>'):'').join('')
   }
   function trend(rows){
@@ -65,19 +126,19 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
   function section(){
     const k=id,rows=list(k),visible=privacy.open
     cover(names[k],'Financial Freedom')
-    const formula=k==='snapshot'?'Net worth = assets − liabilities. Annual gap = recurring cost − independent income. Coverage = independent income ÷ recurring cost × 100. A negative gap is a surplus. No coverage ratio is shown for zero cost.':
-      k==='lifestyle'?'Annual recurring cost = monthly expenses × 12 + annual expenses. Divide by 12 for the monthly equivalent. One-time items are separate.':'Revisit your definition over time. Every revision keeps its original date and answers.'
+    const formula=plans[k]?.help || (k==='snapshot'?'Net worth = assets − liabilities. Annual gap = recurring cost − independent income. Coverage = independent income ÷ recurring cost × 100. A negative gap is a surplus. No coverage ratio is shown for zero cost.':
+      k==='lifestyle'?'Annual recurring cost = monthly expenses × 12 + annual expenses. Divide by 12 for the monthly equivalent. One-time items are separate.':'Revisit your definition over time. Every revision keeps its original date and answers.')
     const draftsHere=Object.entries(drafts).filter(([key,d])=>key.startsWith('finance:')&&d.fields.kind===k)
     return wrap(row(button('fiSample','Fictional example',k)+button('fiConsent',verbs[k],k,true))+
-      note(formula)+(k==='snapshot'?note('Missing asset, debt and income lines count as zero. This is a snapshot, not a forecast.'):'')+box(visible?'Private records':'Private records hidden',row(button('fiReveal',visible?'Hide private records':'Reveal private records'))+
+      note(formula)+(k==='owner'?tracker():'')+(k==='snapshot'?note('Missing asset, debt and income lines count as zero. This is a snapshot, not a forecast.'):'')+box(visible?'Private records':'Private records hidden',row(button('fiReveal',visible?'Hide private records':'Reveal private records'))+
       (visible?draftsHere.map(([key])=>button('fiResume','Continue local draft',key.slice(8))).join('')+
         (rows.length?note('Most recent first'):'No saved records yet.'):'') )+
-      (visible?(k==='snapshot'?trend(rows):k==='lifestyle'&&rows.length>1?box('Compare recurring annual costs',pairs(rows.map(x=>[x.title+' · '+x.date,money(annual(x))]))):'')+rows.map(x=>'<section class="fi-record"><strong>'+esc(x.date)+'</strong>'+show(x)+
-        row(button('fiCopy',k==='definition'?'Revise definition':k==='snapshot'?'New snapshot from this':'Copy or revise lifestyle',x.id))+'</section>').join(''):''))
+      (visible?(k==='scenario'&&rows.length>1?box('Compare annual gaps including active work',note('Negative amounts are surpluses.')+pairs(rows.map(x=>[x.title+' · '+x.date,money(x.living-x.earned-x.business-x.other)]))):'')+(k==='snapshot'?trend(rows):k==='lifestyle'&&rows.length>1?box('Compare recurring annual costs',pairs(rows.map(x=>[x.title+' · '+x.date,money(annual(x))]))):'')+rows.map(x=>'<section class="fi-record"><strong>'+esc(x.date)+'</strong>'+show(x)+
+        row(button('fiCopy',plans[k]?'Copy or revise plan':k==='definition'?'Revise definition':k==='snapshot'?'New snapshot from this':'Copy or revise lifestyle',x.id))+'</section>').join(''):''))
   }
   function sample(){
     cover(names[id],'Fictional example · No saved changes')
-    return wrap(note('Illustrative figures and answers only.')+show(samples[id]))
+    return wrap(note('Illustrative figures and answers only.')+show(samples[id]||{...examples[id],kind:id}))
   }
   function consent(){
     cover(verbs[id],names[id])
@@ -96,7 +157,7 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
     cover(verbs[k],'Private entry · '+names[k])
     const save=button('fiSave','Save dated record','',true)
     return wrap('<div class="le-form" id="fi-fields">'+row(save+button('fiDiscard','Discard draft'))+'<p role="status" id="fi-status"></p>'+note(policy)+
-      field('date','As of',x.date,'date')+(k==='definition'?Object.entries(prompts).map(([key,t])=>field(key,t,x[key],'long')).join(''):
+      field('date','As of',x.date,'date')+(plans[k]?planFields(x):k==='definition'?Object.entries(prompts).map(([key,t])=>field(key,t,x[key],'long')).join(''):
       k==='lifestyle'?note('For example, essential, comfortable, preferred or dream lifestyle.')+field('title','Lifestyle name',x.title)+field('stage','Life stage',x.stage)+note('Rename any category. Leave unused amounts blank.')+table('costs',x):
       pick('source','Lifestyle cost',x.source,[['','Enter annual cost manually'],...list('lifestyle').map(l=>[l.id,l.title+' · '+l.date+' · '+money(annual(l))])])+
       field('manual','Annual cost in USD if entered manually',x.manual,'cash')+note('A linked lifestyle uses its recurring annual cost. Each snapshot keeps the cost used at the time.')+
@@ -122,12 +183,23 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
     persistDrafts().then(ok=>el.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
   function cents(value){
-    if(!/^\d{1,11}(\.\d{1,2})?$/.test(value))throw Error('Use positive USD amounts or zero, with up to two decimal places and no commas.')
+    if(!/^\d{1,11}(\.\d{1,2})?$/.test(value))throw Error('Use positive USD amounts or hours, or zero, with up to two decimal places and no commas.')
     return Math.round(Number(value)*100)
   }
   function prepare(){
     const x=JSON.parse(JSON.stringify(state.work))
     if(!Journal.validDate(x.date)||x.date>now)throw Error('Use a valid record date through today.')
+    const p=plans[x.kind]
+    if(p){
+      if(!x.title)throw Error('Name this plan.')
+      if(x.dream&&!data.dreams?.[x.dream])throw Error('Choose an available dream.')
+      if(x.source&&db[x.source]?.kind!=='lifestyle')throw Error('Choose an available lifestyle.')
+      for(const key of Object.keys(p.fields)){
+        x[key]=key==='living'&&x.source?annual(db[x.source]):cents(x[key]||'0')
+      }
+      if(x.kind==='owner'&&(x.hours>16800||x.target>16800))throw Error('Weekly hours cannot exceed 168.')
+      return {...x,id,created:new Date().toISOString()}
+    }
     if(x.kind==='definition'&&!Object.keys(prompts).some(k=>x[k]))throw Error('Answer at least one question.')
     for(const k of x.kind==='definition'?[]:x.kind==='lifestyle'?['costs']:Object.keys(balances)){
       const seen=new Set()
@@ -152,6 +224,12 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
   }
   function begin(k,old){
     const key=planId('finance'),x={kind:k,date:now}
+    if(plans[k]){
+      for(const n of ['title',...Object.keys(plans[k].notes)])x[n]=old?.[n]||''
+      for(const n of Object.keys(plans[k].fields))x[n]=old?String(old[n]/100):''
+      if(k==='scenario')x.source=old?.source||''
+      if(k==='funding')x.dream=old?.dream||''
+    }
     if(k==='definition'&&old)for(const name of Object.keys(prompts))x[name]=old[name]
     if(k==='lifestyle')Object.assign(x,{title:old?.title||'',stage:old?.stage||'',costs:categories.map(name=>({...blank(name),unit:'Monthly'}))})
     if(k==='snapshot'){

@@ -1209,7 +1209,7 @@
       }catch{
         timeFailure='Unable to read totals. Check pairing and connectivity.'+(timeSnapshot?' Showing the previous snapshot.':'')
       }finally{if(token===timeRequest)timeBusy=false}
-      if(!['ttHome','xpCompare'].includes(state.view)||token!==timeRequest)return
+      if(!['ttHome','xpCompare','fiSection'].includes(state.view)||token!==timeRequest)return
     }else if(action==='ttDisconnect'){
       timeRequest++
       timeSnapshot=null
@@ -2369,7 +2369,7 @@
   const financePrivacy={open:false}
   function freedom(){
     return window.LifeFreedom({state,getState:()=>state,data:replica.view.data,now:today(),planId,esc,btn,link,cover,native,
-      drafts,persistDrafts,change,undo,render,savePlanEdit,notify,privacy:financePrivacy})
+      drafts,persistDrafts,change,undo,render,savePlanEdit,notify,timeBusy,timeSnapshot,timeStats,timeFailure,duration,privacy:financePrivacy})
   }
   function lockFinance(){
     if(!financePrivacy.open)return
@@ -2571,7 +2571,7 @@
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
