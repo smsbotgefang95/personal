@@ -2316,19 +2316,6 @@
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
-  function areaChoices() {
-    const checked = new Set(selected)
-    const ids = sortedAreaIds(areas.keys())
-    return ids.filter(id => checked.has(id)).concat(ids.filter(id => !checked.has(id))).map(choice).join('')
-  }
-  const choice = (i) =>
-    btn(
-      'choose',
-      `<span></span>${esc(areas[i])}${selected.includes(i) ? I('check', 13) : ''}`,
-      'le-choice',
-      i,
-      `aria-pressed="${selected.includes(i)}" style="${ac(i)}"`,
-    )
   function find() {
     const only = state.ref === 'person'
     cover(only ? 'Find a person' : 'Search memories', '')
@@ -2865,7 +2852,6 @@
     editor = window.JournalEditor({
       esc,
       btn,
-      areaChoices,
       cover,
       areas,
       selected,
@@ -3148,7 +3134,7 @@
     }
     if (!replica.cache.revision) return
     let offset = 0
-    if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if (editor && !['back', 'save', 'discard'].includes(action)) return
     if (action === 'tagExplorer' && explorer) {
       change(action)
       state.explore = explorer.initial()
@@ -3342,17 +3328,6 @@
           break
         case 'save':
           return save()
-        case 'choose': {
-          const i = Number(value),
-            pos = selected.indexOf(i)
-          if (pos >= 0) selected.splice(pos, 1)
-          else selected.push(i)
-          const warning = $('.le-error')
-          if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
-          autosave()
-          $('#le-choices').innerHTML = areaChoices()
-          return
-        }
         case 'earlier':
         case 'later': {
           const items = value === 'period' ? months() : years()

@@ -1,6 +1,6 @@
 /* Generated from ios/LifeEvents/Web by scripts/build-life-timeline.cjs. */
 'use strict'
-// One picker per event form. Nothing is written to the journal until the form saves.
+// Shared picker for people, tags and life areas. Nothing is written to the journal until the form saves.
 window.JournalPeople = (() => {
   const clean = (name) => name.trim().replace(/\s+/g, ' ')
   const key = (name) => clean(name).normalize('NFC').toLowerCase()
@@ -9,12 +9,13 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false } = {}) {
-    const kind = tagMode ? 'tag' : 'person'
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange } = {}) {
+    const areaMode = Boolean(onAreasChange)
+    const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
     const typedValue = () => tagMode ? parse(input.value)[0] || '' : clean(input.value)
     const previous = new Map(aliases)
-    const original = parse(value).map((name) => previous.get(name) || name)
+    const original = areaMode ? value : parse(value).map((name) => previous.get(name) || name)
     // Exact tags win. Only use a case-insensitive alias for typed input when
     // it cannot redirect a separate, still-active spelling to another person.
     const folded = new Map()
@@ -24,11 +25,13 @@ window.JournalPeople = (() => {
     }
     for (const name of [...original, ...names]) if (!previous.has(name)) folded.delete(key(name))
     const canonical = (name) => previous.get(name) || folded.get(key(name)) || name
+    // Preserve exact area identities, including custom names containing commas.
+    const identity = areaMode ? name => name : key
     const selected = new Map()
     const directory = new Map()
-    for (const name of original) if (!selected.has(key(name))) selected.set(key(name), name)
+    for (const name of original) if (!selected.has(identity(name))) selected.set(identity(name), name)
     for (const name of [...selected.values(), ...names.map(canonical)]) {
-      if (key(name) && !directory.has(key(name))) directory.set(key(name), name)
+      if (key(name) && !directory.has(identity(name))) directory.set(identity(name), name)
     }
     const initial = [...selected.values()].join(', ')
     let active = -1,
@@ -38,13 +41,13 @@ window.JournalPeople = (() => {
     // Only static markup here. Names and searches are always inserted as text.
     container.innerHTML = `<div class="lp-picker">
       <label for="le-${kind}-query"></label>
-      <div id="le-${kind}-tags" role="group" aria-label="Selected ${tagMode ? 'tags' : 'people'}"></div>
+      <div id="le-${kind}-tags" role="group" aria-label="Selected ${areaMode ? 'life areas' : tagMode ? 'tags' : 'people'}"></div>
       <span id="le-${kind}-hint" aria-live="polite"></span>
       <div class="lp-find">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
         <input id="le-${kind}-query" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="${tagMode ? 'none' : 'words'}" enterkeyhint="done" aria-expanded="false" aria-autocomplete="list" aria-controls="le-${kind}-options" aria-describedby="le-${kind}-hint">
-        <button class="lp-clear" type="button" aria-label="Clear ${tagMode ? 'tag' : 'people'} search" hidden>×</button>
-        <div id="le-${kind}-options" role="listbox" aria-label="${tagMode ? 'Tag' : 'Name'} suggestions" hidden></div>
+        <button class="lp-clear" type="button" aria-label="Clear ${areaMode ? 'life area' : tagMode ? 'tag' : 'people'} search" hidden>×</button>
+        <div id="le-${kind}-options" role="listbox" aria-label="${areaMode ? 'Life area' : tagMode ? 'Tag' : 'Name'} suggestions" hidden></div>
       </div>
     </div>`
     const root = container.firstElementChild
@@ -55,6 +58,7 @@ window.JournalPeople = (() => {
     const hint = find('[aria-live]'),
       clear = find('.lp-clear')
     find('label').textContent = label
+    if (areaMode) input.setAttribute('aria-required','true')
     // Keep room for suggestions when a phone keyboard shrinks the visible page.
     function keepVisible() {
       if (!input.isConnected || list.hidden) return
@@ -77,6 +81,7 @@ window.JournalPeople = (() => {
       input.removeAttribute('aria-invalid')
     }
     function changed() {
+      if (areaMode) onAreasChange([...selected.values()])
       renderTags()
       clearMessage()
       root.dispatchEvent(new Event('input', { bubbles: true }))
@@ -113,8 +118,9 @@ window.JournalPeople = (() => {
     }
     function add(names, fromSuggestion = false) {
       for (const name of names.map(canonical)) {
-        const id = key(name)
+        const id = identity(name)
         if (!id || selected.has(id)) continue
+        if (areaMode && !directory.has(id)) continue
         if (!directory.has(id)) directory.set(id, clean(name))
         selected.set(id, directory.get(id))
       }
@@ -130,7 +136,7 @@ window.JournalPeople = (() => {
       suggest()
     }
     function choose(result) {
-      if (result.checked) selected.delete(key(result.name))
+      if (result.checked) selected.delete(identity(result.name))
       add(result.checked ? [] : [result.name])
     }
     function highlight(index) {
@@ -152,14 +158,14 @@ window.JournalPeople = (() => {
       results = []
       const former = new Set()
       if (term) for (const [old, keep] of previous) if (key(old).includes(term)) former.add(key(keep))
-      const matches = id => id.includes(term) || former.has(id)
+      const matches = id => key(id).includes(term) || former.has(id)
       for (const [id, name] of directory) {
         if (!selected.has(id) && matches(id)) results.push({ name })
       }
       results.sort(alphabetical)
       const aliasKey = key(canonical(typed))
       const exact = directory.get(aliasKey) || previous.get(typed) || folded.get(term)
-      if (term && !exact) results.splice(3, 0, { name: typed, create: true })
+      if (!areaMode && term && !exact) results.splice(3, 0, { name: typed, create: true })
       const checked = sortedSelection().filter(({id}) => matches(id))
         .map(({name}) => ({name, checked:true}))
       results = checked.concat(results)
@@ -180,7 +186,8 @@ window.JournalPeople = (() => {
         option.onclick = () => choose(result)
         list.append(option)
       }
-      if (selected.has(aliasKey)) hint.textContent = 'Already added'
+      if (areaMode) hint.textContent = results.length ? '' : 'No matching life areas'
+      else if (selected.has(aliasKey)) hint.textContent = 'Already added'
       if (!results.length) return close()
       if (list.hidden) {
         list.hidden = false
@@ -194,7 +201,7 @@ window.JournalPeople = (() => {
     function inputChanged(event) {
       if (composing || event?.isComposing) return
       clearMessage()
-      if (/[,，\r\n]/.test(input.value)) add(parse(input.value))
+      if (!areaMode && /[,，\r\n]/.test(input.value)) add(parse(input.value))
       else suggest()
     }
     input.addEventListener('input', inputChanged)
@@ -206,6 +213,7 @@ window.JournalPeople = (() => {
       inputChanged()
     })
     input.addEventListener('paste', (event) => {
+      if (areaMode) return
       const text = event.clipboardData?.getData('text/plain')
       if (!text || !/[,，\r\n]/.test(text)) return
       event.preventDefault()
@@ -239,7 +247,10 @@ window.JournalPeople = (() => {
         event.stopPropagation()
         const name = typedValue()
         if (active >= 0) choose(results[active])
-        else if (name) add([name])
+        else if (areaMode && name) {
+          const match = results.find(r => key(r.name) === key(name)) || (results.length === 1 && results[0])
+          if (match) choose(match)
+        } else if (name) add([name])
         else close()
       }
     })
@@ -265,7 +276,7 @@ window.JournalPeople = (() => {
     renderTags()
     return {
       suggestTag(name) {
-        if (tagMode && directory.has(key(name)) && !selected.has(key(name))) add([name],true)
+        if (tagMode && directory.has(identity(name)) && !selected.has(identity(name))) add([name],true)
       },
       value() {
         const joined = [...selected.values()].join(', ')

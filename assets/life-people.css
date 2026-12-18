@@ -26,17 +26,17 @@
   font-weight: 570;
   color: var(--body, var(--lp-muted));
 }
-.lp-picker :is(#le-person-tags, #le-tag-tags) {
+.lp-picker :is(#le-person-tags, #le-tag-tags, #le-area-tags) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 7px;
 }
-.lp-picker :is(:is(#le-person-tags, #le-tag-tags), :is(#le-person-hint, #le-tag-hint)):empty,
+.lp-picker :is(:is(#le-person-tags, #le-tag-tags, #le-area-tags), :is(#le-person-hint, #le-tag-hint, #le-area-hint)):empty,
 .lp-picker [hidden] {
   display: none !important;
 }
-:is(#le-person-tags, #le-tag-tags) > span {
+:is(#le-person-tags, #le-tag-tags, #le-area-tags) > span {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
@@ -47,7 +47,7 @@
   border-radius: 20px;
   overflow-wrap: anywhere;
 }
-:is(#le-person-tags, #le-tag-tags) > span > span {
+:is(#le-person-tags, #le-tag-tags, #le-area-tags) > span > span {
   min-width: 0;
   padding-block: 6px;
 }
@@ -91,7 +91,7 @@
   top: 50%;
   transform: translateY(-50%);
 }
-.lp-picker :is(#le-person-query, #le-tag-query) {
+.lp-picker :is(#le-person-query, #le-tag-query, #le-area-query) {
   width: 100%;
   min-width: 0;
   margin: 0;
@@ -104,15 +104,15 @@
   box-sizing: border-box;
   scroll-margin-block: 12px 145px;
 }
-.lp-picker :is(#le-person-query, #le-tag-query)::placeholder {
+.lp-picker :is(#le-person-query, #le-tag-query, #le-area-query)::placeholder {
   color: var(--lp-muted);
 }
-.lp-picker :is(#le-person-query, #le-tag-query):focus {
+.lp-picker :is(#le-person-query, #le-tag-query, #le-area-query):focus {
   outline: 0;
   border-color: var(--lp-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-accent) 12%, transparent);
 }
-:is(#le-person-options, #le-tag-options) {
+:is(#le-person-options, #le-tag-options, #le-area-options) {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -128,7 +128,7 @@
   background: var(--lp-bg);
   box-shadow: 0 10px 30px #0d252224;
 }
-:is(#le-person-options, #le-tag-options) [role='option'] {
+:is(#le-person-options, #le-tag-options, #le-area-options) [role='option'] {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -138,7 +138,7 @@
   border-radius: 9px;
   overflow-wrap: anywhere;
 }
-:is(#le-person-options, #le-tag-options) [role='option'] > span:first-child {
+:is(#le-person-options, #le-tag-options, #le-area-options) [role='option'] > span:first-child {
   flex: none;
   display: grid;
   place-items: center;
@@ -150,18 +150,18 @@
   font-size: 14px;
   font-weight: 600;
 }
-:is(#le-person-options, #le-tag-options) [role='option']:is(:hover, [aria-selected='true']) {
+:is(#le-person-options, #le-tag-options, #le-area-options) [role='option']:is(:hover, [aria-selected='true']) {
   background: var(--lp-tint);
   color: var(--lp-accent);
 }
-:is(#le-person-options, #le-tag-options) .lp-create {
+:is(#le-person-options, #le-tag-options, #le-area-options) .lp-create {
   color: var(--lp-accent);
   font-weight: 600;
 }
-:is(#le-person-options, #le-tag-options) .lp-create > span:first-child {
+:is(#le-person-options, #le-tag-options, #le-area-options) .lp-create > span:first-child {
   font-size: 21px;
 }
-:is(#le-person-hint, #le-tag-hint) {
+:is(#le-person-hint, #le-tag-hint, #le-area-hint) {
   font-size: 13px;
   color: var(--lp-muted);
 }
@@ -169,7 +169,7 @@
   .lp-picker > label {
     font-size: 14px;
   }
-  .lp-picker :is(#le-person-query, #le-tag-query) {
+  .lp-picker :is(#le-person-query, #le-tag-query, #le-area-query) {
     font-size: 16px;
     min-height: 46px;
   }
@@ -177,7 +177,7 @@
     width: 40px;
     height: 40px;
   }
-  :is(#le-person-options, #le-tag-options) [role='option'] {
+  :is(#le-person-options, #le-tag-options, #le-area-options) [role='option'] {
     min-height: 46px;
     font-size: 16px;
   }

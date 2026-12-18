@@ -1061,7 +1061,7 @@ function paint(canvas, season = 'fall', small = false) {
 
 ;
 'use strict'
-window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
@@ -1225,7 +1225,7 @@ window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, sto
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
-        <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areaChoices()}</div></div>
+        <div id="le-choices"></div>
         ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
@@ -1248,7 +1248,7 @@ window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, sto
    ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
-   <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areaChoices()}</div></div>
+   <div id="le-choices"></div>
    ${decision ? '' : checkIn()}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
@@ -1452,6 +1452,17 @@ window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, sto
         }
       })
     }
+    const areaContainer = document.getElementById('le-choices')
+    window.JournalPeople.mount(areaContainer, {
+      label: 'Life areas (choose at least one)',
+      names: areas,
+      value: selected.map(i => areas[i]),
+      onAreasChange(names) {
+        selected.splice(0, selected.length, ...names.map(name => areas.indexOf(name)))
+        const warning = areaContainer.closest('form').querySelector('.le-error')
+        if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
+      },
+    })
     picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
@@ -7331,19 +7342,6 @@ function journalTagFindings(events) {
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
-  function areaChoices() {
-    const checked = new Set(selected)
-    const ids = sortedAreaIds(areas.keys())
-    return ids.filter(id => checked.has(id)).concat(ids.filter(id => !checked.has(id))).map(choice).join('')
-  }
-  const choice = (i) =>
-    btn(
-      'choose',
-      `<span></span>${esc(areas[i])}${selected.includes(i) ? I('check', 13) : ''}`,
-      'le-choice',
-      i,
-      `aria-pressed="${selected.includes(i)}" style="${ac(i)}"`,
-    )
   function find() {
     const only = state.ref === 'person'
     cover(only ? 'Find a person' : 'Search memories', '')
@@ -7880,7 +7878,6 @@ function journalTagFindings(events) {
     editor = window.JournalEditor({
       esc,
       btn,
-      areaChoices,
       cover,
       areas,
       selected,
@@ -8163,7 +8160,7 @@ function journalTagFindings(events) {
     }
     if (!replica.cache.revision) return
     let offset = 0
-    if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if (editor && !['back', 'save', 'discard'].includes(action)) return
     if (action === 'tagExplorer' && explorer) {
       change(action)
       state.explore = explorer.initial()
@@ -8357,17 +8354,6 @@ function journalTagFindings(events) {
           break
         case 'save':
           return save()
-        case 'choose': {
-          const i = Number(value),
-            pos = selected.indexOf(i)
-          if (pos >= 0) selected.splice(pos, 1)
-          else selected.push(i)
-          const warning = $('.le-error')
-          if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
-          autosave()
-          $('#le-choices').innerHTML = areaChoices()
-          return
-        }
         case 'earlier':
         case 'later': {
           const items = value === 'period' ? months() : years()

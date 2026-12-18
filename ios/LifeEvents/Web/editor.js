@@ -1,5 +1,5 @@
 'use strict'
-window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, cover, areas, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
@@ -163,7 +163,7 @@ window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, sto
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
-        <div class="le-field">Life areas (choose at least one)<div id="le-choices" class="le-row le-choicegrid">${areaChoices()}</div></div>
+        <div id="le-choices"></div>
         ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
@@ -186,7 +186,7 @@ window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, sto
    ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
-   <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areaChoices()}</div></div>
+   <div id="le-choices"></div>
    ${decision ? '' : checkIn()}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
@@ -390,6 +390,17 @@ window.JournalEditor = function ({ esc, areaChoices, cover, areas, selected, sto
         }
       })
     }
+    const areaContainer = document.getElementById('le-choices')
+    window.JournalPeople.mount(areaContainer, {
+      label: 'Life areas (choose at least one)',
+      names: areas,
+      value: selected.map(i => areas[i]),
+      onAreasChange(names) {
+        selected.splice(0, selected.length, ...names.map(name => areas.indexOf(name)))
+        const warning = areaContainer.closest('form').querySelector('.le-error')
+        if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
+      },
+    })
     picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
