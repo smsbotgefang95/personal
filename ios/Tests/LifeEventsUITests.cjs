@@ -2924,7 +2924,10 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   const fields = {area:'Social',areas:['Social','Health','Family'],entryTags:'Work, apple, Garden',people:'Zoe, amy, Ben'}
   if (journal) Object.assign(fields,{entryType:'journal',entryTime:'09:30'})
   const {select:find,remote,data} = await screen(t,phone)
-  await remote(d => Object.assign(d.events[0],fields))
+  await remote(d => {
+    Object.assign(d.events[0],fields)
+    d.relationships={ben:{id:'ben',kind:'circle',person:'Ben',group:'Friends',additionalGroups:['Business partners'],date:'2026-01-01',history:[],refs:[]}}
+  })
   const original = data().events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
@@ -2932,7 +2935,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   assert.equal(original.area,'Social')
   assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
-  assert.deepEqual(labels('.le-person'),['amy','Ben','Zoe'])
+  assert.deepEqual(labels('.le-person'),['amy','Ben (Business partner · Friend)','Zoe'])
+  assert.equal(card.querySelectorAll('.le-person')[1].dataset.value,'Ben')
   assert.equal(original.entryTags, fields.entryTags)
   assert.equal(original.people, fields.people)
 })
