@@ -12,6 +12,7 @@ struct JournalTypography {
             let script = try String(contentsOfFile: "ios/LifeEvents/Web/editor.js", encoding: .utf8)
             for width in [320, 375, 402, 759, 760, 1024] {
                 let view = WKWebView(frame: NSRect(x: 0, y: 0, width: CGFloat(width), height: 874))
+                if width < 760 { view.customUserAgent = "Mozilla/5.0 (iPhone)" }
                 let result: [Double] = try await withCheckedThrowingContinuation { continuation in
                     view.callAsyncJavaScript("""
                     document.head.appendChild(document.createElement('style')).textContent = css
@@ -67,6 +68,14 @@ struct JournalTypography {
                     const saved = renderJournalText(notes.value, format, s => s, false)
                     result.push(Number(shortcut.defaultPrevented && saved === 'First\\nSecond<br>Third' &&
                       rects.length === 2 && Math.abs(rects[1].top - rects[0].top - (step - 9)) < 1))
+                    const button = document.querySelector('.le-format [title="Line break"]')
+                    if (innerWidth < 760) {
+                      button.click()
+                      document.execCommand('insertText', false, 'Fourth')
+                      result.push(Number(renderJournalText(notes.value, format, s => s, false) ===
+                        'First\\nSecond<br>Third<br>Fourth' && !button.hasAttribute('aria-pressed') &&
+                        button.getBoundingClientRect().right <= innerWidth))
+                    } else result.push(Number(!button))
                     const sample = '周末的计划是去公园散步，然后回家读书。 A walk in the park, then a good book. '.repeat(34)
                     reader.textContent = sample
                     editor.innerHTML = '<div></div>'
@@ -98,8 +107,8 @@ struct JournalTypography {
                         continuation.resume(with: response.map { $0 as! [Double] })
                     }
                 }
-                print(file, "viewport, reader, editor, light match, dark match, Return, Shift+Return, width, wrapping, scrolling", result)
-                if result[0] != Double(width) || result[1] != result[2] || result.suffix(7).contains(0) { failed = true }
+                print(file, "viewport, reader, editor, light match, dark match, Return, Shift+Return, button, width, wrapping, scrolling", result)
+                if result[0] != Double(width) || result[1] != result[2] || result.suffix(8).contains(0) { failed = true }
             }
         }
         if failed { exit(1) }

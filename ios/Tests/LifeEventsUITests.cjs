@@ -38,6 +38,7 @@ async function screen(t, phone, drafts) {
   const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', pretendToBeVisual: true })
   const w = dom.window
   t.after(() => w.close())
+  if (phone) Object.defineProperty(w.navigator, 'userAgent', {value:'Mozilla/5.0 (iPhone)'})
   w.matchMedia = (query) => ({ matches: phone && query.includes('max-width'), addEventListener() {} })
   w.ResizeObserver = class {
     observe() {}
@@ -5865,7 +5866,8 @@ for (const phone of [true,false]) test('Journal paragraph spacing preserves blan
   assert.equal(select('[name=notes]').value,'中文\nMore\n\nEnglish')
 })
 
-for (const end of [1,4]) test('Journal toolbar restores iPhone selection after focus resets, end='+end, async t=>{
+for (const [title,command] of [['Bold','bold'],['Line break','insertLineBreak']])
+for (const end of [1,4]) test('Journal toolbar restores iPhone selection for '+title+', end='+end, async t=>{
   const {remote,click,select} = await screen(t,true)
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First\nSecond'}))
   await click('read','first')
@@ -5878,13 +5880,14 @@ for (const end of [1,4]) test('Journal toolbar restores iPhone selection after f
   doc.execCommand = cmd => { actual = [cmd, selection.anchorNode === target, selection.anchorOffset, selection.focusOffset] }
   selection.setBaseAndExtent(target,1,target,end)
   doc.dispatchEvent(new w.Event('selectionchange'))
-  const button = select('.le-format [title=Bold]')
+  const button = select('.le-format [title="'+title+'"]')
+  if (command === 'insertLineBreak') assert.equal(button.hasAttribute('aria-pressed'),false)
   button.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
   box.focus = () => selection.collapse(box.firstElementChild.firstChild,0)
   selection.collapse(box.firstElementChild.firstChild,0)
   doc.dispatchEvent(new w.Event('selectionchange'))
   button.click()
-  assert.deepEqual(actual,['bold',true,1,end])
+  assert.deepEqual(actual,[command,true,1,end])
 })
 
 for (const phone of [true,false]) test('Journal soft breaks survive save and reopen '+phone, async t => {
@@ -5892,6 +5895,7 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))
   await click('read','first')
   await click('edit')
+  assert.equal(Boolean(select('.le-format [title="Line break"]')),phone)
   const box = select('.le-rich')
   box.innerHTML = '<div>First\n第二行<br><b>Third</b></div><div>Next</div>'
   box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))

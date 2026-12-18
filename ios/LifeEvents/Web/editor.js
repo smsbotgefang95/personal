@@ -681,6 +681,8 @@ function mountJournalTools(notes, esc, format, update) {
     ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
     ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList']
   ]
+  const buttons = [...commands]
+  if (/iPhone/.test(navigator.userAgent)) buttons.push(['Line break','↵ Break','insertLineBreak'])
   let saved
   const active = command => command === 'formatBlock'
     ? document.queryCommandValue(command).toLowerCase() === 'h2'
@@ -691,7 +693,7 @@ function mountJournalTools(notes, esc, format, update) {
     saved = selection.getRangeAt(0).cloneRange()
     commands.forEach(([, ,command],i) => bar.children[i].setAttribute('aria-pressed',String(active(command))))
   }
-  for (const [name,label,command] of commands) {
+  for (const [name,label,command] of buttons) {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = label
