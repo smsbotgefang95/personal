@@ -3272,6 +3272,9 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   const group = phone ? 'Neighbor' : 'Relative'
   field('group', group)
   await click('rcSave')
+  const names = Array.from(select('.le-entries').querySelectorAll('.le-name'), el => el.textContent)
+  assert.ok(names.includes('Alex Example') && names.includes('Test person'))
+  assert.deepEqual(names, [...names].sort(new Intl.Collator(undefined, { sensitivity: 'base' }).compare))
   assert.match(action('rcEdit').textContent, /Alex Example/)
   await click('rcEdit')
   assert.equal(select('[name=group]').value, group)

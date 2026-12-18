@@ -5932,6 +5932,8 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       profile ? profile.id : person,
     )
   }
+  const personNameOrder = new Intl.Collator(undefined, { sensitivity: 'base' })
+  const personRows = names => [...names].sort(personNameOrder.compare).map(personRow).join('')
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
     const count = matches().active.length
@@ -5942,7 +5944,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${people().map(personRow).join('')}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${personRows(people())}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
   // about an unordered pair and follows either person's subsequent rename.
@@ -8002,7 +8004,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     $('#le-found').innerHTML =
       label(person ? num(list.length, 'person', 'people') : memories(list.length), true) +
       (person
-        ? `<div class="le-entries">${list.map(personRow).join('')}</div>`
+        ? `<div class="le-entries">${personRows(list)}</div>`
         : list
             .slice(0, state.limit || 5)
             .map((x) => compact(x))
