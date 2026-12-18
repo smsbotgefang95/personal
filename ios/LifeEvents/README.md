@@ -12,7 +12,6 @@ A memory tagged with two areas contributes half its share to each. It appears in
 
 ## Reflection and rediscovery
 
-- Timeline → All shows On this day when a visible memory matches today's local month and day in an earlier year. Year-only notes do not produce anniversaries. Write a reflection starts a linked journal draft. Finish or discard an existing new draft first.
 - Life areas counts each memory once per tagged area. Choose the month and year, then select a count for that period or an area name for its full year. Year-only notes count toward the year.
 - **Review → Guided reflection** offers Weekly, Monthly and Yearly reviews. Pick a date or use the arrows to move one period. Weeks run Monday through Sunday. Year-only memories appear in annual reviews. Hidden and archived entries and other journal reviews are excluded from prompt sources.
 - Select a question to write. Switch questions without changing your text, or expand Revisit memories to see the entries behind them. Prompts are generated locally from visible titles, ratings, bookmarks, tags and lessons. They are never inserted into your journal. Each period has its own local draft. Resume from Timeline or return to that period.

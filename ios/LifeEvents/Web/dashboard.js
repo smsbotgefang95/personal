@@ -103,7 +103,6 @@ window.LifeCompassDashboard = function lifeDashboard({
   const decided = entries.filter(x=>x.raw.decision)
   const completed = milestones.filter(m=>m.done && m.done<=now).sort((a,b)=>b.done.localeCompare(a.done))
   const bookmarked = entries.filter(x=>x.fav)
-  const onDay = entries.filter(x=>x.date<now && x.date.slice(5)===now.slice(5))
   const quarters = reviews.filter(x=>x.raw.reviewPeriod.kind==='Quarterly')
   const balance = balanceData(state.window||30)
   const ranked = [...balance.rows].sort((a,b)=>b.share-a.share || b.before-a.before)
@@ -123,7 +122,7 @@ window.LifeCompassDashboard = function lifeDashboard({
       commitments:plans.length?`${counts} of ${plans.length} targets met · ${plans.filter(r=>r.soon).length} due soon`:'Create a commitment',
       balance:top.length?top.slice(0,2).map(r=>r.name+' '+Number(r.share.toFixed(1))+'%').join(' · '):'No tagged memories in 30 days',
       attention:visible.length?num(visible.length,'item')+' · '+visible[0].name:'No open reminders',
-      growth:num(learned.length,'lesson')+' · '+num(bookmarked.length,'bookmark')+' · '+onDay.length+' on this day',
+      growth:num(learned.length,'lesson')+' · '+num(bookmarked.length,'bookmark'),
       calendar:next?`${next.kind} · ${next.label}`:'All current reviews saved',
     }
     const extras = {
@@ -210,8 +209,8 @@ window.LifeCompassDashboard = function lifeDashboard({
       disclosure('Recent decisions',links(fresh(decided))+link('decisions','Decision Journal'))+
       disclosure('Completed milestones',fresh(completed).map(m=>link('seeGoal',m.done+' · '+m.text+' · '+m.goal,m.id)).join(''))+
       disclosure('Bookmarked memories',links(fresh(bookmarked))+link('marks','All bookmarks'))+
-      disclosure('Quarterly reflections',links(fresh(quarters))+link('dashReview','Quarterly review history','Quarterly:'+q.start))+
-      disclosure('On this day',links(onDay),onDay.length))+link('people','People')
+      disclosure('Quarterly reflections',links(fresh(quarters))+link('dashReview','Quarterly review history','Quarterly:'+q.start)))
+      +link('people','People')
   }
   function reviewCalendar() {
     return box(calendar.map(({kind,label,period,saved,draft,legacy})=>`<article><h3>${kind}</h3>

@@ -791,7 +791,7 @@ function changeControl(input, value) {
   input.dispatchEvent(new input.ownerDocument.defaultView.Event('change', { bubbles: true }))
 }
 
-test('On this day uses local dates and links a new reflection in both directions', async t => {
+test('On this day is absent and memory details link a new reflection in both directions', async t => {
   const {remote, select, click, field, data, action} = await screen(t, true)
   const now = new Date()
   const date = String(now.getFullYear()-4) + '-' + [now.getMonth()+1,now.getDate()].map(n => String(n).padStart(2,'0')).join('-')
@@ -800,7 +800,8 @@ test('On this day uses local dates and links a new reflection in both directions
     d.events[3].date = date
     d.events.push({...d.events[0], id:'gone', archived:true})
   })
-  assert.match(select('.le-anniversary').textContent, /4 years ago/)
+  assert.equal(select('.le-anniversary'), null)
+  await click('read','first')
   assert.equal(action('respond','hidden'), null)
   assert.equal(action('respond','gone'), null)
   await click('respond','first')

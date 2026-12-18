@@ -161,10 +161,9 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         if(Date.parse(year+md)-Date.parse(now)<=31*86400000) show((k==='occasion'?x.important:fields.circle[k])+' · '+md.slice(1))
       }
     }
-    const past=events.find(s=>s.date<now&&s.date.slice(4)===now.slice(4))
     return '<section class="lc-box pv-summary">'+link('relationships','Relationships & Connections')+
       (events.length?row(note('Recent moments')+events.slice(0,2).map(memory).join('')):'')+
-      (past?row(note('On this day together')+memory(past)):'')+row(notices.slice(0,4).join(''))+
+      row(notices.slice(0,4).join(''))+
       (notices.length>4?fold('More connections',row(notices.slice(4).join(''))):'')+'</section>'
   }
   async function act(a,v){

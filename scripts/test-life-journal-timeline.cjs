@@ -1339,3 +1339,15 @@ for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone
   await click('tePick','Social')
   assert.equal(badge().outerHTML,initial)
 })
+
+test('Timeline keeps matching memories without an On This Day card', async (t) => {
+  const data = fixture()
+  data.events = [data.events[0]]
+  const now = new Date()
+  data.events[0].date = [now.getFullYear() - 4, now.getMonth() + 1, now.getDate()]
+    .map(n => String(n).padStart(2, '0')).join('-')
+  const { get, select } = await screen(t, { data })
+  assert.equal(select('.le-anniversary'), null)
+  assert.doesNotMatch(get('#le-journal').textContent, /on this day/i)
+  assert.match(get("#le-journal").textContent, /Walk/)
+})
