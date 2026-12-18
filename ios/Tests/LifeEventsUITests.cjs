@@ -5556,3 +5556,25 @@ for(const phone of [true,false])test('Follow-ups group work by original, respect
   linked()
   for(const key of ['goals','commitments','dreams','relationships'])assert.deepEqual(data()[key],original[key])
 })
+
+for (const phone of [false,true]) test('Parent Tag and Life Areas combine in memory search '+phone,async t=>{
+  const {click,action,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Walk',parents:['运动'],area:'Character'},{name:'运动',parents:['Activity']},{name:'Activity'}]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk'})
+    Object.assign(d.events[2],{entryType:'journal',entryTags:'Activity'})
+  })
+  await click('search')
+  await click('searchScope','Parent Tag')
+  assert.ok(action('searchExact','运动'))
+  assert.ok(!action('searchExact','Walk'))
+  await click('searchExact','Activity')
+  assert.ok(action('read','older'))
+  await click('searchScope','Life Areas')
+  assert.ok(action('searchExact','Health'))
+  await click('searchExact','Character')
+  assert.ok(action('read','first'))
+  assert.ok(!action('read','older'))
+  await click('clearFilters')
+  assert.ok(action('read','older'))
+})

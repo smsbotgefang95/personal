@@ -2517,13 +2517,15 @@
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
   }
-  const scopes = ['All', 'Memory', 'Tag', 'Topic', 'Person', 'Year']
+  const scopes = ['All', 'Memory', 'Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year']
   let scope = 'All'
   const memoryFilters = new Map()
   function searchValues(x, field) {
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
       case 'Tag': return x.filterTags
+      case 'Parent Tag': return x.filterTags.filter(name => parentTags.has(name.toLowerCase()))
+      case 'Life Areas': return x.tags.map(i => areas[i])
       case 'Topic': return [x.topic]
       case 'Person': return x.people
       case 'Year': return [x.date.slice(0, 4)]
@@ -2540,7 +2542,7 @@
     return `<div class="le-length"><div class="le-form">
       ${only ? '' : `<div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
         <div class="le-search-row" id="le-filters"></div>`}
-      <label class="le-field">${only ? 'Name' : scope === 'All' ? 'Memory, tag, topic, person or year' : scope}
+      <label class="le-field">${only ? 'Name' : scope === 'All' ? 'Memory, tag, parent tag, life area, topic, person or year' : scope}
         <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : 'Search in English or Chinese'}" value="${esc(search)}"></label>
       ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
         <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}
@@ -2554,7 +2556,7 @@
         `aria-label="Remove ${name} filter"`)).join('') +
       (active.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
     const choices = new Set()
-    const suggest = ['Tag', 'Topic', 'Person', 'Year'].includes(scope) && !memoryFilters.get(scope)?.exact
+    const suggest = ['Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year'].includes(scope) && !memoryFilters.get(scope)?.exact
     const matches = entries.filter(x => {
       if (flagged && !x.fav) return false
       for (const [name, filter] of active) {
@@ -2569,7 +2571,7 @@
       }
       return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
     })
-    $('#le-suggestions').innerHTML = [...choices].sort().slice(0, 8)
+    $('#le-suggestions').innerHTML = [...choices].sort().slice(0, scope === 'Life Areas' ? choices.size : 8)
       .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
     return matches
   }
@@ -2580,7 +2582,7 @@
     })
   }
   function setFilter(value, exact = false) {
-    const text = scope === 'Tag' ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
     if (text) memoryFilters.set(scope, {text, term: text.toLowerCase(), exact})
     else memoryFilters.delete(scope)
   }
@@ -2969,7 +2971,7 @@
     return lines.join('\n')
   }
 
-  let hierarchy
+  let hierarchy, parentTags
   let tagAreas = new Map()
   function story(raw) {
     const { id, date, area } = raw
@@ -3024,6 +3026,7 @@
     reflections = data.reflections
     meta.clear()
     hierarchy = tagGraph(data.tagCatalog)
+    parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents || []).map(name => name.toLowerCase()))
     tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
