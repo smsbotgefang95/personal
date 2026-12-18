@@ -88,7 +88,8 @@ window.JournalPeople = (() => {
     const alphabetical = (a,b) => key(a.name).localeCompare(key(b.name))
     // Sort a display copy so saving preserves the original selection order.
     const displayOrder = rows => areaMode ? window.orderLifeAreas(rows, row => row.name) : rows
-    const sortedSelection = () => displayOrder([...selected].map(([id,name]) => ({id,name})).sort(alphabetical))
+    let linked = new Map()
+    const sortedSelection = () => displayOrder([...new Map([...linked, ...selected])].map(([id,name]) => ({id,name})).sort(alphabetical))
     function captionFor(el,name) {
       if (displayPerson) el.dataset.profileName = name
       el.textContent = displayPerson ? displayPerson(name) : name
@@ -101,6 +102,12 @@ window.JournalPeople = (() => {
         captionFor(caption,name)
         if (decorateArea) tag.classList.add('le-tag')
         decorateArea?.(tag, caption, name)
+        if (linked.has(id) && !selected.has(id)) {
+          tag.title = 'Assigned by tag'
+          tag.append(caption)
+          tags.append(tag)
+          continue
+        }
         const remove = document.createElement('button')
         remove.type = 'button'
         remove.textContent = '×'
@@ -142,6 +149,10 @@ window.JournalPeople = (() => {
       suggest()
     }
     function choose(result) {
+      if (linked.has(result.name) && !selected.has(result.name)) {
+        hint.textContent = 'Remove the linked tag to remove this life area.'
+        return
+      }
       if (result.checked) selected.delete(identity(result.name))
       add(result.checked ? [] : [result.name])
     }
@@ -166,7 +177,7 @@ window.JournalPeople = (() => {
       if (term) for (const [old, keep] of previous) if (key(old).includes(term)) former.add(key(keep))
       const matches = id => key(id).includes(term) || former.has(id)
       for (const [id, name] of directory) {
-        if (!selected.has(id) && matches(id)) results.push({ name })
+        if (!selected.has(id) && !linked.has(id) && matches(id)) results.push({ name })
       }
       results.sort(alphabetical)
       const aliasKey = key(canonical(typed))
@@ -285,6 +296,12 @@ window.JournalPeople = (() => {
     }
     renderTags()
     return {
+      setLinkedAreas(names) {
+        if (!areaMode) return
+        linked = new Map(names.map(name => [name, name]))
+        renderTags()
+        if (!list.hidden) suggest()
+      },
       suggestTag(name) {
         if (tagMode && directory.has(identity(name)) && !selected.has(identity(name))) add([name],true)
       },

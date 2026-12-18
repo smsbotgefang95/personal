@@ -1,5 +1,5 @@
 'use strict'
-window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, tagAreas, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   const raw = mode === 'new' ? null : draft?.base ?? story?.raw
   // Display the single editable lesson separately from any journal prose.
   // Untouched legacy entries retain their exact original representation.
@@ -205,7 +205,17 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
   }
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
   <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}</form></div>`
-  let picker
+  let picker, areaPicker
+  const linkedAreas = tags => journal
+    ? [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
+    : []
+  function syncAreas(tags) {
+    const linked = linkedAreas(tags)
+    for (const name of linked) if (!areas.includes(name)) areas.push(name)
+    areaPicker?.setLinkedAreas(linked)
+    const warning = document.querySelector('#le-editor .le-error')
+    if (linked.length && warning?.textContent === 'Choose at least one life area.') warning.textContent = ''
+  }
   const personWarning = 'Choose a person, add the name, or clear the search.'
   function needsFirstBullet(text) {
     return /\S/.test(text) && !/^\s*(?:•|[-*](?:\s|$)|\d+[.)]\s)/.test(text)
@@ -397,7 +407,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
       })
     }
     const areaContainer = document.getElementById('le-choices')
-    window.JournalPeople.mount(areaContainer, {
+    areaPicker = window.JournalPeople.mount(areaContainer, {
       decorateArea,
       label: 'Life areas',
       names: areas,
@@ -484,8 +494,9 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
         initialAreas.length !== selected.length ||
         initialAreas.some((i) => !selected.includes(i))
       ) {
-        if (!selected.length) throw new Error('Choose at least one life area.')
-        const names = selected.map((i) => areas[i])
+        // Existing manual areas stay independent. The timeline adds tag links dynamically.
+        const names = selected.length ? selected.map(i => areas[i]) : linkedAreas(values.entryTags)
+        if (!names.length) throw new Error('Choose at least one life area.')
         fields.area = names.includes(raw?.area) ? raw.area : names[0]
         fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
       }
@@ -502,5 +513,5 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided }
+  return { html, mount, save, snapshot, guided, syncAreas }
 }

@@ -202,6 +202,11 @@
       if (event.target !== input)
         input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
     })
+    if (isJournalEditor() && editor?.syncAreas) {
+      const sync = () => editor.syncAreas(input.value)
+      container.addEventListener('input', sync)
+      sync()
+    }
     if (!required || browser) return
     const form = input.form
     const fields = [...form.querySelectorAll(state.view === 'fwEvening'
@@ -3277,6 +3282,7 @@
       cover,
       areas,
       selected,
+      tagAreas,
       story: item,
       period,
       text: reflections[period],
