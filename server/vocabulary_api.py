@@ -1340,6 +1340,58 @@ def save_history_interval(raw, payload, deleted, list_names, incoming):
     return None
 
 
+def compass_time_totals():
+    """Reduce tracker history on the server. Never return tasks, IDs, notes or intervals."""
+    with TIME_ENTRIES_LOCK:
+        if not TIME_ENTRIES_DATA_PATH.is_file():
+            raise ValueError("Time store unavailable")
+        raw, payload = read_tracker_store()
+        now = history_instant(utc_iso_now())
+    local = now.astimezone(PERSONAL_TIME_ZONE)
+    lower = datetime(local.year - 2, 1, 1, tzinfo=PERSONAL_TIME_ZONE)
+    names = {item["listId"]: item.get("listName") for item in load_time_task_catalog()}
+    points, seen = [], set()
+
+    def add(row, start, stop):
+        start, stop = max(start, lower.astimezone(timezone.utc)), min(stop, now)
+        if stop <= start:
+            return
+        task = tracker_task(row, payload, names) or row
+        label = clean_time_text(task.get("taskCategory"), 160) or clean_time_text(task.get("listName"), 120) or "Uncategorized"
+        points.extend([(start, 1, label), (stop, -1, label)])
+
+    for row, start, stop in history_intervals(raw, set(payload["deletedEntryKeys"])):
+        key = row.get("id")
+        if isinstance(key, str) and key and key not in seen:
+            seen.add(key)
+            add(row, start, stop)
+    active = payload.get("activeEntry")
+    if active:
+        add(active, history_instant(active["start"]), now)
+
+    # A single active category owns each span. Cross-category overlaps are
+    # reported separately. Split at Eastern midnights, including 23/25-hour days.
+    counts, totals = {}, {}
+    previous = lower.astimezone(timezone.utc)
+    for instant, delta, label in sorted(points):
+        if counts:
+            category = next(iter(counts)) if len(counts) == 1 else None
+            while previous < instant:
+                day = previous.astimezone(PERSONAL_TIME_ZONE)
+                midnight = day.replace(hour=0, minute=0, second=0, microsecond=0)
+                end = min(instant, (midnight + timedelta(days=1)).astimezone(timezone.utc))
+                key = (day.date().isoformat(), category)
+                totals[key] = totals.get(key, 0) + (end - previous) // timedelta(milliseconds=1)
+                previous = end
+        counts[label] = counts.get(label, 0) + delta
+        if not counts[label]:
+            del counts[label]
+        previous = instant
+    return {"kind": "timeTotals", "from": lower.date().isoformat(), "through": local.date().isoformat(),
+            "asOf": local.isoformat(timespec="seconds"),
+            "rows": [[day, category, ms] for (day, category), ms in totals.items()]}
+
+
 def history_request(day, incoming=None):
     try:
         midnight = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=PERSONAL_TIME_ZONE)
@@ -3268,7 +3320,7 @@ class Handler(BaseHTTPRequestHandler):
             from . import life_journal
         else:
             import life_journal
-        return life_journal.handle(self)
+        return life_journal.handle(self, compass_time_totals)
 
     def books_request(self, path):
         if __package__:

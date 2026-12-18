@@ -95,6 +95,32 @@ class JournalTests(unittest.TestCase):
         return subprocess.run([sys.executable, "-B", str(SERVER / "life_journal.py"), *args],
                               input=stdin, capture_output=True, timeout=10)
 
+    def test_native_time_totals(self):
+        path = "/api/life-journal?view=time-totals"
+        self.assertEqual(self.request(path=path, token=None)[0], 401)
+        self.assertEqual(self.request(path=path, extras=[("X-Life-Journal","web")])[0], 403)
+        self.assertEqual(self.push(path=path)[0], 403)
+        store = self.root / "time.json"
+        def entry(key, start, stop, category):
+            return dict(id=key, start=start, stop=stop, taskCategory=category, listId="private",
+                        taskName="Secret", notes="Secret", durationMs=1)
+        rows = [entry("a","2026-03-08T04:00:00Z","2026-03-09T04:00:00Z","Home"),
+                entry("b","2026-03-08T05:00:00Z","2026-03-08T06:00:00Z","Work"),
+                entry("c","2026-03-08T06:00:00Z","2026-03-08T07:00:00Z","Home"),
+                entry("d","2026-03-08T07:00:00Z","2026-03-08T08:00:00Z","Deleted")]
+        store.write_text(json.dumps(dict(entries=rows, deletedEntryKeys=["id:d"],
+            activeEntry=entry("e","2026-03-09T04:00:00Z","","Work"))))
+        before = store.read_bytes()
+        with patch.multiple(api, TIME_ENTRIES_DATA_PATH=store, load_time_task_catalog=lambda:[],
+                            utc_iso_now=lambda:"2026-03-09T04:30:00Z"):
+            code, report = self.request(path=path)
+            self.assertEqual(code, 200)
+            self.assertEqual(report["rows"], [["2026-03-07","Home",3600000],["2026-03-08",None,3600000],
+                ["2026-03-08","Home",22*3600000],["2026-03-09","Work",1800000]])
+            self.assertNotIn("Secret",json.dumps(report))
+            self.assertEqual(store.read_bytes(), before)
+            self.assertFalse(self.path.exists())
+
     def test_dashboard(self):
         self.assertEqual(self.push()[0], 200)
         def ack(token, **fields):
