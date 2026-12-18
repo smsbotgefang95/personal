@@ -1229,6 +1229,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   if (journal) Object.assign(fields,{entryType:'journal',entryTime:'09:30'})
   const data = fixture()
   Object.assign(data.events[0], fields)
+  data.relationships={ben:{id:'ben',kind:'circle',person:'Ben',group:'Friends',additionalGroups:['Business partners'],date:'2026-01-01',history:[],refs:[]}}
   const {get:find,server} = await screen(t,{phone,data})
   const original = server.data.events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
@@ -1237,7 +1238,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   assert.equal(original.area,'Social')
   assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
-  assert.deepEqual(labels('.le-person'),['amy','Ben','Zoe'])
+  assert.deepEqual(labels('.le-person'),['amy',journal?'Ben (Business partner · Friend)':'Ben','Zoe'])
+  assert.equal(server.data.relationships.ben.group,'Friends')
   assert.equal(original.entryTags, fields.entryTags)
   assert.equal(original.people, fields.people)
 })

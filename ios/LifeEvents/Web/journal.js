@@ -237,9 +237,10 @@
     return label ? name + ' (' + label + ')' : name
   }
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
-  const peerRow = (x) =>
+  const sortedJournalPerson = name => personWithLabels(name, sortedLabels(explorerLabels.get(name) || []))
+  const peerRow = (x, formatPerson = journalPerson) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(x.journal ? journalPerson(p) : p), 'le-person', p)).join('')}</div>`
+      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(x.journal ? formatPerson(p) : p), 'le-person', p)).join('')}</div>`
       : ''
   const bulletNotes = (text) =>
     text
@@ -253,7 +254,7 @@
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => x.journal ? esc(text) : noteHTML(text)
   const entry = (x) =>
-    `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', prose(x, x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${x.note && x.title !== x.note.trim() ? btn('read', prose(x, x.note.startsWith(x.title + '\n') ? x.note.slice(x.title.length + 1) : x.note), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x, sortedJournalPerson)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   function compact(x, show = false, lesson = false) {
     return btn(
       'read',
@@ -2442,7 +2443,7 @@
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
     btn, esc, compact, cover,
-    journalPerson: name => personWithLabels(name, sortedLabels(explorerLabels.get(name) || [])),
+    journalPerson: sortedJournalPerson,
     relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)

@@ -3559,7 +3559,7 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   field('additionalCustom','同学')
   await click('rcSave')
   await click('timeline')
-  assert.equal(action('person','Pat').textContent,'Pat (Friend · Business partner · 同学)')
+  assert.equal(action('person','Pat').textContent,'Pat ('+['Friend','Business partner','同学'].sort((a,b)=>a.localeCompare(b)).join(' · ')+')')
   await click('tagExplorer')
   const ids=()=>[...select('.te').querySelectorAll('[data-do=read]')].map(e=>e.dataset.value)
   await click('teGroup','3')
