@@ -4831,6 +4831,8 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   pick('area-filter','Career')
   await click('tmStart')
   await click('tmShown')
+  // Old has no assigned area. Keep the four selected children while broadening the filter.
+  pick('area-filter','*')
   pick('parent-filter','p:old')
   await click('tmRemoveParent')
   assert.equal(select('#tm-parent-source').value,'p:old')
@@ -4846,6 +4848,7 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   await click('tmUndo')
   await click('tmApply')
   assert.deepEqual(data(),original)
+  pick('area-filter','Career')
   pick('parent-filter','')
   await click('tmStart')
   await click('tmShown')
