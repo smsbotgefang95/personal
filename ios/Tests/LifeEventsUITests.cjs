@@ -4994,6 +4994,37 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
   assert.equal(bridge.pushes.length,3)
 })
 
+for (const phone of [false,true]) test('Individual tag deletion previews, cancels and restores '+phone,async t=>{
+  const {remote,click,select,action,data,bridge}=await screen(t,phone)
+  await remote(d=>{
+    d.events.forEach((e,i)=>Object.assign(e,{entryType:'journal',entryTags:['#Walk，Keep','walk','Walk','Walk'][i]}))
+    d.events[2].archived=true
+    d.tagCatalog=[{name:'Walk',area:'Health'},{name:'Unused',area:'Health',parents:['Walk']},
+      {name:'Keep',area:'Social',parents:['Unused','Other','Walk']},{name:'Other',area:''}]
+  })
+  const original=copy(data())
+  await click('tagManager')
+  for (const name of ['Unused','Walk']) {
+    await click('tmSelect',name)
+    await click('tmDelete')
+    assert.equal(action('tmApply').textContent,'Confirm deletion')
+    assert.match(select('.tm').textContent,/#Keep → #/)
+    await click('tmCancel')
+    assert.equal(action('tmDelete').textContent,'Delete Tag')
+    assert.deepEqual(data(),original)
+    await click('tmCancel')
+  }
+  assert.equal(bridge.pushes.length,0)
+  await click('tmSelect','Walk')
+  await click('tmDelete')
+  await click('tmApply')
+  assert.deepEqual(data().events,original.events.map((e,i)=>i<2?{...e,entryTags:i?'':'Keep'}:e))
+  assert.deepEqual(data().tagCatalog.map(t=>t.name),['Unused','Keep','Other'])
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+})
+
 for (const phone of [false,true]) test('Usage filters and reviewed tag deletion preserve journals and unrelated links '+phone,async t=>{
   const {remote,click,select,action,data,bridge}=await screen(t,phone)
   await remote(d=>{
@@ -5981,4 +6012,34 @@ for (const phone of [false,true]) test('direct journal editing saves on Back, ph
   await click('back')
   assert.equal(data().events[0].notes,'第一行\n第二行。')
   assert.equal(data().events[0].entryTags,'Humor')
+})
+
+for (const phone of [false,true]) test('direct event edits save on Back without adding display bullets '+phone, async t => {
+  const {click, select, field, data} = await screen(t,phone)
+  await click('read','first')
+  const title = select('.le-detail h2')
+  const doc = title.ownerDocument
+  doc.queryCommandSupported = name => name === 'insertText'
+  doc.caretPositionFromPoint = () => ({offsetNode:title.firstChild,offset:2})
+  title.click()
+  assert.equal(doc.activeElement.selectionStart,2)
+  assert.equal(select('[data-do=back]').textContent,'Back')
+  field('title','Walk')
+  doc.activeElement.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
+  await click('back')
+  assert.equal(data().events[0].title,'Walk')
+  const note = select('.le-detail .le-note')
+  doc.caretPositionFromPoint = () => ({offsetNode:note.lastChild,offset:3})
+  note.click()
+  const box = select('.le-event-editor')
+  const selection = doc.defaultView.getSelection()
+  assert.equal(selection.anchorNode,box.lastChild.firstChild)
+  assert.equal(selection.anchorOffset,3)
+  box.lastChild.textContent += '!'
+  box.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
+  await click('back')
+  assert.equal(data().events[0].notes,'中文\nTesting!')
+  assert.equal(data().events[0].extra,42)
+  await click('edit')
+  assert.equal(select('[data-do=back]').textContent,'Cancel')
 })
