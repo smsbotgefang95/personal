@@ -2310,7 +2310,7 @@ for (const phone of [true, false]) test('life event writing fields first and dat
   const { click, select } = await screen(t, phone)
   await click('read', 'first')
   await click('edit')
-  const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-choices', '[name=mood]', '[name=energy]', '#le-people', '.le-links', '[name=date]', '[name=endDate]']
+  const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-people', '#le-choices', '[name=mood]', '[name=energy]', '.le-links', '[name=date]', '[name=endDate]']
   for (let i = 1; i < fields.length; i++) {
     assert.ok(select(fields[i-1]).compareDocumentPosition(select(fields[i])) & 4, fields[i])
   }

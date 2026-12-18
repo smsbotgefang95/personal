@@ -185,8 +185,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     return `${field('title', decision ? 'Decision' : 'What happened?', decision ? 'What did you decide?' : 'A moment worth remembering…')}
    ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags', 'Travel, family time, gratitude')}
+   ${decision ? '' : people}
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
-   ${decision ? '' : checkIn() + people}
+   ${decision ? '' : checkIn()}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
