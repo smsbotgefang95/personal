@@ -2005,6 +2005,7 @@
     compare,
     person: filtered,
     untagged() {
+      if (!browser) return manager().review(stories,compact)
       const list = untagged()
       cover('Untagged journal entries', list.length + ' across all years')
       return '<div class="le-length">' + (list.length ? list.map(x =>
@@ -2089,7 +2090,7 @@
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      tagManager: 'Tag Manager', untagged: 'Untagged journal entries', entryTag: 'Tag',
+      tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -2705,7 +2706,10 @@
       change(action)
       return render()
     }
-    if (action.startsWith('tm') && state.view === 'tagManager') return manager().act(action,value)
+    if (action==='back' && state.view==='untagged' && tagManager?.reviewing())
+      return manager().act('tmCancel')
+    if (action==='untagged' && !browser) manager().reset()
+    if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
     if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
     if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
@@ -3197,6 +3201,8 @@
     })
   app.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
+    if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
+      return manager().reviewAction(button.dataset.do,button.dataset.value,button)
     if (button && !button.disabled) run(button.dataset.do, button.dataset.value)
   })
   app.addEventListener('submit', (event) => {
@@ -3212,6 +3218,7 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
     if (state.view === 'tagManager') return manager().input(event.target)
     if (event.target.closest('#bp-form')) return bookshelf().printBook().input(event.target)
     if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
