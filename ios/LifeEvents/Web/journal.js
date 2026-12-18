@@ -298,7 +298,8 @@
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => x.journal
-    ? esc(text).replace(/\r?\n(?:[ \t]*\r?\n)+/g, '<span class="le-paragraph-gap"></span>')
+    ? x.raw.noteFormat === "markdown" ? window.journalProse(text, esc)
+    : esc(text).replace(/\r?\n(?:[ \t]*\r?\n)+/g, '<span class="le-paragraph-gap"></span>')
     : noteHTML(text)
   // Keep the original note for searching, editing and existing book sources.
   const displayNote = x => x.raw.focusDate

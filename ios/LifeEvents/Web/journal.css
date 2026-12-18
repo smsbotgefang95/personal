@@ -3028,3 +3028,17 @@ body {
 #le-journal .lc-follow-line .le-select { min-height:44px; flex-shrink:0 }
 #le-journal .le-center > .le-pair { gap:10px }
 #le-journal .le-center > .le-pair .le-select { min-width:0; width:100% }
+
+#le-journal .le-format {
+  display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px;
+}
+#le-journal .le-format button {
+  color:var(--ink); background:var(--paper); border:1px solid var(--edge);
+  border-radius:8px; min-width:34px; min-height:36px; padding:4px 9px;
+  font:500 13px var(--sans);
+}
+#le-journal .le-format button:first-child { font-weight:800 }
+#le-journal .le-format button:nth-child(2) { font:italic 18px Georgia,serif }
+#le-journal .le-format button:is(:hover,[aria-pressed=true]) { background:#176555; color:white }
+#le-journal .le-section-title { font-size:1.3em; line-height:1.6; font-weight:750 }
+#le-journal .le-preview { white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; border-left:3px solid #176555 }
