@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 plutil -lint macos/TimeTrackerMac.xcodeproj/project.pbxproj macos/TimeTracker/Info.plist
 bash -n deploy.sh
 work="$(mktemp -d "${TMPDIR:-/tmp}/TimeTrackerMac.XXXXXXXX")"
+swiftc macos/TimeTracker/ActivitySearchRank.swift macos/Tests/ActivitySearchTests.swift -o "$work/search-tests"
+"$work/search-tests"
 xcodebuild -quiet -project macos/TimeTrackerMac.xcodeproj -scheme TimeTrackerMac \
     -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
     -derivedDataPath "$work" CODE_SIGNING_ALLOWED=NO build

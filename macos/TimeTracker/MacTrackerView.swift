@@ -19,7 +19,12 @@ struct MacTrackerView: View {
     private var groups: [Grouping] {
         let filter = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if !filter.isEmpty {
-            return [Grouping(id: "Search results", tasks: store.search(filter))]
+            let search = ActivitySearchRank(filter)
+            let ranked = store.search(filter).compactMap { task in
+                search.rank(task: task.taskName, list: task.listName).map { ($0, task) }
+            }
+            let results = ranked.sorted { $0.0 < $1.0 }.map { $0.1 }
+            return [Grouping(id: "Search results", tasks: results)]
         }
         let favorites = store.favorites
         let recent = store.recents.filter { !store.isFavorite($0) }

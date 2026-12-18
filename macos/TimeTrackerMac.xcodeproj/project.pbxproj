@@ -10,7 +10,9 @@
 		CA00000000000000000000C9 = {isa = PBXBuildFile; fileRef = CA0000000000000000000065 /* MacPreferences.swift */; };
 		CA0000000000000000000066 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacTrackerView.swift"; path = "TimeTracker/MacTrackerView.swift"; sourceTree = "<group>"; };
 		CA00000000000000000000CA = {isa = PBXBuildFile; fileRef = CA0000000000000000000066 /* MacTrackerView.swift */; };
+		CA00000000000000000000F1 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ActivitySearchRank.swift"; path = "TimeTracker/ActivitySearchRank.swift"; sourceTree = "<group>"; };
 		CA0000000000000000000067 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacHistoryView.swift"; path = "TimeTracker/MacHistoryView.swift"; sourceTree = "<group>"; };
+		CA00000000000000000000F2 = {isa = PBXBuildFile; fileRef = CA00000000000000000000F1 /* ActivitySearchRank.swift */; };
 		CA00000000000000000000CB = {isa = PBXBuildFile; fileRef = CA0000000000000000000067 /* MacHistoryView.swift */; };
 		CA0000000000000000000068 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrackerModel.swift"; path = "../ios/TimeTracker/TrackerModel.swift"; sourceTree = "<group>"; };
 		CA00000000000000000000CC = {isa = PBXBuildFile; fileRef = CA0000000000000000000068 /* TrackerModel.swift */; };
@@ -29,10 +31,10 @@
 		CA000000000000000000006F = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "TimeTracker/Info.plist"; sourceTree = "<group>"; };
 		CA0000000000000000000002 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Time Tracker.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CA0000000000000000000003 = {isa = PBXGroup; children = (CA0000000000000000000004, CA0000000000000000000005, CA0000000000000000000006, ); sourceTree = "<group>"; };
-		CA0000000000000000000004 = {isa = PBXGroup; children = (CA0000000000000000000064, CA0000000000000000000065, CA0000000000000000000066, CA0000000000000000000067, CA000000000000000000006E, CA000000000000000000006F, ); name = "Mac"; sourceTree = "<group>"; };
+		CA0000000000000000000004 = {isa = PBXGroup; children = (CA0000000000000000000064, CA0000000000000000000065, CA0000000000000000000066, CA0000000000000000000067, CA00000000000000000000F1, CA000000000000000000006E, CA000000000000000000006F, ); name = "Mac"; sourceTree = "<group>"; };
 		CA0000000000000000000005 = {isa = PBXGroup; children = (CA0000000000000000000068, CA0000000000000000000069, CA000000000000000000006A, CA000000000000000000006B, CA000000000000000000006C, CA000000000000000000006D, ); name = "Shared with iPhone"; sourceTree = "<group>"; };
 		CA0000000000000000000006 = {isa = PBXGroup; children = (CA0000000000000000000002, ); name = "Products"; sourceTree = "<group>"; };
-		CA0000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (CA00000000000000000000C8, CA00000000000000000000C9, CA00000000000000000000CA, CA00000000000000000000CB, CA00000000000000000000CC, CA00000000000000000000CD, CA00000000000000000000CE, CA00000000000000000000CF, CA00000000000000000000D0, CA00000000000000000000D1, ); runOnlyForDeploymentPostprocessing = 0; };
+		CA0000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (CA00000000000000000000C8, CA00000000000000000000C9, CA00000000000000000000CA, CA00000000000000000000CB, CA00000000000000000000F2, CA00000000000000000000CC, CA00000000000000000000CD, CA00000000000000000000CE, CA00000000000000000000CF, CA00000000000000000000D0, CA00000000000000000000D1, ); runOnlyForDeploymentPostprocessing = 0; };
 		CA0000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		CA0000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (CA00000000000000000000D2, ); runOnlyForDeploymentPostprocessing = 0; };
 		CA000000000000000000000A = {isa = PBXNativeTarget; buildConfigurationList = CA000000000000000000000C; buildPhases = (CA0000000000000000000007, CA0000000000000000000008, CA0000000000000000000009, ); buildRules = (); dependencies = ();
@@ -53,11 +55,11 @@
 		CA0000000000000000000018 = {isa = XCBuildConfiguration; buildSettings = {
                 CODE_SIGN_IDENTITY = "-";
                 CODE_SIGN_STYLE = Manual;
-                CURRENT_PROJECT_VERSION = 2;
+                CURRENT_PROJECT_VERSION = 3;
                 ENABLE_HARDENED_RUNTIME = YES;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = TimeTracker/Info.plist;
-                MARKETING_VERSION = 1.1.0;
+                MARKETING_VERSION = 1.1.1;
                 PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTrackerMac;
                 PRODUCT_NAME = "Time Tracker";
                 SUPPORTED_PLATFORMS = macosx;
@@ -72,11 +74,11 @@
 		CA0000000000000000000019 = {isa = XCBuildConfiguration; buildSettings = {
                 CODE_SIGN_IDENTITY = "-";
                 CODE_SIGN_STYLE = Manual;
-                CURRENT_PROJECT_VERSION = 2;
+                CURRENT_PROJECT_VERSION = 3;
                 ENABLE_HARDENED_RUNTIME = YES;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = TimeTracker/Info.plist;
-                MARKETING_VERSION = 1.1.0;
+                MARKETING_VERSION = 1.1.1;
                 PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTrackerMac;
                 PRODUCT_NAME = "Time Tracker";
                 SUPPORTED_PLATFORMS = macosx;
