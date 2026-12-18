@@ -5838,3 +5838,20 @@ test('Previous Journal formatting opens directly in rich text',async t=>{
   assert.equal(select('.le-rich ul strong').textContent,'Walk')
   assert.equal(select('.le-rich ul em').textContent,'Swim')
 })
+
+for (const phone of [true,false]) test('Journal paragraph spacing preserves blank lines '+phone, async t => {
+  const {remote,click,select} = await screen(t,phone)
+  const notes = '中文\n\n\nEnglish'
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes}))
+  await click('read','first')
+  await click('edit')
+  const box = select('.le-rich')
+  assert.equal(box.querySelectorAll('.le-blank-row').length,2)
+  const input = () => box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  input()
+  assert.equal(select('[name=notes]').value,notes)
+  box.children[1].textContent = 'More'
+  input()
+  assert.equal(box.querySelectorAll('.le-blank-row').length,1)
+  assert.equal(select('[name=notes]').value,'中文\nMore\n\nEnglish')
+})

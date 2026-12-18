@@ -639,7 +639,17 @@ function mountJournalTools(notes, esc, format, update) {
   box.innerHTML = renderJournalText(notes.value, format, esc, true)
   notes.hidden = true
   notes.after(bar,box)
+  // Keep real blank rows for selection, undo and plain-text round trips.
+  function spaceParagraphs() {
+    for (const row of box.children) {
+      const gap = row.matches('div,p') && row.previousSibling && row.nextSibling &&
+        !row.textContent.trim() && !row.querySelector('div,p,ul,ol,h2')
+      row.classList.toggle('le-blank-row', Boolean(gap))
+    }
+  }
+  spaceParagraphs()
   function sync() {
+    spaceParagraphs()
     const [value,style] = readJournalText(box)
     notes.value = value
     update(style)
