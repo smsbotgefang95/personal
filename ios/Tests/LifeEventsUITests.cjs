@@ -2903,13 +2903,17 @@ for(const phone of [false,true]) test('Life rhythm calendar, optional observatio
 })
 
 
-for (const phone of [true,false]) test('timeline alphabetizes journal tags and people without editing the entry '+phone, async t => {
-  const fields = {entryType:'journal',entryTime:'09:30',entryTags:'Work, apple, Garden',people:'Zoe, amy, Ben'}
+for (const phone of [true,false]) for (const journal of [true,false]) test('timeline alphabetizes life areas, tags and people, journal='+journal+' phone='+phone, async t => {
+  const fields = {area:'Social',areas:['Social','Health','Family'],entryTags:'Work, apple, Garden',people:'Zoe, amy, Ben'}
+  if (journal) Object.assign(fields,{entryType:'journal',entryTime:'09:30'})
   const {select:find,remote,data} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0],fields))
   const original = data().events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
+  assert.deepEqual(labels('[data-do="area"]'),['Family','Health','Social'])
+  assert.equal(original.area,'Social')
+  assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
   assert.deepEqual(labels('.le-person'),['amy','Ben','Zoe'])
   assert.equal(original.entryTags, fields.entryTags)
