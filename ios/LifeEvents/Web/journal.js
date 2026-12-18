@@ -81,12 +81,12 @@
     ['#a7af56', '#646f1b', '#d6dd8e', 'money'],
     ['#df7189', '#b0375a', '#ffa3bf', 'heart'],
     ['#db8361', '#944625', '#ffb597', 'home'],
-    ['#dd769d', '#a73765', '#ffb0d2', 'people'],
-    ['#9687cd', '#6f54a3', '#c6bfff', 'leaf'],
-    ['#8297c5', '#485792', '#bdd2ff', 'star'],
-    ['#e7a642', '#885406', '#ffcb76', 'sun'],
+    ['#c456c4', '#a73765', '#ffb0d2', 'people'],
+    ['#6eb441', '#6f54a3', '#c6bfff', 'leaf'],
+    ['#5651b7', '#485792', '#bdd2ff', 'star'],
+    ['#f4cc25', '#885406', '#ffcb76', 'sun'],
   ]
-  const characterPaint = ['#ce903c', '#895410', '#ffbd75', 'shieldCheck']
+  const characterPaint = ['#b17b50', '#895410', '#ffbd75', 'shieldCheck']
   const visionPaint = ['#48a9bd', '#18697b', '#80def4', 'visionTarget']
   function areaPaint(i) {
     if (areas[i] === 'Character') return characterPaint
@@ -426,9 +426,10 @@
       ${rows.map(([i, name]) => {
         const list = allByYear().filter(x => x.tags.includes(i))
         const count = list.filter(x => x.period === period).length
-        return btn('area', `<span class="le-bubble" style="${ac(i)}">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i) +
-          btn('monthArea', count, '', i, `aria-label="${esc(name)}, ${count} in ${period}"`) +
-          btn('area', list.length, '', i, `aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
+        const paint = `style="${ac(i)}"`
+        return btn('area', `<span class="le-bubble">${I(areaPaint(i)[3], 16)}</span>${esc(name)}`, 'le-area-name', i, paint) +
+          btn('monthArea', count, '', i, `${paint} aria-label="${esc(name)}, ${count} in ${period}"`) +
+          btn('area', list.length, '', i, `${paint} aria-label="${esc(name)}, ${list.length} in ${state.year}"`)
       }).join('')}</div><div class="le-more">${link('compare', 'Compare years')}</div>`
   }
   function filtered() {
