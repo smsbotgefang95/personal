@@ -1694,6 +1694,60 @@
     return pins.some(p => p?.source === 'photo' && String(p.file || '').split('/').pop().toLowerCase() === path.split('/').pop().toLowerCase()) ? null : path
   }
 
+  function memoryPins(raw) {
+    if (!Array.isArray(raw.appleJournalLocations)) return []
+    const pins = new Map()
+    for (const p of raw.appleJournalLocations) {
+      const {latitude, longitude} = p || {}
+      if (!Number.isFinite(latitude) || Math.abs(latitude)>90 ||
+          !Number.isFinite(longitude) || Math.abs(longitude)>180) continue
+      const key = latitude + ',' + longitude
+      if (!pins.has(key) || p.source === 'multiPinMap')
+        pins.set(key, {latitude, longitude, name:String(p.placeName || p.city || 'Location')})
+    }
+    return [...pins.values()]
+  }
+
+  function inlineMap(x) {
+    const pins = memoryPins(x.raw)
+    if (!pins.length || !window.webkit?.messageHandlers?.journal) return ''
+    return (x.detail ? '' : '<p class="le-note">Location</p>') +
+      `<div class="le-live-map" data-pins="${esc(JSON.stringify(pins))}"></div>
+       <button type="button" class="le-ghost le-open-map">Open in Apple Maps ↗</button>`
+  }
+
+  let detachMap
+  function mountMap(main) {
+    const slot = main.querySelector('.le-live-map')
+    detachMap?.(!slot)
+    detachMap = null
+    if (!slot) return
+    const pins = JSON.parse(slot.dataset.pins)
+    const send = args => native({op:'memoryMap', ...args}).catch(() => {})
+    slot.nextElementSibling.onclick = () => send({open:true})
+    let pending
+    function layout() {
+      pending = null
+      const r = slot.getBoundingClientRect(), s = scroller.getBoundingClientRect()
+      send({pins, frame:[r.left,r.top,r.width,r.height,s.top,s.bottom]})
+    }
+    function queue() {
+      if (!pending) pending = requestAnimationFrame(layout)
+    }
+    const observer = window.ResizeObserver && new ResizeObserver(queue)
+    for (const el of [scroller,main,slot]) observer?.observe(el)
+    scroller.addEventListener('scroll',queue)
+    window.addEventListener('resize',queue)
+    layout()
+    detachMap = clear => {
+      observer?.disconnect?.()
+      scroller.removeEventListener('scroll',queue)
+      window.removeEventListener('resize',queue)
+      if (pending) cancelAnimationFrame(pending)
+      if (clear) send({clear:true})
+    }
+  }
+
   function mediaGrid(raw) {
     if (!window.webkit?.messageHandlers?.journal || !Array.isArray(raw.appleResources)) return ''
     const map = mapResource(raw)
@@ -1706,7 +1760,7 @@
       const label = (video ? '▶ Video ' : 'Photo ') + (++position)
       return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
     }).join('')
-    const location = map ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
+    const location = map && !memoryPins(raw).length ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
     return location + (items ? `<div class="le-media">${items}</div>` : '')
   }
 
@@ -1751,7 +1805,7 @@
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
       <div class="le-row">${btn('growthMark',x.raw.growthMilestone?'Remove personal growth milestone':'Mark as personal growth milestone','le-ghost',x.id)}
@@ -1872,6 +1926,7 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const renderers = {
+    bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
@@ -1966,6 +2021,7 @@
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
+      bkPrivacy:'Book privacy',bkLayout:'Print layouts',bkConfirm:'PDF review',
       bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
@@ -2483,6 +2539,7 @@
     }
     relatedValues=null
     main.innerHTML = renderers[v]()
+    mountMap(main)
     void loadMedia(main)
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
@@ -2586,6 +2643,7 @@
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
     if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
     if(action.startsWith('rc')) return relationships().act(action,value)
@@ -3091,6 +3149,7 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#bp-form')) return bookshelf().printBook().input(event.target)
     if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
     if (event.target.closest('#ls-form')) return legacy().input(event.target)
     if (event.target.closest('#rc-form')) return relationships().remember()
