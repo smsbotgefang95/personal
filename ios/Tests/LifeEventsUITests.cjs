@@ -140,6 +140,33 @@ async function screen(t, phone, drafts) {
   return { select, click, field, action, remote, bridge, data: () => data, cache: () => cache }
 }
 
+for (const phone of [true,false]) test('Writing page keeps tools accessible and reveals required details, phone='+phone, async t => {
+  const {select,click,field,data} = await screen(t,phone)
+  await click('compose')
+  await click('write')
+  const tool = name => select('[data-page="'+name+'"]')
+  assert.equal(select('[name=title]').ownerDocument.activeElement,select('[name=title]'))
+  assert.ok(select('.page-options').hidden)
+  for (const name of ['photo','camera','audio']) assert.ok(tool(name))
+  tool('format').click()
+  assert.equal(select('.le-format').hidden,false)
+  tool('date').click()
+  assert.equal(select('.le-format').hidden,true)
+  assert.equal(select('[name=date]').closest('.le-pair').hidden,false)
+  tool('place').click()
+  field('journalPlace','Clarksburg')
+  field('title','Morning')
+  field('notes','A walk')
+  await click('save')
+  assert.equal(select('.page-options').hidden,false)
+  assert.ok(select('.page-options .le-error').textContent)
+  chooseSavedTag(select,'Add “Custom”','Custom')
+  await click('choose','Health')
+  await click('save')
+  assert.equal(data().events.at(-1).journalPlace,'Clarksburg')
+  assert.equal(select('[data-page-editor]'),null)
+})
+
 async function mergeScreen(t, phone) {
   const device = await screen(t, phone)
   const { select, click, remote } = device

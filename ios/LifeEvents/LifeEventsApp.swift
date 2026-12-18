@@ -7,15 +7,27 @@ import ImageIO
 import AVFoundation
 
 private enum JournalMedia {
+    static var folder: URL {
+        #if os(macOS)
+        URL.applicationSupportDirectory.appending(path: "LifeEvents/AppleMedia")
+        #else
+        URL.applicationSupportDirectory.appending(path: "AppleMedia")
+        #endif
+    }
+
+    static func store(_ data: Data, ext: String) throws -> String {
+        guard ["jpeg","png","heic","gif","m4a","wav","mp3"].contains(ext),
+              !data.isEmpty, data.count <= 12 * 1024 * 1024 else { throw JournalError.storage }
+        let name = UUID().uuidString + "." + ext
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: folder.appendingPathComponent(name), options: [.atomic, .completeFileProtection])
+        return name
+    }
+
     static func file(_ name: String) -> URL? {
         let parts = name.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 2, UUID(uuidString: String(parts[0])) != nil,
-              ["jpeg","png","heic","gif","mov","mp4"].contains(parts[1]) else { return nil }
-        #if os(macOS)
-        let folder = URL.applicationSupportDirectory.appending(path: "LifeEvents/AppleMedia")
-        #else
-        let folder = URL.applicationSupportDirectory.appending(path: "AppleMedia")
-        #endif
+              ["jpeg","png","heic","gif","mov","mp4","m4a","wav","mp3"].contains(parts[1]) else { return nil }
         let url = folder.appendingPathComponent(name)
         guard url.resolvingSymlinksInPath().deletingLastPathComponent().path == folder.resolvingSymlinksInPath().path,
               (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
@@ -345,7 +357,7 @@ private struct PairDevice: View {
 }
 
 @MainActor
-private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
     static let shared = JournalHost()
     private var tokenToRegister: Data?
     private var registering = false
@@ -504,6 +516,21 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     private let entry = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web")
     let bridge = JournalBridge()
 
+    #if os(macOS)
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        guard frame.isMainFrame, trusted(frame.request.url), let window = webView.window else {
+            completionHandler(nil)
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image, .audio]
+        panel.beginSheetModal(for: window) { result in
+            completionHandler(result == .OK ? panel.urls : nil)
+        }
+    }
+    #endif
+
     func makeView() -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -518,6 +545,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "journal")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = self
+        view.uiDelegate = self
         view.allowsLinkPreview = false
 #if os(iOS)
         view.scrollView.contentInsetAdjustmentBehavior = .never
@@ -660,6 +688,20 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                 } catch BookPDF.Failure.oversizedTitle {
                     replyHandler(["problem":"Shorten the title or subtitle to fit this cover."],nil)
                 } catch { replyHandler(nil,"pdf") }
+            }
+            return
+        }
+        if op == "journalAttachment" {
+            guard let encoded = input["data"] as? String, encoded.utf8.count <= 16 * 1024 * 1024,
+                  let ext = input["ext"] as? String else { replyHandler(nil, "invalid file"); return }
+            Task {
+                do {
+                    let name = try await Task.detached {
+                        guard let bytes = Data(base64Encoded: encoded) else { throw JournalError.storage }
+                        return try JournalMedia.store(bytes, ext: ext)
+                    }.value
+                    replyHandler(name, nil)
+                } catch { replyHandler(nil, "Cannot store file") }
             }
             return
         }
