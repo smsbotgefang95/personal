@@ -5238,6 +5238,46 @@ for(const phone of [true,false]){
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
   })
+  test('Today shortcuts precede the plan and alignment names the selected dates '+phone,async t=>{
+    const {click,select,action,bridge,data}=await screen(t,phone)
+    const before=copy(data()), today=balanceDate(0)
+    await click('today')
+    const shortcuts=select('.lc-today-tools')
+    assert.equal(shortcuts.nextElementSibling,select('.fw-today'))
+    assert.deepEqual([...shortcuts.querySelectorAll('button')].map(el=>el.dataset.do),['follow','allTools','dashboard'])
+    assert.equal(select('.fw-today details').open,false)
+    await click('follow')
+    assert.equal(select('#le-journal').dataset.view,'follow')
+    await click('back')
+    assert.equal(select('#le-journal').dataset.view,'today')
+    await click('fwOpen','fwAlign:'+today)
+    const label=(view,day)=>action('fwOpen',view+':'+day).textContent
+    assert.equal(label('fwEvening',today),'Reflect on today')
+    assert.equal(label('fwDay',balanceDate(-1)),'Plan tomorrow')
+    const choose=async d=>{
+      changeControl(select('#fw-date'),d)
+      await new Promise(resolve=>setImmediate(resolve))
+      assert.equal(select('#fw-date').value,d)
+    }
+    await choose('2024-12-31')
+    assert.equal(label('fwEvening','2024-12-31'),'Reflect on December 31, 2024')
+    assert.equal(label('fwDay','2025-01-01'),'Plan for January 1, 2025')
+    await click('fwOpen','fwEvening:2024-12-31')
+    assert.equal(select('#fw-date').value,'2024-12-31')
+    await click('back')
+    await click('fwOpen','fwDay:2025-01-01')
+    assert.equal(select('#fw-date').value,'2025-01-01')
+    assert.match(select('#fw-form').textContent,/What matters most on January 1, 2025/)
+    await click('back')
+    await choose('2024-02-28')
+    assert.equal(label('fwDay','2024-02-29'),'Plan for February 29, 2024')
+    await choose(balanceDate(-1))
+    assert.doesNotMatch(select('.fw-page').textContent,/Reflect on today|Plan tomorrow/)
+    await click('fwDate',today)
+    assert.equal(label('fwEvening',today),'Reflect on today')
+    assert.equal(bridge.pushes.length,0)
+    assert.deepEqual(data(),before)
+  })
   test('Today keeps one default prompt, drafts, explicit saves and reversible results '+phone,async t=>{
     const {click,select,action,bridge,data}=await screen(t,phone)
     const date=balanceDate(0)
@@ -5429,7 +5469,10 @@ for(const phone of [true,false]){
     await click('fwToggle','0')
     await click('fwOpen','fwPage:'+day)
     for(const view of ['fwPage','fwAlign']){
-      if(view==='fwAlign')await click('fwOpen',view+':'+day)
+      if(view==='fwAlign'){
+        await click('fwOpen',view+':'+day)
+        assert.equal(select('[data-value="fwEvening:'+day+'"]').textContent,'Review saved entry')
+      }
       const text=select('.fw-page').textContent
       assert.match(text,/Completed/)
       assert.doesNotMatch(text,/Unfinished/)

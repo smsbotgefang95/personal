@@ -2279,8 +2279,10 @@
   function todayView() {
     state.asOf=today()
     cover('Today',longdate(state.asOf))
-    return '<div class="le-length lc-page pg fw-page">'+lifeFocus().today()+
-      '<div class="le-row lc-tools-row">'+toolsLink()+link('follow','Follow-ups')+link('dashboard','Full Dashboard')+'</div></div>'
+    const shortcuts='<div class="lc-today-tools" role="group" aria-label="Today shortcuts">'+
+      btn('follow','Follow-ups','le-link')+btn('allTools','All Tools','le-link')+
+      btn('dashboard','Full Dashboard','le-link')+'</div>'
+    return '<div class="le-length lc-page pg fw-page">'+shortcuts+lifeFocus().today()+'</div>'
   }
   // Remember open groups only in the current navigation stack, including on Back.
   function toolGroup(key,title,icon,hint,body) {
@@ -4214,7 +4216,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments','follow','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['balance','balanceArea','commitments','follow','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

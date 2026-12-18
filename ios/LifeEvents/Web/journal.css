@@ -2901,6 +2901,17 @@ body {
   min-height:44px; white-space:normal; text-align:left;
 }
 #le-journal .lc-tools-row .le-link { font-size:15px }
+/* Keep shortcuts above the variable-length plan and out of the planning disclosure. */
+#le-journal[data-view=today] #le-content { padding-block:4px 14px }
+#le-journal[data-view=today] .fw-page { gap:10px }
+#le-journal .lc-today-tools { display:flex; border-bottom:1px solid var(--edge) }
+#le-journal .lc-today-tools .le-link {
+  position:relative; flex:1 1 auto; width:auto; min-height:44px; padding:6px 3px;
+  justify-content:center; text-align:center; font-size:clamp(14px,3.8cqw,16px);
+}
+#le-journal .lc-today-tools .le-link + .le-link::before {
+  content:''; position:absolute; left:0; top:30%; bottom:30%; width:1px; background:var(--edge);
+}
 #le-journal .fw-today > .lc-box { background:var(--sky); border:1px solid var(--dusk) }
 #le-journal .fw-today .fw-columns { margin-block:14px }
 #le-journal .fw-today .le-link {
