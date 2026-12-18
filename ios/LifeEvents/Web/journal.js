@@ -148,7 +148,8 @@
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
   const badgePaint = id => {
     const [, ink] = areaPaint(id)
-    return `${ac(id)};--area-ink:${ink}`
+    const background = areas[id] === 'Financial' ? ';--area-bg:#fff4bd' : ''
+    return `${ac(id)};--area-ink:${ink}${background}`
   }
   const areaIcon = a => I(areaPaint(a)[3], 14)
   const tag = (a) =>
@@ -298,7 +299,7 @@
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => x.journal
-    ? x.raw.noteFormat === "markdown" ? window.journalProse(text, esc)
+    ? x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false)
     : esc(text).replace(/\r?\n(?:[ \t]*\r?\n)+/g, '<span class="le-paragraph-gap"></span>')
     : noteHTML(text)
   // Keep the original note for searching, editing and existing book sources.
@@ -3488,7 +3489,7 @@
     if (draftKey) {
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
-      if (!editor.guided) $('#le-editor [name="notes"]').focus({ preventScroll: true })
+      if (!editor.guided) ($('#le-editor .le-rich') || $('#le-editor [name="notes"]')).focus({ preventScroll: true })
     }
     if (v === 'merge')
       window.JournalMergeView({
