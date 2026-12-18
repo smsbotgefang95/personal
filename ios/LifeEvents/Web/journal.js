@@ -3027,7 +3027,9 @@
     if (yearly) meta.add(id)
     const year = /^\d{4}/.test(date) ? date.slice(0, 4) : '0000'
     const period = yearly ? year + '-00' : date.slice(0, 7)
-    const tags = uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean)).map((name) => {
+    // For tag-only entries the stored areas are a compatibility snapshot.
+    // Rebuild from current links so edits and catalog changes cannot pin old areas.
+    const tags = raw.entryType === 'journal' && raw.areasFromTags === true ? [] : uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean)).map((name) => {
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })

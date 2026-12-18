@@ -5757,3 +5757,53 @@ for (const phone of [true,false]) test('linked life areas follow journal tags '+
   await click('save')
   assert.equal(data().events.at(-1).area,'Intellectual')
 })
+
+for (const phone of [true,false]) test('linked life areas after saving and reopening '+phone, async t => {
+  const {remote,click,select,field,data,action} = await screen(t,phone)
+  await remote(d => { d.tagCatalog = [
+    {name:'Learning by Doing',area:'Intellectual'}, {name:'Reading',area:'Intellectual'},
+    {name:'Walking',area:'Health'}, {name:'Other',area:''}
+  ] })
+  await click('compose')
+  await click('write')
+  field('title','Practice')
+  field('notes','Try a lesson')
+  const add = name => chooseSavedTag(select,name,name)
+  const remove = name => select('#le-tag-tags button[aria-label="Remove '+name+'"]').click()
+  const badges = () => select('#le-choices [role=group]').textContent
+  add('Learning by Doing')
+  add('Reading')
+  add('Other')
+  await click('save')
+  const id = data().events.at(-1).id
+  const saved = () => data().events.find(x => x.id === id)
+  const reopen = async () => {
+    if (!action('edit')) await click('read',id)
+    await click('edit')
+  }
+  assert.equal(saved().areasFromTags,true)
+  await reopen()
+  remove('Learning by Doing')
+  assert.match(badges(),/Intellectual/)
+  await click('save')
+  await reopen()
+  remove('Reading')
+  assert.doesNotMatch(badges(),/Intellectual/)
+  await click('save')
+  assert.match(select('.le-error').textContent,/life area/)
+  add('Walking')
+  await click('save')
+  assert.deepEqual(saved().areas,['Health'])
+  await reopen()
+  await click('choose','Intellectual')
+  add('Reading')
+  await click('save')
+  assert.equal(saved().areasFromTags,false)
+  await reopen()
+  remove('Reading')
+  remove('Walking')
+  assert.match(badges(),/Intellectual/)
+  assert.doesNotMatch(badges(),/Health/)
+  await click('save')
+  assert.deepEqual(saved().areas,['Intellectual'])
+})

@@ -491,12 +491,15 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       }
       if (
         !raw ||
+        (journal && raw.areasFromTags === true) ||
         initialAreas.length !== selected.length ||
         initialAreas.some((i) => !selected.includes(i))
       ) {
         // Existing manual areas stay independent. The timeline adds tag links dynamically.
         const names = selected.length ? selected.map(i => areas[i]) : linkedAreas(values.entryTags)
         if (!names.length) throw new Error('Choose at least one life area.')
+        if (journal && (!selected.length || raw?.areasFromTags === true))
+          fields.areasFromTags = !selected.length
         fields.area = names.includes(raw?.area) ? raw.area : names[0]
         fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
       }

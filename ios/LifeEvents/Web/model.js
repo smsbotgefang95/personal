@@ -138,7 +138,7 @@ const Journal = (() => {
     'endDate',
     'entryTime',
     'area',
-    'areas',
+    'areas', 'areasFromTags',
     'linkedIds',
     'sourceColumn', 'entryTags',
     'title',
