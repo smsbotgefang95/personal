@@ -2669,3 +2669,4 @@ body {
 #le-journal .tm-options { display:flex; flex-wrap:wrap; gap:8px }
 #le-journal .tm button { max-width:100%; overflow-wrap:anywhere; white-space:normal }
 #le-journal .tm article strong { color:var(--pine) }
+#le-journal .tm-options button[hidden] { display:none }
