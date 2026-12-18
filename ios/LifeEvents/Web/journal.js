@@ -154,6 +154,10 @@
     const input = main.querySelector('input[name="entryTags"]')
     if (!input) return
     const counts = new Map()
+    for (const {name} of replica.view.data.tagCatalog || []) {
+      const key = name.toLowerCase()
+      counts.set(key,{name,key,count:0})
+    }
     for (const x of stories) for (const name of x.entryTags) {
       const key = name.toLowerCase()
       if (!counts.has(key)) counts.set(key, {name, key, count: 0})
@@ -415,7 +419,7 @@
     const period = state.year + '-' + month
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
     cover('Life areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2><p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
+    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? btn('tagManager','Manage tags','le-ghost') : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
@@ -2057,7 +2061,7 @@
     undo()
     render()
   }
-  const centers = {lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -2516,13 +2520,13 @@
     }
   })
   let tagManager
-  const manager = () => tagManager ??= createTagManager({replica,btn,esc,cover,render,notify,main})
+  const manager = () => tagManager ??= createTagManager({areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     tagExplorer: () => explorer.show(state.explore,stories,areas),
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bkAnnual:bookPage,bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
-    lsFuture:legacyPage,lsExample:legacyPage,legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
+    lsJoy:legacyPage,lsFuture:legacyPage,lsExample:legacyPage,legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
@@ -2745,6 +2749,7 @@
     return lines.join('\n')
   }
 
+  let tagAreas = new Map()
   function story(raw) {
     const { id, date, area } = raw
     const topic = raw.sourceColumn || ''
@@ -2757,6 +2762,14 @@
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })
+    const manualTags = tags.slice()
+    const entryTags = Journal.entryTags(raw.entryTags)
+    if (raw.entryType === 'journal') for (const name of entryTags) {
+      const mapped = tagAreas.get(name.toLowerCase())
+      if (!mapped) continue
+      if (!areas.includes(mapped)) areas.push(mapped)
+      if (!tags.includes(areas.indexOf(mapped))) tags.push(areas.indexOf(mapped))
+    }
     const people = uniq(PeopleMerge.split(PeopleMerge.normalize(replica.cache.data, raw.people)))
     const generated = [year, date].some((prefix) => raw.title === prefix + ' ' + area + ' - ' + topic)
     const line = note
@@ -2775,7 +2788,7 @@
       period,
       tags,
       topic,
-      entryTags: Journal.entryTags(raw.entryTags),
+      entryTags, manualTags,
       title,
       note,
       people,
@@ -2789,6 +2802,7 @@
     suggestions = undefined
     reflections = data.reflections
     meta.clear()
+    tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
       .map(story)
@@ -2976,7 +2990,7 @@
       for (const name of [...draft.originalAreas, ...draft.areas])
         if (!areas.includes(name)) areas.push(name)
     }
-    selected = item ? [...item.tags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
+    selected = item ? [...item.manualTags] : !journal && state.view === 'new' && state.ref !== '' ? [Number(state.ref)] : []
     const period = mode === 'reflect' ? state.ref : state.period
     editor = window.JournalEditor({
       decorateArea(element, caption, name) {
@@ -3848,6 +3862,7 @@
     if (state.view === 'tagManager') return manager().input(event.target)
     if (event.target.closest('#bp-form')) return bookshelf().printBook().input(event.target)
     if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
+    if(event.target.id==='joy-filter')return legacy().filter(event.target.value)
     if (event.target.closest('#ls-form')) return legacy().input(event.target)
     if (event.target.closest('#rc-form')) return relationships().remember()
     if (event.target.id==='rc-person') return run('rcPerson',event.target.value)

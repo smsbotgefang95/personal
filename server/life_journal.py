@@ -543,10 +543,11 @@ def body(request, *, empty=False, action=False):
         return 400, {"error": "invalid_snapshot"}
 
 
-def process(request, time_totals=None, activities=None, shopping=None, business=None):
+def process(request, time_totals=None, activities=None, shopping=None, business=None, joy=None):
     if request.command not in ("GET", "POST"):
         return 405, {"error": "method_not_allowed"}
-    reports = {"/api/life-journal?view=business-totals": business,
+    reports = {"/api/life-journal?view=joy-activities": joy,
+               "/api/life-journal?view=business-totals": business,
                "/api/life-journal?view=time-totals": time_totals,
                "/api/life-journal?view=health-activities": activities,
                "/api/life-journal?view=shopping-preferences": shopping}
@@ -643,9 +644,9 @@ def process(request, time_totals=None, activities=None, shopping=None, business=
         return result
 
 
-def handle(request, time_totals=None, activities=None, shopping=None, business=None):
+def handle(request, time_totals=None, activities=None, shopping=None, business=None, joy=None):
     try:
-        code, value, *cookies = process(request, time_totals, activities, shopping, business)
+        code, value, *cookies = process(request, time_totals, activities, shopping, business, joy)
     except FAILURES:
         return request.send_json(503, {"error": "journal_unavailable"}, cors=False)
     if cookies:

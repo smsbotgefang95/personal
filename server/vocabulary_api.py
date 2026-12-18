@@ -1382,8 +1382,8 @@ def compass_business_group(task):
                 name.lstrip("👩🏻‍💻🚀🌈🌼 "), "Unclassified")
 
 
-def compass_time_totals(activities=False, *, business=False):
-    """Aggregate categories, or activity names for the current and previous Eastern weeks."""
+def compass_time_totals(activities=False, *, business=False, joy=False):
+    """Aggregate daily time. Joy uses the category history window with activity names."""
     with TIME_ENTRIES_LOCK:
         if not TIME_ENTRIES_DATA_PATH.is_file():
             raise ValueError("Time store unavailable")
@@ -1404,7 +1404,7 @@ def compass_time_totals(activities=False, *, business=False):
             return
         task = tracker_task(row, payload, names) or row
         label = clean_time_text(task.get("taskCategory"), 160) or clean_time_text(task.get("listName"), 120) or "Uncategorized"
-        if activities:
+        if activities or joy:
             label = clean_time_text(task.get("taskName"), 240) or "Unnamed activity"
         if business:
             label = compass_business_group(task)
@@ -1437,7 +1437,8 @@ def compass_time_totals(activities=False, *, business=False):
         if not counts[label]:
             del counts[label]
         previous = instant
-    return {"kind": "businessTotals" if business else "healthActivities" if activities else "timeTotals", "from": lower.date().isoformat(), "through": local.date().isoformat(),
+    kind = "joyActivities" if joy else "businessTotals" if business else "healthActivities" if activities else "timeTotals"
+    return {"kind": kind, "from": lower.date().isoformat(), "through": local.date().isoformat(),
             "asOf": local.isoformat(timespec="seconds"),
             "rows": [[day, category, ms] for (day, category), ms in totals.items()]}
 
@@ -3371,7 +3372,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             import life_journal
         return life_journal.handle(self, compass_time_totals, lambda: compass_time_totals(True), compass_shopping_preferences,
-                                   lambda: compass_time_totals(business=True))
+                                   lambda: compass_time_totals(business=True), lambda: compass_time_totals(joy=True))
 
     def books_request(self, path):
         if __package__:
