@@ -19,6 +19,18 @@ enum StudyPlaylistTests {
         list.load([deck.questions[5], deck.questions[1]], startID: 90)
         list.thinkingTime = 7
         list.mode = .questions
+        let card = deck.questions[4]
+        precondition(list.cardLines(card).map(\.text) == [card.q, card.a])
+        precondition(list.current?.id == 5 && list.mode == .questions)
+        var loop = RecordingPlayback()
+        let first = loop.token
+        loop.receiveCard(.ended, token: first)
+        precondition(loop.token == first + 1 && loop.state == .loading)
+        loop.receiveCard(.ended, token: first)
+        precondition(loop.token == first + 1)
+        loop.interrupt()
+        loop.receiveCard(.ended, token: first + 1)
+        precondition(loop.state == .interrupted)
         precondition(list.lines().map(\.text) == [deck.questions[5].q] && list.lines()[0].delay == 7)
         list.mode = .bilingual
         let lines = list.lines()

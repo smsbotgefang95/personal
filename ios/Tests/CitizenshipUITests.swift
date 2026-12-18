@@ -14,15 +14,28 @@ final class CitizenshipUITests: XCTestCase {
         XCTAssertEqual(app.buttons["Auto"].value as? String, "100")
         XCTAssertEqual(app.buttons["Review"].value as? String, "0")
         XCTAssertEqual(app.buttons["Learning"].value as? String, "0")
-        firstQuestion.tap()
+        let rowPlay = app.buttons["repeatQuestion1"]
+        XCTAssertTrue(rowPlay.waitForExistence(timeout: 5))
+        rowPlay.tap()
         let reveal = app.buttons["Show answer"]
         XCTAssertTrue(reveal.waitForExistence(timeout: 10))
+        let pause = app.buttons["Pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        let secondPass = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Pass 2"), object: pause)
+        XCTAssertEqual(XCTWaiter.wait(for: [secondPass], timeout: 35), .completed)
+        pause.tap()
+        let again = app.buttons["Repeat"]
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        again.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        pause.tap()
         reveal.tap()
         XCTAssertTrue(app.staticTexts["The Constitution"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["《宪法》"].exists)
         app.buttons["Next"].tap()
         XCTAssertTrue(app.staticTexts["What does the Constitution do?"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["The Constitution"].exists)
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
 
         app.tabBars.buttons["Words"].tap()
         XCTAssertTrue(app.navigationBars["Vocabulary"].waitForExistence(timeout: 5))

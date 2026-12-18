@@ -36,6 +36,12 @@ struct RecordingPlayback {
         state = .interrupted
     }
 
+    mutating func receiveCard(_ event: State, token: Int) {
+        guard token == self.token, state != .interrupted, state != .error else { return }
+        if event == .ended { restart() }
+        else { state = event }
+    }
+
     func dismissed(queue: inout StudyPlaylist, isQueue: Bool) {
         // Keep the last card visible on the completion screen, but make
         // the next press of Play start a new pass through the full queue.
@@ -92,6 +98,13 @@ struct StudyPlaylist {
             index = position < 0 ? items.count - 1 : 0
         } else { return false }
         return true
+    }
+
+    func cardLines(_ question: StudyQuestion) -> [Line] {
+        var card = self
+        card.load([question])
+        if card.mode == .questions { card.mode = .both }
+        return card.lines()
     }
 
     func lines() -> [Line] {
