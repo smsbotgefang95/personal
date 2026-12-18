@@ -147,6 +147,28 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(store.read_bytes(),original)
             self.assertFalse(self.path.exists())
 
+    def test_joy_activities(self):
+        path = "/api/life-journal?view=joy-activities"
+        self.assertEqual(self.request(path=path, token=None)[0],401)
+        self.assertEqual(self.request(path=path,extras=[("X-Life-Journal","web")])[0],403)
+        self.assertEqual(self.push(path=path)[0],403)
+        tracker = self.root / "time.json"
+        tracker.write_text(json.dumps({"entries":[dict(id=str(i),taskName=name,notes="Secret",listId="Private",
+            start=f"2024-02-29T0{h}:00:00Z",stop=f"2024-02-29T0{h+2}:00:00Z",durationMs=1)
+            for i,(name,h) in enumerate([("Walk",5),("Run",6)])]}))
+        before = tracker.read_bytes()
+        with patch.multiple(api,TIME_ENTRIES_DATA_PATH=tracker,load_time_task_catalog=lambda:[],
+                            utc_iso_now=lambda:"2026-03-09T04:30:00Z"):
+            code, report = self.request(path=path)
+            self.assertEqual(code,200)
+            self.assertEqual(report["kind"],"joyActivities")
+            self.assertEqual(report["from"],"2024-01-01")
+            self.assertEqual(report["rows"],[["2024-02-29","Walk",3600000],["2024-02-29",None,3600000],["2024-02-29","Run",3600000]])
+            self.assertNotIn("Secret",json.dumps(report))
+            self.assertNotIn("Private",json.dumps(report))
+            self.assertEqual(before,tracker.read_bytes())
+            self.assertFalse(self.path.exists())
+
     def test_health_reports(self):
         shopping = "/api/life-journal?view=shopping-preferences"
         activities = "/api/life-journal?view=health-activities"
