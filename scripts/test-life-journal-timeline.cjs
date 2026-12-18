@@ -1118,6 +1118,9 @@ function chooseSavedTag(find, name, term, existing) {
   assert.equal(toggle.getAttribute('aria-expanded'),'true')
   assert.equal(search.ownerDocument.activeElement,search)
   assert.equal(matches().find(o => o.value === name).getAttribute('aria-pressed'),'true')
+  const selected = find('[name=entryTags]').value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean)
+  assert.deepEqual(matches().slice(0,selected.length).map(o => o.value.toLowerCase()),selected)
+  assert.ok(matches().slice(selected.length).every(o => o.getAttribute('aria-pressed') === 'false'))
 }
 
 for (const phone of [false, true]) test('compact Add tag opens the journal editor, phone=' + phone, async t => {
