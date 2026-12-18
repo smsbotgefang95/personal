@@ -2096,9 +2096,11 @@
     const retained=state.application.evidence.filter(key=>!shown.has(key))
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
+  const explorer = typeof createTagExplorer === 'function' && createTagExplorer({btn,esc,compact,cover})
   let tagManager
   const manager = () => tagManager ??= createTagManager({replica,btn,esc,cover,render,notify,main})
   const renderers = {
+    tagExplorer: () => explorer.show(state.explore,stories,areas),
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bkAnnual:bookPage,bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
@@ -2207,7 +2209,7 @@
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
+      tagExplorer: 'Tag Explorer', tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -2420,6 +2422,8 @@
         (filter === 'favorites' ? x.fav : x.journal === (filter === 'journal')))
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
+    const browseTags = explorer && ['all','journal'].includes(filter)
+      ? btn('tagExplorer','Tag Explorer' + I('right',14),'le-tag-review') : ''
     const missing = untagged().length
     const reviewTags = missing && ['all','journal'].includes(filter)
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
@@ -2443,7 +2447,7 @@
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
+    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + (['all','journal'].includes(filter) ? btn('tagManager','Tag Manager' + I('right',14),'le-tag-review') : '') + browseTags + reviewTags + resume + (filter === 'all' ? anniversaries() : '') : ''}${arr.join('')}</section>`
     if (!browser && narrow.matches) return stream(show) + reflect(p)
     const flash = filter === 'all' ? flashcard(list) : ''
     if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
@@ -2819,6 +2823,15 @@
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if (action === 'tagExplorer' && explorer) {
+      change(action)
+      state.explore = explorer.initial()
+      return render()
+    }
+    if (state.view==='tagExplorer' && action.startsWith('te')) {
+      explorer.act(state.explore,action,value)
+      return render(action==='teMore'?scroller.scrollTop:0)
+    }
     if (action === 'tagManager') {
       manager().reset()
       change(action)
@@ -3349,6 +3362,7 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
     if(event.target.closest('#wb-fields')) return void wellDraft().then(ok=>{if(!ok) notify('Draft could not be stored on this device.')})
     if(event.target.id==='wb-query'){
