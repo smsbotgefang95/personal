@@ -262,6 +262,14 @@ const Journal = (() => {
         data.lifeStory={...data.lifeStory,[p.id]:v}
         continue
       }
+      if (p.type === 'relationshipOption') {
+        const other=data.relationshipOptions?.[p.id]??null
+        check(typeof p.id==='string' && p.id.startsWith('label:') &&
+          (p.value===false || (typeof p.value==='string' && p.value.trim() && p.value.length<=60)))
+        if(!equal(other,p.before)&&!equal(other,p.value)) clash(index,p,null,other,p.value)
+        data.relationshipOptions={...data.relationshipOptions,[p.id]:p.value}
+        continue
+      }
       if (p.type === 'relationship') {
         const v=p.value, other=data.relationships?.[p.id]??null
         check(v.id===p.id && validDate(v.date) && Array.isArray(v.history) &&

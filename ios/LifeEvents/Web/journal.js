@@ -308,7 +308,7 @@
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}</div></div>${suggestion}<div class="le-entries">${personRows(people())}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}<div class="le-entries">${personRows(people())}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
   // about an unordered pair and follows either person's subsequent rename.

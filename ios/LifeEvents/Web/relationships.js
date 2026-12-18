@@ -3,6 +3,7 @@
 // so an alias merge (or its undo) also applies to saved notes and drafts.
 // Keep stored group keys compatible with existing profiles, drafts and history.
 window.relationshipGroupLabel = value => ({
+  __proto__: null,
   Family: 'Family member',
   'Close friends': 'Close friend',
   Friends: 'Friend',
@@ -60,6 +61,17 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     review:{period:'Review period',joy:'Who brought me joy?',support:'Whom did I support?',closer:'Which relationships grew stronger?',care:'Which relationships did I neglect?',repair:'Whom could I thank, forgive or apologize to?',time:'How did I make time for loved ones?',become:'What kind of family member, friend or partner do I want to become?',practice:'How can I live my values and principles?'}
   }
   const choices={group:['','Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Mentee','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
+  const defaults=choices.group.filter(g=>g && g!=='Custom')
+  const label=window.relationshipGroupLabel
+  const optionId=text=>'label:'+text.normalize('NFC').trim().toLowerCase()
+  const settings=data.relationshipOptions||{}
+  const standard=new Map(defaults.map(g=>[optionId(label(g)),g]))
+  const active=new Map(standard)
+  for(const [id,value] of Object.entries(settings)){
+    if(value===false) active.delete(id)
+    else if(typeof value==='string') active.set(id,standard.get(id)||value)
+  }
+  choices.group=['',...active.values(),'Custom']
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
   const db=data.relationships||{}, name=p=>PeopleMerge.normalize(data,p||'')
@@ -113,12 +125,12 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     const x={...(drafts[draftKey]?.fields||state.initial)}, k=x.kind, p=name(x.person)
     // Keep retired labels editable without changing saved profiles on open.
     if(k==='circle'){
-      const retired=g=>g==='Coach'||g==='Coachee'
+      const retired=g=>g && g!=='Colleagues / business partners' && !choices.group.includes(g)
       if(retired(x.group)){
-        if(!x.custom?.trim()) x.custom=x.group
+        if(!x.custom?.trim()) x.custom=label(x.group)
         x.group='Custom'
       }
-      const extra=(x.additionalGroups||[]).filter(retired)
+      const extra=(x.additionalGroups||[]).filter(retired).map(label)
       if(extra.length) x.additionalCustom=[...extra,x.additionalCustom].filter(Boolean).join('\n')
     }
     cover(menu[k][0],state.base?'Update · previous versions are kept':'New entry')
@@ -162,6 +174,20 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   function page(){
     const wrap=h=>'<div class="le-length pg pv-page rc-page le-form">'+h+'</div>'
+    if(state.view==='rcSection' && key==='options'){
+      cover('Relationship options','People')
+      const items=groupChoices('').filter(g=>g && g!=='Custom').map(g=>{
+        const text=label(g)
+        return '<div class="le-split rc-option"><strong>'+esc(text)+'</strong>'+
+          btn('rcRemoveOption','Remove','le-ghost',text,'aria-label="Remove '+esc(text)+'"')+'</div>'
+      })
+      return wrap(note('Changes apply to primary and additional relationships. Removing an option keeps existing labels on people. Add it again to restore it.')+
+        '<div class="rc-add">'+
+        '<label class="le-field">New relationship<input name="relationshipOption" maxlength="60" placeholder="e.g. Teammate"></label>'+
+        btn('rcAddOption','Add','le-go')+'</div>'+
+        '<div class="le-mini" role="status">'+esc(state.optionMessage||'')+'</div>'+
+        (items.join('')||note('No saved options yet.')))
+    }
     if(state.view==='rcEditor') return wrap(editor())
     if(state.view==='relationships'){
       cover('Relationships & Connections','People in my life')
@@ -225,7 +251,21 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       (notices.length>4?fold('More connections',row(notices.slice(4).join(''))):'')+'</section>'
   }
   async function act(a,v){
-    if(a==='rcPerson') {state.person=v;state.limit=30}
+    if(a==='rcOptions') change('rcSection','options')
+    else if(a==='rcAddOption'||a==='rcRemoveOption'){
+      const adding=a==='rcAddOption'
+      const input=document.querySelector('[name=relationshipOption]')
+      const text=adding?input.value.trim().replace(/\s+/g,' '):v
+      const id=optionId(text)
+      if(adding){
+        if(!text) return notify('Enter a relationship name.')
+        if(active.has(id)||['label:custom','label:optional'].includes(id)) return notify('That option already exists.')
+        if(label(text)!==text) return notify('Use “'+label(text)+'” instead.')
+      }
+      if(!await savePlanEdit({type:'relationshipOption',id,before:settings[id]??null,value:adding?text:false})) return
+      state.optionMessage=text+(adding?' added.':' removed. Existing labels are unchanged.')
+    }
+    else if(a==='rcPerson') {state.person=v;state.limit=30}
     else if(a==='rcMore') state.limit=(state.limit||30)+30
     else if(a==='rcNotice'){
       change('rcSection',db[v].kind)
