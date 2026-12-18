@@ -1105,7 +1105,14 @@ function chooseSavedTag(find, name, term) {
   assert.ok(option,name)
   option.click()
   assert.equal(query.value,'')
-  assert.equal(list.hidden,true)
+  assert.equal(list.hidden,false)
+  const rows = [...list.children]
+  const selected = find('[name=entryTags]').value.split(', ')
+  const names = rows.map(row => row.lastElementChild.textContent)
+  assert.deepEqual(names.slice(0,selected.length),selected)
+  assert.ok(rows.slice(0,selected.length).every(row => row.getAttribute('aria-checked') === 'true'))
+  const rest = names.slice(selected.length)
+  assert.deepEqual(rest,[...rest].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
 }
 
 for (const phone of [false, true]) test('compact Add tag opens the journal editor, phone=' + phone, async t => {
@@ -1133,6 +1140,7 @@ for (const phone of [false, true]) test('compact review link includes earlier ye
 for (const phone of [false, true]) test('web journal saves multiple saved tags with typed tags, phone=' + phone, async t => {
   const data = fixture()
   data.events[0].entryTags = 'Humor, Travel, 家庭, A, B, C, D, E'
+  data.events[2].entryTags = 'Travel'
   const { get, field, click, server } = await screen(t, { phone, data })
   assert.equal(get('.le-cats .le-tag.le-entry-tag[data-value="Humor"]').textContent, '#Humor')
   await click('compose')
