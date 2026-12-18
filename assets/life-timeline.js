@@ -10703,7 +10703,8 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       }
       return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
     })
-    $('#le-suggestions').innerHTML = [...choices].sort().slice(0, scope === 'Life Areas' ? choices.size : 8)
+    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, 8)
+    $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
     return matches
   }
