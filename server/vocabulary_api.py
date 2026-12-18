@@ -1340,8 +1340,37 @@ def save_history_interval(raw, payload, deleted, list_names, incoming):
     return None
 
 
-def compass_time_totals():
-    """Reduce tracker history on the server. Never return tasks, IDs, notes or intervals."""
+def compass_shopping_preferences():
+    """Only catalog changes and weekly flags. No purchase state, prices or notes."""
+    data = json.loads(SMART_SHOPPING_DATA_PATH.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Invalid shopping data")
+    patches = {}
+    def describe(key, value):
+        if not isinstance(value, dict):
+            return
+        for field in ("name", "category"):
+            text = clean_time_text(value.get(field), 300)
+            if text:
+                patches.setdefault(key, {})[field] = text
+    for group, items in (data.get("itemAdds") or {}).items():
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, dict) and isinstance(item.get("key"), str):
+                    describe(group + "::" + item["key"], item)
+    for key, item in (data.get("itemEdits") or {}).items():
+        describe(key, item)
+    for key, item in (data.get("itemPurchases") or {}).items():
+        if isinstance(item, dict) and isinstance(item.get("weeklyStaple"), bool):
+            patches.setdefault(key, {})["weeklyStaple"] = item["weeklyStaple"]
+    for key, removed in (data.get("itemRemovals") or {}).items():
+        if removed:
+            patches[key] = {"removed": True}
+    return {"kind":"shoppingPreferences", "items":patches}
+
+
+def compass_time_totals(activities=False):
+    """Aggregate categories, or activity names for the current and previous Eastern weeks."""
     with TIME_ENTRIES_LOCK:
         if not TIME_ENTRIES_DATA_PATH.is_file():
             raise ValueError("Time store unavailable")
@@ -1349,6 +1378,8 @@ def compass_time_totals():
         now = history_instant(utc_iso_now())
     local = now.astimezone(PERSONAL_TIME_ZONE)
     lower = datetime(local.year - 2, 1, 1, tzinfo=PERSONAL_TIME_ZONE)
+    if activities:
+        lower = local.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=local.weekday()+7)
     names = {item["listId"]: item.get("listName") for item in load_time_task_catalog()}
     points, seen = [], set()
 
@@ -1358,6 +1389,8 @@ def compass_time_totals():
             return
         task = tracker_task(row, payload, names) or row
         label = clean_time_text(task.get("taskCategory"), 160) or clean_time_text(task.get("listName"), 120) or "Uncategorized"
+        if activities:
+            label = clean_time_text(task.get("taskName"), 240) or "Unnamed activity"
         points.extend([(start, 1, label), (stop, -1, label)])
 
     for row, start, stop in history_intervals(raw, set(payload["deletedEntryKeys"])):
@@ -1387,7 +1420,7 @@ def compass_time_totals():
         if not counts[label]:
             del counts[label]
         previous = instant
-    return {"kind": "timeTotals", "from": lower.date().isoformat(), "through": local.date().isoformat(),
+    return {"kind": "healthActivities" if activities else "timeTotals", "from": lower.date().isoformat(), "through": local.date().isoformat(),
             "asOf": local.isoformat(timespec="seconds"),
             "rows": [[day, category, ms] for (day, category), ms in totals.items()]}
 
@@ -3320,7 +3353,7 @@ class Handler(BaseHTTPRequestHandler):
             from . import life_journal
         else:
             import life_journal
-        return life_journal.handle(self, compass_time_totals)
+        return life_journal.handle(self, compass_time_totals, lambda: compass_time_totals(True), compass_shopping_preferences)
 
     def books_request(self, path):
         if __package__:

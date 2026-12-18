@@ -543,11 +543,14 @@ def body(request, *, empty=False, action=False):
         return 400, {"error": "invalid_snapshot"}
 
 
-def process(request, time_totals=None):
+def process(request, time_totals=None, activities=None, shopping=None):
     if request.command not in ("GET", "POST"):
         return 405, {"error": "method_not_allowed"}
-    report = request.path == "/api/life-journal?view=time-totals"
-    if report and (request.command != "GET" or time_totals is None or any(
+    reports = {"/api/life-journal?view=time-totals": time_totals,
+               "/api/life-journal?view=health-activities": activities,
+               "/api/life-journal?view=shopping-preferences": shopping}
+    report = request.path in reports
+    if report and (request.command != "GET" or reports[request.path] is None or any(
             name in request.headers for name in ("X-Life-Journal", "X-Life-Action", "X-Life-Transfer"))):
         return 403, {"error": "native_read_only"}
     if not report and request.path != "/api/life-journal":
@@ -585,7 +588,7 @@ def process(request, time_totals=None):
         if not label:
             return 401, {"error": "device_required"}
         if report:
-            return 200, time_totals()
+            return 200, reports[request.path]()
         if actions:
             return private_action(root, label, request, fields, bool(web))
         if web:
@@ -639,9 +642,9 @@ def process(request, time_totals=None):
         return result
 
 
-def handle(request, time_totals=None):
+def handle(request, time_totals=None, activities=None, shopping=None):
     try:
-        code, value, *cookies = process(request, time_totals)
+        code, value, *cookies = process(request, time_totals, activities, shopping)
     except FAILURES:
         return request.send_json(503, {"error": "journal_unavailable"}, cors=False)
     if cookies:
