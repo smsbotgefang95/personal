@@ -34,7 +34,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   const key = s => s.toLowerCase()
   const visible = data => data.events.filter(e =>
     e.entryType === 'journal' && !e.archived && !Journal.hidden(e, data))
-  let source = '', target = '', search = '', alpha = false, preview, last, busy = false
+  let sourceRevision, source = '', target = '', search = '', alpha = false, preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
   let adding = false, area = ''
@@ -295,12 +295,13 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if (!entry) return wrap('<p>Tag no longer available.</p>' + cancel)
       if (converting) return wrap(conversionForm(data,events,entry.count,cancel))
       return wrap(`<h2>#${esc(source)}</h2><p>Used in ${entry.count} journal entries.</p>
+        ${btn('tmDelete','Delete Tag','le-ghost')}
         <section class="le-block"><h3>Tag hierarchy</h3>
           <p>Parents · ${(entry.parents||[]).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <p>Children · ${children(list,source).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <div class="le-row">${btn('tmParents','Edit parents','le-ghost')}${btn('tmChildren','Edit children','le-ghost')}</div></section>
         <div class="le-block">${areaPicker()}${btn('tmSave','Preview area change','le-go')}</div>
-        ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : btn('tmRemove','Remove unused tag','le-ghost')}
+        ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : ''}
         <label>Rename or merge into<input id="tm-name" maxlength="100" value="${esc(target)}"
           placeholder="Enter a tag" autocapitalize="off" autocomplete="off"></label>
         <p class="le-mini">Choosing an existing tag merges the two. Duplicate tags appear only once.</p>
@@ -479,8 +480,8 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       label = 'Undo · ' + last.label
       assignmentChanges = last.assignmentChanges?.map(c=>({name:c.name,from:c.to,to:c.from}))
     } else if (operation==='tmDelete') {
-      const ids = group.ids
-      if (!ids.size || group.revision!==revision || [...ids].some(id=>!list.has(id)))
+      const ids = group ? group.ids : new Set([key(source)])
+      if (!ids.size || (group ? group.revision : sourceRevision)!==revision || [...ids].some(id=>!list.has(id)))
         return notify('Tags changed. Cancel and select again.')
       const keep = name => !ids.has(key(name))
       const links = []
@@ -611,17 +612,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       const existing = list.get(key(name))
       if (adding && existing) return notify('That tag already exists.')
       if (!adding && !existing) return notify('Tag no longer available.')
-      if (operation==='tmRemove') {
-        if (existing.parents?.length || children(list,name).length) return notify('Unlink this tag first.')
-        if (existing.count) return notify('Tag is in use.')
-        catalog = without(name)
-        label = 'Remove unused tag #' + name
-      } else {
-        if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
-        catalog = [...without(name),{...before.find(t=>key(t.name)===key(name)),name,area}]
-        label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
-          + ' · ' + (existing?.count || 0) + ' current journals'
-      }
+      if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
+      catalog = [...without(name),{...before.find(t=>key(t.name)===key(name)),name,area}]
+      label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
+        + ' · ' + (existing?.count || 0) + ' current journals'
     } else if (batch) {
       label = 'Add tags to selected journals'
       const byId = new Map(events.map(e=>[e.id,e]))
@@ -696,7 +690,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     if (action==='tmClear') group.ids.clear()
     if (action==='tmAssign') return plan(false,false,group.mode==='tmDeleteMode'?'tmDelete':group.mode==='tmMergeMode'?'tmMerge':action)
-    if (action==='tmCancel' && group) { preview = null; return render() }
+    if (action==='tmCancel' && (group || (source && preview?.deletion && !preview.undo))) { preview = null; return render() }
     if (action==='tmParents' || action==='tmChildren') {
       const list = index(visible(replica.view.data))
       const childMode = action==='tmChildren'
@@ -727,9 +721,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     if (action==='tmRevise') preview = null
     if (action==='tmAdd') adding = true
-    if (action==='tmSave' || action==='tmRemove') return plan(false,false,action)
+    if (action==='tmSave' || action==='tmDelete') return plan(false,false,action)
     if (action==='tmSelect') {
       source = value
+      sourceRevision = replica.cache.revision
       area = index(visible(replica.view.data)).get(key(value))?.area || ''
     }
     if (action==='tmConvert') {

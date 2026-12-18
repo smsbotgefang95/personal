@@ -150,7 +150,7 @@
     memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
   const get = (id) => stories.find((x) => x.id === id)
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
-  const badgePaint = id => `${ac(id)};--area-ink:${areaPaint(id)[1]};--area-bg:color-mix(in srgb, var(--dot) 13%, white)`
+  const badgePaint = id => `${ac(id)};--area-ink:var(--tint);--area-bg:color-mix(in srgb, var(--dot) 13%, light-dark(white, var(--paper)))`
   const areaIcon = (a, size = 17) => areaSymbol(areaPaint(a), size)
   const tag = (a) =>
     btn('area', areaIcon(a) + esc(areas[a]), 'le-tag', a, `style="${badgePaint(a)}"`)
@@ -299,7 +299,7 @@
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => {
-    if (!x.journal) return noteHTML(text)
+    if (!x.journal && !x.raw.noteFormat) return noteHTML(text)
     const html = x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false) : esc(text)
     // A single Return and older blank-line separators each get one gap.
     return html.replace(/\r?\n(?:[ \t]*\r?\n)*/g, '<span class="le-paragraph-gap"></span>')
@@ -310,7 +310,7 @@
   const excerpt = x => displayNote(x) || (x.raw.focusDate ? x.lesson : '')
   const entry = (x) => {
     const text = excerpt(x)
-    return `<article class="le-story${x.journal ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -2450,19 +2450,22 @@
   }
 
   function mediaGrid(raw) {
-    if (!window.webkit?.messageHandlers?.journal || !Array.isArray(raw.appleResources)) return ''
+    const place = raw.journalPlace ? '<p class="le-mini">⌖ '+esc(raw.journalPlace)+'</p>' : ''
+    if (!window.webkit?.messageHandlers?.journal) return place
+    const resources = [...(Array.isArray(raw.appleResources) ? raw.appleResources : []), ...(Array.isArray(raw.journalFiles) ? raw.journalFiles : []).map(name=>'../Resources/'+name)]
+    if (!resources.length) return place
     const map = mapResource(raw)
     let position = 0
-    const items = raw.appleResources.map(path => {
+    const items = resources.map(path => {
       if (path === map) return ''
-      const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4))$/i.exec(path)
+      const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4|m4a|mp3|wav))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
-      const label = (video ? '▶ Video ' : 'Photo ') + (++position)
+      const label = (/^(m4a|mp3|wav)$/i.test(match[2]) ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
       return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
     }).join('')
     const location = map && !memoryPins(raw).length ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
-    return location + (items ? `<div class="le-media">${items}</div>` : '')
+    return place + location + (items ? `<div class="le-media">${items}</div>` : '')
   }
 
   let mediaObserver
@@ -2472,11 +2475,11 @@
     for (const button of buttons) {
       button.onclick = async () => {
         try { await native({op:'mediaOpen', name:button.dataset.media}) }
-        catch { button.querySelector('span').textContent = 'Unavailable on this device' }
+        catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
       }
     }
     async function preview(button) {
-      if (!button.isConnected) return
+      if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
@@ -2506,8 +2509,10 @@
       displayDate(x),
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + orderAreas(x.tags.map((a) => areas[a])).join(' · '),
     )
+    const editable = x.journal || !x.raw.decision
+    const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${note ? `<p class="le-note">${prose(x, note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -2917,7 +2922,7 @@
     }
     $('.le-navtitle').textContent = title[v] || ''
     $('.le-leading').innerHTML = child
-      ? btn('back', isJournalEditor() ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
+      ? btn('back', isJournalEditor() || state.direct ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
     $('.le-tools').innerHTML = editor
       ? (v === 'edit' && isJournalEditor() ? btn('askDelete', 'Delete', 'le-header-link le-delete') : '') +
@@ -3265,6 +3270,208 @@
       form.inert = false
     }
   }
+  function mountWritingPage() {
+    const form = $('#le-editor'), options = $('.page-options')
+    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
+    const {date, entryTime, journalPlace} = form.elements
+    const files = editor.files
+    const back = $('.le-leading [data-do=back]'), done = $('.le-header-save')
+    back.setAttribute('aria-label',back.textContent.trim())
+    back.innerHTML = I('left',21)
+    done.setAttribute('aria-label','Done')
+    done.innerHTML = I('check',19) || '✓'
+    const strip = $('.le-navtitle')
+    const paths = {
+      photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
+      camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+      audio:'M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4',
+      place:'M3 11 21 3l-8 18-2-8z',
+      tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
+    }
+    function tool(name,label,text) {
+      return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`}</button>`
+    }
+    strip.innerHTML = (browser ? '' : tool('photo','Add photo') + tool('camera','Take photo') + tool('audio','Voice memo')) +
+      tool('place','Location') + tool('tags','Tags and details')
+    $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
+    done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
+    const button = name => $('[data-page="'+name+'"]')
+    const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
+    const panel = document.createElement('div')
+    panel.className = 'page-panel'
+    form.prepend(panel)
+    panel.append(pair,place)
+    const bar = form.querySelector('.le-format')
+    function refresh() {
+      const day = new Date(date.value+'T12:00')
+      button('date').textContent = isNaN(day) ? 'Set date' :
+        day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
+      box.toggleAttribute('data-empty', !box.textContent.trim())
+      button('place').classList.toggle('filled',!!journalPlace.value.trim())
+      button('tags').classList.toggle('filled',!!form.elements.entryTags.value.trim())
+    }
+    form.addEventListener('input',refresh)
+    refresh()
+    const panels = {date:pair,place,tags:options}
+    if (bar) panels.format = bar
+    else button('format').hidden = true
+    function show(name) {
+      for (const [key,element] of Object.entries(panels)) {
+        element.hidden = key !== name
+        button(key).setAttribute('aria-expanded',String(!element.hidden))
+      }
+      if (name === 'tags') options.scrollIntoView({block:'start'})
+      else scroller.scrollTop = 0
+      if (name === 'place') journalPlace.focus()
+    }
+    show()
+    for (const [key,element] of Object.entries(panels)) {
+      button(key).onmousedown = e => e.preventDefault()
+      button(key).onclick = () => show(element.hidden ? key : null)
+    }
+    const reveal = message => {
+      const warning = form.querySelector('.le-error')
+      form.prepend(warning)
+      if (/date|time/i.test(message)) return show('date')
+      if (/life area|tag|person|people/i.test(message)) {
+        show('tags')
+        options.prepend(warning)
+        return
+      }
+      if (!form.elements.title.value.trim()) return form.elements.title.focus()
+      if (!date.value || (draftKey && !entryTime.value)) return show('date')
+      if (!form.elements.entryTags.value.trim() || $('#le-person-query[aria-invalid=true]')) show('tags')
+    }
+    form.revealInvalid = reveal
+    if (browser) return
+    function renderFiles() {
+      extras.hidden = !files.length
+      extras.replaceChildren()
+      for (const [i,name] of files.entries()) {
+        const open = document.createElement('button')
+        open.type = 'button'
+        open.textContent = (/\.(mp3|m4a|wav)$/i.test(name) ? '♫ Audio ' : 'Photo ') + (i+1)
+        open.onclick = () => native({op:'mediaOpen',name}).catch(()=>notify('Not downloaded yet. Sync and try again.'))
+        const remove = document.createElement('button')
+        remove.type = 'button'
+        remove.textContent = '×'
+        remove.setAttribute('aria-label','Unlink '+open.textContent)
+        remove.onclick = () => { files.splice(i,1); renderFiles(); form.dispatchEvent(new Event('input',{bubbles:true})) }
+        extras.append(open,remove)
+      }
+      if (files.length) extras.append('Attachments sync after saving.')
+    }
+    renderFiles()
+    const dialog = document.createElement('dialog')
+    dialog.className = 'page-capture'
+    dialog.innerHTML = '<strong></strong><p>Attachments sync after saving. Up to 12 MB each.</p><video muted playsinline autoplay hidden></video><p role="status"></p><button type="button" class="record" hidden></button><button type="button" class="choose">Choose file</button><button type="button" class="cancel">Cancel</button>'
+    form.append(dialog)
+    const video = dialog.querySelector('video'), status = dialog.querySelector('[role=status]')
+    const record = dialog.querySelector('.record'), choose = dialog.querySelector('.choose')
+    let stream, recorder, generation = 0
+    function stop() {
+      generation++
+      if (recorder?.state === 'recording') recorder.stop()
+      stream?.getTracks().forEach(track => track.stop())
+      video.srcObject = stream = recorder = null
+    }
+    dialog.onclose = stop
+
+    dialog.querySelector('.cancel').onclick = () => dialog.close()
+    async function attach(blob,ext,token) {
+      if (!dialog.open || token !== generation) return
+      if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
+      try {
+        choose.disabled = record.disabled = true
+        status.textContent = 'Adding…'
+        const data = await new Promise((resolve,reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result.split(',')[1])
+          reader.onerror = reject
+          reader.readAsDataURL(blob)
+        })
+        if (!dialog.open || token !== generation) return
+        const name = await native({op:'journalAttachment',data,ext})
+        if (!dialog.open || token !== generation || !form.isConnected) return
+        files.push(name)
+        renderFiles()
+        form.dispatchEvent(new Event('input',{bubbles:true}))
+        dialog.close()
+      } catch { status.textContent = 'Could not add this file. Try another.' }
+      finally { choose.disabled = record.disabled = false }
+    }
+    for (const mode of ['photo','camera','audio']) button(mode).onclick = () => {
+      const audio = mode === 'audio'
+      const token = ++generation
+      dialog.querySelector('strong').textContent = button(mode).title
+      status.textContent = ''
+      video.hidden = true
+      record.hidden = mode === 'photo' || !navigator.mediaDevices?.getUserMedia
+      record.textContent = audio ? 'Start recording' : 'Open camera'
+      choose.hidden = false
+      choose.textContent = audio ? 'Choose audio' : 'Choose picture'
+      choose.onclick = () => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = audio ? '.m4a,.wav,.mp3' : 'image/*'
+        if (mode === 'camera') input.setAttribute('capture','environment')
+        input.onchange = () => {
+          const file = input.files[0]
+          if (!file) return
+          const ext = file.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')
+          if (!(audio ? ['m4a','wav','mp3'] : ['jpeg','png','gif','heic']).includes(ext)) {
+            status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
+            return
+          }
+          attach(file,ext,token)
+        }
+        input.click()
+      }
+      record.onclick = async () => {
+        if (recorder) { recorder.stop(); record.hidden = true; return }
+        if (stream) {
+          if (!video.videoWidth) return
+          const canvas = document.createElement('canvas')
+          canvas.width = video.videoWidth
+          canvas.height = video.videoHeight
+          canvas.getContext('2d').drawImage(video,0,0)
+          canvas.toBlob(blob=>attach(blob,'jpeg',token),'image/jpeg',0.9)
+          return
+        }
+        try {
+          record.disabled = true
+          const source = await navigator.mediaDevices.getUserMedia(audio ? {audio:true} : {video:{facingMode:'environment'}})
+          if (!dialog.open || token !== generation) return source.getTracks().forEach(track=>track.stop())
+          stream = source
+          if (audio) {
+            const chunks = []
+            recorder = new MediaRecorder(stream,{mimeType:'audio/mp4'})
+            recorder.ondataavailable = e => chunks.push(e.data)
+            recorder.onstop = () => {
+              source.getTracks().forEach(track=>track.stop())
+              attach(new Blob(chunks,{type:'audio/mp4'}),'m4a',token)
+            }
+            recorder.start()
+            const current = recorder
+            setTimeout(() => { if (current.state === 'recording') current.stop() }, 300000)
+            record.textContent = 'Stop and attach'
+            status.textContent = 'Recording… Up to 5 minutes.'
+          } else {
+            video.hidden = false
+            video.srcObject = source
+            record.textContent = 'Take photo'
+          }
+          choose.hidden = true
+        } catch {
+          stream?.getTracks().forEach(track=>track.stop())
+          stream = recorder = null
+          status.textContent = 'Capture unavailable. Check permissions or choose a file.'
+        } finally { record.disabled = false }
+      }
+      dialog.showModal()
+    }
+  }
+
   function create() {
     const mode = state.view
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
@@ -3462,6 +3669,7 @@
     }
     editor = null
     draftKey = null
+    app.removeAttribute("data-page-editor")
     phoneChrome(v)
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav')
@@ -3485,14 +3693,24 @@
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()
+    if (editor && $('.page-options')) {
+      if (!state.direct) $('#le-editor [name=title]').focus({preventScroll:true})
+      app.setAttribute('data-page-editor','')
+      mountWritingPage()
+    }
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
       links.ontoggle = () => { if (links.isConnected) state.sourcesOpen = links.open }
     }
+    if (state.direct && editor) {
+      const direct = state.direct
+      $('#le-editor').addEventListener('input', () => { direct.changed = true })
+    }
     if (draftKey) {
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
-      if (!editor.guided) ($('#le-editor .le-rich') || $('#le-editor [name="notes"]')).focus({ preventScroll: true })
+
+
     }
     if (v === 'merge')
       window.JournalMergeView({
@@ -3516,6 +3734,7 @@
     banner()
     if (v === 'search') results()
     scroller.scrollTop = offset
+    if (editor && state.direct) focusDirect(state.direct)
     requestAnimationFrame(landscape)
   }
 
@@ -3527,6 +3746,7 @@
     } catch (error) {
       const warning = $('.le-error')
       warning.textContent = error.message
+      $('#le-editor').revealInvalid?.(error.message)
       const invalid = $('#le-person-query[aria-invalid="true"]')
       ;(invalid || warning).scrollIntoView({ block: 'center' })
       return
@@ -3802,6 +4022,7 @@
           undo()
           break
         case 'back':
+          if (state.direct?.changed) return save()
           if (draftKey && drafts[draftKey] && !await leaveDraft(false)) return
           undo()
           offset = state.offset || 0
@@ -4149,7 +4370,82 @@
       state.groups={...state.groups,[el.dataset.group]:el.open}
     }
   },true)
+  // List labels and paragraph gaps in the reader aren't editable characters.
+  function directOffset(element, event) {
+    const point = document.caretPositionFromPoint?.(event.clientX, event.clientY)
+    const range = point ? document.createRange() : document.caretRangeFromPoint?.(event.clientX, event.clientY)
+    if (point) range.setStart(point.offsetNode, point.offset)
+    if (!range || !element.contains(range.startContainer)) return element.textContent.length
+    range.collapse(true)
+    range.setStart(element, 0)
+    const prefix = range.cloneContents()
+    prefix.querySelectorAll('[data-list-label]').forEach(label => label.remove())
+    if (element.dataset.direct === 'notes' && !element.closest('.le-detail.le-prose')) {
+      // Plain event rows may gain a display-only bullet. Count from the
+      // right so both generated and saved markers land on the same word.
+      const rows = prefix.textContent.split('\n')
+      const line = rows.length - 1
+      return {line, remaining:element.textContent.split('\n')[line].length - rows[line].length}
+    }
+    return prefix.textContent.length
+  }
+  function focusDirect({field, offset}) {
+    const title = field === 'title'
+    const target = title ? $('#le-editor [name="title"]') :
+      $('#le-editor .le-note-editor') || $('#le-editor [name="notes"]')
+    target.focus({preventScroll:true})
+    if (offset === undefined) {
+      if (target.tagName === 'TEXTAREA') target.setSelectionRange(target.value.length, target.value.length)
+      else {
+        const selection = window.getSelection()
+        selection.selectAllChildren(target)
+        selection.collapseToEnd()
+      }
+      return target.scrollIntoView({block:'nearest'})
+    }
+    if (typeof offset === 'object') {
+      const {line, remaining} = offset
+      const row = target.children[line]
+      if (row) {
+        window.getSelection().collapse(row.firstChild || row, Math.max(0,row.textContent.length - remaining))
+        row.scrollIntoView({block:'nearest'})
+        return
+      }
+      const rows = (target.value || '').split('\n')
+      offset = rows.slice(0,line).reduce((n,row) => n + row.length + 1,0)
+        + Math.max(0,(rows[line] || '').length - remaining)
+    }
+    if (title || target.tagName === 'TEXTAREA') target.setSelectionRange(offset, offset)
+    else {
+      const walker = document.createTreeWalker(target, 4)
+      let node = walker.nextNode()
+      while (node && offset > node.length) {
+        offset -= node.length
+        node = walker.nextNode()
+      }
+      window.getSelection().collapse(node || target, node ? offset : target.childNodes.length)
+    }
+    target.scrollIntoView({block:'nearest'})
+  }
+  function openEntryText(element, event) {
+    if (state.view !== 'read' || saving) return
+    const field = element?.dataset.direct || 'notes'
+    const offset = element?.textContent ? directOffset(element, event) : undefined
+    change('edit', state.ref)
+    state.direct = {field, offset}
+    render()
+  }
+  app.addEventListener('keydown', event => {
+    if (event.target.matches('.le-entry-text') && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      openEntryText()
+    }
+  })
   app.addEventListener('click', (event) => {
+    if (event.target.closest('.le-entry-text') && !event.target.closest('a,button,input,select,textarea,[role="button"],[data-do]')) {
+      if (!window.getSelection().isCollapsed) return
+      return openEntryText(event.target.closest('[data-direct]'), event)
+    }
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
       return manager().reviewAction(button.dataset.do,button.dataset.value,button)

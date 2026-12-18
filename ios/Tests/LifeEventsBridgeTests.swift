@@ -13,6 +13,8 @@ private let unauthorizedKey = String(repeating: "b", count: 64)
 private let malformedReplyKey = String(repeating: "c", count: 64)
 
 private final class JournalStub: URLProtocol {
+    static var uploaded = Data()
+    static var corrupt = false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -30,6 +32,33 @@ private final class JournalStub: URLProtocol {
         let body: String
         switch request.value(forHTTPHeaderField: "Authorization") {
         case "Bearer " + fixtureKey:
+            if request.value(forHTTPHeaderField:"X-Life-Action") == "media" {
+                var input = request.httpBody ?? Data()
+                if input.isEmpty, let stream = request.httpBodyStream {
+                    stream.open()
+                    defer { stream.close() }
+                    var buf = [UInt8](repeating:0,count:65536)
+                    while true {
+                        let count = stream.read(&buf,maxLength:65536)
+                        if count <= 0 { break }
+                        input.append(contentsOf:buf.prefix(count))
+                    }
+                }
+                let fields = try! JSONSerialization.jsonObject(with:input) as! [String:Any]
+                let offset = fields["offset"] as! Int
+                status = 200
+                if fields["kind"] as? String == "put" {
+                    precondition(Self.uploaded.count == offset)
+                    Self.uploaded.append(Data(base64Encoded:fields["data"] as! String)!)
+                    body = Self.uploaded.count == fields["size"] as! Int ? #"{"complete":true}"# : #"{"complete":false}"#
+                } else {
+                    let chunk = Self.uploaded[offset..<min(offset+AttachmentStore.chunk,Self.uploaded.count)]
+                    let reply:[String:Any] = ["size":Self.uploaded.count,"data":chunk.base64EncodedString(),
+                        "sha256":Self.corrupt ? "bad" : AttachmentStore.digest(Self.uploaded)]
+                    body = String(data:try! JSONSerialization.data(withJSONObject:reply,options:[.withoutEscapingSlashes]),encoding:.utf8)!
+                }
+                break
+            }
             if totals {
                 precondition(request.httpMethod=="GET" && request.httpBody==nil)
                 precondition(request.value(forHTTPHeaderField:"X-Time-Tracking-Admin-Key")==nil)
@@ -142,6 +171,26 @@ struct LifeEventsBridgeTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [JournalStub.self]
         let transport = JournalTransport(configuration: configuration)
+        let tempMedia = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:tempMedia) }
+        let mac = AttachmentStore(directory:tempMedia.appendingPathComponent("mac"))
+        let phone = AttachmentStore(directory:tempMedia.appendingPathComponent("phone"))
+        let name = UUID().uuidString + ".m4a"
+        precondition(!AttachmentStore.valid("../"+name))
+        let bytes = Data(repeating:0xfb,count:AttachmentStore.chunk+7)
+        try FileManager.default.createDirectory(at:mac.directory,withIntermediateDirectories:true)
+        try bytes.write(to:mac.directory.appendingPathComponent(name))
+        try await mac.transfer(name,available:false,key:fixtureKey,transport:transport)
+        precondition(JournalStub.uploaded == bytes)
+        JournalStub.corrupt = true
+        do {
+            try await phone.transfer(name,available:true,key:fixtureKey,transport:transport)
+            fatalError("Accepted invalid checksum")
+        } catch JournalError.response {}
+        JournalStub.corrupt = false
+        try await phone.transfer(name,available:true,key:fixtureKey,transport:transport)
+        let downloaded = try Data(contentsOf:phone.directory.appendingPathComponent(name))
+        precondition(downloaded == bytes)
         try await checkTransport(transport)
         try await checkStorage(transport)
         print("Life Events offline bridge checks passed")

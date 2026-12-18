@@ -133,7 +133,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const input = rows
       ? `<textarea ${attrs} rows="${rows}">\n${esc(initial[name])}</textarea>`
       : `<input ${attrs} type="${type}" value="${esc(initial[name])}">`
-    if (journal && name === 'notes') return `<div class="le-field"><span id="le-body-label">${label}</span>${input}</div>`
+    if (!decision && name === 'notes') return `<div class="le-field"><span id="le-body-label">${label}</span>${input}</div>`
     return `<label class="le-field">${label}${input}</label>`
   }
   function lessonFields() {
@@ -160,9 +160,11 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     }
     if (journal) {
       cover(guided ? review.label : raw ? 'Edit journal entry' : 'Write in Journal')
-      return `${field('title', 'Title (required)')}
+      return `${field('title', 'Title (required)', 'Title')}
         ${guidance()}
         ${field('notes', quarterly?'Reflection (required)':'Journal', quarterly ? 'What’s on your mind?' : '', 10)}
+        ${guided ? '' : '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>'}
+        ${guided ? '' : field('journalPlace','Location','Place or address')}
         ${field('entryTags', 'Tags (required)')}
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
@@ -186,8 +188,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}`
     const notes = field('notes', decision ? 'Notes' : 'Event', decision ? 'What stood out?' : '', decision ? 5 : 10)
     const people = '<div id="le-people"></div>'
-    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : '')}
-   ${decision ? dates + people : notes}
+    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'Title')}
+   ${decision ? dates + people : notes + '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>' + field('journalPlace','Location','Place or address')}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
    <div id="le-choices"></div>
@@ -202,10 +204,10 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    <details ${seed?.action ? "open" : ""}><summary>Topic and reflection</summary><div class="le-form le-cue">
     ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${decision ? '' : lessonFields()}
    </div></details>
-   ${linkPicker()}${decision ? '' : dates}`
+   ${linkPicker()}${decision ? '' : '<div class="event-dates le-form">' + dates + field('entryTime','Time (optional)') + '</div></section>'}`
   }
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
-  <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}</form></div>`
+  <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}${journal && !guided ? '</section>' : ''}</form></div>`
   let picker, areaPicker
   const linkedAreas = tags => journal
     ? [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
@@ -277,7 +279,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     // Wait for the IME to commit before changing its text node. Inserting
     // into the existing node keeps the caret after the first typed character.
     function updateNotes(event) {
-      if (event.isComposing) return
+      if (event.isComposing || box.classList.contains('le-rich')) return
       if (!notes.value.trim() && (event.type === 'compositionend' || event.inputType?.startsWith('insert'))) {
         const first = box.firstChild
         if (first && needsFirstBullet(first.textContent)) {
@@ -292,6 +294,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     box.addEventListener('compositionend', updateNotes)
     // Prevent pasted markup, links and images from entering the journal.
     box.addEventListener('paste', (event) => {
+      if (box.classList.contains('le-rich')) return
       event.preventDefault()
       const text = event.clipboardData?.getData('text/plain')
       const selection = window.getSelection()
@@ -317,7 +320,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     }
     let inserting = false
     box.addEventListener('beforeinput', (event) => {
-      if (inserting) return
+      if (inserting || box.classList.contains('le-rich')) return
       if (event.inputType.startsWith('format')) event.preventDefault()
       if (event.isComposing || !event.cancelable ||
           !['insertLineBreak', 'insertParagraph'].includes(event.inputType)) return
@@ -345,6 +348,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         inserting = false
       }
     })
+    if (!decision) mountJournalTools(notes, esc, '', value => { noteFormat = value }, box)
     return true
   }
   let noteFormat = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : raw?.noteFormat || '')
@@ -373,8 +377,9 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       })
     }
     // Use the native input event so Return also works on the iPhone keyboard.
-    if (journal) mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value })
-    if (!journal && !mountNoteLines(notes)) {
+    if (journal || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
+      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value })
+    } else if (!mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
         const text = event.clipboardData?.getData('text/plain')
@@ -427,10 +432,12 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       if (warning.textContent === personWarning) warning.textContent = ''
     })
   }
+  const files = [...(draft?.journalFiles ?? raw?.journalFiles ?? [])]
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
-      ...(journal ? {noteFormat} : {}),
+      ...(!decision ? {noteFormat} : {}),
+      ...(files.length || raw?.journalFiles?.length ? {journalFiles:files.slice()} : {}),
       id: raw?.id ?? ensureId(), createdAt, base: raw,
       ...(quarter?{quarter,planning:readPlanning(controls)}:{}),
       linkedIds: [...linked], reviewPeriod: review, promptIndex: guided ? promptIndex : undefined,
@@ -442,6 +449,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function save() {
     const controls = document.getElementById('le-editor').elements
     const fields = {}
+    if (!Journal.equal(files,raw?.journalFiles ?? [])) fields.journalFiles = files.slice()
     for (const [key, original] of Object.entries(initial)) {
       const input = controls.namedItem(key).value
       const value = key === 'entryTags' ? Journal.entryTags(input).join(', ') : input
@@ -517,11 +525,11 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       }
     }
     if (raw?.actionStatus && 'action' in fields) fields.actionStatus = 'Open'
-    if (journal && noteFormat !== (raw?.noteFormat || '')) fields.noteFormat = noteFormat
+    if (!decision && noteFormat !== (raw?.noteFormat || '')) fields.noteFormat = noteFormat
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, syncAreas }
+  return { html, mount, save, snapshot, guided, files, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.
@@ -588,7 +596,7 @@ function renderJournalText(text, format, esc, editing) {
       html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
       if (paragraphStart) html += '\n'
-      html += list === 'ol' ? ++number+'. ' : list ? '• ' : ''
+      if (list) html += '<span data-list-label>'+(list === 'ol' ? ++number+'. ' : '• ')+'</span>'
       html += kind === 'h' ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
     }
     paragraphStart = i + 1
@@ -637,20 +645,29 @@ function readJournalText(box) {
   return [lines.join('\n'), styled ? 'rich1:'+JSON.stringify(styles) : '']
 }
 
-function mountJournalTools(notes, esc, format, update) {
+function mountJournalTools(notes, esc, format, update, eventBox) {
   const bar = document.createElement('div')
   bar.className = 'le-format'
   bar.setAttribute('role','group')
-  bar.setAttribute('aria-label','Journal formatting')
-  const box = document.createElement('div')
-  box.className = 'le-note-editor le-rich'
-  box.contentEditable = 'true'
-  box.setAttribute('role','textbox')
-  box.setAttribute('aria-multiline','true')
-  box.setAttribute('aria-labelledby','le-body-label')
-  box.innerHTML = renderJournalText(notes.value, format, esc, true)
-  notes.hidden = true
-  notes.after(bar,box)
+  bar.setAttribute('aria-label',document.getElementById('le-body-label').textContent + ' formatting')
+  // Keep event auto-bullets until the first formatting command. Reuse the
+  // same editable DOM so WebKit retains the selection and undo history.
+  const box = eventBox || document.createElement('div')
+  function enableFormatting() {
+    box.classList.add('le-rich')
+    box.classList.remove('le-empty')
+  }
+  if (eventBox) box.before(bar)
+  else {
+    box.className = 'le-note-editor le-rich'
+    box.contentEditable = 'true'
+    box.setAttribute('role','textbox')
+    box.setAttribute('aria-multiline','true')
+    box.setAttribute('aria-labelledby','le-body-label')
+    box.innerHTML = renderJournalText(notes.value, format, esc, true)
+    notes.hidden = true
+    notes.after(bar,box)
+  }
   // Keep real blank rows for selection, undo and plain-text round trips.
   function spaceParagraphs() {
     for (const row of box.children) {
@@ -668,10 +685,12 @@ function mountJournalTools(notes, esc, format, update) {
     notes.dispatchEvent(new Event('input',{bubbles:true}))
   }
   box.addEventListener('input', event => {
+    if (!box.classList.contains('le-rich')) return
     event.stopPropagation()
     sync()
   })
   box.addEventListener('paste', event => {
+    if (!box.classList.contains('le-rich')) return
     event.preventDefault()
     const text = event.clipboardData?.getData('text/plain')
     if (text) document.execCommand('insertText',false,text)
@@ -684,8 +703,8 @@ function mountJournalTools(notes, esc, format, update) {
   const buttons = [...commands, ['Line break','↵ Break','insertLineBreak']]
   let saved
   const active = command => command === 'formatBlock'
-    ? document.queryCommandValue(command).toLowerCase() === 'h2'
-    : document.queryCommandState(command)
+    ? document.queryCommandValue?.(command)?.toLowerCase() === 'h2'
+    : document.queryCommandState?.(command) || false
   function refresh() {
     const selection = window.getSelection()
     if (!selection.rangeCount || !box.contains(selection.anchorNode) || !box.contains(selection.focusNode)) return
@@ -726,6 +745,7 @@ function mountJournalTools(notes, esc, format, update) {
         selection.addRange(range)
       }
       const value = command === 'formatBlock' ? (active(command) ? 'div' : 'h2') : null
+      enableFormatting()
       document.execCommand(command,false,value)
       refresh()
     }
@@ -734,12 +754,14 @@ function mountJournalTools(notes, esc, format, update) {
   box.addEventListener('keydown',event => {
     if (event.key === 'Enter' && event.shiftKey && !event.isComposing &&
         !event.metaKey && !event.ctrlKey && !event.altKey) {
+      enableFormatting()
       if (document.execCommand?.('insertLineBreak')) event.preventDefault()
       return
     }
     const command = {b:'bold',i:'italic'}[event.key.toLowerCase()]
     if (!command || !(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
     event.preventDefault()
+    enableFormatting()
     document.execCommand(command)
     refresh()
   })

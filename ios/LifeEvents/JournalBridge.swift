@@ -218,6 +218,87 @@ struct JournalTransport {
 }
 
 // Local reads and atomic commits are serialized outside the WebKit UI thread.
+struct AttachmentStore {
+    static var folder: URL {
+        #if os(macOS)
+        URL.applicationSupportDirectory.appending(path: "LifeEvents/AppleMedia")
+        #else
+        URL.applicationSupportDirectory.appending(path: "AppleMedia")
+        #endif
+    }
+    let directory: URL
+    static let chunk = 3 * 1024 * 1024
+    static func valid(_ name: String) -> Bool {
+        let parts = name.components(separatedBy: ".")
+        return parts.count == 2 && UUID(uuidString: parts[0])?.uuidString == parts[0] &&
+            ["jpeg","png","heic","gif","m4a","wav","mp3"].contains(parts[1])
+    }
+    static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format:"%02x", $0) }.joined()
+    }
+    func transfer(_ name: String, available: Bool, key: String, transport: JournalTransport) async throws {
+        guard Self.valid(name) else { throw JournalError.invalid }
+        let file = directory.appendingPathComponent(name)
+        let fm = FileManager.default
+        if fm.fileExists(atPath:file.path) {
+            if available { return }
+            let attrs = try file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
+            guard attrs.isRegularFile == true, attrs.isSymbolicLink != true,
+                  let size = attrs.fileSize, (1...JournalTransport.maxBytes).contains(size) else { throw JournalError.storage }
+            let data = try Data(contentsOf:file)
+            guard data.count == size else { throw JournalError.storage }
+            let digest = Self.digest(data)
+            for start in stride(from:0,to:size,by:Self.chunk) {
+                let end = min(start + Self.chunk,size)
+                let answer = try await transport.attachment(key, ["kind":"put","name":name,"offset":start,
+                    "size":size,"sha256":digest,"data":data[start..<end].base64EncodedString()])
+                if answer["complete"] as? Bool == true { return }
+            }
+            throw JournalError.response
+        }
+        guard available else { return }
+        var data = Data()
+        var expected: String?
+        var length: Int?
+        repeat {
+            let reply = try await transport.attachment(key, ["kind":"get","name":name,"offset":data.count])
+            guard let size = reply["size"] as? Int, size > data.count, size <= JournalTransport.maxBytes,
+                  let hash = reply["sha256"] as? String, expected == nil || expected == hash,
+                  length == nil || length == size, let encoded = reply["data"] as? String,
+                  let chunk = Data(base64Encoded:encoded), chunk.count == min(Self.chunk,size-data.count)
+            else { throw JournalError.response }
+            length = size
+            expected = hash
+            data.append(chunk)
+        } while length != data.count
+        guard Self.digest(data) == expected else { throw JournalError.response }
+        try fm.createDirectory(at:directory,withIntermediateDirectories:true)
+        let temp = directory.appendingPathComponent(UUID().uuidString + ".part")
+        defer { try? fm.removeItem(at:temp) }
+        try data.write(to:temp,options:[.completeFileProtection,.withoutOverwriting])
+        try fm.moveItem(at:temp,to:file)
+    }
+}
+
+extension JournalTransport {
+    func attachment(_ key:String, _ fields:[String:Any]) async throws -> [String:Any] {
+        guard DeviceKey.valid(key) else { throw JournalError.unauthorized }
+        var request = URLRequest(url:endpoint,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:30)
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + key, forHTTPHeaderField:"Authorization")
+        request.setValue("media", forHTTPHeaderField:"X-Life-Action")
+        request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+        request.setValue("application/json", forHTTPHeaderField:"Accept")
+        request.setValue("no-store", forHTTPHeaderField:"Cache-Control")
+        request.httpBody = try JSONSerialization.data(withJSONObject:fields,options:[.withoutEscapingSlashes])
+        let (bytes,response) = try await session.data(for:request,delegate:RejectRedirects())
+        guard let http = response as? HTTPURLResponse, http.url == endpoint, http.statusCode == 200,
+              bytes.count <= 5*1024*1024,
+              let object = try JSONSerialization.jsonObject(with:bytes) as? [String:Any] else { throw JournalError.response }
+        return object
+    }
+}
+
 // Only a completed, readable initial cache permits writes from a new process.
 actor JournalBridge {
     private let directory: URL
@@ -233,6 +314,42 @@ actor JournalBridge {
          transport: JournalTransport = JournalTransport()) {
         self.directory = directory
         self.transport = transport
+    }
+
+    private var linkedFiles = Set<String>()
+    private var syncingFiles = false
+    private var repeatFiles = false
+    private let attachments = AttachmentStore(directory:AttachmentStore.folder)
+
+    // Use only server-confirmed links. A failed transfer must never hold up
+    // text reconciliation. The next refresh retries missing files.
+    private func scheduleFiles(_ snapshot:[String:Any], key:String) {
+        guard let data = snapshot["data"] as? [String:Any], let events = data["events"] as? [[String:Any]] else { return }
+        let imported = Set(events.flatMap { $0["appleResources"] as? [String] ?? [] }
+            .map { ($0 as NSString).lastPathComponent.lowercased() })
+        linkedFiles = Set(events.filter { $0["deletedAt"] as? String == nil }
+            .flatMap { $0["journalFiles"] as? [String] ?? [] }
+            .filter { AttachmentStore.valid($0) && !imported.contains($0.lowercased()) })
+        guard !linkedFiles.isEmpty else { return }
+        if syncingFiles { repeatFiles = true; return }
+        syncingFiles = true
+        Task(priority:.utility) {
+            defer { syncingFiles = false }
+            repeat {
+                repeatFiles = false
+                guard let reply = try? await transport.attachment(key,["kind":"list"]),
+                      let names = reply["ready"] as? [String] else { return }
+                let available = Set(names)
+                for name in linkedFiles.sorted() where linkedFiles.contains(name) {
+                    try? await attachments.transfer(name,available:available.contains(name),key:key,transport:transport)
+                }
+            } while repeatFiles
+        }
+    }
+
+    func fetchFile(_ name:String) async throws {
+        guard linkedFiles.contains(name), let key = try keychain.read(silent:true) else { throw JournalError.invalid }
+        try await attachments.transfer(name,available:true,key:key,transport:transport)
     }
 
     func pair(_ value: String) async throws {
@@ -339,6 +456,7 @@ actor JournalBridge {
             try write(["cache":next])
             nativeRevision = revision
         }
+        scheduleFiles(confirmed,key:key)
         var receipt: [String: Any] = ["revision":revision,"from":prior,
             "trigger":trigger,"uploaded":uploaded,"clean":plan["clean"] as? Bool == true,
             "time":Int(Date().timeIntervalSince1970 * 1000)]
@@ -475,7 +593,7 @@ actor JournalBridge {
                 guard op != "dashboard", input["kind"] as? String != "dashboard" else { throw JournalError.invalid }
                 let result = try await transport.request(key: credential, push: op == "push" ? input : nil,
                                                    action: op == "service" ? input : nil)
-                if op != "service", result["status"] as? Int == 200 { latest = result }
+                if op != "service", result["status"] as? Int == 200 { latest = result; scheduleFiles(result,key:credential) }
                 return result
             } catch let error as JournalError {
                 return ["status": 0, "error": error.rawValue]

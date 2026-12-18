@@ -10,6 +10,7 @@ Run with the service user's account:
 """
 
 import argparse
+import base64
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
@@ -516,7 +517,71 @@ def private_action(root, label, request, fields, web):
     return 400, {"error": "invalid_action"}
 
 
-def body(request, *, empty=False, action=False):
+# Only media linked from a saved entry is transferable. Never expose the
+# imported Apple Journal archive, drafts, or arbitrary filesystem paths.
+MEDIA_NAME = re.compile(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\.(?:jpeg|png|gif|heic|mp3|wav|m4a)")
+MEDIA_CHUNK = 3 * 1024 * 1024
+
+
+def attachment(root, fields):
+    events = (load(root)["data"] or {}).get("events", [])
+    linked = {name for e in events if not e.get("deletedAt") and isinstance(e.get("journalFiles"), list)
+              for name in e["journalFiles"] if isinstance(name, str) and MEDIA_NAME.fullmatch(name)}
+    folder = root / "attachments"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    check(not folder.is_symlink() and not folder.stat().st_mode & 0o077)
+    if fields.get("kind") == "list":
+        return 200, {"ready": sorted(n for n in linked if (folder / (n + ".json")).is_file())}
+    name = fields.get("name")
+    if not isinstance(name, str) or name not in linked:
+        return 404, {"error": "not_linked"}
+    dest = folder / name
+    manifest = folder / (name + ".json")
+    pending = folder / (name + ".partial")
+    offset = fields.get("offset")
+    if type(offset) is not int or not 0 <= offset < MAX_BYTES or offset % MEDIA_CHUNK:
+        return 400, {"error": "invalid_offset"}
+    if fields.get("kind") == "get":
+        if not manifest.exists():
+            return 404, {"error": "pending"}
+        info = read(manifest, 512)
+        if offset >= info["size"]:
+            return 400, {"error": "invalid_offset"}
+        with dest.open("rb") as stream:
+            stream.seek(offset)
+            return 200, dict(info, data=base64.b64encode(stream.read(MEDIA_CHUNK)).decode("ascii"))
+    total, digest = fields.get("size"), fields.get("sha256")
+    if (fields.get("kind") != "put" or type(total) is not int or not offset < total <= MAX_BYTES
+            or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)):
+        return 400, {"error": "invalid_metadata"}
+    info = {"size": total, "sha256": digest}
+    if manifest.exists():
+        if read(manifest, 512) != info:
+            return 409, {"error": "immutable"}
+        return 200, {"complete": True}
+    try:
+        chunk = base64.b64decode(fields.get("data"), validate=True)
+        check(len(chunk) == min(total - offset, MEDIA_CHUNK))
+    except (TypeError, ValueError):
+        return 400, {"error": "invalid_chunk"}
+    if offset and (not pending.exists() or pending.stat().st_size != offset):
+        return 409, {"error": "restart"}
+    with os.fdopen(os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW |
+                           (os.O_APPEND if offset else os.O_TRUNC), 0o600), "wb") as stream:
+        stream.write(chunk)
+        stream.flush()
+        os.fsync(stream.fileno())
+    complete = offset + len(chunk) == total
+    if complete:
+        if sha(pending.read_bytes()) != digest:
+            pending.unlink()
+            return 400, {"error": "checksum"}
+        os.replace(pending, dest)
+        write(manifest, info)
+    return 200, {"complete": complete}
+
+
+def body(request, *, empty=False, action=False, media=False):
     headers = request.headers
     if (len(headers.get_all("Content-Type", [])) != 1
             or headers.get_content_type() != "application/json"):
@@ -525,7 +590,7 @@ def body(request, *, empty=False, action=False):
         size, = headers.get_all("Content-Length", [])
         check(re.fullmatch("[0-9]+", size) and "Transfer-Encoding" not in headers)
         size = int(size)
-        if size > (256 if empty else 4096 if action else MAX_BYTES):
+        if size > (256 if empty else 5 * 1024 * 1024 if media else 4096 if action else MAX_BYTES):
             return 413, {"error": "payload_too_large"}
         raw = request.rfile.read(size)
         check(len(raw) == size)
@@ -579,6 +644,20 @@ def process(request, time_totals=None, activities=None, shopping=None, business=
             with locked() as root:
                 return manage_browser(root, headers, web[0])
     actions = headers.get_all("X-Life-Action", [])
+    if actions == ["media"]:
+        if request.command != "POST" or web:
+            return 403, {"error": "native_required"}
+        with locked() as root:
+            device = authorized(root, headers)
+            if device not in ("mac", "iphone"):
+                return 401, {"error": "device_required"}
+        code, fields = body(request, action=True, media=True)
+        if code != 200:
+            return code, fields
+        with locked() as root:
+            if authorized(root, headers) != device:
+                return 401, {"error": "device_required"}
+            return attachment(root, fields)
     if actions:
         if request.command != "POST" or actions != ["1"]:
             return 400, {"error": "invalid_action"}
