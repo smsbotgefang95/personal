@@ -148,7 +148,8 @@
   const label = (s, small = false) => `<span class="${small ? 'le-mini' : 'le-kicker'}">${esc(s)}</span>`
   const badgePaint = id => {
     const [, ink] = areaPaint(id)
-    return `${ac(id)};--area-ink:${ink}`
+    const background = areas[id] === 'Financial' ? ';--area-bg:#fff4bd' : ''
+    return `${ac(id)};--area-ink:${ink}${background}`
   }
   const areaIcon = a => I(areaPaint(a)[3], 14)
   const tag = (a) =>
