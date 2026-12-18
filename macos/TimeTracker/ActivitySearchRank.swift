@@ -3,8 +3,12 @@ import Foundation
 struct ActivitySearchRank {
     private let terms: [String]
 
+    private let longestFirst: [String]
+
     init(_ query: String) {
         terms = Self.words(query)
+        // Reserve specific prefixes before shorter ones can consume their words.
+        longestFirst = terms.sorted { $0.count > $1.count }
     }
 
     private static func words(_ value: String) -> [String] {
@@ -17,7 +21,12 @@ struct ActivitySearchRank {
         let name = Self.words(task)
         if name == terms { return 0 }
         func matches(_ words: [String]) -> Bool {
-            terms.allSatisfy { term in words.contains { $0.hasPrefix(term) } }
+            var remaining = words
+            for term in longestFirst {
+                guard let index = remaining.firstIndex(where: { $0.hasPrefix(term) }) else { return false }
+                remaining.remove(at: index)
+            }
+            return true
         }
         if matches(name) { return name.first?.hasPrefix(terms[0]) == true ? 1 : 2 }
         return matches(name + Self.words(list)) ? 3 : nil
