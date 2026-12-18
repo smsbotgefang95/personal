@@ -232,10 +232,11 @@
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
   const relationshipsFor = name => circleLabels.get(name) || []
-  const journalPerson = name => {
-    const label = relationshipsFor(name).join(' · ')
+  const personWithLabels = (name, labels) => {
+    const label = labels.join(' · ')
     return label ? name + ' (' + label + ')' : name
   }
+  const journalPerson = name => personWithLabels(name, relationshipsFor(name))
   const peerRow = (x) =>
     x.people.length
       ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(x.journal ? journalPerson(p) : p), 'le-person', p)).join('')}</div>`
@@ -2428,7 +2429,9 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
-    btn, esc, compact, cover, journalPerson, relationshipsFor: name => explorerLabels.get(name) || [],
+    btn, esc, compact, cover,
+    journalPerson: name => personWithLabels(name, sortedLabels(explorerLabels.get(name) || [])),
+    relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)
       return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`

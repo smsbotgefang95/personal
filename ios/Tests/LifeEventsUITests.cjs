@@ -3564,6 +3564,7 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   await click('teGroup','3')
   await click('tePick','friend')
   await click('tePick','business partner')
+  assert.ok(select('.te article').textContent.includes('Pat ('+['Friend','Business partner','同学'].sort((a,b)=>a.localeCompare(b)).join(' · ')+')'))
   const chips=()=>[...select('.te-summary').querySelectorAll('[data-do=teRemove]')]
   assert.deepEqual(chips().map(el=>el.getAttribute('aria-label')),['Remove Business partner','Remove Friend'])
   assert.deepEqual(ids(),['first','sheet-import-3'])
