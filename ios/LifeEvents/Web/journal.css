@@ -2736,3 +2736,10 @@ body {
 #le-journal .rh-facts strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; margin-top:4px }
 #le-journal #rh-fields details { margin:6px 0; overflow-wrap:anywhere }
 #le-journal #rh-choice { max-width:100%; min-width:0 }
+#le-journal .dr-page .le-row { flex-wrap:wrap }
+#le-journal .dr-page .le-link { white-space:normal; text-align:left; overflow-wrap:anywhere }
+#le-journal .dr-page .lc-box p { white-space:pre-wrap }
+#le-journal .dr-path { border-left:2px solid var(--gold); margin:10px; padding-left:18px }
+#le-journal .dr-path article { position:relative; padding:12px 0 }
+#le-journal .dr-path article::before { content:''; position:absolute; left:-25px; top:16px; width:12px; height:12px; border-radius:50%; background:var(--gold) }
+#le-journal .dr-page #dr-options { max-height:320px; overflow:auto; padding:0 8px }
