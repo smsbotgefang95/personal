@@ -2673,6 +2673,16 @@ body {
   padding:14px 6px; gap:12px; border-bottom:1px solid var(--edge); font-size:16px;
   color:var(--pine); text-align:left;
 }
+#le-journal .tm-caption {
+  display:flex; flex:1; min-width:0; flex-wrap:wrap; gap:5px 10px; align-items:center;
+  color:var(--ink); line-height:1.35; overflow-wrap:anywhere;
+}
+#le-journal .tm-caption .tm-area {
+  padding:3px 10px; border-radius:9px; font-size:14px; font-weight:650;
+  color:light-dark(#734000, #ffda92); background:light-dark(#ffedc6, #50381a);
+}
+#le-journal .tm-item[data-area=""] .tm-area { color:var(--sub); background:var(--soft) }
+#le-journal .tm-caption small { flex-basis:100%; font-size:14px; color:var(--sub); font-weight:400 }
 #le-journal .tm-item strong { white-space:nowrap; font-size:14px; color:var(--sub) }
 #le-journal .tm-options { display:flex; flex-wrap:wrap; gap:8px }
 #le-journal .tm button { max-width:100%; overflow-wrap:anywhere; white-space:normal }

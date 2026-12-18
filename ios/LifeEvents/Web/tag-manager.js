@@ -343,8 +343,9 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       <p id="tm-empty" ${shown.length?'hidden':''}>No matching tags</p>
       ${sorted.map(t=>{
         const attrs = 'data-count="'+t.count+'" data-parents="'+esc(JSON.stringify(t.parents || []))+'" data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area,t.parents,t.count)?'':'hidden')
-        const caption = '<span>#'+esc(t.name)+' · '+esc(t.area || 'Unassigned')+
-          (t.parents?.length ? '<br><small>Under '+t.parents.map(n=>'#'+esc(n)).join(', ')+'</small>' : '')+'</span>'
+        const caption = '<span class="tm-caption"><b>#'+esc(t.name)+'</b> '+
+          '<span class="tm-area">'+esc(t.area || 'Unassigned')+'</span>'+
+          (t.parents?.length ? '<small>Under '+t.parents.map(n=>'#'+esc(n)).join(', ')+'</small>' : '')+'</span>'
         if (!group) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
       }).join('')}`)
