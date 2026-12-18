@@ -120,7 +120,12 @@ window.JournalPeople = (() => {
       clear.hidden = true
       changed()
       input.focus({ preventScroll: true })
-      close()
+      if (tagMode) suggest()
+      else close()
+    }
+    function choose(result) {
+      if (result.checked) selected.delete(key(result.name))
+      add(result.checked ? [] : [result.name])
     }
     function highlight(index) {
       active = index
@@ -145,13 +150,19 @@ window.JournalPeople = (() => {
         if (!selected.has(id) && (id.includes(term) || former.has(id)))
           results.push({ name, prefix: id.startsWith(term) })
       }
-      results.sort((a, b) => Number(b.prefix) - Number(a.prefix))
+      if (tagMode) results.sort((a,b) => key(a.name).localeCompare(key(b.name)))
+      else results.sort((a, b) => Number(b.prefix) - Number(a.prefix))
       const aliasKey = key(canonical(typed))
       const exact = directory.get(aliasKey) || previous.get(typed) || folded.get(term)
-      if (exact && !selected.has(aliasKey)) {
+      if (!tagMode && exact && !selected.has(aliasKey)) {
         results = [{ name: exact }, ...results.filter((o) => o.name !== exact)]
       }
       if (term && !exact) results.splice(3, 0, { name: typed, create: true })
+      if (tagMode) {
+        const checked = [...selected].filter(([id]) => id.includes(term))
+          .map(([,name]) => ({name, checked:true}))
+        results = checked.concat(results)
+      }
       list.replaceChildren()
       for (const [i, result] of results.entries()) {
         const option = document.createElement('div')
@@ -164,7 +175,9 @@ window.JournalPeople = (() => {
         const text = document.createElement('span')
         text.textContent = result.create ? 'Add “' + result.name + '”' : result.name
         option.append(leading, text)
-        option.onclick = () => add([result.name])
+        if (tagMode) option.setAttribute('aria-checked', String(!!result.checked))
+        if (result.checked) leading.textContent = '✓'
+        option.onclick = () => choose(result)
         list.append(option)
       }
       if (selected.has(aliasKey)) hint.textContent = 'Already added'
@@ -225,7 +238,7 @@ window.JournalPeople = (() => {
         event.preventDefault()
         event.stopPropagation()
         const name = typedValue()
-        if (active >= 0) add([results[active].name])
+        if (active >= 0) choose(results[active])
         else if (name) add([name])
         else close()
       }

@@ -2186,7 +2186,14 @@ function chooseSavedTag(find, name, term) {
   assert.ok(option,name)
   option.click()
   assert.equal(query.value,'')
-  assert.equal(list.hidden,true)
+  assert.equal(list.hidden,false)
+  const rows = [...list.children]
+  const selected = find('[name=entryTags]').value.split(', ')
+  const names = rows.map(row => row.lastElementChild.textContent)
+  assert.deepEqual(names.slice(0,selected.length),selected)
+  assert.ok(rows.slice(0,selected.length).every(row => row.getAttribute('aria-checked') === 'true'))
+  const rest = names.slice(selected.length)
+  assert.deepEqual(rest,[...rest].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
 }
 
 for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
@@ -2204,7 +2211,11 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   for (const key of ['ArrowDown','Enter'])
     query.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭, G')
-  select('#le-tag-tags [aria-label="Remove G"]').click()
+  const list = select('#le-tag-options')
+  list.children[3].click()
+  assert.equal(list.hidden,false)
+  assert.deepEqual([...list.children].map(row => row.lastElementChild.textContent),
+    ['Custom','A','家庭','B','C','D','E','F','G'])
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭')
   assert.ok(select('#le-person-query'))
 })
