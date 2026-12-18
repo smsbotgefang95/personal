@@ -20,6 +20,7 @@ struct JournalTypography {
                     document.body.innerHTML = `
                       <main id="le-journal"><div id="le-content">
                         <section class="le-length le-detail le-prose">
+                          <h2>春日散步 · A walk in the park</h2>
                           <p class="le-note"><span>A</span><span class="le-paragraph-gap"></span><span>B</span></p>
                         </section>
                         <div class="le-length"><form id="le-editor" class="le-form"><div class="le-field">
@@ -39,6 +40,21 @@ struct JournalTypography {
                         parseFloat(edit.fontSize) === (innerWidth <= 759 ? 16 : 15)))
                     }
                     const reader = document.querySelector('.le-note')
+                    const title = document.querySelector('.le-detail > h2')
+                    const heading = document.createElement('span')
+                    heading.className = 'le-section-title'
+                    heading.textContent = 'Morning'
+                    reader.append(heading)
+                    const titleStyle = getComputedStyle(title)
+                    const editHeading = document.createElement('h2')
+                    document.querySelector('.le-rich').append(editHeading)
+                    const readStyle = getComputedStyle(heading), editStyle = getComputedStyle(editHeading)
+                    result.push(Number(titleStyle.fontSize === '17px' && titleStyle.fontWeight === '400' &&
+                      title.scrollWidth <= title.clientWidth && readStyle.fontSize === '17px' &&
+                      readStyle.fontWeight === '500' && editStyle.fontSize === readStyle.fontSize &&
+                      editStyle.fontWeight === readStyle.fontWeight))
+                    heading.remove()
+                    editHeading.remove()
                     const source = document.createElement('script')
                     source.textContent = script
                     document.head.append(source)
@@ -105,8 +121,8 @@ struct JournalTypography {
                         continuation.resume(with: response.map { $0 as! [Double] })
                     }
                 }
-                print(file, "viewport, reader, editor, light match, dark match, Return, Shift+Return, button, width, wrapping, scrolling", result)
-                if result[0] != Double(width) || result[1] != result[2] || result.suffix(8).contains(0) { failed = true }
+                print(file, "viewport, reader, editor, light match, dark match, title, Return, Shift+Return, button, width, wrapping, scrolling", result)
+                if result[0] != Double(width) || result[1] != result[2] || result.suffix(9).contains(0) { failed = true }
             }
         }
         if failed { exit(1) }
