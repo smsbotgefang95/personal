@@ -1261,7 +1261,9 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   }
   await click('compose')
   await click(journal ? 'write' : 'new')
+  const checkPersonChip = () => assert.equal(find('#le-person-tags > span > span').textContent,'Pat (Business partner · Coach · Friend)')
   pat().click()
+  checkPersonChip()
   field('title','Area order')
   field('notes','Check the primary area')
   if (journal) chooseSavedTag(find,'Add “Custom”','Custom')
@@ -1316,7 +1318,12 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   assert.deepEqual([...saved().areas],['Social','Career'])
   assert.equal(saved().people,'Pat')
   await click('edit')
+  checkPersonChip()
   assert.equal(pat('').getAttribute('aria-checked'),'true')
+  find('#le-person-tags button[aria-label="Remove Pat"]').click()
+  assert.equal(find('#le-person-tags').children.length,0)
+  pat().click()
+  checkPersonChip()
   search('')
   checkOrder(['Career','Social'])
   assert.deepEqual(chips().map(artwork),created)
@@ -1330,6 +1337,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   await click('save')
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Health'])
+  assert.equal(saved().people,'Pat')
 })
 
 for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone='+phone, async t => {

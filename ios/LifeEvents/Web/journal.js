@@ -3070,8 +3070,7 @@
       if (!browser) circleLabels = explorerLabels
       for (const el of main.querySelectorAll('[data-profile-name]')) {
         const name = el.dataset.profileName
-        const format = el.closest('#le-person-options') ? sortedPerson : journalPerson
-        el.textContent = format(PeopleMerge.resolve(data,name))
+        el.textContent = sortedPerson(PeopleMerge.resolve(data,name))
       }
     }
     if (saving || editor || ['lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
@@ -3136,7 +3135,7 @@
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
-    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson, sortedPerson)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases, sortedPerson)
     mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
