@@ -5583,3 +5583,28 @@ for (const phone of [false,true]) test('Parent Tag and Life Areas combine in mem
   await click('clearFilters')
   assert.ok(action('read','older'))
 })
+
+for (const phone of [false,true]) test('Tag suggestions respect area and ancestry on mixed memories '+phone,async t=>{
+  const {click,select,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Run',area:'Health',parents:['Sport']},{name:'Sport',area:'Health',parents:['Fitness']},
+      {name:'Fitness',area:'Health'},{name:'Friends',area:'Social'},{name:'Sleep',area:'Health'}]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Run, Friends, Sleep'})
+  })
+  const choices=()=>Array.from(select('#le-suggestions').children,b=>b.textContent)
+  await click('search')
+  await click('searchScope','Life Areas')
+  await click('searchExact','Health')
+  await click('searchScope','Tag')
+  assert.deepEqual(choices(),['Fitness','Run','Sleep','Sport'])
+  await click('searchScope','Parent Tag')
+  await click('searchExact','Fitness')
+  await click('searchScope','Tag')
+  assert.deepEqual(choices(),['Run','Sport'])
+  await click('removeFilter','Life Areas')
+  assert.deepEqual(choices(),['Run','Sport'])
+  const q=select('#le-query')
+  q.value='Friends'
+  q.dispatchEvent(new q.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.equal(select('#le-found [data-do="read"]'),null)
+})

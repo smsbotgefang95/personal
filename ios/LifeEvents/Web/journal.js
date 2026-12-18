@@ -2523,16 +2523,19 @@
   function searchValues(x, field) {
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
-      case 'Tag': return x.filterTags
+      case 'Tag':
       case 'Parent Tag': {
         const area = memoryFilters.get('Life Areas')
+        const parent = memoryFilters.get('Parent Tag')
+        if (field === 'Tag' && !area && !parent) return x.filterTags
         return x.filterTags.filter(name => {
           const key = name.toLowerCase()
-          if (!parentTags.has(key)) return false
-          if (!area) return true
-          // A memory can span areas. Use the parent tag's own assignment.
-          const assigned = tagAreas.get(key)?.toLowerCase()
-          return area.exact ? assigned === area.term : assigned?.includes(area.term)
+          if (field === 'Parent Tag' && !parentTags.has(key)) return false
+          // A memory can span several areas and unrelated tag branches.
+          if (area && !matchesValue(tagAreas.get(key), area)) return false
+          if (field === 'Parent Tag' || !parent) return true
+          return tagAncestors.get(key)?.some(ancestor => matchesValue(ancestor, parent) &&
+            (!area || matchesValue(tagAreas.get(ancestor.toLowerCase()), area)))
         })
       }
       case 'Life Areas': return x.tags.map(i => areas[i])
@@ -2581,16 +2584,18 @@
       }
       return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
     })
-    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, 8)
+    const scopedTags = scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))
+    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags ? choices.size : 8)
     $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
     return matches
   }
-  function matchesFilter(x, name, {term, exact}) {
-    return searchValues(x, name).some(value => {
-      const text = (value || '').toLowerCase()
-      return exact ? text === term : text.includes(term)
-    })
+  function matchesValue(value, {term, exact}) {
+    const text = (value || '').toLowerCase()
+    return exact ? text === term : text.includes(term)
+  }
+  function matchesFilter(x, name, filter) {
+    return searchValues(x, name).some(value => matchesValue(value, filter))
   }
   function setFilter(value, exact = false) {
     const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
@@ -2982,7 +2987,7 @@
     return lines.join('\n')
   }
 
-  let hierarchy, parentTags
+  let hierarchy, parentTags, tagAncestors
   let tagAreas = new Map()
   function story(raw) {
     const { id, date, area } = raw
@@ -3037,6 +3042,9 @@
     reflections = data.reflections
     meta.clear()
     hierarchy = tagGraph(data.tagCatalog)
+    // expand includes the tag itself first. A parent does not belong to itself.
+    tagAncestors = new Map((data.tagCatalog || []).map(t =>
+      [t.name.toLowerCase(), hierarchy.expand([t.name]).slice(1)]))
     parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents || []).map(name => name.toLowerCase()))
     tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
