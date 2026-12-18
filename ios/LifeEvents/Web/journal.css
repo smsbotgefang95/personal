@@ -1325,6 +1325,9 @@
   #le-journal .le-peers .le-i {
     margin-right: 6px;
   }
+  #le-journal .le-story .le-peers .le-person {
+    min-height: 26px;
+  }
   #le-journal .le-peers .le-person {
     min-height: 43px;
     font-size: 13.5px;
