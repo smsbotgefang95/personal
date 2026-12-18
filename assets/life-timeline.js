@@ -256,7 +256,7 @@ const Journal = (() => {
       if (p.type === 'legacy') {
         const v=p.value, other=data.lifeStory?.[p.id]??null
         check(v.id===p.id && validDate(v.date) && typeof v.title==='string' && v.title.trim() &&
-          ['chapters','turns','achievements','challenges','wisdom','letters','ageVision','idealLife','readiness','independence','transition','waiting','opportunities','chapterReview','joySource','joyMoment','joyDay','joyRecipe','joyTime','joyEnergy','joyHobby'].includes(v.kind) &&
+          ['chapters','turns','achievements','challenges','wisdom','letters','ageVision','idealLife','readiness','independence','transition','waiting','opportunities','chapterReview','joySource','joyMoment','joyDay','joyRecipe','joyTime','joyEnergy','joyHobby','joyPlan','joyThanks','joyReview','curiosity','skill','discovery','knowledge','studyTime','applied','belief','teaching','studyReview'].includes(v.kind) &&
           Array.isArray(v.refs) && v.refs.every(r=>typeof r==='string') &&
           (!v.end || (validDate(v.end)&&v.end>=v.date)) && (!v.revisit || validDate(v.revisit)))
         if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
@@ -2173,7 +2173,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     mood: 'Mood', energy: 'Energy', title: 'Title', notes: 'Notes', area: 'Primary area', areas: 'Life areas',
     people: 'People', sourceColumn: 'Topic', lesson: 'Lesson', action: 'Next step',
   }
-  const show = (value) => esc(Array.isArray(value) ? value.join(', ') : value === false ? 'No' : value || '—')
+  const show = (key, value) => esc(Array.isArray(value) ? (key === 'areas' ? window.orderLifeAreas(value) : value).join(', ') : value === false ? 'No' : value || '—')
   const format = (date) => new Date(date).toLocaleString()
   async function service(kind, fields = {}) {
     if (browser) return window.LifePrivacy.action(kind, fields)
@@ -2288,8 +2288,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
           section.className = 'le-version'
           section.innerHTML = `<summary>Revision ${number} · ${esc(event.date)}</summary>
             ${Object.entries(changed).map(([key, value]) => `<h3>${fields[key]}</h3>
-            <p>Current</p><blockquote>${show(current[key])}</blockquote>
-            <p>Earlier</p><blockquote>${show(value)}</blockquote>`).join('')}
+            <p>Current</p><blockquote>${show(key, current[key])}</blockquote>
+            <p>Earlier</p><blockquote>${show(key, value)}</blockquote>`).join('')}
             <button type="button" class="le-ghost">Restore these changes</button>`
           const button = section.querySelector('button')
           button.onclick = async () => {
@@ -2431,7 +2431,7 @@ window.LifeCompassDashboard = function lifeDashboard({
     target==null?'':`<i style="left:${target}%"></i>`}</span>`
   const links = arr=>arr.map(x=>link('read',x.title,x.id)).join('')
   function overview() {
-    cover('My Life Compass',q.label+' · '+num(days,'day')+' left')
+    cover('Life Compass Home',q.label+' · '+num(days,'day')+' left')
     const focusText = priorities.length?priorities.join(' · '):goals.vision?.title||'Set your priorities for '+q.label
     const notice = active.filter(x=>['At risk','Needs attention','No supporting commitments'].includes(x.health)).length
     const counts = plans.filter(x=>x.met).length
@@ -2460,11 +2460,17 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return (legacy?.().presentCard?.()||"")+(freedomCard?.()||"")+(healthCard?.()||"")+(rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
-      (dreams?.().dashboard()||"")+(experiments?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
+    return lifeFocus().compassHome({
+      daily:()=>lifeFocus().dashboard(), mind:()=>legacy?.().mindCard?.(), joy:()=>legacy?.().joyCard?.(),
+      future:()=>legacy?.().presentCard?.(), freedom:freedomCard, health:healthCard, rhythm:rhythmDashboard,
+      values:()=>lifeValues().dashboard(), people:()=>relationships?.().dashboard(),
+      story:()=>legacy?.().dashboard(), books:()=>bookshelf?.().dashboard(),
+      dreams:()=>dreams?.().dashboard(), experiments:()=>experiments?.().dashboard(),
+      overview:()=>`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
       ${action('dashOpen','Start reflection','calendar')}${action('people','People')}</div></div>`
+    })
   }
   function vision() {
     const story = goals.vision
@@ -2695,8 +2701,8 @@ window.PersonalGrowth = (()=>{
       const names=unique([...defaultAreas,...areas,...Object.keys(data.balanceTargets||{}),...targets.flatMap(t=>Object.keys(t.targets))])
       const list=exact.filter(x=>x.tags.length && dated(x.date,range))
       const share=(xs,name)=>xs.length?100*xs.reduce((n,x)=>n+(x.tags.some(i=>areas[i]===name)?1/x.tags.length:0),0)/xs.length:null
-      const sorted=window.orderLifeAreas(names.sort((a,b)=>share(list,b)-share(list,a)))
-      const area=state.area||sorted[0]
+      const sorted=window.orderLifeAreas(names)
+      const area=state.area||names.sort((a,b)=>share(list,b)-share(list,a))[0]
       state.area=area
       const rows=periods(range,state.unit,reviewPeriod).map(p=>{
         const all=list.filter(x=>dated(x.date,p))
@@ -2960,16 +2966,19 @@ window.PersonalGrowth = (()=>{
 'use strict'
 // Keep plans outside the journal until a reflection is explicitly saved.
 window.LifeFocus = function lifeFocus({
-  connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
+  showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify,
 }) {
   const statuses=['Unfinished','Partially completed','Completed','Rescheduled','Released']
-  const morning=['How do I want to show up today?','What would make today meaningful?']
+  const morning=['How do I want to show up today?','What would make today meaningful?','Who would I like to connect with?','What will I make time to enjoy?','What small step would help my future self?','What can I let go of?']
   const evening=['What went well today?','What challenged me?','Did I follow through on my intentions?',
-    'What am I grateful for?','What did I learn?','What would I do differently tomorrow?']
+    'What am I grateful for?','What did I learn?','What would I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
+  const steps=['What mattered today that I hadn’t planned?','What got in the way of my intentions?',
+    'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
+  const adjustmentPrompt=steps[steps.length-1]
   const ahead=['What should I continue?','What should I change?','What should I stop doing?','What deserves more attention?']
-  const labels={fwHome:'Today & This Week',fwWeek:'My weekly focus',fwDay:"Today’s intentions",fwEvening:'Daily reflection',fwTrack:'Follow-through'}
+  const labels={fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Am I Living the Life I Want?',fwHome:'My Daily Life Compass',fwWeek:'My weekly focus',fwDay:'Good Morning — My Daily Direction',fwEvening:'Good Evening — My Daily Reflection',fwTrack:'Follow-through'}
   const weekly=d=>reviewPeriod('Weekly',d)
   const store=data.focus||{}
   const dayKey=d=>'day:'+d
@@ -3029,21 +3038,69 @@ window.LifeFocus = function lifeFocus({
     const content=items(intentions,describe,'Choose up to three intentions for today.')
     const focus=items(priorities,describe,'Choose what matters this week.')
     return `<section class="fw-banner">
-      ${btn('fwOpen',`<span class="lc-token">${I('sun',21)}</span><strong>Today &amp; This Week</strong>${I('right',17)}`,'fw-heading','fwHome:'+now)}
+      ${btn('fwOpen',`<span class="lc-token">${I('sun',21)}</span><span><strong>My Daily Life Compass</strong><br><small class="le-mini">Today &amp; This Week</small></span>${I('right',17)}`,'fw-heading','fwHome:'+now)}
       ${intentions.length||priorities.length?`<div class="fw-columns"><div><h4>Today</h4>${content}</div><div><h4>This week</h4>${focus}</div></div>`:note(longdate(now)+' · Start with one intention or a weekly priority.')}
-      ${row(open('fwDay','Plan my day',now,'le-go')+open('fwWeek','Weekly focus')+open('fwTrack','Log completion')+
+      ${row(open('fwDay','Plan my day',now,'le-go')+open('fwAlign','Evening alignment')+open('fwWeek','Weekly focus')+open('fwTrack','Log completion')+
         open('fwEvening',saved?'View reflection':'Write a reflection')+button('dashReview','Review my week','Weekly:'+now))}</section>`
+  }
+  const sections={
+    week:['Weekly Focus',()=>items(priorities,x=>link('fwOpen',x.title,'fwWeek:'+date),'')+open('fwWeek','Weekly focus')],
+    plans:['Today’s plans',()=>items(intentions,x=>link('fwOpen',x.title,'fwTrack:'+date),'')+link('rhIdeal','My Ideal Week')],
+    goals:['Goals',()=>goalIds.filter(k=>goals[k].status==='Active').map(k=>link('seeGoal',goals[k].title,k)).join('')+link('vision','Life Vision & Goals')],
+    commitments:['Commitments',()=>planChoices.filter(([k])=>data.commitments[k].plan.status==='Active').map(([k,t])=>link('seePlan',t,k)).join('')+link('commitments','Personal Commitments')],
+    health:['Health',()=>link('haHome','Health, Longevity & Healthy Aging')],
+    learning:['Learning',()=>link('lsLearning','My Learning Journey')],
+    people:['People',()=>link('relationships','Relationships & Connections')],
+    joy:['Enjoyment',()=>link('lsJoy','Joy & Happiness')],
+    memories:['Memories',()=>stories.filter(x=>x.date===date&&!meta.has(x.id)).map(x=>link('read',x.title,x.id)).join('')+link('write','Write journal')]
+  }
+  const layout=[...(window.dailyLayout||[])]
+  for(const k of Object.keys(sections)) if(!layout.includes(k)&&!layout.includes('-'+k))layout.push(k)
+  const homeNames={daily:'My Daily Life Compass',mind:'Learning',joy:'Joy & Happiness',future:'My Future Life',
+    freedom:'Financial freedom',health:'Health',rhythm:'Life rhythm',values:'Values',people:'Relationships',
+    story:'Life story',books:'Bookshelf',dreams:'Dreams',experiments:'Experiments',overview:'Goals, reviews & quick actions'}
+  const homeOrder=[...(window.homeLayout||[])]
+  for(const k of Object.keys(homeNames))if(!homeOrder.includes(k)&&!homeOrder.includes('-'+k))homeOrder.push(k)
+  function compassHome(cards){
+    const controls=homeOrder.map((v,i)=>{
+      const k=v.replace(/^-/,'')
+      if(!Object.hasOwn(homeNames,k))return ''
+      return row('<strong>'+esc(homeNames[k])+'</strong>'+
+        (i?button('fwHomeLayout','↑',i+':up'):'')+
+        (i+1<homeOrder.length?button('fwHomeLayout','↓',i+':down'):'')+
+        button('fwHomeLayout',v===k?'Hide':'Show',i+':toggle'))
+    }).join('')
+    return row(open('fwPage',labels.fwPage,now,'le-go')+open('fwOrdinary',labels.fwOrdinary)+open('fwPatterns',labels.fwPatterns))+
+      fold('Customize Life Compass Home on this device',controls+button('fwHomeLayout','Restore default layout','reset'),state.homeCustomize)+
+      homeOrder.filter(k=>Object.hasOwn(cards,k)).map(k=>cards[k]?.()||'').join('')
+  }
+  function todayBoard(linksOnly=false){
+    const controls=layout.map((v,i)=>{
+      const hidden=v.startsWith('-'), k=v.replace(/^-/,'')
+      if(!Object.hasOwn(sections,k))return ''
+      return row('<strong>'+esc(sections[k][0])+'</strong>'+
+        (i?button('fwLayout','↑',i+':up'):'')+(i+1<layout.length?button('fwLayout','↓',i+':down'):'')+
+        button('fwLayout',hidden?'Show':'Hide',i+':toggle'))
+    }).join('')
+    const cards=layout.filter(k=>Object.hasOwn(sections,k)).map(k=>box(sections[k][0],row(sections[k][1]()))).join('')
+    if(linksOnly)return '<div class="fw-columns">'+cards+'</div>'
+    return '<h3>My Today Dashboard</h3>'+fold('Customize on this device',controls,state.dailyCustomize)+
+      '<div class="fw-columns">'+cards+'</div>'
   }
   function home() {
     const tile=(name,icon,sub)=>btn('fwOpen',`<span class="lc-token">${I(icon,21)}</span><span class="lc-copy"><strong>${esc(labels[name])}</strong><span>${esc(sub)}</span></span>${I('right',17)}`,'lc-tile',name+':'+date)
     const drafting=name=>drafts['focus:'+name+':'+(name==='fwWeek'?week.start:date)]?'Continue draft · ':''
     return `<div class="pg-menu fw-menu">
+      ${tile('fwPage','calendar','Plans, people, memories and reflection')}
+      ${tile('fwOrdinary','bookmark','Revisit small moments you saved')}
+      ${tile('fwPatterns','leaf','Explore the days behind a pattern')}
       ${tile('fwWeek','calendar',drafting('fwWeek')+(priorities.length?priorities.length+' planned':week.label))}
       ${tile('fwDay','sun',drafting('fwDay')+(intentions.length?intentions.length+' planned':'Plan my day'))}
       ${tile('fwEvening','book',drafting('fwEvening')+(saved?'View saved reflection':'Look back on today'))}
+      ${tile('fwAlign','leaf','My intended day, actual time and tomorrow’s adjustment')}
       ${tile('fwTrack','check','Update intentions or log a completion')}
       ${btn('dashReview',`<span class="lc-token">${I('leaf',21)}</span><span class="lc-copy"><strong>Weekly review &amp; planning</strong><span>Look back and choose next week’s focus</span></span>${I('right',17)}`,'lc-tile','Weekly:'+date)}
-      </div>`+Object.keys(drafts).filter(k=>k.startsWith('focus:')).map(k=>{
+      </div>`+todayBoard()+Object.keys(drafts).filter(k=>k.startsWith('focus:')).map(k=>{
         const [,name,d]=k.split(':')
         return link('fwOpen','Continue draft · '+labels[name]+' · '+d,name+':'+d)
       }).join('')
@@ -3065,6 +3122,10 @@ window.LifeFocus = function lifeFocus({
       ${v.items.map(x=>`<p>${esc(x.title)} · ${esc(x.status)}${x.to?' → '+esc(x.to):''}</p>`).join('')}
       ${v.answers.filter(Boolean).map(note).join('')}</article>`).join(''))
   }
+  // Use the visible journal text so editing or removing the answer leaves no hidden copy.
+  const previous=adjacentReview({start:date},-1)
+  const priorNotes=stories.find(x=>x.raw.focusDate===previous)?.raw.notes||''
+  const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function planner(base) {
     const isWeek=view==='fwWeek'
     const quarter=reviewPeriod('Quarterly',date)
@@ -3087,7 +3148,7 @@ window.LifeFocus = function lifeFocus({
       const links=[x.goal&&goals[x.goal]?.title,x.quarter,x.lesson&&stories.find(s=>s.id===x.lesson)?.lesson,
         priorityChoices.find(([k])=>k===x.priority)?.[1],data.commitments?.[x.plan]?.plan.title].filter(Boolean)
       return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
-        ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',areas.map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
+        ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${fold(links.length?links.join(' · '):'Add optional links',connections)}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     }).join('')
@@ -3100,22 +3161,119 @@ window.LifeFocus = function lifeFocus({
     }).join('')
     const carryUI=carry.length?fold('Carry forward from last week',note('Choose unfinished priorities to copy into the available spaces. Nothing moves automatically.')+
       carry.map(x=>`<label class="fw-choice"><input type="checkbox" name="carry" value="${esc(x.id)}">${esc(x.title)}</label>`).join(''),true):''
-    const intro=isWeek?'Choose up to three priorities. They can stand alone or connect to your longer-term plans.':'Plan up to three intentions. Use Follow-through to record how they went.'
+    const intro=isWeek?'Choose up to three priorities. They can stand alone or connect to your longer-term plans.':'Take 2–3 minutes. Pick up to three intentions or answer any prompt.'
     const latest=store[key]||null
     const stale=draft&&!Journal.equal(base,latest)?box('This plan changed on another device',
       note('Your draft is below. Compare it with the saved plan before discarding the draft.')+
       items(latest?.items||[],describe,'No items saved.')+(latest?.answers||[]).filter(Boolean).map(note).join('')):''
-    return stale+note(intro)+form(carryUI+fields+(isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):answers(morning,base?.answers)),isWeek?'Save weekly focus':'Save intentions')+
+    return stale+note(intro)+(isWeek?'':fold('Look at my plans and people',todayBoard(true)))+form((!isWeek&&adjustment?box('Yesterday’s adjustment',note(adjustment)+button('fwCarryStep','Add to an empty intention')):'')+carryUI+fields+(isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):answers(morning,base?.answers)),isWeek?'Save weekly focus':'Save intentions')+
       (isWeek?button('dashReview','Review this week','Weekly:'+date):row(open('fwTrack','Follow-through')+open('fwEvening','Daily reflection')))+(linked?fold('Open linked records',linked):'')+history(base)
   }
+  function actualTime(){
+    const controls=timeBusy?note('Reading totals…'):row(button('ttLoad',timeSnapshot?'Refresh totals':'Read Time Tracker totals')+
+      (timeSnapshot?button('ttMap','Map categories')+button('ttDisconnect','Disconnect'):''))
+    const source=note('Read-only · Eastern time. Totals stay out of journal entries and backups.')+controls+
+      (timeFailure?note(timeFailure):'')
+    if(!timeSnapshot)return source
+    const stamp=note('Snapshot · '+timeSnapshot.asOf.replace('T',' '))
+    if(date<timeSnapshot.from||date>timeSnapshot.through)return source+stamp+note('This date is outside the available report.')
+    const {total,byArea,byCategory}=timeStats({start:date,end:date})
+    if(!total)return source+stamp+note('No time recorded for this date.')
+    const line=(name,ms)=>'<div class="fw-line"><span>'+esc(name)+'</span><strong>'+duration(ms)+'</strong></div>'+
+      '<meter style="width:100%" aria-label="'+esc(name)+'" max="'+total+'" value="'+ms+'"></meter>'
+    const categories=[...byCategory].sort((a,b)=>b[1]-a[1]).map(([k,n])=>line(k||'Uncategorized',n)).join('')
+    const names=[...new Set([...defaultAreas,...byArea.keys()])].filter(Boolean)
+    const missing=names.filter(k=>!byArea.has(k))
+    return source+stamp+'<h4>Tracked · '+duration(total)+'</h4>'+categories+
+      '<h4>My Daily Life Balance</h4>'+names.filter(k=>byArea.has(k)).map(k=>line(k,byArea.get(k))).join('')+
+      (byArea.has('')?line('Unmapped',byArea.get('')):'')+
+      (missing.length?fold('No mapped time · '+missing.length,note(missing.join(' · '))+note('These activities may simply be untracked.')):'')
+  }
+  const dated=['fwPage','fwPatterns','fwOrdinary'].includes(view)?stories.filter(x=>!meta.has(x.id)&&x.date<=date):[]
+  const onDay=dated.filter(x=>x.date===date)
+  function moment(x){
+    return '<article class="fw-slot">'+link('read',x.title,x.id)+
+      (x.note&&x.note!==x.title?note(Array.from(x.note).slice(0,160).join('')+(x.note.length>160?'…':'')):'')+
+      row(button('bookmark',x.fav?'Remove bookmark':'Bookmark this moment',x.id))+'</article>'
+  }
+  function onePage(){
+    const memories=onDay.filter(x=>!x.raw.focusDate)
+    const people=[...new Set(memories.flatMap(x=>x.people))]
+    const fields=drafts['focus:fwEvening:'+date]?.fields||{}
+    const eveningText=saved?'<p class="bk-prose">'+esc(saved.note)+'</p>'+link('read','Open saved reflection',saved.id):
+      [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+esc(q)+'</h4>'+note(fields['answer'+i]):'').join('')
+    return '<div class="fw-columns"><div>'+
+      box('My direction',items(intentions,describe,'No intentions saved.')+
+        morning.map((q,i)=>day?.answers[i]?'<h4>'+esc(q)+'</h4>'+note(day.answers[i]):'').join('')+
+        row(open('fwDay',drafts['focus:fwDay:'+date]?'Continue morning draft':'Daily direction')+open('fwTrack','Update results')))+
+      box('Where my time went',actualTime())+'</div><div>'+
+      box('Moments & people',(people.length?note(people.join(' · ')):'')+
+        items(memories,moment,'No memories recorded for this date.')+
+        (date===now?link('write','Write journal'):'')+open('fwOrdinary','Ordinary days'))+
+      box('Evening reflection',(eveningText||note('What made this day worth remembering?'))+
+        row(open('fwEvening',saved?'Review':'Reflect')+open('fwAlign','Evening alignment')+open('fwPatterns','Daily patterns')))+
+      '</div></div>'
+  }
+  function ordinary(){
+    const marked=dated.filter(x=>x.fav).sort((a,b)=>b.date.localeCompare(a.date))
+    const days=[...new Set(marked.map(x=>x.date))]
+    const limit=state.ordinaryLimit||10
+    return box('A moment worth keeping',note('Choose a date and bookmark a memory. This uses your journal bookmarks.')+
+      items(onDay.filter(x=>!x.fav),moment,'No other memories on this date.')+(date===now?link('write','Write journal'):''))+
+      box('Bookmarked days through '+longdate(date),items(days.slice(0,limit),d=>
+        fold(longdate(d),marked.filter(x=>x.date===d).map(moment).join('')+open('fwPage','See the whole day',d),d===date),
+        'Your bookmarked days will appear here.')+(days.length>limit?button('fwMore','Show more days'):''))
+  }
+  function patterns(){
+    const span=state.patternSpan||30
+    const start=new Date(Date.parse(date)-(span-1)*86400000).toISOString().slice(0,10)
+    const records=dated.filter(x=>x.date>=start)
+    const days=new Set(records.map(x=>x.date))
+    function series(title,keys){
+      const groups=new Map()
+      for(const x of records)for(const k of keys(x).filter(Boolean)){
+        if(!groups.has(k))groups.set(k,new Set())
+        groups.get(k).add(x.date)
+      }
+      const repeated=[...groups].filter(([,ds])=>ds.size>1).sort((a,b)=>b[1].size-a[1].size)
+      return box(title,items(repeated,([k,ds])=>fold(k+' · '+ds.size+' days',
+        row([...ds].sort().reverse().map(d=>open('fwPage',longdate(d),d)).join(''))),'No repeats across recorded days yet.'))
+    }
+    return row([7,30,90].map(n=>button('fwSpan',n+' days',n,n===span?'le-go':'le-ghost')).join(''))+
+      note(longdate(start)+' – '+longdate(date)+' · '+days.size+' days with entries. Each day counts once per group. Select a pattern to revisit its days.')+
+      '<div class="fw-columns">'+series('People in my memories',x=>x.people)+series('Recurring journal tags',x=>x.entryTags)+
+      series('Life areas in my memories',x=>x.tags.map(i=>areas[i]))+
+      series('Moments I bookmarked',x=>x.fav?x.tags.map(i=>areas[i]):[])+'</div>'
+  }
+  function alignment(){
+    const ideal=data.lifeRhythm?.['use:'+week.start]
+    const weekday=(new Date(date).getUTCDay()+6)%7+1
+    const next=adjacentReview({end:date},1)
+    const fields=drafts['focus:fwEvening:'+date]?.fields||{}
+    const reflection=saved?'<p class="bk-prose">'+esc(saved.raw.notes||'')+'</p>'+link('read','Open reflection',saved.id):
+      [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+esc(q)+'</h4>'+note(fields['answer'+i]):'').join('')
+    return box('My intended day',items(intentions,describe,'No intentions saved.')+
+      morning.map((q,i)=>day?.answers[i]?'<h4>'+esc(q)+'</h4>'+note(day.answers[i]):'').join('')+
+      row(open('fwDay','Daily direction')+open('fwTrack','Update results'))) +
+      box('My ideal week', (ideal?note(ideal.title)+note(ideal.answers[0])+note(ideal.answers[weekday]||'Open day')+
+        note(ideal.answers[8]):note('No template applied to this week.'))+button('fwIdeal','View this week'))+
+      box('My actual day',actualTime()+stories.filter(x=>x.date===date&&!meta.has(x.id)&&!x.raw.focusDate)
+        .map(x=>link('read',x.title,x.id)).join(''))+
+      box('My evening alignment summary',(reflection||note('What mattered most? What would you change?'))+
+        row(open('fwEvening',saved?'Review saved entry':'Reflect on today',date,'le-go')+
+          (next?open('fwDay','Plan tomorrow',next):'')))
+  }
   function reflect() {
-    if(saved) return box('Saved to your journal',compact(saved,true)+link('read','Open journal entry',saved.id)+link('edit','Edit journal entry',saved.id))
+    if(saved) return open('fwAlign','Evening alignment summary')+box('Saved to your journal',compact(saved,true)+link('read','Open journal entry',saved.id)+link('edit','Edit journal entry',saved.id))
     if(date>now) return note('Come back on this date to reflect.')
     if(data.events.some(e=>e.id==='daily-'+date)) return note('An entry already exists for this date. Check archived or hidden entries.')
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
-    return box('My morning',summary+open('fwTrack','Update follow-through'))+
-      form(answers(evening)+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
+    return box('My morning',summary+open('fwTrack','Update follow-through')+open('fwAlign','Compare intentions and actual time'))+
+      form(note('Take 2–3 minutes. Answer just what matters tonight.')+answers(evening)+
+        '<h3>Small steps toward my ideal life</h3>'+steps.map((q,i)=>text('answer'+(evening.length+i),q,'',true)).join('')+
+        note('After saving, open tomorrow’s Daily Direction to bring your adjustment into an empty intention.')+open('fwAlign','Preview evening summary')+
+        pick('memory','Link a memory without copying it',stories.filter(x=>!meta.has(x.id)&&x.date<=date).map(x=>[x.id,x.date+' · '+x.title]),'','No link')+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
   function track() {
@@ -3157,7 +3315,7 @@ window.LifeFocus = function lifeFocus({
       ${fold('Meaningful memories · '+selected.length,show(selected))}
       ${fold('Daily reflections',show(memories.filter(x=>x.raw.focusDate)))}
       ${fold('Lessons & decisions',show(memories.filter(x=>x.lesson.trim()||x.raw.decision)))}
-      ${fold('Life areas',items(areas.flatMap((a,i)=>{
+      ${fold('Life areas',items(window.orderLifeAreas(areas.entries(), ([,a])=>a).flatMap(([i,a])=>{
         const n=memories.filter(x=>x.tags.includes(i)).length
         return n?[a+' · '+n]:[]
       }),note,'No tagged memories.'))}
@@ -3173,7 +3331,7 @@ window.LifeFocus = function lifeFocus({
     cover(heading,view==='fwWeek'?week.label:longdate(date))
     state.focusBase=draft?draft.base:store[key]||null
     const content=view==='fwHome'?home():navigation()+
-      (view==='fwTrack'?track():view==='fwEvening'?reflect():planner(state.focusBase))
+      (view==='fwPage'?onePage():view==='fwPatterns'?patterns():view==='fwOrdinary'?ordinary():view==='fwAlign'?alignment():view==='fwTrack'?track():view==='fwEvening'?reflect():planner(state.focusBase))
     return `<div class="${view==='fwHome'?'':'le-length '}lc-page pg fw-page">${content}</div>`
   }
   function restore() {
@@ -3222,7 +3380,7 @@ window.LifeFocus = function lifeFocus({
     const field=k=>String(values.get(k)||'').trim()
     const read=qs=>qs.map((_,i)=>field('answer'+i))
     if(view==='fwEvening') {
-      const responses=read(evening)
+      const responses=read([...evening,...steps])
       if(!responses.some(Boolean)) return warn('Answer at least one reflection question.')
       if(date>now||saved||data.events.some(e=>e.id==='daily-'+date)) return warn('Check the saved entry for this date.')
       const entryTags=Journal.entryTags(field('entryTags')).join(', ')
@@ -3230,9 +3388,11 @@ window.LifeFocus = function lifeFocus({
       const area=field('area')
       const questions=(qs,values)=>qs.flatMap((q,i)=>values?.[i]?[q+'\n'+values[i]]:[])
       const notes=[...intentions.map(x=>x.title+' · '+x.status+(x.to?' → '+x.to:'')),
-        ...questions(morning,day?.answers),...questions(evening,responses)].join('\n\n')
+        ...questions(morning,day?.answers),...questions([...evening,...steps],responses)].join('\n\n')
       const time=new Date()
-      const entry={id:'daily-'+date,date,focusDate:date,title:'Daily reflection · '+longdate(date),notes,entryType:'journal',
+      const memory=field('memory')
+      if(memory&&!stories.some(x=>x.id===memory&&!meta.has(x.id)))return warn('Choose a visible memory or remove the link.')
+      const entry={...(memory?{linkedIds:[memory]}:{}),id:'daily-'+date,date,focusDate:date,title:'Daily reflection · '+longdate(date),notes,entryType:'journal',
         entryTags,area,areas:[area],lesson:responses[4],entryTime:time.toTimeString().slice(0,5),createdAt:time.toISOString()}
       if(!area||Journal.hidden(entry,data)) return warn('Choose a visible life area.')
       if(!await savePlanEdit(Journal.patch(null,entry))) return
@@ -3277,7 +3437,38 @@ window.LifeFocus = function lifeFocus({
     notify(isWeek?'Weekly focus saved':'Intentions saved')
   }
   async function act(action,value) {
-    if(action==='fwOpen') {
+    if(action==='fwIdeal'){
+      return showIdeal(date)
+    } else if(action==='fwCarryStep'&&view==='fwDay'&&adjustment){
+      const inputs=Array.from(formEl().querySelectorAll('input[name^=title]'))
+      if(inputs.some(el=>el.value.trim()===adjustment))return notify('Already included.')
+      const slot=inputs.find(el=>!el.value.trim())
+      if(!slot)return notify('All three intentions are filled.')
+      slot.value=adjustment
+      remember()
+      slot.focus()
+      return
+    } else if(action==='fwSpan')state.patternSpan=Number(value)
+    else if(action==='fwMore')state.ordinaryLimit=(state.ordinaryLimit||10)+10
+    else if(action==='fwLayout'||action==='fwHomeLayout'){
+      const home=action==='fwHomeLayout'
+      const opName=home?'homeLayout':'dailyLayout'
+      const order=home?homeOrder:layout
+      const [index,op]=value.split(':'), i=Number(index)
+      if(value==='reset')order.length=0
+      else if(op==='toggle')order[i]=order[i].startsWith('-')?order[i].slice(1):'-'+order[i]
+      else {
+        const j=i+(op==='up'?-1:1)
+        if(!order[j])return
+        ;[order[i],order[j]]=[order[j],order[i]]
+      }
+      try {
+        await window.webkit.messageHandlers.journal.postMessage({op:opName,layout:order})
+        window[opName]=order
+        state[home?'homeCustomize':'dailyCustomize']=true
+      } catch {return notify('Could not save dashboard layout.')}
+    } else if(action==='fwOpen') {
+      state.dailyCustomize=false
       const [name,d]=value.split(':')
       if(!Object.hasOwn(labels,name)||!Journal.validDate(d)) return
       change(name,d)
@@ -3327,7 +3518,7 @@ window.LifeFocus = function lifeFocus({
     }
     render()
   }
-  return {page,dashboard,review,act,remember,restore}
+  return {compassHome,page,dashboard,review,act,remember,restore}
 }
 
 ;
@@ -3417,7 +3608,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     let body=''
     if(kind==='value') body=field('title','Value name','text')+row(check('core','Core value · up to five','yes',x.core))+
       field('rank','Priority · 1 is highest','number','min="1"')+
-      fold('Related life areas',areas.map(a=>check('areas',a,a,x.areas?.includes(a))).join(''))
+      fold('Related life areas',window.orderLifeAreas(areas).map(a=>check('areas',a,a,x.areas?.includes(a))).join(''))
     if(kind==='principle') body=field('title','My principle')+select('status','Practice',choices(stages))+
       select('origin','Original memory or lesson',[['','No source'],...(x.origin&&!sources.has(x.origin)?[[x.origin,'Earlier source unavailable']]:[]),...entries.filter(s=>s.story).map(s=>[s.key,s.date+' · '+(s.story.lesson||s.title)])])+
       tags(values)
@@ -3980,7 +4171,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
 'use strict'
 // Life stories own only the author's writing. Resolve links from the current
 // visible journal so hidden memories, renamed people and edits stay in sync.
-window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,native,duration,state,getState,data,stories,people,mediaGrid,sources,now,esc,btn,link,I,cover,
+window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms,rhythmSources,native,duration,state,getState,data,stories,people,mediaGrid,sources,now,esc,btn,link,I,cover,
   planId,drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const future={
     ageVision:['My Life at Different Ages','Imagine an ordinary day at a milestone age','sun','Choose another age'],
@@ -3995,6 +4186,10 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     present:['My Future Is Becoming My Present','Bring my plans into today','leaf']
   }
   const joy={
+    joyPlan:['Things I Look Forward To','From tomorrow’s quiet morning to a trip with family','calendar','Add something to look forward to'],
+    joyThanks:['My Gratitude & Everyday Abundance','Notice the good in an ordinary day','leaf','Write a gratitude note'],
+    joyReview:['My Joy & Happiness Review','Reflect on a month, quarter or year','sun','Start a review'],
+    joyLiving:['My Life Is for Living','A little room for joy today','sun'],
     joyTime:['My Happiness & Time','Make room for activities I enjoy','calendar','Add an activity'],
     joyEnergy:['My Energy Givers & Drainers','Notice what restores me and what takes energy','sun','Record an observation'],
     joyHobby:['My Simple Pleasures & Hobbies','Find something I can enjoy right now','leaf','Add a pleasure or hobby'],
@@ -4002,7 +4197,21 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     joyMoment:['My Happiest Moments','Revisit memories I choose','calendar','Choose a memory'],
     joyDay:['What Makes a Good Day for Me?','A short evening reflection','leaf','Reflect on today']
   }
+  const learning={
+    belief:['My Changing Beliefs & Understanding','Trace how an experience changed my thinking','sun','Record a change'],
+    teaching:['What I Can Teach Others','Collect lessons worth passing on','book','Add a lesson'],
+    studyReview:['My Lifelong Learning Review','Reflect on a month, quarter or year','calendar','Start a review'],
+    mind:['My Mind Is Still Growing','Revisit what I am learning today','leaf'],
+    knowledge:['Books & Knowledge in Practice','Connect an idea to my life and work','book','Capture an idea'],
+    studyTime:['My Learning & Time','Compare my chosen activities and targets','calendar','Add an activity'],
+    applied:['Knowledge I Have Applied','Follow an idea from action to wisdom','leaf','Record an application'],
+    curiosity:['My Curiosity List','Keep questions and revisit your answers','sun','Add a question'],
+    skill:['My Learning Goals & Skills','Choose a skill and follow your practice','leaf','Add a skill'],
+    discovery:['My Learning Journal','Capture a discovery or a practice session','book','Record a discovery']
+  }
+  const topics={subject:'Subject',learningArea:'Life Area',interest:'Personal interest'}
   const sections={
+    ...learning,
     ...joy,
     joyRecipe:['My ingredients for a good day','Things that make a day feel full','leaf','Choose ingredients'],
     ...future,
@@ -4015,6 +4224,18 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
   }
   const benefits=['Joy','Meaning','Relaxation','Connection','Creativity','Accomplishment']
   const prompts={
+    belief:{former:'What did I believe before?',origins:'Why did I believe it?',challengeEvent:'What experience challenged that belief?',presentView:'What do I believe now?',uncertain:'What am I still uncertain about?',behavior:'How has this changed my behavior?',...topics},
+    teaching:{teachCategory:'Category',expertise:'What can I teach?',pathToLearning:'How did I learn it?',audience:'Who might benefit?',teachToday:'What would I teach differently today?',example:'A story or exercise I would share',...topics},
+    studyReview:{span:'Review period',anchor:'A date within this period',valuable:'What was the most valuable thing I learned?',changedMind:'What changed my thinking?',newSkill:'What new skill did I develop?',used:'What knowledge did I actually apply?',fromOthers:'What did I learn from someone else?',passedOn:'What did I teach someone?',wonder:'What am I still curious about?',nextLearning:'What would I like to learn next?',timeEnough:'Am I making enough time for intellectual growth?'},
+    knowledge:{medium:'Source type',originTitle:'Book, source or speaker',bookLink:'Books in Practice book URL (optional)',insight:'What did I learn from this source?',reality:'How does this relate to my reality?',judgment:'Where do I agree or disagree, and why?',personalChange:'What could I change in my personal life?',businessChange:'What could I change in my business?',experience:'What happened when I tried it?',...topics},
+    studyTime:{subject:'Subject for this activity',weekly:'Desired hours per week',monthly:'Desired hours per month',yearly:'Desired hours per year'},
+    applied:{lessonTaken:'What did I learn?',actionTaken:'How did I apply it?',observation:'What did I observe?',resultSeen:'What was the result?',wisdomGained:'What wisdom will I carry forward?',...topics},
+    curiosity:{phase:'Where am I with this question?',...topics,reasonToAsk:'Why am I curious?',understanding:'What have I found out?',application:'How have I used it?',explore:'What would I like to explore next?'},
+    skill:{currentLevel:'Current level',desiredLevel:'Desired level',...topics,motivation:'Why do I want to learn this?',proficiency:'What would proficiency look like?',resources:'Resources',practicePlan:'My learning and practice plan',milestones:'Milestones and accomplishments',ability:'What can I do now that I couldn’t do before?'},
+    discovery:{learned:'What did I learn or practice today?',sourceName:'Where did I learn it? (book, trip, person or experience)',surprised:'What surprised me?',reconsidered:'What did I previously misunderstand?',relevance:'How does this relate to my life or business?',explore:'What would I like to explore next?',...topics},
+    joyPlan:{when:'When (optional)',anticipation:'What am I looking forward to?',outcome:'Where am I with this?',afterward:'What happened and what do I want to remember?'},
+    joyThanks:{once:'What do I have today that I once wished for?',ordinary:'What do I take for granted?',priceless:'What do I have that money cannot buy?',season:'What do I appreciate about this stage of life?',surprise:'What went unexpectedly well today?',miss:'Which ordinary experience would I miss?'},
+    joyReview:{span:'Review period',anchor:'A date within this period',happy:'What made me happiest?',alive:'When did I feel most alive?',who:'Who brought me joy?',worry:'What did I spend too much time worrying about?',neglected:'Which simple pleasures did I neglect?',enough:'Did I make enough time for enjoyment?',again:'What would I like to do more often?',stop:'What could I stop doing to make room for happiness?'},
     joyTime:{benefits:'What this gives me',weekly:'Desired hours per week',monthly:'Desired hours per month',yearly:'Desired hours per year',note:'How could I make room for it?'},
     joyEnergy:{effect:'How did I feel afterward?',context:'What was I doing and where?',changePlan:'What would I like to do?',step:'One change to try'},
     joyHobby:{minutes:'Minutes needed',effort:'Energy needed',setting:'Where',companyType:'Company',budget:'Cost',familiar:'My relationship to this hobby',step:'How could I start?'},
@@ -4038,6 +4259,11 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     letters:{recipient:'To',body:'My letter',revisit:'Optional date to revisit',seen:'I have revisited this letter'}
   }
   const choices={
+    teachCategory:['Business and entrepreneurship','Real estate','Marriage and family','Financial independence','Health and longevity','Mistakes and lessons learned','Personal philosophy','Practical life skills','Other'],
+    medium:['Book','Article','Course','Documentary','Podcast','Conversation','Other'],
+    phase:['Curious','Exploring','Understood','Applied','Revisited'],
+    learningArea:learningAreas,
+    outcome:['Looking forward','Completed','Set aside'],
     effect:['Energy giver','Energy drainer','Mixed','Unsure'],
     changePlan:['Increase','Reduce','Delegate','Simplify','Eliminate','Keep observing'],
     effort:['Low','Moderate','High'],
@@ -4068,8 +4294,8 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
   const open=(x,prefix='')=>link('lsOpen',prefix+x.title,x.id)
   const ready=x=>x.kind==='letters'&&x.revisit&&x.revisit<=now&&!x.seen
   const dateLine=x=>x.date+(x.kind==='chapters'?' – '+(x.end||'Present'):'')
-  function related(key){
-    const linked=Object.values(db).filter(x=>!['letters','challenges'].includes(x.kind)&&x.refs.includes(key))
+  function related(key,skipPractice=false){
+    const linked=Object.values(db).filter(x=>!(skipPractice&&x.kind==='discovery')&&!['letters','challenges'].includes(x.kind)&&x.refs.includes(key))
     const completed=key.startsWith('goal:')?data.goals?.[key.slice(5)]:key.startsWith('plan:')?data.commitments?.[key.slice(5)]?.plan:null
     const add=completed?.status==='Completed'&&!linked.some(x=>x.kind==='achievements')
     return linked.map(x=>open(x,'Life story · ')).join('')+(add?link('lsAchieve','Record as achievement',key):'')
@@ -4080,11 +4306,17 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       for(const [key,x] of Object.entries(data.wellness||{}))if(x.kind==='daily')
         map.set('energy:'+key,{type:'Energy check-in',title:x.date,action:'wbEnergy',ref:'',checkin:x})
     }
-    if(['joyTime','joyEnergy','joyHobby','joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
+    if(learning[state.initial?.kind||db[id]?.kind]){
+      for(const x of Object.values(data.lifeBooks||{}))
+        map.set('book:'+x.id,{type:'My Bookshelf',title:x.title,action:'bkRead',ref:x.id})
+    }
+    if(['belief','teaching','studyReview','knowledge','studyTime','applied','curiosity','skill','discovery','joyPlan','joyThanks','joyReview','joyTime','joyEnergy','joyHobby','joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
       for(const [type,records] of Object.entries(rhythmSources())){
         if(!['Weekly Focus','Personal Commitments','Life Vision & Goals'].includes(type))continue
         for(const r of records)map.set(r.key,{...r,type})
       }
+      for(const x of Object.values(data.relationships||{}))if(x.kind==='shared')
+        map.set('shared:'+x.id,{type:'Shared experience',title:x.title||x.date,action:'rcNotice',ref:x.id})
       for(const x of Object.values(data.dreams||{}))
         map.set('dream:'+x.id,{type:'My Lifetime Bucket List',title:x.title,action:'drDetail',ref:x.id})
       for(const x of Object.values(data.experiments||{}))if(x.kind==='trial')
@@ -4097,6 +4329,8 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       map.set('pv:'+x.id,{type:x.kind,title:x.title,action:'pvDetail',ref:x.id})
     for(const [key,s] of sources()){
       if(key.startsWith('item:')) continue
+      if(s.story?.raw.growthMilestone&&learning[state.initial?.kind||db[id]?.kind])
+        map.set('milestone:'+s.story.id,{...s,type:'Personal Growth milestone',title:s.date+' · '+s.title})
       if(map.has(key))continue
       const status=key.startsWith('goal:')?data.goals?.[s.ref]?.status:data.commitments?.[s.ref]?.plan?.status
       const label=[s.date,s.title,status].filter(Boolean).join(' · ')
@@ -4133,7 +4367,7 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     if(k==='age')return '<label class="le-field">Age<input name="age" type="number" min="1" step="1" value="'+esc(v)+'"></label>'
     if(k==='seen') return '<label class="fw-choice"><input type="checkbox" name="seen" '+(v?'checked':'')+'>'+esc(label)+'</label>'
     const control=choices[k]?'<select name="'+k+'"><option value="">Optional</option>'+choices[k].map(t=>'<option '+(t===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>':
-      ['date','lastEnjoyed','end','revisit','target','check','anchor','title','recipient'].includes(k)?'<input type="'+(['title','recipient'].includes(k)?'text':'date')+'" name="'+k+'" value="'+esc(v)+'">':
+      ['date','when','lastEnjoyed','end','revisit','target','check','anchor','title','recipient'].includes(k)?'<input type="'+(['title','recipient'].includes(k)?'text':'date')+'" name="'+k+'" value="'+esc(v)+'">':
       '<textarea name="'+k+'" rows="'+(k==='body'?12:3)+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+esc(label)+control+'</label>'
   }
@@ -4150,7 +4384,15 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     state.selected=new Set(refs(x))
     cover(sections[x.kind][0],state.base?'Edit entry':sections[x.kind][3])
     const types=[...new Set([...state.catalog.values()].map(s=>s.type))]
-    const guidance=x.kind==='joyTime'?note('Use the exact activity name from Time Tracker. Only your saved names, choices and targets enter journal sync and backups. Leave unwanted targets blank.'):
+    const guidance=x.kind==='belief'?note('Link a value, principle or dated experience under Link sources. Edit this record to keep earlier versions of your thinking.'):
+      x.kind==='teaching'?note('Use Link sources for life stories, books and people. You can select this lesson in My Bookshelf. Nothing is shared automatically.'):
+      x.kind==='studyReview'?note('Choose any questions that matter to you. Link discoveries, practice notes and applications below.'):
+      x.kind==='knowledge'?note('Paste the address of an open book from Books in Practice or link a book from My Bookshelf below. Only your notes and links are saved here.'):
+      x.kind==='studyTime'?note('Enter the exact activity name from Time Tracker. Assign one subject to each activity and leave unwanted targets blank.'):
+      x.kind==='applied'?note('Use Link sources for ideas, discoveries, experiments, decisions, lessons and personal growth milestones. Edit later to add results.'):
+      learning[x.kind]?note('Use Link sources for goals, commitments, Weekly Focus, people, books, trips and memories. Your notes follow journal sync and backup settings.'):
+      x.kind==='joyPlan'?note('Link dreams, shared experiences, weekly plans or a memory under Link sources. Once completed, open the saved plan to preview a new memory if needed.'):
+      x.kind==='joyTime'?note('Use the exact activity name from Time Tracker. Only your saved names, choices and targets enter journal sync and backups. Leave unwanted targets blank.'):
       x.kind==='joyEnergy'?note('Link a dated energy check-in, business independence plan or experiment under Link sources.'):
       x.kind==='joyMoment'?note('Select one visible journal entry or memory under Link sources. Its date, people and photos stay with the original. Add a personal caption if you like.'):
       x.kind==='joyRecipe'?note('Try sleep, a meaningful conversation, movement, learning, satisfying work, time to play or a quiet hour.'):
@@ -4159,7 +4401,7 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     const planning=['readiness','independence','transition'].includes(x.kind)
     return wrap((planning?note('Journal sync and backups include these answers. Keep sensitive amounts and medical details in their own sections.'):'')+guidance+'<form id="ls-form" class="le-form">'+
       (x.kind==='joyDay'?ingredientPicker(x):'')+
-      Object.entries({...(x.kind==='joyMoment'?{title:'Personal caption (optional)'}:x.kind==='joyRecipe'?{}:{...(x.kind==='joyDay'?{}:{title:'Title'}),date:x.kind==='chapters'?'Start date':'Date'}),...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
+      Object.entries({...(x.kind==='joyMoment'?{title:'Personal caption (optional)'}:x.kind==='joyRecipe'?{}:{...(x.kind==='joyDay'?{}:{title:({belief:'Belief or topic',teaching:'Lesson title',studyReview:'Title (optional)',knowledge:'Idea',studyTime:'Activity name',applied:'Application title',curiosity:'My question',skill:'Skill or learning goal',discovery:'Title (optional)'})[x.kind]||'Title'}),date:x.kind==='chapters'?'Start date':'Date'}),...prompts[x.kind],...(featured.includes(x.kind)?{feature:'My Future Is Becoming My Present · show the title and selected next step'}:{}),...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
       (x.kind==='opportunities'?'<output id="ls-estimate" aria-live="polite">'+esc(estimate(x))+'</output>':'')+
       '<details class="pg-fold" '+(x.kind==='joyMoment'?'open':'')+'><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
       note(x.kind==='chapters'?'Memories in these dates appear automatically. Select favorites to feature their photos and videos.':'Choose existing records to keep their original details and media.')+
@@ -4194,7 +4436,7 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
   function answers(x){
     const header=x.kind==='joyDay'&&x.picked?.length?box('What was there today',x.picked.map(note).join('')):
       x.kind==='opportunities'?box('My chosen horizon',note(estimate(x))):
-      x.kind==='chapterReview'?box(periodOf(x).label,note('Recorded '+x.date)):''
+      ['chapterReview','joyReview','studyReview'].includes(x.kind)?box(periodOf(x).label,note('Recorded '+x.date)):''
     return header+Object.entries(prompts[x.kind]).filter(([k])=>k!=='end'&&x[k])
       .map(([k,l])=>box(l,'<p class="ls-text">'+esc(k==='seen'?'Yes':k==='benefits'?x[k].join(' · '):x[k])+'</p>')).join('')
   }
@@ -4218,8 +4460,22 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       (demo?'':note('Choose Show on dashboard in a record to feature it here. The latest active selection appears for each heading, with all selected opportunities.')))
   }
   function sample(k){
+    if(k==='mind')return mind(true)
+    if(k==='joyLiving')return living(true)
     if(k==='present')return present(true)
     const x={
+      belief:{title:'What makes a good teacher?',former:'A good teacher has every answer.',origins:'I admired confident speakers.',challengeEvent:'A mentor asked me to demonstrate my approach before offering advice.',presentView:'Good teachers make room for the learner to think.',uncertain:'When should I step in?',behavior:'I ask a question before giving advice.'},
+      teaching:{title:'How to pass on a routine',teachCategory:'Business and entrepreneurship',expertise:'Explain the outcome, then demonstrate one complete example.',pathToLearning:'I trained a colleague to prepare handoffs.',audience:'A first-time team lead',teachToday:'Let the learner explain it back.',example:'Swap roles on the second handoff.'},
+      studyReview:{title:'Learning to teach',span:'Quarterly',anchor:'2026-04-01',date:'2026-06-30',valuable:'Practice beats a long explanation.',changedMind:'A colleague taught me to pause.',newSkill:'Asking open questions.',used:'We swapped roles.',fromOthers:'How to listen for confusion.',passedOn:'A handoff routine.',wonder:'How do people remember a new habit?',nextLearning:'Explore spaced practice.',timeEnough:'Protect one quiet hour on Fridays.'},
+      knowledge:{title:'Make the next step visible',medium:'Book',originTitle:'The Small Workshop',insight:'Leave a clear starting point for tomorrow.',reality:'I spend the first part of the morning deciding where to start.',judgment:'Useful for routines, less so for an emergency.',personalChange:'Leave my sketchbook open.',businessChange:'End each meeting with an owner and a next step.',experience:'We started the next meeting with a decision.'},
+      studyTime:{title:'Reading · 3h recorded this week',subject:'History',weekly:'4',monthly:'16',yearly:'180'},
+      applied:{title:'A repeatable handoff',lessonTaken:'A written process makes delegation easier.',actionTaken:'Documented lead follow-up.',observation:'My team asked fewer routine questions.',resultSeen:'I had an uninterrupted hour for planning.',wisdomGained:'A clear handoff gives both people more freedom.'},
+      curiosity:{title:'How did Roman aqueducts carry water uphill?',phase:'Exploring',subject:'Ancient Rome',learningArea:'Intellectual',interest:'Travel',reasonToAsk:'I noticed the arches on a walk.',understanding:'Most channels used a gentle downhill slope. In some valleys a closed pipe let water rise again below its starting height.',explore:'Sketch the route across a valley.'},
+      skill:{title:'Evening photography',currentLevel:'I rely on automatic settings.',desiredLevel:'Choose exposure by hand',subject:'Photography',learningArea:'Intellectual',interest:'Travel',motivation:'Remember evening walks.',proficiency:'Capture a sharp street scene after sunset.',resources:'Camera manual and a tripod',practicePlan:'Try three shutter speeds each Friday.',milestones:'First clear twilight photo',ability:'I can control motion blur.'},
+      discovery:{title:'Light on the river',learned:'A slower shutter made the river look smooth.',sourceName:'An evening walk with a friend',surprised:'The bridge stayed sharp.',reconsidered:'I thought every long exposure would be blurry.',relevance:'I can photograph the places we visit at dusk.',explore:'Try moving lights next time.',subject:'Photography',learningArea:'Intellectual',interest:'Travel'},
+      joyPlan:{when:'2026-06-20',anticipation:'Taking the ferry to see my sister.',outcome:'Completed',afterward:'We stayed on deck together until the last light faded.'},
+      joyThanks:{once:'A small garden outside my kitchen.',ordinary:'Fresh water from the tap.',priceless:'A neighbor who knows my name.',season:'Time to grow herbs.',surprise:'The basil came back.',miss:'Picking leaves for dinner.'},
+      joyReview:{span:'Monthly',anchor:'2026-06-01',date:'2026-06-30',happy:'Sunday breakfasts together.',alive:'Swimming at sunrise.',who:'My cousins.',worry:'Planning every detail.',neglected:'Sketching.',enough:'I enjoyed the slow weekends.',again:'Visit the lake.',stop:'Checking work email on Sundays.'},
       joyTime:{benefits:['Joy','Connection'],weekly:'3',monthly:'12',yearly:'150',note:'A walk with a friend after lunch.'},
       joyEnergy:{effect:'Energy drainer',context:'Three back-to-back status meetings.',changePlan:'Simplify',step:'Try a single written update on Fridays.'},
       joyHobby:{minutes:'5',effort:'Low',setting:'Outdoors',companyType:'Either',budget:'Free',familiar:'Used to love',step:'Sketch one leaf in the garden.'},
@@ -4236,8 +4492,8 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       idealLife:{style:'Semi-retirement',day:'Three mornings of work and two days outdoors.',location:'Home in spring, a month abroad in autumn.',company:'A standing lunch with friends.',needs:'Prepare for long walks and test a shorter workweek.',week:'Retirement'},
       letters:{recipient:'My future self',body:'Do you still take Friday walks with Dad? I hope you remember how slowly he tells a story and how much we laugh.',revisit:'2030-05-12'}
     }[k]
-    cover((joy[k]||future[k])[0],'Fictional example · No saved changes')
-    return wrap((k==='joyTime'?box('Walking together',note('This week · 2h 30m recorded · 3h desired')):k==='joyHobby'?box('Sketch a leaf',note('Five minutes in the garden')):'')+answers({...x,kind:k})+(k==='letters'?box('Reply · 2030-05-12',note('We still walk on Fridays. Now I bring a notebook.')):''))
+    cover((learning[k]||joy[k]||future[k])[0],'Fictional example · No saved changes')
+    return wrap((learning[k]?box(x.title,''):'')+(k==='joyTime'?box('Walking together',note('This week · 2h 30m recorded · 3h desired')):k==='joyHobby'?box('Sketch a leaf',note('Five minutes in the garden')):'')+answers({...x,kind:k})+(k==='letters'?box('Reply · 2030-05-12',note('We still walk on Fridays. Now I bring a notebook.')):''))
   }
   const businessGroups=['In Business','On Business','Personal','Unclassified','Overlap']
   function business(entries){
@@ -4293,6 +4549,71 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
   function ingredientPicker(x){
     const options=[...new Set([...(recipe()?.ingredients||'').split('\n').map(s=>s.trim()).filter(Boolean),...(x.picked||[])])]
     return options.length?box('What was part of today?',options.map(s=>'<label class="fw-choice"><input type="checkbox" name="ingredient" value="'+esc(s)+'" '+(x.picked?.includes(s)?'checked':'')+'>'+esc(s)+'</label>').join('')):''
+  }
+  function learningHome(){
+    cover('My Learning Journey','Questions, skills and discoveries')
+    return wrap('<div class="pg-menu">'+Object.entries(learning).map(([k,[title,description,icon]])=>btn('lsPage',
+      '<span class="lc-token">'+I(icon,20)+'</span><span class="lc-copy"><strong>'+esc(title)+'</strong><span>'+esc(description)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>')
+  }
+  const booksBase='https://personal.homehomehooray.com/books.html'
+  const validBook=value=>value.startsWith(booksBase+'#book/')&&/^[A-Za-z0-9_-]{1,128}$/.test(value.slice(booksBase.length+6))
+  function bookButton(url){
+    const title=url?'Open linked book':'Open Books in Practice'
+    return window.LifeJournalWeb?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url||booksBase+'#library')+'">'+title+'</a>':button('lsBook',title,url||'')
+  }
+  function applications(){
+    return row(button('xpHome','My Life Experiments')+button('decisions','Decision Journal')+button('growth','Personal Growth')+button('lessons','Lessons Library'))
+  }
+  const mindQuestions=['What do I understand today that I didn’t understand a year ago?','Which idea would I like to try today?','Who helped me see something differently?','What could I explain more simply now?','What am I curious enough to practice today?','What assumption could I revisit?','What could I teach someone this week?']
+  const mindPrompt=()=>note(mindQuestions[dayIndex%mindQuestions.length])
+  function mindCard(){
+    return '<section class="lc-box pv-summary">'+link('lsPage',learning.mind[0],'mind')+mindPrompt()+'</section>'
+  }
+  function mind(demo=false){
+    cover(learning.mind[0],demo?'Fictional example · No saved changes':learning.mind[1])
+    const rows=demo?[]:list()
+    const practiced=new Set(rows.filter(x=>x.kind==='applied').flatMap(x=>x.refs))
+    const lessons=demo?[]:stories.filter(s=>s.lesson?.trim()&&s.date<now)
+    const lesson=lessons[dayIndex%lessons.length]
+    function tile(label,k,example,filter=()=>true){
+      const x=rows.find(y=>y.kind===k&&filter(y))
+      return box(label,demo?note(example):(x?open(x):link('lsPage',learning[k][0],k)))
+    }
+    return wrap((demo?'':row(button('lsSample','Fictional example','mind')+button('lsPage','My Lifelong Learning Review','studyReview')))+mindPrompt()+
+      tile('Something I’m curious about','curiosity','How do eyes adapt to darkness?',x=>['Curious','Exploring','Revisited'].includes(x.phase))+
+      tile('What I’m learning','knowledge','A guide to night photography')+
+      tile('A recent discovery','discovery','Streetlights reflect off wet pavement')+
+      tile('A skill I’m developing','skill','Handheld evening photography')+
+      tile('An idea to apply','knowledge','Try a slower shutter',x=>!practiced.has('story:'+x.id)&&!x.experience)+
+      tile('Something I can teach','teaching','How to steady a camera')+
+      box('A lesson to revisit',demo?note('The best light can come after sunset.'):lesson?link('read',lesson.date+' · '+lesson.title,lesson.id)+note(lesson.lesson):link('lessons','Lessons Library'))+
+      (demo?box('Time spent learning',note('Photography · 2h this week')):link('lsPage','My Learning & Time','studyTime')+timeForJoy(rows.filter(x=>x.kind==='studyTime'),true)))
+  }
+  function learningPage(resume){
+    if(id==='mind')return mind()
+    const [title,description,,add]=learning[id]
+    cover(title,description)
+    const rows=list().filter(x=>x.kind===id)
+    const tools=row(btn('lsNew',esc(add),'le-go',id)+button('lsSample','Fictional example',id))+resume
+    if(id==='studyReview'){
+      const p=state.chapterPeriod
+      const controls=p?box(p.label,button('lsPage','All learning reviews',id)):row(choices.span.map(s=>button('lsStudyPeriod',s,s+':'+now)).join(''))
+      return wrap(tools+controls+rows.filter(x=>!p||x.span===p.kind&&periodOf(x).start===p.start).map(x=>box(periodOf(x).label,open(x))).join(''))
+    }
+    if(id==='studyTime')return wrap(tools+timeForJoy(rows,true))
+    const groups=id==='teaching'?{teachCategory:'Category',...topics}:id==='curiosity'?{phase:'Stage',...topics}:topics
+    const filters=state.learningFilters||{}
+    const active=Object.entries(filters)
+    const controls=Object.entries(groups).map(([key,label])=>{
+      const values=[...new Set(rows.map(x=>x[key]).filter(Boolean))].sort()
+      if(!values.length)return ''
+      return box(label,row(values.map(v=>btn('lsFilter',esc(v),filters[key]===v?'le-go':'le-ghost',key+':'+v)).join('')))
+    }).join('')
+    const shown=rows.filter(x=>active.every(([k,v])=>x[k]===v))
+    return wrap(tools+(id==='belief'?row(button('values','Personal Values & Life Principles')):id==='teaching'?row(button('legacy','My Life Story & Legacy')+button('bookshelf','My Bookshelf')):id==='knowledge'?box('My reading',row(bookButton()+button('bookshelf','My Bookshelf'))+note('Books in Practice opens in your browser with its own library and sign-in.')):id==='applied'?applications():'')+
+      (controls?'<details class="pg-fold" '+(active.length?'open':'')+'><summary>Filter · '+shown.length+' of '+rows.length+'</summary>'+controls+button('lsClearFilters','Clear filters')+'</details>':'')+
+      (shown.map(x=>box([x.date,x.phase,x.subject,x.learningArea,x.interest].filter(Boolean).join(' · '),open(x)+
+        (id==='skill'?note([x.currentLevel,x.desiredLevel].filter(Boolean).join(' → ')):''))).join('')||note(rows.length?'Try a different filter.':description)))
   }
   function joyHome(){
     cover('Joy & Happiness','Understanding my happiness')
@@ -4354,7 +4675,7 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     return reviewPeriod(state.joyUnit||'Weekly',state.joyAnchor||state.joyReport.feed.through)
   }
   async function readJoy(){
-    if(window.LifeJournalWeb||id!=='joyTime'||state.joyReport?.busy)return
+    if(window.LifeJournalWeb||!['joyTime','joyLiving','studyTime','mind'].includes(id)||state.joyReport?.busy)return
     const report=state.joyReport={busy:true,feed:state.joyReport?.feed}
     render()
     try{
@@ -4368,14 +4689,15 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     report.busy=false
     if(getState()===state&&state.joyReport===report)render()
   }
-  function timeForJoy(entries){
+  function timeForJoy(entries,study=false){
+    const description=x=>study?(x.subject||'No subject assigned'):x.benefits.join(' · ')
     const report=state.joyReport||{},feed=report.feed
-    const stored=entries.map(x=>open(x)+note(x.benefits.join(' · '))).join('')
+    const stored=entries.map(x=>open(x)+note(description(x))).join('')
     const controls=window.LifeJournalWeb?note('Use the app to read Time Tracker.'):row(report.busy?note('Reading totals…'):
       button('lsJoyRead',feed?'Refresh totals':'Read Time Tracker totals')+(feed?button('lsJoyClear','Disconnect'):''))
     const error=report.error?note('Could not read totals. Check pairing and connectivity.'+(feed?' Showing the previous snapshot.':'')):''
     const help=note('Daily activity names and totals only. Select an activity to set your own targets. Leaving this screen or disconnecting clears the snapshot.')
-    if(!feed)return box('Time Tracker · Read-only',controls+error+help)+box('My activities',stored||note('Choose what brings you joy, meaning, relaxation, connection, creativity or accomplishment.'))
+    if(!feed)return box('Time Tracker · Read-only',controls+error+help)+box('My activities',stored||note(study?'Choose the activities you count as learning. Assign each a subject to see totals.':'Choose what brings you joy, meaning, relaxation, connection, creativity or accomplishment.'))
     const p=joyPeriod(),sums=new Map(),names=new Set()
     for(const [date,name,ms] of feed.rows){
       if(name)names.add(name)
@@ -4386,20 +4708,56 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     const period=row(['Weekly','Monthly','Yearly'].map(unit=>btn('lsJoyUnit',unit,p.kind===unit?'le-go':'le-ghost',unit)).join(''))+
       row((p.start>feed.from?button('lsJoyShift','Earlier','-1'):'')+note(p.label)+(p.end<feed.through?button('lsJoyShift','Later','1'):''))
     const available=[...names].sort().filter(n=>!entries.some(x=>x.title===n))
+    const bySubject=new Map(),counted=new Set()
     const totals=entries.map(x=>{
+      if(study&&!counted.has(x.title)&&sums.has(x.title)){
+        counted.add(x.title)
+        const key=x.subject||'No subject assigned'
+        bySubject.set(key,(bySubject.get(key)||0)+sums.get(x.title))
+      }
       const target=x[p.kind.toLowerCase()]
       const actual=sums.has(x.title)?duration(sums.get(x.title)):'No separate time recorded'
-      return open(x)+note(x.benefits.join(' · '))+note('Recorded · '+actual+(target?' · Desired '+target+' h':''))
+      return open(x)+note(description(x))+note('Recorded · '+actual+(target?' · Desired '+target+' h':''))
     }).join('')
     return box('Time Tracker · Read-only',controls+error+note('Connected · '+feed.asOf.replace('T',' ')+' · Eastern time')+period+
       (partial?note('Partial period. Desired hours are for the full period.'):'')+
       note('Overlapping activities · '+duration(overlap))+(overlap?note('Overlaps are excluded from each activity. Recorded time may be incomplete.'):'')+
       (!sums.size?note('No records for these dates.'):'')+help)+
+      (study?box('Recorded by subject',[...bySubject].map(([subject,ms])=>note(subject+' · '+duration(ms))).join('')||note('No matching totals for your selected activities.')):'')+
       box('My activities',totals||note('Choose an activity below to compare recorded and desired time.'))+
       '<details class="lc-box"><summary>Choose from Time Tracker · '+available.length+'</summary>'+
       note('Only names you save will sync with your journal.')+available.map(n=>button('lsJoyPick',n,n)).join('')+'</details>'
   }
+  const livingQuestions=['What would make today a day I am glad I lived?','What small pleasure could I enjoy today?','Who would I love to spend time with today?','What could I leave open for a surprise?','What would I enjoy doing simply for fun?']
+  const dayIndex=Math.floor(Date.parse(now)/86400000)
+  const livingPrompt=()=>note(livingQuestions[dayIndex%livingQuestions.length])
+  function joyCard(){
+    return '<section class="lc-box pv-summary">'+link('lsJoyPage',joy.joyLiving[0],'joyLiving')+livingPrompt()+'</section>'
+  }
+  const upcoming=xs=>xs.filter(x=>!x.outcome||x.outcome==='Looking forward').sort((a,b)=>(a.when||'9999').localeCompare(b.when||'9999'))
+  function living(demo=false){
+    cover(joy.joyLiving[0],demo?'Fictional example · No saved changes':joy.joyLiving[1])
+    const rows=demo?[]:list(), group=k=>rows.filter(x=>x.kind===k)
+    const dates=new Map(stories.map(s=>[s.id,s.date]))
+    const date=x=>dates.get(x.refs.find(k=>k.startsWith('entry:'))?.slice(6))
+    const moments=group('joyMoment').filter(date).sort((a,b)=>date(b).localeCompare(date(a)))
+    const hobbies=group('joyHobby')
+    const tile=(title,k,xs,example)=>box(title,demo?note(example):xs.map(x=>open(x,(x.when||date(x)||x.date)+' · ')).join('')+link('lsJoyPage',joy[k][0],k))
+    return wrap((demo?'':row(button('lsSample','Fictional example','joyLiving')))+livingPrompt()+
+      tile('Recent joyful moments','joyMoment',moments.slice(0,3),'The first tomatoes of summer')+
+      tile('On this day','joyMoment',moments.filter(x=>date(x)<now&&date(x).slice(5)===now.slice(5)).slice(0,3),'Two years ago · A picnic by the lake')+
+      tile('Something to look forward to','joyPlan',upcoming(group('joyPlan')).slice(0,1),'Dinner with my sister')+
+      tile('A simple pleasure today','joyHobby',hobbies.length?[hobbies[dayIndex%hobbies.length]]:[],'Five minutes of sketching')+
+      tile('Gratitude','joyThanks',group('joyThanks').slice(0,1),'A garden outside my kitchen')+
+      (demo?box('Time for activities I love',note('Walking · 2h this week')):link('lsJoyPage',joy.joyTime[0],'joyTime')+timeForJoy(group('joyTime'))))
+  }
+  const memoryId=x=>'memory-'+x.id
+  function newMemory(x){
+    if(x?.kind!=='joyPlan'||x.outcome!=='Completed'||x.refs.some(k=>k.startsWith('entry:'))||data.events.some(e=>e.id===memoryId(x)))return
+    return {id:memoryId(x),title:x.title,date:x.when||x.date,notes:x.afterward||'',lesson:'',people:'',area:'Quality of Life'}
+  }
   function joyPage(resume){
+    if(id==='joyLiving')return living()
     const [title,desc,,add]=joy[id]
     cover(title,desc)
     const entries=list().filter(x=>x.kind===id)
@@ -4407,6 +4765,13 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     const daily=id==='joyDay',base=recipe()
     const control=daily&&today?button('lsEdit','Update today’s reflection',today.id):btn('lsFutureNew',esc(add),'le-go',id)
     let h=row(control+button('lsSample','Fictional example',id))+resume
+    if(id==='joyReview'){
+      const p=state.chapterPeriod
+      return wrap(h+(p?box(p.label,button('lsJoyPage','All joy reviews',id)):row(choices.span.map(s=>button('lsJoyPeriod',s,s+':'+now)).join('')))+
+        entries.filter(x=>!p||x.span===p.kind&&periodOf(x).start===p.start).map(x=>box(periodOf(x).label,open(x))).join(''))
+    }
+    if(id==='joyThanks')h+=box('I Once Dreamed of the Life I Have Today',entries.filter(x=>x.once?.trim()).map(x=>open(x)+note(x.once)).join('')||note('Write about a wish that has come true.'))
+    if(id==='joyPlan')return wrap(h+['Looking forward','Completed','Set aside'].map(t=>box(t,(t==='Looking forward'?upcoming(entries):entries.filter(x=>x.outcome===t)).map(x=>open(x,x.when?x.when+' · ':'')).join('')||note('Nothing here yet.'))).join(''))
     if(id==='joyTime')return wrap(h+timeForJoy(entries))
     if(id==='joyHobby')return wrap(h+hobbyFinder(entries))
     if(id==='joyEnergy')return wrap(h+row(button('wbEnergy','My Energy & Well-being')+button('lsFuturePage','My Business Independence','independence')+button('xpHome','My Life Experiments'))+
@@ -4436,7 +4801,9 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       if(s.checkin)return box('Energy check-in · '+s.title,note(['Physical energy','Mental energy','Emotional well-being'].map((l,i)=>s.checkin.answers[i]?l+' · '+s.checkin.answers[i]:'').filter(Boolean).join(' / '))+link('wbEnergy','My Energy & Well-being'))
       return '<div>'+link(s.action,s.type+' · '+s.title,s.ref)+(s.story?mediaGrid(s.story.raw):'')+'</div>'
     }).join('')
-    const text=answers(x)+(x.replies||[]).map(r=>box('Reply · '+r.date,note(r.body))).join('')+
+    const m=newMemory(x)
+    const memory=x.kind==='joyPlan'&&stories.find(s=>s.id===memoryId(x))
+    const text=(memory?link('read','Linked memory · '+memory.date,memory.id):m?state.preview?box('Preview new memory',[m.title,m.date,m.area,m.notes].filter(Boolean).map(note).join('')+row(button('lsCreate','Create linked memory',id)+button('lsCancel','Cancel'))):button('lsPreview','Preview new memory',id):'')+answers(x)+(x.replies||[]).map(r=>box('Reply · '+r.date,note(r.body))).join('')+
       (x.versions||[]).slice().reverse().map(v=>'<details class="lc-box"><summary>Earlier version · '+esc(v.date)+' · '+esc(v.title)+'</summary>'+answers(v)+refs(v).map(k=>note(index.get(k)?.title||'Unavailable link')).join('')+'</details>').join('')
     const connections=x.kind==='idealLife'?box('Plan this lifestyle',
       button('lsWeek',x.week||'My Ideal Week',x.week)+
@@ -4449,10 +4816,16 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       timeline=box('Memories from this chapter',moments.slice(0,limit).map(s=>'<div>'+link('read',s.date+' · '+s.title,s.id)+mediaGrid(s.raw)+'</div>').join('')+
         (moments.length>limit?button('lsMore','Earlier memories'):'')||note('No additional memories in these dates.'))
     }
-    return wrap(row(button('lsEdit',x.kind==='letters'?'Edit or reply':'Edit',x.id)+related('story:'+x.id))+connections+text+
+    const practice=['skill','curiosity'].includes(x.kind)?box(x.kind==='skill'?'Practice history':'Discoveries',
+      row(button('lsPractice',x.kind==='skill'?'Log practice':'Add a discovery',x.id))+
+      list().filter(y=>y.kind==='discovery'&&y.refs.includes('story:'+x.id)).map(y=>open(y,y.date+' · ')).join('')):''
+    const application=['knowledge','discovery'].includes(x.kind)?row(button('lsApply','Record how I applied this',x.id)):''
+    const book=x.kind==='knowledge'&&x.bookLink&&validBook(x.bookLink)?row(bookButton(x.bookLink)):''
+    return wrap(book+application+practice+row(button('lsEdit',x.kind==='letters'?'Edit or reply':'Edit',x.id)+related('story:'+x.id,!!practice))+connections+text+
       (links?box(x.kind==='chapters'?'Favorites & connections':'Connections',links):'')+timeline)
   }
   function page(){
+    if(state.view==='lsLearning')return learningHome()
     if(state.view==='lsJoy')return joyHome()
     if(state.view==='lsFuture')return futurePage()
     if(state.view==='lsExample')return sample(id)
@@ -4467,10 +4840,11 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     const inPeriod=x=>!period||(x.span===period.kind&&Journal.validDate(x.anchor)&&periodOf(x).start===period.start)
     const resume=Object.entries(drafts).filter(([k,d])=>k.startsWith('ls:')&&(home||id==='joyDay'&&d.fields.kind==='joyRecipe'||d.fields.kind===id&&inPeriod(d.fields)))
       .map(([k,d])=>link('lsEdit','Continue draft · '+sections[d.fields.kind][0]+' · '+d.fields.date,k.slice(3))).join('')
+    if(state.view==='lsSection'&&learning[id])return learningPage(resume)
     if(state.view==='lsSection'&&joy[id])return joyPage(resume)
     if(home){
       cover('My Life Story & Legacy','The experiences I want to remember')
-      return wrap('<div class="pg-menu">'+Object.entries(sections).filter(([k])=>!k.startsWith('joy')&&(!future[k]||k==='letters')).map(([k,[t,d,i]])=>btn('lsPage',
+      return wrap('<div class="pg-menu">'+Object.entries(sections).filter(([k])=>!learning[k]&&!k.startsWith('joy')&&(!future[k]||k==='letters')).map(([k,[t,d,i]])=>btn('lsPage',
         '<span class="lc-token">'+I(i,20)+'</span><span class="lc-copy"><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>'+resume)
     }
     if(state.future){
@@ -4532,6 +4906,13 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       (parts.length?row(parts.join('')):note('Collect chapters, lessons and letters in your own time.'))+'</section>'
   }
   async function act(a,v){
+    if(a==='lsBook'){
+      if(window.LifeJournalWeb||v&&(!validBook(v)||db[id]?.bookLink!==v))return
+      try{
+        if(!await native({op:'openItinerary',url:v||booksBase+'#library'}))notify('Could not open Books in Practice.')
+      }catch{notify('Could not open Books in Practice.')}
+      return
+    }
     if(a==='lsJoyRead')return readJoy()
     if(a==='lsReadBusiness')return readBusiness()
     if(a==='lsJoyClear')delete state.joyReport
@@ -4541,13 +4922,32 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       state.hobbyFilter=Object.fromEntries([...document.querySelectorAll('#joy-finder select')].map(el=>[el.name,el.value]))
     }else if(a==='lsHobbyClear')delete state.hobbyFilter
     else if(a==='lsDisconnect')delete state.businessReport
+    else if(a==='lsLearning')change('lsLearning')
+    else if(a==='lsClearFilters')delete state.learningFilters
+    else if(a==='lsFilter'){
+      const i=v.indexOf(':'),key=v.slice(0,i),value=v.slice(i+1)
+      if(!['phase','teachCategory',...Object.keys(topics)].includes(key))return
+      const filters=state.learningFilters||={}
+      if(filters[key]===value)delete filters[key]
+      else filters[key]=value
+    }
     else if(a==='lsJoy')change('lsJoy')
     else if(a==='lsJoyPage')change('lsSection',v)
     else if(a==='lsFuture')change('lsFuture')
-    else if(a==='lsPeriod'){
+    else if(['lsPreview','lsCreate','lsCancel'].includes(a)){
+      if(state.view!=='lsDetail'||v!==id)return
+      const m=newMemory(db[id])
+      if(a==='lsCreate'){
+        if(!m||state.preview!==JSON.stringify(m))return notify('Preview the current plan again.')
+        if(!await savePlanEdit(Journal.patch(null,m)))return
+        delete state.preview
+        change('read',m.id)
+      }else state.preview=a==='lsPreview'&&m?JSON.stringify(m):null
+    }
+    else if(a==='lsPeriod'||a==='lsJoyPeriod'||a==='lsStudyPeriod'){
       const [kind,date]=v.split(':')
       if(!choices.span.includes(kind)||!Journal.validDate(date))return
-      change('lsSection','chapterReview')
+      change('lsSection',a==='lsStudyPeriod'?'studyReview':a==='lsJoyPeriod'?'joyReview':'chapterReview')
       getState().future=true
       getState().chapterPeriod=reviewPeriod(kind,date)
     }
@@ -4562,14 +4962,22 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       else state.selected.delete(v)
       refreshPicker()
       return input()
-    } else if(a==='lsJoyPick'||a==='lsAge'||a==='lsFutureNew'||a==='lsEdit'||a==='lsNew'||a==='lsAchieve'){
+    } else if(a==='lsApply'||a==='lsPractice'||a==='lsJoyPick'||a==='lsAge'||a==='lsFutureNew'||a==='lsEdit'||a==='lsNew'||a==='lsAchieve'){
       const key=a==='lsEdit'?v:planId('story'), draft=drafts['ls:'+key]
       change('lsEditor',key)
       const next=getState()
       next.base=draft?draft.base:db[key]||null
       next.initial=draft?.fields||next.base||{kind:v,id:key,date:now,refs:[]}
-      if(a==='lsJoyPick')Object.assign(next.initial,{kind:'joyTime',title:v})
-      if(a==='lsFutureNew'&&v==='chapterReview')Object.assign(next.initial,{span:state.chapterPeriod?.kind||'Monthly',anchor:state.chapterPeriod?.start||now})
+      if(a==='lsNew'&&v==='curiosity')next.initial.phase='Curious'
+      if(a==='lsApply'&&['knowledge','discovery'].includes(db[v]?.kind)){
+        Object.assign(next.initial,{kind:'applied',refs:['story:'+v],subject:db[v].subject,learningArea:db[v].learningArea,interest:db[v].interest})
+      }
+      if(a==='lsPractice'){
+        const source=db[v]
+        Object.assign(next.initial,{kind:'discovery',refs:['story:'+v],subject:source.subject,learningArea:source.learningArea,interest:source.interest})
+      }
+      if(a==='lsJoyPick')Object.assign(next.initial,{kind:['studyTime','mind'].includes(id)?'studyTime':'joyTime',title:v})
+      if((a==='lsFutureNew'||a==='lsNew')&&['chapterReview','joyReview','studyReview'].includes(v))Object.assign(next.initial,{span:state.chapterPeriod?.kind||'Monthly',anchor:state.chapterPeriod?.start||now})
       if(a==='lsAge')Object.assign(next.initial,{kind:'ageVision',age:v,title:'My life at '+v})
       if(a==='lsFutureNew'&&v==='letters')next.initial.recipient='My future self'
       if(a==='lsAchieve'){
@@ -4581,8 +4989,29 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
       if(a==='lsSave'){
         const x=read()
         x.title=(x.title||'').trim()
-        if(x.kind==='joyTime'){
-          if(!x.benefits.length)return status.textContent='Choose what this activity gives you.'
+        if(learning[x.kind]){
+          for(const k of Object.keys(prompts[x.kind]))x[k]=(x[k]||'').trim()
+          if(x.kind==='studyReview'){
+            if(!choices.span.includes(x.span)||!Journal.validDate(x.anchor))return status.textContent='Choose a period and a date within it.'
+            if(!Object.keys(prompts.studyReview).some(k=>!['span','anchor'].includes(k)&&x[k]))return status.textContent='Answer at least one question.'
+            x.title||='Learning · '+periodOf(x).label
+          }
+          if(x.kind==='belief'&&!x.former&&!x.presentView)return status.textContent='Describe your earlier or current belief.'
+          if(x.kind==='teaching'&&!x.expertise)return status.textContent='Describe what you can teach.'
+          if(x.kind==='knowledge'&&x.bookLink&&!validBook(x.bookLink))return status.textContent='Paste a Books in Practice address ending in #book/ and the book ID, without other parameters.'
+          if(x.kind==='applied'&&!x.actionTaken)return status.textContent='Describe the action you took.'
+          if(x.kind==='curiosity'&&!x.phase)x.phase='Curious'
+          if(x.kind==='discovery'){
+            if(!x.learned)return status.textContent='Describe what you learned or practiced.'
+            x.title||=x.learned.split('\n')[0].slice(0,80)
+          }
+          if(state.base){
+            const {versions=[],...previous}=state.base
+            x.versions=[...versions,previous]
+          }
+        }
+        if(['joyTime','studyTime'].includes(x.kind)){
+          if(x.kind==='joyTime'&&!x.benefits.length)return status.textContent='Choose what this activity gives you.'
           if(list().some(y=>y.kind===x.kind&&y.id!==id&&y.title===x.title))return status.textContent='Edit the existing activity to change its targets.'
           for(const [key,max] of [['weekly',168],['monthly',744],['yearly',8784]])if(x[key]&&!(+x[key]>=0&&+x[key]<=max))return status.textContent='Check the '+key+' hours.'
         }
@@ -4613,6 +5042,12 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
         if(x.kind==='transition'&&[x.target,x.check].some(d=>d&&!Journal.validDate(d)))return status.textContent='Choose valid dates.'
         if(x.kind==='opportunities'&&!estimate(x))return status.textContent='Enter whole positive years and occasions per year.'
         if(x.kind==='waiting'&&!x.small?.trim()&&!x.first?.trim())return status.textContent='Describe a smaller version or first step.'
+        if(x.kind==='joyPlan'&&x.when&&(!Journal.validDate(x.when)||x.outcome==='Completed'&&x.when>now))return status.textContent='Check the date. Completed experiences need a current or past date.'
+        if(x.kind==='joyThanks'||x.kind==='joyReview'){
+          if(!Object.keys(prompts[x.kind]).some(k=>!['span','anchor'].includes(k)&&x[k]?.trim()))return status.textContent='Answer at least one question.'
+          if(x.kind==='joyReview'&&(!choices.span.includes(x.span)||!Journal.validDate(x.anchor)))return status.textContent='Choose a period and date.'
+          x.title||=x.kind==='joyThanks'?'Gratitude · '+x.date:'Joy · '+periodOf(x).label
+        }
         if(x.kind==='chapterReview'){
           if(!choices.span.includes(x.span)||!Journal.validDate(x.anchor))return status.textContent='Choose a period and a date within it.'
           if(!['closer','delay','gain','release','enjoy','thanks'].some(k=>x[k]?.trim()))return status.textContent='Answer at least one reflection question.'
@@ -4656,7 +5091,7 @@ window.LifeLegacy=function({adjacentReview,reviewPeriod,rhythms,rhythmSources,na
     }
     render()
   }
-  return {page,act,input,related,dashboard,presentCard,filter}
+  return {page,act,input,related,dashboard,presentCard,joyCard,mindCard,filter}
 }
 
 ;
@@ -4952,7 +5387,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
         s.note===s.title?'':s.note,{favorite:s.fav,media:Array.isArray(media)?media.filter(p=>p!==mapResource(s.raw) && /^\.\.\/Resources\/[a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4)$/i.test(p)):[]})
       if(s.lesson) put('lesson:'+s.id,'Lessons',s.title,s.date,s.lesson)
     }
-    const labels={joyTime:'Time for joy',joyEnergy:'Energy reflections',joyHobby:'Simple pleasures',joySource:'Sources of joy',joyMoment:'Happy moments',joyDay:'Good days',joyRecipe:'Ingredients of a good day',waiting:'Things to try',opportunities:'Opportunities',chapterReview:'Next chapter reviews',readiness:'Freedom readiness',independence:'Business independence',transition:'Life transitions',ageVision:'Age visions',idealLife:'Ideal lifestyles',chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',
+    const labels={belief:'Changing beliefs',teaching:'What I can teach',studyReview:'Learning reviews',knowledge:'Ideas in practice',studyTime:'Learning activities',applied:'Applied knowledge',curiosity:'Questions',skill:'Skills',discovery:'Learning journal',joyPlan:'Anticipation',joyThanks:'Gratitude',joyReview:'Joy reviews',joyTime:'Time for joy',joyEnergy:'Energy reflections',joyHobby:'Simple pleasures',joySource:'Sources of joy',joyMoment:'Happy moments',joyDay:'Good days',joyRecipe:'Ingredients of a good day',waiting:'Things to try',opportunities:'Opportunities',chapterReview:'Next chapter reviews',readiness:'Freedom readiness',independence:'Business independence',transition:'Life transitions',ageVision:'Age visions',idealLife:'Ideal lifestyles',chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',
       shared:'Shared experiences',value:'Values',principle:'Principles'}
     const omit=new Set(['id','kind','date','updated','title','person','status','origin','revisit','rank','period','stage'])
     for(const [prefix,records] of [['life',data.lifeStory],['relationship',data.relationships],['value',data.valuesLibrary]]){
@@ -5224,6 +5659,27 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
 ;
 'use strict'
 
+// Direct links live only in the directory. Never materialize inherited tags on entries.
+function tagGraph(catalog = []) {
+  const key = name => name.toLowerCase()
+  const parents = new Map(catalog.map(t=>[key(t.name),t.parents || []]))
+  function expand(names) {
+    const seen = new Map(names.map(n=>[key(n),n]))
+    for (const id of seen.keys())
+      for (const parent of parents.get(id) || [])
+        if (!seen.has(key(parent))) seen.set(key(parent),parent)
+    return [...seen.values()]
+  }
+  function specific(names) {
+    if (names.length < 2) return names
+    const ancestors = new Set(expand(names.flatMap(n=>parents.get(key(n)) || [])).map(key))
+    const leaves = names.filter(n=>!ancestors.has(key(n)))
+    return leaves.length ? leaves : names
+  }
+  return {expand,specific,cyclic:()=>[...parents].some(([id,names])=>
+    expand(names).some(n=>key(n)===id))}
+}
+
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
 function createTagManager({ areas, replica, btn, esc, cover, render, notify, main }) {
@@ -5234,6 +5690,17 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
   let adding = false, area = ''
+  const usageOptions = [
+    ['all','All usage',()=>true],['unused','Unused',n=>n===0],['used','Used',n=>n>0],
+    ['once','Used once',n=>n===1],['few','2–5 entries',n=>n>=2 && n<=5],
+    ['many','6–10 entries',n=>n>=6 && n<=10],['frequent','11+ entries',n=>n>10],
+  ]
+  let usage = usageOptions[0]
+  let filterArea = '*', filterParent = '', group = null
+  const matches = (name,assigned,parents=[],count) => usage[2](count) &&
+    (!filterParent || (filterParent==='none' ? !parents.length : parents.some(n=>'p:'+key(n)===filterParent))) &&
+    (filterArea==='*' || filterArea===(assigned || '')) &&
+    key(name).includes(key(search.trim()))
   function index(events) {
     const map = new Map()
     for (const e of events) for (const name of tags(e)) {
@@ -5368,7 +5835,23 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     render()
   }
+  let links
+  const children = (list,name) => [...list.values()].filter(t=>t.parents?.some(n=>key(n)===key(name))).map(t=>t.name)
+  function linkForm(list,cancel) {
+    const names = [...list.values()].map(t=>t.name).filter(n=>key(n)!==key(source))
+    names.sort((a,b)=>Number(links.original.has(key(b)))-Number(links.original.has(key(a))) || a.localeCompare(b))
+    return `<h2>${links.children?'Children':'Parents'} of #${esc(source)}</h2>
+      <p>Choose any number of tags. Parent searches include all descendants. Entries keep their original tags.</p>
+      <div class="le-row">${cancel}${btn('tmLinksPreview','Preview links','le-go')}</div>
+      <input id="tm-filter" type="search" placeholder="Search tags" aria-label="Search related tags">
+      <div class="tm-options">${names.map(n=>`<label class="tc-entry" data-related="${esc(n)}"><input type="checkbox" ${links.selected.has(key(n))?'checked':''}>#${esc(n)}</label>`).join('')}</div>`
+  }
   function reset() {
+    group = null
+    filterArea = '*'
+    usage = usageOptions[0]
+    filterParent = ''
+    links = null
     adding = false
     area = ''
     clearing = false
@@ -5418,20 +5901,31 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       const {rows, label, undo, revision} = preview
       const stale = replica.cache.revision !== revision || replica.cache.pending.length
       return wrap(`<h2>${esc(label)}</h2>
-        <p>${preview.catalog && !rows.length ? 'Only the tag directory changes. Manual Life Areas stay in place.' : rows.length+' journal entries will change.'} ${preview.conversion ? 'Check the name and tags on each entry.' : preview.catalog ? '' : 'Only tags will be updated.'}</p>
+        ${preview.deletion ? `<div class="le-block"><strong>${preview.deletion.names.map(n=>'#'+esc(n)).join(', ')}</strong>
+          <p>No journal entries will be deleted. Hidden and archived entries stay unchanged.</p>
+          ${preview.deletion.untagged ? '<p>'+preview.deletion.untagged+(preview.deletion.untagged===1?' entry':' entries')+(undo?' will regain tags.':' will become untagged. Add a tag the next time you edit them.')+'</p>' : ''}
+          ${preview.deletion.links.length ? '<p>Parent links to '+(undo?'restore':'remove')+' · '+preview.deletion.links.map(esc).join(', ')+'</p>' : ''}</div>` : ''}
+        ${preview.mergeInfo ? `<div class="le-block"><strong>${undo?'Merged tag being undone':'Merged tag'}</strong>
+          <p>Life Area · ${esc(preview.mergeInfo.area)}</p><p>Parents · ${esc(preview.mergeInfo.parents)}</p>
+          <p>Children · ${esc(preview.mergeInfo.children)}</p>
+          ${preview.mergeInfo.internal?'<p>Links between merged tags collapse into the same tag.</p>':''}
+          <p>Each journal entry stays separate. Hidden and archived entries stay unchanged.</p></div>` : ''}
+        <p>${preview.catalog && !rows.length ? 'Only the tag directory changes. Manual Life Areas stay in place.' : rows.length+(rows.length===1?' journal entry':' journal entries')+' will change.'} ${preview.conversion ? 'Check the name and tags on each entry.' : preview.catalog ? '' : 'Only tags will be updated.'}</p>
         <p class="le-mini">${undo ? 'Restores the original spelling and order.' : 'Undo is available on this device until the next tag operation or app reload.'}</p>
         ${stale ? '<p role="alert">Journal changed. Sync and preview again.</p>' : ''}
-        <div class="le-row">${cancel}${(preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : 'Apply changes',
+        <div class="le-row">${cancel}${(preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : preview.deletion ? 'Confirm deletion' : 'Apply changes',
           'le-go', '', stale || busy ? 'disabled' : '')}</div>
+        ${(preview.assignmentChanges || []).map(c=>'<p>#'+esc(c.name)+' · '+esc(c.from || 'Unassigned')+' → '+esc(c.to || 'Unassigned')+'</p>').join('')}
         ${rows.map(r => `<article class="le-block"><small>${esc(r.date)}</small>
           <h3>${esc(r.title)}</h3><div>Before · ${esc(r.before || "Untagged")}</div>
           <strong>After · ${esc(r.after || "Untagged")}</strong>
           ${preview.conversion ? `<div>People before · ${peopleText(r.peopleBefore)}</div>
           <strong>People after · ${peopleText(r.peopleAfter)}</strong>` : ''}</article>`).join('')}`)
     }
+    if (links) return wrap(linkForm(list,cancel))
     if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
     const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
-      <option value="">Unassigned</option>${areas.map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
+      <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
       <p class="le-mini">Applies to current and future journals with this tag. Manually selected areas stay in place.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
       ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
@@ -5440,6 +5934,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if (!entry) return wrap('<p>Tag no longer available.</p>' + cancel)
       if (converting) return wrap(conversionForm(data,events,entry.count,cancel))
       return wrap(`<h2>#${esc(source)}</h2><p>Used in ${entry.count} journal entries.</p>
+        <section class="le-block"><h3>Tag hierarchy</h3>
+          <p>Parents · ${(entry.parents||[]).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
+          <p>Children · ${children(list,source).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
+          <div class="le-row">${btn('tmParents','Edit parents','le-ghost')}${btn('tmChildren','Edit children','le-ghost')}</div></section>
         <div class="le-block">${areaPicker()}${btn('tmSave','Preview area change','le-go')}</div>
         ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : btn('tmRemove','Remove unused tag','le-ghost')}
         <label>Rename or merge into<input id="tm-name" maxlength="100" value="${esc(target)}"
@@ -5452,18 +5950,93 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     const sorted = [...list.values()].sort((a,b)=>
       (!alpha && b.count-a.count) || a.name.localeCompare(b.name))
-    return wrap(`${last ? '<div class="le-block">'+esc(last.label)+' · '+last.rows.length+' entries '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
-      <div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
-      ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}</div>
-      <p>Select a tag to assign a Life Area, rename it, merge it or convert it to a person.</p>
+    const options = value => window.orderLifeAreas([...new Set([...areas,...sorted.map(t=>t.area).filter(Boolean)])])
+      .map(a=>'<option '+(a===value?'selected':'')+'>'+esc(a)+'</option>').join('')
+    const names = sorted.map(t=>t.name).sort((a,b)=>a.localeCompare(b))
+    const used = new Set(sorted.flatMap(t=>t.parents || []).map(key))
+    const parentOptions = (names,current) => names.map(n=>{
+      const value = 'p:'+key(n)
+      return '<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>#'+esc(n)+'</option>'
+    }).join('')
+    const shown = sorted.filter(t=>matches(t.name,t.area,t.parents,t.count))
+    const controls = group ? `<div class="le-block">
+      <div class="le-row"><strong id="tm-count">${group.ids.size} selected</strong>
+      ${btn('tmShown','Select all shown','le-ghost')}${btn('tmClear','Clear selection','le-ghost')}</div>
+      <div class="le-row">${Object.entries(modes).map(([action,title])=>
+        btn(action,title,group.mode===action?'le-go':'le-ghost','','aria-pressed="'+(group.mode===action)+'"')).join('')}</div>
+      ${editingLink() ? `<label>Current parent<select id="tm-parent-source">
+        <option value="*" disabled ${group.from==='*'?'selected':''}>Choose current parent</option>
+        ${parentOptions(names.filter(n=>used.has(key(n))),group.from)}</select></label>
+        <p class="le-mini">Only tags directly linked to this parent will change. Other parents stay linked.</p>` : ''}
+      ${group.mode==='tmDeleteMode' ? `<p>Remove selected tags from the directory and visible journal entries. All journal entries and other tags stay in place.</p>`
+        : group.mode==='tmMergeMode' ? `<label>Merge into<input id="tm-merge-name" list="tm-merge-options"
+        maxlength="100" autocapitalize="off" autocomplete="off" placeholder="Choose or type a tag" value="${esc(group.destination)}"></label>
+        <datalist id="tm-merge-options">${names.map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
+        <label>Life Area for merged tag<select id="tm-merge-area">
+          <option value="">Keep destination or shared area</option>${options(group.mergeArea)}</select></label>
+        <p class="le-mini">Select at least two tags. The destination can be selected, another existing tag or a new name. Only visible journal entries are retagged.</p>`
+        : group.mode==='tmRemoveParent' ? '' : group.mode!=='tmAreaMode' ? `<label>${editingLink()?'New parent':'Parent tag'}<select id="tm-parent-destination">
+        <option value="*" disabled ${group.to==='*'?'selected':''}>Choose parent tag</option>
+        ${parentOptions(names,group.to)}</select></label>
+        ${editingLink()?'':'<p class="le-mini">Keeps existing parents and skips tags already linked to this parent.</p>'}`
+        : `<label>Assign selected tags to<select id="tm-destination">
+        <option value="*" disabled ${group.to==='*'?'selected':''}>Choose Life Area</option>
+        <option value="" ${group.to===''?'selected':''}>Unassigned</option>${options(group.to)}</select></label>`}
+      <div class="le-row">${btn('tmEnd','Cancel','le-ghost')}${btn('tmAssign',group.mode==='tmDeleteMode'?'Preview deletion':'Preview changes','le-go','',canPreview()?'':'disabled')}</div></div>`
+      : btn('tmStart','Select multiple tags','le-go')
+    return wrap(`${!group && last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
+      ${group ? '' : `<div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
+      ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
+      ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}
+      <label>Filter by Life Area<select id="tm-area-filter">
+        <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
+      <label>Filter by parent tag<select id="tm-parent-filter">
+        <option value="">All tags</option><option value="none" ${filterParent==='none'?'selected':''}>No parent</option>
+        ${parentOptions(names.filter(n=>used.has(key(n)) || 'p:'+key(n)===filterParent),filterParent)}</select></label>
+      <label>Filter by usage<select id="tm-usage">
+        ${usageOptions.map(([value,title])=>'<option value="'+value+'" '+(usage[0]===value?'selected':'')+'>'+title+'</option>').join('')}</select></label>
+      <p class="le-mini">Counts direct tags on visible journal entries across all years. An unused tag can still have children.</p>
       <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
-      <div class="le-row">${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
-      ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>
-      <p id="tm-empty" hidden>No matching tags</p>
-      ${sorted.map(t=>btn('tmSelect','<span>#'+esc(t.name)+(t.area?' · '+esc(t.area):'')+'</span><strong>'+t.count+' ›</strong>',
-        'tm-item',t.name,key(t.name).includes(key(search))?'':'hidden')).join('')}`)
+      <div class="le-row"><span id="tm-shown">${shown.length} shown</span>${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}</div>
+      ${controls}
+      <p id="tm-empty" ${shown.length?'hidden':''}>No matching tags</p>
+      <div class="tm-list">
+      <div class="tm-heading"><span>Tag</span><span>Life Area</span><span>Uses</span></div>
+      ${sorted.map(t=>{
+        const attrs = 'data-count="'+t.count+'" data-parents="'+esc(JSON.stringify(t.parents || []))+'" data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area,t.parents,t.count)?'':'hidden')
+        const parents = t.parents?.length ? `<small>
+          <svg aria-hidden="true" width="17" height="16" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M2 5V4Q2 2 4 2H8L10 4H16Q18 4 18 6V14Q18 16 16 16H4Q2 16 2 14Z M2 7H18"/>
+          </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
+        const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${parents}</span>
+          <span class="tm-area">${esc(t.area || 'Unassigned')}</span>`
+        if (!group) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
+        return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
+      }).join('')}</div>`)
+  }
+  const modes = {tmAreaMode:'Assign Life Area',tmParentMode:'Add parent tag',
+    tmRemoveParent:'Remove parent',tmReplaceParent:'Replace parent',tmMergeMode:'Merge tags',tmDeleteMode:'Delete tags'}
+  const editingLink = () => group.mode==='tmRemoveParent' || group.mode==='tmReplaceParent'
+  const canPreview = () => group.mode==='tmDeleteMode' ? group.ids.size>0 : group.mode==='tmMergeMode' ? group.ids.size>=2 && !!group.destination.trim() :
+    group.ids.size && (!editingLink() || group.from!=='*') &&
+    (group.mode==='tmRemoveParent' || group.to!=='*') &&
+    (group.mode!=='tmReplaceParent' || group.from!==group.to)
+  function updateSelection() {
+    main.querySelector('#tm-count').textContent = group.ids.size+' selected'
+    main.querySelector('[data-do="tmAssign"]').disabled = !canPreview()
   }
   function input(el) {
+    if (el.id==='tm-filter') {
+      for (const row of main.querySelectorAll('[data-related]'))
+        row.hidden = !key(row.dataset.related).includes(key(el.value.trim()))
+      return
+    }
+    if (links && el.type==='checkbox') {
+      const id = key(el.parentElement.dataset.related)
+      if (el.checked) links.selected.add(id)
+      else links.selected.delete(id)
+      return
+    }
     if (el.hasAttribute('data-entry') && finding) {
       if (el.checked) selected.add(el.dataset.entry)
       else selected.delete(el.dataset.entry)
@@ -5486,13 +6059,36 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     if (el.id === 'tm-area') area = el.value
     if (el.id === 'tm-name') target = el.value
-    if (el.id !== 'tm-search') return
-    search = el.value
+    if (group && el.hasAttribute('data-tag-choice')) {
+      const id = key(el.parentElement.dataset.value)
+      if (el.checked) group.ids.add(id)
+      else group.ids.delete(id)
+      return updateSelection()
+    }
+    if (el.id==='tm-merge-name') {
+      group.destination = el.value
+      return updateSelection()
+    }
+    if (el.id==='tm-merge-area') group.mergeArea = el.value
+    if (el.id==='tm-parent-source') {
+      group.from = el.value
+      return updateSelection()
+    }
+    if (el.id==='tm-destination' || el.id==='tm-parent-destination') {
+      group.to = el.value
+      return updateSelection()
+    }
+    if (el.id==='tm-area-filter') filterArea = el.value
+    else if (el.id==='tm-parent-filter') filterParent = el.value
+    else if (el.id==='tm-usage') usage = usageOptions.find(([value])=>value===el.value) || usageOptions[0]
+    else if (el.id==='tm-search') search = el.value
+    else return
     let count = 0
     for (const row of main.querySelectorAll('.tm-item')) {
-      row.hidden = !key(row.dataset.value).includes(key(search.trim()))
+      row.hidden = !matches(row.dataset.value,row.dataset.area,JSON.parse(row.dataset.parents),Number(row.dataset.count))
       if (!row.hidden) count++
     }
+    main.querySelector('#tm-shown').textContent = count+' shown'
     main.querySelector('#tm-empty').hidden = count > 0
   }
   function plan(undo,batch = false,operation = '') {
@@ -5502,7 +6098,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     const rows = []
     if (undo) batch = last.batch
     const conversion = undo ? last.conversion : !batch && converting
-    let label, catalog
+    let label, catalog, assignmentChanges, mergeInfo, deletion
     const before = data.tagCatalog || []
     const without = name => before.filter(t=>key(t.name)!==key(name))
     const add = (e,after,peopleAfter) => rows.push({id:e.id, before:e.entryTags, after,
@@ -5519,7 +6115,137 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         if (!e || e.entryTags !== r.after || (conversion && !Journal.equal(e.people,r.peopleAfter))) return notify('Affected entries changed. Undo would overwrite edits.')
         add(e,r.before,r.peopleBefore)
       }
+      deletion = last.deletion
+      mergeInfo = last.mergeInfo
       label = 'Undo · ' + last.label
+      assignmentChanges = last.assignmentChanges?.map(c=>({name:c.name,from:c.to,to:c.from}))
+    } else if (operation==='tmDelete') {
+      const ids = group.ids
+      if (!ids.size || group.revision!==revision || [...ids].some(id=>!list.has(id)))
+        return notify('Tags changed. Cancel and select again.')
+      const keep = name => !ids.has(key(name))
+      const links = []
+      const remaining = []
+      for (const t of before) {
+        const parents = t.parents || []
+        for (const parent of parents) if (!keep(t.name) || !keep(parent)) links.push('#'+t.name+' → #'+parent)
+        if (!keep(t.name)) continue
+        const next = parents.filter(keep)
+        if (parents.length===next.length) remaining.push(t)
+        else {
+          const updated = {...t,parents:next}
+          if (!next.length) delete updated.parents
+          remaining.push(updated)
+        }
+      }
+      if (!Journal.equal(remaining,before)) catalog = remaining
+      for (const e of events) {
+        const original = tags(e)
+        const next = original.filter(keep)
+        if (next.length!==original.length) add(e,next.join(', '))
+      }
+      deletion = {names:[...ids].map(id=>list.get(id).name),links,untagged:rows.filter(r=>!r.after).length}
+      label = 'Delete '+ids.size+' tag'+(ids.size===1?'':'s')
+    } else if (operation==='tmMerge') {
+      if (group.revision!==revision || [...group.ids].some(id=>!list.has(id)))
+        return notify('Tags changed. Cancel and select again.')
+      const name = group.destination.trim().replace(/^[#＃]+/,'').trim()
+      if (!canPreview() || !name || /[,，#＃]/.test(name)) return notify('Select two or more tags and enter one destination.')
+      const destId = key(name)
+      const dest = list.get(destId)?.name || name
+      const ids = new Set([destId,...group.ids])
+      const members = [...ids].map(id=>list.get(id)).filter(Boolean)
+      const areasUsed = [...new Set(members.map(t=>t.area).filter(Boolean))]
+      const mapped = group.mergeArea || list.get(destId)?.area || (areasUsed.length===1 ? areasUsed[0] : '')
+      if (!mapped && areasUsed.length>1) return notify('These tags have different Life Areas. Choose one for the merged tag.')
+      const unique = names => [...new Map(names.map(n=>[key(n),n])).values()]
+      const parents = unique(members.flatMap(t=>t.parents || []).filter(n=>!ids.has(key(n))))
+      const redirect = n => ids.has(key(n)) ? dest : n
+      const children = []
+      catalog = before.filter(t=>!ids.has(key(t.name))).map(t=>{
+        if (!t.parents?.some(n=>ids.has(key(n)))) return t
+        children.push(t.name)
+        return {...t,parents:unique(t.parents.map(redirect))}
+      })
+      const merged = {...before.find(t=>key(t.name)===destId),name:dest,area:mapped}
+      if (parents.length) merged.parents = parents
+      else delete merged.parents
+      catalog.push(merged)
+      for (const e of events) {
+        const old = tags(e)
+        if (!old.some(n=>ids.has(key(n)) && n!==dest)) continue
+        add(e,unique(old.map(redirect)).join(', '))
+      }
+      const describe = names => names.map(n=>'#'+n).join(', ') || 'None'
+      label = 'Merge '+describe(members.filter(t=>key(t.name)!==destId).map(t=>t.name))+' → #'+dest
+      mergeInfo = {parents:describe(parents),children:describe(children),area:mapped || 'Unassigned',
+        internal:members.some(t=>t.parents?.some(n=>ids.has(key(n))))}
+    } else if (operation==='tmAssign') {
+      if (group.revision!==revision) return notify('Tags changed. Cancel and select again.')
+      if (!canPreview()) return notify('Select tags and complete the assignment.')
+      const old = editingLink() && list.get(group.from.slice(2))
+      const needsParent = group.mode==='tmParentMode' || group.mode==='tmReplaceParent'
+      const parent = needsParent && list.get(group.to.slice(2))
+      if ((editingLink() && !old) || (needsParent && !parent)) return notify('Parent unavailable. Select again.')
+      const directory = new Map(before.map(t=>[key(t.name),t]))
+      assignmentChanges = []
+      for (const id of group.ids) {
+        const tag = list.get(id)
+        if (!tag) return notify('Tags changed. Cancel and select again.')
+        if (old || parent) {
+          const parents = tag.parents || []
+          const position = old ? parents.findIndex(n=>key(n)===key(old.name)) : -1
+          if (old && position<0) continue
+          if (parent && id===key(parent.name)) return notify('Deselect #'+parent.name+' first. A tag cannot be its own parent.')
+          const linked = parent && parents.some(n=>key(n)===key(parent.name))
+          if (!old && linked) continue
+          const next = parents.slice()
+          if (old) next.splice(position,1)
+          if (parent && !linked) next.splice(old ? position : next.length,0,parent.name)
+          const describe = values => values.map(n=>'#'+n).join(', ') || 'No parent'
+          assignmentChanges.push({name:tag.name,from:describe(parents),to:describe(next)})
+          const updated = {...(directory.get(id) || {name:tag.name,area:''}),parents:next}
+          if (!next.length) delete updated.parents
+          directory.set(id,updated)
+          continue
+        }
+        if ((tag.area || '')===group.to) continue
+        assignmentChanges.push({name:tag.name,from:tag.area || '',to:group.to})
+        directory.set(id,{...(directory.get(id) || {name:tag.name}),area:group.to})
+      }
+      if (!assignmentChanges.length) return notify(old?'None of the selected tags has this parent.':'Selected tags already have this assignment.')
+      if (parent && !directory.has(key(parent.name))) directory.set(key(parent.name),{name:parent.name,area:''})
+      catalog = [...directory.values()]
+      const summary = old ? (parent ? 'Replace #'+old.name+' with #'+parent.name : 'Remove parent #'+old.name)
+        : parent ? 'Add parent #'+parent.name : group.to || 'Unassigned'
+      const skipped = group.ids.size-assignmentChanges.length
+      label = summary+' · '+assignmentChanges.length+' tag'+(assignmentChanges.length===1?'':'s')+(skipped?' · '+skipped+' skipped':'')
+    } else if (operation==='tmLinksPreview') {
+      if (links.revision!==revision || !list.has(key(source))) return notify('Tags changed. Reopen the tag.')
+      const changes = []
+      for (const [id,t] of list) {
+        if (links.original.has(id)===links.selected.has(id)) continue
+        const [child,parent] = links.children ? [t.name,source] : [source,t.name]
+        const add = links.selected.has(id)
+        changes.push((add?'Add ':'Remove ')+'#'+child+' → #'+parent)
+        const item = list.get(key(child))
+        item.parents = (item.parents||[]).filter(n=>key(n)!==key(parent))
+        if (add) item.parents.push(parent)
+        if (!item.parents.length) delete item.parents
+      }
+      if (!changes.length) return notify('Choose a different set of links.')
+      const directory = new Map(before.map(t=>[key(t.name),t]))
+      for (const [id,t] of list) {
+        if (!t.parents && !directory.get(id)?.parents) continue
+        const updated = {...(directory.get(id) || {name:t.name,area:''})}
+        if (t.parents) updated.parents = t.parents
+        else delete updated.parents
+        directory.set(id,updated)
+        for (const name of t.parents || [])
+          if (!directory.has(key(name))) directory.set(key(name),{name,area:''})
+      }
+      catalog = [...directory.values()]
+      label = changes.join(' · ')
     } else if (operation) {
       const name = adding ? target.trim().replace(/^[#＃]+/,'').trim() : source
       if (!name || /[,，#＃]/.test(name)) return notify('Enter one tag without commas or #.')
@@ -5527,12 +6253,13 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if (adding && existing) return notify('That tag already exists.')
       if (!adding && !existing) return notify('Tag no longer available.')
       if (operation==='tmRemove') {
+        if (existing.parents?.length || children(list,name).length) return notify('Unlink this tag first.')
         if (existing.count) return notify('Tag is in use.')
         catalog = without(name)
         label = 'Remove unused tag #' + name
       } else {
         if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
-        catalog = [...without(name),{name,area}]
+        catalog = [...without(name),{...before.find(t=>key(t.name)===key(name)),name,area}]
         label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
           + ' · ' + (existing?.count || 0) + ' current journals'
       }
@@ -5546,6 +6273,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         if (after) add(e,after)
       }
     } else if (conversion) {
+      if (list.get(key(source))?.parents?.length || children(list,source).length) return notify('Unlink this tag before converting it.')
       if (without(source).length!==before.length) catalog = without(source)
       const typed = person.trim()
       if (!typed || /[,，\r\n]/.test(typed)) return notify('Enter one person’s name.')
@@ -5575,7 +6303,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if (!finding && source!==dest && without(source).length!==before.length) {
         const mapped = list.get(key(dest))?.area || list.get(key(source))?.area || ''
         catalog = without(source).filter(t=>key(t.name)!==key(dest))
-        catalog.push({name:dest,area:mapped})
+        const update = names => [...new Map(names.map(n=>key(n)===key(source)?dest:n).map(n=>[key(n),n])).values()]
+        catalog = catalog.map(t=>t.parents ? {...t,parents:update(t.parents)} : t)
+        const parents = update([...(list.get(key(source))?.parents||[]),...(list.get(key(dest))?.parents||[])])
+          .filter(n=>key(n)!==key(dest))
+        catalog.push({name:dest,area:mapped,...(parents.length?{parents}:{})})
       }
       label = (merge ? 'Merge' : 'Rename') + ' #' + source + ' → #' + dest + (catalog ? ' · '+(catalog.at(-1).area || 'Unassigned') : '')
       for (const e of events) {
@@ -5586,12 +6318,33 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         add(e,Journal.entryTags(next.join(',')).join(', '))
       }
     }
+    if (catalog && !undo && tagGraph(catalog).cyclic()) return notify('A tag cannot be its own ancestor. Remove the circular link.')
     if (!rows.length && !catalog) return notify('No changes to preview.')
-    preview = {catalog,before,rows, revision, label, undo, conversion, batch}
+    preview = {deletion,mergeInfo,assignmentChanges,catalog,before,rows, revision, label, undo, conversion, batch}
     render()
   }
   async function act(action,value) {
     if (busy) return
+    if (action==='tmStart') group = {ids:new Set(),mode:'tmAreaMode',destination:'',mergeArea:'',from:'*',to:'*',revision:replica.cache.revision}
+    if (Object.hasOwn(modes,action) && group.mode!==action) {
+      if (!editingLink()) group.from = filterParent.startsWith('p:') ? filterParent : '*'
+      group.mode = action
+      group.to = '*'
+    }
+    if (action==='tmEnd') group = null
+    if (action==='tmShown') {
+      for (const row of main.querySelectorAll('.tm-item:not([hidden])')) group.ids.add(key(row.dataset.value))
+    }
+    if (action==='tmClear') group.ids.clear()
+    if (action==='tmAssign') return plan(false,false,group.mode==='tmDeleteMode'?'tmDelete':group.mode==='tmMergeMode'?'tmMerge':action)
+    if (action==='tmCancel' && group) { preview = null; return render() }
+    if (action==='tmParents' || action==='tmChildren') {
+      const list = index(visible(replica.view.data))
+      const childMode = action==='tmChildren'
+      const original = new Set((childMode ? children(list,source) : list.get(key(source))?.parents || []).map(key))
+      links = {original,selected:new Set(original),children:childMode,revision:replica.cache.revision}
+    }
+    if (action==='tmLinksPreview') return plan(false,false,action)
     if (action==='tmCleanup') cleanup = true
     if (action==='tmList') reset()
     if (action==='tmCancel') {
@@ -5654,8 +6407,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       try {
         await replica.applyReviewed(revision,{...data,events,...(p.catalog ? {tagCatalog:p.catalog} : {})})
         if (p.batch && !p.undo) choices.clear()
-        last = p.undo ? null : {catalog:p.catalog,before:p.before,batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
+        last = p.undo ? null : {deletion:p.deletion,mergeInfo:p.mergeInfo,assignmentChanges:p.assignmentChanges,catalog:p.catalog,before:p.before,batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
+        const keep = {filterArea,filterParent,search,usage}
+        if (p.deletion?.names.some(n=>'p:'+key(n)===filterParent)) keep.filterParent = ''
         reset()
+        if (p.assignmentChanges || p.deletion) ({filterArea,filterParent,search,usage} = keep)
         notify(p.undo ? 'Original fields restored.' : p.conversion ? 'Tags and people updated.' : 'Tags updated.')
       } catch {
         preview = null
@@ -5759,7 +6515,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     if (current===stories) return
     labels = groups.map(()=>new Map())
     rows = stories.filter(x=>x.journal).map(x=>{
-      const values = [x.entryTags,x.tags.map(i=>areas[i]),x.people,x.people.flatMap(relationshipsFor)].map((names,i)=>{
+      const values = [x.filterTags || x.entryTags,x.tags.map(i=>areas[i]),x.people,x.people.flatMap(relationshipsFor)].map((names,i)=>{
         if (!names.length) {
           labels[i].set('',groups[i].empty)
           return new Set([''])
@@ -6907,7 +7663,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     const review=x.kind==='checkin'
     return (review?pick('decision','My decision',x.decision,decisions):field('title',books[x.kind][2],x.title,'text'))+
       field('date',review?'Review date':'Date',x.date,'date')+
-      (review?'':pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])]))+
+      (review?'':pick('area','Life area',x.area,['',...window.orderLifeAreas(new Set([...areas,x.area].filter(Boolean)))]))+
       (x.kind==='discovery'?pick('group','Collection',x.group,groups)+pick('featured','Feature on dashboard',x.featured,['No','Yes']):'')+
       Object.entries(fields[x.kind]).map(([k,t])=>field(k,t,x[k])).join('')+
       '<h3>Optional connections</h3>'+note('Select sources to revisit. Linking does not edit a plan, commitment or memory.')+
@@ -7004,7 +7760,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     return wrap('<div class="le-form" id="xp-fields">'+row(save+button('xpDiscard','Discard draft'))+'<p role="status" id="xp-status"></p>'+
       (x.kind==='transformation'?note('All prompts are optional. Save at least one answer.')+Object.entries(promptsForReview).map(([k,t])=>field(k,t,x[k])).join(''):fields[x.kind]?manualFields(x):compare?dimensions.map((t,i)=>box(t,'<div class="xp-pair">'+field('before'+i,'Before',x['before'+i])+field('after'+i,'After',x['after'+i])+'</div>')).join(''):
       (obs?field('date','Observation date',x.date,'date'):
-        field('title','What would I like to try?',x.title,'text')+pick('stage','Stage',x.stage,stages)+pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])])+
+        field('title','What would I like to try?',x.title,'text')+pick('stage','Stage',x.stage,stages)+pick('area','Life area',x.area,['',...window.orderLifeAreas(new Set([...areas,x.area].filter(Boolean)))])+
         '<div class="bk-pair">'+field('start','Start date',x.start,'date')+field('end','End date (optional)',x.end,'date')+'</div>')+
       Object.entries(obs?questions:prompts).map(([k,t])=>field(k,t,x[k])).join('')+
       '<h3>Optional links</h3>'+note('Find goals, values, commitments, dreams, reflections or dated entries. Photos stay with the original entry.')+
@@ -7334,7 +8090,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function sources(){
     const map=new Map()
     for(const name of people)map.set('p:'+name,{group:'People',name,action:'person',ref:name})
-    for(const a of areas)map.set('a:'+a,{group:'Life areas',name:a,action:'balanceArea',ref:a})
+    for(const a of window.orderLifeAreas(areas))map.set('a:'+a,{group:'Life areas',name:a,action:'balanceArea',ref:a})
     for(const [key,x] of Object.entries(data.goals||{}))map.set('g:'+key,{group:'Goals and vision',name:x.title,action:'seeGoal',ref:key})
     for(const x of Object.values(data.valuesLibrary||{}))if(['value','principle'].includes(x.kind))
       map.set('v:'+x.id,{group:'Values and principles',name:x.title,action:'pvDetail',ref:x.id})
@@ -7589,15 +8345,6 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const iconBtn = (act, ico, label, val = '', size = 18, cls = 'le-icon', attr = '') =>
     btn(act, I(ico, size), cls, val, `aria-label="${esc(label)}" ${attr}`)
   // Reorder display copies only, including older snapshots and filtered lists.
-  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
-    const result = [...items]
-    const character = result.findIndex(x => name(x) === 'Character')
-    if (character >= 0 && result.some(x => name(x) === 'Health')) {
-      const [item] = result.splice(character, 1)
-      result.splice(result.findIndex(x => name(x) === 'Health') + 1, 0, item)
-    }
-    return result
-  }
   const defaultAreas = [
     'Health',
     'Character',
@@ -7610,7 +8357,16 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     'Emotional',
     'Spiritual',
     'Quality of Life',
+    'Life Vision',
   ]
+  const areaRank = new Map(defaultAreas.map((name, i) => [name, i]))
+  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
+    const rank = value => areaRank.get(value) ?? defaultAreas.length
+    return [...items].sort((a, b) => {
+      const left = name(a), right = name(b)
+      return rank(left) - rank(right) || String(left).localeCompare(String(right), 'en')
+    })
+  }
   const paintKey = [
     ['#40ac86', '#19765e', '#80e0b8', 'health'],
     ['#b17b50', '#895410', '#ffbd75', 'shieldCheck'],
@@ -7773,11 +8529,11 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
-  const sortedAreaIds = ids => orderAreas([...ids].sort((a,b) => labelOrder.compare(areas[a], areas[b])), i => areas[i])
+  const sortedAreaIds = ids => orderAreas(ids, i => areas[i])
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(x.entryTags).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(hierarchy.specific(x.entryTags)).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -7957,7 +8713,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   function areaView() {
     // Keep original indices for the counts, icons and drill-down links.
-    const rows = Array.from(areas.entries()).filter(([, name]) => name !== 'Apple Journal')
+    const rows = orderAreas(areas.entries(), ([,name])=>name).filter(([, name]) => name !== 'Apple Journal')
     const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
@@ -8381,7 +9137,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
-      ${period.kind!=='Weekly'?link('lsPeriod','My Next Chapter Review',rhythmKey(period)):''}
+      ${period.kind!=='Weekly'?link('lsStudyPeriod','My Lifelong Learning Review',rhythmKey(period))+link('lsJoyPeriod','My Joy & Happiness Review',rhythmKey(period))+link('lsPeriod','My Next Chapter Review',rhythmKey(period)):''}
       ${!browser&&period.kind!=='Weekly'?link('haPeriod','Health & Longevity Review',rhythmKey(period)):''}
       ${!browser&&period.kind!=='Weekly'?link('fiPeriod','Financial Freedom & Life Review',rhythmKey(period)):''}
       ${link('rhReview','Life Alignment Review',rhythmKey(period))}
@@ -8673,7 +9429,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const timeTypes=['Work','Personal']
   const timeFocus=['Family','Friends','Health','Learning','Other']
   const timePrefs=()=>replica.view.data.timePreferences||{}
-  const timeAreas=()=>uniq([...defaultAreas,...areas,...(timePrefs().mapping||[]).map(m=>m.area)]).filter(Boolean)
+  const timeAreas=()=>orderAreas(uniq([...defaultAreas,...areas,...(timePrefs().mapping||[]).map(m=>m.area)]).filter(Boolean))
   function duration(ms){
     if(ms>0&&ms<60000)return 'Under 1 min'
     const minutes=Math.round(ms/60000)
@@ -8767,7 +9523,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       }catch{
         timeFailure='Unable to read totals. Check pairing and connectivity.'+(timeSnapshot?' Showing the previous snapshot.':'')
       }finally{if(token===timeRequest)timeBusy=false}
-      if(!['ttHome','xpCompare','fiSection'].includes(state.view)||token!==timeRequest)return
+      if(!['ttHome','xpCompare','fiSection','fwAlign','fwPage'].includes(state.view)||token!==timeRequest)return
     }else if(action==='ttDisconnect'){
       timeRequest++
       timeSnapshot=null
@@ -8784,7 +9540,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       state.before=timePrefs()[key]||null
       state.options=timeAreas()
       state.names=mapping?uniq([...timeSnapshot.rows.map(r=>r[1]),...(state.before||[]).map(m=>m.name)]).filter(Boolean).sort((a,b)=>a.localeCompare(b)):
-        uniq([...state.options,...(state.before||[]).map(m=>m.area)])
+        orderAreas(uniq([...state.options,...(state.before||[]).map(m=>m.area)]))
     }else if(action==='ttSave'){
       const values=[]
       for(const [i,card] of Array.from($('#tt-editor').children).entries()){
@@ -9057,7 +9813,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     cover('Personal priorities','Life Balance')
     return `<div class="le-length le-balance"><p>Choose the share you want for each area. Use whole percentages totaling 100. Leave areas blank to skip them. Saved targets sync with your journal.</p>
       <div class="le-target-total" role="status">${priorityStatus().message}</div>
-      <div class="le-balance-cards">${Object.entries(state.inputs).map(([name,v])=>
+      <div class="le-balance-cards">${orderAreas(Object.entries(state.inputs), ([name])=>name).map(([name,v])=>
         `<label class="le-target-row"><span>${esc(name)}</span><input inputmode="numeric" type="text" maxlength="3" placeholder="—" data-goal="${esc(name)}" value="${esc(v)}">%</label>`).join('')}</div>
       <div class="le-balance-actions">${btn('saveTargets','Save priorities','le-go')}${btn('clearTargets','Clear all','le-ghost')}</div>
       <p>Clear all and save to remove your targets. Back cancels unsaved changes.</p></div>`
@@ -9576,7 +10332,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const select = (label,key,list) => `<label class="le-field">${label}<select name="${key}">${list.map(v=>'<option value="'+esc(v)+'" '+(v===p[key]?'selected':'')+'>'+esc(v==='Abandoned'?'Retired':v)+'</option>').join('')}</select></label>`
     return `<form id="le-plan-form" class="le-length le-form le-plans">
       ${field(personal?'The life I want to build':'Goal','title')}
-      ${personal?'':select('Life area','area',areas)+select('Horizon','horizon',horizons)+
+      ${personal?'':select('Life area','area',orderAreas(areas))+select('Horizon','horizon',horizons)+
         '<label class="le-field">Custom target date<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
       ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')+'<div id="le-milestones">'+milestoneControls(p)+'</div>'}
       ${personal?'':`<details id="pg-completion" ${p.status==='Completed'?'open':''}><summary>Goal completion reflection · optional</summary>${PersonalGrowth.completion.map(([key,label])=>field(label,key)).join('')}</details>`}
@@ -9611,7 +10367,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     undo()
     render()
   }
-  const centers = {lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -9716,7 +10472,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
           .map((x) => x.topic)
           .filter(Boolean),
       ).map((t) => 't:' + t),
-      ...areas.map((a, i) => 'a:' + i),
+      ...orderAreas(areas.keys(), i=>areas[i]).map(i => 'a:' + i),
     ]
     const labelKey = (k) =>
       k === 'all'
@@ -9864,7 +10620,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x, x.journal ? journalPerson : null)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${Object.values(replica.view.data.dreams||{}).filter(d=>'memory-'+d.id===x.id||d.refs.includes('m:'+x.id)).map(d=>link('drDetail','Dream · '+d.title,d.id)).join('')}
-      ${x.raw.focusDate?link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
+      ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
       <div class="le-row">${btn('growthMark',x.raw.growthMilestone?'Remove personal growth milestone':'Mark as personal growth milestone','le-ghost',x.id)}
       ${x.lesson.trim()?btn('growthLesson','Lesson application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id):''}</div>
  <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
@@ -9889,12 +10645,12 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function searchValues(x, field) {
     switch (field) {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
-      case 'Tag': return x.entryTags
+      case 'Tag': return x.filterTags
       case 'Topic': return [x.topic]
       case 'Person': return x.people
       case 'Year': return [x.date.slice(0, 4)]
       default: return [[x.title, x.note, x.detail, x.date, x.topic,
-        ...x.entryTags.map(name => '#' + name), ...x.people, ...x.people.flatMap(formerNames),
+        ...x.filterTags.map(name => '#' + name), ...x.people, ...x.people.flatMap(formerNames),
         x.lesson, x.next, ...x.tags.map(a => areas[a])].join(' ')]
     }
   }
@@ -10014,7 +10770,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   const bookPage=()=>bookshelf().page()
   function legacy() {
-    return window.LifeLegacy({state,getState:()=>state,data:replica.view.data,stories,people:people(),mediaGrid,
+    return window.LifeLegacy({learningAreas:orderAreas([...new Set([...defaultAreas,...areas])].filter(a=>a&&a!=='Apple Journal')),state,getState:()=>state,data:replica.view.data,stories,people:people(),mediaGrid,
       reviewPeriod,adjacentReview,rhythms,rhythmSources,native,duration,sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
       change,undo,render,savePlanEdit,notify})
   }
@@ -10034,7 +10790,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)
   const valuesPage=()=>lifeValues().page()
   function lifeFocus() {
-    return window.LifeFocus({connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
@@ -10075,10 +10831,10 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bkAnnual:bookPage,bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
-    lsJoy:legacyPage,lsFuture:legacyPage,lsExample:legacyPage,legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
+    lsLearning:legacyPage,lsJoy:legacyPage,lsFuture:legacyPage,lsExample:legacyPage,legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
-    fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
+    fwPage:focusPage,fwOrdinary:focusPage,fwPatterns:focusPage,fwAlign:focusPage,fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
     haHome:healthPage,haSecurity:healthPage,haSection:healthPage,haExample:healthPage,haEditor:healthPage,
     fiHome:financePage,fiSection:financePage,fiEditor:financePage,fiSample:financePage,fiConsent:financePage,fiSecurity:financePage,
@@ -10109,7 +10865,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
     },
     entryTag() {
-      const list = ordered().filter(x => x.entryTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
+      const list = ordered().filter(x => x.filterTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
       cover('#' + state.ref, memories(list.length))
       return '<div class="le-length">' + list.map(x => compact(x, true)).join('') + '</div>'
     },
@@ -10179,7 +10935,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       bkAnnual:'Annual yearbook',bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
-      fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
+      fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
       sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
@@ -10299,6 +11055,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     return lines.join('\n')
   }
 
+  let hierarchy
   let tagAreas = new Map()
   function story(raw) {
     const { id, date, area } = raw
@@ -10338,7 +11095,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       period,
       tags,
       topic,
-      entryTags, manualTags,
+      entryTags, filterTags: hierarchy.expand(entryTags), manualTags,
       title,
       note,
       people,
@@ -10352,6 +11109,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     suggestions = undefined
     reflections = data.reflections
     meta.clear()
+    hierarchy = tagGraph(data.tagCatalog)
     tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
@@ -11311,7 +12069,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
           const x = get(value)
           if (!x) return
           await replica.enqueue(Journal.patch(x.raw, { bookmarked: !x.fav }))
-          if(state.view==='lessons') render(scroller.scrollTop)
+          if(['lessons','fwPage','fwOrdinary'].includes(state.view)) render(scroller.scrollTop)
           notify(x.fav ? 'Bookmark removed' : 'Bookmarked')
           if (!browser) replica.sync()
           return

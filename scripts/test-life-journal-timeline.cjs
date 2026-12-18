@@ -1203,6 +1203,24 @@ test('existing entry can add a saved tag without changing its type', async t => 
   assert.equal(server.data.events[0].entryType,undefined)
 })
 
+for (const phone of [false, true]) test('Web Tag Manager separates parents, areas and counts, phone=' + phone, async t => {
+  const data = fixture()
+  Object.assign(data.events[0], {entryType:'journal', entryTags:'Reading'})
+  data.tagCatalog = [{name:'Reading', area:'Intellectual', parents:['Learning Resources']}, {name:'Learning Resources'}]
+  const {click, get} = await screen(t, {phone, data})
+  await click('tagManager')
+  for (const bulk of [false, true]) {
+    if (bulk) await click('tmStart')
+    const row = get('.tm-item[data-value="Reading"]')
+    assert.equal(row.querySelector('b').textContent, '#Reading')
+    assert.ok(row.querySelector('small svg'))
+    assert.match(row.querySelector('small').textContent, /Learning Resources/)
+    assert.equal(row.querySelector('.tm-area').textContent, 'Intellectual')
+    assert.equal(row.querySelector('strong').textContent, bulk ? '1' : '1 ›')
+    assert.equal(get('.tm-item[data-value="Learning Resources"]').querySelector('small'), null)
+  }
+})
+
 for (const phone of [false, true]) test('Web Tag Manager previews, merges, undoes and renames, phone=' + phone, async t => {
   const data = fixture()
   Object.assign(data.events[0], {entryType:'journal', entryTags:'Walk, Fun'})
@@ -1226,7 +1244,7 @@ for (const phone of [false, true]) test('Web Tag Manager previews, merges, undoe
   assert.equal(server.data.events[0].entryTags,'Hike, Fun')
 })
 
-for (const phone of [true,false]) for (const journal of [true,false]) test('timeline alphabetizes life areas, tags and people, journal='+journal+' phone='+phone, async t => {
+for (const phone of [true,false]) for (const journal of [true,false]) test('timeline uses Life Area order and alphabetizes tags and people, journal='+journal+' phone='+phone, async t => {
   const fields = {area:'Social',areas:['Social','Health','Family'],entryTags:'Work, apple, Garden',people:'Zoe, amy, Ben'}
   if (journal) Object.assign(fields,{entryType:'journal',entryTime:'09:30'})
   const data = fixture()
@@ -1236,7 +1254,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   const original = server.data.events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
-  assert.deepEqual(labels('[data-do="area"]'),['Family','Health','Social'])
+  assert.deepEqual(labels('[data-do="area"]'),['Health','Social','Family'])
   assert.equal(original.area,'Social')
   assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
@@ -1247,7 +1265,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   assert.equal(original.people, fields.people)
 })
 
-for (const phone of [true,false]) for (const journal of [true,false]) test('alphabetical Life Areas on create and edit, journal='+journal+' phone='+phone, async t => {
+for (const phone of [true,false]) for (const journal of [true,false]) test('consistent Life Areas on create and edit, journal='+journal+' phone='+phone, async t => {
   const data = fixture()
   data.relationships={pat:{id:'pat',kind:'circle',person:'Pat',group:'Friends',additionalGroups:['Coach','Business partners'],date:'2026-01-01',history:[],refs:[]}}
   const {get:find,field,click,server} = await screen(t,{phone,data})
@@ -1281,7 +1299,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
     query().dispatchEvent(new (query().ownerDocument.defaultView.Event)('input',{bubbles:true}))
   }
   search('')
-  const sorted = names().sort((a,b) => a.localeCompare(b))
+  const lifeAreaOrder = ['Health','Character','Intellectual','Career','Financial','Love','Parent','Social','Emotional','Spiritual','Quality of Life','Life Vision']
   const artwork = el => [el.getAttribute('style'), el.querySelector('svg').outerHTML]
   const chips = () => [...find('#le-area-tags').children]
   const checkOrder = selected => {
@@ -1296,9 +1314,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
       assert.ok(chip.querySelector('svg'))
     }
     assert.equal(find('#le-area-options').hidden,false)
-    const order = [...selected,...sorted.filter(name => !selected.includes(name) && name !== 'Character')]
-    order.splice(order.indexOf('Health') + 1, 0, 'Character')
-    assert.deepEqual(names(),order)
+    assert.deepEqual(names(),lifeAreaOrder)
     assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.lastElementChild.textContent),selected)
     assert.deepEqual([...find('#le-area-tags').children].map(chip => chip.firstElementChild.textContent),selected)
   }
@@ -1311,7 +1327,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   checkOrder(['Social'])
   await click('choose','Career')
   checkOrder(['Career','Social'])
-  choices()[0].click()
+  await click('choose','Career')
   checkOrder(['Social'])
   await click('choose','Career')
   const created = chips().map(artwork)
@@ -1389,7 +1405,7 @@ for (const phone of [false,true]) test('Tag Explorer sorts selected and remainin
   const data = fixture()
   const groups = [
     ['Art','Books','Music','Travel'],
-    ['Career','Health','Social','Travel'],
+    ['Health','Career','Social','Travel'],
     ['Amy','Ben','Lin','Zoe']
   ]
   data.events = groups[0].map((entryTags,i) => ({
@@ -1406,7 +1422,7 @@ for (const phone of [false,true]) test('Tag Explorer sorts selected and remainin
     assert.deepEqual(names(),group)
     await pick(d)
     await pick(b)
-    assert.deepEqual(names(),[b,d,a,c])
+    assert.deepEqual(names(),i===1?group:[b,d,a,c])
     const chips = () => [...get('.te-summary').querySelectorAll('[data-do="teRemove"]')]
       .filter(el=>JSON.parse(el.dataset.value)[0]===i)
     const labels = () => chips().map(el=>el.getAttribute('aria-label').replace(/^Remove #?/, ''))
@@ -1414,7 +1430,7 @@ for (const phone of [false,true]) test('Tag Explorer sorts selected and remainin
     chips()[0].click()
     assert.deepEqual(labels(),[d])
     assert.equal(get('.te-head strong').textContent,'1 entry')
-    assert.deepEqual(names(),[d,a,b,c])
+    assert.deepEqual(names(),i===1?group:[d,a,b,c])
   }
   await click('teGroup','0')
   assert.deepEqual(names(),['Travel','Art','Books','Music'])

@@ -84,7 +84,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     let body=''
     if(kind==='value') body=field('title','Value name','text')+row(check('core','Core value · up to five','yes',x.core))+
       field('rank','Priority · 1 is highest','number','min="1"')+
-      fold('Related life areas',areas.map(a=>check('areas',a,a,x.areas?.includes(a))).join(''))
+      fold('Related life areas',window.orderLifeAreas(areas).map(a=>check('areas',a,a,x.areas?.includes(a))).join(''))
     if(kind==='principle') body=field('title','My principle')+select('status','Practice',choices(stages))+
       select('origin','Original memory or lesson',[['','No source'],...(x.origin&&!sources.has(x.origin)?[[x.origin,'Earlier source unavailable']]:[]),...entries.filter(s=>s.story).map(s=>[s.key,s.date+' · '+(s.story.lesson||s.title)])])+
       tags(values)

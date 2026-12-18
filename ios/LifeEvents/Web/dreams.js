@@ -253,7 +253,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   function sources(){
     const map=new Map()
     for(const name of people)map.set('p:'+name,{group:'People',name,action:'person',ref:name})
-    for(const a of areas)map.set('a:'+a,{group:'Life areas',name:a,action:'balanceArea',ref:a})
+    for(const a of window.orderLifeAreas(areas))map.set('a:'+a,{group:'Life areas',name:a,action:'balanceArea',ref:a})
     for(const [key,x] of Object.entries(data.goals||{}))map.set('g:'+key,{group:'Goals and vision',name:x.title,action:'seeGoal',ref:key})
     for(const x of Object.values(data.valuesLibrary||{}))if(['value','principle'].includes(x.kind))
       map.set('v:'+x.id,{group:'Values and principles',name:x.title,action:'pvDetail',ref:x.id})

@@ -7,7 +7,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     mood: 'Mood', energy: 'Energy', title: 'Title', notes: 'Notes', area: 'Primary area', areas: 'Life areas',
     people: 'People', sourceColumn: 'Topic', lesson: 'Lesson', action: 'Next step',
   }
-  const show = (value) => esc(Array.isArray(value) ? value.join(', ') : value === false ? 'No' : value || '—')
+  const show = (key, value) => esc(Array.isArray(value) ? (key === 'areas' ? window.orderLifeAreas(value) : value).join(', ') : value === false ? 'No' : value || '—')
   const format = (date) => new Date(date).toLocaleString()
   async function service(kind, fields = {}) {
     if (browser) return window.LifePrivacy.action(kind, fields)
@@ -122,8 +122,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
           section.className = 'le-version'
           section.innerHTML = `<summary>Revision ${number} · ${esc(event.date)}</summary>
             ${Object.entries(changed).map(([key, value]) => `<h3>${fields[key]}</h3>
-            <p>Current</p><blockquote>${show(current[key])}</blockquote>
-            <p>Earlier</p><blockquote>${show(value)}</blockquote>`).join('')}
+            <p>Current</p><blockquote>${show(key, current[key])}</blockquote>
+            <p>Earlier</p><blockquote>${show(key, value)}</blockquote>`).join('')}
             <button type="button" class="le-ghost">Restore these changes</button>`
           const button = section.querySelector('button')
           button.onclick = async () => {

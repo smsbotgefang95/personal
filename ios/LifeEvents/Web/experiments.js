@@ -161,7 +161,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     const review=x.kind==='checkin'
     return (review?pick('decision','My decision',x.decision,decisions):field('title',books[x.kind][2],x.title,'text'))+
       field('date',review?'Review date':'Date',x.date,'date')+
-      (review?'':pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])]))+
+      (review?'':pick('area','Life area',x.area,['',...window.orderLifeAreas(new Set([...areas,x.area].filter(Boolean)))]))+
       (x.kind==='discovery'?pick('group','Collection',x.group,groups)+pick('featured','Feature on dashboard',x.featured,['No','Yes']):'')+
       Object.entries(fields[x.kind]).map(([k,t])=>field(k,t,x[k])).join('')+
       '<h3>Optional connections</h3>'+note('Select sources to revisit. Linking does not edit a plan, commitment or memory.')+
@@ -258,7 +258,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
     return wrap('<div class="le-form" id="xp-fields">'+row(save+button('xpDiscard','Discard draft'))+'<p role="status" id="xp-status"></p>'+
       (x.kind==='transformation'?note('All prompts are optional. Save at least one answer.')+Object.entries(promptsForReview).map(([k,t])=>field(k,t,x[k])).join(''):fields[x.kind]?manualFields(x):compare?dimensions.map((t,i)=>box(t,'<div class="xp-pair">'+field('before'+i,'Before',x['before'+i])+field('after'+i,'After',x['after'+i])+'</div>')).join(''):
       (obs?field('date','Observation date',x.date,'date'):
-        field('title','What would I like to try?',x.title,'text')+pick('stage','Stage',x.stage,stages)+pick('area','Life area',x.area,[...new Set(['',...areas,x.area||''])])+
+        field('title','What would I like to try?',x.title,'text')+pick('stage','Stage',x.stage,stages)+pick('area','Life area',x.area,['',...window.orderLifeAreas(new Set([...areas,x.area].filter(Boolean)))])+
         '<div class="bk-pair">'+field('start','Start date',x.start,'date')+field('end','End date (optional)',x.end,'date')+'</div>')+
       Object.entries(obs?questions:prompts).map(([k,t])=>field(k,t,x[k])).join('')+
       '<h3>Optional links</h3>'+note('Find goals, values, commitments, dreams, reflections or dated entries. Photos stay with the original entry.')+
