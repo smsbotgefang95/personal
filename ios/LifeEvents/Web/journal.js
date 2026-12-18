@@ -229,9 +229,15 @@
     const areaIds = sortedAreaIds(x.tags)
     return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${areaIds.map(tag).join('')}${sortedLabels(x.entryTags).map(name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)).join('')}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
   }
+  // Labels are display text only. Navigation, aliases and saved fields use raw names.
+  let circleLabels = new Map()
+  const journalPerson = name => {
+    const label = circleLabels.get(name)
+    return label ? name + ' (' + label + ')' : name
+  }
   const peerRow = (x) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p, `aria-label="${esc(p)}"`)).join('')}</div>`
+      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(x.journal ? journalPerson(p) : p), 'le-person', p)).join('')}</div>`
       : ''
   const bulletNotes = (text) =>
     text
@@ -2375,7 +2381,7 @@
   }
   const legacyPage=()=>legacy().page()
   function relationships() {
-    return window.LifeRelationships({state,getState:()=>state,data:replica.view.data,stories,people:people(),byPerson,
+    return window.LifeRelationships({journalPerson,state,getState:()=>state,data:replica.view.data,stories,people:people(),byPerson,
       sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,persistDrafts,
       change,undo,render,savePlanEdit,notify})
   }
@@ -2415,7 +2421,7 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
-    btn, esc, compact, cover,
+    btn, esc, compact, cover, journalPerson,
     areaBadge(name) {
       const id = areas.indexOf(name)
       return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`
@@ -2688,6 +2694,7 @@
       .sort((a, b) => b.period.localeCompare(a.period) || b.date.localeCompare(a.date) ||
         (b.raw.entryTime || '').localeCompare(a.raw.entryTime || '') ||
         (b.journal && a.journal ? (b.raw.createdAt || '').localeCompare(a.raw.createdAt || '') : 0))
+    if (!browser) circleLabels = window.circleLabels(data)
     personMap.clear()
     for (const x of stories)
       for (const name of x.people) {
@@ -2999,6 +3006,15 @@
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
+    // Refresh only the captions during sync so the live draft and caret survive.
+    if (!browser && editor && isJournalEditor() && renderedCache !== replica.cache) {
+      const data = replica.view.data
+      circleLabels = window.circleLabels(data)
+      for (const el of main.querySelectorAll('[data-profile-name]')) {
+        const name = el.dataset.profileName
+        el.textContent = journalPerson(PeopleMerge.resolve(data,name))
+      }
+    }
     if (saving || editor || ['lsEditor','bkBuilder','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
@@ -3061,7 +3077,7 @@
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
-    editor?.mount(personIndex, replica.cache.data.peopleAliases)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases, browser ? undefined : journalPerson)
     mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')

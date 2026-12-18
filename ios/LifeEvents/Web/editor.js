@@ -333,7 +333,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
     })
     return true
   }
-  function mount(names, aliases) {
+  function mount(names, aliases, journalPerson) {
     const container = document.getElementById('le-people')
     if (!container) return
     mountLinks()
@@ -402,7 +402,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, st
         if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
       },
     })
-    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases })
+    picker = window.JournalPeople.mount(container, { value: draft?.people ?? raw?.people ?? '', names, aliases, displayPerson: journal ? journalPerson : undefined })
     container.addEventListener('input', () => {
       const warning = container.closest('form').querySelector('.le-error')
       if (warning.textContent === personWarning) warning.textContent = ''

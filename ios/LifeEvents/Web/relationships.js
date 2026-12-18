@@ -12,7 +12,21 @@ window.relationshipGroupLabel = value => ({
   'Colleagues / business partners': 'Coworker / business partner',
 })[value] || value
 
-window.LifeRelationships=function({state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
+// Use the same current profile and custom group precedence as the circle directory.
+window.circleLabels = data => {
+  const labels = new Map()
+  const profiles = Object.values(data.relationships || {}).filter(row=>row.kind==='circle')
+    .sort((a,b)=>b.date.localeCompare(a.date))
+  for (const profile of profiles) {
+    const person = PeopleMerge.normalize(data,profile.person)
+    if (!person || labels.has(person)) continue
+    const group = profile.group === 'Custom' ? '' : window.relationshipGroupLabel(profile.group)
+    labels.set(person,profile.custom?.trim() || group || '')
+  }
+  return labels
+}
+
+window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
   planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const menu={
     circle:['My Relationship Circle','People, groups and how we met','leaf'],
@@ -133,7 +147,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     }
     if(key==='timeline'){
       const events=person?byPerson(person):stories.filter(s=>s.people.length)
-      const items=events.map(s=>({date:s.date,html:box((s.journal?'Journal':'Memory')+(s.raw.growthMilestone?' · Milestone':''),memory(s)+note(s.people.join(', '))+(s.lesson?note(s.lesson):'')+(s.raw.appleResources?.length?note('Photos & videos') :''))}))
+      const items=events.map(s=>({date:s.date,html:box((s.journal?'Journal':'Memory')+(s.raw.growthMilestone?' · Milestone':''),memory(s)+note((s.journal?s.people.map(journalPerson):s.people).join(', '))+(s.lesson?note(s.lesson):'')+(s.raw.appleResources?.length?note('Photos & videos') :''))}))
       for(const x of matches) if(x.kind==='timeline'||(x.kind==='shared'&&!linked(x)&&stages.indexOf(x.stage)>=2)) items.push({date:x.when||x.date,html:card(x)})
       const limit=state.limit||30
       body=items.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,limit).map(i=>i.html).join('')+

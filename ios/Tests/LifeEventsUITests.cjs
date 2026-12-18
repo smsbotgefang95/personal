@@ -3426,3 +3426,45 @@ for (const phone of [true, false]) test('People row Edit with and without memori
   assert.equal(select('[name=person]').value, 'Alex New')
   assert.equal(select('[name=group]').value, 'In-law')
 })
+
+for (const phone of [false,true]) test('Journal names follow current profile labels without changing people or tags '+phone,async t=>{
+  const {remote,select,action,click,data,bridge,field}=await screen(t,phone)
+  await remote(d=>{
+    Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',people:'Pat, 小林, Sam',entryTags:'Travel'})
+    Object.assign(d.events[2],{entryType:'journal',entryTime:'09:30',people:'Pat'})
+    d.peopleAliases=[['Patti','Pat']]
+    d.relationships={
+      p:{id:'p',kind:'circle',person:'Patti',date:'2025-01-01',group:'Friends',history:[],refs:[]},
+      l:{id:'l',kind:'circle',person:'小林',date:'2025-01-01',group:'Custom',custom:'姐姐 <家人>',history:[],refs:[]},
+      other:{id:'other',kind:'thanks',person:'Sam',date:'2025-01-02',group:'Family',history:[],refs:[]}
+    }
+  })
+  const original=copy(data().events)
+  assert.equal(action('person','Pat').textContent,'Pat (Friend)')
+  assert.equal(action('person','小林').textContent,'小林 (姐姐 <家人>)')
+  assert.equal(action('person','Sam').textContent,'Sam')
+  await click('read','first')
+  assert.equal(action('person','Pat').textContent,'Pat (Friend)')
+  await remote(d=>{d.relationships.p.group='Mentors'})
+  assert.equal(action('person','Pat').textContent,'Pat (Mentor)')
+  await click('edit')
+  const chips=()=>select('#le-person-tags').textContent
+  assert.match(chips(),/Pat \(Mentor\)/)
+  field('notes','Unsaved draft')
+  await remote(d=>{d.relationships.p.custom='老师'})
+  assert.match(chips(),/Pat \(老师\)/)
+  assert.equal(select('[name=notes]').value,'Unsaved draft')
+  field('notes',original[0].notes)
+  assert.deepEqual(data().events,original)
+  assert.equal(bridge.pushes.length,0)
+  await click('save')
+  assert.equal(data().events[0].people,original[0].people)
+  assert.equal(data().events[0].entryTags,'Travel')
+  await click('timeline')
+  await click('tagExplorer')
+  assert.equal(select('.te').querySelectorAll('[data-do="teGroup"]').length,3)
+  assert.equal(select('.te').textContent.split('Pat (老师)').length-1,2)
+  await remote(d=>{delete d.relationships.p})
+  assert.ok(!select('.te').textContent.includes('Pat (老师)'))
+  assert.equal(data().events[2].people,'Pat')
+})
