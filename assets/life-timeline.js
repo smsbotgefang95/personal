@@ -10730,7 +10730,11 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     const scopedTags = scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))
     const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags || (scope === 'Parent Tag' && memoryFilters.has('Tag')) ? choices.size : 8)
     $('#le-suggestions').innerHTML = optionsForSearch
-      .map(value => btn('searchExact', esc(value), 'le-ghost', value)).join('')
+      .map(value => {
+        if (scope !== 'Life Areas') return btn('searchExact', esc(value), 'le-ghost', value)
+        const id = areas.indexOf(value)
+        return btn('searchExact', areaIcon(id) + esc(value), 'le-tag', value, `style="${badgePaint(id)}"`)
+      }).join('')
     return matches
   }
   function matchesValue(value, {term, exact}) {

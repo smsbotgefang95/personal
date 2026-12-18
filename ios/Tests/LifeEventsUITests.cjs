@@ -5715,3 +5715,16 @@ for (const phone of [false,true]) test('Selected tag limits parents and areas on
   await click('searchScope','Life Areas')
   assert.deepEqual(choices(),['Social'])
 })
+
+for (const phone of [true,false]) test('Life Areas search uses sidebar order, colors and icons '+phone, async t => {
+  const {remote,select,click} = await screen(t,phone)
+  await remote(d => Object.assign(d.events[0], {area:'Life Vision', areas:lifeAreaOrder.slice().reverse()}))
+  await click('search')
+  await click('searchScope','Life Areas')
+  const buttons = Array.from(select('#le-suggestions').children)
+  assert.deepEqual(buttons.map(b => b.textContent),lifeAreaOrder)
+  assert.ok(buttons.every(b => b.matches('.le-tag[data-do="searchExact"]') && b.style.getPropertyValue('--dot')))
+  assert.equal(new Set(buttons.map(b => b.style.getPropertyValue('--dot'))).size,12)
+  assert.equal(new Set(buttons.map(b => b.querySelector('svg').innerHTML)).size,12)
+  await click('searchExact','Health')
+})
