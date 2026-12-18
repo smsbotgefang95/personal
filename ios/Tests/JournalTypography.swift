@@ -1,4 +1,4 @@
-// From repo root: swiftc -parse-as-library ios/Tests/LifeEventHeight.swift -o /tmp/event-height && /tmp/event-height
+// From repo root: swiftc -parse-as-library ios/Tests/JournalTypography.swift -o /tmp/journal-typography && /tmp/journal-typography
 import AppKit
 import WebKit
 
@@ -9,12 +9,21 @@ struct JournalTypography {
         var failed = false
         for file in ["ios/LifeEvents/Web/journal.css"] {
             let css = try String(contentsOfFile: file, encoding: .utf8)
-            for width in [375, 759, 760, 1024] {
+            for width in [320, 375, 402, 759, 760, 1024] {
                 let view = WKWebView(frame: NSRect(x: 0, y: 0, width: CGFloat(width), height: 874))
                 let result: [Double] = try await withCheckedThrowingContinuation { continuation in
                     view.callAsyncJavaScript("""
                     document.head.appendChild(document.createElement('style')).textContent = css
-                    document.body.innerHTML = '<main id="le-journal"><section class="le-detail"><div class="le-note"><span>A</span><span class="le-paragraph-gap"></span><span>B</span></div></section><div class="le-field"><div class="le-rich le-note-editor" contenteditable="true"><div><span>A</span></div><div class="le-blank-row"><br></div><div><span>B</span></div></div></div></main>'
+                    document.body.style.margin = '0'
+                    document.body.innerHTML = `
+                      <main id="le-journal"><div id="le-content">
+                        <section class="le-length le-detail le-prose">
+                          <p class="le-note"><span>A</span><span class="le-paragraph-gap"></span><span>B</span></p>
+                        </section>
+                        <div class="le-length"><form id="le-editor" class="le-form"><div class="le-field">
+                          <div class="le-rich le-note-editor" contenteditable="true"><div><span>A</span></div><div class="le-blank-row"><br></div><div><span>B</span></div></div>
+                        </div></form></div>
+                      </div></main>`
                     function distance(selector) {
                       const rows = document.querySelectorAll(selector+' span:not(.le-paragraph-gap)')
                       return rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top
@@ -27,13 +36,41 @@ struct JournalTypography {
                       result.push(Number(read.color === edit.color && read.fontSize === edit.fontSize &&
                         parseFloat(edit.fontSize) === (innerWidth <= 759 ? 16 : 15)))
                     }
+                    const reader = document.querySelector('.le-note')
+                    const editor = document.querySelector('.le-rich')
+                    const sample = '周末的计划是去公园散步，然后回家读书。 A walk in the park, then a good book. '.repeat(34)
+                    reader.textContent = sample
+                    editor.innerHTML = '<div></div>'
+                    editor.firstChild.textContent = sample
+                    editor.focus()
+                    function breaks(text) {
+                      const range = document.createRange()
+                      const starts = []
+                      let bottom = -Infinity
+                      for (let i = 0; i < text.length; i++) {
+                        range.setStart(text,i)
+                        range.setEnd(text,i+1)
+                        const rect = range.getBoundingClientRect()
+                        if (rect.top >= bottom) { starts.push(i); bottom = rect.bottom }
+                      }
+                      return starts
+                    }
+                    const style = getComputedStyle(editor)
+                    const inset = parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)
+                    result.push(Number(reader.clientWidth === editor.clientWidth - 2 * parseFloat(style.paddingLeft) &&
+                      reader.getBoundingClientRect().left === editor.getBoundingClientRect().left + inset &&
+                      document.documentElement.scrollWidth === innerWidth))
+                    const lines = breaks(reader.firstChild)
+                    result.push(Number(lines.length > 1 && lines.join() === breaks(editor.firstChild.firstChild).join()))
+                    editor.scrollTop = 80
+                    result.push(Number(editor.scrollTop > 0))
                     return result
                     """, arguments: ["css": css], in: nil, in: .page) { response in
                         continuation.resume(with: response.map { $0 as! [Double] })
                     }
                 }
-                print(file, "viewport, reader, editor, light match, dark match", result)
-                if result[0] != Double(width) || result[1] != result[2] || result.suffix(2).contains(0) { failed = true }
+                print(file, "viewport, reader, editor, light match, dark match, width, wrapping, scrolling", result)
+                if result[0] != Double(width) || result[1] != result[2] || result.suffix(5).contains(0) { failed = true }
             }
         }
         if failed { exit(1) }
