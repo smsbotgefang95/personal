@@ -80,9 +80,12 @@ window.JournalPeople = (() => {
       clearMessage()
       root.dispatchEvent(new Event('input', { bubbles: true }))
     }
+    const alphabetical = (a,b) => key(a.name).localeCompare(key(b.name))
+    // Sort a display copy so saving preserves the original selection order.
+    const sortedSelection = () => [...selected].map(([id,name]) => ({id,name})).sort(alphabetical)
     function renderTags() {
       tags.replaceChildren()
-      for (const [id, name] of selected) {
+      for (const [idx, {id, name}] of sortedSelection().entries()) {
         const tag = document.createElement('span')
         const caption = document.createElement('span')
         caption.textContent = name
@@ -91,7 +94,6 @@ window.JournalPeople = (() => {
         remove.textContent = '×'
         remove.setAttribute('aria-label', 'Remove ' + name)
         remove.addEventListener('click', (event) => {
-          const idx = [...selected.keys()].indexOf(id)
           selected.delete(id)
           close()
           changed()
@@ -153,14 +155,12 @@ window.JournalPeople = (() => {
       for (const [id, name] of directory) {
         if (!selected.has(id) && matches(id)) results.push({ name })
       }
-      const alphabetical = (a,b) => key(a.name).localeCompare(key(b.name))
       results.sort(alphabetical)
       const aliasKey = key(canonical(typed))
       const exact = directory.get(aliasKey) || previous.get(typed) || folded.get(term)
       if (term && !exact) results.splice(3, 0, { name: typed, create: true })
-      const checked = [...selected].filter(([id]) => matches(id))
-        .map(([,name]) => ({name, checked:true}))
-        .sort(alphabetical)
+      const checked = sortedSelection().filter(({id}) => matches(id))
+        .map(({name}) => ({name, checked:true}))
       results = checked.concat(results)
       list.replaceChildren()
       for (const [i, result] of results.entries()) {
