@@ -473,3 +473,66 @@ actor JournalBridge {
         }
     }
 }
+
+// Separate from JournalBridge's cache, transport, JavaScript merge and backups.
+struct LocalHealthVault {
+    let root: URL
+    let testKey: SymmetricKey?
+    init(root: URL = URL.applicationSupportDirectory.appendingPathComponent("LifeCompassPrivateHealth",isDirectory:true),
+         testKey: SymmetricKey? = nil) {
+        self.root = root
+        self.testKey = testKey
+    }
+    private func key(create: Bool) throws -> SymmetricKey {
+        if let testKey { return testKey }
+        var query: [String:Any] = [
+            kSecClass as String:kSecClassGenericPassword,
+            kSecAttrService as String:"com.homehomehooray.personal.LifeEvents.localHealth.v1",
+            kSecAttrAccount as String:"vault", kSecAttrSynchronizable as String:false
+        ]
+        var item: CFTypeRef?
+        var lookup = query
+        lookup[kSecReturnData as String] = true
+        let result = SecItemCopyMatching(lookup as CFDictionary,&item)
+        if result == errSecSuccess, let data = item as? Data, data.count == 32 { return SymmetricKey(data:data) }
+        guard result == errSecItemNotFound, create else { throw JournalError.keychain }
+        let key = SymmetricKey(size:.bits256)
+        query[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
+        #if os(iOS)
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        #endif
+        guard SecItemAdd(query as CFDictionary,nil) == errSecSuccess else { throw JournalError.keychain }
+        return key
+    }
+    func read(_ name:String) throws -> Data? {
+        guard name == "records" || UUID(uuidString:name) != nil else { throw JournalError.invalid }
+        let file = root.appendingPathComponent(name)
+        guard FileManager.default.fileExists(atPath:file.path) else { return nil }
+        let box = try AES.GCM.SealedBox(combined:Data(contentsOf:file))
+        return try AES.GCM.open(box,using:key(create:false),authenticating:Data(name.utf8))
+    }
+    func write(_ data:Data, name:String) throws {
+        guard name == "records" || UUID(uuidString:name) != nil else { throw JournalError.invalid }
+        var folder = root
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try folder.setResourceValues(flags)
+        let empty = try FileManager.default.contentsOfDirectory(atPath:root.path).isEmpty
+        let key = try key(create:empty)
+        guard let sealed = try AES.GCM.seal(data,using:key,authenticating:Data(name.utf8)).combined else { throw JournalError.storage }
+        #if os(iOS)
+        try sealed.write(to:root.appendingPathComponent(name),options:[.atomic,.completeFileProtection])
+        #else
+        try sealed.write(to:root.appendingPathComponent(name),options:.atomic)
+        #endif
+    }
+    func records() throws -> [String:Any] {
+        guard let bytes = try read("records") else { return [:] }
+        guard let values = try JSONSerialization.jsonObject(with:bytes) as? [String:Any] else { throw JournalError.storage }
+        return values
+    }
+    func save(_ values:[String:Any]) throws {
+        try write(JSONSerialization.data(withJSONObject:values),name:"records")
+    }
+}

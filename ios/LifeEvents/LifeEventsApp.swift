@@ -261,6 +261,16 @@ private struct JournalWindow: View {
         }
 #endif
         .quickLookPreview($host.mediaURL)
+        .fileImporter(isPresented:$host.importingHealth,allowedContentTypes:[.pdf,.image]) { host.importHealth($0) }
+        .sheet(item:$host.healthPreview) { item in
+            VStack {
+                Button("Close") { host.healthPreview = nil }
+                BookCanvas(document:item.document)
+            }.padding().frame(minWidth:280,minHeight:320)
+        }
+        .alert("Private health records",isPresented:Binding(get:{host.healthMessage != nil},set:{if !$0 {host.healthMessage = nil}})){
+            Button("OK"){ host.healthMessage = nil }
+        } message: { Text(host.healthMessage ?? "") }
         .sheet(item: $host.archiveCopy) { copy in ArchiveProof(copy:copy) }
         .sheet(item: $host.printCopy) { copy in BookProof(copy: copy) }
         .sheet(isPresented: $host.pairing, onDismiss: { host.endPairing(false) }) {
@@ -437,9 +447,39 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         }
     }
 
+    private let vault = LocalHealthVault()
+    private var healthOpen = false
+    private var healthParent: String?
+    @Published var importingHealth = false
+    @Published var healthPreview: HealthPreview?
+    @Published var healthMessage: String?
+    private let healthLockKey = "LifeCompassPrivateHealthLock"
+    func importHealth(_ result:Result<URL,Error>) {
+        defer { healthParent = nil }
+        guard let parent = healthParent, case .success(let url) = result else { return }
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let size = try url.resourceValues(forKeys:[.fileSizeKey]).fileSize
+            guard let size, size <= 12000000 else { throw JournalError.invalid }
+            let bytes = try Data(contentsOf:url)
+            guard bytes.count <= 12000000, HealthPreview(bytes) != nil else { throw JournalError.invalid }
+            var all = try vault.records()
+            guard var entry = all[parent] as? [String:Any] else { throw JournalError.invalid }
+            let id = UUID().uuidString
+            entry["files"] = (entry["files"] as? [String] ?? []) + [id]
+            all[parent] = entry
+            try vault.write(bytes,name:id)
+            do { try vault.save(all) }
+            catch { try? FileManager.default.removeItem(at:vault.root.appendingPathComponent(id)); throw error }
+            healthOpen = false
+            command("healthLock")
+            healthMessage = "Attachment saved on this device. Reveal your records again to see it."
+        } catch { healthMessage = "Could not attach this file. Choose a readable photo or unlocked PDF up to 12 MB." }
+    }
     private var active = false
     func sceneChanged(_ phase: ScenePhase) {
-        if active && phase != .active { command("financeLock") }
+        if active && phase != .active { healthOpen = false; healthPreview = nil; command("healthLock"); command("financeLock") }
         active = phase == .active
         if active { retryPushRegistration() }
         webView?.isHidden = !active
@@ -625,6 +665,68 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             }
             return
         }
+        if op == "localHealth" {
+            guard active, let mode = input["mode"] as? String else { replyHandler(nil,"inactive"); return }
+            let locked = UserDefaults.standard.bool(forKey:healthLockKey)
+            if mode == "close" { healthOpen = false; replyHandler(true,nil); return }
+            if mode == "status" { replyHandler(["locked":locked],nil); return }
+            if mode == "open" || mode == "toggle" {
+                Task { @MainActor in
+                    do {
+                        if locked || mode == "toggle" {
+                            let ok = try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
+                                localizedReason:"Verify access to private Life Compass health records.")
+                            guard ok else { throw JournalError.unauthorized }
+                            for _ in 0..<20 where !active { try await Task.sleep(nanoseconds:50_000_000) }
+                        }
+                        guard active else { throw JournalError.unauthorized }
+                        if mode == "toggle" {
+                            UserDefaults.standard.set(!locked,forKey:healthLockKey)
+                            healthOpen = false
+                            replyHandler(["locked":!locked],nil)
+                        } else {
+                            let all = try vault.records()
+                            healthOpen = true
+                            replyHandler(["records":all],nil)
+                        }
+                    } catch { replyHandler(nil,"unavailable") }
+                }
+                return
+            }
+            guard healthOpen, let id = input["id"] as? String else { replyHandler(nil,"locked"); return }
+            do {
+                var all = try vault.records()
+                if mode == "remove", UUID(uuidString:id) != nil, let record = all[id] as? [String:Any] {
+                    all[id] = nil
+                    try vault.save(all)
+                    for name in (record["files"] as? [String] ?? []) where UUID(uuidString:name) != nil {
+                        try? FileManager.default.removeItem(at:vault.root.appendingPathComponent(name))
+                    }
+                } else if mode == "attach", all[id] != nil, !importingHealth {
+                    healthParent = id
+                    importingHealth = true
+                } else if mode == "preview", let bytes = try vault.read(id), let preview = HealthPreview(bytes) {
+                    healthPreview = preview
+                } else if ["draft","save","discard"].contains(mode), ["vision","metrics","history"].contains(id) {
+                    let draft = "draft:"+id
+                    if mode == "discard" { all[draft] = nil }
+                    else {
+                        guard var entry = input["value"] as? [String:String], entry["kind"] == id else { throw JournalError.invalid }
+                        if mode == "draft" { all[draft] = entry }
+                        else {
+                            let key = UUID().uuidString
+                            entry["id"] = key
+                            entry["created"] = ISO8601DateFormatter().string(from:Date())
+                            all[key] = entry
+                            all[draft] = nil
+                        }
+                    }
+                    try vault.save(all)
+                } else { throw JournalError.invalid }
+                replyHandler(["ok":true],nil)
+            } catch { replyHandler(nil,"storage") }
+            return
+        }
         if op == "financeAccess" {
             guard active, let mode = input["mode"] as? String,
                   ["open","status","enable","disable"].contains(mode) else {
@@ -681,6 +783,29 @@ private struct JournalPage: NSViewRepresentable {
 }
 #endif
 
+private struct HealthPreview: Identifiable {
+    let id = UUID()
+    let document: PDFDocument
+    init?(_ bytes:Data) {
+        if let pdf = PDFDocument(data:bytes), !pdf.isLocked, pdf.pageCount > 0 {
+            document = pdf
+            return
+        }
+        guard let source = CGImageSourceCreateWithData(bytes as CFData,nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source,0,[
+                  kCGImageSourceCreateThumbnailFromImageAlways:true,
+                  kCGImageSourceCreateThumbnailWithTransform:true,
+                  kCGImageSourceThumbnailMaxPixelSize:3000] as CFDictionary) else { return nil }
+        #if os(macOS)
+        let photo = NSImage(cgImage:image,size:.zero)
+        #else
+        let photo = UIImage(cgImage:image)
+        #endif
+        guard let page = PDFPage(image:photo) else { return nil }
+        document = PDFDocument()
+        document.insert(page,at:0)
+    }
+}
 private struct BookCopy: Identifiable {
     let id = UUID()
     let bytes: Data
