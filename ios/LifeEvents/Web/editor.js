@@ -346,6 +346,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     })
     return true
   }
+  let formatted = draft?.formatted ?? (raw?.noteFormat === "markdown")
   function mount(names, aliases, displayPerson) {
     const container = document.getElementById('le-people')
     if (!container) return
@@ -371,6 +372,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       })
     }
     // Use the native input event so Return also works on the iPhone keyboard.
+    if (journal) mountJournalTools(notes, esc, () => { formatted = true }, formatted)
     if (!journal && !mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
@@ -427,6 +429,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
+      ...(formatted ? {formatted} : {}),
       id: raw?.id ?? ensureId(), createdAt, base: raw,
       ...(quarter?{quarter,planning:readPlanning(controls)}:{}),
       linkedIds: [...linked], reviewPeriod: review, promptIndex: guided ? promptIndex : undefined,
@@ -513,8 +516,99 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       }
     }
     if (raw?.actionStatus && 'action' in fields) fields.actionStatus = 'Open'
+    if (journal && formatted && raw?.noteFormat !== "markdown") fields.noteFormat = "markdown"
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
   return { html, mount, save, snapshot, guided, syncAreas }
+}
+
+// Only interpret markup for entries that opted in through the toolbar.
+window.journalProse = (text, esc) => text.split(/\r?\n/).map(line => {
+  const heading = line.startsWith('## ')
+  const body = esc(heading ? line.slice(3) : line)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>')
+  return heading ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
+}).join('\n').replace(/\n(?:[ \t]*\n)+/g, '<span class="le-paragraph-gap"></span>')
+
+function mountJournalTools(notes, esc, enable, formatted) {
+  const bar = document.createElement('div')
+  bar.className = 'le-format'
+  bar.setAttribute('role','group')
+  bar.setAttribute('aria-label','Journal formatting')
+  const preview = document.createElement('div')
+  preview.className = 'le-note le-preview'
+  preview.hidden = true
+  notes.parentElement.before(bar)
+  notes.parentElement.after(preview)
+  const render = () => {
+    if (!preview.hidden) preview.innerHTML = formatted ? window.journalProse(notes.value, esc) : esc(notes.value)
+  }
+  notes.addEventListener('input', render)
+  const prefixes = {Heading:'## ', Bullets:'• ', Numbers:'1. '}
+  function apply(name) {
+    const value = notes.value
+    let a = notes.selectionStart, b = notes.selectionEnd
+    const mark = {Bold:'**', Italic:'_'}[name]
+    let replacement, start, end
+    if (mark) {
+      const n = mark.length
+      const unwrap = a >= n && value.slice(a-n,a) === mark && value.startsWith(mark,b)
+      if (unwrap) { a -= n; b += n }
+      const part = value.slice(a,b)
+      const remove = unwrap || (part.length >= 2*n && part.startsWith(mark) && part.endsWith(mark))
+      replacement = remove ? part.slice(n,-n) : mark + part + mark
+      start = a + (remove ? 0 : n)
+      end = a + replacement.length - (remove ? 0 : n)
+    } else {
+      const caret = a === b
+      if (!caret && value[b-1] === '\n') b--
+      a = value.slice(0,a).lastIndexOf('\n') + 1
+      const newline = value.indexOf('\n', b)
+      b = newline < 0 ? value.length : newline
+      const lines = value.slice(a,b).split('\n')
+      const matches = line => name === 'Numbers' ? /^\d+\. /.test(line) : line.startsWith(prefixes[name])
+      const remove = lines.every(line => !line || matches(line)) && lines.some(matches)
+      let number = 0
+      replacement = lines.map(line => {
+        if (!line && lines.length > 1) return ''
+        const prefix = name === 'Numbers' ? ++number + '. ' : prefixes[name]
+        return (remove ? '' : prefix) + line.replace(/^(?:##|•|\d+\.) /,'')
+      }).join('\n')
+      end = a + replacement.length
+      start = caret ? end : a
+    }
+    notes.focus()
+    notes.setSelectionRange(a,b)
+    formatted = true
+    enable()
+    // Native insertion keeps the operation in WebKit's undo history.
+    if (!document.execCommand?.('insertText', false, replacement)) {
+      notes.setRangeText(replacement,a,b)
+      notes.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    notes.setSelectionRange(start,end)
+    render()
+  }
+  for (const [name,label] of Object.entries({Bold:'B',Italic:'I',Heading:'Heading',Bullets:'• List',Numbers:'1. List',Preview:'Preview'})) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = label
+    button.title = name
+    button.setAttribute('aria-label',name)
+    button.onmousedown = event => event.preventDefault()
+    button.onclick = () => {
+      if (name !== 'Preview') return apply(name)
+      preview.hidden = !preview.hidden
+      button.setAttribute('aria-pressed',String(!preview.hidden))
+      render()
+    }
+    bar.append(button)
+  }
+  notes.addEventListener('keydown', event => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
+    const name = {b:'Bold',i:'Italic'}[event.key.toLowerCase()]
+    if (name) { event.preventDefault(); apply(name) }
+  })
 }
