@@ -12,6 +12,21 @@ window.relationshipGroupLabel = value => ({
   'Colleagues / business partners': 'Coworker / business partner',
 })[value] || value
 
+// Keep the primary group and custom override intact on legacy profiles.
+function profileGroups(profile) {
+  const primary = profile.custom?.trim() || (profile.group==='Custom' ? '' : window.relationshipGroupLabel(profile.group))
+  const names = [primary,...(profile.additionalGroups||[]).map(window.relationshipGroupLabel),
+    ...(profile.additionalCustom||'').split(/\r?\n/)]
+  const unique = new Map()
+  for (const value of names) {
+    const title = value?.trim()
+    if (!title) continue
+    const key = title.normalize('NFC').toLowerCase()
+    if (!unique.has(key)) unique.set(key,title)
+  }
+  return [...unique.values()]
+}
+
 // Use the same current profile and custom group precedence as the circle directory.
 window.circleLabels = data => {
   const labels = new Map()
@@ -20,8 +35,7 @@ window.circleLabels = data => {
   for (const profile of profiles) {
     const person = PeopleMerge.normalize(data,profile.person)
     if (!person || labels.has(person)) continue
-    const group = profile.group === 'Custom' ? '' : window.relationshipGroupLabel(profile.group)
-    labels.set(person,profile.custom?.trim() || group || '')
+    labels.set(person,profileGroups(profile))
   }
   return labels
 }
@@ -38,7 +52,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   const stages=['Idea','Planned','Completed','Remembered','Reflected upon']
   const fields={
-    circle:{group:'Group',custom:'Custom group',met:'How and when we met',meaning:'What they mean to me',appreciate:'What I appreciate',lesson:'Lessons from them',experience:'Shared experiences',intent:'How I want to nurture our relationship',birthday:'Birthday',anniversary:'Anniversary',occasion:'Other important date',important:'Occasion',mind:'On my mind'},
+    circle:{group:'Primary group',custom:'Custom group',met:'How and when we met',meaning:'What they mean to me',appreciate:'What I appreciate',lesson:'Lessons from them',experience:'Shared experiences',intent:'How I want to nurture our relationship',birthday:'Birthday',anniversary:'Anniversary',occasion:'Other important date',important:'Occasion',mind:'On my mind'},
     timeline:{title:'Milestone',story:'What changed',lesson:'What I learned'},
     stay:{together:'Last meaningful time together',talk:'Last meaningful conversation',reconnect:'I want to reconnect',promise:'Promise or follow-up',time:'Time I want to spend together',rhythm:'How often would I like to connect?',reminder:'Remind me on my dashboard',done:'Follow-up complete'},
     thanks:{did:'What they did',why:'Why it mattered',appreciate:'What I appreciate',thank:'What to thank them for',lesson:'What I learned',expressed:'I expressed my gratitude'},
@@ -83,6 +97,18 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+label+input+'</label>'
   }
+  function additional(x) {
+    const choices = groupChoices('').filter(g=>g && g!=='Custom')
+    const boxes = choices.map(g=>'<label class="fw-choice"><input type="checkbox" name="additionalGroups" value="'+esc(g)+'" '+
+      ((x.additionalGroups||[]).includes(g)?'checked':'')+'>'+esc(window.relationshipGroupLabel(g))+'</label>').join('')
+    return note('A custom group replaces the primary label. Use additional relationships to keep both.')+
+      fold('Additional relationships', '<div class="rc-groups">'+boxes+'</div>'+
+        control('additionalCustom','Additional custom labels (one per line)',x))+
+      '<p id="rc-labels" class="le-mini" aria-live="polite">'+esc(labelPreview(x))+'</p>'
+  }
+  function labelPreview(x) {
+    return 'Journal labels · '+(profileGroups(x).join(' · ')||'None')
+  }
   function editor(){
     const x=drafts[draftKey]?.fields||state.initial, k=x.kind, p=name(x.person)
     cover(menu[k][0],state.base?'Update · previous versions are kept':'New entry')
@@ -90,7 +116,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       k==='shared'&&!s.story&&!id.startsWith('pv:')&&!s.ref.startsWith('fwDay:'))
     return '<form id="rc-form" class="le-form">'+picker('name="person"',p,k==='review'?'Everyone':'Choose a person')+
       (k==='circle'?'<label class="le-field">Or add a name<input name="newName" value="'+esc(x.newName||'')+'"></label>':'')+
-      Object.entries({date:'Entry date',...fields[k]}).map(([f,l])=>control(f,l,x)).join('')+
+      Object.entries({date:'Entry date',...fields[k]}).map(([f,l])=>control(f,l,x)+(k==='circle' && f==='custom'?additional(x):'')).join('')+
       (k==='shared'&&!linked(x)?'<label class="le-field">Link an existing memory<select name="memory">'+option('','Choose later',x.memory)+
         stories.filter(s=>s.people.length&&(!p||s.people.includes(p)||s.id===x.memory)).map(s=>option(s.id,s.date+' · '+s.title,x.memory)).join('')+'</select></label>':'')+
       (options.length?fold(k==='review'?'Values & principles':'Vision, goals, commitments & weekly focus',options.map(([id,s])=>
@@ -99,16 +125,22 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   function read(){
     const f=new FormData(document.querySelector('#rc-form')), x={...state.initial,...Object.fromEntries(f)}
+    if (x.kind==='circle') x.additionalGroups=f.getAll('additionalGroups')
     x.refs=[...f.getAll('refs'),...state.initial.refs.filter(id=>!references().has(id))]
     for(const k of checks) if(k in fields[x.kind]) x[k]=f.has(k)
     return x
   }
   function remember(){
-    drafts[draftKey]={fields:read(),id:'',areas:[],originalAreas:[],base:state.base}
+    const values=read()
+    const preview=document.getElementById('rc-labels')
+    if (preview) preview.textContent=labelPreview(values)
+    drafts[draftKey]={fields:values,id:'',areas:[],originalAreas:[],base:state.base}
     return persistDrafts()
   }
   function details(x){
-    return Object.entries(fields[x.kind]).filter(([k])=>x[k]).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?window.relationshipGroupLabel(x[k]):x[k])))).join('')
+    const labels=x.kind==='circle'?profileGroups(x):[]
+    return (labels.length?note('Relationships · '+labels.join(' · ')):'')+
+      Object.entries(fields[x.kind]).filter(([k])=>x[k] && !(x.kind==='circle' && ['group','custom'].includes(k))).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?window.relationshipGroupLabel(x[k]):x[k])))).join('')
   }
   function card(x){
     const s=linked(x)
@@ -135,9 +167,11 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       const groups=new Map()
       for(const n of names){
         const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
-        const group=profile?.custom||window.relationshipGroupLabel(profile?.group)||'Other'
-        if(!groups.has(group)) groups.set(group,[])
-        groups.get(group).push(n)
+        const memberships=profile?profileGroups(profile):[]
+        for (const group of memberships.length?memberships:['Other']) {
+          if(!groups.has(group)) groups.set(group,[])
+          groups.get(group).push(n)
+        }
       }
       const directory=[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>fold(group+' · '+members.length,
         row(members.map(n=>button('rcPerson',n,n)).join('')))).join('')
@@ -205,6 +239,11 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         x.person=name(x.newName?.trim()||x.person)
         delete x.newName
         if((!x.person&&x.kind!=='review')||/[,，\r\n]/.test(x.person)) return notify('Choose one person in My Relationship Circle.')
+        if (x.kind==='circle') {
+          x.additionalGroups=x.additionalGroups.filter(g=>g!==x.group || x.custom?.trim())
+          const standard=profileGroups({...x,additionalCustom:''})
+          x.additionalCustom=profileGroups(x).slice(standard.length).join('\n')
+        }
         if(x.kind==='circle'&&!state.base&&rows.some(r=>r.kind==='circle'&&name(r.person)===x.person))
           return notify('This person already has a profile. Edit it to keep their history.')
         if(['timeline','shared'].includes(x.kind)&&!x.title?.trim()) return notify('Enter a title.')

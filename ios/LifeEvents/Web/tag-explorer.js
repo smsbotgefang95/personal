@@ -2,11 +2,12 @@
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson = p=>p}) {
+function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson = p=>p, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
-    {title:'People', empty:'No people linked', prefix:''}
+    {title:'People', empty:'No people linked', prefix:''},
+    {title:'Relationships', empty:'No relationship assigned', prefix:''}
   ]
   const limit = 20
   const fold = text => text.normalize('NFC').toLowerCase()
@@ -15,13 +16,13 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     if (current===stories) return
     labels = groups.map(()=>new Map())
     rows = stories.filter(x=>x.journal).map(x=>{
-      const values = [x.entryTags,x.tags.map(i=>areas[i]),x.people].map((names,i)=>{
+      const values = [x.entryTags,x.tags.map(i=>areas[i]),x.people,x.people.flatMap(relationshipsFor)].map((names,i)=>{
         if (!names.length) {
           labels[i].set('',groups[i].empty)
           return new Set([''])
         }
         return new Set(names.map(name=>{
-          const id = i===0 ? fold(name) : name
+          const id = i===0 || i===3 ? fold(name) : name
           if (!labels[i].has(id)) labels[i].set(id,groups[i].prefix+name)
           return id
         }))
@@ -31,7 +32,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     current = stories
   }
   function initial() {
-    return {active:0, selected:groups.map(()=>new Map()), any:[false,false,false], query:'', count:limit, oldest:false}
+    return {active:0, selected:groups.map(()=>new Map()), any:groups.map(()=>false), query:'', count:limit, oldest:false}
   }
   function matches(view,row,i) {
     const keys = [...view.selected[i].keys()]
@@ -51,12 +52,13 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
         ${btn('teMode','All','le-ghost','all',pressed(!view.any[i]))}
         ${btn('teMode','Any','le-ghost','any',pressed(view.any[i]))}
         ${btn('teClose','Done','le-ghost')}</div>
+      ${i===3?'<p class="le-mini">Matches current profile labels across everyone in the entry. All can include roles held by different people.</p>':''}
       <input type="search" id="te-search" autocomplete="off" placeholder="Find ${groups[i].title.toLowerCase()}" aria-label="Find ${groups[i].title.toLowerCase()}" value="${esc(view.query)}">
       <div class="te-list">${options.map(([id,name])=>btn('tePick',
         (i===1 && id ? areaBadge(name) : '<span>'+esc(name)+'</span>')+'<small>'+(counts.get(id)||0)+'</small>','te-option',id,
         pressed(view.selected[i].has(id))+' data-name="'+esc(name)+'"'+(fold(name).includes(term)?'':' hidden'))).join('')}</div>
       <p class="le-mini" id="te-empty" ${options.some(([,name])=>fold(name).includes(term))?'hidden':''}>No matching choices</p>
-      <p class="le-mini">Counts reflect the other two groups. Tap a selected item to remove it.</p>
+      <p class="le-mini">Counts reflect the other groups. Tap a selected item to remove it.</p>
     </section>`
   }
   function show(view,stories,areas) {
@@ -91,7 +93,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          ${values.map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
+          ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b))).map(id=>{
             const name=i===1 && id ? areaBadge(id) : esc(i===2 && id ? journalPerson(id) : labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')

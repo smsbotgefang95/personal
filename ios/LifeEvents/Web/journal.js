@@ -231,8 +231,9 @@
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map()
+  const relationshipsFor = name => circleLabels.get(name) || []
   const journalPerson = name => {
-    const label = circleLabels.get(name)
+    const label = relationshipsFor(name).join(' · ')
     return label ? name + ' (' + label + ')' : name
   }
   const peerRow = (x) =>
@@ -286,7 +287,7 @@
     )
     const open = btn(
       profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || relationshipsFor(person).join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )
@@ -2427,7 +2428,7 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
-    btn, esc, compact, cover, journalPerson,
+    btn, esc, compact, cover, journalPerson, relationshipsFor,
     areaBadge(name) {
       const id = areas.indexOf(name)
       return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`
