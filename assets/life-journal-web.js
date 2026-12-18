@@ -13,11 +13,11 @@
     ['Social', ['#ef8081','#973c43','#ffb1b3','M2 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M1 21V15Q1 10 5 10C9 10 8 16 12 16C16 16 15 10 19 10Q23 10 23 15V21H16V17Q12 20 8 17V21Z']],
     ['Emotional', ['#af527e','#82355b','#f1a4c6','M0 5L12 2L14 10Q15 16 9 19Q3 19 2 13ZM3 9L6 8L5 7L3 7.5ZM8 7.5L11 7L10 5.7L8 6ZM5 12Q9 18 12 10ZM14 5L24 8L22 16Q20 23 14 22L11 20Q17 16 15.5 10ZM16.5 10L19 11L19 9.5L17 9ZM20 11L22 12V10L20.5 10ZM14.5 18Q18 16 20 20Q19 13 14.5 18Z']],
     ['Spiritual', ['#8171de','#5640a3','#c1b5ff','M9.5 4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M1 9L5 12L9 8H15L19 12L23 9L24 11L19 15L15 12V17H21Q22 19 19 20L12 22L5 20Q2 19 3 17H9V12L5 15L0 11Z']],
-    ['Quality of Life', ['#da8568','#904531','#ffb799','M1 12a11 11 0 1 0 22 0a11 11 0 1 0-22 0M3 11H6L6.6 8H4ZM4 16H6.6L6 13H3ZM5 6H7L9 3.5ZM5 18L9 20.5L7 18ZM8 11H11V8H8.5ZM8 13L8.5 16H11V13ZM9 6H11V3ZM9 18L11 21V18ZM21 11H18L17.4 8H20ZM20 16H17.4L18 13H21ZM19 6H17L15 3.5ZM19 18L15 20.5L17 18ZM16 11H13V8H15.5ZM16 13L15.5 16H13V13ZM15 6H13V3ZM15 18L13 21V18Z']],
+    ['Quality of Life', ['#da8568','#904531','#ffb799','M1.65 12a10.35 10.35 0 1 0 20.7 0a10.35 10.35 0 1 0-20.7 0ZM7 12a5 10.35 0 1 0 10 0a5 10.35 0 1 0-10 0ZM12 1.65v20.7M1.65 12h20.7M3 7h18M3 17h18',1.25]],
     ['Life Vision', ['#89898e','#515158','#c7c7ca','M11 1H13V3H20L23 6L20 9H13V11H20V17H13V21H17V23H7V21H11V17H4L1 14L4 11H11V9H4V3H11Z']]
   ])
-  const areaSymbol = ([color,,,path], size) =>
-    `<svg class="le-i le-area-symbol" style="--isz:${size}px" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`
+  const areaSymbol = ([color,,,path,strokeWidth], size) =>
+    `<svg class="le-i le-area-symbol" style="--isz:${size}px" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" aria-hidden="true"><path ${strokeWidth ? `fill="none" stroke="${color}" stroke-width="${strokeWidth}"` : 'fill-rule="evenodd"'} d="${path}"/></svg>`
   // End Life Area artwork
   const GENERIC_NEXT_ACTION = "Review and decide the next concrete action.";
   const AREAS = [
