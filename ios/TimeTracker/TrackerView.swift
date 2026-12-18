@@ -110,7 +110,7 @@ struct TrackerView: View {
     }
 
     @ViewBuilder private var activities: some View {
-        let results = store.search(filter)
+        let results = store.rankedSearch(filter)
         if results.isEmpty {
             if store.tasks.isEmpty && store.isRefreshing {
                 ProgressView("Loading activities…").frame(maxHeight: .infinity)

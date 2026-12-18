@@ -3268,7 +3268,7 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   await click('rcNew', 'circle')
   const options = select('[name=group]').options
   assert.deepEqual(Array.from(options, o => o.textContent), [
-    'Optional', 'Business partner', 'Classmate', 'Close friend', 'Coworker', 'Custom', "Dad's friend", 'Family member', 'Friend', 'In-law', 'Mentor', 'Neighbor', 'Other', 'Relative', 'Student', 'Teacher',
+    'Optional', 'Business partner', 'Classmate', 'Close friend', 'Coworker', 'Custom', "Dad's friend", 'Family member', 'Friend', 'In-law', 'Mentee', 'Mentor', 'Neighbor', 'Other', 'Relative', 'Student', 'Teacher',
   ])
   const groups = Array.from(options, o => o.value)
   assert.ok(groups.includes('Colleagues') && groups.includes('Business partners'))
@@ -3283,7 +3283,7 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   assert.match(action('rcEdit').textContent, /Alex Example/)
   await click('rcEdit')
   assert.equal(select('[name=group]').value, group)
-  for (const choice of ["Dad's friend", 'In-law', 'Student']) {
+  for (const choice of ["Dad's friend", 'In-law', 'Student', 'Mentee']) {
     field('group', choice)
     await click('rcSave')
     await click('rcEdit')
@@ -3774,4 +3774,47 @@ for(const phone of [true,false])test('Financial Freedom private dated records, a
   assert.doesNotMatch(text(),/400,000|Time outdoors/)
   assert.deepEqual(data().events,events)
   assert.equal(bridge.reads,undefined)
+})
+for(const phone of [true,false])test('Financial Freedom owner, scenarios and dreams '+phone,async t=>{
+  const {select,click,field,data,bridge}=await screen(t,phone)
+  const text=()=>select('main').textContent
+  const events=copy(data().events)
+  await click('year')
+  await click('fiHome')
+  await click('fiSection','owner')
+  assert.equal(bridge.reads,undefined)
+  bridge.totals={status:200,value:{kind:'timeTotals',from:'2026-01-01',through:'2026-12-17',rows:[['2026-12-16','Private category',3600000],['2026-01-03','Old category',60000]]}}
+  await click('ttLoad')
+  assert.match(text(),/Unassigned including overlaps1h 00m/)
+  assert.doesNotMatch(text(),/Old category/)
+  await click('ttDisconnect')
+  assert.doesNotMatch(text(),/Private category/)
+  for(const [kind,fields,pattern] of [
+    ['owner',{hours:'45',target:'18',pay:'80000',residual:'40000'},/27 h.*-\$40,000/s],
+    ['scenario',{living:'50000',business:'10000',other:'20000',earned:'30000',capital:'70000',once:'5000'},/20,000.*surplus.*10,000.*65,000/s],
+    ['funding',{price:'700',saved:'125',monthly:'100'},/575.00.*Months to fund6/s]
+  ]){
+    if(kind!=='owner')await click('fiSection',kind)
+    await click('fiSample',kind)
+    assert.match(text(),/Illustrative/)
+    await click('back')
+    await click('fiConsent',kind)
+    await click('fiBegin',kind)
+    field('title','Private plan')
+    if(kind==='owner'){
+      field('hours','169')
+      await click('fiSave')
+      assert.match(text(),/cannot exceed/)
+    }
+    for(const [k,v] of Object.entries(fields))field(k,v)
+    await click('fiSave')
+    assert.doesNotMatch(text(),/Private plan/)
+    await click('fiReveal')
+    assert.match(text(),pattern)
+    await click('back')
+  }
+  assert.equal(bridge.reads,1)
+  assert.equal(Object.keys(data().financialPlans).length,3)
+  assert.doesNotMatch(JSON.stringify(data().financialPlans),/Private category/)
+  assert.deepEqual(data().events,events)
 })

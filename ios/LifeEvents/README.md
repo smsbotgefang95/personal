@@ -143,6 +143,10 @@ The server coalesces bursts, limits each recipient to three attempts per rolling
 
 ### Financial Freedom & Life Planning
 
-Review opens three native planning views. Use manual USD estimates only. Dated records are separate from events and are never selected as book or keepsake content. Revisions and copied scenarios create new records. Each snapshot captures the chosen recurring annual cost at save time. One-time expenses appear separately. Include the full property value once and the mortgage once. Do not add equity a second time or count withdrawals of principal as recurring income.
+Review opens six native planning views. Use manual USD estimates only. Dated records are separate from events and are never selected as book or keepsake content. Revisions and copied scenarios create new records. Each snapshot captures the chosen recurring annual cost at save time. One-time expenses appear separately. Include the full property value once and the mortgage once. Do not add equity a second time or count withdrawals of principal as recurring income.
 
 Saved records use the same journal sync, paired browser data, retained revisions and full backup path as other entries. The live journal is not end-to-end encrypted. Local drafts remain on the device. Device lock settings apply separately to each installation and require device-owner authentication to enable or disable. This protects screen access, not the underlying cache, server data or full backups. No bank login, account number, transaction import, financial export or family sharing is needed.
+
+Business Owner Freedom compares hours and owner income with a proposed role. On request, the existing paired totals reader displays the last 28 calendar days and groups time using current Work and Personal mappings. Work can include other jobs. No hours are written back or copied to the plan. Disconnect clears the in-memory totals across views.
+
+Financial What-If Scenarios compares annual gaps with and without active pay. Linked lifestyles supply recurring costs. Transition costs reduce accessible capital once. Funding My Life Dreams can reference a bucket list dream without changing it. Months to fund rounds up the remaining amount divided by the planned monthly contribution, without growth. These calculations use manual USD estimates.
