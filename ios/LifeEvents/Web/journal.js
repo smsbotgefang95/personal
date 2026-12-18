@@ -2524,6 +2524,14 @@
   const memoryFilters = new Map()
   function searchValues(x, field) {
     const tag = memoryFilters.get('Tag')
+    const parentFilter = memoryFilters.get('Parent Tag')
+    if (field === 'Life Areas' && parentFilter) {
+      // A memory may span several areas. Resolve the selected parent's own assignment.
+      return searchValues(x, 'Parent Tag')
+        .filter(name => matchesValue(name, parentFilter))
+        .map(name => tagAreas.get(name.toLowerCase()))
+        .filter(Boolean)
+    }
     if (tag && (field === 'Parent Tag' || field === 'Life Areas')) {
       // Resolve these facets from matching tags, never from unrelated tags on the memory.
       const keys = searchValues(x, 'Tag').filter(name => matchesValue(name, tag))
