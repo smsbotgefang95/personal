@@ -100,12 +100,13 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
   const links=()=>{
     const groups=rhythmSources()
     return {
+      idealLife:Object.values(data.lifeStory||{}).filter(x=>x.kind==='idealLife').map(x=>({key:x.id,title:x.title,action:'lsOpen',ref:x.id})),
       commitment:groups['Personal Commitments'],week:groups['Weekly Focus'],
       dream:Object.values(data.dreams||{}).map(x=>({key:x.id,title:x.title,action:'drDetail',ref:x.id})),
       experiment:Object.values(data.experiments||{}).filter(x=>x.kind==='trial').map(x=>({key:x.id,title:x.title,action:'xpDetail',ref:x.id}))
     }
   }
-  const linkLabels={commitment:'Personal Commitments',week:'Weekly Focus',dream:'My Lifetime Bucket List',experiment:'Life Experiments'}
+  const linkLabels={idealLife:'My Ideal Lifestyle',commitment:'Personal Commitments',week:'Weekly Focus',dream:'My Lifetime Bucket List',experiment:'Life Experiments'}
   function foods(){
     const items=new Map(window.LifeFoods.map(x=>[x.id,x]))
     for(const [id,patch] of Object.entries(session.feed?.items||{})){
@@ -179,7 +180,7 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
     const questions=k==='fitness'?fitness:foodQuestions
     return (k==='fitness'?pick('capability','Capability',capabilities):pick('food','Smart Shopping food',[['','No link'],...foods().map(f=>[f.id,f.name])]))+
       Object.entries(questions).map(([key,t])=>field(key,t,'long')).join('')+
-      linked(k==='fitness'?['commitment','week','dream']:['experiment'])
+      linked(k==='fitness'?['idealLife','commitment','week','dream']:['experiment'])
   }
   function living(rows,demo){
     if(k==='habits'&&demo)return comparison({from:'2026-03-02',through:'2026-03-13',rows:[['2026-03-05','Walk',10800000],['2026-03-11','Walk',14400000],['2026-03-12','Lift',5400000],['2026-03-04','Lift',3600000],['2026-03-10','Cook',7200000]]},
