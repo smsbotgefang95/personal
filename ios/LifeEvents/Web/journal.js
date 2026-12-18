@@ -830,6 +830,7 @@
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
+      ${!browser&&period.kind!=='Weekly'?link('fiPeriod','Financial Freedom & Life Review',rhythmKey(period)):''}
       ${link('rhReview','Life Alignment Review',rhythmKey(period))}
       ${period.kind!=='Weekly'?link('xpTransform','Personal Transformation Review','transformation-'+period.kind+'-'+period.start)+link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
@@ -2369,7 +2370,7 @@
   }
   const financePrivacy={open:false}
   function freedom(){
-    return window.LifeFreedom({state,getState:()=>state,data:replica.view.data,now:today(),planId,esc,btn,link,cover,native,
+    return window.LifeFreedom({stories,reviewPeriod,state,getState:()=>state,data:replica.view.data,now:today(),planId,esc,btn,link,cover,native,
       drafts,persistDrafts,change,undo,render,savePlanEdit,notify,timeBusy,timeSnapshot,timeStats,timeFailure,duration,privacy:financePrivacy})
   }
   function lockFinance(){
@@ -2423,7 +2424,7 @@
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,

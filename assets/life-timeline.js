@@ -160,7 +160,9 @@ const Journal = (() => {
       if(p.type==='financialPlan'){
         const v=p.value,other=data.financialPlans?.[p.id]??null
         check(/^finance-[a-f0-9]{32}$/.test(p.id)&&v.id===p.id&&validDate(v.date)&&typeof v.created==='string'&&
-          ['definition','lifestyle','snapshot','owner','scenario','funding'].includes(v.kind))
+          ['definition','lifestyle','snapshot','owner','scenario','funding','money','lifeReview'].includes(v.kind))
+        if(v.kind==='lifeReview')check(['Monthly','Quarterly','Yearly'].includes(v.period)&&validDate(v.anchor))
+        if(v.kind==='money'||v.kind==='lifeReview')check(Object.values(v).every(value=>typeof value==='string'))
         const fields={owner:['hours','target','pay','residual'],scenario:['living','earned','business','other','capital','once'],funding:['price','saved','monthly']}[v.kind]
         if(fields)check(typeof v.title==='string'&&v.title.trim()&&fields.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0&&v[k]<=1e15))
         if(v.kind==='owner')check(v.hours<=16800&&v.target<=16800)
@@ -2309,7 +2311,7 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
 ;
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
-  experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  freedomCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
   supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
@@ -2448,7 +2450,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <small>${esc(extras[key])}</small>
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return (rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
+    return (freedomCard?.()||"")+(rhythmDashboard?.()||"")+lifeFocus().dashboard()+lifeValues().dashboard()+(relationships?.().dashboard()||"")+(legacy?.().dashboard()||"")+(bookshelf?.().dashboard()||"")+
       (dreams?.().dashboard()||"")+(experiments?.().dashboard()||"")+`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
       <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
       ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
@@ -5295,9 +5297,9 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
 'use strict'
 // Native views only. Independent dated records preserve prior assumptions.
 // Amounts are integer USD cents. No financial values go into events or books.
-window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,native,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,privacy,timeBusy,timeSnapshot,timeStats,timeFailure,duration}){
-  const names={owner:'Business Owner Freedom',scenario:'Financial What-If Scenarios',funding:'Funding My Life Dreams',definition:'My Definition of Financial Freedom',lifestyle:'My Ideal Lifestyle & Cost of Living',snapshot:'My Financial Independence Dashboard'}
-  const verbs={owner:'Plan my role',scenario:'Create a scenario',funding:'Plan funding',definition:'Write a definition',lifestyle:'Create a lifestyle',snapshot:'Record a snapshot'}
+window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId,esc,btn,link,cover,native,drafts,persistDrafts,change,undo,render,savePlanEdit,notify,privacy,timeBusy,timeSnapshot,timeStats,timeFailure,duration}){
+  const names={money:'My Relationship With Money',lifeReview:'Financial Freedom & Life Review',live:'My Freedom to Live',owner:'Business Owner Freedom',scenario:'Financial What-If Scenarios',funding:'Funding My Life Dreams',definition:'My Definition of Financial Freedom',lifestyle:'My Ideal Lifestyle & Cost of Living',snapshot:'My Financial Independence Dashboard'}
+  const verbs={money:'Reflect on money',lifeReview:'Write a private review',owner:'Plan my role',scenario:'Create a scenario',funding:'Plan funding',definition:'Write a definition',lifestyle:'Create a lifestyle',snapshot:'Record a snapshot'}
   const prompts={freedom:'What does financial freedom mean to me?',work:'What would I do if I no longer needed to work for money?',enough:'How much is enough for me?',life:'What lifestyle would make me genuinely happy?',protect:'What am I unwilling to sacrifice?',business:'What responsibility would I keep in my business?',family:'What would I like to provide for my family?',regret:'What would I regret postponing?'}
   const categories=['Housing and utilities','Food and household','Transportation','Healthcare and insurance','Family support','Travel and adventures','Education','Entertainment and hobbies','Giving','Taxes','Home maintenance','Unexpected expenses']
   const balances={assets:['Cash and savings','Retirement accounts','Other investments','Real estate at market value','Business ownership','Other assets'],debts:['Mortgages','Other liabilities'],income:['Net rental income','Business distributions independent of my work','Investment income','Social Security and pensions','Other independent income']}
@@ -5387,6 +5389,89 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
   const policy='Manual estimates only. Use USD. Never enter account numbers, passwords or bank credentials.'
   const storage='Drafts stay on this device. Saving syncs with your journal, including paired browsers, retained revisions and full backups. Live data is not end-to-end encrypted. The server account and anyone with access to the local files may read it. These records stay outside family books and journal entries.'
   const protection='Optional on this device only. Require Face ID, Touch ID or your device passcode or password to view or enter private figures and answers. This is a screen lock, not file encryption.'
+  const questions={
+    money:{
+      parents:'What did my parents teach me about money?',childhood:'How did childhood shape my financial habits?',
+      secure:'What makes me feel financially secure?',enough:'When do I feel I have enough?',fear:'Which financial fears influence my decisions?',
+      best:'Which financial decisions served me best?',mistakes:'What did my most expensive mistakes teach me?',
+      risks:'Which risks were worth taking?',missed:'Which opportunities did I miss?',
+      lasting:'What did I buy that brought lasting happiness?',disappointed:'What did I expect to enjoy but did not?',
+      wisdom:'What financial wisdom would I like to pass to my family?'
+    },
+    lifeReview:{
+      progress:'Am I becoming more financially independent?',hours:'Am I less dependent on working long hours?',
+      improve:'How did money improve my life?',family:'Did I spend enough time with the people I love?',
+      delay:'What am I postponing unnecessarily?',more:'Am I accumulating more than I need?',
+      trade:'Would I make the same trade-offs again?',simplify:'What could I simplify?',
+      experience:'What would I like to experience in the coming year?',today:'If I already had enough money, what would I change today?',
+      milestone:'What is my next freedom milestone?'
+    }
+  }
+  const periods=['Monthly','Quarterly','Yearly']
+  const promptsToday=['If I already had enough money, how would I spend my time today?',questions.lifeReview.delay,questions.lifeReview.simplify,questions.lifeReview.trade,questions.lifeReview.experience]
+  const daily=()=>promptsToday[Math.floor(Date.parse(now)/86400000)%promptsToday.length]
+  const preview={
+    money:{kind:'money',parents:'Save for difficult seasons.',enough:'I feel secure when a quiet month is possible.',lasting:'A train trip with my parents.',wisdom:'Leave room for time together.'},
+    lifeReview:{kind:'lifeReview',period:'Quarterly',anchor:'2026-10-01',hours:'I handed off Friday appointments.',family:'We have dinner together more often.',today:'Block a morning to walk with my sister.',milestone:'One month away from the business.'}
+  }
+  const sources=()=>({
+    decision:['Decision Journal','read',stories.filter(s=>s.raw.decision)],
+    lesson:['Lessons Library','read',stories.filter(s=>s.lesson)],
+    legacy:['My Life Story & Legacy','lsOpen',Object.values(data.lifeStory||{})]
+  })
+  function reflectionFields(x){
+    let h=note('All questions are optional. Answers stay in financial planning and are excluded from family books.')
+    if(x.kind==='lifeReview'){
+      h+=pick('period','Review frequency',x.period,periods.map(s=>[s,s]))+field('anchor','Date within the period',x.anchor,'date')
+      const dreams=Object.values(data.dreams||{})
+      for(const n of [1,2,3])h+=pick('priority'+n,'Experience to prioritize '+n,x['priority'+n],[['','None'],...dreams.map(d=>[d.id,d.title])])
+    }else{
+      h+=note('Optional links open existing records. No answers are copied to those records.')
+      for(const [key,[name,,rows]] of Object.entries(sources()))
+        h+=pick(key,name,x[key],[['','No link'],...rows.map(s=>[s.id,(s.date||'')+' · '+s.title])])
+    }
+    return h+Object.entries(questions[x.kind]).map(([key,t])=>
+      (key==='parents'?'<h3>Money beliefs</h3>':key==='best'?'<h3>Financial lessons</h3>':'')+field(key,t,x[key],'long')).join('')
+  }
+  const priorities=x=>[x?.priority1,x?.priority2,x?.priority3].filter(k=>k&&data.dreams?.[k])
+  function reflectionReport(x){
+    let h=''
+    if(x.kind==='money'){
+      for(const [key,[name,action,rows]] of Object.entries(sources())){
+        if(!x[key])continue
+        const source=rows.find(s=>s.id===x[key])
+        h+=source?link(action,name+' · '+source.title,source.id):note(name+' · Link unavailable')
+      }
+    }else for(const key of priorities(x))h+=link('drDetail',data.dreams[key].title,key)
+    return (x.period?box(x.period+' · '+reviewPeriod(x.period,x.anchor).label,h):h)+
+      Object.entries(questions[x.kind]).map(([k,t])=>x[k]?box(t,note(x[k])):'').join('')
+  }
+  function board(example=false){
+    const snap=example?samples.snapshot:list('snapshot')[0]
+    const owner=example?examples.owner:list('owner')[0]
+    const review=example?{...preview.lifeReview,date:'2026-12-12'}:list('lifeReview')[0]
+    const funding=new Map()
+    if(!example)for(const x of list('funding'))if(data.dreams?.[x.dream]&&!funding.has(x.dream))funding.set(x.dream,x)
+    const ready=[...funding.values()].filter(x=>x.price>0&&x.saved>=x.price)
+    const f=snap&&facts(snap)
+    return box('Financial and personal freedom',pairs([
+      ['Lifestyle coverage',f?.coverage||'No snapshot'],
+      [f?.gap<0?'Annual surplus':'Annual income gap',f?money(Math.abs(f.gap)):'No snapshot'],
+      ['Weekly owner hours',owner?hours(owner.hours):'No plan'],
+      ['Desired involvement',owner?hours(owner.target):'No plan'],
+      ['Dreams financially prepared',example?'2':ready.length+' of '+funding.size+' linked'],
+      ['Experiences to prioritize',example?'1':String(priorities(review).length)],
+      ['Next freedom milestone',review?.milestone||'Not set'],
+      ['Last financial review',review?.date||'No review']
+    ])+(example?note('Priority · A family trip to Iceland'):note('Latest manual records. Each linked dream uses its latest funding plan. A positive estimate must be fully set aside.')+
+      row(button('fiSection','Financial snapshot'+(snap?' · '+snap.date:''),'snapshot')+button('fiSection','Owner plan'+(owner?' · '+owner.date:''),'owner')+button('fiSection','Dream funding','funding')+button('fiSection','Life review','lifeReview'))+
+      ready.map(x=>link('drDetail','Prepared · '+data.dreams[x.dream].title,x.dream)).join('')+
+      priorities(review).map(k=>link('drDetail','Priority · '+data.dreams[k].title,k)).join('')))
+  }
+  function dashboardCard(){
+    return '<section class="lc-box fi-page"><h3>My Freedom to Live</h3>'+note(daily())+row(button('fiSection','My Freedom to Live','live')+button('fiSection','Financial Freedom & Life Review','lifeReview'))+button('fiBoard','Reveal private figures')+'</section>'
+  }
+
   function home(){
     cover('Financial Freedom & Life Planning','Private planning')
     return wrap(Object.keys(names).map(k=>button('fiSection',names[k],k)).join('')+box('Privacy',note(policy)+note(storage)+note(protection)+
@@ -5408,6 +5493,7 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
       '<details><summary>Snapshot details</summary>'+Object.keys(balances).map(k=>'<h4>'+headings[k]+'</h4>'+pairs(x[k].map(c=>[c.name+(c.unit?' · '+c.unit:''),money(c.cents)]))).join('')+'</details>')
   }
   function show(x){
+    if(questions[x.kind])return reflectionReport(x)
     if(plans[x.kind])return planReport(x)
     return x.kind==='snapshot'?report(x):x.kind==='lifestyle'?costs(x):Object.entries(prompts).map(([k,t])=>x[k]?box(t,'<p>'+esc(x[k])+'</p>'):'').join('')
   }
@@ -5420,7 +5506,8 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
   function section(){
     const k=id,rows=list(k),visible=privacy.open
     cover(names[k],'Financial Freedom')
-    const formula=plans[k]?.help || (k==='snapshot'?'Net worth = assets − liabilities. Annual gap = recurring cost − independent income. Coverage = independent income ÷ recurring cost × 100. A negative gap is a surplus. No coverage ratio is shown for zero cost.':
+    if(k==='live')return wrap(row(button('fiSample','Fictional example',k)+button('fiReveal',visible?'Hide private figures':'Reveal private figures','',true))+note(daily())+(visible?board():note('Private figures hidden. Review your latest snapshot, owner hours, linked dreams and milestones here.')))
+    const formula=k==='money'?'Reflect on money beliefs and financial lessons. Link decisions, lessons and your life story privately.':k==='lifeReview'?(state.financePeriod?.label||'Monthly, quarterly or yearly')+' · Reflect on time, trade-offs and what enough means to you.':plans[k]?.help || (k==='snapshot'?'Net worth = assets − liabilities. Annual gap = recurring cost − independent income. Coverage = independent income ÷ recurring cost × 100. A negative gap is a surplus. No coverage ratio is shown for zero cost.':
       k==='lifestyle'?'Annual recurring cost = monthly expenses × 12 + annual expenses. Divide by 12 for the monthly equivalent. One-time items are separate.':'Revisit your definition over time. Every revision keeps its original date and answers.')
     const draftsHere=Object.entries(drafts).filter(([key,d])=>key.startsWith('finance:')&&d.fields.kind===k)
     return wrap(row(button('fiSample','Fictional example',k)+button('fiConsent',verbs[k],k,true))+
@@ -5428,11 +5515,11 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
       (visible?draftsHere.map(([key])=>button('fiResume','Continue local draft',key.slice(8))).join('')+
         (rows.length?note('Most recent first'):'No saved records yet.'):'') )+
       (visible?(k==='scenario'&&rows.length>1?box('Compare annual gaps including active work',note('Negative amounts are surpluses.')+pairs(rows.map(x=>[x.title+' · '+x.date,money(x.living-x.earned-x.business-x.other)]))):'')+(k==='snapshot'?trend(rows):k==='lifestyle'&&rows.length>1?box('Compare recurring annual costs',pairs(rows.map(x=>[x.title+' · '+x.date,money(annual(x))]))):'')+rows.map(x=>'<section class="fi-record"><strong>'+esc(x.date)+'</strong>'+show(x)+
-        row(button('fiCopy',plans[k]?'Copy or revise plan':k==='definition'?'Revise definition':k==='snapshot'?'New snapshot from this':'Copy or revise lifestyle',x.id))+'</section>').join(''):''))
+        row(button('fiCopy',questions[k]?'Revisit reflection':plans[k]?'Copy or revise plan':k==='definition'?'Revise definition':k==='snapshot'?'New snapshot from this':'Copy or revise lifestyle',x.id))+'</section>').join(''):''))
   }
   function sample(){
     cover(names[id],'Fictional example · No saved changes')
-    return wrap(note('Illustrative figures and answers only.')+show(samples[id]||{...examples[id],kind:id}))
+    return wrap(note('Illustrative figures and answers only.')+(id==='live'?board(true):show(preview[id]||samples[id]||{...examples[id],kind:id})))
   }
   function consent(){
     cover(verbs[id],names[id])
@@ -5451,7 +5538,7 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
     cover(verbs[k],'Private entry · '+names[k])
     const save=button('fiSave','Save dated record','',true)
     return wrap('<div class="le-form" id="fi-fields">'+row(save+button('fiDiscard','Discard draft'))+'<p role="status" id="fi-status"></p>'+note(policy)+
-      field('date','As of',x.date,'date')+(plans[k]?planFields(x):k==='definition'?Object.entries(prompts).map(([key,t])=>field(key,t,x[key],'long')).join(''):
+      field('date','As of',x.date,'date')+(questions[k]?reflectionFields(x):plans[k]?planFields(x):k==='definition'?Object.entries(prompts).map(([key,t])=>field(key,t,x[key],'long')).join(''):
       k==='lifestyle'?note('For example, essential, comfortable, preferred or dream lifestyle.')+field('title','Lifestyle name',x.title)+field('stage','Life stage',x.stage)+note('Rename any category. Leave unused amounts blank.')+table('costs',x):
       pick('source','Lifestyle cost',x.source,[['','Enter annual cost manually'],...list('lifestyle').map(l=>[l.id,l.title+' · '+l.date+' · '+money(annual(l))])])+
       field('manual','Annual cost in USD if entered manually',x.manual,'cash')+note('A linked lifestyle uses its recurring annual cost. Each snapshot keeps the cost used at the time.')+
@@ -5483,6 +5570,15 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
   function prepare(){
     const x=JSON.parse(JSON.stringify(state.work))
     if(!Journal.validDate(x.date)||x.date>now)throw Error('Use a valid record date through today.')
+    if(questions[x.kind]){
+      if(!Object.keys(questions[x.kind]).some(k=>x[k])&&!priorities(x).length)throw Error('Answer a question or choose an experience.')
+      if(x.kind==='lifeReview'){
+        if(!periods.includes(x.period)||!Journal.validDate(x.anchor)||reviewPeriod(x.period,x.anchor).start>now)throw Error('Choose a current or past period.')
+        if(new Set(priorities(x)).size!==priorities(x).length)throw Error('Choose distinct experiences.')
+        x.anchor=reviewPeriod(x.period,x.anchor).start
+      }
+      return {...x,id,created:new Date().toISOString()}
+    }
     const p=plans[x.kind]
     if(p){
       if(!x.title)throw Error('Name this plan.')
@@ -5518,6 +5614,14 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
   }
   function begin(k,old){
     const key=planId('finance'),x={kind:k,date:now}
+    if(questions[k]){
+      if(old)for(const n of [...Object.keys(questions[k]),'lesson','decision','legacy','priority1','priority2','priority3'])x[n]=old[n]||''
+      if(k==='lifeReview'){
+        const period=getState().financePeriod
+        x.period=old?.period||period?.kind||'Monthly'
+        x.anchor=old?.anchor||period?.start||now
+      }
+    }
     if(plans[k]){
       for(const n of ['title',...Object.keys(plans[k].notes)])x[n]=old?.[n]||''
       for(const n of Object.keys(plans[k].fields))x[n]=old?String(old[n]/100):''
@@ -5535,19 +5639,25 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
     getState().work=x
   }
   async function act(a,v){
-    if(a==='fiSecurity'||a==='fiToggle'){
+    if(a==='fiPeriod'){
+      const [kind,date]=v.split(':')
+      privacy.open=false
+      change('fiSection','lifeReview')
+      getState().financePeriod=reviewPeriod(kind,date)
+    }else if(a==='fiSecurity'||a==='fiToggle'){
       const result=await native({op:'financeAccess',mode:a==='fiSecurity'?'status':state.locked?'disable':'enable'})
       if(!result?.ok)return notify('Device authentication was not completed.')
       if(a==='fiSecurity')change(a)
       getState().locked=result.locked
       privacy.open=false
     }else if(a==='fiReveal'&&privacy.open)privacy.open=false
-    else if(['fiReveal','fiBegin','fiResume','fiCopy'].includes(a)){
+    else if(['fiReveal','fiBegin','fiResume','fiCopy','fiBoard'].includes(a)){
       if(!privacy.open){
         const result=await native({op:'financeAccess',mode:'open'})
         if(!result?.ok||state!==getState())return notify('Private records remain hidden.')
         privacy.open=true
       }
+      if(a==='fiBoard')change('fiSection','live')
       if(a==='fiBegin'){undo();privacy.open=true;begin(v)}
       if(a==='fiCopy')begin(db[v].kind,db[v])
       if(a==='fiResume'){
@@ -5579,7 +5689,7 @@ window.LifeFreedom=function({state,getState,data,now,planId,esc,btn,link,cover,n
     render()
   }
   const page=()=>({fiHome:home,fiSection:section,fiEditor:editor,fiSample:sample,fiConsent:consent,fiSecurity:security})[state.view]()
-  return {page,act,input}
+  return {page,act,input,dashboardCard}
 }
 
 ;
@@ -7195,6 +7305,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
+      ${!browser&&period.kind!=='Weekly'?link('fiPeriod','Financial Freedom & Life Review',rhythmKey(period)):''}
       ${link('rhReview','Life Alignment Review',rhythmKey(period))}
       ${period.kind!=='Weekly'?link('xpTransform','Personal Transformation Review','transformation-'+period.kind+'-'+period.start)+link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
@@ -8734,7 +8845,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   const financePrivacy={open:false}
   function freedom(){
-    return window.LifeFreedom({state,getState:()=>state,data:replica.view.data,now:today(),planId,esc,btn,link,cover,native,
+    return window.LifeFreedom({stories,reviewPeriod,state,getState:()=>state,data:replica.view.data,now:today(),planId,esc,btn,link,cover,native,
       drafts,persistDrafts,change,undo,render,savePlanEdit,notify,timeBusy,timeSnapshot,timeStats,timeFailure,duration,privacy:financePrivacy})
   }
   function lockFinance(){
@@ -8788,7 +8899,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    return window.LifeCompassDashboard({freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
