@@ -380,6 +380,12 @@
   line-height: 1.35;
   gap: 5px;
 }
+#le-journal .le-tag:has(.le-area-symbol),
+#le-journal .le-cats .le-tag:has(.le-area-symbol) {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+}
 /* One opaque swatch for area tags, their table icons and picker icons. */
 #le-journal .le-trail:has([data-do="area"]) .le-entry-tag { --dot: inherit; --tint: inherit }
 #le-journal .le-trail:has([data-do="area"]) .le-entry-tag,
@@ -2065,7 +2071,9 @@ body {
 }
 #le-journal .le-stats .le-bubble { width: 26px; height: 26px; flex: none }
 @container (max-width: 365px) {
-  #le-journal .le-stats .le-bubble { display: none }
+  #le-journal .le-stats .le-bubble { width: 21px; height: 21px }
+  #le-journal .le-stats .le-area-symbol { width: 16px; height: 16px }
+  #le-journal .le-stats .le-area-name { gap: 4px; overflow-wrap: anywhere }
 }
 #le-journal .le-stats button:hover { background: var(--shade) }
 #le-journal .le-sources { max-height: 32vh; overflow-y: auto }
@@ -2224,7 +2232,7 @@ body {
   width: 100%;
   text-align: left;
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   border-bottom: 1px solid var(--edge);
   font-size: 14px;
@@ -2232,7 +2240,6 @@ body {
   padding: 5px 0;
 }
 #le-journal .le-key:last-child { border-bottom: 0 }
-#le-journal .le-key i { width: 10px; height: 10px; border-radius: 50%; background: var(--dot) }
 #le-journal .le-baseline {
   margin: 0 0 12px;
   padding: 12px;

@@ -497,32 +497,21 @@
     border-bottom: 1px solid var(--border);
   }
   .area-tab {
-    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
     padding: 7px 12px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 7px;
+    border-radius: 18px;
     outline-offset: -2px;
   }
-  .area-tab:hover { color: var(--text); }
-  .area-tab.active {
-    color: var(--area-color, var(--accent));
-    font-weight: 650;
-    outline-color: currentColor;
+  .area-tab:hover, .area-tab.active {
+    background: color-mix(in srgb, var(--area-color) 14%, white);
+    color: #222126;
   }
-  .area-tab[data-area-tab="Health"] { --area-color: #22c55e; }
-  .area-tab[data-area-tab="Intellectual"] { --area-color: #f97316; }
-  .area-tab[data-area-tab="Career"] { --area-color: #3b82f6; }
-  .area-tab[data-area-tab="Financial"] { --area-color: #eab308; }
-  .area-tab[data-area-tab="Family"],
-  .area-tab[data-area-tab="Life Vision"] { --area-color: #818cf8; }
-  .area-tab[data-area-tab="Love"] { --area-color: #ef4444; }
-  .area-tab[data-area-tab="Parent"] { --area-color: #ec4899; }
-  .area-tab[data-area-tab="Social"] { --area-color: #f472b6; }
-  .area-tab[data-area-tab="Emotional"] { --area-color: #14b8a6; }
-  .area-tab[data-area-tab="Character"] { --area-color: #94a3b8; }
-  .area-tab[data-area-tab="Spiritual"] { --area-color: #c084fc; }
-  .area-tab[data-area-tab="Quality of Life"] { --area-color: #cbd5e1; }
+  .area-tab.active { font-weight: 650; box-shadow: inset 0 0 0 1px var(--area-color); }
   .area-option-bar { padding: 15px 0; color: var(--muted); flex-wrap: wrap; }
   .area-option-bar, .tool-group { gap: 20px; }
   .tool-group { color: var(--text); }
@@ -1089,6 +1078,6 @@
 <script src="assets/life-privacy.js?v=f3fb3fd171dd"></script>
 <script src="assets/life-merge.js?v=3b11191f81ab"></script>
 <script src="assets/life-people.js?v=9ef29ed7b402"></script>
-<script src="assets/life-journal-web.js?v=ddbc161d5c9b"></script>
+<script src="assets/life-journal-web.js?v=1b17cdc95208"></script>
 </body>
 </html>
