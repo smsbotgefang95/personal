@@ -9,7 +9,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateArea } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateArea, displayPerson } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -89,12 +89,16 @@ window.JournalPeople = (() => {
     const alphabetical = (a,b) => key(a.name).localeCompare(key(b.name))
     // Sort a display copy so saving preserves the original selection order.
     const sortedSelection = () => [...selected].map(([id,name]) => ({id,name})).sort(alphabetical)
+    function captionFor(el,name) {
+      if (displayPerson) el.dataset.profileName = name
+      el.textContent = displayPerson ? displayPerson(name) : name
+    }
     function renderTags() {
       tags.replaceChildren()
       for (const [idx, {id, name}] of sortedSelection().entries()) {
         const tag = document.createElement('span')
         const caption = document.createElement('span')
-        caption.textContent = name
+        captionFor(caption,name)
         if (decorateArea) tag.classList.add('le-tag')
         decorateArea?.(tag, caption, name)
         const remove = document.createElement('button')
@@ -181,7 +185,8 @@ window.JournalPeople = (() => {
         leading.setAttribute('aria-hidden', 'true')
         leading.textContent = result.create ? '+' : Array.from(result.name)[0].toUpperCase()
         const text = document.createElement('span')
-        text.textContent = result.create ? 'Add “' + result.name + '”' : result.name
+        if (result.create) text.textContent = 'Add “' + result.name + '”'
+        else captionFor(text,result.name)
         option.append(leading, text)
         option.setAttribute('aria-checked', String(!!result.checked))
         if (decorateArea) {

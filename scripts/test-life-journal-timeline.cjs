@@ -1354,3 +1354,34 @@ test('Timeline keeps matching memories without an On This Day card', async (t) =
   assert.doesNotMatch(get('#le-journal').textContent, /on this day/i)
   assert.match(get("#le-journal").textContent, /Walk/)
 })
+
+for (const phone of [false,true]) test('Tag Explorer sorts selected and remaining choices regardless of counts, phone='+phone, async t => {
+  const data = fixture()
+  const groups = [
+    ['Art','Books','Music','Travel'],
+    ['Career','Health','Social','Travel'],
+    ['Amy','Ben','Lin','Zoe']
+  ]
+  data.events = groups[0].map((entryTags,i) => ({
+    id:'journal-'+i, date:'2024-04-10', entryType:'journal', entryTags,
+    area:groups[1][i], people:groups[2][i], title:entryTags
+  }))
+  const {click,get} = await screen(t,{phone,data})
+  await click('tagExplorer')
+  const names = () => [...get('.te-list').children].map(el=>el.dataset.name.replace(/^#/, ''))
+  const pick = name => click('tePick',[...get('.te-list').children].find(el=>el.dataset.name.replace(/^#/, '')===name).dataset.value)
+  for (const [i,group] of groups.entries()) {
+    if (i) await click('teGroup',String(i))
+    const [a,b,c,d] = group
+    assert.deepEqual(names(),group)
+    await pick(d)
+    await pick(b)
+    assert.deepEqual(names(),[b,d,a,c])
+    await pick(b)
+    assert.deepEqual(names(),[d,a,b,c])
+  }
+  await click('teGroup','0')
+  assert.deepEqual(names(),['Travel','Art','Books','Music'])
+  await pick('Travel')
+  assert.deepEqual(names(),groups[0])
+})

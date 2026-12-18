@@ -44,7 +44,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
     const i = view.active
     const options = [...labels[i]].sort(([a,x],[b,y])=>
       Number(view.selected[i].has(b))-Number(view.selected[i].has(a)) ||
-      Number(!counts.get(a))-Number(!counts.get(b)) || x.localeCompare(y))
+      x.localeCompare(y))
     const term = fold(view.query.trim())
     return `<section class="te-panel" aria-label="${groups[i].title} choices">
       <div class="te-line"><span>Match</span>

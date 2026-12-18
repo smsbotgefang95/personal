@@ -2778,3 +2778,11 @@ body {
   min-height: 44px;
   justify-content: center;
 }
+.xp-page .lc-box{margin-block:12px;overflow-wrap:anywhere}
+.xp-page .lc-box p{white-space:pre-wrap}
+.xp-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.xp-pair>div,.xp-pair>span{padding:10px;border-radius:12px;background:rgba(115,151,126,.11)}
+.xp-line{margin-top:14px}
+.xp-line strong{display:block;margin-bottom:5px}
+#xp-fields .xp-pair .le-field{min-width:0}
+@media(max-width:520px){#xp-fields .xp-pair{grid-template-columns:1fr}}
