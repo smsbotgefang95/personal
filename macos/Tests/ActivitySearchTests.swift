@@ -1,6 +1,15 @@
 @main
 struct ActivitySearchTests {
     static func main() {
+        let dishes = ActivitySearchRank("do d")
+        for name in ["Do grocery shopping", "Do laundry", "Do skincare", "Annual checkup_Primary Doctor",
+                     "Organize Mac docs", "See Doctor Zhu"] {
+            precondition(dishes.rank(task: name, list: "Personal") == nil)
+        }
+        precondition(dishes.rank(task: "🧼 Do dishes", list: "Personal") == 1)
+        precondition(ActivitySearchRank("d do").rank(task: "Do dishes", list: "Personal") == 1)
+        precondition(ActivitySearchRank("do do").rank(task: "Do dishes", list: "Personal") == nil)
+        precondition(dishes.rank(task: "Do laundry", list: "Daily") == 3)
         let search = ActivitySearchRank("eat")
         let names = ["Create a grocery list", "Create SOP_Track KPI", "Eat out",
                      "Treat a cavity", "🍔 Eat", "Eat at friend's house"]

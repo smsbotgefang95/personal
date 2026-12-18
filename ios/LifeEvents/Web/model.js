@@ -159,7 +159,9 @@ const Journal = (() => {
       if(p.type==='financialPlan'){
         const v=p.value,other=data.financialPlans?.[p.id]??null
         check(/^finance-[a-f0-9]{32}$/.test(p.id)&&v.id===p.id&&validDate(v.date)&&typeof v.created==='string'&&
-          ['definition','lifestyle','snapshot','owner','scenario','funding'].includes(v.kind))
+          ['definition','lifestyle','snapshot','owner','scenario','funding','money','lifeReview'].includes(v.kind))
+        if(v.kind==='lifeReview')check(['Monthly','Quarterly','Yearly'].includes(v.period)&&validDate(v.anchor))
+        if(v.kind==='money'||v.kind==='lifeReview')check(Object.values(v).every(value=>typeof value==='string'))
         const fields={owner:['hours','target','pay','residual'],scenario:['living','earned','business','other','capital','once'],funding:['price','saved','monthly']}[v.kind]
         if(fields)check(typeof v.title==='string'&&v.title.trim()&&fields.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0&&v[k]<=1e15))
         if(v.kind==='owner')check(v.hours<=16800&&v.target<=16800)

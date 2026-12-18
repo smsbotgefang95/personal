@@ -2924,7 +2924,10 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   const fields = {area:'Social',areas:['Social','Health','Family'],entryTags:'Work, apple, Garden',people:'Zoe, amy, Ben'}
   if (journal) Object.assign(fields,{entryType:'journal',entryTime:'09:30'})
   const {select:find,remote,data} = await screen(t,phone)
-  await remote(d => Object.assign(d.events[0],fields))
+  await remote(d => {
+    Object.assign(d.events[0],fields)
+    d.relationships={ben:{id:'ben',kind:'circle',person:'Ben',group:'Friends',additionalGroups:['Business partners'],date:'2026-01-01',history:[],refs:[]}}
+  })
   const original = data().events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
@@ -2932,7 +2935,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   assert.equal(original.area,'Social')
   assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
-  assert.deepEqual(labels('.le-person'),['amy','Ben','Zoe'])
+  assert.deepEqual(labels('.le-person'),['amy','Ben (Business partner · Friend)','Zoe'])
+  assert.equal(card.querySelectorAll('.le-person')[1].dataset.value,'Ben')
   assert.equal(original.entryTags, fields.entryTags)
   assert.equal(original.people, fields.people)
 })
@@ -3817,4 +3821,62 @@ for(const phone of [true,false])test('Financial Freedom owner, scenarios and dre
   assert.equal(Object.keys(data().financialPlans).length,3)
   assert.doesNotMatch(JSON.stringify(data().financialPlans),/Private category/)
   assert.deepEqual(data().events,events)
+})
+
+for(const phone of [true,false])test('Financial Freedom private money reflections, guided periods and dashboard '+phone,async t=>{
+  const {select,click,action,field,data,bridge}=await screen(t,phone)
+  const text=()=>select('main').textContent
+  const events=copy(data().events)
+  await click('year')
+  await click('fiHome')
+  for(const kind of ['live','lifeReview','money']){
+    await click('fiSection',kind)
+    await click('fiSample',kind)
+    assert.match(text(),/Illustrative/)
+    await click('back')
+    if(kind!=='money')await click('back')
+  }
+  await click('fiConsent','money')
+  await click('fiBegin','money')
+  await click('fiSave')
+  assert.match(text(),/Answer a question/)
+  field('parents','A private lesson')
+  field('wisdom','<b>Private wisdom</b>')
+  await click('fiSave')
+  assert.doesNotMatch(text(),/Private wisdom/)
+  await click('fiReveal')
+  assert.match(text(),/A private lesson.*Private wisdom/s)
+  assert.equal(select('main b'),null)
+  await click('back')
+  await click('back')
+  await click('guide','Weekly')
+  assert.equal(action('fiPeriod'),null)
+  for(const period of ['Monthly','Quarterly','Yearly']){
+    await click('guide',period)
+    changeControl(select('#le-anchor'),'2024-12-20')
+    const key=action('fiPeriod').dataset.value
+    await click('fiPeriod',key)
+    await click('fiConsent','lifeReview')
+    await click('fiBegin','lifeReview')
+    assert.equal(select('[name=period]').value,period)
+    assert.equal(select('[name=anchor]').value,key.split(':')[1])
+    field('milestone','Private milestone')
+    await click('fiSave')
+    assert.doesNotMatch(text(),/Private milestone/)
+    await click('back')
+  }
+  await click('dashboard')
+  assert.match(text(),/My Freedom to Live/)
+  assert.doesNotMatch(text(),/Private milestone|Private wisdom/)
+  bridge.deny=true
+  await click('fiBoard')
+  assert.doesNotMatch(text(),/Private milestone/)
+  bridge.deny=false
+  await click('fiBoard')
+  assert.match(text(),/Private milestone/)
+  await click('fiReveal')
+  assert.doesNotMatch(text(),/Private milestone/)
+  assert.equal(Object.keys(data().financialPlans).length,4)
+  assert.deepEqual(data().events,events)
+  assert.equal(bridge.reads,undefined)
 })

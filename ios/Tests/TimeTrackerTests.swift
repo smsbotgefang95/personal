@@ -207,6 +207,10 @@ struct TimeTrackerTests {
 
     @MainActor static func main() async throws {
         let catalogBreak = TrackerTask(listId: "personal", taskId: "86a9tae9b", taskName: "🏖️ Take a break", listName: "Personal")
+        let chores = ["Do laundry", "Do dishes", "See Doctor Zhu", "Organize Mac docs"].map {
+            TrackerTask(listId: "personal", taskId: $0, taskName: $0, listName: "Personal")
+        }
+        precondition(TrackerStore.rankActivities(chores, query: "do d") == [chores[1]])
         let activities = ["Create a grocery list", "Eat out", "Treat a cavity", "🍔 Eat", "Eat at home"].map {
             TrackerTask(listId: "personal", taskId: $0, taskName: $0, listName: "Personal")
         }
