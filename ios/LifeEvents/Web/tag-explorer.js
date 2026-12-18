@@ -2,7 +2,7 @@
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({btn, esc, compact, cover}) {
+function createTagExplorer({btn, esc, compact, cover, areaBadge}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -53,7 +53,7 @@ function createTagExplorer({btn, esc, compact, cover}) {
         ${btn('teClose','Done','le-ghost')}</div>
       <input type="search" id="te-search" autocomplete="off" placeholder="Find ${groups[i].title.toLowerCase()}" aria-label="Find ${groups[i].title.toLowerCase()}" value="${esc(view.query)}">
       <div class="te-list">${options.map(([id,name])=>btn('tePick',
-        '<span>'+esc(name)+'</span><small>'+(counts.get(id)||0)+'</small>','te-option',id,
+        (i===1 && id ? areaBadge(name) : '<span>'+esc(name)+'</span>')+'<small>'+(counts.get(id)||0)+'</small>','te-option',id,
         pressed(view.selected[i].has(id))+' data-name="'+esc(name)+'"'+(fold(name).includes(term)?'':' hidden'))).join('')}</div>
       <p class="le-mini" id="te-empty" ${options.some(([,name])=>fold(name).includes(term))?'hidden':''}>No matching choices</p>
       <p class="le-mini">Counts reflect the other two groups. Tap a selected item to remove it.</p>
@@ -77,7 +77,7 @@ function createTagExplorer({btn, esc, compact, cover}) {
       const choices = view.selected[i]
       if (!choices.size) return ''
       return `<div class="te-line"><small>${g.title}${choices.size>1 ? view.any[i]?' · Any':' · All':''}</small>
-        ${[...choices].map(([id,name])=>btn('teRemove',esc(name)+' ×','le-ghost',JSON.stringify([i,id]),
+        ${[...choices].map(([id,name])=>btn('teRemove',(i===1 && id ? areaBadge(name) : esc(name))+' ×','le-ghost',JSON.stringify([i,id]),
           'aria-label="Remove '+esc(name)+'"')).join('')}</div>`
     }).join('')
     return `<div class="le-length te">

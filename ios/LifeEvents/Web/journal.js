@@ -2416,7 +2416,13 @@
     const retained=state.application.evidence.filter(key=>!shown.has(key))
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
-  const explorer = typeof createTagExplorer === 'function' && createTagExplorer({btn,esc,compact,cover})
+  const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
+    btn, esc, compact, cover,
+    areaBadge(name) {
+      const id = areas.indexOf(name)
+      return `<span class="le-tag" style="${ac(id)}">${areaIcon(id)}${esc(name)}</span>`
+    }
+  })
   let tagManager
   const manager = () => tagManager ??= createTagManager({replica,btn,esc,cover,render,notify,main})
   const renderers = {

@@ -1311,3 +1311,20 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Health'])
 })
+
+for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone='+phone, async t => {
+  const data = fixture()
+  data.events[0].entryType = 'journal'
+  const {click,get} = await screen(t,{phone,data})
+  await click('tagExplorer')
+  await click('teGroup','1')
+  const badge = () => get('[data-do="tePick"][data-value="Social"] .le-tag')
+  const initial = badge().outerHTML
+  assert.ok(badge().querySelector('svg'))
+  assert.match(initial,/--dot:.*--tint:/)
+  await click('tePick','Social')
+  assert.equal(badge().outerHTML,initial)
+  assert.equal(get('[data-do="teRemove"] .le-tag').outerHTML,initial)
+  await click('tePick','Social')
+  assert.equal(badge().outerHTML,initial)
+})
