@@ -266,7 +266,9 @@ const Journal = (() => {
       if (p.type === 'relationshipOption') {
         const other=data.relationshipOptions?.[p.id]??null
         check(typeof p.id==='string' && p.id.startsWith('label:') &&
-          (p.value===false || (typeof p.value==='string' && p.value.trim() && p.value.length<=60)))
+          (p.value===false || (typeof p.value==='string' && p.value.trim() && p.value.length<=60) ||
+          (typeof p.value?.key==='string' && p.value.key && typeof p.value.name==='string' &&
+           p.value.name.trim() && p.value.name.length<=60 && typeof p.value.removed==='boolean')))
         if(!equal(other,p.before)&&!equal(other,p.value)) clash(index,p,null,other,p.value)
         data.relationshipOptions={...data.relationshipOptions,[p.id]:p.value}
         continue
@@ -3638,9 +3640,16 @@ window.relationshipGroupLabel = value => ({
 })[value] || value
 
 // Keep the primary group and custom override intact on legacy profiles.
-function profileGroups(profile) {
-  const primary = profile.custom?.trim() || (profile.group==='Custom' ? '' : window.relationshipGroupLabel(profile.group))
-  const names = [primary,...(profile.additionalGroups||[]).map(window.relationshipGroupLabel),
+function relationshipLabels(data) {
+  const names=new Map()
+  for(const item of Object.values(data.relationshipOptions||{}))
+    if(item && typeof item==='object') names.set(item.key,item.name)
+  return key=>names.get(key)||window.relationshipGroupLabel(key)
+}
+
+function profileGroups(profile,display=window.relationshipGroupLabel) {
+  const primary = profile.custom?.trim() || (profile.group==='Custom' ? '' : display(profile.group))
+  const names = [primary,...(profile.additionalGroups||[]).map(display),
     ...(profile.additionalCustom||'').split(/\r?\n/)]
   const unique = new Map()
   for (const value of names) {
@@ -3654,13 +3663,13 @@ function profileGroups(profile) {
 
 // Use the same current profile and custom group precedence as the circle directory.
 window.circleLabels = data => {
-  const labels = new Map()
+  const labels = new Map(), display=relationshipLabels(data)
   const profiles = Object.values(data.relationships || {}).filter(row=>row.kind==='circle')
     .sort((a,b)=>b.date.localeCompare(a.date))
   for (const profile of profiles) {
     const person = PeopleMerge.normalize(data,profile.person)
     if (!person || labels.has(person)) continue
-    labels.set(person,profileGroups(profile))
+    labels.set(person,profileGroups(profile,display))
   }
   return labels
 }
@@ -3686,15 +3695,20 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   const choices={group:['','Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Mentee','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
   const defaults=choices.group.filter(g=>g && g!=='Custom')
-  const label=window.relationshipGroupLabel
+  const label=relationshipLabels(data)
+  const groupsFor=profile=>profileGroups(profile,label)
   const optionId=text=>'label:'+text.normalize('NFC').trim().toLowerCase()
   const settings=data.relationshipOptions||{}
-  const standard=new Map(defaults.map(g=>[optionId(label(g)),g]))
-  const active=new Map(standard)
+  const standard=new Map(defaults.map(g=>[optionId(window.relationshipGroupLabel(g)),g]))
+  const active=new Map(standard), removed=new Map()
   for(const [id,value] of Object.entries(settings)){
-    if(value===false) active.delete(id)
-    else if(typeof value==='string') active.set(id,standard.get(id)||value)
+    if(value===false || value?.removed){
+      active.delete(id)
+      removed.set(value?.name?optionId(value.name):id,id)
+    } else if(typeof value==='string') active.set(id,standard.get(id)||value)
+    else if(value?.key) active.set(id,value.key)
   }
+  const byName=new Map([...active].map(([id,g])=>[optionId(label(g)),id]))
   choices.group=['',...active.values(),'Custom']
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
@@ -3724,26 +3738,26 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   function groupChoices(current){
     const groups=choices.group.filter(Boolean)
     if(current==='Colleagues / business partners') groups.push(current)
-    return ['', ...groups.sort((a,b)=>alphabetical(window.relationshipGroupLabel(a),window.relationshipGroupLabel(b)))]
+    return ['', ...groups.sort((a,b)=>alphabetical(label(a),label(b)))]
   }
-  function control(k,label,x){
+  function control(k,caption,x){
     const v=x[k]||''
-    if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+label+'</label>'
-    const input=choices[k]?'<select name="'+k+'">'+(k==='group' ? groupChoices(v) : choices[k]).map(t=>option(t,(k==='group'?window.relationshipGroupLabel(t):t)||'Optional',v)).join('')+'</select>':
+    if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+caption+'</label>'
+    const input=choices[k]?'<select name="'+k+'">'+(k==='group' ? groupChoices(v) : choices[k]).map(t=>option(t,(k==='group'?label(t):t)||'Optional',v)).join('')+'</select>':
       dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
-    return '<label class="le-field">'+label+input+'</label>'
+    return '<label class="le-field">'+caption+input+'</label>'
   }
   function additional(x) {
     const choices = groupChoices('').filter(g=>g && g!=='Custom')
     const boxes = choices.map(g=>'<label class="fw-choice"><input type="checkbox" name="additionalGroups" value="'+esc(g)+'" '+
-      ((x.additionalGroups||[]).includes(g)?'checked':'')+'>'+esc(window.relationshipGroupLabel(g))+'</label>').join('')
+      ((x.additionalGroups||[]).includes(g)?'checked':'')+'>'+esc(label(g))+'</label>').join('')
     return note('A custom group replaces the primary label. Use additional relationships to keep both.')+
       fold('Additional relationships', '<div class="rc-groups">'+boxes+'</div>'+
         control('additionalCustom','Additional custom labels (one per line)',x))+
       '<p id="rc-labels" class="le-mini" aria-live="polite">'+esc(labelPreview(x))+'</p>'
   }
   function labelPreview(x) {
-    return 'Journal labels · '+(profileGroups(x).join(' · ')||'None')
+    return 'Journal labels · '+(groupsFor(x).join(' · ')||'None')
   }
   function editor(){
     const x={...(drafts[draftKey]?.fields||state.initial)}, k=x.kind, p=name(x.person)
@@ -3784,9 +3798,9 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     return persistDrafts()
   }
   function details(x){
-    const labels=x.kind==='circle'?profileGroups(x):[]
+    const labels=x.kind==='circle'?groupsFor(x):[]
     return (labels.length?note('Relationships · '+labels.join(' · ')):'')+
-      Object.entries(fields[x.kind]).filter(([k])=>x[k] && !(x.kind==='circle' && ['group','custom'].includes(k))).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?window.relationshipGroupLabel(x[k]):x[k])))).join('')
+      Object.entries(fields[x.kind]).filter(([k])=>x[k] && !(x.kind==='circle' && ['group','custom'].includes(k))).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?label(x[k]):x[k])))).join('')
   }
   function card(x){
     const s=linked(x)
@@ -3803,12 +3817,14 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       const items=groupChoices('').filter(g=>g && g!=='Custom').map(g=>{
         const text=label(g)
         return '<div class="le-split rc-option"><strong>'+esc(text)+'</strong>'+
-          btn('rcRemoveOption','Remove','le-ghost',text,'aria-label="Remove '+esc(text)+'"')+'</div>'
+          '<div class="rc-actions">'+btn('rcRenameOption','Rename','le-ghost',text,'aria-label="Rename '+esc(text)+'"')+
+          btn('rcRemoveOption','Remove','le-ghost',text,'aria-label="Remove '+esc(text)+'"')+'</div></div>'
       })
-      return wrap(note('Changes apply to primary and additional relationships. Removing an option keeps existing labels on people. Add it again to restore it.')+
-        '<div class="rc-add">'+
-        '<label class="le-field">New relationship<input name="relationshipOption" maxlength="60" placeholder="e.g. Teammate"></label>'+
-        btn('rcAddOption','Add','le-go')+'</div>'+
+      const editing=state.renameOption
+      return wrap(note('Renaming updates the label wherever this option is used. Removing it keeps existing labels on people.')+
+        '<div class="rc-add"><label class="le-field">'+(editing?'Rename '+esc(editing):'New relationship')+
+        '<input name="relationshipOption" maxlength="60" value="'+esc(editing||'')+'" placeholder="e.g. Teammate"></label>'+
+        (editing?btn('rcSaveOption','Save','le-go')+btn('rcCancelOption','Cancel','le-ghost'):btn('rcAddOption','Add','le-go'))+'</div>'+
         '<div class="le-mini" role="status">'+esc(state.optionMessage||'')+'</div>'+
         (items.join('')||note('No saved options yet.')))
     }
@@ -3827,7 +3843,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       const groups=new Map()
       for(const n of names){
         const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
-        const memberships=profile?profileGroups(profile):[]
+        const memberships=profile?groupsFor(profile):[]
         for (const group of memberships.length?memberships:['Other']) {
           if(!groups.has(group)) groups.set(group,[])
           groups.get(group).push(n)
@@ -3876,18 +3892,35 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   async function act(a,v){
     if(a==='rcOptions') change('rcSection','options')
-    else if(a==='rcAddOption'||a==='rcRemoveOption'){
-      const adding=a==='rcAddOption'
+    else if(a==='rcRenameOption'||a==='rcCancelOption'){
+      state.renameOption=a==='rcRenameOption'?v:''
+      state.optionMessage=''
+      render()
       const input=document.querySelector('[name=relationshipOption]')
-      const text=adding?input.value.trim().replace(/\s+/g,' '):v
-      const id=optionId(text)
-      if(adding){
-        if(!text) return notify('Enter a relationship name.')
-        if(active.has(id)||['label:custom','label:optional'].includes(id)) return notify('That option already exists.')
-        if(label(text)!==text) return notify('Use “'+label(text)+'” instead.')
+      if(state.renameOption && input){input.focus();input.select()}
+      return
+    }
+    else if(['rcAddOption','rcRemoveOption','rcSaveOption'].includes(a)){
+      const adding=a==='rcAddOption', removing=a==='rcRemoveOption'
+      const text=removing?v:document.querySelector('[name=relationshipOption]').value.trim().replace(/\s+/g,' ')
+      if(!text) return notify('Enter a relationship name.')
+      const target=optionId(text)
+      let id=adding?removed.get(target):byName.get(optionId(removing?v:state.renameOption))
+      if(!adding&&!id) return notify('This option changed. Please reopen Relationship options.')
+      if(!removing){
+        if(['label:custom','label:optional'].includes(target)||(byName.has(target)&&byName.get(target)!==id))
+          return notify('That option already exists.')
+        if(!adding && removed.has(target)) return notify('That name belongs to a removed option. Add it again to restore it.')
       }
-      if(!await savePlanEdit({type:'relationshipOption',id,before:settings[id]??null,value:adding?text:false})) return
-      state.optionMessage=text+(adding?' added.':' removed. Existing labels are unchanged.')
+      if(!id) id=active.has(target)||settings[target]!==undefined?'label:'+planId('option'):target
+      const before=settings[id]??null
+      const key=active.get(id)||before?.key||standard.get(id)
+      const value=key?{key,name:text,removed:removing}:
+        [...active.values(),...Object.values(settings).map(x=>x?.key)].includes(text)||window.relationshipGroupLabel(text)!==text
+          ?{key:planId('option'),name:text,removed:false}:text
+      if(!await savePlanEdit({type:'relationshipOption',id,before,value})) return
+      state.optionMessage=adding?text+' added.':removing?text+' removed. Existing labels are unchanged.':state.renameOption+' renamed to '+text+'.'
+      state.renameOption=''
     }
     else if(a==='rcPerson') {state.person=v;state.limit=30}
     else if(a==='rcMore') state.limit=(state.limit||30)+30
@@ -3915,8 +3948,8 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         if((!x.person&&x.kind!=='review')||/[,，\r\n]/.test(x.person)) return notify('Choose one person in My Relationship Circle.')
         if (x.kind==='circle') {
           x.additionalGroups=x.additionalGroups.filter(g=>g!==x.group || x.custom?.trim())
-          const standard=profileGroups({...x,additionalCustom:''})
-          x.additionalCustom=profileGroups(x).slice(standard.length).join('\n')
+          const standard=groupsFor({...x,additionalCustom:''})
+          x.additionalCustom=groupsFor(x).slice(standard.length).join('\n')
         }
         if(x.kind==='circle'&&!state.base&&rows.some(r=>r.kind==='circle'&&name(r.person)===x.person))
           return notify('This person already has a profile. Edit it to keep their history.')
@@ -7161,7 +7194,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     )
     const open = btn(
       profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || relationshipsFor(person).join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || explorerLabels.get(person)?.join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )

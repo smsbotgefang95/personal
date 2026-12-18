@@ -2818,3 +2818,11 @@ body {
 #ha-foods details{padding:10px 0;border-bottom:1px solid #80978d35}
 #ha-foods summary{cursor:pointer}
 @media(max-width:460px){.ha-times{font-size:12px}.ha-times th,.ha-times td{padding:8px 2px;overflow-wrap:anywhere}}
+
+#le-journal .rc-actions { display:flex; gap:6px; flex-shrink:0 }
+#le-journal .rc-option { flex-wrap:wrap }
+#le-journal .rc-add .le-field { overflow-wrap:anywhere }
+@media(max-width:520px){
+  #le-journal .rc-add { flex-wrap:wrap }
+  #le-journal .rc-add .le-field { flex-basis:100% }
+}

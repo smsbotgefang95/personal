@@ -265,7 +265,9 @@ const Journal = (() => {
       if (p.type === 'relationshipOption') {
         const other=data.relationshipOptions?.[p.id]??null
         check(typeof p.id==='string' && p.id.startsWith('label:') &&
-          (p.value===false || (typeof p.value==='string' && p.value.trim() && p.value.length<=60)))
+          (p.value===false || (typeof p.value==='string' && p.value.trim() && p.value.length<=60) ||
+          (typeof p.value?.key==='string' && p.value.key && typeof p.value.name==='string' &&
+           p.value.name.trim() && p.value.name.length<=60 && typeof p.value.removed==='boolean')))
         if(!equal(other,p.before)&&!equal(other,p.value)) clash(index,p,null,other,p.value)
         data.relationshipOptions={...data.relationshipOptions,[p.id]:p.value}
         continue
