@@ -1322,8 +1322,10 @@ for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone
   const initial = badge().outerHTML
   assert.ok(badge().querySelector('svg'))
   assert.match(initial,/--dot:.*--tint:/)
+  assert.ok([...get('.te').querySelectorAll('.te-meta .le-tag')].some(el => el.outerHTML === initial))
   await click('tePick','Social')
   assert.equal(badge().outerHTML,initial)
+  assert.equal(get('.te-meta strong .le-tag').outerHTML, initial)
   assert.equal(get('[data-do="teRemove"] .le-tag').outerHTML,initial)
   await click('tePick','Social')
   assert.equal(badge().outerHTML,initial)
