@@ -3633,10 +3633,16 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       index.set('pv:'+v.id,{type:v.kind,title:v.title,action:'pvDetail',ref:v.id})
     return index
   }
+  const alphabetical = (a,b) => a.localeCompare(b,'en',{sensitivity:'base'})
+  function groupChoices(current){
+    const groups=choices.group.filter(Boolean)
+    if(current==='Colleagues / business partners') groups.push(current)
+    return ['', ...groups.sort((a,b)=>alphabetical(window.relationshipGroupLabel(a),window.relationshipGroupLabel(b)))]
+  }
   function control(k,label,x){
     const v=x[k]||''
     if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+label+'</label>'
-    const input=choices[k]?'<select name="'+k+'">'+(k==='group' && v==='Colleagues / business partners' ? [...choices[k],v] : choices[k]).map(t=>option(t,(k==='group'?window.relationshipGroupLabel(t):t)||'Optional',v)).join('')+'</select>':
+    const input=choices[k]?'<select name="'+k+'">'+(k==='group' ? groupChoices(v) : choices[k]).map(t=>option(t,(k==='group'?window.relationshipGroupLabel(t):t)||'Optional',v)).join('')+'</select>':
       dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+label+input+'</label>'
   }
@@ -3696,7 +3702,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
         if(!groups.has(group)) groups.set(group,[])
         groups.get(group).push(n)
       }
-      const directory=[...groups].map(([group,members])=>fold(group+' · '+members.length,
+      const directory=[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>fold(group+' · '+members.length,
         row(members.map(n=>button('rcPerson',n,n)).join('')))).join('')
       if(!person) body=directory+body
       else body=Object.values(data.dreams||{}).filter(d=>d.refs.some(k=>k.startsWith('p:')&&name(k.slice(2))===person))
