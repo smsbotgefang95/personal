@@ -4893,3 +4893,56 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
   assert.equal(data().events[0].entryTags,'New, Other, Main')
   assert.equal(bridge.pushes.length,3)
 })
+
+for (const phone of [false,true]) test('Usage filters and reviewed tag deletion preserve journals and unrelated links '+phone,async t=>{
+  const {remote,click,select,action,data,bridge}=await screen(t,phone)
+  await remote(d=>{
+    d.events.forEach((e,i)=>Object.assign(e,{entryType:'journal',entryTags:['#Walk，Keep','walk','Walk','Walk'][i]}))
+    d.events[2].archived=true
+    d.tagCatalog=[{name:'Walk',area:'Health'},{name:'Unused',area:'Health',parents:['Walk']},
+      {name:'Keep',area:'Social',parents:['Unused','Other','Walk']},{name:'Other',area:''}]
+  })
+  const original=copy(data())
+  const input=(id,value)=>{
+    const el=select('#tm-'+id)
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  await click('tagManager')
+  input('usage','once')
+  assert.equal(action('tmSelect','Walk').hidden,true)
+  assert.equal(action('tmSelect','Keep').hidden,false)
+  input('usage','unused')
+  input('area-filter','Health')
+  assert.equal(select('#tm-shown').textContent,'1 shown')
+  assert.equal(action('tmSelect','Unused').hidden,false)
+  await click('tmStart')
+  await click('tmDeleteMode')
+  await click('tmShown')
+  await click('tmAssign')
+  assert.match(select('.tm').textContent,/#Keep → #Unused/)
+  assert.equal(select('.tm article'),null)
+  await click('tmCancel')
+  input('usage','few')
+  await click('tmShown')
+  assert.equal(select('#tm-count').textContent,'2 selected')
+  await click('tmAssign')
+  assert.equal(bridge.pushes.length,0)
+  assert.match(select('.tm').textContent,/1 entry will become untagged/)
+  assert.equal(action('tmApply').textContent,'Confirm deletion')
+  await click('tmApply')
+  assert.equal(bridge.pushes.length,1)
+  assert.deepEqual(data().events,original.events.map((e,i)=>i<2?{...e,entryTags:i?'':'Keep'}:e))
+  assert.deepEqual(data().tagCatalog,[{name:'Keep',area:'Social',parents:['Other']},original.tagCatalog[3]])
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+  await click('tmStart')
+  await click('tmShown')
+  await click('tmDeleteMode')
+  await click('tmAssign')
+  bridge.beforePush=d=>{d.events[0].entryTags='Changed'}
+  await click('tmApply')
+  assert.equal(data().events[0].entryTags,'Changed')
+  assert.deepEqual(data().tagCatalog,original.tagCatalog)
+})
