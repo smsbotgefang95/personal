@@ -1334,13 +1334,13 @@
   }
   #le-journal .le-story .le-peers .le-i {
     flex: none;
-    margin-top: 5px;
+    margin-top: 4px;
   }
   #le-journal .le-story .le-names {
     display: flex;
     flex-wrap: wrap;
     min-width: 0;
-    gap: 1px 12px;
+    gap: 0 12px;
     /* Clip separators that fall before the first name on a line. */
     overflow: clip;
   }
@@ -1352,7 +1352,7 @@
   }
   #le-journal .le-story .le-peers .le-person {
     position: relative;
-    min-height: 26px;
+    min-height: 24px;
   }
   #le-journal .le-peers .le-person {
     min-height: 43px;
