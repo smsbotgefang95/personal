@@ -3094,7 +3094,7 @@
     tagAncestors = new Map((data.tagCatalog || []).map(t =>
       [t.name.toLowerCase(), hierarchy.expand([t.name]).slice(1)]))
     parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents || []).map(name => name.toLowerCase()))
-    tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
+    tagAreas = new Map(resolveTagAreas(data.tagCatalog).catalog.map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
       .map(story)

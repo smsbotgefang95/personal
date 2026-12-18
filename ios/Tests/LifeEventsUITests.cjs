@@ -4786,7 +4786,7 @@ for (const phone of [true,false]) test('Filter tags and assign a Life Area in on
   const {remote,click,action,select,data,bridge}=await screen(t,phone)
   await remote(d=>{
     Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk, Work, Notes'})
-    d.tagCatalog=[{name:'Work',area:'Career'},{name:'Unused',area:'',parents:['Work']}]
+    d.tagCatalog=[{name:'Work',area:'Career'},{name:'Unused',area:''}]
   })
   const original=copy(data())
   const input=(id,value)=>{
@@ -4849,9 +4849,10 @@ for (const phone of [true,false]) test('Direct parent filters, reviewed multi-pa
   await click('tmStart')
   await click('tmShown')
   input('search','')
-  input('area-filter','Health')
+  input('area-filter','Career')
   input('parent-filter','')
   await click('tmShown')
+  select('[data-value="Work"] input').click()
   assert.equal(select('#tm-count').textContent,'3 selected')
   await click('tmParentMode')
   input('parent-destination','p:walk')
@@ -4863,15 +4864,15 @@ for (const phone of [true,false]) test('Direct parent filters, reviewed multi-pa
   assert.equal(bridge.pushes.length,0)
   await click('tmApply')
   assert.deepEqual(data().events,original.events)
-  assert.deepEqual(data().tagCatalog[1],{name:'Trail',area:'Health',parents:['Work','Trip']})
-  assert.deepEqual(data().tagCatalog[2],original.tagCatalog[2])
+  assert.deepEqual(data().tagCatalog[1],{name:'Trail',area:'Career',parents:['Work','Trip']})
+  assert.deepEqual(data().tagCatalog[2],{...original.tagCatalog[2],area:'Career'})
   assert.deepEqual(data().tagCatalog.at(-1).parents,['Trip'])
   await click('tmUndo')
   await click('tmApply')
   assert.deepEqual(data(),original)
   input('area-filter','Career')
   await click('tmStart')
-  await click('tmShown')
+  select('[data-value="Work"] input').click()
   await click('tmParentMode')
   input('parent-destination','p:run')
   await click('tmAssign')
@@ -4905,10 +4906,11 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   await click('tmRemoveParent')
   assert.equal(select('#tm-parent-source').value,'p:old')
   await click('tmAssign')
-  assert.match(select('.tm').textContent,/3 tags · 1 skipped/)
+  assert.match(select('.tm').textContent,/3 tags · 2 skipped/)
   assert.equal(bridge.pushes.length,0)
   await click('tmApply')
   const expected=copy(original)
+  expected.tagCatalog[7].area='Career'
   expected.tagCatalog[3].parents=['Keep']
   expected.tagCatalog[4].parents=['Keep','New']
   delete expected.tagCatalog[5].parents
@@ -4933,7 +4935,7 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   pick('parent-destination','p:new')
   await click('tmAssign')
   await click('tmCancel')
-  assert.equal(select('#tm-count').textContent,'4 selected')
+  assert.equal(select('#tm-count').textContent,'5 selected')
   await click('tmAssign')
   await click('tmApply')
   expected.tagCatalog[3].parents=['New','Keep']
@@ -5004,7 +5006,7 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
     d.events.forEach((e,i)=>Object.assign(e,{entryType:'journal',entryTags:['A, Other, b, Main','B, A','C','A'][i]}))
     d.tagCatalog=[{name:'A',area:'Health',parents:['P']},{name:'B',area:'Social',parents:['A','Q','P']},
       {name:'Main',area:'Career',parents:['R']},{name:'Child',area:'',parents:['A','B','Other','Main']},
-      ...['P','Q','R','Other'].map(name=>({name,area:''}))]
+      ...['P','Q','R','Other'].map(name=>({name,area:name==='Q'?'Social':''}))]
   })
   const original=copy(data())
   const input=(id,value)=>{
@@ -5026,7 +5028,7 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
   await click('tmApply')
   assert.equal(bridge.pushes.length,1)
   assert.deepEqual(data().events,original.events.map((e,i)=>({...e,entryTags:['Main, Other','Main','Main','A'][i]})))
-  assert.deepEqual(data().tagCatalog.at(-1),{name:'Main',area:'Career',parents:['R','P','Q']})
+  assert.deepEqual(data().tagCatalog.at(-1),{name:'Main',area:'Social',parents:['R','P','Q']})
   assert.deepEqual(data().tagCatalog[0].parents,['Main','Other'])
   await click('tmUndo')
   await click('tmApply')
@@ -5046,7 +5048,7 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
   input('area','Health')
   await click('tmAssign')
   await click('tmApply')
-  assert.deepEqual(data().tagCatalog.at(-1),{name:'New',area:'Health',parents:['P','Q']})
+  assert.deepEqual(data().tagCatalog.at(-1),{name:'New',area:'Social',parents:['P','Q']})
   assert.equal(data().events[0].entryTags,'New, Other, Main')
   assert.equal(bridge.pushes.length,3)
 })
@@ -5729,7 +5731,7 @@ for (const phone of [false,true]) test('Parent Tag and Life Areas combine in mem
   await click('removeFilter','Parent Tag')
   assert.ok(!action('read','older'))
   await click('searchScope','Parent Tag')
-  assert.ok(!action('searchExact','运动'))
+  assert.ok(action('searchExact','运动'))
   assert.ok(action('searchExact','Activity'))
   await click('searchExact','Activity')
   assert.ok(action('read','first'))
@@ -6158,3 +6160,31 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     assert.equal(Boolean(data().events[0].deletedAt),remove)
   })
 }
+
+for (const phone of [true,false]) test('Parent area cascades through descendants in preview, save and undo '+phone,async t=>{
+  const {remote,click,select,data}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Leaf',area:'Career',parents:['Child']},
+      {name:'Child',area:'Career',parents:['Root']},{name:'Root',area:'Career'},
+      {name:'Other',area:'Social'},{name:'Shared',parents:['Root','Other'],area:'Health'}]
+  })
+  const original=copy(data())
+  await click('tagManager')
+  await click('tmSelect','Child')
+  assert.match(select('.tm').textContent,/Inherited from parent/)
+  assert.ok(!select('#tm-area'))
+  await click('tmCancel')
+  await click('tmSelect','Root')
+  const picker=select('#tm-area')
+  picker.value='Intellectual'
+  picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('tmSave')
+  assert.match(select('.tm').textContent,/#Leaf · Career → Intellectual/)
+  assert.deepEqual(data(),original)
+  await click('tmApply')
+  assert.deepEqual(data().tagCatalog.map(t=>t.area),['Intellectual','Intellectual','Social','Health','Intellectual'])
+  assert.deepEqual(data().events,original.events)
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+})
