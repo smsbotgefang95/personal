@@ -280,7 +280,7 @@
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
   const peerRow = (x) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</div>`
+      ? `<div class="le-peers">${I('people', 16)}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
   const bulletNotes = (text) =>
     text
@@ -292,7 +292,9 @@
       .join('\n')
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
-  const prose = (x, text) => x.journal ? esc(text) : noteHTML(text)
+  const prose = (x, text) => x.journal
+    ? esc(text).replace(/\r?\n(?:[ \t]*\r?\n)+/g, '<span class="le-paragraph-gap"></span>')
+    : noteHTML(text)
   // Keep the original note for searching, editing and existing book sources.
   const displayNote = x => x.raw.focusDate
     ? Journal.dailyText(x.raw,replica.view.data.focus?.['day:'+x.raw.focusDate]).body : x.note
