@@ -6066,8 +6066,7 @@
     trackerRows.forEach((row) => {
       const directText = row.dataset.trackerSearchText || "";
       const normalizedText = row.dataset.trackerSearchNormalizedText || "";
-      const matches = directText.includes(query.text)
-        || (query.normalized && normalizedText.includes(query.normalized));
+      const matches = trackerSearchRank(directText, normalizedText, row.dataset.trackerList, query) !== Infinity;
       row.hidden = !matches;
       const group = row.closest(".track-group");
       if (!group) return;
@@ -7629,17 +7628,15 @@
   function normalizedTrackerSearchText(value) {
     return String(value || "")
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .replace(/\s+/g, " ")
+      .normalize("NFD").replace(/\p{M}+/gu, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
   }
 
   function trackerSearchQuery(value) {
     const text = String(value || "").trim().toLowerCase();
-    return {
-      text,
-      normalized: text ? normalizedTrackerSearchText(text) : ""
-    };
+    const normalized = normalizedTrackerSearchText(text);
+    return { text, normalized, terms: normalized ? normalized.split(" ") : [] };
   }
 
   function cacheTrackerSearchText(entry) {
@@ -7649,14 +7646,30 @@
     return entry;
   }
 
-  function matchesTaskSearch(entry, query) {
-    const queryText = typeof query === "string" ? query : query?.text || "";
-    if (!queryText) return true;
+  function trackerSearchRank(text, name, extra, query) {
+    if (!query.text) return 0;
+    if (!query.normalized) {
+      if (text.includes(query.text)) return 0;
+      return extra?.toLowerCase().includes(query.text) ? 3 : Infinity;
+    }
+    if (name === query.normalized) return 0;
+    const words = name.split(" ");
+    const missing = query.terms.filter(term => !words.some(word => word.startsWith(term)));
+    if (!missing.length) return name.startsWith(query.terms[0]) ? 1 : 2;
+    const other = normalizedTrackerSearchText(extra).split(" ");
+    return missing.every(term => other.some(word => word.startsWith(term))) ? 3 : Infinity;
+  }
+
+  function taskSearchRank(entry, query, extra = entry.listName) {
     const text = entry._trackerSearchText || trackerSearchText(entry);
-    if (text.includes(queryText)) return true;
-    const normalizedQuery = typeof query === "string" ? normalizedTrackerSearchText(query) : query?.normalized || "";
-    if (!normalizedQuery) return false;
-    return (entry._trackerNormalizedSearchText || normalizedTrackerSearchText(text)).includes(normalizedQuery);
+    return trackerSearchRank(text, entry._trackerNormalizedSearchText || normalizedTrackerSearchText(text), extra, query);
+  }
+
+  function rankedTaskResults(rows, query) {
+    return rows.map(entry => ({ entry, rank: taskSearchRank(entry, query) }))
+      .filter(result => result.rank !== Infinity)
+      .sort((a, b) => a.rank - b.rank)
+      .map(result => result.entry);
   }
 
   async function savePastTimeEntry(entry, editor) {
@@ -8711,7 +8724,7 @@
     const trackerSearchTextValue = entry._trackerSearchText || trackerSearchText(entry);
     const trackerSearchNormalizedTextValue = entry._trackerNormalizedSearchText || normalizedTrackerSearchText(trackerSearchTextValue);
     return `
-      <div class="track-row" data-tracker-search-text="${escapeHtml(trackerSearchTextValue)}" data-tracker-search-normalized-text="${escapeHtml(trackerSearchNormalizedTextValue)}">
+      <div class="track-row" data-tracker-list="${escapeHtml(entry.listName || "")}" data-tracker-search-text="${escapeHtml(trackerSearchTextValue)}" data-tracker-search-normalized-text="${escapeHtml(trackerSearchNormalizedTextValue)}">
         <div class="track-row-inner">
           <div class="track-select-cell">
             <input class="track-select-checkbox" type="checkbox" data-select-task-key="${escapeHtml(key)}" aria-label="Select ${escapeHtml(entry.taskName)}" />
@@ -8792,16 +8805,17 @@
     }
     const rows = allRows.filter((entry) => {
       if (!isPrivateTrackerManaged(entry) && (dueFilter?.value || "all") !== "all") return false;
-      return matchesDueStatusFilter(entry, dueFilter?.value || "all")
-        && matchesTaskSearch(entry, query);
+      return matchesDueStatusFilter(entry, dueFilter?.value || "all");
     });
     const trackerList = document.getElementById("trackerTaskList");
     const dueFilterValue = dueFilter?.value || "all";
-    const rowsForDisplay = !query.text && shouldHideDoneTasksForDueFilter(dueFilterValue)
+    const rowsForDisplay = query.text ? rankedTaskResults(rows, query)
+      : shouldHideDoneTasksForDueFilter(dueFilterValue)
       ? rows.filter((entry) => entry.status !== "done")
       : rows;
-    const groupedByDueDate = shouldGroupActivitiesByDueDate(dueFilterValue);
-    const allGroups = groupedByDueDate ? groupedActivitiesByDueDate(rowsForDisplay) : groupedActivities(rowsForDisplay);
+    const groupedByDueDate = !query.text && shouldGroupActivitiesByDueDate(dueFilterValue);
+    const allGroups = query.text ? [["Search results", rowsForDisplay]]
+      : groupedByDueDate ? groupedActivitiesByDueDate(rowsForDisplay) : groupedActivities(rowsForDisplay);
     if (expandDueDateGroups && groupedByDueDate && !query.text) expandDueDateTrackGroups(allGroups);
     if (shouldExpandDueAllGroupsOnRender && groupedByDueDate && !query.text && allGroups.length) {
       expandDueDateTrackGroups(allGroups);
@@ -10990,6 +11004,7 @@
     dateFilter.removeAttribute("max");
     const updateTable = () => {
       const query = searchInput.value.trim().toLowerCase();
+      const detailsQuery = trackerSearchQuery(query);
       const listId = listFilter.value;
       const department = departmentFilter.value;
       const priority = priorityFilter.value;
@@ -11012,7 +11027,7 @@
           if (type && entry.taskType !== type) return false;
           if (week && entry.week !== week) return false;
           if (!entryMatchesDate(entry, date)) return false;
-          if (query && !entry.searchText.includes(query)) return false;
+          if (query && taskSearchRank(entry, detailsQuery, entry.searchText) === Infinity) return false;
           return true;
         })
         .sort((a, b) => {
