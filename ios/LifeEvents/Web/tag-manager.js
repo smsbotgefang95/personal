@@ -51,7 +51,98 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         <span><small>${esc(e.date || '')}</small><br><strong>${esc(e.title || 'Journal entry')}</strong>
         <br>${esc((e.notes||'').slice(0,120))}<br><small>${esc(e.entryTags)}</small></span></label>`).join('')}`
   }
+  // Review choices stay in memory. Only the shared reviewed transaction can
+  // publish a batch, and only entries with an explicit choice are included.
+  const choices = new Map()
+  let page = 0, size = 10, batchRows = [], clearing = false
+  function review(stories,compact) {
+    const missing = stories.filter(x=>x.journal && !x.entryTags.length)
+    const ids = new Set(missing.map(x=>x.id))
+    for (const id of choices.keys()) if (!ids.has(id)) choices.delete(id)
+    if (preview?.batch) return show()
+    const pages = Math.max(1,Math.ceil(missing.length/size))
+    page = Math.min(page,pages-1)
+    const start = page*size
+    batchRows = missing.slice(start,start+size)
+    cover('Untagged Review',missing.length+' remaining · All years')
+    const undo = last?.batch ? `<div class="le-block">Tagged ${last.rows.length} entries
+      ${btn('tmUndo','Preview undo','le-ghost')}</div>` : ''
+    if (!missing.length) return '<div class="le-length tm">'+undo+'<p>All visible journal entries have tags.</p></div>'
+    const directory = new Map()
+    for (const x of stories) for (const name of x.entryTags)
+      if (!directory.has(key(name))) directory.set(key(name),name)
+    const names = [...directory.values()].sort((a,b)=>a.localeCompare(b))
+    const controls = `<div class="le-row ur-controls">
+      ${btn('urPrev','Previous','le-ghost','',page===0?'disabled':'')}
+      <span>Batch ${page+1} of ${pages}</span>
+      ${btn('urNext','Next','le-ghost','',page+1===pages?'disabled':'')}</div>
+      <div class="le-row">${btn('urPreview','Preview choices ('+choices.size+')','le-go','',choices.size?'':'disabled')}
+      ${btn('urClear',clearing?'Confirm clear all':'Clear choices','le-ghost','',choices.size?'':'disabled')}</div>`
+    return `<div class="le-length tm ur">${undo}
+      <div class="le-row">Entries per batch
+        ${[5,10,20].map(n=>btn('urSize',String(n),size===n?'le-go':'le-ghost',n,'aria-pressed="'+(size===n)+'"')).join('')}</div>
+      <p>Tap suggestions or enter tags separated by commas. Leave entries blank to skip. Preview includes your choices across batches on this device until reload.</p>
+      ${controls}
+      <datalist id="ur-names">${names.map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
+      ${batchRows.map((x,i)=>{
+        const value = choices.get(x.id)||''
+        const active = Journal.entryTags(value).map(key)
+        const ideas = JournalTagSuggestions.find(stories,names,x.id,[x.raw.title,x.note].join(' ')).slice(0,4)
+        return `<article class="le-block" data-ur-row="${i}">
+          <small>${start+i+1} of ${missing.length}</small>${compact(x)}
+          ${x.note ? '<p class="ur-note">'+esc(x.note.slice(0,220))+(x.note.length>220?'…':'')+'</p>' : ''}
+          ${ideas.length ? '<div class="le-mini">Suggested Tags</div><div class="tm-options">'+ideas.map(n=>
+            btn('urPick','#'+esc(n),'le-ghost',n,'data-row="'+i+'" aria-pressed="'+active.includes(key(n))+'"')).join('')+'</div>'
+            : '<p class="le-mini">No matching suggestions</p>'}
+          <label>Tags for this entry<input data-ur-input="${i}" list="ur-names" autocomplete="off" autocapitalize="off"
+            placeholder="Choose or type tags" value="${esc(value)}"></label>
+          ${btn('edit','Open full editor','le-missing-tag',x.id)}
+        </article>`
+      }).join('')}
+      ${batchRows.length>1 ? controls : ''}</div>`
+  }
+  function stage(el) {
+    clearing = false
+    const x = batchRows[Number(el.dataset.urInput)]
+    const active = Journal.entryTags(el.value).map(key)
+    if (active.length) choices.set(x.id,el.value)
+    else choices.delete(x.id)
+    for (const b of el.closest('article').querySelectorAll('[data-do="urPick"]'))
+      b.setAttribute('aria-pressed',String(active.includes(key(b.dataset.value))))
+    for (const b of main.querySelectorAll('[data-do="urPreview"],[data-do="urClear"]')) {
+      b.disabled = !choices.size
+      if (b.dataset.do==='urClear') b.textContent = 'Clear choices'
+      if (b.dataset.do==='urPreview') b.textContent = 'Preview choices ('+choices.size+')'
+    }
+  }
+  function reviewAction(action,value,button) {
+    if (busy) return
+    if (action==='urPick') {
+      const el = main.querySelector('[data-ur-input="'+Number(button.dataset.row)+'"]')
+      const current = Journal.entryTags(el.value)
+      const rest = current.filter(n=>key(n)!==key(value))
+      if (rest.length===current.length) rest.push(value)
+      el.value = rest.join(', ')
+      return stage(el)
+    }
+    if (action==='urClear' && !clearing) {
+      clearing = true
+      for (const b of main.querySelectorAll('[data-do="urClear"]')) b.textContent = 'Confirm clear all'
+      return
+    }
+    clearing = false
+    if (action==='urPreview') return plan(false,true)
+    if (action==='urClear') choices.clear()
+    if (action==='urNext') page++
+    if (action==='urPrev') page = Math.max(0,page-1)
+    if (action==='urSize') {
+      page = Math.floor(page*size/Number(value))
+      size = Number(value)
+    }
+    render()
+  }
   function reset() {
+    clearing = false
     cleanup = false
     finding = null
     selected.clear()
@@ -91,8 +182,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
   function show() {
     const {data} = replica.view
     const events = visible(data), list = index(events)
-    cover('Tag Manager', list.size + ' tags · ' + events.length + ' visible journals · All years')
-    const cancel = btn('tmCancel', 'Cancel', 'le-ghost')
+    cover(preview?.batch ? 'Untagged Review' : 'Tag Manager', list.size + ' tags · ' + events.length + ' visible journals · All years')
+    const cancel = btn('tmCancel', preview?.batch && !preview.undo ? 'Edit choices' : 'Cancel', 'le-ghost')
     const wrap = html => '<div class="le-length tm">' + html + '</div>'
     if (preview) {
       const {rows, label, undo, revision} = preview
@@ -131,7 +222,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       <p>Select a tag to rename it, merge it or convert it to a person.</p>
       <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
       <div class="le-row">${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
-      ${btn('untagged','Untagged ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>
+      ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>
       <p id="tm-empty" hidden>No matching tags</p>
       ${sorted.map(t=>btn('tmSelect','<span>#'+esc(t.name)+'</span><strong>'+t.count+' ›</strong>',
         'tm-item',t.name,key(t.name).includes(key(search))?'':'hidden')).join('')}`)
@@ -167,12 +258,13 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     }
     main.querySelector('#tm-empty').hidden = count > 0
   }
-  function plan(undo) {
+  function plan(undo,batch = false) {
     const {revision, pending, data} = replica.cache
     if (pending.length) return notify('Sync pending edits before previewing.')
     const events = visible(data), list = index(events)
     const rows = []
-    const conversion = undo ? last.conversion : converting
+    if (undo) batch = last.batch
+    const conversion = undo ? last.conversion : !batch && converting
     let label
     const add = (e,after,peopleAfter) => rows.push({id:e.id, before:e.entryTags, after,
       ...(conversion ? {peopleBefore:e.people, peopleAfter} : {}),
@@ -185,6 +277,15 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         add(e,r.before,r.peopleBefore)
       }
       label = 'Undo · ' + last.label
+    } else if (batch) {
+      label = 'Add tags to selected journals'
+      const byId = new Map(events.map(e=>[e.id,e]))
+      for (const [id,text] of choices) {
+        const e = byId.get(id)
+        if (!e || tags(e).length) return notify('Journal changed. Review the remaining entries.')
+        const after = Journal.entryTags(text).join(', ')
+        if (after) add(e,after)
+      }
     } else if (conversion) {
       const typed = person.trim()
       if (!typed || /[,，\r\n]/.test(typed)) return notify('Enter one person’s name.')
@@ -221,7 +322,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       }
     }
     if (!rows.length) return notify('No changes to preview.')
-    preview = {rows, revision, label, undo, conversion}
+    preview = {rows, revision, label, undo, conversion, batch}
     render()
   }
   async function act(action,value) {
@@ -271,6 +372,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         const row = edits.get(e.id)
         if (!row) return e
         const updated = {...e,entryTags:row.after}
+        if (row.after === undefined) delete updated.entryTags
         if (p.conversion) {
           if (row.peopleAfter === undefined) delete updated.people
           else updated.people = row.peopleAfter
@@ -281,7 +383,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       render()
       try {
         await replica.applyReviewed(revision,{...data,events})
-        last = p.undo ? null : {label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
+        if (p.batch && !p.undo) choices.clear()
+        last = p.undo ? null : {batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
         reset()
         notify(p.undo ? 'Original fields restored.' : p.conversion ? 'Tags and people updated.' : 'Tags updated.')
       } catch {
@@ -291,7 +394,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     }
     render()
   }
-  return {show, act, input, reset}
+  return {show, act, input, reset, review, reviewAction, stage, reviewing:()=>!!preview?.batch}
 }
 
 // Findings are hints for review, never edits. Preserve the original spellings

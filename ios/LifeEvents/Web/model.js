@@ -156,6 +156,17 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if (p.type==='wellness') {
+        const v=p.value, other=data.wellness?.[p.id]??null
+        check(validDate(v.date)&&['area','daily','moment'].includes(v.kind)&&
+          p.id===(v.kind==='moment'?'moment:'+v.source:v.kind+':'+v.date+(v.kind==='area'?':'+v.area:''))&&
+          Array.isArray(v.answers)&&v.answers.length===(v.kind==='area'?1:6)&&
+          v.answers.every(a=>typeof a==='string')&&Array.isArray(v.lists)&&v.lists.every(a=>typeof a==='string')&&
+          typeof v.note==='string'&&typeof v.area==='string'&&typeof v.source==='string')
+        if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
+        data.wellness={...data.wellness,[p.id]:v}
+        continue
+      }
       if (p.type==='book'||p.type==='reading') {
         const group=p.type==='book'?'lifeBooks':'bookReading'
         const v=p.value, other=data[group]?.[p.id]??null

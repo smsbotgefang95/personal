@@ -157,6 +157,17 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if (p.type==='wellness') {
+        const v=p.value, other=data.wellness?.[p.id]??null
+        check(validDate(v.date)&&['area','daily','moment'].includes(v.kind)&&
+          p.id===(v.kind==='moment'?'moment:'+v.source:v.kind+':'+v.date+(v.kind==='area'?':'+v.area:''))&&
+          Array.isArray(v.answers)&&v.answers.length===(v.kind==='area'?1:6)&&
+          v.answers.every(a=>typeof a==='string')&&Array.isArray(v.lists)&&v.lists.every(a=>typeof a==='string')&&
+          typeof v.note==='string'&&typeof v.area==='string'&&typeof v.source==='string')
+        if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
+        data.wellness={...data.wellness,[p.id]:v}
+        continue
+      }
       if (p.type==='book'||p.type==='reading') {
         const group=p.type==='book'?'lifeBooks':'bookReading'
         const v=p.value, other=data[group]?.[p.id]??null
@@ -1655,6 +1666,104 @@ const PeopleSuggestions = (() => {
 })()
 if (typeof window !== 'undefined') window.PeopleSuggestions = PeopleSuggestions
 if (typeof module !== 'undefined') module.exports = PeopleSuggestions
+
+// The visible story array is replaced on each journal rebuild. Keep the index
+// in memory only and never send journal text to a service.
+const JournalTagSuggestions = (() => {
+  const indexes = new WeakMap()
+  const clean = text => text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ')
+  // These are clues, never new tags. Match only keys already in the picker.
+  const clues = {
+    travel:'traveling|travelling|vacation|flight|airport|itinerary|旅行|旅游|机场|航班|行程',
+    cooking:'recipe|cooked|baking|baked|烹饪|做饭|做菜|食谱|烘焙',
+    reading:'read a book|finished reading|novel|audiobook|读书|阅读|看书|读完',
+    exercise:'workout|gym|jogging|treadmill|yoga|锻炼|跑步|健身|瑜伽|运动',
+    humor:'funny|hilarious|joke|笑话|搞笑|笑死|幽默|哈哈哈',
+    sleep:'insomnia|slept|bedtime|失眠|睡眠|睡觉',
+    dream:'dreamt|dreamed|做梦|梦见',
+    english:'英语|英文', chinese:'中文|汉语|普通话',
+    movie:'film|cinema|电影', music:'concert|音乐|演唱会',
+    family:'家人|家庭', 家庭:'family', 旅行:'travel|vacation|flight',
+    gratitude:'grateful|thankful|感恩', writing:'wrote|写作', shopping:'购物|买东西',
+  }
+  const stop = new Set('the and that this with from have for was had are you she they not but today yesterday about what when our his her some then were just would into there very also 我们 他们 今天 这个 一个 自己 没有 觉得 时候 还是 因为 所以 就是 但是'.split(' '))
+  function terms(text) {
+    const words = new Set()
+    for (const part of text.match(/\p{Script=Han}+|[\p{Script=Latin}\d]+/gu) || []) {
+      if (/\p{Script=Han}/u.test(part)) {
+        const chars = Array.from(part)
+        for (let i=1;i<chars.length;i++) words.add(chars[i-1]+chars[i])
+      } else if (part.length>=3 && /[a-z]/.test(part)) words.add(part)
+    }
+    for (const word of stop) words.delete(word)
+    return words
+  }
+  function build(stories) {
+    const postings = new Map(), sizes = new Map()
+    for (const x of stories) {
+      if (!x.journal || !x.entryTags.length) continue
+      const words = terms(clean([x.raw.title,x.note].join(' ').slice(0,4000)))
+      sizes.set(x,words.size)
+      for (const word of words) {
+        if (!postings.has(word)) postings.set(word,[])
+        postings.get(word).push(x)
+      }
+    }
+    indexes.set(stories,{postings,sizes})
+    return indexes.get(stories)
+  }
+  function matches(text, phrase) {
+    if (phrase.length<2) return false
+    if (/\p{Script=Han}/u.test(phrase)) return text.includes(phrase)
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+    return new RegExp('(?:^|[^a-z0-9])'+escaped+'(?:$|[^a-z0-9])').test(text)
+  }
+  function find(stories, names, id, content) {
+    const text = clean(content.slice(0,8000))
+    if (!text) return []
+    const scores = new Map()
+    for (const name of names) {
+      const key = clean(name)
+      const spaced = clean(name.replace(/([a-z])([A-Z])/g,'$1 $2'))
+      if (matches(text,key) || (spaced!==key && matches(text,spaced)))
+        scores.set(key,100)
+      else if (Object.hasOwn(clues,key) && clues[key].split('|').some(term=>matches(text,term)))
+        scores.set(key,70)
+    }
+    // Ignore common vocabulary. Require multiple shared words and prefer
+    // independent support from several journals over a single long entry.
+    const {postings,sizes} = indexes.get(stories) || build(stories)
+    const overlap = new Map(), support = new Map(), signals = new Map()
+    const query = terms(text)
+    for (const word of query) {
+      const entries = postings.get(word)
+      if (!entries || entries.length>Math.max(4,stories.length*0.06)) continue
+      const frequency = new Map()
+      let total = 0
+      for (const x of entries) if (x.id!==id) {
+        overlap.set(x,(overlap.get(x)||0)+1)
+        total++
+        for (const tag of x.entryTags) {
+          const key = clean(tag)
+          frequency.set(key,(frequency.get(key)||0)+1)
+        }
+      }
+      // A recurring phrase can identify a topic even across unrelated stories.
+      for (const [key,n] of frequency) if (n>=3 && n/total>=0.7)
+        signals.set(key,(signals.get(key)||0)+Math.min(8,n))
+    }
+    for (const [x,count] of overlap) if (count>=3 && count/Math.sqrt(sizes.get(x)*query.size)>=0.08) for (const tag of x.entryTags) {
+      const key = clean(tag)
+      support.set(key,(support.get(key)||0)+Math.min(5,count))
+    }
+    for (const [key,n] of signals) if (n>=5)
+      scores.set(key,(scores.get(key)||0)+Math.min(60,30+n))
+    for (const [key,weight] of support) if (weight>=4)
+      scores.set(key,(scores.get(key)||0)+Math.min(30,weight))
+    return names.filter(n=>scores.has(clean(n))).sort((a,b)=>scores.get(clean(b))-scores.get(clean(a)))
+  }
+  return {find}
+})()
 
 ;
 'use strict'
@@ -4428,7 +4537,135 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     }
     return map
   }
+  let cleanup = false, finding = null, selected = new Set(), findings = []
+  function cleanupList(events) {
+    const groups = journalTagFindings(events)
+    findings = []
+    const sections = [['spelling','Spelling issues'],['duplicates','Possible duplicates'],['vague','Vague tags']]
+    const tag = t => '#' + esc(t.name) + ' (' + t.count + ')'
+    return `<div class="le-row">${btn('tmList','All tags','le-ghost')}</div>
+      <h2>Tag Cleanup</h2>
+      <p>Review one suggestion at a time. Counts show visible journal entries. Nothing changes until you confirm a preview.</p>
+      ${sections.map(([kind,title])=>`<section class="tc-group">
+        <h3>${title} · ${groups[kind].length}</h3>
+        ${groups[kind].map(item=>{
+          const id = findings.push({...item,kind})-1
+          return `<article class="le-block"><strong>${tag(item.from)}${item.other ? ' + '+tag(item.other) : item.to ? ' → #'+esc(item.to) : ''}</strong>
+            <p class="le-mini">${item.reason}</p>
+            ${btn('tmReview','Review','le-ghost',String(id),'aria-label="Review #'+esc(item.from.name)+'"')}</article>`
+        }).join('') || '<p class="le-mini">No matches found.</p>'}</section>`).join('')}`
+  }
+  function cleanupReview(events,cancel) {
+    const rows = events.filter(e=>tags(e).includes(source))
+    const count = rows.filter(e=>selected.has(e.id)).length
+    return `<h2>Review #${esc(source)}</h2><p>${finding.reason}</p>
+      ${finding.other ? btn('tmSwap','Reverse direction','le-ghost') : ''}
+      <label>Replace #${esc(source)} with<input id="tm-name" maxlength="100" value="${esc(target)}"
+        placeholder="Enter one specific tag" autocapitalize="off" autocomplete="off"></label>
+      <p>Only checked entries will change. An existing destination tag will be kept once.</p>
+      <div class="le-row">${btn('tmAll',count===rows.length?'Clear selection':'Select all','le-ghost')}
+        <strong id="tc-count">${count} of ${rows.length} selected</strong></div>
+      <div class="le-row">${cancel}${btn('tmPreview','Preview changes','le-go')}</div>
+      ${rows.map(e=>`<label class="tc-entry"><input type="checkbox" data-entry="${esc(e.id)}" ${selected.has(e.id)?'checked':''}>
+        <span><small>${esc(e.date || '')}</small><br><strong>${esc(e.title || 'Journal entry')}</strong>
+        <br>${esc((e.notes||'').slice(0,120))}<br><small>${esc(e.entryTags)}</small></span></label>`).join('')}`
+  }
+  // Review choices stay in memory. Only the shared reviewed transaction can
+  // publish a batch, and only entries with an explicit choice are included.
+  const choices = new Map()
+  let page = 0, size = 10, batchRows = [], clearing = false
+  function review(stories,compact) {
+    const missing = stories.filter(x=>x.journal && !x.entryTags.length)
+    const ids = new Set(missing.map(x=>x.id))
+    for (const id of choices.keys()) if (!ids.has(id)) choices.delete(id)
+    if (preview?.batch) return show()
+    const pages = Math.max(1,Math.ceil(missing.length/size))
+    page = Math.min(page,pages-1)
+    const start = page*size
+    batchRows = missing.slice(start,start+size)
+    cover('Untagged Review',missing.length+' remaining · All years')
+    const undo = last?.batch ? `<div class="le-block">Tagged ${last.rows.length} entries
+      ${btn('tmUndo','Preview undo','le-ghost')}</div>` : ''
+    if (!missing.length) return '<div class="le-length tm">'+undo+'<p>All visible journal entries have tags.</p></div>'
+    const directory = new Map()
+    for (const x of stories) for (const name of x.entryTags)
+      if (!directory.has(key(name))) directory.set(key(name),name)
+    const names = [...directory.values()].sort((a,b)=>a.localeCompare(b))
+    const controls = `<div class="le-row ur-controls">
+      ${btn('urPrev','Previous','le-ghost','',page===0?'disabled':'')}
+      <span>Batch ${page+1} of ${pages}</span>
+      ${btn('urNext','Next','le-ghost','',page+1===pages?'disabled':'')}</div>
+      <div class="le-row">${btn('urPreview','Preview choices ('+choices.size+')','le-go','',choices.size?'':'disabled')}
+      ${btn('urClear',clearing?'Confirm clear all':'Clear choices','le-ghost','',choices.size?'':'disabled')}</div>`
+    return `<div class="le-length tm ur">${undo}
+      <div class="le-row">Entries per batch
+        ${[5,10,20].map(n=>btn('urSize',String(n),size===n?'le-go':'le-ghost',n,'aria-pressed="'+(size===n)+'"')).join('')}</div>
+      <p>Tap suggestions or enter tags separated by commas. Leave entries blank to skip. Preview includes your choices across batches on this device until reload.</p>
+      ${controls}
+      <datalist id="ur-names">${names.map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
+      ${batchRows.map((x,i)=>{
+        const value = choices.get(x.id)||''
+        const active = Journal.entryTags(value).map(key)
+        const ideas = JournalTagSuggestions.find(stories,names,x.id,[x.raw.title,x.note].join(' ')).slice(0,4)
+        return `<article class="le-block" data-ur-row="${i}">
+          <small>${start+i+1} of ${missing.length}</small>${compact(x)}
+          ${x.note ? '<p class="ur-note">'+esc(x.note.slice(0,220))+(x.note.length>220?'…':'')+'</p>' : ''}
+          ${ideas.length ? '<div class="le-mini">Suggested Tags</div><div class="tm-options">'+ideas.map(n=>
+            btn('urPick','#'+esc(n),'le-ghost',n,'data-row="'+i+'" aria-pressed="'+active.includes(key(n))+'"')).join('')+'</div>'
+            : '<p class="le-mini">No matching suggestions</p>'}
+          <label>Tags for this entry<input data-ur-input="${i}" list="ur-names" autocomplete="off" autocapitalize="off"
+            placeholder="Choose or type tags" value="${esc(value)}"></label>
+          ${btn('edit','Open full editor','le-missing-tag',x.id)}
+        </article>`
+      }).join('')}
+      ${batchRows.length>1 ? controls : ''}</div>`
+  }
+  function stage(el) {
+    clearing = false
+    const x = batchRows[Number(el.dataset.urInput)]
+    const active = Journal.entryTags(el.value).map(key)
+    if (active.length) choices.set(x.id,el.value)
+    else choices.delete(x.id)
+    for (const b of el.closest('article').querySelectorAll('[data-do="urPick"]'))
+      b.setAttribute('aria-pressed',String(active.includes(key(b.dataset.value))))
+    for (const b of main.querySelectorAll('[data-do="urPreview"],[data-do="urClear"]')) {
+      b.disabled = !choices.size
+      if (b.dataset.do==='urClear') b.textContent = 'Clear choices'
+      if (b.dataset.do==='urPreview') b.textContent = 'Preview choices ('+choices.size+')'
+    }
+  }
+  function reviewAction(action,value,button) {
+    if (busy) return
+    if (action==='urPick') {
+      const el = main.querySelector('[data-ur-input="'+Number(button.dataset.row)+'"]')
+      const current = Journal.entryTags(el.value)
+      const rest = current.filter(n=>key(n)!==key(value))
+      if (rest.length===current.length) rest.push(value)
+      el.value = rest.join(', ')
+      return stage(el)
+    }
+    if (action==='urClear' && !clearing) {
+      clearing = true
+      for (const b of main.querySelectorAll('[data-do="urClear"]')) b.textContent = 'Confirm clear all'
+      return
+    }
+    clearing = false
+    if (action==='urPreview') return plan(false,true)
+    if (action==='urClear') choices.clear()
+    if (action==='urNext') page++
+    if (action==='urPrev') page = Math.max(0,page-1)
+    if (action==='urSize') {
+      page = Math.floor(page*size/Number(value))
+      size = Number(value)
+    }
+    render()
+  }
   function reset() {
+    clearing = false
+    cleanup = false
+    finding = null
+    selected.clear()
+    findings = []
     source = target = search = ''
     converting = allowEmpty = false
     person = replacement = ''
@@ -4464,8 +4701,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
   function show() {
     const {data} = replica.view
     const events = visible(data), list = index(events)
-    cover('Tag Manager', list.size + ' tags · ' + events.length + ' visible journals · All years')
-    const cancel = btn('tmCancel', 'Cancel', 'le-ghost')
+    cover(preview?.batch ? 'Untagged Review' : 'Tag Manager', list.size + ' tags · ' + events.length + ' visible journals · All years')
+    const cancel = btn('tmCancel', preview?.batch && !preview.undo ? 'Edit choices' : 'Cancel', 'le-ghost')
     const wrap = html => '<div class="le-length tm">' + html + '</div>'
     if (preview) {
       const {rows, label, undo, revision} = preview
@@ -4474,7 +4711,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         <p>${rows.length} journal entries will change. ${preview.conversion ? 'Check the name and tags on each entry.' : 'Only tags will be updated.'}</p>
         <p class="le-mini">${undo ? 'Restores the original spelling and order.' : 'Undo is available on this device until the next tag operation or app reload.'}</p>
         ${stale ? '<p role="alert">Journal changed. Sync and preview again.</p>' : ''}
-        <div class="le-row">${cancel}${preview.conversion && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : 'Apply changes',
+        <div class="le-row">${cancel}${(preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : 'Apply changes',
           'le-go', '', stale || busy ? 'disabled' : '')}</div>
         ${rows.map(r => `<article class="le-block"><small>${esc(r.date)}</small>
           <h3>${esc(r.title)}</h3><div>Before · ${esc(r.before || "Untagged")}</div>
@@ -4482,6 +4719,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
           ${preview.conversion ? `<div>People before · ${peopleText(r.peopleBefore)}</div>
           <strong>People after · ${peopleText(r.peopleAfter)}</strong>` : ''}</article>`).join('')}`)
     }
+    if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
     if (source) {
       const entry = list.get(key(source))
       if (!entry) return wrap('<p>Tag no longer available.</p>' + cancel)
@@ -4499,15 +4737,24 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     const sorted = [...list.values()].sort((a,b)=>
       (!alpha && b.count-a.count) || a.name.localeCompare(b.name))
     return wrap(`${last ? '<div class="le-block">'+esc(last.label)+' · '+last.rows.length+' entries '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
+      ${btn('tmCleanup','Tag Cleanup','le-go')}
       <p>Select a tag to rename it, merge it or convert it to a person.</p>
       <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
       <div class="le-row">${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
-      ${btn('untagged','Untagged ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>
+      ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>
       <p id="tm-empty" hidden>No matching tags</p>
       ${sorted.map(t=>btn('tmSelect','<span>#'+esc(t.name)+'</span><strong>'+t.count+' ›</strong>',
         'tm-item',t.name,key(t.name).includes(key(search))?'':'hidden')).join('')}`)
   }
   function input(el) {
+    if (el.hasAttribute('data-entry') && finding) {
+      if (el.checked) selected.add(el.dataset.entry)
+      else selected.delete(el.dataset.entry)
+      const entries = main.querySelectorAll('[data-entry]')
+      const count = [...entries].filter(e=>e.checked).length
+      main.querySelector('#tc-count').textContent = count+' of '+entries.length+' selected'
+      main.querySelector('[data-do="tmAll"]').textContent = count===entries.length ? 'Clear selection' : 'Select all'
+    }
     if (el.id === 'tm-person') person = el.value
     if (el.id === 'tm-topic') {
       replacement = el.value
@@ -4530,12 +4777,13 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     }
     main.querySelector('#tm-empty').hidden = count > 0
   }
-  function plan(undo) {
+  function plan(undo,batch = false) {
     const {revision, pending, data} = replica.cache
     if (pending.length) return notify('Sync pending edits before previewing.')
     const events = visible(data), list = index(events)
     const rows = []
-    const conversion = undo ? last.conversion : converting
+    if (undo) batch = last.batch
+    const conversion = undo ? last.conversion : !batch && converting
     let label
     const add = (e,after,peopleAfter) => rows.push({id:e.id, before:e.entryTags, after,
       ...(conversion ? {peopleBefore:e.people, peopleAfter} : {}),
@@ -4548,6 +4796,15 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         add(e,r.before,r.peopleBefore)
       }
       label = 'Undo · ' + last.label
+    } else if (batch) {
+      label = 'Add tags to selected journals'
+      const byId = new Map(events.map(e=>[e.id,e]))
+      for (const [id,text] of choices) {
+        const e = byId.get(id)
+        if (!e || tags(e).length) return notify('Journal changed. Review the remaining entries.')
+        const after = Journal.entryTags(text).join(', ')
+        if (after) add(e,after)
+      }
     } else if (conversion) {
       const typed = person.trim()
       if (!typed || /[,，\r\n]/.test(typed)) return notify('Enter one person’s name.')
@@ -4571,23 +4828,45 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     } else {
       const name = target.trim().replace(/^[#＃]+/,'').trim()
       if (!name || /[,，#＃]/.test(name)) return notify('Enter one tag without commas or #.')
+      if (finding && !selected.size) return notify('Select at least one journal entry.')
       const merge = key(name)!==key(source) && list.has(key(name))
-      const dest = merge ? list.get(key(name)).name : name
+      const dest = merge && (!finding || name!==finding.other?.name && name!==finding.from.name) ? list.get(key(name)).name : name
       label = (merge ? 'Merge' : 'Rename') + ' #' + source + ' → #' + dest
       for (const e of events) {
         const old = tags(e)
+        if (finding && (!selected.has(e.id) || !old.includes(source))) continue
         if (!old.some(t=>key(t)===key(source) && t!==dest)) continue
         const next = old.map(t=>key(t)===key(source) ? dest : t)
         add(e,Journal.entryTags(next.join(',')).join(', '))
       }
     }
     if (!rows.length) return notify('No changes to preview.')
-    preview = {rows, revision, label, undo, conversion}
+    preview = {rows, revision, label, undo, conversion, batch}
     render()
   }
   async function act(action,value) {
     if (busy) return
-    if (action==='tmCancel') reset()
+    if (action==='tmCleanup') cleanup = true
+    if (action==='tmList') reset()
+    if (action==='tmCancel') {
+      const backToCleanup = !!finding
+      reset()
+      cleanup = backToCleanup
+    }
+    if (action==='tmReview' || action==='tmSwap' || action==='tmAll') {
+      if (action==='tmReview') {
+        finding = findings[Number(value)]
+        source = finding.from.name
+        target = finding.to
+      }
+      if (action==='tmSwap') {
+        source = source===finding.from.name ? finding.other.name : finding.from.name
+        target = source===finding.from.name ? finding.other.name : finding.from.name
+      }
+      const ids = visible(replica.view.data).filter(e=>tags(e).includes(source)).map(e=>e.id)
+      const clear = action==='tmAll' ? ids.every(id=>selected.has(id)) : finding.kind==='vague'
+      selected = new Set(clear ? [] : ids)
+    }
     if (action==='tmRevise') preview = null
     if (action==='tmSelect') source = value
     if (action==='tmConvert') {
@@ -4612,6 +4891,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         const row = edits.get(e.id)
         if (!row) return e
         const updated = {...e,entryTags:row.after}
+        if (row.after === undefined) delete updated.entryTags
         if (p.conversion) {
           if (row.peopleAfter === undefined) delete updated.people
           else updated.people = row.peopleAfter
@@ -4622,7 +4902,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       render()
       try {
         await replica.applyReviewed(revision,{...data,events})
-        last = p.undo ? null : {label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
+        if (p.batch && !p.undo) choices.clear()
+        last = p.undo ? null : {batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
         reset()
         notify(p.undo ? 'Original fields restored.' : p.conversion ? 'Tags and people updated.' : 'Tags updated.')
       } catch {
@@ -4632,7 +4913,80 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     }
     render()
   }
-  return {show, act, input, reset}
+  return {show, act, input, reset, review, reviewAction, stage, reviewing:()=>!!preview?.batch}
+}
+
+// Findings are hints for review, never edits. Preserve the original spellings
+// so even variants grouped by the case-insensitive picker can be inspected.
+function journalTagFindings(events) {
+  const compact = s => s.normalize('NFKC').toLowerCase().replace(/[\s_-]+/gu,'')
+  const broad = new Set('stuff things misc miscellaneous other others general thoughts people work life notes random personal uncategorized various 其他 其它 杂项 随想 杂事 随笔'.split(' '))
+  const corrections = new Map(Object.entries({
+    aquisition:'acquisition', aquisitionmanager:'AcquisitionManager',
+    excercise:'exercise', exersize:'exercise', exercize:'exercise', travle:'travel',
+    travell:'travel', famliy:'family', freind:'friend', freinds:'friends',
+    healh:'health', helath:'health', healtth:'health', cookng:'cooking',
+    buisness:'business', bussiness:'business', gratitute:'gratitude', sucess:'success',
+    writting:'writing', readng:'reading'
+  }))
+  // Only suggest an absent word when a single common topic is a close match.
+  // Avoid guessing corrections for short labels, mixed scripts or proper names.
+  const vocabulary = ('acquisition anniversary business cooking creativity education '+
+    'exercise family finance friendship gratitude health history homework journal '+
+    'language learning marketing meditation meeting nutrition parenting personal '+
+    'photography reading relationship shopping success technology training travel '+
+    'vacation wellness writing').split(' ')
+  const related = [
+    ['sickness','healthissue'],['physicalcheckup','annualcheckup'],['home','house'],
+    ['film','movie'],['fitness','exercise'],['workout','exercise'],['books','reading'],
+    ['mom','mother'],['dad','father'],['travel','旅行'],['cooking','做饭'],
+    ['reading','阅读'],['family','家庭'],['exercise','运动'],['humor','幽默']
+  ]
+  const variants = new Map()
+  for (const e of events) for (const name of Journal.entryTags(e.entryTags))
+    variants.set(name,(variants.get(name)||0)+1)
+  const groups = {spelling:[], duplicates:[], vague:[]}
+  const names = [...variants].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0]))
+    .map(([name,count])=>({name,count,id:compact(name)}))
+  function oneEdit(a,b) {
+    if (Math.abs(a.length-b.length)>1 || a===b) return false
+    let i = 0
+    while (a[i]===b[i]) i++
+    if (a.length!==b.length) return a.length>b.length ? a.slice(i+1)===b.slice(i) : a.slice(i)===b.slice(i+1)
+    return a.slice(i+1)===b.slice(i+1) ||
+      (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2))
+  }
+  const seen = new Set()
+  for (const [i,a] of names.entries()) {
+    let fix = corrections.get(a.id)
+    if (!fix && /^[A-Za-z]{6,}$/.test(a.name) && !vocabulary.includes(a.id)) {
+      const candidates = vocabulary.filter(word=>a.id!==word+'s' && oneEdit(a.id,word))
+      if (candidates.length===1) fix = candidates[0]
+    }
+    if (fix && !names.some(b=>b.id===compact(fix))) {
+      const to = /^[A-Z]/.test(a.name) ? fix[0].toUpperCase()+fix.slice(1) : fix
+      groups.spelling.push({from:a,to,reason:'Possible misspelling. Check the suggested spelling.'})
+    }
+    if (broad.has(a.id)) groups.vague.push({from:a,to:'',reason:'This broad label may cover different subjects. Pick entries that share a more specific topic.'})
+    for (let j=0;j<i;j++) {
+      const b = names[j]
+      let reason
+      if (!a.id || !b.id) continue
+      if (a.id===b.id) reason = 'Only capitalization, spacing or formatting differs.'
+      else if (related.some(pair=>pair.includes(a.id) && pair.includes(b.id)))
+        reason = 'Related topics. Keep both if the distinction matters.'
+      else if (Math.min(a.id.length,b.id.length)>=5 && /^[a-z]+$/.test(a.id+b.id) && oneEdit(a.id,b.id))
+        reason = 'One letter differs or two adjacent letters are reversed.'
+      else continue
+      const pair = JSON.stringify([a.name.toLowerCase(),b.name.toLowerCase()].sort())
+      if (seen.has(pair)) continue
+      seen.add(pair)
+      const reverse = compact(corrections.get(b.id)||'')===a.id
+      const [from,other] = reverse ? [b,a] : [a,b]
+      groups.duplicates.push({from,other,to:other.name,reason})
+    }
+  }
+  return groups
 }
 
 ;
@@ -4813,6 +5167,50 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       if (event.target !== input)
         input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
     })
+    if (!required || browser) return
+    const form = input.form
+    const fields = [...form.querySelectorAll(state.view === 'fwEvening'
+      ? 'textarea[name^="answer"]' : '[name="title"],textarea[name="notes"]')]
+    const panel = document.createElement('section')
+    panel.className = 'le-tag-ideas'
+    panel.setAttribute('aria-label','Suggested Tags')
+    panel.innerHTML = '<strong>Suggested Tags</strong><span class="le-mini">Tap to add</span><div></div>'
+    container.append(panel)
+    const buttons = panel.querySelector('div')
+    const names = options.map(t=>t.name)
+    const editing = state.view === 'edit' ? state.ref : null
+    const source = stories
+    let matches = [], timer
+    function display() {
+      const selected = new Set(Journal.entryTags(input.value).map(n=>n.toLowerCase()))
+      buttons.replaceChildren()
+      for (const name of matches.filter(n=>!selected.has(n.toLowerCase())).slice(0,4)) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = '#' + name
+        button.setAttribute('aria-label','Add suggested tag ' + name)
+        button.onclick = () => picker.suggestTag(name)
+        buttons.append(button)
+      }
+      panel.hidden = !buttons.childElementCount
+    }
+    function refresh() {
+      if (!panel.isConnected) return
+      matches = JournalTagSuggestions.find(source,names,editing,fields.map(f=>f.value).join('\n'))
+      display()
+    }
+    function schedule(event) {
+      clearTimeout(timer)
+      matches = []
+      panel.hidden = true
+      if (!event.isComposing) timer = setTimeout(refresh,250)
+    }
+    for (const field of fields) {
+      field.addEventListener('input',schedule)
+      field.addEventListener('compositionend',schedule)
+    }
+    container.addEventListener('input',display)
+    refresh()
   }
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
@@ -5515,8 +5913,9 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
   }
   // The two windows contain the same number of local calendar days, even across DST.
   // A tagged entry contributes one unit in total, divided across its distinct areas.
-  function balanceData(days) {
-    const end = today()
+  function balanceData(days,anchor=today()) {
+    const calendar = reviewKinds.includes(days)
+    const end = calendar && reviewPeriod(days,anchor).end<today()?reviewPeriod(days,anchor).end:today()
     const ago = n => {
       const d = new Date(end + 'T00:00:00Z')
       d.setUTCDate(d.getUTCDate() - n)
@@ -5532,7 +5931,6 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     const byName = new Map(rows.map(row => [row.name,row]))
     const counts = {now:0, prior:0}
     // Calendar windows run through today and compare to the last full period.
-    const calendar = days==='Quarterly' || days==='Yearly'
     const start = calendar ? reviewPeriod(days,end).start : ago(days - 1)
     const priorEnd = calendar ? adjacentReview({start},-1) : ago(days)
     const previous = calendar ? reviewPeriod(days,priorEnd).start : ago(days * 2 - 1)
@@ -5580,14 +5978,124 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       ${slices || '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--edge)" stroke-width="28"/>'}
       </svg><div><strong>${count}</strong>${count===1?'memory':'memories'}</div></div>`
   }
+  // Keep daily observations and personal interpretations separate from source records.
+  const wellLabels = ['Physical energy','Mental energy','Emotional well-being','Stress','Rest and recovery','Sense of purpose']
+  const timeQuestions = ['Was it meaningful?','Did I enjoy it?','Was I fully present?','Did it bring me closer to someone?','Would I do it again?','Was it worth my time and energy?']
+  const timeLists = ['Moments to repeat','Things that brought me peace','Experiences that made me feel alive','Time well spent','Things to do less often']
+  const wellness = () => replica.view.data.wellness || {}
+  const wellBtn = (a,t,v='',on=false) => btn(a,esc(t),on?'le-go':'le-ghost',v)
+  const wellRow = html => '<div class="le-row">'+html+'</div>'
+  const wellBox = html => '<div class="le-length pg pv-page le-form wb-page">'+html+'</div>'
+  const wellDate = () => '<label class="le-field">Choose date<input type="date" id="wb-date" max="'+today()+'" value="'+today()+'"></label>'
+  const wellFields = kind => kind==='daily'?wellLabels:kind==='moment'?timeQuestions:['How satisfied am I with this area?']
+  function wellSummary(x){
+    return wellFields(x.kind).map((label,i)=>x.answers[i]?esc(label)+' · '+esc(x.answers[i]):'').filter(Boolean)
+      .concat((x.lists||[]).map(esc),x.note?[esc(x.note)]:[]).join('<br>')
+  }
+  function satisfaction(name){
+    const history=Object.entries(wellness()).filter(([,x])=>x.kind==='area'&&x.area===name).sort((a,b)=>b[1].date.localeCompare(a[1].date))
+    return '<section class="lc-box"><h3>Personal satisfaction</h3>'+wellDate()+wellBtn('wbArea','Reflect on this area',name)+
+      history.map(([id,x])=>'<p>'+wellSummary(x)+'</p>'+wellBtn('wbEdit',x.date,id)).join('')+'</section>'
+  }
+  function energyView(){
+    cover('My Energy & Well-being','Optional daily observations')
+    const end=today(), start=new Date(end+'T00:00:00Z')
+    start.setUTCDate(start.getUTCDate()-29)
+    const since=start.toISOString().slice(0,10)
+    const records=Object.entries(wellness()).filter(([,x])=>x.kind==='daily').sort((a,b)=>b[1].date.localeCompare(a[1].date))
+    const recent=records.map(([,x])=>x).filter(x=>x.date>=since&&x.date<=end)
+    const rated=stories.filter(x=>!meta.has(x.id)&&x.date>=since&&x.date<=end&&(x.raw.mood||x.raw.energy))
+    const byArea=uniq(rated.flatMap(x=>x.tags)).map(i=>{
+      const entries=rated.filter(x=>x.tags.includes(i))
+      return '<details><summary>'+esc(areas[i])+' · '+entries.length+'</summary><p>Mood · '+ratingAverage(entries,'mood')+'<br>Energy level · '+ratingAverage(entries,'energy')+'</p>'+effectSummary(entries)+entries.map(compactEntry=>compact(compactEntry)).join('')+'</details>'
+    }).join('')
+    return wellBox(wellDate()+wellRow(wellBtn('wbDaily','Daily check-in','',true)+wellBtn('wbMeaning','Meaningful Time'))+
+      '<article class="lc-box"><h3>Last 30 days</h3><p>Each observation stands alone. Blank days are skipped.</p>'+
+      wellLabels.map((label,i)=>{
+        const values=recent.map(x=>x.answers[i]).filter(Boolean)
+        return '<p>'+label+' · '+(values.length?uniq(values).map(v=>esc(v)+' × '+values.filter(a=>a===v).length).join(' · '):'No observations')+'</p>'
+      }).join('')+'</article><article class="lc-box"><h3>Recorded mood and energy</h3><p>Mood · '+ratingAverage(rated,'mood')+'<br>Energy level · '+ratingAverage(rated,'energy')+'</p>'+
+      effectSummary(rated)+byArea+'<details><summary>Explore activities and ratings ('+rated.length+')</summary>'+rated.map(x=>ratings(x)+compact(x)).join('')+'</details></article>'+
+      '<h3>My check-ins</h3>'+records.map(([id,x])=>'<article class="lc-box">'+wellBtn('wbEdit',x.date,id)+'<p>'+wellSummary(x)+'</p></article>').join(''))
+  }
+  function momentRows(query=''){
+    const chosen=state.collection||'All memories'
+    const list=stories.filter(x=>{
+      const record=wellness()['moment:'+x.id]
+      return (chosen==='All memories'||(chosen==='Reflected' ? !!record : record?.lists.includes(chosen))) &&
+        [x.title,x.date,record?.note].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+    })
+    return list.slice(0,state.limit||20).map(x=>{
+      const id='moment:'+x.id, record=wellness()[id]
+      return '<article class="lc-box">'+compact(x)+(record?'<p>'+wellSummary(record)+'</p>':'')+
+        wellBtn('wbMoment',record?'Review reflection':'Reflect on this memory',x.id)+'</article>'
+    }).join('')+(list.length>(state.limit||20)?wellBtn('wbMore','More memories'):'')||'<p>No matching memories yet.</p>'
+  }
+  function meaningfulView(){
+    cover('Meaningful Time','Quality of life · Your own reflections')
+    return wellBox('<p>Choose a memory to reflect on it. Only the collections you select are used.</p>'+
+      wellRow(['All memories','Reflected',...timeLists].map(t=>wellBtn('wbCollection',t,t,t===(state.collection||'All memories'))).join(''))+
+      '<label class="le-field">Search memories and reflections<input id="wb-query" type="search" value="'+esc(state.find||'')+'"></label><div id="wb-list">'+momentRows(state.find)+'</div>')
+  }
+  function wellEditor(){
+    const x=state.fields, moment=x.kind==='moment'
+    const item=moment&&stories.find(s=>s.id===x.source)
+    if(moment&&!item){cover('Memory unavailable','');return wellBox('Return to Meaningful Time.')}
+    cover(moment?'Meaningful Time':x.kind==='area'?'Personal satisfaction':'Daily check-in',item?item.title:x.area||x.date)
+    const options=moment?['Yes','Somewhat','No','Unsure']:x.kind==='area'?['Very dissatisfied','Dissatisfied','Mixed','Satisfied','Very satisfied']:ratingScales.energy
+    return wellBox('<div id="wb-fields" class="le-form"><p>'+esc(x.date)+' · Every question is optional.</p>'+
+      wellFields(x.kind).map((label,i)=>'<label class="le-field">'+label+'<select name="answer'+i+'"><option value="">Unanswered</option>'+
+        options.map(v=>'<option '+(x.answers[i]===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+
+      (moment?'<h3>My collections</h3>'+timeLists.map(t=>'<label class="fw-choice"><input type="checkbox" name="lists" value="'+t+'" '+(x.lists.includes(t)?'checked':'')+'>'+t+'</label>').join(''):'')+
+      '<label class="le-field">'+(x.kind==='daily'?'What energized me, felt demanding or helped me recover?':'What would I like to remember?')+'<textarea rows="4" name="note">'+esc(x.note)+'</textarea></label>'+
+      wellRow(wellBtn('wbSave','Save reflection','',true)+wellBtn('wbDiscard','Discard draft'))+'</div>')
+  }
+  function wellDraft(){
+    const x=state.fields, root=$('#wb-fields')
+    x.answers=wellFields(x.kind).map((_,i)=>root.querySelector('[name=answer'+i+']').value)
+    x.lists=Array.from(root.querySelectorAll('input:checked'),el=>el.value)
+    x.note=root.querySelector('textarea').value
+    drafts['wb:'+state.ref]={id:state.ref,areas:[],originalAreas:[],fields:x,base:state.base}
+    return persistDrafts()
+  }
+  async function wellAction(action,value){
+    if(action==='wbEnergy'||action==='wbMeaning') change(action)
+    else if(action==='wbCollection'){state.collection=value;state.limit=20}
+    else if(action==='wbMore'){state.limit=(state.limit||20)+20;return render(scroller.scrollTop)}
+    else if(action==='wbSave'||action==='wbDiscard'){
+      const key='wb:'+state.ref
+      if(action==='wbSave'){
+        void wellDraft()
+        const x=state.fields
+        if(!x.answers.some(Boolean)&&!x.lists.length&&!x.note.trim()) return notify('Choose an observation or write a note first.')
+        if(x.kind==='moment'&&!stories.some(s=>s.id===x.source)) return notify('Memory unavailable.')
+        if(!await savePlanEdit({type:'wellness',id:state.ref,before:state.base,value:JSON.parse(JSON.stringify(x))}))return
+      }
+      delete drafts[key]
+      if(!await persistDrafts())notify('Could not clear the local draft.')
+      undo()
+    } else {
+      const kind=action==='wbDaily'?'daily':action==='wbArea'?'area':'moment'
+      const date=$('#wb-date')?.value??today()
+      if(!Journal.validDate(date)||date>today())return notify('Choose today or an earlier date.')
+      const id=action==='wbEdit'?value:kind==='moment'?'moment:'+value:kind+':'+date+(kind==='area'?':'+value:'')
+      const draft=drafts['wb:'+id], prior=wellness()[id]||null
+      if(action==='wbEdit'&&!draft&&!prior)return
+      change('wbEditor',id)
+      state.base=draft?draft.base:prior
+      state.fields=JSON.parse(JSON.stringify(draft?.fields||prior||{kind,date,answers:[],lists:[],note:'',
+        area:kind==='area'?value:'',source:kind==='moment'?value:''}))
+    }
+    render()
+  }
   function balanceView() {
-    const report = balanceData(state.days || 30)
+    const report = balanceData(state.days || 30,state.anchor)
     const {rows,counts,days,range,previous,targets} = report
-    state.asOf = report.end
+    state.asOf = today()
     const ranked = [...rows].sort((a,b) => b.share - a.share || b.before - a.before)
     const active = ranked.filter(r => r.now.length)
     const gaps = ranked.filter(r => r.now.length <= 1)
-    cover('Life Balance',range)
+    cover('My Life Balance',range)
     const legend = active.slice(0,3).map(r => btn('balanceArea',
       `<i></i><span>${esc(r.name)}</span><strong>${percentage(r.share)}</strong>`,
       'le-key',r.name,`style="${ac(r.index)}"`)).join('')
@@ -5603,27 +6111,31 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
         'le-balance-card',r.name,`style="${ac(r.index)}"`)
     }
     return `<div class="le-length le-balance">
+      ${wellRow(wellBtn('wbEnergy','My Energy & Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
+      ${wellRow(reviewKinds.map(k=>wellBtn('balanceUnit',k,k,k===days)).join(''))}
+      ${reviewKinds.includes(days)?wellRow(wellBtn('balanceShift','Earlier','-1')+(report.end<today()?wellBtn('balanceShift','Later','1'):'')+'<span>'+range+'</span>'):''}
       <div class="le-filters" role="group" aria-label="Period ending today">
         ${[30,90,365].map(n=>btn('balanceDays',n+' days','',n,`aria-pressed="${n===days}"`)).join('')}</div>
       <section class="le-overview">${balanceChart(active,counts.now)}
         <div>${legend ? '<h3>Top areas</h3>'+legend : '<h3>No tagged memories</h3><p>Try a longer period.</p>'}</div>
       </section>
       <div class="le-baseline">Previous · ${previous} · ${memories(counts.prior)}</div>
-      <p>Shares describe your recorded memories. Each memory is split equally among its areas.</p>
+      <p>Shares describe recorded activity. They do not measure time or satisfaction. Each memory is split equally among its areas.</p>
       <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}
         ${btn('balanceGaps',`Few or none (${gaps.length})`,'le-ghost','',`aria-pressed="${!!state.gaps}"`)}</div>
+      <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(Object.entries(h.targets).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
       <h3>${state.gaps?'One or no memories':'All life areas'}</h3>
       <p>Choose a slice or area to see the entries. Averages use recorded ratings only.</p>
       <div class="le-balance-cards">${(state.gaps ? gaps : ranked).map(card).join('') || 'Every area has at least two memories.'}</div>
       <details class="le-revisit"><summary>How Life Balance works</summary>
-      <p>The last ${days} days include today. Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
+      <p>${reviewKinds.includes(days)?'Current periods run through today and compare with the preceding full period.':'The last '+days+' days include today.'} Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
       <p>Each recorded rating counts once in each tagged area. Mood runs from Difficult (1) to Great (5). Energy levels run from Very low (1) to Very high (5). Older event effects are counted separately. A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
     </div>`
   }
   function balanceAreaView() {
-    const report = balanceData(state.days)
-    state.asOf = report.end
-    cover(state.ref,'Life Balance · '+state.days+' days')
+    const report = balanceData(state.days,state.anchor)
+    state.asOf = today()
+    cover(state.ref,report.range)
     const row = report.rows.find(r => r.name === state.ref)
     if (!row) return '<p>This area is no longer visible.</p>'
     const period = (label,range,items,share) => `<section class="le-block">
@@ -5634,6 +6146,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       ${items.map(x=>ratings(x)+compact(x)).join('')}</section>`
     return `<div class="le-length le-balance">
       ${row.target===null ? '' : '<p>Personal target · '+esc(row.target)+'%</p>'}
+      ${satisfaction(row.name)}
       ${period('Current',report.range,row.now,row.share)}
       ${period('Previous',report.previous,row.prior,row.before)}</div>`
   }
@@ -6205,7 +6718,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     undo()
     render()
   }
-  const centers = {bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance", wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -6594,13 +7107,14 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     people: directory,
     merge: mergePeople,
     vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
-    patterns: patternsView, balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
+    patterns: patternsView, wbEnergy:energyView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:center,
     year: review,
     guide,
     compare,
     person: filtered,
     untagged() {
+      if (!browser) return manager().review(stories,compact)
       const list = untagged()
       cover('Untagged journal entries', list.length + ' across all years')
       return '<div class="le-length">' + (list.length ? list.map(x =>
@@ -6685,12 +7199,12 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory',
-      tagManager: 'Tag Manager', untagged: 'Untagged journal entries', entryTag: 'Tag',
+      tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = title[v] || ''
@@ -6903,6 +7417,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
           `aria-label="Untagged (${missing}) · All years — Review journal entries"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('wb:')) return draft.fields.kind==='moment'&&!stories.some(s=>s.id===draft.fields.source)?'':link('wbEdit','Continue reflection · '+draft.fields.date,key.slice(3))
       if (key.startsWith('bk:')) return link('bkEdit','Continue book draft · '+(draft.fields.title||'Untitled'),key.slice(3))
       if (key.startsWith('ls:')) return link('lsEdit','Continue life story draft · '+draft.fields.date,key.slice(3))
       if (key.startsWith('rc:')) return link('rcEdit','Continue relationship draft · '+draft.fields.date,key.slice(3))
@@ -7135,7 +7650,7 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    if (saving || editor || ['lsEditor','bkBuilder'].includes(state.view)) return
+    if (saving || editor || ['lsEditor','bkBuilder','wbEditor'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -7301,7 +7816,11 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
       change(action)
       return render()
     }
-    if (action.startsWith('tm') && state.view === 'tagManager') return manager().act(action,value)
+    if (action==='back' && state.view==='untagged' && tagManager?.reviewing())
+      return manager().act('tmCancel')
+    if (action==='untagged' && !browser) manager().reset()
+    if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
+    if(action.startsWith('wb')) return wellAction(action,value)
     if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
     if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
@@ -7533,7 +8052,17 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
           state.heat=value
           state.heatYear=value.slice(0,4)
           break
+        case 'balanceUnit':
+          state.days=value
+          state.anchor=today()
+          break
+        case 'balanceShift': {
+          const anchor=adjacentReview(reviewPeriod(state.days,state.anchor),Number(value))
+          if(anchor&&anchor<=today()) state.anchor=anchor
+          break
+        }
         case 'balanceDays':
+          state.anchor=today()
           if (![30,90,365].includes(Number(value))) return
           state.days = Number(value)
           break
@@ -7543,12 +8072,14 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
           break
         case 'balanceArea': {
           const days = state.days || 30
+          const anchor=state.anchor
           change('balanceArea',value)
+          state.anchor=anchor
           state.days = days
           break
         }
         case 'priorities': {
-          const report = balanceData(state.days || 30)
+          const report = balanceData(state.days || 30,state.anchor)
           change('priorities')
           state.original = report.targets
           state.inputs = Object.fromEntries(report.rows.map(r=>[r.name,String(r.target ?? '')]))
@@ -7793,6 +8324,8 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     })
   app.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
+    if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
+      return manager().reviewAction(button.dataset.do,button.dataset.value,button)
     if (button && !button.disabled) run(button.dataset.do, button.dataset.value)
   })
   app.addEventListener('submit', (event) => {
@@ -7808,6 +8341,14 @@ function createTagManager({ replica, btn, esc, cover, render, notify, main }) {
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
+    if(event.target.closest('#wb-fields')) return void wellDraft().then(ok=>{if(!ok) notify('Draft could not be stored on this device.')})
+    if(event.target.id==='wb-query'){
+      state.find=event.target.value
+      state.limit=20
+      $('#wb-list').innerHTML=momentRows(state.find)
+      return
+    }
     if (state.view === 'tagManager') return manager().input(event.target)
     if (event.target.closest('#bp-form')) return bookshelf().printBook().input(event.target)
     if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
