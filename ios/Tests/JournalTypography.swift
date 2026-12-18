@@ -9,6 +9,7 @@ struct JournalTypography {
         var failed = false
         for file in ["ios/LifeEvents/Web/journal.css"] {
             let css = try String(contentsOfFile: file, encoding: .utf8)
+            let script = try String(contentsOfFile: "ios/LifeEvents/Web/editor.js", encoding: .utf8)
             for width in [320, 375, 402, 759, 760, 1024] {
                 let view = WKWebView(frame: NSRect(x: 0, y: 0, width: CGFloat(width), height: 874))
                 let result: [Double] = try await withCheckedThrowingContinuation { continuation in
@@ -37,6 +38,13 @@ struct JournalTypography {
                         parseFloat(edit.fontSize) === (innerWidth <= 759 ? 16 : 15)))
                     }
                     const reader = document.querySelector('.le-note')
+                    const source = document.createElement('script')
+                    source.textContent = script
+                    document.head.append(source)
+                    const notes = document.createElement('textarea')
+                    document.querySelector('.le-rich').replaceWith(notes)
+                    let format
+                    mountJournalTools(notes, s => s, '', value => { format = value })
                     const editor = document.querySelector('.le-rich')
                     editor.innerHTML = '<div>First</div>'
                     editor.focus()
@@ -50,6 +58,15 @@ struct JournalTypography {
                     }
                     const step = top(editor.lastChild.firstChild) - top(editor.firstChild.firstChild)
                     result.push(Number(step === result[1] && step >= parseFloat(getComputedStyle(editor).lineHeight) + 8))
+                    const shortcut = new KeyboardEvent('keydown', {key:'Enter',shiftKey:true,cancelable:true})
+                    editor.dispatchEvent(shortcut)
+                    document.execCommand('insertText', false, 'Third')
+                    const range = document.createRange()
+                    range.selectNodeContents(editor.lastChild)
+                    const rects = Array.from(range.getClientRects()).filter(r => r.width > 0)
+                    const saved = renderJournalText(notes.value, format, s => s, false)
+                    result.push(Number(shortcut.defaultPrevented && saved === 'First\\nSecond<br>Third' &&
+                      rects.length === 2 && Math.abs(rects[1].top - rects[0].top - (step - 9)) < 1))
                     const sample = '周末的计划是去公园散步，然后回家读书。 A walk in the park, then a good book. '.repeat(34)
                     reader.textContent = sample
                     editor.innerHTML = '<div></div>'
@@ -77,12 +94,12 @@ struct JournalTypography {
                     editor.scrollTop = 80
                     result.push(Number(editor.scrollTop > 0))
                     return result
-                    """, arguments: ["css": css], in: nil, in: .page) { response in
+                    """, arguments: ["css": css, "script": script], in: nil, in: .page) { response in
                         continuation.resume(with: response.map { $0 as! [Double] })
                     }
                 }
-                print(file, "viewport, reader, editor, light match, dark match, Return, width, wrapping, scrolling", result)
-                if result[0] != Double(width) || result[1] != result[2] || result.suffix(6).contains(0) { failed = true }
+                print(file, "viewport, reader, editor, light match, dark match, Return, Shift+Return, width, wrapping, scrolling", result)
+                if result[0] != Double(width) || result[1] != result[2] || result.suffix(7).contains(0) { failed = true }
             }
         }
         if failed { exit(1) }

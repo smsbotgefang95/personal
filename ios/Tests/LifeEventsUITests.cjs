@@ -5880,3 +5880,22 @@ for (const end of [1,4]) test('Journal toolbar restores iPhone selection after f
   button.click()
   assert.deepEqual(actual,['bold',true,1,end])
 })
+
+for (const phone of [true,false]) test('Journal soft breaks survive save and reopen '+phone, async t => {
+  const {remote,click,select,data} = await screen(t,phone)
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))
+  await click('read','first')
+  await click('edit')
+  const box = select('.le-rich')
+  box.innerHTML = '<div>First\n第二行<br><b>Third</b></div><div>Next</div>'
+  box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('save')
+  assert.equal(data().events[0].notes,'First\n第二行\nThird\nNext')
+  assert.equal(select('.le-detail .le-note').querySelectorAll('br').length,2)
+  assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,1)
+  await click('edit')
+  const reopened = select('.le-rich')
+  assert.equal(reopened.children.length,2)
+  assert.equal(reopened.firstChild.querySelectorAll('br').length,2)
+  assert.equal(reopened.querySelector('strong').textContent,'Third')
+})

@@ -543,6 +543,9 @@ function renderJournalText(text, format, esc, editing) {
   }
   const lines = text.split('\n')
   let list = '', number = 0, html = ''
+  // A third style field marks a continuation within the same paragraph.
+  // Keep ordinary newlines in the searchable text and group only for display.
+  let paragraph = '', paragraphStart = 0
   for (const [i,line] of lines.entries()) {
     let body = esc(line), kind = ''
     if (format === 'markdown') {
@@ -565,6 +568,14 @@ function renderJournalText(text, format, esc, editing) {
         if (offset === line.length) { body = result; kind = block }
       }
     }
+    paragraph += body
+    if (styles?.[i+1]?.[2] === true) {
+      paragraph += '<br>'
+      continue
+    }
+    body = paragraph
+    paragraph = ''
+    if (editing && body.endsWith('<br>')) body += '<br>'
     const next = kind === 'ul' || kind === 'ol' ? kind : ''
     if (list !== next) {
       if (editing && list) html += '</'+list+'>'
@@ -576,28 +587,29 @@ function renderJournalText(text, format, esc, editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
       html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
-      if (i) html += '\n'
+      if (paragraphStart) html += '\n'
       html += list === 'ol' ? ++number+'. ' : list ? '• ' : ''
       html += kind === 'h' ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
     }
+    paragraphStart = i + 1
   }
   if (editing && list) html += '</'+list+'>'
-  return editing ? html : html
+  return html
 }
 
 function readJournalText(box) {
   const lines = [], styles = []
   let row, styled = false
-  function begin(kind) {
+  function begin(kind, soft = false) {
     row = []
-    styles.push([kind,row])
+    styles.push(soft ? [kind,row,true] : [kind,row])
     lines.push('')
-    if (kind) styled = true
+    if (kind || soft) styled = true
   }
   function visit(node, flags = 0, kind = '') {
     if (node.nodeType === 3) {
       node.data.split('\n').forEach((text,i) => {
-        if (i || !row) begin(kind)
+        if (i || !row) begin(kind, i > 0)
         if (!text) return
         lines[lines.length-1] += text
         if (flags) styled = true
@@ -609,7 +621,7 @@ function readJournalText(box) {
     if (node.nodeType !== 1) return
     const tag = node.localName
     if (tag === 'br') {
-      if (!row || node.nextSibling) begin(kind)
+      if (!row || node.nextSibling) begin(kind, Boolean(row))
       return
     }
     const block = ['h2','div','p','li'].includes(tag)
@@ -719,6 +731,11 @@ function mountJournalTools(notes, esc, format, update) {
     bar.append(button)
   }
   box.addEventListener('keydown',event => {
+    if (event.key === 'Enter' && event.shiftKey && !event.isComposing &&
+        !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (document.execCommand?.('insertLineBreak')) event.preventDefault()
+      return
+    }
     const command = {b:'bold',i:'italic'}[event.key.toLowerCase()]
     if (!command || !(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
     event.preventDefault()
