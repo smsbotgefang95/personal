@@ -748,7 +748,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             }
             return
         }
-        if ["timeTotals","healthActivities","shoppingPreferences"].contains(op) && !active { replyHandler(nil,"inactive"); return }
+        if ["businessTotals","timeTotals","healthActivities","shoppingPreferences"].contains(op) && !active { replyHandler(nil,"inactive"); return }
         if op == "pair" {
             guard !pairing else { replyHandler(nil, "busy"); return }
             pairingReply = replyHandler

@@ -47,7 +47,7 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
-          if(['shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
+          if(['businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
           if(msg.op==='localHealth'){
             const all=bridge.vault??={}
             if(msg.mode==='open'){
@@ -4216,4 +4216,69 @@ for(const phone of [true,false]) test('Future life visions, lifestyle links and 
   assert.match(select('.ls-page').textContent,/Every Friday/)
   assert.equal(Object.keys(data().lifeStory).length,4)
   assert.equal(Object.values(data().lifeStory).find(x=>x.kind==='letters').seen,true)
+})
+
+for(const phone of [true,false])test('Freedom readiness, paired business totals and transitions '+phone,async t=>{
+  const {click,field,select,data,bridge,action,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.experiments={trial:{kind:'trial',id:'trial',title:'Fridays off',start:'2026-01-01',updated:'2026-01-01'}}
+    d.goals={g:{title:'More walks',history:[],linkedIds:[]}}
+    d.focus={'week:2026-12-14':{items:[{id:'w',title:'Meet Sam'}]}}
+  })
+  const original=copy(data())
+  await click('year')
+  await click('lsFuture')
+  for(const k of ['readiness','independence','transition']){
+    await click('lsFuturePage',k)
+    await click('lsSample')
+    assert.match(select('.ls-page').textContent,/budget|deputy/)
+    await click('back')
+    await click('back')
+  }
+  assert.equal(bridge.reports,undefined)
+  await click('lsFuturePage','independence')
+  bridge.businessTotals={status:200,value:{kind:'businessTotals',from:'2026-11-20',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
+    rows:['In Business','On Business','Personal','Unclassified',null].map((g,i)=>['2026-12-17',g,(i+1)*3600000])}}
+  await click('lsReadBusiness')
+  const text=()=>select('.ls-page').textContent
+  assert.match(text(),/In Business1h 00mOn Business2h 00mPersonal3h 00mUnclassified4h 00mOverlap5h 00m/)
+  assert.match(text(),/per week · 0h 45m/)
+  bridge.businessTotals={status:401}
+  await click('lsReadBusiness')
+  assert.match(text(),/Previous snapshot/)
+  await click('lsDisconnect')
+  assert.doesNotMatch(text(),/Connected|45m/)
+  assert.deepEqual(data(),original)
+  assert.equal(bridge.pushes.length,0)
+  await click('lsFutureNew','independence')
+  field('hours','170')
+  await click('lsSave')
+  assert.match(text(),/168 hours/)
+  field('hours','20')
+  field('quarter','Train deputy')
+  await click('lsSave')
+  await click('back')
+  await click('lsFuturePage','readiness')
+  assert.ok(action('haSection','enjoy'))
+  assert.ok(action('fiSection','snapshot'))
+  await click('lsFutureNew','readiness')
+  field('location','Near family')
+  await click('lsSave')
+  await click('back')
+  await click('lsFuturePage','transition')
+  await click('lsFutureNew','transition')
+  field('trial','One day off')
+  for(const key of ['trial:trial','week:w','goal:g'])await click('lsAdd',key)
+  await click('lsSave')
+  await click('lsOpen')
+  assert.ok(action('xpDetail','trial'))
+  assert.ok(action('fwOpen','fwWeek:2026-12-14'))
+  assert.ok(action('seeGoal','g'))
+  await click('lsEdit')
+  field('stage','Adopted')
+  await click('lsSave')
+  assert.match(text(),/Earlier version/)
+  assert.equal(Object.keys(data().lifeStory).length,3)
+  assert.deepEqual(data().focus,original.focus)
+  assert.doesNotMatch(JSON.stringify(data()),/businessTotals|Unclassified/)
 })

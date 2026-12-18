@@ -256,7 +256,7 @@ const Journal = (() => {
       if (p.type === 'legacy') {
         const v=p.value, other=data.lifeStory?.[p.id]??null
         check(v.id===p.id && validDate(v.date) && typeof v.title==='string' && v.title.trim() &&
-          ['chapters','turns','achievements','challenges','wisdom','letters','ageVision','idealLife'].includes(v.kind) &&
+          ['chapters','turns','achievements','challenges','wisdom','letters','ageVision','idealLife','readiness','independence','transition'].includes(v.kind) &&
           Array.isArray(v.refs) && v.refs.every(r=>typeof r==='string') &&
           (!v.end || (validDate(v.end)&&v.end>=v.date)) && (!v.revisit || validDate(v.revisit)))
         if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)
@@ -3980,11 +3980,14 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
 'use strict'
 // Life stories own only the author's writing. Resolve links from the current
 // visible journal so hidden memories, renamed people and edits stay in sync.
-window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid,sources,now,esc,btn,link,I,cover,
+window.LifeLegacy=function({rhythms,rhythmSources,native,duration,state,getState,data,stories,people,mediaGrid,sources,now,esc,btn,link,I,cover,
   planId,drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const future={
     ageVision:['My Life at Different Ages','Imagine an ordinary day at a milestone age','sun','Choose another age'],
     idealLife:['My Ideal Lifestyle','Explore different ways to live and work','leaf','Design a lifestyle'],
+    readiness:['My Freedom Readiness','Look at five freedoms without scores','sun','Reflect on my freedom'],
+    independence:['My Business Independence','Plan for time away from the business','grid','Plan my role'],
+    transition:['My Life Transition Plan','Try a change before committing to it','calendar','Plan a transition'],
     letters:['My Future Self','Write a letter and return on a date you choose','calendar','Write to my future self']
   }
   const sections={
@@ -3997,6 +4000,9 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
     letters:['Letters to My Future Self & Loved Ones','Private letters to revisit in my own time','calendar','Write a letter']
   }
   const prompts={
+    readiness:{money:'Financial freedom · Can I afford the life I want?',time:'Time freedom · How much of my week can I choose?',physical:'Physical freedom · What can I comfortably do?',together:'Relationship freedom · Can I be with the people I love?',location:'Location freedom · Can I live and travel where I want?',step:'One freedom to make room for next'},
+    independence:{hours:'Desired business hours per week',depends:'What still depends entirely on me?',delegate:'What could I delegate and to whom?',automate:'What could I automate?',eliminate:'What could I stop doing?',month:'What prevents a month away?',quarter:'How would the business run without me for 90 days?',keep:'What do I enjoy keeping?',step:'My next handoff'},
+    transition:{stage:'Stage',target:'Target date',first:'What needs to happen first?',conditions:'What financial conditions would make this comfortable?',transfer:'Which responsibilities will transfer and to whom?',time:'How will I use the time I gain?',trial:'What can I try for 30 days?',check:'When will I review the trial?',result:'What did I learn and what will I change?'},
     ageVision:{age:'Age',home:'Where and how do I live?',work:'How much do I work?',company:'Who do I spend time with?',ability:'What do I want to remain able to do?',learn:'What am I learning and experiencing?',give:'What am I contributing?',day:'An ordinary day in my life'},
     idealLife:{style:'Lifestyle',day:'What does a good day look like?',location:'Where would I spend my time?',work:'How would work fit?',company:'Who would I make time for?',needs:'What would make this possible?',week:'My Ideal Week'},
     chapters:{end:'End date · leave blank for an ongoing chapter',place:'Where did I live?',people:'Who mattered to me?',events:'What happened during these years?',struggles:'Challenges I faced',wins:'What I achieved',lesson:'What I learned',change:'How did this chapter change me?'},
@@ -4007,6 +4013,7 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
     letters:{recipient:'To',body:'My letter',revisit:'Optional date to revisit',seen:'I have revisited this letter'}
   }
   const choices={
+    stage:['Exploring','Preparing','Trying for 30 days','Reviewing','Adopted','Paused','Completed'],
     style:['Working by choice','Semi-retirement','Full retirement','Extended international travel','Living between countries','More time with family','A simpler, slower life','Custom'],
     week:rhythms,
     category:['Family','Career','Financial','Health','Character','Relationships','Personal growth','Contribution','Other'],
@@ -4031,6 +4038,14 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
   }
   function catalog(){
     const map=new Map()
+    if(['transition','readiness','independence'].includes(state.initial?.kind||db[id]?.kind)){
+      for(const [type,records] of Object.entries(rhythmSources())){
+        if(!['Weekly Focus','Personal Commitments','Life Vision & Goals'].includes(type))continue
+        for(const r of records)map.set(r.key,{...r,type})
+      }
+      for(const x of Object.values(data.experiments||{}))if(x.kind==='trial')
+        map.set('trial:'+x.id,{type:'Life Experiments',title:x.title,action:'xpDetail',ref:x.id})
+    }
     for(const x of list()) if(x.id!==id&&x.kind!=='letters')
       map.set('story:'+x.id,{type:sections[x.kind][0],title:x.title,action:'lsOpen',ref:x.id})
     for(const p of people) map.set('person:'+p,{type:'Person',title:p,action:'person',ref:p})
@@ -4038,6 +4053,7 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
       map.set('pv:'+x.id,{type:x.kind,title:x.title,action:'pvDetail',ref:x.id})
     for(const [key,s] of sources()){
       if(key.startsWith('item:')) continue
+      if(map.has(key))continue
       const status=key.startsWith('goal:')?data.goals?.[s.ref]?.status:data.commitments?.[s.ref]?.plan?.status
       const label=[s.date,s.title,status].filter(Boolean).join(' · ')
       map.set(key,{...s,title:label,type:s.story?.journal&&s.type==='Memory'?'Journal':s.type})
@@ -4062,10 +4078,11 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
   }
   function field(k,label,x){
     const v=x[k]||''
+    if(k==='hours')return '<label class="le-field">'+esc(label)+'<input type="number" name="hours" min="0" max="168" step="any" value="'+esc(v)+'"></label>'
     if(k==='age')return '<label class="le-field">Age<input name="age" type="number" min="1" step="1" value="'+esc(v)+'"></label>'
     if(k==='seen') return '<label class="fw-choice"><input type="checkbox" name="seen" '+(v?'checked':'')+'>'+esc(label)+'</label>'
     const control=choices[k]?'<select name="'+k+'"><option value="">Optional</option>'+choices[k].map(t=>'<option '+(t===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>':
-      ['date','end','revisit','title','recipient'].includes(k)?'<input type="'+(['title','recipient'].includes(k)?'text':'date')+'" name="'+k+'" value="'+esc(v)+'">':
+      ['date','end','revisit','target','check','title','recipient'].includes(k)?'<input type="'+(['title','recipient'].includes(k)?'text':'date')+'" name="'+k+'" value="'+esc(v)+'">':
       '<textarea name="'+k+'" rows="'+(k==='body'?12:3)+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+esc(label)+control+'</label>'
   }
@@ -4076,7 +4093,8 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
     cover(sections[x.kind][0],state.base?'Edit entry':sections[x.kind][3])
     const types=[...new Set([...state.catalog.values()].map(s=>s.type))]
     const guidance=x.kind==='letters'?box('Dear future me',note('What have you accomplished or stopped worrying about? What did you make time for? What do you still appreciate? What should you remember about today?')+note('Choose a birthday or another date to revisit in Life Compass. No message is sent.')):''
-    return wrap(guidance+'<form id="ls-form" class="le-form">'+
+    const planning=['readiness','independence','transition'].includes(x.kind)
+    return wrap((planning?note('Journal sync and backups include these answers. Keep sensitive amounts and medical details in their own sections.'):'')+guidance+'<form id="ls-form" class="le-form">'+
       Object.entries({title:'Title',date:x.kind==='chapters'?'Start date':'Date',...prompts[x.kind],...(x.kind==='letters'&&state.base?{response:'My reply today · '+now}:{})}).map(([k,l])=>field(k,l,x)).join('')+
       '<details class="pg-fold"><summary>Link sources · <span id="ls-count">'+state.selected.size+'</span></summary>'+
       note(x.kind==='chapters'?'Memories in these dates appear automatically. Select favorites to feature their photos and videos.':'Choose existing records to keep their original details and media.')+
@@ -4108,12 +4126,65 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
   }
   function sample(k){
     const x={
+      readiness:{money:'Try a month on the planned budget.',time:'Protect two afternoons a week.',physical:'Walk the old town without rushing.',together:'Keep Sundays for family.',location:'Test a month abroad.',step:'Practice a work-free Friday.'},
+      independence:{hours:'20',depends:'I approve every estimate.',delegate:'Let Mei handle routine estimates.',automate:'Schedule the weekly summary.',eliminate:'Retire duplicate reports.',month:'Train a backup for urgent calls.',quarter:'Rotate approvals with a named deputy.',keep:'Mentoring the team.',step:'Write the approval checklist together.'},
+      transition:{stage:'Preparing',target:'2027-06-01',first:'Move to three workdays a week.',conditions:'Test the new household budget.',transfer:'Hand off Thursday meetings to Sam.',time:'Friday hikes with friends.',trial:'Keep Fridays free for 30 days.',check:'2027-05-01'},
       ageVision:{age:'70',home:'Near a park and a train station.',work:'Mentor on Tuesday mornings.',company:'Sunday supper with family.',ability:'Walk to the market and carry groceries home.',learn:'Sketch one new place each month.',give:'Teach a neighborhood class.',day:'Coffee outdoors, a walk with Mei, then time to paint.'},
       idealLife:{style:'Semi-retirement',day:'Three mornings of work and two days outdoors.',location:'Home in spring, a month abroad in autumn.',company:'A standing lunch with friends.',needs:'Prepare for long walks and test a shorter workweek.',week:'Retirement'},
       letters:{recipient:'My future self',body:'Do you still take Friday walks with Dad? I hope you remember how slowly he tells a story and how much we laugh.',revisit:'2030-05-12'}
     }[k]
     cover(future[k][0],'Fictional example · No saved changes')
     return wrap(answers({...x,kind:k})+(k==='letters'?box('Reply · 2030-05-12',note('We still walk on Fridays. Now I bring a notebook.')):''))
+  }
+  const businessGroups=['In Business','On Business','Personal','Unclassified','Overlap']
+  function business(entries){
+    if(window.LifeJournalWeb)return note('Read Time Tracker totals in the Mac or iPhone app.')
+    const report=state.businessReport||{}
+    const feed=report.feed
+    let h=row(report.busy?note('Reading totals…'):button('lsReadBusiness',feed?'Refresh totals':'Read Time Tracker totals')+
+      (feed?button('lsDisconnect','Disconnect'):''))
+    if(report.error)h+=note('Could not read totals. Check pairing and connectivity.'+(feed?' Previous snapshot shown.':''))
+    if(feed){
+      const sums=new Map(businessGroups.map(g=>[g,0]))
+      for(const [,label,ms] of feed.rows){
+        const group=label??'Overlap'
+        sums.set(group,sums.get(group)+ms)
+      }
+      const work=sums.get('In Business')+sums.get('On Business')
+      const target=entries.find(x=>x.hours!==''&&x.hours!=null&&x.date<=now)
+      h+=note('Connected · '+feed.from+' – '+feed.through+' · Eastern time')+
+        (feed.rows.length?businessGroups.map(g=>'<div class="le-row"><strong>'+esc(g)+'</strong><span>'+duration(sums.get(g))+'</span></div>').join('')+
+          note('Recorded business time per week · '+duration(work/4)+(target?' · Desired '+target.hours+' h ('+target.date+')':'')):
+          note('No time recorded for these dates.'))+note('Snapshot · '+feed.asOf.replace('T',' '))
+    }
+    return box('Time Tracker · Read-only',h+note('Last 28 calendar days including today. Personal includes Survival. Cross-group overlaps count once, separately. No task names or notes. Disconnect or leave to clear the snapshot.'))
+  }
+  async function readBusiness(){
+    if(window.LifeJournalWeb||id!=='independence'||state.businessReport?.busy)return
+    const report=state.businessReport={busy:true,feed:state.businessReport?.feed}
+    render()
+    try{
+      const result=await native({op:'businessTotals'}),x=result?.value
+      if(result?.status!==200||x?.kind!=='businessTotals'||!Journal.validDate(x.from)||!Journal.validDate(x.through)||
+        Date.parse(x.through)-Date.parse(x.from)!==27*86400000||typeof x.asOf!=='string'||!Array.isArray(x.rows)||
+        !x.rows.every(([d,g,ms])=>Journal.validDate(d)&&d>=x.from&&d<=x.through&&(g===null||businessGroups.includes(g))&&Number.isSafeInteger(ms)&&ms>0))throw Error()
+      report.feed=x
+    }catch{report.error=true}
+    report.busy=false
+    if(getState()===state&&state.businessReport===report)render()
+  }
+  function readiness(){
+    const nativeOnly=window.LifeJournalWeb
+    const choices=[
+      ['Financial','fiSection','Financial snapshot','snapshot'],
+      ['Time','rhIdeal','My Ideal Week'],
+      ['Physical','haSection','My Freedom to Enjoy Life','enjoy'],
+      ['Relationship','relationships','Relationships & Connections'],
+      ['Location','lsFuturePage','My Ideal Lifestyle','idealLife']
+    ]
+    return note('Use these sources as you reflect. Open the protected sections to reveal private details.')+
+      choices.map(([label,a,t,v],i)=>box(label+' freedom',note(Object.values(prompts.readiness)[i].split(' · ')[1])+
+        (nativeOnly&&['fiSection','haSection'].includes(a)?note('Available in the app'):button(a,t,v)))).join('')
   }
   function futurePage(){
     cover('My Future Life','Designing my next chapter')
@@ -4132,7 +4203,7 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
       return '<div>'+link(s.action,s.type+' · '+s.title,s.ref)+(s.story?mediaGrid(s.story.raw):'')+'</div>'
     }).join('')
     const text=answers(x)+(x.replies||[]).map(r=>box('Reply · '+r.date,note(r.body))).join('')+
-      (x.versions||[]).slice().reverse().map(v=>'<details class="lc-box"><summary>Earlier vision · '+esc(v.date)+' · '+esc(v.title)+'</summary>'+answers(v)+refs(v).map(k=>note(index.get(k)?.title||'Unavailable link')).join('')+'</details>').join('')
+      (x.versions||[]).slice().reverse().map(v=>'<details class="lc-box"><summary>Earlier version · '+esc(v.date)+' · '+esc(v.title)+'</summary>'+answers(v)+refs(v).map(k=>note(index.get(k)?.title||'Unavailable link')).join('')+'</details>').join('')
     const connections=x.kind==='idealLife'?box('Plan this lifestyle',
       button('lsWeek',x.week||'My Ideal Week',x.week)+
       (window.LifeJournalWeb?note('Connect scenarios and fitness goals in the app.'):note('Choose this lifestyle when editing a financial scenario or fitness goal. Private details stay in their own sections.')+
@@ -4157,7 +4228,7 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
       .map(([k,d])=>link('lsEdit','Continue draft · '+sections[d.fields.kind][0]+' · '+d.fields.date,k.slice(3))).join('')
     if(home){
       cover('My Life Story & Legacy','The experiences I want to remember')
-      return wrap('<div class="pg-menu">'+Object.entries(sections).filter(([k])=>!['ageVision','idealLife'].includes(k)).map(([k,[t,d,i]])=>btn('lsPage',
+      return wrap('<div class="pg-menu">'+Object.entries(sections).filter(([k])=>!['ageVision','idealLife','readiness','independence','transition'].includes(k)).map(([k,[t,d,i]])=>btn('lsPage',
         '<span class="lc-token">'+I(i,20)+'</span><span class="lc-copy"><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>'+resume)
     }
     if(state.future){
@@ -4166,13 +4237,16 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
       const entries=list().filter(x=>x.kind===id)
       if(id==='ageVision')entries.sort((a,b)=>Number(a.age)-Number(b.age))
       if(id==='letters')entries.sort((a,b)=>Number(!!ready(b))-Number(!!ready(a)))
+      const extra=id==='readiness'?readiness():id==='independence'?business(entries):id==='transition'?
+        box('A small trial',note('Link a Life Experiment, goal, commitment or Weekly Focus item under Link sources. Revisit your plan to record the outcome.')+
+          row(button('xpHome','My Life Experiments')+button('vision','Life Vision & Goals')+button('commitments','Personal Commitments')+button('fwOpen','Weekly Focus','fwWeek:'+now))):''
       const ages=id==='ageVision'?box('Choose a milestone',row([60,65,70,75,80,85].map(age=>{
         const old=entries.find(x=>+x.age===age)
         return button(old?'lsOpen':'lsAge','Age '+age,old?.id||String(age))
       }).join(''))+note('Choose another age for a custom milestone. Edit a saved vision to keep its earlier versions.')):''
-      return wrap(row(btn('lsFutureNew',esc(add),'le-go',id)+button('lsSample','Fictional example',id))+resume+ages+
-        note({ageVision:'Where will you wake up and who will share your day?',idealLife:'Try working by choice, a slower pace or a season abroad. Link people and goals under Link sources.',letters:'Your existing letters are here too. Choose a birthday or another date for an in-app reminder. Open a letter to reply.'}[id])+
-        entries.map(x=>box([x.age?'Age '+x.age:x.style,x.date,ready(x)?'Ready to revisit':x.revisit].filter(Boolean).join(' · '),open(x))).join(''))
+      return wrap(row(btn('lsFutureNew',esc(add),'le-go',id)+button('lsSample','Fictional example',id))+resume+ages+extra+
+        note({transition:'Which change would you like to try first?',readiness:'Your answers are personal. There is no score.',independence:'What would you still choose to do?',ageVision:'Where will you wake up and who will share your day?',idealLife:'Try working by choice, a slower pace or a season abroad. Link people and goals under Link sources.',letters:'Your existing letters are here too. Choose a birthday or another date for an in-app reminder. Open a letter to reply.'}[id])+
+        entries.map(x=>box([x.stage,x.age?'Age '+x.age:x.style,x.date,ready(x)?'Ready to revisit':x.revisit].filter(Boolean).join(' · '),open(x))).join(''))
     }
     const [title,desc,,add]=sections[id]
     cover(title,desc)
@@ -4211,7 +4285,9 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
       (parts.length?row(parts.join('')):note('Collect chapters, lessons and letters in your own time.'))+'</section>'
   }
   async function act(a,v){
-    if(a==='lsFuture')change('lsFuture')
+    if(a==='lsReadBusiness')return readBusiness()
+    if(a==='lsDisconnect')delete state.businessReport
+    else if(a==='lsFuture')change('lsFuture')
     else if(a==='lsFuturePage'){change('lsSection',v);getState().future=true}
     else if(a==='lsSample')change('lsExample',v)
     else if(a==='lsWeek'){change('rhIdeal');getState().rhIndex=Math.max(0,rhythms.indexOf(v))}
@@ -4240,6 +4316,17 @@ window.LifeLegacy=function({rhythms,state,getState,data,stories,people,mediaGrid
       if(a==='lsSave'){
         const x=read()
         x.title=x.title.trim()
+        if(x.kind==='independence'&&x.hours&&(!Number.isFinite(+x.hours)||+x.hours<0||+x.hours>168))
+          return status.textContent='Choose between 0 and 168 hours a week.'
+        if(x.kind==='transition'&&[x.target,x.check].some(d=>d&&!Journal.validDate(d)))return status.textContent='Choose valid dates.'
+        if(['readiness','independence','transition'].includes(x.kind)){
+          x.title||=sections[x.kind][0]+' · '+x.date
+          if(!Object.keys(prompts[x.kind]).some(k=>k!=='stage'&&x[k]?.trim()))return status.textContent='Add at least one answer.'
+          if(state.base){
+            const {versions=[],...previous}=state.base
+            x.versions=[...versions,previous]
+          }
+        }
         if(x.kind==='ageVision'){
           if(!/^[1-9][0-9]{0,2}$/.test(x.age))return status.textContent='Enter an age in whole years.'
           if(list().some(y=>y.kind===x.kind&&y.age===x.age&&y.id!==id))return status.textContent='Edit the existing vision for this age to keep its history.'
@@ -4566,7 +4653,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
         s.note===s.title?'':s.note,{favorite:s.fav,media:Array.isArray(media)?media.filter(p=>p!==mapResource(s.raw) && /^\.\.\/Resources\/[a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4)$/i.test(p)):[]})
       if(s.lesson) put('lesson:'+s.id,'Lessons',s.title,s.date,s.lesson)
     }
-    const labels={ageVision:'Age visions',idealLife:'Ideal lifestyles',chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',
+    const labels={readiness:'Freedom readiness',independence:'Business independence',transition:'Life transitions',ageVision:'Age visions',idealLife:'Ideal lifestyles',chapters:'Life chapters',turns:'Turning points',achievements:'Achievements',challenges:'Challenges',wisdom:'Wisdom',letters:'Letters',
       shared:'Shared experiences',value:'Values',principle:'Principles'}
     const omit=new Set(['id','kind','date','updated','title','person','status','origin','revisit','rank','period','stage'])
     for(const [prefix,records] of [['life',data.lifeStory],['relationship',data.relationships],['value',data.valuesLibrary]]){
@@ -9555,7 +9642,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const bookPage=()=>bookshelf().page()
   function legacy() {
     return window.LifeLegacy({state,getState:()=>state,data:replica.view.data,stories,people:people(),mediaGrid,
-      rhythms,sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
+      rhythms,rhythmSources,native,duration,sources:()=>lifeValues().sources,now:today(),esc,btn,link,I,cover,planId,drafts,draftsReadable,persistDrafts,
       change,undo,render,savePlanEdit,notify})
   }
   const legacyPage=()=>legacy().page()
@@ -9756,6 +9843,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
             )
   }
   function change(view, ref = '', tab = state.tab) {
+    delete state.businessReport
     if(state.view==='haEditor')undo()
     if(view!=='haEditor'&&(healthSession.records||healthSession.feed||healthSession.catalog))healthSession.clear()
     if(!view.startsWith('fi'))financePrivacy.open=false
