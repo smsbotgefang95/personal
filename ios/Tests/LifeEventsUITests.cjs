@@ -48,6 +48,7 @@ async function screen(t, phone, drafts) {
         async postMessage(input) {
           const msg = copy(input)
           if(msg.op==='bookPDF'){bridge.pdf=msg.payload;return {ok:true}}
+          if(msg.op==='bookArchive'){bridge.archive=msg.payload;return {ok:true}}
           if(msg.op==='patterns') return {ok:true,keys:[]}
           if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
           if (msg.op === 'service' && msg.kind === 'code') {
@@ -287,14 +288,15 @@ for (const phone of [false, true]) {
     const {search,options,tags} = peoplePicker(select)
     search('')
     const order = () => options().map(o => o.lastElementChild.textContent)
-    assert.deepEqual(order().slice(0,2),['Zoe','Ben'])
+    assert.deepEqual(order().slice(0,2),['Ben','Zoe'])
     assert.equal(options()[0].getAttribute('aria-checked'),'true')
-    options()[1].click()
+    assert.deepEqual(tags(),['Zoe','Ben'])
+    options()[0].click()
     assert.deepEqual(tags(),['Zoe'])
     assert.equal(select('#le-person-options').hidden,false)
     assert.deepEqual(order().filter(n => ['Zoe','Ben','Tara','amy','Chris'].includes(n)),['Zoe','amy','Ben','Chris','Tara'])
     options().find(o => o.lastElementChild.textContent === 'Tara').click()
-    assert.deepEqual(order().slice(0,2),['Zoe','Tara'])
+    assert.deepEqual(order().slice(0,2),['Tara','Zoe'])
   })
   test(platform + ' finds existing people and adds unique typed tags to a new memory', async (t) => {
     const { select, click, field, data, cache } = await screen(t, phone)
@@ -2215,7 +2217,7 @@ function chooseSavedTag(find, name, term) {
   const rows = [...list.children]
   const selected = find('[name=entryTags]').value.split(', ')
   const names = rows.map(row => row.lastElementChild.textContent)
-  assert.deepEqual(names.slice(0,selected.length),selected)
+  assert.deepEqual(names.slice(0,selected.length),[...selected].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
   assert.ok(rows.slice(0,selected.length).every(row => row.getAttribute('aria-checked') === 'true'))
   const rest = names.slice(selected.length)
   assert.deepEqual(rest,[...rest].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
@@ -2237,10 +2239,10 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
     query.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭, G')
   const list = select('#le-tag-options')
-  list.children[3].click()
+  ;[...list.children].find(row => row.lastElementChild.textContent === 'G').click()
   assert.equal(list.hidden,false)
   assert.deepEqual([...list.children].map(row => row.lastElementChild.textContent),
-    ['Custom','A','家庭','B','C','D','E','F','G'])
+    [...['Custom','A','家庭'].sort((a,b) => a.localeCompare(b)),'B','C','D','E','F','G'])
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭')
   assert.ok(select('#le-person-query'))
 })
@@ -2512,3 +2514,105 @@ for (const phone of [false,true]) test('Tag Manager preview, merge, undo and sta
   assert.equal(data().events[1].entryTags,'趣事, Walk')
   assert.ok(!action('tmUndo'))
 })
+
+for (const phone of [false,true]) test('Convert to People review and safe undo '+(phone?'phone':'Mac'), async t=>{
+  const {remote,click,select,action,data,bridge} = await screen(t,phone)
+  const type = (id,value)=>{
+    const input=select('#tm-'+id)
+    input.value=value
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  await remote(d=>{
+    d.peopleAliases=[['Old','Alex 张']]
+    for (const i of [0,1,3]) Object.assign(d.events[i],{entryType:'journal',entryTags:i===1?'Alex':'#alex， Fun'})
+    d.events[2].entryTags='Alex'
+    d.events[2].people='Alex 张'
+    d.events.push({...d.events[1],id:'linked',people:'Old，Ben'},
+      {...d.events[1],id:'archive',archived:true})
+  })
+  const original=copy(data())
+  async function start(){
+    await click('tagManager')
+    await click('tmSelect','alex')
+    await click('tmConvert')
+  }
+  await start()
+  await click('tmPerson','Alex 张')
+  await click('tmConvertPreview')
+  assert.ok(!action('tmApply'))
+  type('topic','Family')
+  await click('tmConvertPreview')
+  await click('tmRevise')
+  assert.equal(select('#tm-person').value,'Alex 张')
+  assert.equal(select('#tm-topic').value,'Family')
+  await click('tmConvertPreview')
+  assert.match(select('.tm').textContent,/People after · Test person, Alex 张/)
+  assert.equal(select('.tm').querySelectorAll('article').length,3)
+  assert.equal(bridge.pushes.length,0)
+  await click('tmCancel')
+  assert.deepEqual(data(),original)
+  await click('tmSelect','alex')
+  await click('tmConvert')
+  type('person','Old')
+  type('topic','Family')
+  await click('tmConvertPreview')
+  await click('tmApply')
+  const expected=copy(original)
+  Object.assign(expected.events[0],{entryTags:'Fun',people:'Test person, Alex 张'})
+  Object.assign(expected.events[1],{entryTags:'Family',people:'Alex 张'})
+  expected.events[4].entryTags='Family'
+  assert.deepEqual(data(),expected)
+  await click('tmUndo')
+  assert.equal(bridge.pushes.length,1)
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+  await click('tmSelect','alex')
+  await click('tmConvert')
+  await click('tmEmpty')
+  type('person','New, Invalid')
+  await click('tmConvertPreview')
+  assert.ok(!action('tmApply'))
+  type('person','New 新')
+  await click('tmConvertPreview')
+  await click('tmApply')
+  assert.equal(data().events[1].entryTags,'')
+  assert.equal(data().events[1].people,'New 新')
+  await remote(d=>{d.events[1].people='Another name'})
+  await click('tmUndo')
+  assert.ok(!action('tmApply'))
+  assert.equal(bridge.pushes.length,3)
+})
+
+for(const phone of [true,false]){
+  test('Annual yearbook suggestions require explicit selection '+phone,async t=>{
+    const {click,select,bridge,data}=await screen(t,phone)
+    await click('year')
+    await click('bookshelf')
+    await click('bkYear')
+    assert.equal(select('#bk-annual').querySelectorAll('article').length,10)
+    assert.equal(select('#bk-annual input:checked'),null)
+    await click('bkChooseYear',data().events[0].date.slice(0,4))
+    const first=select('#bk-annual input')
+    assert.ok(first)
+    first.checked=true
+    await click('bkBuildYear')
+    assert.match(select('[name=title]').value,/Our Family/)
+    assert.equal(select('#bk-order').children.length,10)
+    assert.equal(bridge.pushes.length,0)
+  })
+  test('Digital archive sample requires approval '+phone,async t=>{
+    const {click,select,bridge}=await screen(t,phone)
+    await click('year')
+    await click('bookshelf')
+    await click('bpArchive')
+    await click('bpSample')
+    await click('bpFormat')
+    await click('bpGenerate')
+    assert.equal(bridge.archive,undefined)
+    select('#bp-agree').checked=true
+    await click('bpGenerate')
+    assert.equal(bridge.archive.title,'The Long Way Home')
+    assert.equal(bridge.archive.parts.length,4)
+    assert.equal(bridge.pushes.length,0)
+  })
+}

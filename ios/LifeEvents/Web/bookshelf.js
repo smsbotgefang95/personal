@@ -37,15 +37,47 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
   const printBook=()=>window.LifeBookPrint({state,getState,books,sample,sources,mediaGrid,esc,cover,control,select,field,view,row,note,prose,
     savePlanEdit,notify,change,render,stories})
   const nativePDF=!!window.webkit?.messageHandlers?.journal
+  const headings=['The year at a glance','Our favorite moments','Family milestones','Places we visited','People who mattered',
+    'Challenges we overcame','Things we accomplished','What we learned','What we are grateful for','A letter to our future selves']
+  function suggestions(year){
+    const events=new Map(stories.map(s=>['entry:'+s.id,s]))
+    return [...sources().values()].filter(s=>s.date.slice(0,4)===year).sort((a,b)=>a.date.localeCompare(b.date)).map(s=>{
+      const e=events.get(s.key), raw=e?.raw||{}
+      const tags=[raw.entryTags,raw.area,raw.areas].join(' ')
+      const group=s.favorite?1:s.type==='Letters'?9:s.type==='Lessons'?7:
+        /gratitude|thank|感恩|感谢/i.test(tags)?8:s.type==='Challenges'||/challenge|挑战/i.test(tags)?5:
+        s.type==='Achievements'||/achievement|成就/i.test(tags)?6:
+        s.type==='Turning points'||/milestone|birthday|anniversary|生日|纪念/i.test(tags)?2:
+        raw.appleJournalLocations?.length||/travel|旅行/i.test(tags)?3:
+        e?.people?.length||s.key.startsWith('relationship:')?4:0
+      return {s,group}
+    })
+  }
+  function annual(){
+    const year=state.bookYear
+    cover('Annual Family Yearbook','Our Family · '+year)
+    const matches=suggestions(year)
+    const years=[...new Set([now.slice(0,4),...[...sources().values()].map(s=>s.date.slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse()
+    return view(row(control('bkBuildYear','Open in Book Builder','',true)+control('back','Back to shelf'))+
+      note('Nothing is preselected. Only checked links enter your draft. Add photos and videos separately in the builder. Changing years clears checks.')+
+      '<div class="le-row">'+years.map(y=>control('bkChooseYear',y,y,y===year)).join('')+'</div>'+
+      note(matches.length+' suggestions by date. Favorites come first, then record types and tags, places and people. Other entries go in the overview. You can rearrange chapters later.')+
+      '<div id="bk-annual">'+headings.map((title,i)=>{
+        const group=matches.filter(x=>x.group===i)
+        return '<article class="lc-box"><h3>'+ (i+1)+' · '+title+'</h3>'+ (group.map(({s})=>
+          '<label class="fw-choice"><input type="checkbox" value="'+esc(s.key)+'">'+esc([s.date,s.type,s.title].join(' · '))+'</label>').join('')||
+          note(i===9?'Write your own letter in the builder.':'Add your own words in the builder.'))+'</article>'
+      }).join('')+'</div>'+control('bkBuildYear','Open in Book Builder','',true))
+  }
   function shelf(){
     cover('My Bookshelf','Your private collection')
     const all=byRecent(), filter=state.filter||'All'
     const list=all.filter(b=>filter==='All'||b.status===filter||filter==='Recent'&&reading[b.id])
-    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+(nativePDF?control('bpStart','Print sample'):'')+link('bkYear','Start a '+now.slice(0,4)+' yearbook'))+
+    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+(nativePDF?control('bpStart','Print sample')+control('bpArchive','Archive sample'):'')+link('bkYear','Annual Family Yearbook'))+
       Object.keys(drafts).filter(k=>k.startsWith('bk:')).map(k=>link('bkEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(3))).join('')+
       (all.length?row(['All','In progress','Completed','Recent'].map(t=>control('bkFilter',t,t,t===filter)).join('')):'')+
       '<div class="bk-shelf">'+list.map(b=>'<article>'+btn('bkRead',jacket(b),'bk-cover-button',b.id)+
-        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id)+(nativePDF?control('bpStart','Privacy & PDF',b.id):''))+'</article>').join('')+'</div>'+
+        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id)+(nativePDF?control('bpStart','Privacy & PDF',b.id)+control('bpArchive','Digital archive',b.id):''))+'</article>').join('')+'</div>'+
       (!all.length?'<article class="bk-example">'+jacket(sample)+'<div><h2>Start with a story</h2>'+note('Choose memories, arrange chapters and add your own words. The originals stay in your journal.')+
         link('bkSample','Open this sample')+'</div></article>':!list.length?note('No books in this view yet.'):''))
   }
@@ -194,6 +226,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
   function page(){
     if(state.view==='bkReader') return reader()
     if(state.view==='bkBuilder') return builder()
+    if(state.view==='bkAnnual') return annual()
     return shelf()
   }
   function reorder(from,to){
@@ -233,15 +266,24 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
   }
   async function act(a,v){
     if(a==='bkFilter') state.filter=v
-    else if(['bkNew','bkEdit','bkYear'].includes(a)){
+    else if(a==='bkYear'){change('bkAnnual','');getState().bookYear=now.slice(0,4)}
+    else if(a==='bkChooseYear') state.bookYear=v
+    else if(['bkNew','bkEdit','bkBuildYear'].includes(a)){
       const initial=a==='bkEdit'?books[v]:fresh()
+      if(a==='bkBuildYear'){
+        const picked=new Set([...document.querySelectorAll('#bk-annual input:checked')].map(el=>el.value))
+        initial.title='Our Family · '+state.bookYear
+        initial.style=styles[1]
+        initial.chapters=headings.map(title=>({...blank(),title}))
+        for(const {s,group} of suggestions(state.bookYear)) if(picked.has(s.key)) initial.chapters[group].items.push({key:s.key,media:[]})
+      }
       const key=a==='bkEdit'?v:initial.id, draft=drafts['bk:'+key]
       change('bkBuilder',key)
       const next=getState()
       next.base=draft?draft.base:books[key]||null
       next.book=clone(draft?.fields||initial)
       next.active=draft?.active||0
-      if(a==='bkYear'){next.book.title=now.slice(0,4)+' Yearbook';next.query=now.slice(0,4)}
+      if(a==='bkBuildYear') next.query=state.bookYear
     } else if(['bkPreview','bkRead','bkSample'].includes(a)){
       if(a==='bkPreview') read()
       if(a==='bkRead'&&books[v]){
