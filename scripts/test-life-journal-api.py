@@ -121,6 +121,32 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(store.read_bytes(), before)
             self.assertFalse(self.path.exists())
 
+    def test_business_totals(self):
+        path = "/api/life-journal?view=business-totals"
+        self.assertEqual(self.request(path=path, token=None)[0], 401)
+        self.assertEqual(self.request(path=path, extras=[("X-Life-Journal","web")])[0], 403)
+        self.assertEqual(self.push(path=path)[0], 403)
+        store = self.root / "time.json"
+        def entry(key, group, hour, end):
+            return dict(id=key, taskId=key, listId=group, taskCategory="Work", taskName="Secret",
+                        start=f"2026-12-17T{hour:02d}:00:00Z", stop=f"2026-12-17T{end:02d}:00:00Z", durationMs=1)
+        rows = [entry("a","901301162602",10,12),entry("b","900601952633",11,13),
+                entry("c","901301650324",13,14),entry("d","901306296518",14,15),
+                entry("e","unknown",15,16),entry("f","901301162602",16,17)]
+        store.write_text(json.dumps(dict(entries=rows, deletedEntryKeys=["id:f"])))
+        original = store.read_bytes()
+        with patch.multiple(api,TIME_ENTRIES_DATA_PATH=store,load_time_task_catalog=lambda:[],
+                            utc_iso_now=lambda:"2026-12-17T17:30:00Z"):
+            code, report = self.request(path=path)
+            self.assertEqual(code,200)
+            self.assertEqual(report["kind"],"businessTotals")
+            self.assertEqual(report["from"],"2026-11-20")
+            self.assertEqual(report["rows"],[["2026-12-17",group,3600000*n] for group,n in
+                [("In Business",1),(None,1),("On Business",1),("Personal",2),("Unclassified",1)]])
+            self.assertNotIn("Secret",json.dumps(report))
+            self.assertEqual(store.read_bytes(),original)
+            self.assertFalse(self.path.exists())
+
     def test_health_reports(self):
         shopping = "/api/life-journal?view=shopping-preferences"
         activities = "/api/life-journal?view=health-activities"
