@@ -3053,7 +3053,7 @@ body {
   #le-journal .le-format:has(button[title="Line break"]) button { padding-inline: 5px }
 }
 #le-journal .le-format button:first-child { font-weight:800 }
-#le-journal .le-format button:nth-child(2) { font:italic 18px Georgia,serif }
+#le-journal .le-format button:nth-child(2) { font-style:italic; font-family:Georgia,serif }
 #le-journal .le-format button:is(:hover,[aria-pressed=true]) { background:#176555; color:white }
 #le-journal .le-section-title { font-size:17px; line-height:1.6; font-weight:500 }
 #le-journal .le-field .le-rich {
