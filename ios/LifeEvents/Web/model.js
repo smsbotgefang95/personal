@@ -156,6 +156,19 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if(p.type==='financialPlan'){
+        const v=p.value,other=data.financialPlans?.[p.id]??null
+        check(/^finance-[a-f0-9]{32}$/.test(p.id)&&v.id===p.id&&validDate(v.date)&&typeof v.created==='string'&&
+          ['definition','lifestyle','snapshot'].includes(v.kind))
+        for(const k of v.kind==='lifestyle'?['costs']:v.kind==='snapshot'?['assets','debts','income']:[]){
+          check(Array.isArray(v[k])&&v[k].every(c=>typeof c.name==='string'&&c.name.trim()&&Number.isSafeInteger(c.cents)&&c.cents>=0&&
+            (k==='costs'?['Monthly','Annual','One-time']:k==='income'?['Monthly','Annual']:['']).includes(c.unit)))
+        }
+        if(v.kind==='snapshot')check(Number.isSafeInteger(v.cost)&&v.cost>=0)
+        if(!equal(other,p.before??null)&&!equal(other,v))clash(index,p,null,other,v)
+        data.financialPlans={...data.financialPlans,[p.id]:v}
+        continue
+      }
       if(p.type==='experiment'){
         const v=p.value, other=data.experiments?.[p.id]??null
         check(v.id===p.id&&validDate(v.updated)&&typeof v.created==='string'&&Array.isArray(v.refs)&&v.refs.every(k=>typeof k==='string'))

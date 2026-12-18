@@ -2795,3 +2795,14 @@ body {
 #le-journal #rc-labels { color:var(--pine); overflow-wrap:anywhere }
 #le-journal .dr-stats .xp-stat{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;gap:4px;height:auto;min-width:0;padding:12px;border-radius:12px;background:rgba(115,151,126,.11)}
 #le-journal .xp-stat strong{font-size:1.4em}
+.fi-page{overflow-wrap:anywhere}
+.fi-page .lc-box,.fi-record{margin:14px 0}
+.fi-page .lc-box p{white-space:pre-wrap}
+.fi-page .le-ghost,.fi-page .le-go{white-space:normal;max-width:100%;height:auto;min-height:40px}
+.fi-numbers>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #80978d35;flex-wrap:wrap}
+.fi-numbers dd{margin:0 0 0 auto;font-variant-numeric:tabular-nums}
+.fi-line{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end;padding:10px 0;border-bottom:1px solid #80978d35}
+.fi-line .le-field,.fi-line input,.fi-line select{min-width:0;max-width:100%}
+.fi-track{position:relative;height:10px;background:#899d9733;border-radius:6px}
+.fi-track i{position:absolute;height:100%;background:#21826d;border-radius:6px}
+@media(max-width:620px){.fi-line{grid-template-columns:repeat(2,minmax(0,1fr))}.fi-line label:first-child{grid-column:1/-1}}

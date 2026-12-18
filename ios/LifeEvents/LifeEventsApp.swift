@@ -1,4 +1,5 @@
 import SwiftUI
+import LocalAuthentication
 import QuickLook
 import PDFKit
 import UniformTypeIdentifiers
@@ -438,6 +439,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
 
     private var active = false
     func sceneChanged(_ phase: ScenePhase) {
+        if active && phase != .active { command("financeLock") }
         active = phase == .active
         if active { retryPushRegistration() }
         webView?.isHidden = !active
@@ -620,6 +622,27 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                     do { replyHandler(try await JournalMedia.preview(url), nil) }
                     catch { replyHandler(nil, "preview") }
                 }
+            }
+            return
+        }
+        if op == "financeAccess" {
+            guard active, let mode = input["mode"] as? String,
+                  ["open","status","enable","disable"].contains(mode) else {
+                replyHandler(nil,"inactive")
+                return
+            }
+            let key = "LifeCompassFinancialScreenLock"
+            let locked = UserDefaults.standard.bool(forKey: key)
+            if mode == "status" || (mode == "open" && !locked) {
+                replyHandler(["ok":true,"locked":locked],nil)
+                return
+            }
+            Task { @MainActor in
+                let context = LAContext()
+                let ok = (try? await context.evaluatePolicy(.deviceOwnerAuthentication,
+                    localizedReason:"Verify access to Life Compass financial planning.")) == true
+                if ok && mode != "open" { UserDefaults.standard.set(mode == "enable", forKey:key) }
+                replyHandler(["ok":ok,"locked":UserDefaults.standard.bool(forKey:key)],nil)
             }
             return
         }

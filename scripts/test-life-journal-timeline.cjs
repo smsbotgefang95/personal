@@ -1401,6 +1401,7 @@ for(const phone of [false,true]) test('Relationship chips sorting and removal '+
  await click('teGroup','3')
  await click('tePick','friend')
  await click('tePick','business partner')
+ assert.equal(get('.te article .te-meta:last-child > span').textContent,'Pat (Business partner · Friend)')
  const chips=()=>[...get('.te-summary').querySelectorAll('[data-do=teRemove]')]
  const labels=()=>chips().map(el=>el.getAttribute('aria-label'))
  assert.deepEqual(labels(),['Remove Business partner','Remove Friend'])
