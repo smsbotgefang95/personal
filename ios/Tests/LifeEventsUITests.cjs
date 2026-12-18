@@ -276,6 +276,26 @@ test('a merged alias cannot replace a separate active spelling when editing tags
 })
 for (const phone of [false, true]) {
   const platform = phone ? 'iPhone' : 'Mac'
+  test(platform + ' keeps selected people first and returns removed names to alphabetical order', async t => {
+    const {select,click,remote} = await screen(t,phone)
+    await remote(d => {
+      d.events[0].people = 'Zoe, Ben'
+      d.events[2].people = 'Tara, amy, Chris'
+    })
+    await click('read','first')
+    await click('edit')
+    const {search,options,tags} = peoplePicker(select)
+    search('')
+    const order = () => options().map(o => o.lastElementChild.textContent)
+    assert.deepEqual(order().slice(0,2),['Zoe','Ben'])
+    assert.equal(options()[0].getAttribute('aria-checked'),'true')
+    options()[1].click()
+    assert.deepEqual(tags(),['Zoe'])
+    assert.equal(select('#le-person-options').hidden,false)
+    assert.deepEqual(order().filter(n => ['Zoe','Ben','Tara','amy','Chris'].includes(n)),['Zoe','amy','Ben','Chris','Tara'])
+    options().find(o => o.lastElementChild.textContent === 'Tara').click()
+    assert.deepEqual(order().slice(0,2),['Zoe','Tara'])
+  })
   test(platform + ' finds existing people and adds unique typed tags to a new memory', async (t) => {
     const { select, click, field, data, cache } = await screen(t, phone)
     await click('compose')

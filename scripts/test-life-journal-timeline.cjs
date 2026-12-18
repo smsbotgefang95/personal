@@ -235,7 +235,16 @@ test('phone event picker adds an existing person by tap and a new name with Ente
   assert.equal(added.people, 'Test person, 林小雨')
   assert.deepEqual(server.data.events.filter((e) => e.id !== added.id), fixture().events)
   await click('edit')
-  assert.deepEqual(peoplePicker(get).names(), ['Test person', '林小雨'])
+  const edited = peoplePicker(get)
+  assert.deepEqual(edited.names(), ['Test person', '林小雨'])
+  edited.type('')
+  const order = () => edited.options().map(o => o.lastElementChild.textContent)
+  assert.deepEqual(order().slice(0,2),edited.names())
+  edited.options()[0].click()
+  assert.deepEqual(edited.names(),['林小雨'])
+  assert.equal(order()[0],'林小雨')
+  const rest = order().slice(1)
+  assert.deepEqual(rest,[...rest].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
 })
 
 test('a partial person search keeps the draft open until the user chooses a suggestion', async (t) => {
