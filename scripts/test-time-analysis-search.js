@@ -11,13 +11,17 @@ for (const name of ["cleanLabel", "trackerSearchText", "normalizedTrackerSearchT
   vm.runInContext(html.slice(start, html.indexOf("\n  }", start) + 4), context);
 }
 const names = ["Create a grocery list", "Eat out", "Treat a cavity", "🍔 Eat",
-  "Eat at home", "Run AI_Work", "Visit Café", "购买 食物"];
+  "Eat at home", "Run AI_Work", "Visit Café", "购买 食物", "Do dishes", "Do laundry", "Do grocery shopping",
+  "Do skincare", "Annual checkup_Primary Doctor", "Organize Mac docs", "See Doctor Zhu"];
 const tasks = names.map(taskName => context.cacheTrackerSearchText({
   taskName, listName: taskName === "Run AI_Work" ? "On Business" : "Personal"
 }));
 function search(value) {
   return context.rankedTaskResults(tasks, context.trackerSearchQuery(value)).map(t => t.taskName);
 }
+assert.deepEqual(search("do d"), ["Do dishes"]);
+assert.deepEqual(search("d do"), ["Do dishes"]);
+assert.deepEqual(search("do do"), []);
 assert.deepEqual(search(" EAT "), ["🍔 Eat", "Eat out", "Eat at home"]);
 assert.deepEqual(search("pers eat ho"), ["Eat at home"]);
 assert.deepEqual(search("work bus"), ["Run AI_Work"]);
@@ -31,7 +35,7 @@ const rows = tasks.map(t => ({
 }));
 const input = {value: ""};
 context.document = {getElementById: () => input, querySelectorAll: s => s.includes(".track-row") ? rows : []};
-for (const value of ["eat", "work bus", "cafe", "🍔", ""]) {
+for (const value of ["eat", "do d", "d do", "work bus", "cafe", "🍔", ""]) {
   input.value = value;
   assert.ok(context.applyTrackerSearchPreview());
   assert.deepEqual(names.filter((_, i) => !rows[i].hidden).sort(), search(value).sort());

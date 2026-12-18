@@ -7636,7 +7636,9 @@
   function trackerSearchQuery(value) {
     const text = String(value || "").trim().toLowerCase();
     const normalized = normalizedTrackerSearchText(text);
-    return { text, normalized, terms: normalized ? normalized.split(" ") : [] };
+    // Reserve specific prefixes before shorter ones can consume their words.
+    const terms = normalized ? normalized.split(" ").sort((a, b) => b.length - a.length) : [];
+    return { text, normalized, terms };
   }
 
   function cacheTrackerSearchText(entry) {
@@ -7654,10 +7656,20 @@
     }
     if (name === query.normalized) return 0;
     const words = name.split(" ");
-    const missing = query.terms.filter(term => !words.some(word => word.startsWith(term)));
-    if (!missing.length) return name.startsWith(query.terms[0]) ? 1 : 2;
-    const other = normalizedTrackerSearchText(extra).split(" ");
-    return missing.every(term => other.some(word => word.startsWith(term))) ? 3 : Infinity;
+    let other;
+    for (const term of query.terms) {
+      const index = words.findIndex(word => word.startsWith(term));
+      if (index >= 0) {
+        words.splice(index, 1);
+        continue;
+      }
+      other ??= normalizedTrackerSearchText(extra).split(" ");
+      const alternate = other.findIndex(word => word.startsWith(term));
+      if (alternate < 0) return Infinity;
+      other.splice(alternate, 1);
+    }
+    if (other) return 3;
+    return name.startsWith(query.normalized.split(" ")[0]) ? 1 : 2;
   }
 
   function taskSearchRank(entry, query, extra = entry.listName) {
@@ -11027,7 +11039,7 @@
           if (type && entry.taskType !== type) return false;
           if (week && entry.week !== week) return false;
           if (!entryMatchesDate(entry, date)) return false;
-          if (query && taskSearchRank(entry, detailsQuery, entry.searchText) === Infinity) return false;
+          if (query && trackerSearchRank(entry.searchText, normalizedTrackerSearchText(entry.searchText), "", detailsQuery) === Infinity) return false;
           return true;
         })
         .sort((a, b) => {
