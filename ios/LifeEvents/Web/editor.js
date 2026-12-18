@@ -160,9 +160,11 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     }
     if (journal) {
       cover(guided ? review.label : raw ? 'Edit journal entry' : 'Write in Journal')
-      return `${field('title', 'Title (required)')}
+      return `${field('title', 'Title (required)', 'Title')}
         ${guidance()}
         ${field('notes', quarterly?'Reflection (required)':'Journal', quarterly ? 'What’s on your mind?' : '', 10)}
+        ${guided ? '' : '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>'}
+        ${guided ? '' : field('journalPlace','Location','Place or address')}
         ${field('entryTags', 'Tags (required)')}
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
@@ -186,8 +188,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}`
     const notes = field('notes', decision ? 'Notes' : 'Event', decision ? 'What stood out?' : '', decision ? 5 : 10)
     const people = '<div id="le-people"></div>'
-    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : '')}
-   ${decision ? dates + people : notes}
+    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'Title')}
+   ${decision ? dates + people : notes + '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>' + field('journalPlace','Location','Place or address')}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
    <div id="le-choices"></div>
@@ -202,10 +204,10 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    <details ${seed?.action ? "open" : ""}><summary>Topic and reflection</summary><div class="le-form le-cue">
     ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${decision ? '' : lessonFields()}
    </div></details>
-   ${linkPicker()}${decision ? '' : dates}`
+   ${linkPicker()}${decision ? '' : '<div class="event-dates le-form">' + dates + field('entryTime','Time (optional)') + '</div></section>'}`
   }
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
-  <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}</form></div>`
+  <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}${journal && !guided ? '</section>' : ''}</form></div>`
   let picker, areaPicker
   const linkedAreas = tags => journal
     ? [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
@@ -430,10 +432,12 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       if (warning.textContent === personWarning) warning.textContent = ''
     })
   }
+  const files = [...(draft?.journalFiles ?? raw?.journalFiles ?? [])]
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
       ...(!decision ? {noteFormat} : {}),
+      ...(files.length || raw?.journalFiles?.length ? {journalFiles:files.slice()} : {}),
       id: raw?.id ?? ensureId(), createdAt, base: raw,
       ...(quarter?{quarter,planning:readPlanning(controls)}:{}),
       linkedIds: [...linked], reviewPeriod: review, promptIndex: guided ? promptIndex : undefined,
@@ -445,6 +449,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function save() {
     const controls = document.getElementById('le-editor').elements
     const fields = {}
+    if (!Journal.equal(files,raw?.journalFiles ?? [])) fields.journalFiles = files.slice()
     for (const [key, original] of Object.entries(initial)) {
       const input = controls.namedItem(key).value
       const value = key === 'entryTags' ? Journal.entryTags(input).join(', ') : input
@@ -524,7 +529,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, syncAreas }
+  return { html, mount, save, snapshot, guided, files, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.

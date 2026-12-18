@@ -146,9 +146,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 236;
+				CURRENT_PROJECT_VERSION = 238;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo for your journal entry.";
+                INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a voice memo for your journal entry.";
+                INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose a photo for your journal entry.";
                 "INFOPLIST_FILE[sdk=iphoneos*]" = LifeEvents/Background.plist;
                 "INFOPLIST_FILE[sdk=iphonesimulator*]" = LifeEvents/Background.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Life Compass";
@@ -156,7 +159,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.75.45;
+				MARKETING_VERSION = 1.75.47;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -173,9 +176,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 236;
+				CURRENT_PROJECT_VERSION = 238;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo for your journal entry.";
+                INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a voice memo for your journal entry.";
+                INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose a photo for your journal entry.";
                 "INFOPLIST_FILE[sdk=iphoneos*]" = LifeEvents/Background.plist;
                 "INFOPLIST_FILE[sdk=iphonesimulator*]" = LifeEvents/Background.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Life Compass";
@@ -183,7 +189,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.75.45;
+				MARKETING_VERSION = 1.75.47;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";

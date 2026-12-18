@@ -2450,19 +2450,22 @@
   }
 
   function mediaGrid(raw) {
-    if (!window.webkit?.messageHandlers?.journal || !Array.isArray(raw.appleResources)) return ''
+    const place = raw.journalPlace ? '<p class="le-mini">⌖ '+esc(raw.journalPlace)+'</p>' : ''
+    if (!window.webkit?.messageHandlers?.journal) return place
+    const resources = [...(Array.isArray(raw.appleResources) ? raw.appleResources : []), ...(Array.isArray(raw.journalFiles) ? raw.journalFiles : []).map(name=>'../Resources/'+name)]
+    if (!resources.length) return place
     const map = mapResource(raw)
     let position = 0
-    const items = raw.appleResources.map(path => {
+    const items = resources.map(path => {
       if (path === map) return ''
-      const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4))$/i.exec(path)
+      const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4|m4a|mp3|wav))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
-      const label = (video ? '▶ Video ' : 'Photo ') + (++position)
+      const label = (/^(m4a|mp3|wav)$/i.test(match[2]) ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
       return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
     }).join('')
     const location = map && !memoryPins(raw).length ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
-    return location + (items ? `<div class="le-media">${items}</div>` : '')
+    return place + location + (items ? `<div class="le-media">${items}</div>` : '')
   }
 
   let mediaObserver
@@ -2476,7 +2479,7 @@
       }
     }
     async function preview(button) {
-      if (!button.isConnected) return
+      if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
@@ -3267,6 +3270,208 @@
       form.inert = false
     }
   }
+  function mountWritingPage() {
+    const form = $('#le-editor'), options = $('.page-options')
+    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
+    const {date, entryTime, journalPlace} = form.elements
+    const files = editor.files
+    const back = $('.le-leading [data-do=back]'), done = $('.le-header-save')
+    back.setAttribute('aria-label',back.textContent.trim())
+    back.innerHTML = I('left',21)
+    done.setAttribute('aria-label','Done')
+    done.innerHTML = I('check',19) || '✓'
+    const strip = $('.le-navtitle')
+    const paths = {
+      photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
+      camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+      audio:'M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4',
+      place:'M3 11 21 3l-8 18-2-8z',
+      tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
+    }
+    function tool(name,label,text) {
+      return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`}</button>`
+    }
+    strip.innerHTML = (browser ? '' : tool('photo','Add photo') + tool('camera','Take photo') + tool('audio','Voice memo')) +
+      tool('place','Location') + tool('tags','Tags and details')
+    $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
+    done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
+    const button = name => $('[data-page="'+name+'"]')
+    const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
+    const panel = document.createElement('div')
+    panel.className = 'page-panel'
+    form.prepend(panel)
+    panel.append(pair,place)
+    const bar = form.querySelector('.le-format')
+    function refresh() {
+      const day = new Date(date.value+'T12:00')
+      button('date').textContent = isNaN(day) ? 'Set date' :
+        day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
+      box.toggleAttribute('data-empty', !box.textContent.trim())
+      button('place').classList.toggle('filled',!!journalPlace.value.trim())
+      button('tags').classList.toggle('filled',!!form.elements.entryTags.value.trim())
+    }
+    form.addEventListener('input',refresh)
+    refresh()
+    const panels = {date:pair,place,tags:options}
+    if (bar) panels.format = bar
+    else button('format').hidden = true
+    function show(name) {
+      for (const [key,element] of Object.entries(panels)) {
+        element.hidden = key !== name
+        button(key).setAttribute('aria-expanded',String(!element.hidden))
+      }
+      if (name === 'tags') options.scrollIntoView({block:'start'})
+      else scroller.scrollTop = 0
+      if (name === 'place') journalPlace.focus()
+    }
+    show()
+    for (const [key,element] of Object.entries(panels)) {
+      button(key).onmousedown = e => e.preventDefault()
+      button(key).onclick = () => show(element.hidden ? key : null)
+    }
+    const reveal = message => {
+      const warning = form.querySelector('.le-error')
+      form.prepend(warning)
+      if (/date|time/i.test(message)) return show('date')
+      if (/life area|tag|person|people/i.test(message)) {
+        show('tags')
+        options.prepend(warning)
+        return
+      }
+      if (!form.elements.title.value.trim()) return form.elements.title.focus()
+      if (!date.value || (draftKey && !entryTime.value)) return show('date')
+      if (!form.elements.entryTags.value.trim() || $('#le-person-query[aria-invalid=true]')) show('tags')
+    }
+    form.revealInvalid = reveal
+    if (browser) return
+    function renderFiles() {
+      extras.hidden = !files.length
+      extras.replaceChildren()
+      for (const [i,name] of files.entries()) {
+        const open = document.createElement('button')
+        open.type = 'button'
+        open.textContent = (/\.(mp3|m4a|wav)$/i.test(name) ? '♫ Audio ' : 'Photo ') + (i+1)
+        open.onclick = () => native({op:'mediaOpen',name}).catch(()=>notify('Unavailable on this device'))
+        const remove = document.createElement('button')
+        remove.type = 'button'
+        remove.textContent = '×'
+        remove.setAttribute('aria-label','Unlink '+open.textContent)
+        remove.onclick = () => { files.splice(i,1); renderFiles(); form.dispatchEvent(new Event('input',{bubbles:true})) }
+        extras.append(open,remove)
+      }
+      if (files.length) extras.append('Files stay on the device where added.')
+    }
+    renderFiles()
+    const dialog = document.createElement('dialog')
+    dialog.className = 'page-capture'
+    dialog.innerHTML = '<strong></strong><p>Files stay on this device only. Up to 12 MB each.</p><video muted playsinline autoplay hidden></video><p role="status"></p><button type="button" class="record" hidden></button><button type="button" class="choose">Choose file</button><button type="button" class="cancel">Cancel</button>'
+    form.append(dialog)
+    const video = dialog.querySelector('video'), status = dialog.querySelector('[role=status]')
+    const record = dialog.querySelector('.record'), choose = dialog.querySelector('.choose')
+    let stream, recorder, generation = 0
+    function stop() {
+      generation++
+      if (recorder?.state === 'recording') recorder.stop()
+      stream?.getTracks().forEach(track => track.stop())
+      video.srcObject = stream = recorder = null
+    }
+    dialog.onclose = stop
+
+    dialog.querySelector('.cancel').onclick = () => dialog.close()
+    async function attach(blob,ext,token) {
+      if (!dialog.open || token !== generation) return
+      if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
+      try {
+        choose.disabled = record.disabled = true
+        status.textContent = 'Adding…'
+        const data = await new Promise((resolve,reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result.split(',')[1])
+          reader.onerror = reject
+          reader.readAsDataURL(blob)
+        })
+        if (!dialog.open || token !== generation) return
+        const name = await native({op:'journalAttachment',data,ext})
+        if (!dialog.open || token !== generation || !form.isConnected) return
+        files.push(name)
+        renderFiles()
+        form.dispatchEvent(new Event('input',{bubbles:true}))
+        dialog.close()
+      } catch { status.textContent = 'Could not add this file. Try another.' }
+      finally { choose.disabled = record.disabled = false }
+    }
+    for (const mode of ['photo','camera','audio']) button(mode).onclick = () => {
+      const audio = mode === 'audio'
+      const token = ++generation
+      dialog.querySelector('strong').textContent = button(mode).title
+      status.textContent = ''
+      video.hidden = true
+      record.hidden = mode === 'photo' || !navigator.mediaDevices?.getUserMedia
+      record.textContent = audio ? 'Start recording' : 'Open camera'
+      choose.hidden = false
+      choose.textContent = audio ? 'Choose audio' : 'Choose picture'
+      choose.onclick = () => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = audio ? '.m4a,.wav,.mp3' : 'image/*'
+        if (mode === 'camera') input.setAttribute('capture','environment')
+        input.onchange = () => {
+          const file = input.files[0]
+          if (!file) return
+          const ext = file.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')
+          if (!(audio ? ['m4a','wav','mp3'] : ['jpeg','png','gif','heic']).includes(ext)) {
+            status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
+            return
+          }
+          attach(file,ext,token)
+        }
+        input.click()
+      }
+      record.onclick = async () => {
+        if (recorder) { recorder.stop(); record.hidden = true; return }
+        if (stream) {
+          if (!video.videoWidth) return
+          const canvas = document.createElement('canvas')
+          canvas.width = video.videoWidth
+          canvas.height = video.videoHeight
+          canvas.getContext('2d').drawImage(video,0,0)
+          canvas.toBlob(blob=>attach(blob,'jpeg',token),'image/jpeg',0.9)
+          return
+        }
+        try {
+          record.disabled = true
+          const source = await navigator.mediaDevices.getUserMedia(audio ? {audio:true} : {video:{facingMode:'environment'}})
+          if (!dialog.open || token !== generation) return source.getTracks().forEach(track=>track.stop())
+          stream = source
+          if (audio) {
+            const chunks = []
+            recorder = new MediaRecorder(stream,{mimeType:'audio/mp4'})
+            recorder.ondataavailable = e => chunks.push(e.data)
+            recorder.onstop = () => {
+              source.getTracks().forEach(track=>track.stop())
+              attach(new Blob(chunks,{type:'audio/mp4'}),'m4a',token)
+            }
+            recorder.start()
+            const current = recorder
+            setTimeout(() => { if (current.state === 'recording') current.stop() }, 300000)
+            record.textContent = 'Stop and attach'
+            status.textContent = 'Recording… Up to 5 minutes.'
+          } else {
+            video.hidden = false
+            video.srcObject = source
+            record.textContent = 'Take photo'
+          }
+          choose.hidden = true
+        } catch {
+          stream?.getTracks().forEach(track=>track.stop())
+          stream = recorder = null
+          status.textContent = 'Capture unavailable. Check permissions or choose a file.'
+        } finally { record.disabled = false }
+      }
+      dialog.showModal()
+    }
+  }
+
   function create() {
     const mode = state.view
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
@@ -3464,6 +3669,7 @@
     }
     editor = null
     draftKey = null
+    app.removeAttribute("data-page-editor")
     phoneChrome(v)
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav')
@@ -3487,6 +3693,11 @@
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()
+    if (editor && $('.page-options')) {
+      if (!state.direct) $('#le-editor [name=title]').focus({preventScroll:true})
+      app.setAttribute('data-page-editor','')
+      mountWritingPage()
+    }
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
       links.ontoggle = () => { if (links.isConnected) state.sourcesOpen = links.open }
@@ -3499,7 +3710,7 @@
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
 
-      if (!state.direct && !editor.guided) ($('#le-editor .le-rich') || $('#le-editor [name="notes"]')).focus({ preventScroll: true })
+
     }
     if (v === 'merge')
       window.JournalMergeView({
@@ -3535,6 +3746,7 @@
     } catch (error) {
       const warning = $('.le-error')
       warning.textContent = error.message
+      $('#le-editor').revealInvalid?.(error.message)
       const invalid = $('#le-person-query[aria-invalid="true"]')
       ;(invalid || warning).scrollIntoView({ block: 'center' })
       return
