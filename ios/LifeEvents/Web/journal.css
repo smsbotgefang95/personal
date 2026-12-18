@@ -2004,7 +2004,6 @@ body {
   font-size: 15px;
 }
 #le-journal .le-stats button {
-  background: color-mix(in srgb, var(--dot) 19%, transparent);
   min-height: 46px;
   font-variant-numeric: tabular-nums;
   color: var(--pine);
@@ -2013,7 +2012,6 @@ body {
   font-weight: 600;
 }
 #le-journal .le-stats .le-area-name {
-  padding-inline-start: 6px;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -2025,9 +2023,7 @@ body {
 @container (max-width: 365px) {
   #le-journal .le-stats .le-bubble { display: none }
 }
-#le-journal .le-stats button:is(:hover, :focus-visible, :active) {
-  background: color-mix(in srgb, var(--dot) 30%, transparent);
-}
+#le-journal .le-stats button:hover { background: var(--shade) }
 #le-journal .le-sources { max-height: 32vh; overflow-y: auto }
 #le-journal .le-sources summary { padding: 10px 0; font-weight: 500 }
 #le-journal .le-links button {
