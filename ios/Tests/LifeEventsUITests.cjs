@@ -2512,3 +2512,71 @@ for (const phone of [false,true]) test('Tag Manager preview, merge, undo and sta
   assert.equal(data().events[1].entryTags,'趣事, Walk')
   assert.ok(!action('tmUndo'))
 })
+
+for (const phone of [false,true]) test('Convert to People review and safe undo '+(phone?'phone':'Mac'), async t=>{
+  const {remote,click,select,action,data,bridge} = await screen(t,phone)
+  const type = (id,value)=>{
+    const input=select('#tm-'+id)
+    input.value=value
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  await remote(d=>{
+    d.peopleAliases=[['Old','Alex 张']]
+    for (const i of [0,1,3]) Object.assign(d.events[i],{entryType:'journal',entryTags:i===1?'Alex':'#alex， Fun'})
+    d.events[2].entryTags='Alex'
+    d.events[2].people='Alex 张'
+    d.events.push({...d.events[1],id:'linked',people:'Old，Ben'},
+      {...d.events[1],id:'archive',archived:true})
+  })
+  const original=copy(data())
+  async function start(){
+    await click('tagManager')
+    await click('tmSelect','alex')
+    await click('tmConvert')
+  }
+  await start()
+  await click('tmPerson','Alex 张')
+  await click('tmConvertPreview')
+  assert.ok(!action('tmApply'))
+  type('topic','Family')
+  await click('tmConvertPreview')
+  await click('tmRevise')
+  assert.equal(select('#tm-person').value,'Alex 张')
+  assert.equal(select('#tm-topic').value,'Family')
+  await click('tmConvertPreview')
+  assert.match(select('.tm').textContent,/People after · Test person, Alex 张/)
+  assert.equal(select('.tm').querySelectorAll('article').length,3)
+  assert.equal(bridge.pushes.length,0)
+  await click('tmCancel')
+  assert.deepEqual(data(),original)
+  await click('tmSelect','alex')
+  await click('tmConvert')
+  type('person','Old')
+  type('topic','Family')
+  await click('tmConvertPreview')
+  await click('tmApply')
+  const expected=copy(original)
+  Object.assign(expected.events[0],{entryTags:'Fun',people:'Test person, Alex 张'})
+  Object.assign(expected.events[1],{entryTags:'Family',people:'Alex 张'})
+  expected.events[4].entryTags='Family'
+  assert.deepEqual(data(),expected)
+  await click('tmUndo')
+  assert.equal(bridge.pushes.length,1)
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+  await click('tmSelect','alex')
+  await click('tmConvert')
+  await click('tmEmpty')
+  type('person','New, Invalid')
+  await click('tmConvertPreview')
+  assert.ok(!action('tmApply'))
+  type('person','New 新')
+  await click('tmConvertPreview')
+  await click('tmApply')
+  assert.equal(data().events[1].entryTags,'')
+  assert.equal(data().events[1].people,'New 新')
+  await remote(d=>{d.events[1].people='Another name'})
+  await click('tmUndo')
+  assert.ok(!action('tmApply'))
+  assert.equal(bridge.pushes.length,3)
+})
