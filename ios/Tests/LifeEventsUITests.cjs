@@ -47,6 +47,7 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
+          if(msg.op==='timeTotals'){bridge.reads=(bridge.reads||0)+1;return bridge.totals}
           if(msg.op==='bookPDF'){bridge.pdf=msg.payload;return {ok:true}}
           if(msg.op==='bookArchive'){bridge.archive=msg.payload;return {ok:true}}
           if(msg.op==='patterns') return {ok:true,keys:[]}
@@ -2903,15 +2904,140 @@ for(const phone of [false,true]) test('Life rhythm calendar, optional observatio
 })
 
 
-for (const phone of [true,false]) test('timeline alphabetizes journal tags and people without editing the entry '+phone, async t => {
-  const fields = {entryType:'journal',entryTime:'09:30',entryTags:'Work, apple, Garden',people:'Zoe, amy, Ben'}
+for (const phone of [true,false]) for (const journal of [true,false]) test('timeline alphabetizes life areas, tags and people, journal='+journal+' phone='+phone, async t => {
+  const fields = {area:'Social',areas:['Social','Health','Family'],entryTags:'Work, apple, Garden',people:'Zoe, amy, Ben'}
+  if (journal) Object.assign(fields,{entryType:'journal',entryTime:'09:30'})
   const {select:find,remote,data} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0],fields))
   const original = data().events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
+  assert.deepEqual(labels('[data-do="area"]'),['Family','Health','Social'])
+  assert.equal(original.area,'Social')
+  assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
   assert.deepEqual(labels('.le-person'),['amy','Ben','Zoe'])
   assert.equal(original.entryTags, fields.entryTags)
   assert.equal(original.people, fields.people)
+})
+
+for (const phone of [false,true]) test('Tag Explorer filters visible journals across groups without writes '+phone,async t=>{
+  const {click,select,action,remote,data,bridge,cache}=await screen(t,phone)
+  await remote(d=>{
+    d.peopleAliases=[['Old name','Lin 林']]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Travel, 家庭',areas:['Social','Health'],people:'Old name, Ben'})
+    Object.assign(d.events[1],{entryTags:'Travel',people:'Only on events'})
+    Object.assign(d.events[2],{entryType:'journal',entryTags:'travel',people:'Ben'})
+    Object.assign(d.events[3],{entryType:'journal',entryTags:'Secret'})
+    d.events.push({...d.events[0],id:'archived',archived:true,entryTags:'Archive'})
+    d.events.push({id:'none',date:'2022-01-02',entryType:'journal',area:'Career',title:'No tags yet'})
+    d.events.push({id:'named',date:'2022-02-01',entryType:'journal',area:'Health',entryTags:'家庭',people:'Lin 林',title:'Family'})
+  })
+  const original=copy(data())
+  const ids=()=>[...select('.te').querySelectorAll('[data-do=read]')].map(el=>el.dataset.value)
+  await click('tagExplorer')
+  assert.deepEqual(ids(),['first','named','none','older'])
+  assert.ok(!action('tePick','secret') && !action('tePick','archive'))
+  const search=select('#te-search')
+  search.value='庭'
+  search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.equal(action('tePick','travel').hidden,true)
+  await click('tePick','家庭')
+  await click('tePick','travel')
+  assert.deepEqual(ids(),['first'])
+  await click('teMode','any')
+  assert.deepEqual(ids(),['first','named','older'])
+  await click('teGroup','1')
+  await click('tePick','Social')
+  assert.deepEqual(ids(),['first','older'])
+  await click('tePick','Health')
+  assert.deepEqual(ids(),['first'])
+  await click('teMode','any')
+  await click('teGroup','2')
+  assert.ok(!action('tePick','Old name') && !action('tePick','Only on events'))
+  assert.equal(action('tePick','Lin 林').querySelector('small').textContent,'2')
+  await click('tePick','Lin 林')
+  assert.deepEqual(ids(),['first','named'])
+  await click('tePick','Ben')
+  assert.deepEqual(ids(),['first'])
+  await click('teClose')
+  await click('read','first')
+  await click('back')
+  assert.deepEqual(ids(),['first'])
+  select('[aria-label="Remove Ben"]').click()
+  assert.deepEqual(ids(),['first','named'])
+  await click('teOrder')
+  assert.deepEqual(ids(),['named','first'])
+  await click('teGroup','2')
+  await click('tePick','')
+  assert.deepEqual(ids(),[])
+  await click('teReset')
+  await click('teGroup','0')
+  await click('tePick','')
+  assert.deepEqual(ids(),['none'])
+  await click('back')
+  await click('tagManager')
+  await click('tagExplorer')
+  assert.equal(ids().length,4)
+  assert.deepEqual(data(),original)
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(cache().pending.length,0)
+})
+
+test('Tag Explorer pages through a long list and updates after sync',async t=>{
+  const {remote,click,select,action,bridge}=await screen(t,true)
+  await remote(d=>{
+    for(let n=1;n<=24;n++) d.events.push({id:'j'+n,title:'Entry '+n,entryType:'journal',
+      date:'2026-01-'+String(n).padStart(2,'0'),area:'Social',people:'Ben',entryTags:'Cooking, Travel'})
+  })
+  await click('tagExplorer')
+  await click('tePick','travel')
+  const results=()=>select('.te').querySelectorAll('[data-do=read]')
+  assert.equal(results().length,20)
+  await click('teMore')
+  assert.equal(results().length,24)
+  assert.ok(!action('teMore'))
+  await remote(d=>{d.events.at(-1).entryTags='Other'})
+  assert.equal(results().length,23)
+  assert.equal(bridge.pushes.length,0)
+})
+for(const phone of [true,false])test('Time Tracker is opt-in, read-only and outside the journal '+phone,async t=>{
+  const {click,select,action,bridge,data}=await screen(t,phone)
+  const original=copy(data())
+  bridge.totals={status:200,value:{kind:'timeTotals',from:'2024-01-01',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
+    rows:[['2026-12-16','Study',5400000],['2026-12-16',null,1800000],['2026-12-01','Study',3600000],['2025-12-01','Study',7200000]]}}
+  await click('year')
+  await click('ttHome')
+  assert.equal(bridge.reads,undefined)
+  await click('ttLoad')
+  assert.match(select('main').textContent,/Tracked · 2h 00m/)
+  await click('ttUnit','Monthly')
+  assert.match(select('main').textContent,/Tracked · 3h 00m/)
+  await click('ttUnit','Yearly')
+  await click('ttShift','-1')
+  assert.match(select('main').textContent,/Tracked · 2h 00m/)
+  await click('ttShift','1')
+  assert.equal(bridge.reads,1)
+  assert.deepEqual(data(),original)
+  await click('ttMap')
+  const fields=select('#tt-editor').querySelectorAll('select')
+  fields[0].value='Intellectual'
+  fields[1].value='Personal'
+  fields[2].value='Learning'
+  await click('ttSave')
+  assert.match(select('main').textContent,/Learning2h 30m/)
+  await click('ttPlan')
+  select('#tt-editor input').value='12'
+  await click('ttSave')
+  assert.match(select('main').textContent,/Planned 12h 00m/)
+  assert.equal(data().timePreferences.Yearly2026,undefined)
+  assert.equal(data().timePreferences['Yearly2026-01-01'][0].hours,12)
+  bridge.totals={status:503}
+  await click('ttLoad')
+  assert.match(select('main').textContent,/previous snapshot/)
+  await click('ttDisconnect')
+  assert.ok(action('ttLoad'))
+  assert.doesNotMatch(select('main').textContent,/Study/)
+  assert.equal(JSON.stringify(data()).includes('5400000'),false)
+  assert.deepEqual(data().events,original.events)
 })

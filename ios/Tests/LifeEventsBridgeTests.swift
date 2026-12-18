@@ -17,13 +17,21 @@ private final class JournalStub: URLProtocol {
     override func stopLoading() {}
 
     override func startLoading() {
-        precondition(request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal")
+        let totals = request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal?view=time-totals"
+        precondition(totals || request.url?.absoluteString == "https://personal.homehomehooray.com/api/life-journal")
         precondition(request.value(forHTTPHeaderField: "Cache-Control") == "no-store")
         precondition(request.value(forHTTPHeaderField: "Accept") == "application/json")
         let status: Int
         let body: String
         switch request.value(forHTTPHeaderField: "Authorization") {
         case "Bearer " + fixtureKey:
+            if totals {
+                precondition(request.httpMethod=="GET" && request.httpBody==nil)
+                precondition(request.value(forHTTPHeaderField:"X-Time-Tracking-Admin-Key")==nil)
+                status=200
+                body = #"{"kind":"timeTotals","from":"2024-01-01","through":"2026-12-17","asOf":"2026-12-17T12:00:00-05:00","rows":[["2026-12-17",null,60000]],"notes":"private"}"#
+                break
+            }
             if request.value(forHTTPHeaderField: "X-Life-Action") == "1" {
                 precondition(request.httpMethod == "POST")
                 status = 200
@@ -95,6 +103,9 @@ struct LifeEventsBridgeTests {
     }
 
     private static func checkTransport(_ transport: JournalTransport) async throws {
+        let totals = try await transport.timeTotals(key:fixtureKey)
+        let value = totals["value"] as! [String:Any]
+        precondition(value["notes"]==nil && (value["rows"] as! [[Any]]).count==1)
         let response = try await transport.request(key: fixtureKey)
         precondition(response["status"] as? Int == 200 && response["revision"] as? Int == 6)
         precondition((response["data"] as? [String: String])?["marker"] == "测试")
