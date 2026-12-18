@@ -5701,6 +5701,19 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     (!filterParent || (filterParent==='none' ? !parents.length : parents.some(n=>'p:'+key(n)===filterParent))) &&
     (filterArea==='*' || filterArea===(assigned || '')) &&
     key(name).includes(key(search.trim()))
+  const parentOptions = (names,current) => names.map(n=>{
+    const value = 'p:'+key(n)
+    return '<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>#'+esc(n)+'</option>'
+  }).join('')
+  function parentFilterOptions(list) {
+    const used = new Set([...list.values()].flatMap(t=>t.parents || []).map(key))
+    const eligible = [...list.values()].filter(t=>used.has(key(t.name)) &&
+      (filterArea==='*' || filterArea===(t.area || ''))).map(t=>t.name).sort((a,b)=>a.localeCompare(b))
+    if (filterParent.startsWith('p:') && !eligible.some(n=>'p:'+key(n)===filterParent)) filterParent = ''
+    return `
+        <option value="">All tags</option><option value="none" ${filterParent==='none'?'selected':''}>No parent</option>
+        ${parentOptions(eligible,filterParent)}`
+  }
   function index(events) {
     const map = new Map()
     for (const e of events) for (const name of tags(e)) {
@@ -5954,10 +5967,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       .map(a=>'<option '+(a===value?'selected':'')+'>'+esc(a)+'</option>').join('')
     const names = sorted.map(t=>t.name).sort((a,b)=>a.localeCompare(b))
     const used = new Set(sorted.flatMap(t=>t.parents || []).map(key))
-    const parentOptions = (names,current) => names.map(n=>{
-      const value = 'p:'+key(n)
-      return '<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>#'+esc(n)+'</option>'
-    }).join('')
+    const filterOptions = parentFilterOptions(list)
     const shown = sorted.filter(t=>matches(t.name,t.area,t.parents,t.count))
     const controls = group ? `<div class="le-block">
       <div class="le-row"><strong id="tm-count">${group.ids.size} selected</strong>
@@ -5991,8 +6001,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       <label>Filter by Life Area<select id="tm-area-filter">
         <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
-        <option value="">All tags</option><option value="none" ${filterParent==='none'?'selected':''}>No parent</option>
-        ${parentOptions(names.filter(n=>used.has(key(n)) || 'p:'+key(n)===filterParent),filterParent)}</select></label>
+        ${filterOptions}</select></label>
       <label>Filter by usage<select id="tm-usage">
         ${usageOptions.map(([value,title])=>'<option value="'+value+'" '+(usage[0]===value?'selected':'')+'>'+title+'</option>').join('')}</select></label>
       <p class="le-mini">Counts direct tags on visible journal entries across all years. An unused tag can still have children.</p>
@@ -6078,8 +6087,10 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       group.to = el.value
       return updateSelection()
     }
-    if (el.id==='tm-area-filter') filterArea = el.value
-    else if (el.id==='tm-parent-filter') filterParent = el.value
+    if (el.id==='tm-area-filter') {
+      filterArea = el.value
+      main.querySelector('#tm-parent-filter').innerHTML = parentFilterOptions(index(visible(replica.view.data)))
+    } else if (el.id==='tm-parent-filter') filterParent = el.value
     else if (el.id==='tm-usage') usage = usageOptions.find(([value])=>value===el.value) || usageOptions[0]
     else if (el.id==='tm-search') search = el.value
     else return

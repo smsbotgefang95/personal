@@ -5651,3 +5651,31 @@ for (const phone of [false,true]) test('Tag suggestions respect area and ancestr
   q.dispatchEvent(new q.ownerDocument.defaultView.Event('input',{bubbles:true}))
   assert.equal(select('#le-found [data-do="read"]'),null)
 })
+
+for (const phone of [false,true]) test('Parent filter follows the parent life area '+phone,async t=>{
+  const {remote,click,select}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Work',area:'Career'},{name:'Friends',area:'Social'},{name:'Other',area:''},
+      {name:'Child',area:'Career',parents:['Work','Friends','Other']}]
+  })
+  await click('tagManager')
+  const set=(id,value)=>{
+    const el=select('#tm-'+id+'-filter')
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  const parents=()=>Array.from(select('#tm-parent-filter').options,o=>o.textContent).slice(2)
+  assert.deepEqual(parents(),['#Friends','#Other','#Work'])
+  set('parent','p:work')
+  set('area','Career')
+  assert.deepEqual(parents(),['#Work'])
+  assert.equal(select('#tm-parent-filter').value,'p:work')
+  set('area','Social')
+  assert.deepEqual(parents(),['#Friends'])
+  assert.equal(select('#tm-parent-filter').value,'')
+  assert.equal(select('.tm-item[data-value="Friends"]').hidden,false)
+  set('area','')
+  assert.deepEqual(parents(),['#Other'])
+  set('area','*')
+  assert.deepEqual(parents(),['#Friends','#Other','#Work'])
+})
