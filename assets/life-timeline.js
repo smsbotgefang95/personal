@@ -1216,8 +1216,9 @@ window.JournalEditor = function ({ esc, choice, cover, areas, selected, story, p
     return `${field('title', decision ? 'Decision' : 'What happened?', decision ? 'What did you decide?' : 'A moment worth remembering…')}
    ${decision ? dates + people : notes}
    ${field('entryTags', 'Tags', 'Travel, family time, gratitude')}
+   ${decision ? '' : people}
    <div class="le-field">Life areas<div id="le-choices" class="le-row le-choicegrid">${areas.map((_, i) => choice(i)).join('')}</div></div>
-   ${decision ? '' : checkIn() + people}
+   ${decision ? '' : checkIn()}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
@@ -3845,6 +3846,201 @@ window.LifeLegacy=function({state,getState,data,stories,people,mediaGrid,sources
 
 ;
 'use strict'
+// Permissions belong to the book. Checkboxes, recipient and confirmation are
+// temporary and are never restored from another export or device.
+window.LifeBookPrint=function({state,getState,books,sample,sources,mediaGrid,esc,cover,control,select,field,view,row,note,prose,
+  savePlanEdit,notify,change,render,stories}){
+  const labels=['Private','Family','Selected people','Excluded']
+  const formats={'Memoir':'6 × 9 in · Memoir','A4':'A4 · 210 × 297 mm','US Letter':'US Letter · 8.5 × 11 in','Square':'8 × 8 in · Photo book'}
+  const audience=['Private','Family','Selected people']
+  const $=s=>document.querySelector(s)
+  const getBook=()=>state.ref?books[state.ref]:sample
+  function flags(x){
+    const text=[x.title,x.body,x.type,x.tags].join(' ')
+    return [
+      [x.type==='Journal'||x.journal,'Private journal'],
+      [/health|medica|diagnos|doctor|therapy|hospital|健康|病|医生|药/i.test(text),'Health'],
+      [/financ|money|salary|debt|loan|mortgage|bank|\$|财务|收入|钱|贷款/i.test(text),'Financial details'],
+      [/relationship|conflict|divorce|argument|abuse|challenge|争吵|离婚|矛盾/i.test(text),'Relationships or difficult experiences'],
+      [/letter|dear |亲爱的|书信/i.test(text),'Personal letter'],
+      [x.location||/address|location|street|avenue|road|地址|地点|街道/i.test(text),'Location'],
+      [x.people||/relationship|@|\d{3}[- .]\d{3}[- .]\d{4}/i.test(text),'Other people or contact details'],
+      [x.photo,'Check faces, places and background details']
+    ].filter(([yes])=>yes).map(([,label])=>label)
+  }
+  function rows(b){
+    const out=[], map=sources(), events=new Map(stories.map(s=>[s.id,s]))
+    function add(key,type,title,body,extra={}){
+      const item={key,type,title,body:body||'',...extra}
+      item.flags=flags(item)
+      out.push(item)
+    }
+    add('cover','Front cover',b.title,b.subtitle)
+    if(b.dedication) add('dedication','Opening','Dedication',b.dedication)
+    if(b.intro) add('intro','Opening','Introduction',b.intro)
+    for(const [n,c] of b.chapters.entries()){
+      add('chapter:'+c.id,'Chapter',c.title||'Chapter '+(n+1),c.intro)
+      for(const i of c.items){
+        const s=map.get(i.key)
+        if(!s){add(i.key,'Unavailable','Source unavailable','',{blocked:true});continue}
+        const event=events.get(i.key.slice(i.key.indexOf(':')+1))
+        const hints={people:event?.people.length||i.key.startsWith('relationship:'),journal:event?.journal,
+          location:event?.raw.appleJournalLocations?.length,tags:[event?.raw.area,...(event?.raw.areas||[]),event?.raw.entryTags].join(' ')}
+        add(i.key,s.type,s.title,[s.date,s.text].filter(Boolean).join('\n\n'),hints)
+        for(const m of i.media){
+          const path=m.path, video=/\.(mov|mp4)$/i.test(path)
+          add(i.key+'|'+path,video?'Video · digital only':'Photo','Photo',m.caption,
+            {photo:path,blocked:video||!s.media?.includes(path)})
+        }
+      }
+    }
+    return out
+  }
+  const policy=(x)=>state.rules[x.key]||{level:'Private',names:''}
+  function eligible(x){
+    const rule=policy(x)
+    if(x.blocked||!labels.includes(rule.level)||rule.level==='Excluded') return false
+    if(state.audience==='Private') return true
+    if(state.audience==='Family') return rule.level==='Family'
+    const who=state.who.trim().toLowerCase()
+    return !!who&&rule.level==='Selected people'&&rule.names.split(/[,，\n]/).some(n=>n.trim().toLowerCase()===who)
+  }
+  function card(x,i){
+    if(x.blocked) return '<article class="lc-box">'+note(x.type+' · Cannot be printed')+'</article>'
+    const rule=policy(x)
+    return '<article class="lc-box">'+note(x.type)+'<h3>'+esc(x.title)+'</h3>'+
+      (x.photo?mediaGrid({appleResources:[x.photo]}):'')+prose(x.body)+
+      (x.flags.length?'<p class="bp-flag">Review · '+esc(x.flags.join(' · '))+'</p>':'')+
+      select('Permission','rule-'+i,rule.level,labels)+
+      (rule.level==='Selected people'?field('Allowed names · separate with commas','names-'+i,rule.names):'')+
+      '<label class="fw-choice"><input type="checkbox" name="pick-'+i+'" '+(state.chosen.has(i)?'checked ':'')+(eligible(x)?'':'disabled')+'>Include in this PDF</label></article>'
+  }
+  const chosen=()=>state.parts.filter((x,i)=>state.chosen.has(i)&&eligible(x))
+  function status(){
+    const count=chosen().length
+    $('#bp-count').textContent=count+' selected'
+    for(const [i,x] of state.parts.entries()){
+      const el=$('[name="pick-'+i+'"]')
+      if(!el) continue
+      el.disabled=!eligible(x)
+      if(el.disabled){el.checked=false;state.chosen.delete(i)}
+    }
+  }
+  function reset(){
+    state.chosen.clear()
+    for(const el of document.querySelectorAll('#bp-form input[type=checkbox]')) el.checked=false
+    status()
+  }
+  function input(el){
+    const [key,n]=el.name.split('-'), i=Number(n), x=state.parts[i]
+    if(key==='pick'){
+      if(el.checked&&eligible(x)) state.chosen.add(i)
+      else state.chosen.delete(i)
+      return status()
+    }
+    if(key==='who'){state.who=el.value;return reset()}
+    if(key==='names'){state.rules[x.key].names=el.value;state.dirty=true;return reset()}
+    if(key==='audience'){state.audience=el.value;state.who=''}
+    if(key==='rule'){state.rules[x.key]={level:el.value,names:''};state.dirty=true}
+    state.chosen.clear()
+    render(document.querySelector('#le-scroll').scrollTop)
+  }
+  function review(){
+    cover('Privacy Review',state.ref?'Private by default':'Fictional sample · No saved changes')
+    if(state.stale||!current()) return view(note('This book or a source changed. Return to My Bookshelf and review it again.'))
+    return view('<div id="bp-form" class="le-form">'+
+      note('Nothing is included automatically. Check every line and photo. Local keyword and record checks can miss sensitive details.')+
+      select('Intended audience','audience',state.audience,audience)+
+      (state.audience==='Selected people'?field('One intended reader','who',state.who):'')+
+      note('Private copies may include any permitted item. Family and named copies require matching permissions. Excluded items never print. A saved PDF can be forwarded by anyone who has it.')+
+      row((state.ref?control('bpStore','Save permissions'):control('bpSample','Select sample pages'))+control('bpFormat','Print layouts','',true)+'<span id="bp-count">'+chosen().length+' selected</span>')+
+      (state.dirty&&state.ref?note('Save permission changes before continuing. This clears your selection.'):'')+
+      state.parts.map(card).join('')+row((state.ref?control('bpStore','Save permissions'):'')+control('bpFormat','Print layouts','',true))+'</div>')
+  }
+  function layout(){
+    cover('Print Layouts','Choose the finished page size')
+    return view('<div class="bk-pair">'+Object.entries(formats).map(([key,label])=>
+      control('bpSize',label,key,state.format===key)).join('')+
+      note('Portrait pages include front and back covers, contents, page numbers and space for binding. Photos keep their proportions. Videos stay in Life Compass.')+
+      row(control('bpConfirm','Review PDF','',true)+control('back','Change selection')))
+  }
+  function summary(){
+    cover('PDF Review',formats[state.format])
+    return view(note('For '+(state.audience==='Selected people'?state.who:state.audience)+' · '+state.selected.length+' selected items')+
+      note('Only the items below will be printed. A neutral cover is used when the book title is not selected.')+
+      state.selected.map(x=>'<article class="lc-box"><h3>'+esc(x.title)+'</h3>'+prose(x.body)+
+        (x.photo?mediaGrid({appleResources:[x.photo]}):'')+note(x.flags.join(' · '))+'</article>').join('')+
+      '<label class="fw-choice"><input id="bp-agree" type="checkbox">I reviewed this selection and approve this copy.</label>'+
+      row(control('bpGenerate','Generate PDF','',true)+control('back','Back to layouts'))+
+      note('The PDF opens locally. Saving or printing requires a separate action. No message is sent.'))
+  }
+  function page(){
+    if(state.view==='bkPrivacy') return review()
+    if(!current()) {cover('Review required','');return view(note('The book changed. Return to My Bookshelf and start a new review.'))}
+    return state.view==='bkLayout'?layout():summary()
+  }
+  function snapshot(b,parts){return JSON.stringify([b,parts])}
+  function current(){
+    const b=getBook()
+    return !!b&&state.snapshot===snapshot(b,rows(b))
+  }
+  async function act(a,v){
+    if(a==='bpStart'){
+      const b=v?books[v]:sample
+      if(!b) return
+      const parts=rows(b)
+      change('bkPrivacy',v)
+      Object.assign(getState(),{parts,snapshot:snapshot(b,parts),rules:JSON.parse(JSON.stringify(b.permissions||{})),
+        chosen:new Set(),who:'',audience:'Private'})
+    } else if(!current()){
+      state.stale=true
+      render()
+      return
+    } else if(a==='bpSample'&&!state.ref){
+      state.parts.forEach((x,i)=>{if(eligible(x))state.chosen.add(i)})
+    } else if(a==='bpStore'){
+      const b=books[state.ref]
+      if(!b||!state.dirty) return notify('No permission changes to save.')
+      const value={...b,permissions:state.rules}
+      if(!await savePlanEdit({type:'book',id:b.id,before:b,value})) return
+      state.rules=JSON.parse(JSON.stringify(value.permissions))
+      state.snapshot=snapshot(value,state.parts)
+      state.dirty=false
+      state.chosen.clear()
+      notify('Permissions saved. Select items for this copy.')
+    } else if(a==='bpFormat'){
+      if(state.dirty&&state.ref) return notify('Save your permission changes first.')
+      const selected=chosen()
+      if(!selected.some(x=>x.key!=='cover')) return notify('Select at least one page beyond the cover.')
+      change('bkLayout',state.ref)
+      Object.assign(getState(),{selected,snapshot:state.snapshot,format:'Memoir',who:state.who,audience:state.audience})
+    } else if(a==='bpSize') state.format=v
+    else if(a==='bpConfirm'){
+      change('bkConfirm',state.ref)
+      Object.assign(getState(),{selected:state.selected,snapshot:state.snapshot,format:state.format,who:state.who,audience:state.audience})
+    } else if(a==='bpGenerate'){
+      if(!$('#bp-agree')?.checked) return notify('Confirm the reviewed selection first.')
+      const face=state.selected.find(x=>x.key==='cover')
+      const payload={confirmed:true,format:state.format,title:face?.title||'Life Compass',subtitle:face?.body||'',
+        parts:state.selected.filter(x=>x!==face).map(x=>({title:x.title,body:x.body,...(x.photo?{photo:x.photo.split('/').pop()}:{})}))}
+      $('#bp-agree').checked=false
+      const action=$('[data-do=bpGenerate]')
+      action.disabled=true
+      action.textContent='Preparing PDF…'
+      try{
+        const result=await window.webkit.messageHandlers.journal.postMessage({op:'bookPDF',payload})
+        if(result?.problem) notify(result.problem)
+      } catch {notify('Could not generate the PDF. Check the selected photos and try again.')}
+      finally {action.disabled=false;action.textContent='Generate PDF'}
+      return
+    }
+    render()
+  }
+  return {page,act,input}
+}
+
+;
+'use strict'
 // Only book-specific writing and stable source keys are saved. Resolve the
 // current sources on every view, respecting journal visibility and merges.
 window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource,scroller,now,esc,btn,link,cover,
@@ -3880,15 +4076,18 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       (list.length?'<div class="bk-mini">'+list.slice(0,3).map(b=>btn('bkRead',jacket(b),'bk-cover-button',b.id)).join('')+'</div>'+
         row(resume(list[0])+note(list[0].title)) : link('bkSample','Read a sample book'))+'</section>'
   }
+  const printBook=()=>window.LifeBookPrint({state,getState,books,sample,sources,mediaGrid,esc,cover,control,select,field,view,row,note,prose,
+    savePlanEdit,notify,change,render,stories})
+  const nativePDF=!!window.webkit?.messageHandlers?.journal
   function shelf(){
     cover('My Bookshelf','Your private collection')
     const all=byRecent(), filter=state.filter||'All'
     const list=all.filter(b=>filter==='All'||b.status===filter||filter==='Recent'&&reading[b.id])
-    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+link('bkYear','Start a '+now.slice(0,4)+' yearbook'))+
+    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+(nativePDF?control('bpStart','Print sample'):'')+link('bkYear','Start a '+now.slice(0,4)+' yearbook'))+
       Object.keys(drafts).filter(k=>k.startsWith('bk:')).map(k=>link('bkEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(3))).join('')+
       (all.length?row(['All','In progress','Completed','Recent'].map(t=>control('bkFilter',t,t,t===filter)).join('')):'')+
       '<div class="bk-shelf">'+list.map(b=>'<article>'+btn('bkRead',jacket(b),'bk-cover-button',b.id)+
-        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id))+'</article>').join('')+'</div>'+
+        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id)+(nativePDF?control('bpStart','Privacy & PDF',b.id):''))+'</article>').join('')+'</div>'+
       (!all.length?'<article class="bk-example">'+jacket(sample)+'<div><h2>Start with a story</h2>'+note('Choose memories, arrange chapters and add your own words. The originals stay in your journal.')+
         link('bkSample','Open this sample')+'</div></article>':!list.length?note('No books in this view yet.'):''))
   }
@@ -4161,7 +4360,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     }
     render()
   }
-  return {page,act,mount,input,dashboard}
+  return {page,act,mount,input,dashboard,printBook}
 }
 
 ;
@@ -5861,6 +6060,60 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     return pins.some(p => p?.source === 'photo' && String(p.file || '').split('/').pop().toLowerCase() === path.split('/').pop().toLowerCase()) ? null : path
   }
 
+  function memoryPins(raw) {
+    if (!Array.isArray(raw.appleJournalLocations)) return []
+    const pins = new Map()
+    for (const p of raw.appleJournalLocations) {
+      const {latitude, longitude} = p || {}
+      if (!Number.isFinite(latitude) || Math.abs(latitude)>90 ||
+          !Number.isFinite(longitude) || Math.abs(longitude)>180) continue
+      const key = latitude + ',' + longitude
+      if (!pins.has(key) || p.source === 'multiPinMap')
+        pins.set(key, {latitude, longitude, name:String(p.placeName || p.city || 'Location')})
+    }
+    return [...pins.values()]
+  }
+
+  function inlineMap(x) {
+    const pins = memoryPins(x.raw)
+    if (!pins.length || !window.webkit?.messageHandlers?.journal) return ''
+    return (x.detail ? '' : '<p class="le-note">Location</p>') +
+      `<div class="le-live-map" data-pins="${esc(JSON.stringify(pins))}"></div>
+       <button type="button" class="le-ghost le-open-map">Open in Apple Maps ↗</button>`
+  }
+
+  let detachMap
+  function mountMap(main) {
+    const slot = main.querySelector('.le-live-map')
+    detachMap?.(!slot)
+    detachMap = null
+    if (!slot) return
+    const pins = JSON.parse(slot.dataset.pins)
+    const send = args => native({op:'memoryMap', ...args}).catch(() => {})
+    slot.nextElementSibling.onclick = () => send({open:true})
+    let pending
+    function layout() {
+      pending = null
+      const r = slot.getBoundingClientRect(), s = scroller.getBoundingClientRect()
+      send({pins, frame:[r.left,r.top,r.width,r.height,s.top,s.bottom]})
+    }
+    function queue() {
+      if (!pending) pending = requestAnimationFrame(layout)
+    }
+    const observer = window.ResizeObserver && new ResizeObserver(queue)
+    for (const el of [scroller,main,slot]) observer?.observe(el)
+    scroller.addEventListener('scroll',queue)
+    window.addEventListener('resize',queue)
+    layout()
+    detachMap = clear => {
+      observer?.disconnect?.()
+      scroller.removeEventListener('scroll',queue)
+      window.removeEventListener('resize',queue)
+      if (pending) cancelAnimationFrame(pending)
+      if (clear) send({clear:true})
+    }
+  }
+
   function mediaGrid(raw) {
     if (!window.webkit?.messageHandlers?.journal || !Array.isArray(raw.appleResources)) return ''
     const map = mapResource(raw)
@@ -5873,7 +6126,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       const label = (video ? '▶ Video ' : 'Photo ') + (++position)
       return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
     }).join('')
-    const location = map ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
+    const location = map && !memoryPins(raw).length ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
     return location + (items ? `<div class="le-media">${items}</div>` : '')
   }
 
@@ -5918,7 +6171,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + x.tags.map((a) => areas[a]).join(' · '),
     )
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2>${esc(x.title)}</h2>`}${ratings(x)}${x.note ? `<p class="le-note">${prose(x, x.note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
       <div class="le-row">${btn('growthMark',x.raw.growthMilestone?'Remove personal growth milestone':'Mark as personal growth milestone','le-ghost',x.id)}
@@ -6039,6 +6292,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const renderers = {
+    bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
@@ -6133,6 +6387,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
+      bkPrivacy:'Book privacy',bkLayout:'Print layouts',bkConfirm:'PDF review',
       bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
@@ -6650,6 +6905,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     }
     relatedValues=null
     main.innerHTML = renderers[v]()
+    mountMap(main)
     void loadMedia(main)
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
@@ -6753,6 +7009,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
     if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
     if(action.startsWith('rc')) return relationships().act(action,value)
@@ -7258,6 +7515,7 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#bp-form')) return bookshelf().printBook().input(event.target)
     if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
     if (event.target.closest('#ls-form')) return legacy().input(event.target)
     if (event.target.closest('#rc-form')) return relationships().remember()

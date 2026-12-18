@@ -1926,6 +1926,7 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const renderers = {
+    bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
     relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
@@ -2020,6 +2021,7 @@
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
+      bkPrivacy:'Book privacy',bkLayout:'Print layouts',bkConfirm:'PDF review',
       bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
@@ -2641,6 +2643,7 @@
     if (!replica.cache.revision) return
     let offset = 0
     if (editor && !['back', 'save', 'choose', 'discard'].includes(action)) return
+    if(action.startsWith('bp')) return bookshelf().printBook().act(action,value)
     if(action.startsWith('bk')) return bookshelf().act(action,value)
     if(action.startsWith('ls')) return legacy().act(action,value)
     if(action.startsWith('rc')) return relationships().act(action,value)
@@ -3146,6 +3149,7 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if (event.target.closest('#bp-form')) return bookshelf().printBook().input(event.target)
     if (event.target.closest('#bk-form')) return bookshelf().input(event.target)
     if (event.target.closest('#ls-form')) return legacy().input(event.target)
     if (event.target.closest('#rc-form')) return relationships().remember()

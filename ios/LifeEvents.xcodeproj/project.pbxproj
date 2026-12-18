@@ -5,6 +5,7 @@
 	objectVersion = 56;
 	objects = {
 /* Begin PBXBuildFile section */
+		B110000000000000000000AF /* BookPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11000000000000000000009; };
 		B11000000000000000000001 /* LifeEventsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11000000000000000000001; };
 		B11000000000000000000002 /* JournalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11000000000000000000002; };
 		B11000000000000000000003 /* Web in Resources */ = {isa = PBXBuildFile; fileRef = F11000000000000000000003; };
@@ -12,6 +13,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F11000000000000000000009 /* BookPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPDF.swift; sourceTree = "<group>"; };
 		F11000000000000000000001 /* LifeEventsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeEventsApp.swift; sourceTree = "<group>"; };
 		F11000000000000000000002 /* JournalBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalBridge.swift; sourceTree = "<group>"; };
 		F11000000000000000000003 /* Web */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Web; sourceTree = "<group>"; };
@@ -30,6 +32,7 @@
 			children = (
 				F11000000000000000000001 /* LifeEventsApp.swift */,
 				F11000000000000000000002 /* JournalBridge.swift */,
+				F11000000000000000000009 /* BookPDF.swift */,
 				F11000000000000000000003 /* Web */,
 				F11000000000000000000004 /* Assets.xcassets */,
 			);
@@ -76,7 +79,7 @@
 		B11000000000000000000005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (B11000000000000000000001 /* LifeEventsApp.swift */, B11000000000000000000002 /* JournalBridge.swift */);
+			files = (B110000000000000000000AF /* BookPDF.swift */, B11000000000000000000001 /* LifeEventsApp.swift */, B11000000000000000000002 /* JournalBridge.swift */);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B11000000000000000000006 /* Frameworks */ = {
@@ -143,7 +146,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 86;
+				CURRENT_PROJECT_VERSION = 87;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 "INFOPLIST_FILE[sdk=iphoneos*]" = LifeEvents/Background.plist;
@@ -152,7 +155,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.27.17;
+				MARKETING_VERSION = 1.28.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -169,7 +172,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 86;
+				CURRENT_PROJECT_VERSION = 87;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 "INFOPLIST_FILE[sdk=iphoneos*]" = LifeEvents/Background.plist;
@@ -178,7 +181,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.27.17;
+				MARKETING_VERSION = 1.28.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";

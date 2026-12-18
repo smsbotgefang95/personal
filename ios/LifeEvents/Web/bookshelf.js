@@ -34,15 +34,18 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
       (list.length?'<div class="bk-mini">'+list.slice(0,3).map(b=>btn('bkRead',jacket(b),'bk-cover-button',b.id)).join('')+'</div>'+
         row(resume(list[0])+note(list[0].title)) : link('bkSample','Read a sample book'))+'</section>'
   }
+  const printBook=()=>window.LifeBookPrint({state,getState,books,sample,sources,mediaGrid,esc,cover,control,select,field,view,row,note,prose,
+    savePlanEdit,notify,change,render,stories})
+  const nativePDF=!!window.webkit?.messageHandlers?.journal
   function shelf(){
     cover('My Bookshelf','Your private collection')
     const all=byRecent(), filter=state.filter||'All'
     const list=all.filter(b=>filter==='All'||b.status===filter||filter==='Recent'&&reading[b.id])
-    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+link('bkYear','Start a '+now.slice(0,4)+' yearbook'))+
+    return view(row(control('bkNew','Create book','',true)+control('bkSample','Read sample')+(nativePDF?control('bpStart','Print sample'):'')+link('bkYear','Start a '+now.slice(0,4)+' yearbook'))+
       Object.keys(drafts).filter(k=>k.startsWith('bk:')).map(k=>link('bkEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(3))).join('')+
       (all.length?row(['All','In progress','Completed','Recent'].map(t=>control('bkFilter',t,t,t===filter)).join('')):'')+
       '<div class="bk-shelf">'+list.map(b=>'<article>'+btn('bkRead',jacket(b),'bk-cover-button',b.id)+
-        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id))+'</article>').join('')+'</div>'+
+        note(b.status+' · '+b.chapters.length+' chapters')+row(resume(b)+control('bkEdit','Edit',b.id)+(nativePDF?control('bpStart','Privacy & PDF',b.id):''))+'</article>').join('')+'</div>'+
       (!all.length?'<article class="bk-example">'+jacket(sample)+'<div><h2>Start with a story</h2>'+note('Choose memories, arrange chapters and add your own words. The originals stay in your journal.')+
         link('bkSample','Open this sample')+'</div></article>':!list.length?note('No books in this view yet.'):''))
   }
@@ -315,5 +318,5 @@ window.LifeBookshelf=function({state,getState,data,stories,mediaGrid,mapResource
     }
     render()
   }
-  return {page,act,mount,input,dashboard}
+  return {page,act,mount,input,dashboard,printBook}
 }

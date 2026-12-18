@@ -1,5 +1,7 @@
 import SwiftUI
 import QuickLook
+import PDFKit
+import UniformTypeIdentifiers
 import ImageIO
 import AVFoundation
 
@@ -258,6 +260,7 @@ private struct JournalWindow: View {
         }
 #endif
         .quickLookPreview($host.mediaURL)
+        .sheet(item: $host.printCopy) { copy in BookProof(copy: copy) }
         .sheet(isPresented: $host.pairing, onDismiss: { host.endPairing(false) }) {
             PairDevice(host: host)
         }
@@ -448,6 +451,8 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
 
     @Published var loadFailed = false
     @Published var mediaURL: URL?
+    @Published var printCopy: BookCopy?
+    private var makingCopy = false
     @Published var pairing = false
     private var pairingReply: ((Any?, String?) -> Void)?
     private var memoryMap: MemoryMap?
@@ -545,6 +550,33 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             replyHandler(true, nil)
             return
         }
+        if op == "bookPDF" {
+            guard active, !makingCopy, printCopy == nil,
+                  let payload = input["payload"] as? [String: Any],
+                  let bytes = try? JSONSerialization.data(withJSONObject: payload),
+                  let book = try? JSONDecoder().decode(BookPDF.self, from: bytes),
+                  let font = Bundle.main.url(forResource:"SourceHanSerifCN-Bold", withExtension:"otf", subdirectory:"Web/fonts")
+            else { replyHandler(nil,"unavailable"); return }
+            makingCopy = true
+            Task {
+                defer { makingCopy = false }
+                do {
+                    let pdf = try await Task.detached(priority:.userInitiated) {
+                        try book.render(fontURL:font,resolve:JournalMedia.file)
+                    }.value
+                    guard active, let document = PDFDocument(data:pdf), document.pageCount > 0 else {
+                        replyHandler(nil,"inactive"); return
+                    }
+                    printCopy = BookCopy(bytes:pdf, document:document, format:book.format)
+                    replyHandler(["ok":true],nil)
+                } catch BookPDF.Failure.unavailablePhoto {
+                    replyHandler(["problem":"A photo is missing on this device. Review the selection and try again."],nil)
+                } catch BookPDF.Failure.oversizedTitle {
+                    replyHandler(["problem":"Shorten the title or subtitle to fit this cover."],nil)
+                } catch { replyHandler(nil,"pdf") }
+            }
+            return
+        }
         if op == "mediaPreview" || op == "mediaOpen" {
             guard let name = input["name"] as? String, let url = JournalMedia.file(name) else {
                 replyHandler(nil, "missing")
@@ -594,3 +626,90 @@ private struct JournalPage: NSViewRepresentable {
     func updateNSView(_ view: WKWebView, context: Context) {}
 }
 #endif
+
+private struct BookCopy: Identifiable {
+    let id = UUID()
+    let bytes: Data
+    let document: PDFDocument
+    let format: String
+}
+
+private struct BookFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.pdf]
+    let data: Data
+    init(_ data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        data = bytes
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents:data)
+    }
+}
+
+private struct BookProof: View {
+    let copy: BookCopy
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var saving = false
+    @State private var problem = false
+    var body: some View {
+        VStack(spacing:10) {
+            HStack {
+                Button("Close") { dismiss() }
+                Spacer()
+                Text("PDF Preview").font(.headline)
+                Spacer()
+                Button("Save PDF") { saving = true }
+            }.padding(.horizontal)
+            HStack {
+                Text("\(copy.format) · \(copy.document.pageCount) pages").font(.subheadline)
+                Spacer()
+                Button("Print…") { printBook() }
+            }.padding(.horizontal)
+            BookCanvas(document:copy.document)
+        }
+        .padding(.vertical)
+        #if os(macOS)
+        .frame(minWidth:540,minHeight:560)
+        #endif
+        .overlay { if phase != .active { Rectangle().fill(.background).ignoresSafeArea() } }
+        .fileExporter(isPresented:$saving, document:BookFile(copy.bytes), contentType:.pdf, defaultFilename:"Life Compass Book") { result in
+            if case .failure = result { problem = true }
+        }
+        .alert("Unable to save or print this PDF", isPresented:$problem) { Button("OK") {} }
+    }
+    private func printBook() {
+        #if os(iOS)
+        let controller = UIPrintInteractionController.shared
+        controller.printingItem = copy.bytes
+        controller.present(animated:true) { _,_,error in if error != nil { problem = true } }
+        #else
+        guard let operation = copy.document.printOperation(for:.shared,scalingMode:.pageScaleDownToFit,autoRotate:true)
+        else { problem = true; return }
+        operation.showsPrintPanel = true
+        operation.run()
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct BookCanvas: UIViewRepresentable {
+    let document: PDFDocument
+    func makeUIView(context:Context) -> PDFView { makeBookCanvas(document) }
+    func updateUIView(_ view:PDFView,context:Context) {}
+}
+#else
+private struct BookCanvas: NSViewRepresentable {
+    let document: PDFDocument
+    func makeNSView(context:Context) -> PDFView { makeBookCanvas(document) }
+    func updateNSView(_ view:PDFView,context:Context) {}
+}
+#endif
+@MainActor private func makeBookCanvas(_ document: PDFDocument) -> PDFView {
+    let view = PDFView()
+    view.document = document
+    view.displayMode = .singlePageContinuous
+    view.autoScales = true
+    return view
+}

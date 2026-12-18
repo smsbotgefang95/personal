@@ -2646,3 +2646,8 @@ body {
 
 .le-story .le-map img:not([hidden]) { object-fit:contain }
 .le-live-map { height:clamp(210px,32vh,340px); margin:12px 0; background:rgba(128,128,128,.09) }
+
+#le-journal .bp-flag { background:var(--dusk); color:var(--gold); padding:10px; border-radius:9px; font-weight:600 }
+#le-journal #bp-form .fw-choice { font-weight:600; color:var(--pine) }
+#le-journal #bp-form .bk-prose, #le-journal [data-view=bkConfirm] .bk-prose, #le-journal[data-view=bkConfirm] .bk-prose { white-space:pre-wrap; line-height:1.7 }
+#le-journal[data-view=bkLayout] .bk-pair button { min-height:72px; border-radius:12px }

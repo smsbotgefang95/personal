@@ -47,6 +47,7 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
+          if(msg.op==='bookPDF'){bridge.pdf=msg.payload;return {ok:true}}
           if(msg.op==='patterns') return {ok:true,keys:[]}
           if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
           if (msg.op === 'service' && msg.kind === 'code') {
@@ -2383,4 +2384,71 @@ for (const phone of [false,true]) test('Native memory map handles pins, directio
   await remote(d => { d.events[0].appleJournalLocations = [pin]; delete d.events[0].appleResources })
   await click('read','first')
   assert.equal(calls.at(-1).pins.length,1)
+})
+
+for(const phone of [true,false]) test('Book PDF requires approval, enforces permissions and excludes unselected data '+phone,async t=>{
+  const {select,click,remote,bridge,data}=await screen(t,phone)
+  const id='book-'+'a'.repeat(32)
+  await remote(d=>{
+    d.lifeBooks={[id]:{id,title:'Private Title',subtitle:'Private Subtitle',style:'Classic Memoir',season:'fall',
+      chapters:[{id:'one',title:'Excluded',intro:'Family tension',items:[{key:'entry:first',media:[]},{key:'entry:hidden',media:[]}]}]}}
+  })
+  const before=copy(data().events)
+  function set(name,value){
+    const el=select('[name="'+name+'"]')
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  const pick=i=>select('[name="pick-'+i+'"]')
+  await click('year')
+  await click('bookshelf')
+  await click('bpStart',id)
+  assert.equal(pick(0).checked,false)
+  assert.ok(!pick(3))
+  assert.match(select('#bp-form').textContent,/Health/)
+  set('rule-1','Excluded')
+  set('rule-2','Selected people')
+  set('names-2','Amy, 小明')
+  await click('bpStore')
+  assert.equal(pick(1).disabled,true)
+  set('audience','Family')
+  assert.equal(pick(2).disabled,true)
+  set('audience','Selected people')
+  set('who','Am')
+  assert.equal(pick(2).disabled,true)
+  set('who','小明')
+  pick(2).click()
+  await click('bpFormat')
+  await click('bpSize','Square')
+  await click('bpConfirm')
+  await click('bpGenerate')
+  assert.ok(!bridge.pdf)
+  select('#bp-agree').click()
+  await click('bpGenerate')
+  assert.equal(bridge.pdf.format,'Square')
+  assert.equal(bridge.pdf.parts.length,1)
+  assert.match(bridge.pdf.parts[0].body,/Testing/)
+  assert.doesNotMatch(JSON.stringify(bridge.pdf),/Private Title|Private Subtitle|Family tension|Excluded|小明/)
+  assert.deepEqual(before,data().events)
+  bridge.pdf=null
+  select('#bp-agree').click()
+  await remote(d=>{d.events[0].notes='Unreviewed change'})
+  assert.equal(select('#bp-agree'),null)
+  assert.ok(!bridge.pdf)
+})
+
+test('Book PDF sample works without writes or journal content',async t=>{
+  const {select,click,bridge}=await screen(t,true)
+  await click('year')
+  await click('bookshelf')
+  await click('bpStart','')
+  select('[name=pick-0]').click()
+  select('[name=pick-4]').click()
+  await click('bpFormat')
+  await click('bpConfirm')
+  select('#bp-agree').click()
+  await click('bpGenerate')
+  assert.equal(bridge.pdf.title,'The Long Way Home')
+  assert.match(bridge.pdf.parts[0].body,/厨房/)
+  assert.equal(bridge.pushes.length,0)
 })
