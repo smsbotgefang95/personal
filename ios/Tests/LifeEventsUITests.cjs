@@ -2454,7 +2454,7 @@ for (const phone of [true, false]) test('life event writing fields first and dat
   await click('read', 'first')
   await click('edit')
   assert.equal(select('[name=title]').closest('label').textContent.trim(), 'Title')
-  assert.equal(select('[name=notes]').closest('label').firstChild.textContent, 'Event')
+  assert.equal(select('#le-body-label').textContent, 'Event')
   assert.equal(select('[name=notes]').rows, 10)
   assert.equal(select('[name=notes]').value, fixtures[0].notes)
   const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-people', '#le-choices', '[name=mood]', '[name=energy]', '.le-links', '[name=date]', '[name=endDate]']
@@ -5930,4 +5930,26 @@ for (const phone of [true, false]) test('Journal editor confirms recoverable del
   assert.ok(!select('#le-editor'))
   const entry = data().events.find(e => e.id === 'first')
   assert.ok(entry.archived && entry.deletedAt)
+})
+
+for (const phone of [false,true]) test('Event toolbar preserves formatted text on reopen '+phone, async t => {
+  const { click, select, data } = await screen(t, phone)
+  const doc = select('.le-story').ownerDocument
+  doc.queryCommandSupported = name => name === 'insertText'
+  await click('read','first')
+  await click('edit')
+  const box = select('.le-event-editor')
+  assert.equal(select('.le-format').nextElementSibling,box)
+  assert.equal(select('.le-format').children.length,6)
+  doc.execCommand = command => {
+    assert.equal(command,'bold')
+    box.innerHTML = '<div><b>中文</b></div><div>Testing</div>'
+    box.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}))
+  }
+  select('.le-format [title=Bold]').click()
+  await click('save')
+  assert.equal(data().events[0].notes,fixtures[0].notes)
+  assert.equal(select('.le-detail .le-note strong').textContent,'中文')
+  await click('edit')
+  assert.equal(select('.le-rich strong').textContent,'中文')
 })
