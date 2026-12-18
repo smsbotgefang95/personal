@@ -156,6 +156,16 @@ const Journal = (() => {
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.
+      if(p.type==='rhythm'){
+        const [kind,slot]=p.id.split(':'), v=p.value, other=data.lifeRhythm?.[p.id]??null
+        check(p.id===kind+':'+slot&&(kind==='template'?/^[0-4]$/.test(slot):
+          ['use','Weekly','Monthly','Quarterly','Yearly'].includes(kind)&&validDate(slot))&&
+          typeof v.title==='string'&&v.title.trim()&&Array.isArray(v.refs)&&v.refs.every(k=>typeof k==='string')&&
+          Array.isArray(v.answers)&&v.answers.length===(['template','use'].includes(kind)?9:10)&&v.answers.every(a=>typeof a==='string'))
+        if(!equal(other,p.before)&&!equal(other,v))clash(index,p,null,other,v)
+        data.lifeRhythm={...data.lifeRhythm,[p.id]:v}
+        continue
+      }
       if (p.type==='timePreference') {
         const other=data.timePreferences?.[p.id]??null
         check(Array.isArray(p.value)&&(p.id==='mapping'?

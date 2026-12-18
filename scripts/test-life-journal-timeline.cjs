@@ -1242,20 +1242,27 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   const choices = () => [...find('#le-choices').querySelectorAll('button')]
   const names = () => choices().map(button => button.textContent.trim())
   const sorted = names().sort((a,b) => a.localeCompare(b))
+  const checkOrder = selected => {
+    assert.deepEqual(names(),[...selected,...sorted.filter(name => !selected.includes(name))])
+    assert.deepEqual(choices().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent.trim()),selected)
+  }
   const toggle = async name => {
     await click('choose',choices().find(button => button.textContent.trim() === name).dataset.value)
-    assert.deepEqual(names(),sorted)
   }
-  assert.deepEqual(names(),sorted)
+  checkOrder([])
   await toggle('Social')
+  checkOrder(['Social'])
   await toggle('Career')
+  checkOrder(['Career','Social'])
   await click('save')
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Career'])
   await click('edit')
-  assert.deepEqual(names(),sorted)
+  checkOrder(['Career','Social'])
   await toggle('Career')
+  checkOrder(['Social'])
   await toggle('Health')
+  checkOrder(['Health','Social'])
   await click('save')
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Health'])
