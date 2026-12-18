@@ -2806,3 +2806,9 @@ body {
 .fi-track{position:relative;height:10px;background:#899d9733;border-radius:6px}
 .fi-track i{position:absolute;height:100%;background:#21826d;border-radius:6px}
 @media(max-width:620px){.fi-line{grid-template-columns:repeat(2,minmax(0,1fr))}.fi-line label:first-child{grid-column:1/-1}}
+
+#le-journal .rc-add { display:flex; align-items:flex-end; gap:12px; margin:16px 0 }
+#le-journal .rc-add .le-field { flex:1; min-width:0; margin:0 }
+#le-journal .rc-option { padding:8px 0; gap:12px; border-bottom:1px solid rgba(128,128,128,.22) }
+#le-journal .rc-option strong { overflow-wrap:anywhere; min-width:0 }
+#le-journal .rc-option button { flex:none; min-height:44px }

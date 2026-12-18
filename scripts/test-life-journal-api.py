@@ -121,6 +121,32 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(store.read_bytes(), before)
             self.assertFalse(self.path.exists())
 
+    def test_health_reports(self):
+        shopping = "/api/life-journal?view=shopping-preferences"
+        activities = "/api/life-journal?view=health-activities"
+        for path in (shopping,activities):
+            self.assertEqual(self.request(path=path, token=None)[0],401)
+            self.assertEqual(self.request(path=path,extras=[("X-Life-Journal","web")])[0],403)
+            self.assertEqual(self.push(path=path)[0],403)
+        food = self.root / "shopping.json"
+        food.write_text(json.dumps(dict(itemAdds={"list":[dict(key="a",name="Apple",price="Secret")]},
+            itemPurchases={"list::a":{"weeklyStaple":True,"status":"Secret"}},itemRemovals={"x":True})))
+        tracker = self.root / "time.json"
+        tracker.write_text(json.dumps({"entries":[dict(id=str(i),taskName=name,notes="Secret",listId="Private",
+            start=f"2026-03-08T0{h}:00:00Z",stop=f"2026-03-08T0{h+2}:00:00Z",durationMs=1)
+            for i,(name,h) in enumerate([("Walk",5),("Run",6)])]}))
+        before = [f.read_bytes() for f in (food,tracker)]
+        with patch.multiple(api,SMART_SHOPPING_DATA_PATH=food,TIME_ENTRIES_DATA_PATH=tracker,
+                            load_time_task_catalog=lambda:[],utc_iso_now=lambda:"2026-03-09T04:30:00Z"):
+            self.assertEqual(self.request(path=shopping)[1],{"kind":"shoppingPreferences",
+                "items":{"list::a":{"name":"Apple","weeklyStaple":True},"x":{"removed":True}}})
+            report = self.request(path=activities)[1]
+            self.assertEqual(report["from"],"2026-03-02")
+            self.assertEqual(report["rows"],[["2026-03-08","Walk",3600000],["2026-03-08",None,3600000],["2026-03-08","Run",3600000]])
+            self.assertNotIn("Secret",json.dumps(report))
+            self.assertEqual(before,[f.read_bytes() for f in (food,tracker)])
+            self.assertFalse(self.path.exists())
+
     def test_dashboard(self):
         self.assertEqual(self.push()[0], 200)
         def ack(token, **fields):
