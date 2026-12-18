@@ -1,7 +1,7 @@
 'use strict'
 // Keep plans outside the journal until a reflection is explicitly saved.
 window.LifeFocus = function lifeFocus({
-  connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
+  showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify,
 }) {
@@ -9,8 +9,11 @@ window.LifeFocus = function lifeFocus({
   const morning=['How do I want to show up today?','What would make today meaningful?','Who would I like to connect with?','What will I make time to enjoy?','What small step would help my future self?','What can I let go of?']
   const evening=['What went well today?','What challenged me?','Did I follow through on my intentions?',
     'What am I grateful for?','What did I learn?','What would I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
+  const steps=['What mattered today that I hadn’t planned?','What got in the way of my intentions?',
+    'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
+  const adjustmentPrompt=steps[steps.length-1]
   const ahead=['What should I continue?','What should I change?','What should I stop doing?','What deserves more attention?']
-  const labels={fwHome:'My Daily Life Compass',fwWeek:'My weekly focus',fwDay:'Good Morning — My Daily Direction',fwEvening:'Good Evening — My Daily Reflection',fwTrack:'Follow-through'}
+  const labels={fwAlign:'Am I Living the Life I Want?',fwHome:'My Daily Life Compass',fwWeek:'My weekly focus',fwDay:'Good Morning — My Daily Direction',fwEvening:'Good Evening — My Daily Reflection',fwTrack:'Follow-through'}
   const weekly=d=>reviewPeriod('Weekly',d)
   const store=data.focus||{}
   const dayKey=d=>'day:'+d
@@ -72,7 +75,7 @@ window.LifeFocus = function lifeFocus({
     return `<section class="fw-banner">
       ${btn('fwOpen',`<span class="lc-token">${I('sun',21)}</span><span><strong>My Daily Life Compass</strong><br><small class="le-mini">Today &amp; This Week</small></span>${I('right',17)}`,'fw-heading','fwHome:'+now)}
       ${intentions.length||priorities.length?`<div class="fw-columns"><div><h4>Today</h4>${content}</div><div><h4>This week</h4>${focus}</div></div>`:note(longdate(now)+' · Start with one intention or a weekly priority.')}
-      ${row(open('fwDay','Plan my day',now,'le-go')+open('fwWeek','Weekly focus')+open('fwTrack','Log completion')+
+      ${row(open('fwDay','Plan my day',now,'le-go')+open('fwAlign','Evening alignment')+open('fwWeek','Weekly focus')+open('fwTrack','Log completion')+
         open('fwEvening',saved?'View reflection':'Write a reflection')+button('dashReview','Review my week','Weekly:'+now))}</section>`
   }
   const sections={
@@ -108,6 +111,7 @@ window.LifeFocus = function lifeFocus({
       ${tile('fwWeek','calendar',drafting('fwWeek')+(priorities.length?priorities.length+' planned':week.label))}
       ${tile('fwDay','sun',drafting('fwDay')+(intentions.length?intentions.length+' planned':'Plan my day'))}
       ${tile('fwEvening','book',drafting('fwEvening')+(saved?'View saved reflection':'Look back on today'))}
+      ${tile('fwAlign','leaf','My intended day, actual time and tomorrow’s adjustment')}
       ${tile('fwTrack','check','Update intentions or log a completion')}
       ${btn('dashReview',`<span class="lc-token">${I('leaf',21)}</span><span class="lc-copy"><strong>Weekly review &amp; planning</strong><span>Look back and choose next week’s focus</span></span>${I('right',17)}`,'lc-tile','Weekly:'+date)}
       </div>`+todayBoard()+Object.keys(drafts).filter(k=>k.startsWith('focus:')).map(k=>{
@@ -132,6 +136,10 @@ window.LifeFocus = function lifeFocus({
       ${v.items.map(x=>`<p>${esc(x.title)} · ${esc(x.status)}${x.to?' → '+esc(x.to):''}</p>`).join('')}
       ${v.answers.filter(Boolean).map(note).join('')}</article>`).join(''))
   }
+  // Use the visible journal text so editing or removing the answer leaves no hidden copy.
+  const previous=adjacentReview({start:date},-1)
+  const priorNotes=stories.find(x=>x.raw.focusDate===previous)?.raw.notes||''
+  const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function planner(base) {
     const isWeek=view==='fwWeek'
     const quarter=reviewPeriod('Quarterly',date)
@@ -172,17 +180,57 @@ window.LifeFocus = function lifeFocus({
     const stale=draft&&!Journal.equal(base,latest)?box('This plan changed on another device',
       note('Your draft is below. Compare it with the saved plan before discarding the draft.')+
       items(latest?.items||[],describe,'No items saved.')+(latest?.answers||[]).filter(Boolean).map(note).join('')):''
-    return stale+note(intro)+(isWeek?'':fold('Look at my plans and people',todayBoard(true)))+form(carryUI+fields+(isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):answers(morning,base?.answers)),isWeek?'Save weekly focus':'Save intentions')+
+    return stale+note(intro)+(isWeek?'':fold('Look at my plans and people',todayBoard(true)))+form((!isWeek&&adjustment?box('Yesterday’s adjustment',note(adjustment)+button('fwCarryStep','Add to an empty intention')):'')+carryUI+fields+(isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):answers(morning,base?.answers)),isWeek?'Save weekly focus':'Save intentions')+
       (isWeek?button('dashReview','Review this week','Weekly:'+date):row(open('fwTrack','Follow-through')+open('fwEvening','Daily reflection')))+(linked?fold('Open linked records',linked):'')+history(base)
   }
+  function actualTime(){
+    const controls=timeBusy?note('Reading totals…'):row(button('ttLoad',timeSnapshot?'Refresh totals':'Read Time Tracker totals')+
+      (timeSnapshot?button('ttMap','Map categories')+button('ttDisconnect','Disconnect'):''))
+    const source=note('Read-only · Eastern time. Totals stay out of journal entries and backups.')+controls+
+      (timeFailure?note(timeFailure):'')
+    if(!timeSnapshot)return source
+    const stamp=note('Snapshot · '+timeSnapshot.asOf.replace('T',' '))
+    if(date<timeSnapshot.from||date>timeSnapshot.through)return source+stamp+note('This date is outside the available report.')
+    const {total,byArea,byCategory}=timeStats({start:date,end:date})
+    if(!total)return source+stamp+note('No time recorded for this date.')
+    const line=(name,ms)=>'<div class="fw-line"><span>'+esc(name)+'</span><strong>'+duration(ms)+'</strong></div>'+
+      '<meter style="width:100%" aria-label="'+esc(name)+'" max="'+total+'" value="'+ms+'"></meter>'
+    const categories=[...byCategory].sort((a,b)=>b[1]-a[1]).map(([k,n])=>line(k||'Uncategorized',n)).join('')
+    const names=[...new Set([...defaultAreas,...byArea.keys()])].filter(Boolean)
+    const missing=names.filter(k=>!byArea.has(k))
+    return source+stamp+'<h4>Tracked · '+duration(total)+'</h4>'+categories+
+      '<h4>My Daily Life Balance</h4>'+names.filter(k=>byArea.has(k)).map(k=>line(k,byArea.get(k))).join('')+
+      (byArea.has('')?line('Unmapped',byArea.get('')):'')+
+      (missing.length?fold('No mapped time · '+missing.length,note(missing.join(' · '))+note('These activities may simply be untracked.')):'')
+  }
+  function alignment(){
+    const ideal=data.lifeRhythm?.['use:'+week.start]
+    const weekday=(new Date(date).getUTCDay()+6)%7+1
+    const next=adjacentReview({end:date},1)
+    const fields=drafts['focus:fwEvening:'+date]?.fields||{}
+    const reflection=saved?'<p class="bk-prose">'+esc(saved.raw.notes||'')+'</p>'+link('read','Open reflection',saved.id):
+      [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+esc(q)+'</h4>'+note(fields['answer'+i]):'').join('')
+    return box('My intended day',items(intentions,describe,'No intentions saved.')+
+      morning.map((q,i)=>day?.answers[i]?'<h4>'+esc(q)+'</h4>'+note(day.answers[i]):'').join('')+
+      row(open('fwDay','Daily direction')+open('fwTrack','Update results'))) +
+      box('My ideal week', (ideal?note(ideal.title)+note(ideal.answers[0])+note(ideal.answers[weekday]||'Open day')+
+        note(ideal.answers[8]):note('No template applied to this week.'))+button('fwIdeal','View this week'))+
+      box('My actual day',actualTime()+stories.filter(x=>x.date===date&&!meta.has(x.id)&&!x.raw.focusDate)
+        .map(x=>link('read',x.title,x.id)).join(''))+
+      box('My evening alignment summary',(reflection||note('What mattered most? What would you change?'))+
+        row(open('fwEvening',saved?'Review saved entry':'Reflect on today',date,'le-go')+
+          (next?open('fwDay','Plan tomorrow',next):'')))
+  }
   function reflect() {
-    if(saved) return box('Saved to your journal',compact(saved,true)+link('read','Open journal entry',saved.id)+link('edit','Edit journal entry',saved.id))
+    if(saved) return open('fwAlign','Evening alignment summary')+box('Saved to your journal',compact(saved,true)+link('read','Open journal entry',saved.id)+link('edit','Edit journal entry',saved.id))
     if(date>now) return note('Come back on this date to reflect.')
     if(data.events.some(e=>e.id==='daily-'+date)) return note('An entry already exists for this date. Check archived or hidden entries.')
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
-    return box('My morning',summary+open('fwTrack','Update follow-through'))+
+    return box('My morning',summary+open('fwTrack','Update follow-through')+open('fwAlign','Compare intentions and actual time'))+
       form(note('Take 2–3 minutes. Answer just what matters tonight.')+answers(evening)+
+        '<h3>Small steps toward my ideal life</h3>'+steps.map((q,i)=>text('answer'+(evening.length+i),q,'',true)).join('')+
+        note('After saving, open tomorrow’s Daily Direction to bring your adjustment into an empty intention.')+open('fwAlign','Preview evening summary')+
         pick('memory','Link a memory without copying it',stories.filter(x=>!meta.has(x.id)&&x.date<=date).map(x=>[x.id,x.date+' · '+x.title]),'','No link')+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
@@ -241,7 +289,7 @@ window.LifeFocus = function lifeFocus({
     cover(heading,view==='fwWeek'?week.label:longdate(date))
     state.focusBase=draft?draft.base:store[key]||null
     const content=view==='fwHome'?home():navigation()+
-      (view==='fwTrack'?track():view==='fwEvening'?reflect():planner(state.focusBase))
+      (view==='fwAlign'?alignment():view==='fwTrack'?track():view==='fwEvening'?reflect():planner(state.focusBase))
     return `<div class="${view==='fwHome'?'':'le-length '}lc-page pg fw-page">${content}</div>`
   }
   function restore() {
@@ -290,7 +338,7 @@ window.LifeFocus = function lifeFocus({
     const field=k=>String(values.get(k)||'').trim()
     const read=qs=>qs.map((_,i)=>field('answer'+i))
     if(view==='fwEvening') {
-      const responses=read(evening)
+      const responses=read([...evening,...steps])
       if(!responses.some(Boolean)) return warn('Answer at least one reflection question.')
       if(date>now||saved||data.events.some(e=>e.id==='daily-'+date)) return warn('Check the saved entry for this date.')
       const entryTags=Journal.entryTags(field('entryTags')).join(', ')
@@ -298,7 +346,7 @@ window.LifeFocus = function lifeFocus({
       const area=field('area')
       const questions=(qs,values)=>qs.flatMap((q,i)=>values?.[i]?[q+'\n'+values[i]]:[])
       const notes=[...intentions.map(x=>x.title+' · '+x.status+(x.to?' → '+x.to:'')),
-        ...questions(morning,day?.answers),...questions(evening,responses)].join('\n\n')
+        ...questions(morning,day?.answers),...questions([...evening,...steps],responses)].join('\n\n')
       const time=new Date()
       const memory=field('memory')
       if(memory&&!stories.some(x=>x.id===memory&&!meta.has(x.id)))return warn('Choose a visible memory or remove the link.')
@@ -347,7 +395,18 @@ window.LifeFocus = function lifeFocus({
     notify(isWeek?'Weekly focus saved':'Intentions saved')
   }
   async function act(action,value) {
-    if(action==='fwLayout'){
+    if(action==='fwIdeal'){
+      return showIdeal(date)
+    } else if(action==='fwCarryStep'&&view==='fwDay'&&adjustment){
+      const inputs=Array.from(formEl().querySelectorAll('input[name^=title]'))
+      if(inputs.some(el=>el.value.trim()===adjustment))return notify('Already included.')
+      const slot=inputs.find(el=>!el.value.trim())
+      if(!slot)return notify('All three intentions are filled.')
+      slot.value=adjustment
+      remember()
+      slot.focus()
+      return
+    } else if(action==='fwLayout'){
       const [index,op]=value.split(':'), i=Number(index)
       if(op==='toggle')layout[i]=layout[i].startsWith('-')?layout[i].slice(1):'-'+layout[i]
       else {
