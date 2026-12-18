@@ -89,7 +89,22 @@ struct QuestionsView: View {
                                     QuestionSummary(question: question, chinese: showChinese)
                                 }.buttonStyle(.plain)
                                 .accessibilityIdentifier("studyQuestion\(question.id + 1)")
-                                QuestionPlayButton(question: question, playLearned: playLearned)
+                                Button {
+                                    selection = StudySelection(questions: selected, startID: question.id)
+                                } label: {
+                                    Image(systemName: "play.circle.fill")
+                                        .font(.title).foregroundStyle(Color.ocean)
+                                        .frame(width: 44, height: 44)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Repeat question \(question.id + 1) and answer")
+                                .accessibilityIdentifier("repeatQuestion\(question.id + 1)")
+                                .contextMenu {
+                                    if progress.override(for: question.id) == .learned {
+                                        Button("Play learned queue") { playLearned(startingAt: question.id) }
+                                    }
+                                    Button("Read question once") { player.say(question.q) }
+                                }
                             }.studyCard()
                         }
                         if selected.isEmpty {
@@ -357,6 +372,7 @@ struct QuestionReader: View {
                         Label(active ? "Pause" : "Repeat", systemImage: active ? "pause.fill" : "repeat.1")
                             .font(.subheadline.bold()).frame(minHeight: 44)
                     }
+                    .accessibilityValue(player.loopingID == question.id ? "Pass \(player.cardPass)" : "")
                     .contextMenu {
                         Button("Repeat with iPhone voice") { useVoice(question) }
                         if progress.override(for: question.id) == .learned, let playLearned {

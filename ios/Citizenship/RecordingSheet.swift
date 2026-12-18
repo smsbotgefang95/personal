@@ -1,49 +1,6 @@
 import SwiftUI
 import WebKit
 
-struct QuestionPlayButton: View {
-    @Environment(StudyPlayer.self) private var player
-    @Environment(StudyProgress.self) private var progress
-    let question: StudyQuestion
-    var showTitle = false
-    var playLearned: ((Int?) -> Void)? = nil
-
-    var body: some View {
-        let queue = progress.override(for: question.id) == .learned ? playLearned : nil
-        let source = (queue == nil ? player.source : QuestionAudio.youtube)
-            .available(for: question, offline: player.offline)
-        if player.preview != question.q && (queue != nil || source == .youtube) {
-            Button {
-                if let queue { queue(question.id) }
-                else { player.playRecording(preview: question) }
-            } label: {
-                HStack(spacing: 6) {
-                    if showTitle {
-                        Text(queue == nil ? "YouTube" : "\(source.rawValue) queue")
-                            .font(.subheadline.weight(.medium))
-                    }
-                    Image(systemName: queue == nil ? "play.rectangle.fill" : "play.circle.fill")
-                        .font(.title3)
-                        .frame(width: 36, height: 36)
-                        .background(Color.ocean.opacity(0.09), in: Circle())
-                }
-                .foregroundStyle(Color.ocean)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(queue == nil
-                ? "Preview question \(question.id + 1) and answer on YouTube"
-                : "Play learned questions from question \(question.id + 1) with \(source.rawValue)")
-            .contextMenu {
-                Button("Read question with iPhone voice") { player.say(question.q) }
-            }
-        } else {
-            SpeakButton(text: question.q)
-        }
-    }
-}
-
 struct RecordingSheet: View {
     @Environment(StudyPlayer.self) private var player
     @Environment(\.scenePhase) private var phase

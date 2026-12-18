@@ -14,11 +14,15 @@ final class CitizenshipUITests: XCTestCase {
         XCTAssertEqual(app.buttons["Auto"].value as? String, "100")
         XCTAssertEqual(app.buttons["Review"].value as? String, "0")
         XCTAssertEqual(app.buttons["Learning"].value as? String, "0")
-        firstQuestion.tap()
+        let rowPlay = app.buttons["repeatQuestion1"]
+        XCTAssertTrue(rowPlay.waitForExistence(timeout: 5))
+        rowPlay.tap()
         let reveal = app.buttons["Show answer"]
         XCTAssertTrue(reveal.waitForExistence(timeout: 10))
         let pause = app.buttons["Pause"]
         XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        let secondPass = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Pass 2"), object: pause)
+        XCTAssertEqual(XCTWaiter.wait(for: [secondPass], timeout: 35), .completed)
         pause.tap()
         let again = app.buttons["Repeat"]
         XCTAssertTrue(again.waitForExistence(timeout: 5))

@@ -126,6 +126,7 @@ final class StudyPlayer: NSObject, AVSpeechSynthesizerDelegate {
         else { play() }
     }
 
+    private(set) var cardPass = 0
     private(set) var loopingID: Int?
     private var loopLines: [StudyPlaylist.Line] = []
 
@@ -189,6 +190,7 @@ final class StudyPlayer: NSObject, AVSpeechSynthesizerDelegate {
     func stop() {
         let wasActive = playing || paused || preview != nil
         cancelSpeech()
+        cardPass = 0
         loopingID = nil
         loopLines = []
         preview = nil
@@ -257,7 +259,10 @@ final class StudyPlayer: NSObject, AVSpeechSynthesizerDelegate {
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
         Task { @MainActor in
-            if let part = activeLines.first(where: { $0.utterance === utterance }) { answering = part.answer }
+            if let part = activeLines.first(where: { $0.utterance === utterance }) {
+                answering = part.answer
+                if loopingID != nil && activeLines.first?.utterance === utterance { cardPass += 1 }
+            }
         }
     }
 
