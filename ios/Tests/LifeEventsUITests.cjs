@@ -167,6 +167,30 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(select('[data-page-editor]'),null)
 })
 
+for (const phone of [true,false]) test('Life event writing page preserves dates and optional tags '+phone, async t => {
+  const {select,click,field,data} = await screen(t,phone)
+  await click('compose')
+  await click('new')
+  const tool = name => select('[data-page="'+name+'"]')
+  assert.ok(select('.page-options').hidden)
+  tool('date').click()
+  assert.equal(select('.event-dates').hidden,false)
+  field('date','2026-04-10')
+  field('endDate','2026-04-12')
+  field('entryTime','10:45')
+  tool('place').click()
+  field('journalPlace','Clarksburg')
+  field('notes','Walk')
+  tool('tags').click()
+  await click('choose','Health')
+  await click('save')
+  const item = data().events.at(-1)
+  assert.equal(item.endDate,'2026-04-12')
+  assert.equal(item.entryTime,'10:45')
+  assert.equal(item.journalPlace,'Clarksburg')
+  assert.equal(item.notes,'Walk')
+})
+
 async function mergeScreen(t, phone) {
   const device = await screen(t, phone)
   const { select, click, remote } = device
@@ -441,7 +465,7 @@ for (const phone of [false, true]) {
     await click('compose')
     await click('new')
     const box = select('.le-note-editor')
-    assert.equal(select('[name=title]').hasAttribute('placeholder'), false)
+    assert.equal(select('[name=title]').getAttribute('placeholder'), 'Title')
     assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
     assert.equal(box.hasAttribute('data-placeholder'), false)
     for (const id of ['#le-tag-query', '#le-person-query']) {
@@ -2477,7 +2501,7 @@ for(const phone of [true,false]) test('Bookshelf private preview, drafts, captio
   assert.doesNotMatch(select('.bk-page').textContent,/Testing/)
 })
 
-for (const phone of [true, false]) test('life event writing fields first and dates last, phone=' + phone, async t => {
+for (const phone of [true, false]) test('life event writing fields first and dates in toolbar panel, phone=' + phone, async t => {
   const { click, select } = await screen(t, phone)
   await click('read', 'first')
   await click('edit')
@@ -2485,7 +2509,12 @@ for (const phone of [true, false]) test('life event writing fields first and dat
   assert.equal(select('#le-body-label').textContent, 'Event')
   assert.equal(select('[name=notes]').rows, 10)
   assert.equal(select('[name=notes]').value, fixtures[0].notes)
-  const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-people', '#le-choices', '[name=mood]', '[name=energy]', '.le-links', '[name=date]', '[name=endDate]']
+  const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-people', '#le-choices', '[name=mood]', '[name=energy]', '.le-links']
+  assert.ok(select('.event-dates').hidden)
+  select('[data-page=date]').click()
+  assert.equal(select('.event-dates').hidden,false)
+  assert.ok(select('.event-dates [name=date]'))
+  assert.ok(select('.event-dates [name=endDate]'))
   for (let i = 1; i < fields.length; i++) {
     assert.ok(select(fields[i-1]).compareDocumentPosition(select(fields[i])) & 4, fields[i])
   }
@@ -6050,7 +6079,7 @@ for (const phone of [false,true]) test('direct event edits save on Back without 
   doc.caretPositionFromPoint = () => ({offsetNode:title.firstChild,offset:2})
   title.click()
   assert.equal(doc.activeElement.selectionStart,2)
-  assert.equal(select('[data-do=back]').textContent,'Back')
+  assert.equal(select('[data-do=back]').getAttribute('aria-label'),'Back')
   field('title','Walk')
   doc.activeElement.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
   await click('back')
@@ -6068,5 +6097,5 @@ for (const phone of [false,true]) test('direct event edits save on Back without 
   assert.equal(data().events[0].notes,'中文\nTesting!')
   assert.equal(data().events[0].extra,42)
   await click('edit')
-  assert.equal(select('[data-do=back]').textContent,'Cancel')
+  assert.equal(select('[data-do=back]').getAttribute('aria-label'),'Cancel')
 })

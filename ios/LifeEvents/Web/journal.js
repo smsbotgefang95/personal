@@ -3271,11 +3271,11 @@
   }
   function mountWritingPage() {
     const form = $('#le-editor'), options = $('.page-options')
-    const box = form.querySelector('.le-rich'), extras = $('.page-extras')
+    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
     const {date, entryTime, journalPlace} = form.elements
     const files = editor.files
     const back = $('.le-leading [data-do=back]'), done = $('.le-header-save')
-    back.setAttribute('aria-label','Back')
+    back.setAttribute('aria-label',back.textContent.trim())
     back.innerHTML = I('left',21)
     done.setAttribute('aria-label','Done')
     done.innerHTML = I('check',19) || '✓'
@@ -3295,7 +3295,7 @@
     $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
     const button = name => $('[data-page="'+name+'"]')
-    const pair = date.closest('.le-pair'), place = journalPlace.closest('label')
+    const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
     const panel = document.createElement('div')
     panel.className = 'page-panel'
     form.prepend(panel)
@@ -3304,22 +3304,23 @@
     function refresh() {
       const day = new Date(date.value+'T12:00')
       button('date').textContent = isNaN(day) ? 'Set date' :
-        day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+' · '+entryTime.value
+        day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
       box.toggleAttribute('data-empty', !box.textContent.trim())
       button('place').classList.toggle('filled',!!journalPlace.value.trim())
       button('tags').classList.toggle('filled',!!form.elements.entryTags.value.trim())
     }
     form.addEventListener('input',refresh)
     refresh()
-    const panels = {date:pair,place,format:bar,tags:options}
+    const panels = {date:pair,place,tags:options}
+    if (bar) panels.format = bar
+    else button('format').hidden = true
     function show(name) {
       for (const [key,element] of Object.entries(panels)) {
         element.hidden = key !== name
         button(key).setAttribute('aria-expanded',String(!element.hidden))
       }
       if (name === 'tags') options.scrollIntoView({block:'start'})
-      else if (!name) scroller.scrollTop = 0
-      else if (name) scroller.scrollTop = 0
+      else scroller.scrollTop = 0
       if (name === 'place') journalPlace.focus()
     }
     show()
@@ -3330,13 +3331,14 @@
     const reveal = message => {
       const warning = form.querySelector('.le-error')
       form.prepend(warning)
+      if (/date|time/i.test(message)) return show('date')
       if (/life area|tag|person|people/i.test(message)) {
         show('tags')
         options.prepend(warning)
         return
       }
       if (!form.elements.title.value.trim()) return form.elements.title.focus()
-      if (!date.value || !entryTime.value) return show('date')
+      if (!date.value || (draftKey && !entryTime.value)) return show('date')
       if (!form.elements.entryTags.value.trim() || $('#le-person-query[aria-invalid=true]')) show('tags')
     }
     form.revealInvalid = reveal
@@ -3353,7 +3355,7 @@
         remove.type = 'button'
         remove.textContent = '×'
         remove.setAttribute('aria-label','Unlink '+open.textContent)
-        remove.onclick = () => { files.splice(i,1); renderFiles(); autosave() }
+        remove.onclick = () => { files.splice(i,1); renderFiles(); form.dispatchEvent(new Event('input',{bubbles:true})) }
         extras.append(open,remove)
       }
       if (files.length) extras.append('Files stay on the device where added.')
@@ -3392,7 +3394,7 @@
         if (!dialog.open || token !== generation || !form.isConnected) return
         files.push(name)
         renderFiles()
-        autosave()
+        form.dispatchEvent(new Event('input',{bubbles:true}))
         dialog.close()
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
@@ -3690,7 +3692,8 @@
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()
-    if (draftKey && !editor.guided) {
+    if (editor && $('.page-options')) {
+      if (!state.direct) $('#le-editor [name=title]').focus({preventScroll:true})
       app.setAttribute('data-page-editor','')
       mountWritingPage()
     }
@@ -3706,7 +3709,7 @@
       $('#le-editor').addEventListener('input', autosave)
       if (!draftsReadable) $('#le-draft-status').textContent = 'Draft unavailable. Save before leaving.'
 
-      if (!state.direct && !editor.guided) ($('#le-editor [name=title]') || $('#le-editor .le-rich')).focus({ preventScroll: true })
+
     }
     if (v === 'merge')
       window.JournalMergeView({

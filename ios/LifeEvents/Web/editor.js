@@ -188,8 +188,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    ${yearly ? '<p class="le-mini">Only the year is known. Change the date or confirm it below to record the exact day.</p><label class="le-inline"><input name="exactDate" type="checkbox">This is the exact date</label>' : ''}`
     const notes = field('notes', decision ? 'Notes' : 'Event', decision ? 'What stood out?' : '', decision ? 5 : 10)
     const people = '<div id="le-people"></div>'
-    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : '')}
-   ${decision ? dates + people : notes}
+    return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'Title')}
+   ${decision ? dates + people : notes + '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>' + field('journalPlace','Location','Place or address')}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
    <div id="le-choices"></div>
@@ -204,7 +204,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    <details ${seed?.action ? "open" : ""}><summary>Topic and reflection</summary><div class="le-form le-cue">
     ${field('sourceColumn', 'Topic', 'Family, travel, milestones…')}${decision ? '' : lessonFields()}
    </div></details>
-   ${linkPicker()}${decision ? '' : dates}`
+   ${linkPicker()}${decision ? '' : '<div class="event-dates le-form">' + dates + field('entryTime','Time (optional)') + '</div></section>'}`
   }
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
   <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}${journal && !guided ? '</section>' : ''}</form></div>`

@@ -3141,17 +3141,17 @@ body {
 #le-journal[data-page-editor] .le-length { max-width:none }
 #le-journal[data-page-editor] #le-editor { gap:0; grid-template-columns:minmax(0,1fr) }
 #le-journal[data-page-editor] .le-field:has(>input[name=title]) { font-size:0; gap:0; border-bottom:1px solid var(--edge) }
-#le-journal[data-page-editor] #le-editor :is(input[name=title],.le-rich) {
+#le-journal[data-page-editor] #le-editor :is(input[name=title],.le-note-editor,textarea[name=notes]) {
   border:none; background:transparent; box-shadow:none; outline:none; padding:12px 0; margin:0;
   width:100%; color:var(--ink); caret-color:var(--accent);
 }
 #le-journal[data-page-editor] #le-editor input[name=title] { font:650 21px/1.35 var(--sans); height:auto }
 #le-journal[data-page-editor] #le-editor input[name=title]::placeholder { color:light-dark(#89898f,#aaaab0) }
-#le-journal[data-page-editor] .le-field:has(>.le-rich) { gap:0 }
-#le-journal[data-page-editor] #le-editor .le-rich {
-  min-height:calc(100dvh - 195px); max-height:none; resize:none; overflow:visible; position:relative;
+#le-journal[data-page-editor] .le-field:has(>:is(.le-note-editor,textarea[name=notes])) { gap:0 }
+#le-journal[data-page-editor] #le-editor :is(.le-note-editor,textarea[name=notes]) {
+  display:block; min-height:calc(100dvh - 195px); max-height:none; resize:none; overflow:visible; position:relative;
 }
-#le-journal[data-page-editor] .le-rich[data-empty]::before {
+#le-journal[data-page-editor] :is(.le-note-editor,textarea[name=notes])[data-empty]::before {
   content:'Start writing…'; position:absolute; pointer-events:none; color:light-dark(#aaaab1,#909098);
 }
 #le-journal[data-page-editor] .le-format { margin:8px 0 0 }
@@ -3170,5 +3170,5 @@ body {
   #le-journal[data-page-editor] .le-top button[data-page=date] { font-size:14px }
   #le-journal[data-page-editor] .le-leading, #le-journal[data-page-editor] .le-tools { gap:3px }
   #le-journal[data-page-editor] #le-content { padding-top:4px }
-  #le-journal[data-page-editor] #le-editor .le-rich { min-height:calc(100dvh - 240px) }
+  #le-journal[data-page-editor] #le-editor :is(.le-note-editor,textarea[name=notes]) { min-height:calc(100dvh - 240px) }
 }
