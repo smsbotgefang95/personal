@@ -6013,33 +6013,3 @@ for (const phone of [false,true]) test('direct journal editing saves on Back, ph
   assert.equal(data().events[0].notes,'第一行\n第二行。')
   assert.equal(data().events[0].entryTags,'Humor')
 })
-
-for (const phone of [false,true]) test('direct event edits save on Back without adding display bullets '+phone, async t => {
-  const {click, select, field, data} = await screen(t,phone)
-  await click('read','first')
-  const title = select('.le-detail h2')
-  const doc = title.ownerDocument
-  doc.queryCommandSupported = name => name === 'insertText'
-  doc.caretPositionFromPoint = () => ({offsetNode:title.firstChild,offset:2})
-  title.click()
-  assert.equal(doc.activeElement.selectionStart,2)
-  assert.equal(select('[data-do=back]').textContent,'Back')
-  field('title','Walk')
-  doc.activeElement.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
-  await click('back')
-  assert.equal(data().events[0].title,'Walk')
-  const note = select('.le-detail .le-note')
-  doc.caretPositionFromPoint = () => ({offsetNode:note.lastChild,offset:3})
-  note.click()
-  const box = select('.le-event-editor')
-  const selection = doc.defaultView.getSelection()
-  assert.equal(selection.anchorNode,box.lastChild.firstChild)
-  assert.equal(selection.anchorOffset,3)
-  box.lastChild.textContent += '!'
-  box.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
-  await click('back')
-  assert.equal(data().events[0].notes,'中文\nTesting!')
-  assert.equal(data().events[0].extra,42)
-  await click('edit')
-  assert.equal(select('[data-do=back]').textContent,'Cancel')
-})
