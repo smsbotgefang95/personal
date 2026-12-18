@@ -2966,8 +2966,10 @@ for (const phone of [false,true]) test('Tag Explorer filters visible journals ac
   const artwork = badge().outerHTML
   assert.ok(badge().querySelector('svg'))
   assert.match(artwork,/--dot:.*--tint:/)
+  assert.ok([...select('.te').querySelectorAll('.te-meta .le-tag')].some(el => el.outerHTML === artwork))
   await click('tePick','Social')
   assert.equal(badge().outerHTML, artwork)
+  assert.equal(select('.te-meta strong .le-tag').outerHTML, artwork)
   assert.deepEqual(ids(),['first','older'])
   await click('tePick','Health')
   assert.deepEqual(ids(),['first'])
