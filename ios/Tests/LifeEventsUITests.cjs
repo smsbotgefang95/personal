@@ -8,6 +8,7 @@ const vm = require('node:vm')
 const { JSDOM } = require('jsdom')
 const copy = (x) => JSON.parse(JSON.stringify(x))
 const read = (file) => fs.readFileSync(path.join(__dirname, '../LifeEvents/Web', file), 'utf8')
+const lifeAreaOrder = ['Health','Character','Intellectual','Career','Financial','Love','Parent','Social','Emotional','Spiritual','Quality of Life','Life Vision']
 const fixtures = [
   {
     id: 'first',
@@ -835,12 +836,23 @@ test('On this day is absent and memory details link a new reflection in both dir
   assert.equal(action('read',reflection.id),null)
 })
 
+test('Life Areas sort filtered badges and imported names without rewriting the primary area', async t => {
+  const {remote, select, data} = await screen(t, false)
+  const original = ['Social','Zoo','Life Vision','Emotional','Family','Intellectual','Character','Career']
+  await remote(d => Object.assign(d.events[0], {area:'Social', areas:original}))
+  const card = select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
+  assert.deepEqual(Array.from(card.querySelectorAll('[data-do="area"]'), el=>el.textContent),
+    ['Character','Intellectual','Career','Social','Emotional','Life Vision','Family','Zoo'])
+  assert.deepEqual([...data().events[0].areas], original)
+  assert.equal(data().events[0].area, 'Social')
+})
+
 test('Life areas keeps Character links after moving the row and hiding Apple Journal', async t => {
   const {remote, select, click, action} = await screen(t, false)
   await remote(d => { d.events[0].areas = ['Health', 'Apple Journal', 'Character', 'Life Vision'] })
   await click('areas')
   const labels = Array.from(select('.le-stats').querySelectorAll('.le-area-name'), el => el.textContent.trim())
-  assert.deepEqual(labels.slice(0, 3), ['Health', 'Character', 'Intellectual'])
+  assert.deepEqual(labels, lifeAreaOrder)
   const paths = Array.from(select('.le-stats').querySelectorAll('.le-area-name svg path'), el => el.getAttribute('d'))
   assert.equal(new Set(paths).size, labels.length)
   assert.ok(!labels.includes('Apple Journal'))
@@ -2942,7 +2954,7 @@ for(const phone of [false,true]) test('Life rhythm calendar, optional observatio
 })
 
 
-for (const phone of [true,false]) for (const journal of [true,false]) test('timeline alphabetizes life areas, tags and people, journal='+journal+' phone='+phone, async t => {
+for (const phone of [true,false]) for (const journal of [true,false]) test('timeline uses Life Area order and alphabetizes tags and people, journal='+journal+' phone='+phone, async t => {
   const fields = {area:'Social',areas:['Social','Health','Family'],entryTags:'Work, apple, Garden',people:'Zoe, amy, Ben'}
   if (journal) Object.assign(fields,{entryType:'journal',entryTime:'09:30'})
   const {select:find,remote,data} = await screen(t,phone)
@@ -2953,7 +2965,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   const original = data().events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
-  assert.deepEqual(labels('[data-do="area"]'),['Family','Health','Social'])
+  assert.deepEqual(labels('[data-do="area"]'),['Health','Social','Family'])
   assert.equal(original.area,'Social')
   assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
@@ -3092,7 +3104,7 @@ for(const phone of [true,false])test('Time Tracker is opt-in, read-only and outs
   assert.deepEqual(data().events,original.events)
 })
 
-for (const phone of [true,false]) for (const journal of [true,false]) test('alphabetical Life Areas on create and edit, journal='+journal+' phone='+phone, async t => {
+for (const phone of [true,false]) for (const journal of [true,false]) test('consistent Life Areas on create and edit, journal='+journal+' phone='+phone, async t => {
   const {select:find,field,click,data} = await screen(t,phone)
   const saved = () => data().events.at(-1)
   await click('compose')
@@ -3112,13 +3124,6 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
     query().dispatchEvent(new (query().ownerDocument.defaultView.Event)('input',{bubbles:true}))
   }
   search('')
-  const paired = list => {
-    const rest = list.filter(name => name !== 'Character')
-    rest.splice(rest.indexOf('Health') + 1, 0, 'Character')
-    return rest
-  }
-  assert.ok(names().includes('Character'))
-  const sorted = names().sort((a,b) => a.localeCompare(b))
   const artwork = el => [el.getAttribute('style'), el.querySelector('svg').outerHTML]
   const chips = () => [...find('#le-area-tags').children]
   const checkOrder = selected => {
@@ -3134,7 +3139,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
       assert.ok(chip.querySelector('svg'))
     }
     assert.equal(find('#le-area-options').hidden,false)
-    assert.deepEqual(names(),paired([...selected,...sorted.filter(name => !selected.includes(name))]))
+    assert.deepEqual(names(),lifeAreaOrder)
     assert.deepEqual(choices().filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.lastElementChild.textContent),selected)
     assert.deepEqual([...find('#le-area-tags').children].map(chip => chip.firstElementChild.textContent),selected)
   }
@@ -3147,7 +3152,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('alph
   checkOrder(['Social'])
   await click('choose','Career')
   checkOrder(['Career','Social'])
-  choices()[0].click()
+  await click('choose','Career')
   checkOrder(['Social'])
   await click('choose','Career')
   const created = chips().map(artwork)
@@ -4426,13 +4431,16 @@ for (const phone of [false,true]) test('Tag catalog creation, area inheritance, 
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
   await click('tagManager')
+  const checkAreaMenu = () => assert.deepEqual(Array.from(select('#tm-area').options, o=>o.textContent), ['Unassigned', ...lifeAreaOrder])
   await click('tmAdd')
+  checkAreaMenu()
   input('name','Trail')
   input('area','Social')
   await click('tmSave')
   await click('tmApply')
   assert.deepEqual(data().tagCatalog,[{name:'Trail',area:'Social'}])
   await click('tmSelect','Walk')
+  checkAreaMenu()
   input('area','Career')
   await click('tmSave')
   await click('tmApply')

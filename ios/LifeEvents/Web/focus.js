@@ -128,7 +128,7 @@ window.LifeFocus = function lifeFocus({
       const links=[x.goal&&goals[x.goal]?.title,x.quarter,x.lesson&&stories.find(s=>s.id===x.lesson)?.lesson,
         priorityChoices.find(([k])=>k===x.priority)?.[1],data.commitments?.[x.plan]?.plan.title].filter(Boolean)
       return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
-        ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',areas.map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
+        ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${fold(links.length?links.join(' · '):'Add optional links',connections)}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     }).join('')
@@ -156,7 +156,7 @@ window.LifeFocus = function lifeFocus({
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
       morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
     return box('My morning',summary+open('fwTrack','Update follow-through'))+
-      form(answers(evening)+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',areas.map(a=>[a,a]),'Quality of Life','')+
+      form(answers(evening)+'<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Quality of Life','')+
         note('Save a single journal entry with your intentions, their current results and these answers. Later plan changes leave this reflection intact.'),'Save to journal')
   }
   function track() {
@@ -198,7 +198,7 @@ window.LifeFocus = function lifeFocus({
       ${fold('Meaningful memories · '+selected.length,show(selected))}
       ${fold('Daily reflections',show(memories.filter(x=>x.raw.focusDate)))}
       ${fold('Lessons & decisions',show(memories.filter(x=>x.lesson.trim()||x.raw.decision)))}
-      ${fold('Life areas',items(areas.flatMap((a,i)=>{
+      ${fold('Life areas',items(window.orderLifeAreas(areas.entries(), ([,a])=>a).flatMap(([i,a])=>{
         const n=memories.filter(x=>x.tags.includes(i)).length
         return n?[a+' · '+n]:[]
       }),note,'No tagged memories.'))}

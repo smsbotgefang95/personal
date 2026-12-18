@@ -63,15 +63,6 @@
   const iconBtn = (act, ico, label, val = '', size = 18, cls = 'le-icon', attr = '') =>
     btn(act, I(ico, size), cls, val, `aria-label="${esc(label)}" ${attr}`)
   // Reorder display copies only, including older snapshots and filtered lists.
-  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
-    const result = [...items]
-    const character = result.findIndex(x => name(x) === 'Character')
-    if (character >= 0 && result.some(x => name(x) === 'Health')) {
-      const [item] = result.splice(character, 1)
-      result.splice(result.findIndex(x => name(x) === 'Health') + 1, 0, item)
-    }
-    return result
-  }
   const defaultAreas = [
     'Health',
     'Character',
@@ -84,7 +75,16 @@
     'Emotional',
     'Spiritual',
     'Quality of Life',
+    'Life Vision',
   ]
+  const areaRank = new Map(defaultAreas.map((name, i) => [name, i]))
+  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
+    const rank = value => areaRank.get(value) ?? defaultAreas.length
+    return [...items].sort((a, b) => {
+      const left = name(a), right = name(b)
+      return rank(left) - rank(right) || String(left).localeCompare(String(right), 'en')
+    })
+  }
   const paintKey = [
     ['#40ac86', '#19765e', '#80e0b8', 'health'],
     ['#b17b50', '#895410', '#ffbd75', 'shieldCheck'],
@@ -247,7 +247,7 @@
   }
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
-  const sortedAreaIds = ids => orderAreas([...ids].sort((a,b) => labelOrder.compare(areas[a], areas[b])), i => areas[i])
+  const sortedAreaIds = ids => orderAreas(ids, i => areas[i])
   function tags(x) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
@@ -431,7 +431,7 @@
   }
   function areaView() {
     // Keep original indices for the counts, icons and drill-down links.
-    const rows = Array.from(areas.entries()).filter(([, name]) => name !== 'Apple Journal')
+    const rows = orderAreas(areas.entries(), ([,name])=>name).filter(([, name]) => name !== 'Apple Journal')
     const month = state.areaMonth || (state.year === today().slice(0, 4) ? today().slice(5, 7) :
       stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.period.slice(5) || '01')
     const period = state.year + '-' + month
@@ -1147,7 +1147,7 @@
   const timeTypes=['Work','Personal']
   const timeFocus=['Family','Friends','Health','Learning','Other']
   const timePrefs=()=>replica.view.data.timePreferences||{}
-  const timeAreas=()=>uniq([...defaultAreas,...areas,...(timePrefs().mapping||[]).map(m=>m.area)]).filter(Boolean)
+  const timeAreas=()=>orderAreas(uniq([...defaultAreas,...areas,...(timePrefs().mapping||[]).map(m=>m.area)]).filter(Boolean))
   function duration(ms){
     if(ms>0&&ms<60000)return 'Under 1 min'
     const minutes=Math.round(ms/60000)
@@ -1258,7 +1258,7 @@
       state.before=timePrefs()[key]||null
       state.options=timeAreas()
       state.names=mapping?uniq([...timeSnapshot.rows.map(r=>r[1]),...(state.before||[]).map(m=>m.name)]).filter(Boolean).sort((a,b)=>a.localeCompare(b)):
-        uniq([...state.options,...(state.before||[]).map(m=>m.area)])
+        orderAreas(uniq([...state.options,...(state.before||[]).map(m=>m.area)]))
     }else if(action==='ttSave'){
       const values=[]
       for(const [i,card] of Array.from($('#tt-editor').children).entries()){
@@ -1531,7 +1531,7 @@
     cover('Personal priorities','Life Balance')
     return `<div class="le-length le-balance"><p>Choose the share you want for each area. Use whole percentages totaling 100. Leave areas blank to skip them. Saved targets sync with your journal.</p>
       <div class="le-target-total" role="status">${priorityStatus().message}</div>
-      <div class="le-balance-cards">${Object.entries(state.inputs).map(([name,v])=>
+      <div class="le-balance-cards">${orderAreas(Object.entries(state.inputs), ([name])=>name).map(([name,v])=>
         `<label class="le-target-row"><span>${esc(name)}</span><input inputmode="numeric" type="text" maxlength="3" placeholder="—" data-goal="${esc(name)}" value="${esc(v)}">%</label>`).join('')}</div>
       <div class="le-balance-actions">${btn('saveTargets','Save priorities','le-go')}${btn('clearTargets','Clear all','le-ghost')}</div>
       <p>Clear all and save to remove your targets. Back cancels unsaved changes.</p></div>`
@@ -2050,7 +2050,7 @@
     const select = (label,key,list) => `<label class="le-field">${label}<select name="${key}">${list.map(v=>'<option value="'+esc(v)+'" '+(v===p[key]?'selected':'')+'>'+esc(v==='Abandoned'?'Retired':v)+'</option>').join('')}</select></label>`
     return `<form id="le-plan-form" class="le-length le-form le-plans">
       ${field(personal?'The life I want to build':'Goal','title')}
-      ${personal?'':select('Life area','area',areas)+select('Horizon','horizon',horizons)+
+      ${personal?'':select('Life area','area',orderAreas(areas))+select('Horizon','horizon',horizons)+
         '<label class="le-field">Custom target date<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
       ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')+'<div id="le-milestones">'+milestoneControls(p)+'</div>'}
       ${personal?'':`<details id="pg-completion" ${p.status==='Completed'?'open':''}><summary>Goal completion reflection · optional</summary>${PersonalGrowth.completion.map(([key,label])=>field(label,key)).join('')}</details>`}
@@ -2190,7 +2190,7 @@
           .map((x) => x.topic)
           .filter(Boolean),
       ).map((t) => 't:' + t),
-      ...areas.map((a, i) => 'a:' + i),
+      ...orderAreas(areas.keys(), i=>areas[i]).map(i => 'a:' + i),
     ]
     const labelKey = (k) =>
       k === 'all'

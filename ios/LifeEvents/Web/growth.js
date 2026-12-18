@@ -144,8 +144,8 @@ window.PersonalGrowth = (()=>{
       const names=unique([...defaultAreas,...areas,...Object.keys(data.balanceTargets||{}),...targets.flatMap(t=>Object.keys(t.targets))])
       const list=exact.filter(x=>x.tags.length && dated(x.date,range))
       const share=(xs,name)=>xs.length?100*xs.reduce((n,x)=>n+(x.tags.some(i=>areas[i]===name)?1/x.tags.length:0),0)/xs.length:null
-      const sorted=window.orderLifeAreas(names.sort((a,b)=>share(list,b)-share(list,a)))
-      const area=state.area||sorted[0]
+      const sorted=window.orderLifeAreas(names)
+      const area=state.area||names.sort((a,b)=>share(list,b)-share(list,a))[0]
       state.area=area
       const rows=periods(range,state.unit,reviewPeriod).map(p=>{
         const all=list.filter(x=>dated(x.date,p))
