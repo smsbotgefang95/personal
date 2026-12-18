@@ -48,6 +48,7 @@ async function screen(t, phone, drafts) {
       journal: {
         async postMessage(input) {
           const msg = copy(input)
+          if(msg.op==='openItinerary'){bridge.opened=msg.url;return true}
           if(['joyActivities','businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
           if(msg.op==='localHealth'){
             const all=bridge.vault??={}
@@ -4945,4 +4946,69 @@ for (const phone of [false,true]) test('Usage filters and reviewed tag deletion 
   await click('tmApply')
   assert.equal(data().events[0].entryTags,'Changed')
   assert.deepEqual(data().tagCatalog,original.tagCatalog)
+})
+
+for(const phone of [true,false])test('Learning in practice, linked actions and opt-in activity totals '+phone,async t=>{
+  const {click,action,field,select,bridge,data}=await screen(t,phone)
+  const text=()=>select('.ls-page').textContent
+  await click('year')
+  await click('lsLearning')
+  for(const k of ['knowledge','studyTime','applied']){
+    await click('lsPage',k)
+    await click('lsSample',k)
+    assert.match(text(),/Small Workshop|Reading · 3h|repeatable handoff/)
+    await click('back')
+    await click('back')
+  }
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(bridge.reports,undefined)
+  await click('lsPage','knowledge')
+  await click('lsNew','knowledge')
+  field('title','The next step')
+  field('medium','Book')
+  field('bookLink','https://example.org/books.html#book/test')
+  await click('lsSave')
+  assert.equal(bridge.pushes.length,0)
+  const url='https://personal.homehomehooray.com/books.html#book/test-id'
+  field('bookLink',url)
+  field('reality','Review handoffs')
+  await click('lsSave')
+  const find=k=>Object.values(data().lifeStory).find(x=>x.kind===k)
+  const idea=find('knowledge')
+  await click('lsOpen',idea.id)
+  await click('lsBook',url)
+  assert.equal(bridge.opened,url)
+  await click('lsApply',idea.id)
+  field('title','Team checklist')
+  field('actionTaken','Wrote the checklist')
+  field('wisdomGained','A clear handoff matters')
+  await click('lsSave')
+  const applied=find('applied')
+  assert.deepEqual([...applied.refs],['story:'+idea.id])
+  await click('lsOpen',applied.id)
+  assert.ok(action('lsOpen',idea.id))
+  await click('year')
+  await click('lsLearning')
+  await click('lsPage','studyTime')
+  bridge.joyActivities={status:200,value:{kind:'joyActivities',from:'2024-01-01',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
+    rows:[['2026-12-15','Read',3600000],['2026-12-15',null,7200000],['2026-12-01','Read',7200000],['2026-02-01','Read',3600000],['2026-12-17','Listen',3600000],['2026-12-17','Unchosen pottery activity',60000]]}}
+  for(const activity of ['Read','Listen']){
+    await click('lsJoyRead')
+    await click('lsJoyPick',activity)
+    field('subject','History')
+    field('weekly','3')
+    await click('lsSave')
+  }
+  const writes=bridge.pushes.length
+  await click('lsJoyRead')
+  assert.match(text(),/History · 2h 00m/)
+  assert.match(text(),/Recorded · 1h 00m · Desired 3 h/)
+  await click('lsJoyUnit','Monthly')
+  assert.match(text(),/History · 4h 00m/)
+  await click('lsJoyUnit','Yearly')
+  assert.match(text(),/History · 5h 00m/)
+  await click('lsJoyClear')
+  assert.doesNotMatch(text(),/Connected|Unchosen pottery activity/)
+  assert.equal(bridge.pushes.length,writes)
+  assert.doesNotMatch(JSON.stringify(data()),/Unchosen pottery activity|joyActivities/)
 })
