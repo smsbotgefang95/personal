@@ -3358,7 +3358,12 @@
     form.revealInvalid = reveal
     if (browser) return
     if (window.lifeMacPicker) box.closest('.le-field').before(extras)
+    const previews = document.createElement('div')
+    previews.className = 'page-previews'
+    extras.before(previews)
     function renderFiles() {
+      previews.innerHTML = mediaGrid({...editor.raw, journalPlace:'', journalFiles:files})
+      loadMedia(previews)
       extras.hidden = !files.length
       extras.replaceChildren()
       for (const [i,name] of files.entries()) {

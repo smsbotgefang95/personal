@@ -529,7 +529,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, files, syncAreas }
+  return { html, mount, save, snapshot, guided, raw, files, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.

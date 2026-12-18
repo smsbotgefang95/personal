@@ -2092,6 +2092,7 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   const {select,click,remote} = await screen(t,phone)
   const name = 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE.mov'
   await remote(d => {
+    d.events[0].entryType = 'journal'
     d.events[0].appleResources = ['../Resources/'+name,'../Resources/../../private.mov']
     d.events[1].appleResources = ['../Resources/'+name.replace('mov','jpeg')]
   })
@@ -2120,6 +2121,12 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   assert.equal(select('.le-media img').hidden,false)
   select('.le-media button').click()
   assert.deepEqual(calls,[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
+  await click('entryText')
+  const previews = select('.page-previews .le-media')
+  assert.equal(previews.children.length,2)
+  assert.equal(previews.lastElementChild.querySelector('img').hidden,false)
+  previews.lastElementChild.click()
+  assert.deepEqual(calls.at(-1),['mediaOpen',photo])
 })
 
 for (const phone of [false,true]) test('Values library, origins, alignment, decisions, moments and integrity '+phone,async t=>{
