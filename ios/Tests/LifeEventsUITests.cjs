@@ -276,6 +276,26 @@ test('a merged alias cannot replace a separate active spelling when editing tags
 })
 for (const phone of [false, true]) {
   const platform = phone ? 'iPhone' : 'Mac'
+  test(platform + ' keeps selected people first and returns removed names to alphabetical order', async t => {
+    const {select,click,remote} = await screen(t,phone)
+    await remote(d => {
+      d.events[0].people = 'Zoe, Ben'
+      d.events[2].people = 'Tara, amy, Chris'
+    })
+    await click('read','first')
+    await click('edit')
+    const {search,options,tags} = peoplePicker(select)
+    search('')
+    const order = () => options().map(o => o.lastElementChild.textContent)
+    assert.deepEqual(order().slice(0,2),['Zoe','Ben'])
+    assert.equal(options()[0].getAttribute('aria-checked'),'true')
+    options()[1].click()
+    assert.deepEqual(tags(),['Zoe'])
+    assert.equal(select('#le-person-options').hidden,false)
+    assert.deepEqual(order().filter(n => ['Zoe','Ben','Tara','amy','Chris'].includes(n)),['Zoe','amy','Ben','Chris','Tara'])
+    options().find(o => o.lastElementChild.textContent === 'Tara').click()
+    assert.deepEqual(order().slice(0,2),['Zoe','Tara'])
+  })
   test(platform + ' finds existing people and adds unique typed tags to a new memory', async (t) => {
     const { select, click, field, data, cache } = await screen(t, phone)
     await click('compose')
@@ -361,6 +381,8 @@ for (const phone of [false, true]) {
     await click('compose')
     await click('new')
     const box = select('.le-note-editor')
+    assert.ok(box.classList.contains('le-event-editor'))
+    assert.equal(box.getAttribute('aria-label'), 'Event')
     const row = box.firstChild
     function paste(prefix, text, suffix = '') {
       row.textContent = prefix + suffix
@@ -779,10 +801,12 @@ test('On this day uses local dates and links a new reflection in both directions
 
 test('Life areas keeps Character links after moving the row and hiding Apple Journal', async t => {
   const {remote, select, click, action} = await screen(t, false)
-  await remote(d => { d.events[0].areas = ['Health', 'Apple Journal', 'Character'] })
+  await remote(d => { d.events[0].areas = ['Health', 'Apple Journal', 'Character', 'Life Vision'] })
   await click('areas')
   const labels = Array.from(select('.le-stats').querySelectorAll('.le-area-name'), el => el.textContent.trim())
   assert.deepEqual(labels.slice(0, 3), ['Health', 'Character', 'Intellectual'])
+  const paths = Array.from(select('.le-stats').querySelectorAll('.le-area-name svg path'), el => el.getAttribute('d'))
+  assert.equal(new Set(paths).size, labels.length)
   assert.ok(!labels.includes('Apple Journal'))
   await select('[aria-label="Character, 1 in 2024"]').click()
   assert.ok(action('read','first'))
@@ -2313,6 +2337,7 @@ for (const phone of [true, false]) test('life event writing fields first and dat
   await click('edit')
   assert.equal(select('[name=title]').closest('label').textContent.trim(), 'Title')
   assert.equal(select('[name=notes]').closest('label').firstChild.textContent, 'Event')
+  assert.equal(select('[name=notes]').rows, 10)
   assert.equal(select('[name=notes]').value, fixtures[0].notes)
   const fields = ['[name=title]', '[name=notes]', '[name=entryTags]', '#le-people', '#le-choices', '[name=mood]', '[name=energy]', '.le-links', '[name=date]', '[name=endDate]']
   for (let i = 1; i < fields.length; i++) {

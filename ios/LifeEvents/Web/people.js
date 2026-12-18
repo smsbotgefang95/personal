@@ -119,8 +119,7 @@ window.JournalPeople = (() => {
       clear.hidden = true
       changed()
       input.focus({ preventScroll: true })
-      if (tagMode) suggest()
-      else close()
+      suggest()
     }
     function choose(result) {
       if (result.checked) selected.delete(key(result.name))
@@ -145,23 +144,17 @@ window.JournalPeople = (() => {
       results = []
       const former = new Set()
       if (term) for (const [old, keep] of previous) if (key(old).includes(term)) former.add(key(keep))
+      const matches = id => id.includes(term) || former.has(id)
       for (const [id, name] of directory) {
-        if (!selected.has(id) && (id.includes(term) || former.has(id)))
-          results.push({ name, prefix: id.startsWith(term) })
+        if (!selected.has(id) && matches(id)) results.push({ name })
       }
-      if (tagMode) results.sort((a,b) => key(a.name).localeCompare(key(b.name)))
-      else results.sort((a, b) => Number(b.prefix) - Number(a.prefix))
+      results.sort((a,b) => key(a.name).localeCompare(key(b.name)))
       const aliasKey = key(canonical(typed))
       const exact = directory.get(aliasKey) || previous.get(typed) || folded.get(term)
-      if (!tagMode && exact && !selected.has(aliasKey)) {
-        results = [{ name: exact }, ...results.filter((o) => o.name !== exact)]
-      }
       if (term && !exact) results.splice(3, 0, { name: typed, create: true })
-      if (tagMode) {
-        const checked = [...selected].filter(([id]) => id.includes(term))
-          .map(([,name]) => ({name, checked:true}))
-        results = checked.concat(results)
-      }
+      const checked = [...selected].filter(([id]) => matches(id))
+        .map(([,name]) => ({name, checked:true}))
+      results = checked.concat(results)
       list.replaceChildren()
       for (const [i, result] of results.entries()) {
         const option = document.createElement('div')
@@ -174,7 +167,7 @@ window.JournalPeople = (() => {
         const text = document.createElement('span')
         text.textContent = result.create ? 'Add “' + result.name + '”' : result.name
         option.append(leading, text)
-        if (tagMode) option.setAttribute('aria-checked', String(!!result.checked))
+        option.setAttribute('aria-checked', String(!!result.checked))
         if (result.checked) leading.textContent = '✓'
         option.onclick = () => choose(result)
         list.append(option)
