@@ -2,7 +2,7 @@
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson = p=>p, relationshipsFor = ()=>[]}) {
+function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -96,7 +96,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
           ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${ordered(i,[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b)))).map(id=>{
-            const name=i===1 && id ? areaBadge(id) : esc(i===2 && id ? journalPerson(id) : labels[i].get(id))
+            const name=i===1 && id ? areaBadge(id) : esc(labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
         : '<p>No journal entries match. Remove a filter or choose Any within a group.</p>'}

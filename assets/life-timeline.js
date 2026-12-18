@@ -6512,7 +6512,7 @@ function journalTagFindings(events) {
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson = p=>p, relationshipsFor = ()=>[]}) {
+function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -6606,7 +6606,7 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, journalPerson =
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
           ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${ordered(i,[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b)))).map(id=>{
-            const name=i===1 && id ? areaBadge(id) : esc(i===2 && id ? journalPerson(id) : labels[i].get(id))
+            const name=i===1 && id ? areaBadge(id) : esc(labels[i].get(id))
             return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
           }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
         : '<p>No journal entries match. Remove a filter or choose Any within a group.</p>'}
@@ -8554,7 +8554,6 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     return label ? name + ' (' + label + ')' : name
   }
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
-  const sortedPerson = name => personWithLabels(name, sortedLabels(explorerLabels.get(name) || []))
   const peerRow = (x) =>
     x.people.length
       ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</div>`
@@ -10868,7 +10867,6 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
     btn, esc, compact, cover,
-    journalPerson: sortedPerson,
     relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)
@@ -11493,7 +11491,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       if (!browser) circleLabels = explorerLabels
       for (const el of main.querySelectorAll('[data-profile-name]')) {
         const name = el.dataset.profileName
-        el.textContent = sortedPerson(PeopleMerge.resolve(data,name))
+        el.textContent = PeopleMerge.resolve(data,name)
       }
     }
     if (saving || editor || ['lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
@@ -11558,7 +11556,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
-    editor?.mount(personIndex, replica.cache.data.peopleAliases, sortedPerson)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')

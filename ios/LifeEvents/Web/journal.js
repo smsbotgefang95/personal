@@ -278,7 +278,6 @@
     return label ? name + ' (' + label + ')' : name
   }
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
-  const sortedPerson = name => personWithLabels(name, sortedLabels(explorerLabels.get(name) || []))
   const peerRow = (x) =>
     x.people.length
       ? `<div class="le-peers">${I('people', 16)}${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</div>`
@@ -2773,7 +2772,6 @@
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
     btn, esc, compact, cover,
-    journalPerson: sortedPerson,
     relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)
@@ -3403,7 +3401,7 @@
       if (!browser) circleLabels = explorerLabels
       for (const el of main.querySelectorAll('[data-profile-name]')) {
         const name = el.dataset.profileName
-        el.textContent = sortedPerson(PeopleMerge.resolve(data,name))
+        el.textContent = PeopleMerge.resolve(data,name)
       }
     }
     if (saving || editor || ['lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
@@ -3470,7 +3468,7 @@
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
     if(v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
-    editor?.mount(personIndex, replica.cache.data.peopleAliases, sortedPerson)
+    editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()
     if (v === 'planEditor' || v === 'goalEditor') {
       const links = $('#le-plan-links')
