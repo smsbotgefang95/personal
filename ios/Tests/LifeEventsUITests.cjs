@@ -119,7 +119,7 @@ async function screen(t, phone, drafts) {
       option.click()
       return settle()
     }
-    const el = action(a, v)
+    const el = a === 'entryText' ? select('.le-entry-text') : action(a, v)
     assert.ok(el, 'Missing button ' + a)
     el.click()
     await settle()
@@ -297,7 +297,7 @@ test('a merged alias cannot replace a separate active spelling when editing tags
     d.events[2].people = 'Patrick'
   })
   await click('read', 'first')
-  await click('edit')
+  await click('entryText')
   const { tags, key, search } = peoplePicker(select)
   assert.deepEqual(tags(), ['pat'])
   search('paddy')
@@ -315,7 +315,7 @@ for (const phone of [false, true]) {
       d.events[2].people = 'Tara, amy, Chris'
     })
     await click('read','first')
-    await click('edit')
+    await click('entryText')
     const {search,options,tags} = peoplePicker(select)
     search('')
     const order = () => options().map(o => o.lastElementChild.textContent)
@@ -356,10 +356,10 @@ for (const phone of [false, true]) {
     assert.deepEqual(data().events.slice(0, -1), fixtures)
     assert.deepEqual(cache().data, data())
     assert.equal(cache().pending.length, 0)
-    await click('edit')
+    await click('entryText')
     assert.deepEqual(peoplePicker(select).tags(), ['Test person', '小林'])
   })
-  test(platform + ' cancels people edits, preserves original formatting and syncs only the edited memory', async (t) => {
+  test(platform + ' saves people edits on Back, preserves original formatting and syncs only the edited memory', async (t) => {
     const { select, click, field, remote, data, cache } = await screen(t, phone)
     await remote((d) => {
       d.events[0].people = '  Test person ，   Alex Friend  '
@@ -367,19 +367,20 @@ for (const phone of [false, true]) {
     })
     const before = copy(data().events)
     await click('read', 'first')
-    await click('edit')
+    await click('entryText')
     const original = peoplePicker(select)
     assert.deepEqual(original.tags(), ['Alex Friend', 'Test person'])
     select('#le-person-tags button[aria-label="Remove Test person"]').click()
     assert.deepEqual(original.tags(), ['Alex Friend'])
     await click('back')
-    assert.deepEqual(data().events, before)
-    await click('edit')
+    assert.equal(data().events[0].people, 'Alex Friend')
+    await remote(d => { d.events[0].people = before[0].people })
+    await click('entryText')
     assert.deepEqual(peoplePicker(select).tags(), ['Alex Friend', 'Test person'])
     field('notes', 'A longer walk')
     await click('save')
     assert.deepEqual(data().events[0], { ...before[0], notes: 'A longer walk' })
-    await click('edit')
+    await click('entryText')
     const { search, options, tags, key } = peoplePicker(select)
     select('#le-person-tags button[aria-label="Remove Test person"]').click()
     search('pat')
@@ -499,7 +500,7 @@ for (const phone of [false, true]) {
     assert.equal(markers.length, 3)
     assert.equal(markers[1].previousSibling.textContent.endsWith('\n'), true)
     await click('read', 'first')
-    await click('edit')
+    await click('entryText')
     const box = select('.le-note-editor')
     assert.equal(box.querySelectorAll(':scope > .le-bulleted').length, 3)
     assert.equal(box.children[1].textContent, '• 在家里请朋友吃饭')
@@ -513,7 +514,7 @@ for (const phone of [false, true]) {
   test(platform + ' continues Notes bullets on Return and exits an empty bullet', async (t) => {
     const { select, click, data } = await screen(t, phone)
     await click('read', 'first')
-    await click('edit')
+    await click('entryText')
     const notes = select('[name="notes"]')
     function enter(type) {
       notes.setRangeText('\n', notes.selectionStart, notes.selectionEnd, 'end')
@@ -548,7 +549,7 @@ for (const phone of [false, true]) {
     await click('bookmark', 'first')
     assert.equal(data().events[0].bookmarked, true)
     await click('read', 'first')
-    await click('edit')
+    await click('entryText')
     field('notes', 'Hike\n徒步')
     await click('save')
     assert.equal(data().events[0].notes, 'Hike\n徒步')
@@ -592,7 +593,7 @@ for (const phone of [false, true]) {
   test(platform + ' keeps open drafts and lets the user resolve overlapping edits', async (t) => {
     const { select, click, field, remote, data, cache } = await screen(t, phone)
     await click('read', 'first')
-    await click('edit')
+    await click('entryText')
     field('notes', 'My draft')
     await remote((d) => {
       d.events[0].notes = 'Another edit'
@@ -937,14 +938,14 @@ test('review boundaries, draft restart, mandatory area and saved review discover
 test('manual event links are editable without changing the target', async t => {
   const {click,select,data,action} = await screen(t,false)
   await click('read','first')
-  await click('edit')
+  await click('entryText')
   assert.equal(select('[data-link="hidden"]'),null)
   select('[data-link="older"]').click()
   await click('save')
   assert.deepEqual(data().events[0].linkedIds,['older'])
   assert.deepEqual(data().events[2],fixtures[2])
   assert.ok(action('read','older'))
-  await click('edit')
+  await click('entryText')
   select('[data-link="older"]').click()
   await click('save')
   assert.deepEqual(data().events[0].linkedIds,[])
@@ -1046,7 +1047,7 @@ for (const phone of [true,false]) test('optional ratings and visible insights '+
   assert.ok(action('read',x.id))
   assert.ok(!action('read','hidden'))
   await click('read',x.id)
-  await click('edit',x.id)
+  await click('entryText')
   select('[name=mood][value=""]').click()
   await click('save')
   assert.equal(data().events.find(e=>e.id===x.id).mood,'')
@@ -1422,7 +1423,7 @@ for (const phone of [true,false]) {
     assert.deepEqual(data().events,before)
     assert.equal(Object.values(data().commitments)[0].plan.linkedIds.length,2)
     await click('read','trail1')
-    assert.ok(action('edit'))
+    assert.ok(select('.le-entry-text'))
   })
   test('Commitment from a lesson supports changing links without editing the source, phone='+phone,async t=>{
     const {click,select,remote,field,data} = await screen(t,phone)
@@ -2168,7 +2169,7 @@ for (const phone of [false, true]) {
   test('entry tags are independent of life areas, phone=' + phone, async t => {
     const {click, field, data, select, text} = await screen(t, phone)
     await click('read', 'first')
-    await click('edit')
+    await click('entryText')
     field('entryTags', '#Weekend, weekend，家庭, Family time')
     await click('save')
     assert.equal(data().events[0].entryTags, 'Weekend, 家庭, Family time')
@@ -2178,7 +2179,7 @@ for (const phone of [false, true]) {
     assert.match(select("body").textContent, /Walk/)
     assert.doesNotMatch(select("body").textContent, /Dinner together/)
     await click('read', 'first')
-    await click('edit')
+    await click('entryText')
     assert.equal(select('[name=entryTags]').value, 'Weekend, 家庭, Family time')
     field('entryTags', '')
     await click('save')
@@ -2373,7 +2374,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
       d.events[1].entryTags = 'Travel, 家庭'
     })
     await click('read','first')
-    await click('edit')
+    await click('entryText')
     if (journal) {
       const people = select('#le-people')
       assert.equal(people.closest('details'), null)
@@ -2389,7 +2390,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     await click('save')
     assert.equal(data().events[0].entryTags,'Custom, 家庭')
     assert.equal(data().events[0].entryType === 'journal',journal)
-    await click('edit')
+    await click('entryText')
     assert.equal(select('[name=entryTags]').value,'Custom, 家庭')
   })
 }
@@ -2453,7 +2454,7 @@ for(const phone of [true,false]) test('Bookshelf private preview, drafts, captio
 for (const phone of [true, false]) test('life event writing fields first and dates last, phone=' + phone, async t => {
   const { click, select } = await screen(t, phone)
   await click('read', 'first')
-  await click('edit')
+  await click('entryText')
   assert.equal(select('[name=title]').closest('label').textContent.trim(), 'Title')
   assert.equal(select('#le-body-label').textContent, 'Event')
   assert.equal(select('[name=notes]').rows, 10)
@@ -2468,14 +2469,14 @@ for (const phone of [true, false]) test('event ratings persist and clear, phone=
   const { click, select, data, remote } = await screen(t, phone)
   await remote(d => { d.events[0].energy = 'Energizing' })
   await click('read', 'first')
-  await click('edit')
+  await click('entryText')
   select('[name=mood][value=Good]').click()
   await click('save')
   assert.equal(data().events[0].energy, 'Energizing')
-  await click('edit')
+  await click('entryText')
   select('[name=energy][value=High]').click()
   await click('save')
-  await click('edit')
+  await click('entryText')
   for (const [key, value] of [['mood','Good'], ['energy','High']]) {
     assert.equal(select(`[name=${key}]:checked`).value, value)
     select(`[name=${key}][value=""]`).click()
@@ -2745,7 +2746,7 @@ for (const phone of [false,true]) test('Suggested Tags stay optional and local '
   })
   const original=copy(data())
   await click('read','first')
-  await click('edit')
+  await click('entryText')
   const ideas=()=>[...select('.le-tag-ideas').querySelectorAll('button')].map(b=>b.textContent)
   const value=()=>select('[name=entryTags]').value
   assert.deepEqual(ideas(),['#Travel','#Cooking'])
@@ -2754,7 +2755,7 @@ for (const phone of [false,true]) test('Suggested Tags stay optional and local '
   assert.equal(bridge.pushes.length,0)
   await click('save')
   assert.equal(data().events[0].entryTags,'Family')
-  await click('edit')
+  await click('entryText')
   select('.le-tag-ideas button').click()
   assert.equal(value(),'Family, Travel')
   assert.deepEqual(ideas(),['#Cooking'])
@@ -3222,7 +3223,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
   assert.deepEqual(badges.map(artwork),created)
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Career'])
-  await click('edit')
+  await click('entryText')
   search('')
   checkOrder(['Career','Social'])
   assert.deepEqual(chips().map(artwork),created)
@@ -3555,7 +3556,7 @@ for (const phone of [false,true]) test('Journal names stay plain across relation
   assert.equal(action('person','Pat').textContent,'Pat')
   await remote(d=>{d.relationships.p.group='Mentors'})
   assert.equal(action('person','Pat').textContent,'Pat')
-  await click('edit')
+  await click('entryText')
   const chips=()=>select('#le-person-tags [data-profile-name="Pat"]').textContent
   assert.equal(chips(),'Pat')
   field('notes','Unsaved draft')
@@ -5541,7 +5542,7 @@ for(const phone of [true,false]){
     await click('fwSave')
     await click('read',id)
     assert.equal(select('.le-detail').textContent.split('Make time').length,2)
-    await click('edit',id)
+    await click('entryText')
     assert.equal(select('[name=notes]').value,'')
     assert.equal(select('[name=lesson]').value,'Make time')
     assert.ok(select('[name=lesson]').closest('details').open)
@@ -5818,8 +5819,8 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   const id = data().events.at(-1).id
   const saved = () => data().events.find(x => x.id === id)
   const reopen = async () => {
-    if (!action('edit')) await click('read',id)
-    await click('edit')
+    if (!select('.le-entry-text')) await click('read',id)
+    await click('entryText')
   }
   assert.equal(saved().areasFromTags,true)
   await reopen()
@@ -5853,7 +5854,7 @@ for (const phone of [true,false]) test('Journal formatting survives editing '+ph
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'中文\nWalk\nSwim <img>'}))
   await click('read','first')
   assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,2)
-  await click('edit')
+  await click('entryText')
   const box = select('.le-rich')
   assert.ok(select("[name=notes]").hidden)
   assert.equal(box.querySelector('h2'),null)
@@ -5865,7 +5866,7 @@ for (const phone of [true,false]) test('Journal formatting survives editing '+ph
   assert.equal(data().events[0].notes,expected)
   assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,2)
   assert.equal(select('.le-detail .le-section-title').textContent,'中文')
-  await click('edit')
+  await click('entryText')
   assert.equal(select('.le-rich ol strong').textContent,'Walk')
   assert.equal(select('.le-rich ol em').textContent,'Swim')
   assert.equal(select('.le-rich').querySelector('img'),null)
@@ -5876,7 +5877,7 @@ test('Previous Journal formatting opens directly in rich text',async t=>{
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'## Hello\n• **Walk**\n• _Swim_',noteFormat:'markdown'}))
   await click('read','first')
   assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,2)
-  await click('edit')
+  await click('entryText')
   assert.equal(select('.le-rich h2').textContent,'Hello')
   assert.equal(select('.le-rich ul strong').textContent,'Walk')
   assert.equal(select('.le-rich ul em').textContent,'Swim')
@@ -5887,7 +5888,7 @@ for (const phone of [true,false]) test('Journal paragraph spacing preserves blan
   const notes = '中文\n\n\nEnglish'
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes}))
   await click('read','first')
-  await click('edit')
+  await click('entryText')
   const box = select('.le-rich')
   assert.equal(box.querySelectorAll('.le-blank-row').length,2)
   const input = () => box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
@@ -5905,7 +5906,7 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
   const {remote,click,select} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First\nSecond'}))
   await click('read','first')
-  await click('edit')
+  await click('entryText')
   const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
   const selection = w.getSelection(), target = box.lastElementChild.firstChild
   doc.queryCommandState = () => false
@@ -5928,7 +5929,7 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   const {remote,click,select,data} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))
   await click('read','first')
-  await click('edit')
+  await click('entryText')
   assert.ok(select('.le-format [title="Line break"]'))
   const box = select('.le-rich')
   box.innerHTML = '<div>First\n第二行<br><b>Third</b></div><div>Next</div>'
@@ -5937,7 +5938,7 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   assert.equal(data().events[0].notes,'First\n第二行\nThird\nNext')
   assert.equal(select('.le-detail .le-note').querySelectorAll('br').length,2)
   assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,1)
-  await click('edit')
+  await click('entryText')
   const reopened = select('.le-rich')
   assert.equal(reopened.children.length,2)
   assert.equal(reopened.firstChild.querySelectorAll('br').length,2)
@@ -5948,7 +5949,7 @@ for (const phone of [true, false]) test('Journal editor confirms recoverable del
   const { remote, click, select, data } = await screen(t, phone)
   await remote(d => { Object.assign(d.events[0], {entryType:'journal', entryTime:'10:20'}) })
   await click('read', 'first')
-  await click('edit')
+  await click('entryText')
   const proto = select('#le-editor').ownerDocument.defaultView.HTMLDialogElement.prototype
   proto.showModal = function () { this.open = true }
   proto.close = function () { this.onclose() }
@@ -5969,7 +5970,7 @@ for (const phone of [false,true]) test('Event toolbar preserves formatted text o
   const doc = select('.le-story').ownerDocument
   doc.queryCommandSupported = name => name === 'insertText'
   await click('read','first')
-  await click('edit')
+  await click('entryText')
   const box = select('.le-event-editor')
   assert.equal(select('.le-format').nextElementSibling,box)
   assert.equal(select('.le-format').children.length,6)
@@ -5982,7 +5983,7 @@ for (const phone of [false,true]) test('Event toolbar preserves formatted text o
   await click('save')
   assert.equal(data().events[0].notes,fixtures[0].notes)
   assert.equal(select('.le-detail .le-note strong').textContent,'中文')
-  await click('edit')
+  await click('entryText')
   assert.equal(select('.le-rich strong').textContent,'中文')
 })
 
@@ -6040,6 +6041,31 @@ for (const phone of [false,true]) test('direct event edits save on Back without 
   await click('back')
   assert.equal(data().events[0].notes,'中文\nTesting!')
   assert.equal(data().events[0].extra,42)
-  await click('edit')
-  assert.equal(select('[data-do=back]').textContent,'Cancel')
+  await click('entryText')
+  assert.equal(select('[data-do=back]').textContent,'Back')
 })
+
+for (const phone of [true,false]) for (const journal of [true,false]) {
+  test('blank entry space opens editor, phone='+phone+' journal='+journal, async t => {
+    const {click,select,remote,data} = await screen(t,phone)
+    await remote(d => {
+      d.events[0].notes = ''
+      if (journal) Object.assign(d.events[0], {entryType:'journal',entryTime:'12:30',entryTags:'Family'})
+    })
+    await click('read','first')
+    assert.equal(select('.le-detail-header .le-ghost[data-do="edit"]'),null)
+    const blank = select('.le-entry-text .le-note:empty')
+    const doc = blank.ownerDocument
+    blank.click()
+    const target = select('.le-note-editor') || select('[name=notes]')
+    if (journal) assert.ok(target.contains(doc.defaultView.getSelection().anchorNode))
+    else assert.equal(doc.activeElement,target)
+    if (journal) target.firstChild.textContent = 'New text'
+    else target.value = 'New text'
+    target.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
+    await click('back')
+    assert.equal(data().events[0].notes,'New text')
+    select('.le-entry-text').dispatchEvent(new doc.defaultView.KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
+    assert.ok(select('#le-editor'))
+  })
+}

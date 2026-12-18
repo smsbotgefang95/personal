@@ -3104,3 +3104,12 @@ body {
   #le-journal[data-child] .le-top:has(.le-delete) .le-navtitle { display: none; }
   #le-journal[data-child] .le-top:has(.le-delete) { grid-template-columns: 1fr auto; }
 }
+
+#le-journal .le-entry-text {
+  display: flow-root;
+  cursor: text;
+  padding-bottom: 8px;
+}
+#le-journal .le-entry-text > .le-note:empty {
+  min-height: 44px;
+}

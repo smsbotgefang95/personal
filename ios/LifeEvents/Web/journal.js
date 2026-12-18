@@ -2506,9 +2506,10 @@
       displayDate(x),
       meta.has(x.id) ? 'From the archive' : day(x.date) + ' · ' + orderAreas(x.tags.map((a) => areas[a])).join(' · '),
     )
-    const direct = field => x.journal || !x.raw.decision ? ' data-direct="'+field+'" style="cursor:text"' : ''
+    const editable = x.journal || !x.raw.decision
+    const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}"><div class="le-split le-detail-header">${tags(x)}${btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note ? `<p class="le-note"${direct("notes")}>${prose(x, note)}</p>` : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -4181,6 +4182,15 @@
     const target = title ? $('#le-editor [name="title"]') :
       $('#le-editor .le-note-editor') || $('#le-editor [name="notes"]')
     target.focus({preventScroll:true})
+    if (offset === undefined) {
+      if (target.tagName === 'TEXTAREA') target.setSelectionRange(target.value.length, target.value.length)
+      else {
+        const selection = window.getSelection()
+        selection.selectAllChildren(target)
+        selection.collapseToEnd()
+      }
+      return target.scrollIntoView({block:'nearest'})
+    }
     if (typeof offset === 'object') {
       const {line, remaining} = offset
       const row = target.children[line]
@@ -4205,14 +4215,24 @@
     }
     target.scrollIntoView({block:'nearest'})
   }
+  function openEntryText(element, event) {
+    if (state.view !== 'read' || saving) return
+    const field = element?.dataset.direct || 'notes'
+    const offset = element?.textContent ? directOffset(element, event) : undefined
+    change('edit', state.ref)
+    state.direct = {field, offset}
+    render()
+  }
+  app.addEventListener('keydown', event => {
+    if (event.target.matches('.le-entry-text') && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      openEntryText()
+    }
+  })
   app.addEventListener('click', (event) => {
-    const direct = event.target.closest('.le-detail [data-direct]')
-    if (direct && state.view === 'read' && !saving && !event.target.closest('a,button')) {
+    if (event.target.closest('.le-entry-text') && !event.target.closest('a,button,input,select,textarea,[role="button"],[data-do]')) {
       if (!window.getSelection().isCollapsed) return
-      const offset = directOffset(direct, event)
-      change('edit', state.ref)
-      state.direct = {field:direct.dataset.direct, offset}
-      return render()
+      return openEntryText(event.target.closest('[data-direct]'), event)
     }
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
