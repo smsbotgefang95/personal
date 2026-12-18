@@ -3249,7 +3249,12 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   await click('people')
   assert.match(action('rcNew', 'circle').textContent, /Add Person/)
   await click('rcNew', 'circle')
-  const groups = Array.from(select('[name=group]').options, o => o.value)
+  const options = select('[name=group]').options
+  assert.deepEqual(Array.from(options, o => o.textContent), [
+    'Optional', 'Family member', 'Close friend', 'Friend', 'Classmate', 'Mentor',
+    'Colleague', 'Business partner', 'Other', 'Custom',
+  ])
+  const groups = Array.from(options, o => o.value)
   assert.ok(groups.includes('Colleagues') && groups.includes('Business partners'))
   assert.ok(!groups.includes('Colleagues / business partners'))
   field('newName', 'Alex Example')

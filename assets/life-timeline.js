@@ -3578,6 +3578,17 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
 'use strict'
 // People and journal entries remain authoritative. Resolve names at read time
 // so an alias merge (or its undo) also applies to saved notes and drafts.
+// Keep stored group keys compatible with existing profiles, drafts and history.
+window.relationshipGroupLabel = value => ({
+  Family: 'Family member',
+  'Close friends': 'Close friend',
+  Friends: 'Friend',
+  Mentors: 'Mentor',
+  Colleagues: 'Colleague',
+  'Business partners': 'Business partner',
+  'Colleagues / business partners': 'Colleague / business partner',
+})[value] || value
+
 window.LifeRelationships=function({state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
   planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const menu={
@@ -3625,7 +3636,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
   function control(k,label,x){
     const v=x[k]||''
     if(checks.includes(k)) return '<label class="fw-choice"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+label+'</label>'
-    const input=choices[k]?'<select name="'+k+'">'+(k==='group' && v==='Colleagues / business partners' ? [...choices[k],v] : choices[k]).map(t=>option(t,t||'Optional',v)).join('')+'</select>':
+    const input=choices[k]?'<select name="'+k+'">'+(k==='group' && v==='Colleagues / business partners' ? [...choices[k],v] : choices[k]).map(t=>option(t,(k==='group'?window.relationshipGroupLabel(t):t)||'Optional',v)).join('')+'</select>':
       dates.includes(k)?'<input type="date" name="'+k+'" value="'+esc(v)+'">':'<textarea rows="2" name="'+k+'">'+esc(v)+'</textarea>'
     return '<label class="le-field">'+label+input+'</label>'
   }
@@ -3654,7 +3665,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
     return persistDrafts()
   }
   function details(x){
-    return Object.entries(fields[x.kind]).filter(([k])=>x[k]).map(([k,l])=>note(l+(x[k]===true?'':' · '+x[k]))).join('')
+    return Object.entries(fields[x.kind]).filter(([k])=>x[k]).map(([k,l])=>note(l+(x[k]===true?'':' · '+(k==='group'?window.relationshipGroupLabel(x[k]):x[k])))).join('')
   }
   function card(x){
     const s=linked(x)
@@ -3681,7 +3692,7 @@ window.LifeRelationships=function({state,getState,data,stories,people,byPerson,s
       const groups=new Map()
       for(const n of names){
         const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
-        const group=profile?.custom||profile?.group||'Other'
+        const group=profile?.custom||window.relationshipGroupLabel(profile?.group)||'Other'
         if(!groups.has(group)) groups.set(group,[])
         groups.get(group).push(n)
       }
@@ -5519,7 +5530,7 @@ window.LifeDreams=function({state,getState,data,stories,people,areas,now,planId,
     )
     return btn(
       profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || profile?.group || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
       profile ? profile.id : person,
     )
