@@ -255,7 +255,7 @@ const Journal = (() => {
       if (p.type === 'legacy') {
         const v=p.value, other=data.lifeStory?.[p.id]??null
         check(v.id===p.id && validDate(v.date) && typeof v.title==='string' && v.title.trim() &&
-          ['chapters','turns','achievements','challenges','wisdom','letters'].includes(v.kind) &&
+          ['chapters','turns','achievements','challenges','wisdom','letters','ageVision','idealLife'].includes(v.kind) &&
           Array.isArray(v.refs) && v.refs.every(r=>typeof r==='string') &&
           (!v.end || (validDate(v.end)&&v.end>=v.date)) && (!v.revisit || validDate(v.revisit)))
         if(!equal(other,p.before)&&!equal(other,v)) clash(index,p,null,other,v)

@@ -60,6 +60,7 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
   function planReport(x){
     const dream=x.dream&&data.dreams?.[x.dream]
     return box(x.title,(dream?note('Linked dream · '+dream.title)+button('drDetail','View dream',x.dream):x.dream?note('Linked dream unavailable'):'')+
+      (x.idealLife?button('lsOpen','My Ideal Lifestyle · '+(data.lifeStory?.[x.idealLife]?.title||'View'),x.idealLife):'')+
       (x.source?note('Lifestyle · '+(db[x.source]?.title||'Saved cost')):'')+pairs(metrics(x))+
       Object.entries(plans[x.kind].notes).map(([k,t])=>x[k]?note(t+' — '+x[k]):'').join(''))
   }
@@ -67,6 +68,7 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
     const p=plans[x.kind]
     let h=field('title','Plan name',x.title)+note(p.help)
     if(x.kind==='funding')h+=pick('dream','Bucket list',x.dream,[['','Standalone plan'],...Object.values(data.dreams||{}).map(d=>[d.id,d.title])])
+    if(x.kind==='scenario')h+=pick('idealLife','My Ideal Lifestyle',x.idealLife,[['','No link'],...Object.values(data.lifeStory||{}).filter(l=>l.kind==='idealLife').map(l=>[l.id,l.title])])
     if(x.kind==='scenario')h+=pick('source','Recurring cost',x.source,[['','Enter manually'],...list('lifestyle').map(l=>[l.id,l.title+' · '+l.date+' · '+money(annual(l))])])+note('A linked lifestyle replaces the manual cost. Include one-time costs only below.')
     return h+note('Blank amounts count as zero. Money is in USD.')+Object.entries(p.fields).map(([k,t])=>field(k,t,x[k],'cash')).join('')+
       Object.entries(p.notes).map(([k,t])=>field(k,t,x[k],'long')).join('')
@@ -329,7 +331,7 @@ window.LifeFreedom=function({state,getState,data,stories,reviewPeriod,now,planId
     if(plans[k]){
       for(const n of ['title',...Object.keys(plans[k].notes)])x[n]=old?.[n]||''
       for(const n of Object.keys(plans[k].fields))x[n]=old?String(old[n]/100):''
-      if(k==='scenario')x.source=old?.source||''
+      if(k==='scenario')Object.assign(x,{source:old?.source||'',idealLife:old?.idealLife||''})
       if(k==='funding')x.dream=old?.dream||''
     }
     if(k==='definition'&&old)for(const name of Object.keys(prompts))x[name]=old[name]

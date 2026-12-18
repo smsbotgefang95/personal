@@ -1369,7 +1369,20 @@ def compass_shopping_preferences():
     return {"kind":"shoppingPreferences", "items":patches}
 
 
-def compass_time_totals(activities=False):
+def compass_business_group(task):
+    # Use resolved tracker list ownership, never a task category or task name.
+    groups = {"901301162602": "In Business", "900601952633": "On Business",
+              "901301650324": "Personal", "901306296518": "Personal"}
+    group = groups.get(task.get("listId"))
+    if group:
+        return group
+    name = clean_time_text(task.get("listName"), 120).lower()
+    return {"in business": "In Business", "on business": "On Business",
+            "personal": "Personal", "survival": "Personal", "survival mode": "Personal"}.get(
+                name.lstrip("👩🏻‍💻🚀🌈🌼 "), "Unclassified")
+
+
+def compass_time_totals(activities=False, *, business=False):
     """Aggregate categories, or activity names for the current and previous Eastern weeks."""
     with TIME_ENTRIES_LOCK:
         if not TIME_ENTRIES_DATA_PATH.is_file():
@@ -1378,6 +1391,8 @@ def compass_time_totals(activities=False):
         now = history_instant(utc_iso_now())
     local = now.astimezone(PERSONAL_TIME_ZONE)
     lower = datetime(local.year - 2, 1, 1, tzinfo=PERSONAL_TIME_ZONE)
+    if business:
+        lower = local.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=27)
     if activities:
         lower = local.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=local.weekday()+7)
     names = {item["listId"]: item.get("listName") for item in load_time_task_catalog()}
@@ -1391,6 +1406,8 @@ def compass_time_totals(activities=False):
         label = clean_time_text(task.get("taskCategory"), 160) or clean_time_text(task.get("listName"), 120) or "Uncategorized"
         if activities:
             label = clean_time_text(task.get("taskName"), 240) or "Unnamed activity"
+        if business:
+            label = compass_business_group(task)
         points.extend([(start, 1, label), (stop, -1, label)])
 
     for row, start, stop in history_intervals(raw, set(payload["deletedEntryKeys"])):
@@ -1420,7 +1437,7 @@ def compass_time_totals(activities=False):
         if not counts[label]:
             del counts[label]
         previous = instant
-    return {"kind": "healthActivities" if activities else "timeTotals", "from": lower.date().isoformat(), "through": local.date().isoformat(),
+    return {"kind": "businessTotals" if business else "healthActivities" if activities else "timeTotals", "from": lower.date().isoformat(), "through": local.date().isoformat(),
             "asOf": local.isoformat(timespec="seconds"),
             "rows": [[day, category, ms] for (day, category), ms in totals.items()]}
 
@@ -3353,7 +3370,8 @@ class Handler(BaseHTTPRequestHandler):
             from . import life_journal
         else:
             import life_journal
-        return life_journal.handle(self, compass_time_totals, lambda: compass_time_totals(True), compass_shopping_preferences)
+        return life_journal.handle(self, compass_time_totals, lambda: compass_time_totals(True), compass_shopping_preferences,
+                                   lambda: compass_time_totals(business=True))
 
     def books_request(self, path):
         if __package__:
