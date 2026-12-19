@@ -280,14 +280,15 @@ window.LifeFocus = function lifeFocus({
     if(unavailable)return note('The plan from the time of this reflection is unavailable.')
     return plan?fold('Plan when this reflection was saved','<p class="bk-prose">'+esc(plan)+'</p>'):''
   }
+  const answerNote = text => '<p class="bk-prose" style="white-space:pre-wrap">'+esc(Journal.bulletNotes(text))+'</p>'
   function eveningSummary(){
     if(!saved){
       const fields=drafts['focus:fwEvening:'+date]?.fields||{}
-      return [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+esc(q)+'</h4>'+note(fields['answer'+i]):'').join('')
+      return [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+esc(q)+'</h4>'+answerNote(fields['answer'+i]):'').join('')
     }
     const {body}=Journal.dailyText(saved.raw,day)
-    return (body?'<p class="bk-prose">'+esc(body)+'</p>':'')+
-      (saved.lesson?'<h4>What I learned</h4>'+note(saved.lesson):'')+
+    return (body?'<p class="bk-prose" style="white-space:pre-wrap">'+esc(Journal.bulletNotes(body,true))+'</p>':'')+
+      (saved.lesson?'<h4>What I learned</h4>'+answerNote(saved.lesson):'')+
       link('read','Open saved reflection',saved.id)
   }
   function onePage(){

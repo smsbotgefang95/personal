@@ -1,0 +1,11 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const {bulletNotes, dailyPrompts:{evening}} = require('../LifeEvents/Web/model.js')
+test('reflection questions stay plain and each answer gets one marker', () => {
+  const text = [evening[0],'First','Second','','',evening[1],'• Third','- Already marked','1. Numbered','中文'].join('\n')
+  const result = bulletNotes(text,true)
+  assert.equal(result,text.replace('First','• First').replace('Second','• Second').replace('中文','• 中文'))
+  assert.equal(bulletNotes(result,true),result)
+  assert.equal(bulletNotes('Free text',true),'Free text')
+  assert.equal(bulletNotes('First\r\nSecond'),'• First\n• Second')
+})

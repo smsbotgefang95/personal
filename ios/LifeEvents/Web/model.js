@@ -74,6 +74,20 @@ const Journal = (() => {
     'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
   const dailyPrompts={morning,evening,steps}
   const dailyQuestions=[...evening,...steps]
+  function bulletNotes(text, reflection = false) {
+    let answering = !reflection
+    return text
+      .split(/\r\n?|\n/)
+      .map((line) => {
+        if (reflection && dailyQuestions.includes(line.trim())) {
+          answering = true
+          return line
+        }
+        if (!answering || !line.trim() || /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)) return line
+        return line.replace(/^(\s*)/, '$1• ')
+      })
+      .join('\n')
+  }
   const lessonText=lesson=>evening[4]+'\n'+lesson
   // Older daily entries included the lesson in both editable fields. Only
   // collapse the exact generated block. Preserve differing or extended prose.
@@ -733,7 +747,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed, dailyPrompts, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
+    entryTags, publishReviewed, dailyPrompts, bulletNotes, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,
