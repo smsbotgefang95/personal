@@ -3,6 +3,8 @@ import SwiftUI
 struct TrackerView: View {
     let store: TrackerStore
     let showSettings: () -> Void
+    @State private var dueFilter = DueFilter.all
+    private var due: DueTasks { DueTasks(dueFilter, now: store.lastSync ?? Date()) }
     @State private var query = ""
     @FocusState private var searching: Bool
     @Environment(\.verticalSizeClass) private var height
@@ -16,6 +18,7 @@ struct TrackerView: View {
             VStack(spacing: 0) {
                 if !compact { header }
                 searchBar
+                DueFilterBar(selection: $dueFilter, counts: due.counts(store.tasks))
                 if let message = store.message { notice(message) }
                 activities
                 if let active = store.active {
@@ -110,7 +113,8 @@ struct TrackerView: View {
     }
 
     @ViewBuilder private var activities: some View {
-        let results = store.rankedSearch(filter)
+        let due = self.due
+        let results = store.rankedSearch(filter).filter { (!filter.isEmpty && dueFilter == .all) || due.includes($0) }
         if results.isEmpty {
             if store.tasks.isEmpty && store.isRefreshing {
                 ProgressView("Loading activities…").frame(maxHeight: .infinity)
@@ -126,8 +130,8 @@ struct TrackerView: View {
         } else {
             List {
                 if filter.isEmpty {
-                    let favorites = store.favorites
-                    let recents = store.recents.filter { !store.isFavorite($0) }
+                    let favorites = store.favorites.filter(due.includes)
+                    let recents = store.recents.filter { due.includes($0) && !store.isFavorite($0) }
                     let shortcuts = Set((favorites + recents).map(\.id))
                     section("Favorites", favorites)
                     section("Recent", recents)
@@ -142,7 +146,7 @@ struct TrackerView: View {
             .contentMargins(.top, 4, for: .scrollContent)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await store.refresh() }
-            .id(filter)
+            .id(dueFilter.rawValue + filter)
         }
     }
 

@@ -1,6 +1,8 @@
 # Time Tracker for iPhone
 
-Time Tracker 1.3 for iOS 17 and later shares a timer and completed time entries with Time Analysis. Use **Track** for the live timer and **History** to review a day, fill gaps and correct earlier entries. Task management and longer-term reports stay on the website.
+Time Tracker 1.4 for iOS 17 and later shares a timer and completed time entries with Time Analysis. Use **Track** for the live timer and **History** to review a day, fill gaps and correct earlier entries. Task management and longer-term reports stay on the website.
+
+On iPhone and Mac, use **Overdue**, **Due today**, **Due tomorrow**, or **Due all** below search. Counts include unfinished activities across lists, including favorites and recent activities once each. Due all includes unscheduled tasks. Search within Due all to find completed tasks. Dates follow Eastern time.
 
 ## Try the app
 

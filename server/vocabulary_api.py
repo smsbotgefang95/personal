@@ -2,6 +2,7 @@
 """Small same-origin API for shared personal site data."""
 
 import base64
+import calendar
 import hashlib
 import hmac
 import http.client
@@ -1152,10 +1153,75 @@ def tracker_task(source, payload, list_names):
         if field in override:
             task[field] = override[field]
     if override:
+        task["_schedule"] = override
         task["dueDateText"] = override["dueDate"]
         task["recurring"] = override["recurrence"] != "none"
         task["recurringText"] = override["recurringText"] or (override["recurrence"].title() if task["recurring"] else "")
     return task if task.get("taskName") and task_id and list_id else None
+
+
+def tracker_next_due(base, recurrence, text):
+    """Advance one occurrence using the Time Analysis Sunday-based calendar."""
+    if recurrence == "weekly":
+        return base + timedelta(days=7)
+    every = 12 if recurrence == "yearly" else 1
+    if recurrence == "custom":
+        match = re.search(r"every\s+(\d+)\s+(day|week|month)", text, re.I)
+        unit = match[2].lower() if match else "week"
+        every = max(1, min(99, int(match[1]))) if match else 1
+        if unit == "day":
+            return base + timedelta(days=every)
+        if unit == "week":
+            days = re.search(r"\bon\s+([A-Z][a-z](?:,\s*[A-Z][a-z])*)", text)
+            names = days[1].replace(" ", "").split(",") if days else []
+            indexes = [i for i, name in enumerate("Su Mo Tu We Th Fr Sa".split()) if name in names] or [1]
+            current = (base.weekday() + 1) % 7
+            return base + timedelta(days=min(i - current if i > current else every * 7 + i - current for i in indexes))
+    for offset in (0, every):
+        year, month = divmod(base.year * 12 + base.month - 1 + offset, 12)
+        month += 1
+        last = calendar.monthrange(year, month)[1]
+        candidates = []
+        if recurrence == "custom":
+            numbers = {"first": 1, "second": 2, "seventh": 7, "eleventh": 11,
+                       "twenty-first": 21, "twenty first": 21, "last": last}
+            for value in re.findall(r"\bon (first|second|7th|7|seventh|11th|11|eleventh|21st|21|twenty-first|twenty first|last) day\b", text.lower()):
+                candidates.append(numbers[value] if value in numbers else int(re.match(r"\d+", value)[0]))
+            for ordinal, name in re.findall(r"\bon (first|second|third|fourth|fifth|[1-5](?:st|nd|rd|th)) (mon|tue|wed|thu|fri|sat|sun)", text.lower()):
+                n = int(ordinal[0]) if ordinal[0].isdigit() else "first second third fourth fifth".split().index(ordinal) + 1
+                weekday = "mon tue wed thu fri sat sun".split().index(name)
+                candidates.append(1 + (weekday - calendar.weekday(year, month, 1)) % 7 + 7 * (n - 1))
+        for day in sorted(candidates):
+            if day <= last and (offset or day > base.day):
+                return base.replace(year=year, month=month, day=day)
+    return base.replace(year=year, month=month, day=min(last, base.day))
+
+
+def tracker_schedule(task, today, managed):
+    row = task.get("_schedule") or {}
+    due = clean_due_date(task.get("dueDate") or task.get("dueDateText")) if managed or row else ""
+    done = row.get("status", task.get("status")) == "done"
+    recurrence = row.get("recurrence", "none")
+    daily = recurrence == "daily" or normalize_voice_task_name(task["taskName"]) in {
+        "sleep", "eat", "massage", "take a break", "brush teeth"}
+    if done and daily and "" < (due or clean_due_date(row.get("updatedAt"))) < today.isoformat():
+        done = False
+        if due:
+            due = today.isoformat()
+    if due and not done and not row.get("dueDateManualHold") and recurrence != "none":
+        try:
+            current = datetime.fromisoformat(due).date()
+            if recurrence == "daily":
+                current = max(current, today)
+            for _ in range(5000):
+                if current >= today:
+                    break
+                current = tracker_next_due(current, recurrence, row["recurringText"])
+            if current >= today:
+                due = current.isoformat()
+        except (ValueError, OverflowError):
+            due = ""
+    return {"dueDate": due, "done": done}
 
 
 def tracker_view(payload):
@@ -1184,17 +1250,20 @@ def tracker_view(payload):
     active = payload["activeEntry"]
     running = register(active) if active else None
     recent = {}
+    managed = set()
     for entry in sorted(payload["entries"], key=lambda row: iso_timestamp_ms(row["start"]), reverse=True):
         key = register(entry)
+        managed.add(key)
         if key and key != running and len(recent) < 12:
             recent[key] = None
+    today = datetime.now(PERSONAL_TIME_ZONE).date()
     public = {key: {field: task[field] for field in ("listId", "taskId", "listName", "taskName")}
               for key, task in tasks.items()}
     snapshot = {
         "ok": True,
         "revision": payload["trackerRevision"],
         "activeEntry": {**public[running], "id": active["id"], "start": active["start"]} if running else None,
-        "tasks": list(public.values()),
+        "tasks": [{**item, **tracker_schedule(tasks[key], today, key in managed)} for key, item in public.items()],
         "recentTasks": [public[key] for key in recent],
     }
     return snapshot, tasks
@@ -1234,7 +1303,7 @@ def tracker_file_version(path):
 
 
 @lru_cache(maxsize=1)
-def cached_tracker_snapshot(store_version, catalog_version):
+def cached_tracker_snapshot(store_version, catalog_version, eastern_day):
     # All server writes use atomic file replacement. Avoid reparsing years
     # of history on every foreground poll when neither file has changed.
     _, payload = read_tracker_store()
@@ -1256,7 +1325,8 @@ def tracker_request(incoming=None):
     with TIME_ENTRIES_LOCK:
         if incoming is None:
             return 200, cached_tracker_snapshot(tracker_file_version(TIME_ENTRIES_DATA_PATH),
-                                                tracker_file_version(TIME_TASK_CATALOG_PATH))
+                                                tracker_file_version(TIME_TASK_CATALOG_PATH),
+                                                datetime.now(PERSONAL_TIME_ZONE).date())
         raw, payload = read_tracker_store()
         snapshot, tasks = tracker_view(payload)
         if incoming["revision"] != snapshot["revision"]:

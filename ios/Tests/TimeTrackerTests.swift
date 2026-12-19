@@ -206,6 +206,15 @@ struct TimeTrackerTests {
     }
 
     @MainActor static func main() async throws {
+        let date = try Date("2026-03-09T03:30:00Z", strategy: .iso8601)
+        let due = DueTasks(.today, now: date)
+        precondition(due.today == "2026-03-08" && due.tomorrow == "2026-03-09")
+        let scheduled = ["2026-03-07", due.today, due.tomorrow, "", "2026-03-11", due.today].enumerated().map {
+            TrackerTask(listId: "a", taskId: String($0.offset), taskName: "test", listName: "A",
+                        dueDate: $0.element, done: $0.offset == 5)
+        }
+        precondition(due.counts(scheduled) == [.today: 1, .tomorrow: 1, .overdue: 1, .all: 5])
+        precondition(scheduled.filter(due.includes) == [scheduled[1]])
         let catalogBreak = TrackerTask(listId: "personal", taskId: "86a9tae9b", taskName: "🏖️ Take a break", listName: "Personal")
         let chores = ["Do laundry", "Do dishes", "See Doctor Zhu", "Organize Mac docs"].map {
             TrackerTask(listId: "personal", taskId: $0, taskName: $0, listName: "Personal")

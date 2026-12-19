@@ -6,7 +6,23 @@ struct TrackerTask: Decodable, Identifiable, Hashable {
     let taskName: String
     let listName: String
 
+    var dueDate: String? = nil
+    var done: Bool? = nil
+
     var id: String { listId + "|||" + taskId }
+    // History and running timers omit schedule metadata. Preserve their task identity.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.listId == rhs.listId && lhs.taskId == rhs.taskId &&
+        lhs.taskName == rhs.taskName && lhs.listName == rhs.listName
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(listId)
+        hasher.combine(taskId)
+        hasher.combine(taskName)
+        hasher.combine(listName)
+    }
+
     var sortName: String {
         String(taskName.drop(while: { !$0.isLetter && !$0.isNumber }))
     }
@@ -93,4 +109,41 @@ extension TrackerSnapshot {
         return Self(ok: true, revision: "demo", activeEntry: nil, tasks: items,
                     recentTasks: Array(items[3...6]))
     }()
+}
+
+enum DueFilter: String, CaseIterable {
+    case overdue = "Overdue", today = "Due today", tomorrow = "Due tomorrow", all = "Due all"
+}
+
+struct DueTasks {
+    let today: String
+    let tomorrow: String
+    let selection: DueFilter
+
+    init(_ selection: DueFilter, now: Date = Date()) {
+        self.selection = selection
+        today = HistoryClock.key(now)
+        tomorrow = HistoryClock.key(HistoryClock.bounds(now).end)
+    }
+
+    func bucket(_ task: TrackerTask) -> DueFilter? {
+        guard task.done != true, let due = task.dueDate, !due.isEmpty else { return nil }
+        if due < today { return .overdue }
+        if due == today { return .today }
+        if due == tomorrow { return .tomorrow }
+        return nil
+    }
+
+    func includes(_ task: TrackerTask) -> Bool {
+        selection == .all ? task.done != true : bucket(task) == selection
+    }
+
+    func counts(_ tasks: [TrackerTask]) -> [DueFilter: Int] {
+        var result = [DueFilter: Int]()
+        for task in tasks where task.done != true {
+            result[.all, default: 0] += 1
+            if let group = bucket(task) { result[group, default: 0] += 1 }
+        }
+        return result
+    }
 }
