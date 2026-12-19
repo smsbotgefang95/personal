@@ -17,3 +17,12 @@ test('questions and answers render separately without interpreting markup', () =
   assert.ok(html.includes('&lt;test>') && html.includes('>1.</span>'))
   assert.equal(reflectionHTML('Regular journal',String),'')
 })
+test('all review questions have a decorative emoji without changing saved prompts', () => {
+  const {reviewPrompt, reflectionHTML, dailyPrompts:{steps}} = require('../LifeEvents/Web/model.js')
+  for (const q of [...evening,...steps]) {
+    const label = reviewPrompt(q,String)
+    assert.match(label,/^<span aria-hidden="true">\p{Extended_Pictographic}/u)
+    assert.ok(label.endsWith('<em class="le-review-prompt">'+q+'</em>'))
+    assert.ok(reflectionHTML(q+'\nAnswer',String).includes(label))
+  }
+})

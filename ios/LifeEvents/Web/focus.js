@@ -38,7 +38,7 @@ window.LifeFocus = function lifeFocus({
     return `<label class="le-field">${esc(title)}<select name="${name}">${choices.map(([k,v])=>
       `<option value="${esc(k)}" ${value===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`
   }
-  const text=(name,title,value='',multi=false)=>`<label class="le-field">${esc(title)}${multi?
+  const text=(name,title,value='',multi=false)=>`<label class="le-field">${name.startsWith('answer')?Journal.reviewPrompt(title,esc):esc(title)}${multi?
     `<textarea name="${name}" rows="2">${esc(value)}</textarea>`:`<input name="${name}" value="${esc(value)}">`}</label>`
   const planChoices=plans.map(([id,r])=>[id,r.plan.title])
   const priorityChoices=priorities.map(x=>[x.id,x.title])
@@ -93,7 +93,7 @@ window.LifeFocus = function lifeFocus({
       (memories.length>3?fold('More moments',memories.slice(3).map(show).join('')):'')+
       button('write',drafts.new?'Continue journal':'Add a moment'))
     const reflection=box('Looking back',saved?link('read','Read today’s reflection',saved.id):
-      note(evening[featuredPrompt])+open('fwEvening',eveningDraft?'Continue evening draft':'Reflect'))
+      '<p class="le-mini">'+Journal.reviewPrompt(evening[featuredPrompt],esc)+'</p>'+open('fwEvening',eveningDraft?'Continue evening draft':'Reflect'))
     const more=fold('Time & planning',
       link('fwOpen','Where my time went','fwAlign:'+now)+
       (tomorrow?link('fwOpen','Plan tomorrow','fwDay:'+tomorrow):'')+
@@ -285,7 +285,7 @@ window.LifeFocus = function lifeFocus({
   function eveningSummary(){
     if(!saved){
       const fields=drafts['focus:fwEvening:'+date]?.fields||{}
-      return [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+esc(q)+'</h4>'+answerNote(fields['answer'+i]):'').join('')
+      return [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+Journal.reviewPrompt(q,esc)+'</h4>'+answerNote(fields['answer'+i]):'').join('')
     }
     const {body}=Journal.dailyText(saved.raw,day)
     return (body?'<p class="bk-prose" style="white-space:pre-wrap">'+(Journal.reflectionHTML(body,esc)||esc(body))+'</p>':'')+

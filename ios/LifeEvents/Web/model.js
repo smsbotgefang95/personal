@@ -74,6 +74,15 @@ const Journal = (() => {
     'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
   const dailyPrompts={morning,evening,steps}
   const dailyQuestions=[...evening,...steps]
+  const reviewEmoji = [
+    '🌟','🧗','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
+    '🎁','🚧','🧭','↩️','🔧'
+  ]
+  function reviewPrompt(question, escape) {
+    const icon = reviewEmoji[dailyQuestions.indexOf(question)]
+    if (!icon) return escape(question)
+    return '<span aria-hidden="true">'+icon+'</span> <em class="le-review-prompt">'+escape(question)+'</em>'
+  }
   function bulletNotes(text, reflection = false) {
     let answering = !reflection
     return text
@@ -96,7 +105,7 @@ const Journal = (() => {
     const intro = escape(lines.slice(0, first).join('\n').trimEnd())
     return intro + lines.slice(first).filter(line => line.trim()).map(line => {
       const value = line.trim()
-      if (dailyQuestions.includes(value)) return '<strong class="le-review-question">'+escape(value)+'</strong>'
+      if (dailyQuestions.includes(value)) return '<span class="le-review-question">'+reviewPrompt(value, escape)+'</span>'
       const [, marker, answer] = value.match(/^(•|[-*]|\d+[.)])\s*([\s\S]*)$/)
       return '<span class="le-review-answer"><span>'+escape(marker)+'</span><span>'+escape(answer)+'</span></span>'
     }).join('')
@@ -760,7 +769,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed, dailyPrompts, bulletNotes, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
+    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,
