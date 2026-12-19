@@ -22,6 +22,19 @@ struct BreakClockTests {
         precondition(!clock.muted && clock.deadline == 7101)
         clock.reset()
         precondition(clock.deadline == nil && !clock.muted)
+        clock.sample(now: 0, idle: 0)
+        for second in stride(from: 100, through: 1800, by: 100) {
+            clock.sample(now: Double(second), idle: 0)
+        }
+        precondition(clock.ringing(1800))
+        clock.sample(now: 1815, idle: 15)
+        precondition(!clock.ringing(1815))
+        clock.sample(now: 1820, idle: 0)
+        precondition(clock.ringing(1820))
+        clock.sample(now: 2120, idle: 300)
+        precondition(!clock.ringing(2120) && clock.deadline == nil)
+        clock.sample(now: 2200, idle: 0)
+        precondition(clock.deadline == 4000)
         print("Break clock tests passed")
     }
 }

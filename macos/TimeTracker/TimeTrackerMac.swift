@@ -308,7 +308,13 @@ extension TimeTrackerMac {
 
     private func sampleBreak() {
         guard !locked && !inactive && !dark && !sleeping else { return }
-        let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .init(rawValue: ~UInt32(0))!)
+        // Ignore unrelated system events while the user is away.
+        let inputs: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .mouseMoved, .scrollWheel,
+            .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged,
+            .rightMouseDragged, .otherMouseDragged]
+        let idle = inputs.map {
+            CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0)
+        }.min() ?? .infinity
         reminder.sample(now: ProcessInfo.processInfo.systemUptime, idle: idle)
         drawBell()
     }
@@ -320,7 +326,7 @@ extension TimeTrackerMac {
         let symbol = reminder.muted ? "bell.slash.fill" : due ? "bell.badge.fill" : "bell"
         let remaining = max(0, Int(ceil((reminder.deadline ?? now) - now)))
         let title = reminder.muted ? "Break reminders muted" : due ? "Time for a break" :
-            reminder.deadline == nil ? "Waiting for Mac activity" : String(format: "Break in %d:%02d", remaining / 60, remaining % 60)
+            reminder.deadline == nil || (remaining == 0 && reminder.quiet) ? "Waiting for Mac activity" : String(format: "Break in %d:%02d", remaining / 60, remaining % 60)
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
         button.contentTintColor = reminder.muted ? .systemOrange : due && Int(now).isMultiple(of: 2) ? .systemRed : nil
         button.toolTip = title + (reminder.muted ? " · Click to unmute" : " · Click to mute") + " · Right-click to snooze"
