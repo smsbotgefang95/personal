@@ -2595,6 +2595,16 @@ body {
 .le-story .le-media button { aspect-ratio:1; width:100%; min-height:0 }
 .le-story .le-media button:only-child { grid-column:1/-1; aspect-ratio:4/3; max-width:460px; max-height:380px }
 .le-story .le-media img:not([hidden]) { height:100%; object-fit:cover }
+/* Let each loaded photo size its own row without clipping corners or hiding pixels under a badge. */
+#le-journal .le-story .le-media button:is([data-media$=".jpeg" i],[data-media$=".png" i],[data-media$=".heic" i],[data-media$=".gif" i]):has(img:not([hidden])) {
+  aspect-ratio:auto;
+  max-height:none;
+  align-self:start;
+  border-radius:0;
+  display:block;
+  & img { height:auto; max-height:none; object-fit:contain }
+  & img + span { opacity:0 }
+}
 
 #le-journal .le-entry-tag {
   --dot: var(--pine);

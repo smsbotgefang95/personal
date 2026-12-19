@@ -16,16 +16,29 @@ const path = require('node:path')
     await page.addStyleTag({path:path.join(__dirname,'../LifeEvents/Web/journal.css')})
     for (const width of [635,340,800]) {
       await page.setViewportSize({width:width+120,height:900})
-      const result = await page.evaluate(async width => {
-        document.querySelector('.le-item').style.width = width+'px'
-        const image = document.querySelector('img')
-        image.src = 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600"/></svg>')
-        await image.decode()
-        const rect = selector => document.querySelector(selector).getBoundingClientRect()
-        return [rect('img').top-rect('.le-note').bottom,parseFloat(getComputedStyle(document.querySelector(".le-paragraph-gap")).height)]
-      },width)
-      console.log(width,result)
-      assert.equal(result[0],result[1])
+      for (const [w,h] of [[600,800],[800,600],[600,600],[1600,300]]) {
+        for (const count of [1,2]) {
+          const sizes = await page.evaluate(async ({width,w,h,count}) => {
+            document.querySelector('.le-item').style.width = width+'px'
+            const grid = document.querySelector('.le-media')
+            const first = grid.firstElementChild
+            grid.replaceChildren(first)
+            if (count === 2) grid.append(first.cloneNode(true))
+            return Promise.all(Array.from(grid.querySelectorAll('img'), async image => {
+              image.src = 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%"/></svg>`)
+              await image.decode()
+              const rect = image.getBoundingClientRect()
+              const frame = image.parentElement.getBoundingClientRect()
+              return [rect.width,rect.height,frame.height,rect.top-document.querySelector('.le-note').getBoundingClientRect().bottom]
+            }))
+          },{width,w,h,count})
+          for (const [x,y,frame,gap] of sizes) {
+            assert.ok(x > 0 && Math.abs(y-x*h/w)<0.1)
+            assert.equal(frame,y)
+            assert.equal(gap,9)
+          }
+        }
+      }
     }
   } finally { await browser.close() }
 })()
