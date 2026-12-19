@@ -21,9 +21,28 @@ enum TrackerReply {
     case snapshot(TrackerSnapshot, etag: String?)
 }
 
+#if os(macOS)
+enum AddTaskError: LocalizedError {
+    case missingName, longName, missingList, duplicate, unconfirmed
+
+    var errorDescription: String? {
+        switch self {
+        case .missingName: "Enter a task name."
+        case .longName: "Shorten the task name to 240 characters or fewer."
+        case .missingList: "Choose an available list."
+        case .duplicate: "This task already exists in this list. Choose a different name or list."
+        case .unconfirmed: "Couldn’t confirm the save. Refresh and check for the task before trying again."
+        }
+    }
+}
+#endif
+
 protocol TrackerTransporting: Sendable {
     func send(key: String, etag: String?, command: TrackerCommand?) async throws -> TrackerReply
     func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay
+    #if os(macOS)
+    func createTask(key: String, task: TrackerTask, revision: String) async throws -> String
+    #endif
 }
 
 // Never forward the private header to a redirect destination.
@@ -83,6 +102,44 @@ struct TrackerTransport: TrackerTransporting {
         let (_, response) = try await request(endpoint, key: key, body: JSONEncoder().encode(fields))
         guard response.statusCode == 200 else { throw TrackerError.unavailable }
     }
+
+    #if os(macOS)
+    // Use Time Analysis’s compact task merge. Never submit a copy of the running
+    // timer, unrelated overrides, or historical intervals when creating a task.
+    func createTask(key: String, task: TrackerTask, revision: String) async throws -> String {
+        struct SavedTask: Decodable {
+            let listId, taskName, dueDate: String?
+            let privateTask: Bool?
+        }
+        struct Receipt: Decodable {
+            struct Payload: Decodable {
+                let trackerRevision: String
+                let taskOverrides: [String: SavedTask]
+            }
+            let ok: Bool
+            let payload: Payload
+        }
+        let due = task.dueDate ?? ""
+        let fields: [String: Any] = [
+            "listId": task.listId, "taskName": task.taskName, "privateTask": true,
+            "status": "todo", "dueDate": due, "dueDateManaged": !due.isEmpty,
+            "recurrence": "none", "updatedAt": Date().ISO8601Format()
+        ]
+        let body = try JSONSerialization.data(withJSONObject: [
+            "appendEntriesOnly": true, "trackerRevision": revision,
+            "entries": [], "taskOverrides": [task.id: fields]
+        ] as [String: Any])
+        let url = endpoint.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("time-entries", isDirectory: false)
+        let (data, http) = try await request(url, key: key, body: body)
+        if http.statusCode == 422 { throw AddTaskError.duplicate }
+        guard http.statusCode == 200, let receipt = try? JSONDecoder().decode(Receipt.self, from: data),
+              receipt.ok, let saved = receipt.payload.taskOverrides[task.id],
+              saved.privateTask == true, saved.taskName == task.taskName, saved.listId == task.listId,
+              saved.dueDate == due, !receipt.payload.trackerRevision.isEmpty else { throw AddTaskError.unconfirmed }
+        return receipt.payload.trackerRevision
+    }
+    #endif
 
     func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay {
         var url = endpoint.appending(path: "history")

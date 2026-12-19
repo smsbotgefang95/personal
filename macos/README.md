@@ -9,12 +9,15 @@ This app requires macOS 14 or later. It uses the same Swift timer, transport, hi
 - Click the Dock icon or menu bar timer, or press **Control–Option–T**. Choose **Try with sample activities** to practice. Choose **Settings → Exit demo** before connecting.
 - Enter the same private Time Analysis admin key used on the iPhone. The app verifies it over HTTPS and saves it in a separate Mac Keychain item. Keep the key out of chat, source files, launch arguments, and logs.
 - Type an activity or list name. Use ↑ and ↓ to move and Return to start or switch. Click the star for a Mac-only favorite. **Stop** finishes the current interval. Closing the panel, sleeping, and quitting leave the server timer running.
+- Click **＋** beside search or press **⌘N** to create a task. Your search text becomes the suggested name. Choose a list and an optional Eastern due date. **Add Task** (Return in the name field) saves it under **Just added** and leaves the timer alone. **Add & Start** saves it and switches the timer. If another device changes the timer during the save, check the current timer and start the saved task yourself. Reopen Time Analysis or refresh an already open page to see new tasks there.
 - **History** uses Eastern time. Choose a gap to fill it or **Add entry** for a shorter suggestion. Select a completed interval to edit it. Search for an activity and click it, or press Return on a single result. Use **⌘S** to save. Navigate days with **⌘[** and **⌘]**. Use **⌘R** to refresh.
 - **Time Analysis** opens the website for reports and managing the catalog. The website has its own sign-in. The link carries no credentials.
 - **Settings → Show in Dock** controls the icon while the app runs. To keep a shortcut after quitting, right-click the Dock icon and choose **Options → Keep in Dock**. A pinned shortcut can be removed separately with **Options → Remove from Dock**.
 - In **Settings** you can hide the task name, disable the keyboard shortcut or enable **Launch at login**. Registration may require approval under System Settings → General → Login Items & Extensions. Disconnecting removes this Mac’s key and favorites. It leaves server data and any running timer intact.
 
-The Mac refreshes about every 15 seconds while awake, on wake, and when opening the tracker. It checks only the tracking service and never monitors other applications. A rejected change shows the current server state. After an uncertain save, refresh and check before trying again. Real writes require a network connection.
+The Mac refreshes about every 15 seconds while awake, on wake, and when opening the tracker. It checks only the tracking service and never monitors other applications. After an uncertain save, refresh and check before trying again. Real writes require a network connection.
+
+Task creation sends one private task to the existing Time Analysis append endpoint with no time entries. The Mac checks the saved task ID and fields. Only **Add & Start** can then issue a switch, using the original tracker revision. The app never retries either write automatically. The server can return additional time data with the save receipt. The Mac discards it after validation.
 
 ## Build and check
 

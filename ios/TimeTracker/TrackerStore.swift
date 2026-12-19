@@ -242,6 +242,74 @@ final class TrackerStore {
         change(to: nil)
     }
 
+    #if os(macOS)
+    func taskIssue(name: String, listID: String) -> AddTaskError? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { return .missingName }
+        if name.unicodeScalars.count > 240 { return .longName }
+        guard !listID.isEmpty, !listID.contains("|||"), tasks.contains(where: { $0.listId == listID })
+        else { return .missingList }
+        let candidate = TrackerTask(listId: listID, taskId: "", taskName: name, listName: "")
+        return includesActivity(candidate) ? .duplicate : nil
+    }
+
+    func addTask(name: String, listID: String, dueDate: Date?, start: Bool) async throws
+        -> (task: TrackerTask, notice: String?) {
+        guard canTrack, let revision else { throw TrackerError.unavailable }
+        if let issue = taskIssue(name: name, listID: listID) { throw issue }
+        guard let list = tasks.first(where: { $0.listId == listID }) else { throw AddTaskError.missingList }
+        let task = TrackerTask(listId: listID, taskId: "native-task:" + UUID().uuidString.lowercased(),
+                               taskName: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                               listName: list.listName, dueDate: dueDate.map(HistoryClock.key), done: false)
+        if isDemo {
+            tasks.append(task)
+            tasks.sort { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
+            if start { change(to: task) }
+            return (task, nil)
+        }
+        guard let key else { throw TrackerError.invalidKey }
+        // Invalidate an older poll and hold the save lock through both requests.
+        generation += 1
+        isRefreshing = false
+        isSaving = true
+        defer { isSaving = false }
+        let savedRevision: String
+        do {
+            savedRevision = try await transport.createTask(key: key, task: task, revision: revision)
+        } catch AddTaskError.duplicate {
+            throw AddTaskError.duplicate
+        } catch TrackerError.invalidKey {
+            fail(TrackerError.invalidKey)
+            throw TrackerError.invalidKey
+        } catch {
+            // A lost reply may conceal a successful creation. Do not replay it or switch timers.
+            fail(AddTaskError.unconfirmed)
+            throw AddTaskError.unconfirmed
+        }
+
+        // The append preserves the timer, even if a different device just changed it.
+        // Only switch against the original revision. Otherwise read the latest state.
+        let command = start && savedRevision == revision ? TrackerCommand(switchTo: task, revision: revision) : nil
+        do {
+            guard case let .snapshot(snapshot, tag) = try await transport.send(key: key, etag: nil, command: command)
+            else { throw TrackerError.invalidResponse }
+            accept(snapshot, etag: tag)
+            guard tasks.contains(where: { $0.id == task.id }) else {
+                return (task, "The new task is missing from the latest list. Refresh to check it.")
+            }
+            if start && active?.key != task.id {
+                return (task, "Task saved. The timer changed elsewhere. Select the task to start it.")
+            }
+            return (task, nil)
+        } catch {
+            // Creation is confirmed. Never invite a second create after a failed switch or read.
+            fail(error)
+            return (task, start ? "Task saved. Refresh to check which timer is running."
+                                : "Task saved. Refresh to see it in the list.")
+        }
+    }
+    #endif
+
     func loadHistory(for date: Date) async throws -> HistoryDay {
         if isDemo { return HistoryDay(date: date, entries: sampleEntries, activeStart: active?.start) }
         guard let key else { throw TrackerError.invalidKey }

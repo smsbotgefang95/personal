@@ -34,13 +34,16 @@ class TestHandler(api.Handler):
     def log_message(self, *args):
         pass
 
-with api.ThreadingHTTPServer(("127.0.0.1", 0), TestHandler) as httpd:
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    try:
-        subprocess.run([str(root / "tracker-tests"), str(httpd.server_port)], check=True, timeout=60)
-    finally:
-        httpd.shutdown()
-saved = json.loads(api.TIME_ENTRIES_DATA_PATH.read_text())
+def run_tests(*args):
+    with api.ThreadingHTTPServer(("127.0.0.1", 0), TestHandler) as httpd:
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            subprocess.run([str(root / "tracker-tests"), str(httpd.server_port), *args], check=True, timeout=60)
+        finally:
+            httpd.shutdown()
+    return json.loads(api.TIME_ENTRIES_DATA_PATH.read_text())
+
+saved = run_tests()
 assert saved["activeEntry"] is None
 manual = [row for row in saved["entries"] if row["id"].startswith("manual-")]
 assert len(manual) == 1 and manual[0]["listId"] == "Personal" and manual[0]["durationMs"] == 3000000
@@ -49,6 +52,22 @@ assert last["listId"] == "Business" and last["stop"]
 assert latest["listId"] == "Personal" and first["listId"] == "Business"
 assert latest["start"] == first["stop"]
 print("Verified the contiguous switch and the cold-start interval in the temporary website store.")
+
+created = run_tests("--add-tasks")
+assert created["activeEntry"] is None
+rows = {row["id"]: row for row in created["entries"]}
+for original in saved["entries"]:
+    assert rows.pop(original["id"]) == original
+assert len(rows) == 3
+intervals = {row["taskName"]: row for row in rows.values()}
+assert intervals["📖 Read"]["stop"] == intervals["Review schedule"]["start"]
+assert intervals["Review schedule"]["stop"] == intervals["Write notes"]["start"]
+overrides = created["taskOverrides"]
+assert len(overrides) == 5 and all(task["privateTask"] and task["status"] == "todo" for task in overrides.values())
+scheduled = [task for task in overrides.values() if task["dueDate"]]
+assert len(scheduled) == 1 and scheduled[0]["taskName"] == "🪴 Water plants"
+assert scheduled[0]["dueDate"] == "2031-03-09" and scheduled[0]["dueDateManaged"]
+print("Verified saved tasks, original history and exact switch boundaries in the temporary store.")
 PY
 
 if [[ "${1:-}" != "--models-only" ]]; then

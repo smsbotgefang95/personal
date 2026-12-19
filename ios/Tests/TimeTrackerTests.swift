@@ -19,6 +19,19 @@ private actor TestTransport: TrackerTransporting {
     func pauseNextRead() { pause = true }
     func resume() { pending?.resume(); pending = nil }
 
+    #if os(macOS)
+    private var loseCreationReply = false
+    func dropNextCreationReply() { loseCreationReply = true }
+    func createTask(key: String, task: TrackerTask, revision: String) async throws -> String {
+        let saved = try await api.createTask(key: key, task: task, revision: revision)
+        if loseCreationReply {
+            loseCreationReply = false
+            throw TrackerError.unavailable
+        }
+        return saved
+    }
+    #endif
+
     func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay {
         let day = try await api.history(key: key, date: date, command: command)
         if lost, command != nil {
@@ -205,6 +218,84 @@ struct TimeTrackerTests {
         fatalError("Timer save did not finish")
     }
 
+    #if os(macOS)
+    @MainActor private static func testTaskCreation(_ mac: TrackerStore, other: TrackerStore,
+                                                     transport: TestTransport) async throws {
+        mac.preview()
+        let practice = try await mac.addTask(name: "Practice", listID: "personal", dueDate: nil, start: false)
+        precondition(mac.tasks.contains(practice.task) && mac.active == nil)
+        let demo = try await mac.addTask(name: "Practice", listID: "work", dueDate: nil, start: true)
+        precondition(mac.active?.task == demo.task && demo.task.id != practice.task.id)
+        try mac.disconnect()
+        await mac.connect("test-key")
+        precondition(mac.canTrack && mac.search("Practice").isEmpty)
+
+        for (name, list, expected) in [
+            (" \n ", "Personal", AddTaskError.missingName),
+            (String(repeating: "x", count: 241), "Personal", .longName),
+            ("Missing list", "missing", .missingList),
+            (" READ ", "Personal", .duplicate)
+        ] {
+            do {
+                _ = try await mac.addTask(name: name, listID: list, dueDate: nil, start: true)
+                fatalError("Accepted invalid task")
+            } catch let error as AddTaskError { precondition(error == expected) }
+        }
+
+        mac.start(mac.search("Business Read")[0])
+        try await finish(mac)
+        await other.connect("test-key")
+        precondition(other.canTrack && other.active?.start == mac.active?.start)
+        let running = mac.active!
+        let before = try await mac.loadHistory(for: running.start)
+        let revision = mac.historyRevision
+        let date = try Date("2031-03-10T03:30:00Z", strategy: .iso8601)
+        let saved = try await mac.addTask(name: "  🪴 Water plants  ", listID: "Personal", dueDate: date, start: false)
+        precondition(saved.notice == nil && saved.task.taskName == "🪴 Water plants" && saved.task.listId == "Personal")
+        precondition(mac.tasks.first { $0.id == saved.task.id }?.dueDate == "2031-03-09")
+        precondition(mac.historyRevision == revision && mac.active?.key == running.key && mac.active?.start == running.start)
+        let after = try await mac.loadHistory(for: running.start)
+        precondition(after == before)
+
+        // A second client still has the old catalog. The server must reject its duplicate.
+        do {
+            _ = try await other.addTask(name: "water  PLANTS", listID: "Personal", dueDate: nil, start: true)
+            fatalError("Accepted duplicate from a stale client")
+        } catch AddTaskError.duplicate {}
+        await other.refresh()
+        precondition(other.search("water") == [saved.task] && other.active?.start == running.start)
+        precondition(other.search("water").first?.dueDate == "2031-03-09")
+
+        let started = try await mac.addTask(name: "Review schedule", listID: "Business", dueDate: nil, start: true)
+        precondition(started.notice == nil && mac.active?.key == started.task.id)
+        precondition(mac.tasks.contains(started.task) && mac.historyRevision != revision)
+        let switchedAt = mac.active!.start
+        // The second client can still save its new task but must not displace the newer timer.
+        let stale = try await other.addTask(name: "Return call", listID: "Personal", dueDate: nil, start: true)
+        precondition(stale.notice != nil)
+        await mac.refresh()
+        precondition(mac.tasks.contains(stale.task) && mac.active?.key == started.task.id && mac.active?.start == switchedAt)
+
+        await transport.dropNextCreationReply()
+        do {
+            _ = try await mac.addTask(name: "Order supplies", listID: "Business", dueDate: nil, start: true)
+            fatalError("Confirmed a save without a receipt")
+        } catch AddTaskError.unconfirmed {}
+        await mac.refresh()
+        precondition(mac.search("supplies").count == 1 && mac.active?.start == switchedAt)
+
+        await transport.dropNextReply()
+        let lost = try await mac.addTask(name: "Write notes", listID: "Personal", dueDate: nil, start: true)
+        precondition(lost.notice != nil)
+        await mac.refresh()
+        precondition(mac.active?.key == lost.task.id && mac.search("notes") == [lost.task])
+        mac.stop()
+        try await finish(mac)
+        precondition(mac.active == nil && mac.canTrack)
+        print("Mac task creation passed demo, validation, save only, switching, stale timers and lost replies")
+    }
+    #endif
+
     @MainActor static func main() async throws {
         let date = try Date("2026-03-09T03:30:00Z", strategy: .iso8601)
         let due = DueTasks(.today, now: date)
@@ -266,6 +357,13 @@ struct TimeTrackerTests {
         let preferences = UserDefaults(suiteName: name)!
         defer { preferences.removePersistentDomain(forName: name) }
         let phone = TrackerStore(transport: transport, credentials: keys, defaults: preferences)
+        #if os(macOS)
+        if CommandLine.arguments.contains("--add-tasks") {
+            let other = TrackerStore(transport: api, credentials: keys, defaults: preferences)
+            try await testTaskCreation(phone, other: other, transport: transport)
+            return
+        }
+        #endif
         var widget: TrackerSurface?
         phone.onDisplayChange = { widget = $0 }
         phone.preview()
