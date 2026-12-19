@@ -315,13 +315,15 @@ extension TimeTrackerMac {
         let idle = inputs.map {
             CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0)
         }.min() ?? .infinity
-        reminder.sample(now: ProcessInfo.processInfo.systemUptime, idle: idle)
-        drawBell()
+        // Quartz supplies only a count. No key contents or global event monitor.
+        let keyDowns = CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown)
+        let now = ProcessInfo.processInfo.systemUptime
+        reminder.sample(now: now, idle: idle, keyDowns: keyDowns)
+        drawBell(now: now)
     }
 
-    private func drawBell() {
+    private func drawBell(now: Double = ProcessInfo.processInfo.systemUptime) {
         guard let button = bell.button else { return }
-        let now = ProcessInfo.processInfo.systemUptime
         let due = reminder.ringing(now)
         let symbol = reminder.muted ? "bell.slash.fill" : due ? "bell.badge.fill" : "bell"
         let remaining = max(0, Int(ceil((reminder.deadline ?? now) - now)))
