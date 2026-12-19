@@ -2128,7 +2128,9 @@ body {
 }
 #le-journal .le-period-nav input[type="date"] {
   appearance: none;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   max-width: 100%;
   padding: 0 6px;
   overflow: hidden;
@@ -2137,6 +2139,10 @@ body {
   border: 1px solid var(--edge);
   min-width: 0;
   width: 100%;
+  text-align: center;
+}
+#le-journal .le-period-nav input[type="date"]::-webkit-date-and-time-value {
+  margin: 0;
   text-align: center;
 }
 #le-journal .le-period-nav > *, #le-journal .le-guide button { min-height: 42px }
