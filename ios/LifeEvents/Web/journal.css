@@ -3201,3 +3201,17 @@ body {
   display: block; width: 100%; min-height: 44px; padding: 0 14px;
   text-align: left; margin: 0; border-radius: 9px; font-size: 16px;
 }
+
+/* Use one paragraph gap at the boundary between prose and attachments. */
+#le-journal .le-entry-text:has(+ .le-media) { padding-bottom:0 }
+#le-journal :is(.le-entry-text,.le-note,.le-texttap) + .le-media,
+#le-journal[data-page-editor] .page-previews > .le-media:first-child {
+  margin-top:var(--journal-gap);
+}
+#le-journal :is(.le-entry-text:has(+ .le-media) > .le-note,.le-note:has(+ .le-media),.le-texttap:has(+ .le-media)) > .le-paragraph-gap:last-child {
+  display:none;
+}
+#le-journal[data-page-editor] #le-editor .le-field:has(+ .page-previews > .le-media) :is(.le-note-editor,textarea[name=notes]) {
+  min-height:1lh;
+  padding-bottom:0;
+}

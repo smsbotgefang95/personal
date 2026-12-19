@@ -3360,7 +3360,7 @@
     if (window.lifeMacPicker) box.closest('.le-field').before(extras)
     const previews = document.createElement('div')
     previews.className = 'page-previews'
-    extras.before(previews)
+    box.closest('.le-field').after(previews)
     function renderFiles() {
       previews.innerHTML = mediaGrid({...editor.raw, journalPlace:'', journalFiles:files})
       loadMedia(previews)
