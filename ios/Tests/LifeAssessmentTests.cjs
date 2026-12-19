@@ -138,8 +138,7 @@ test('Life wheel matches wedge and number colors at score boundaries',()=>{
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
-    const attr = `class="la-score${color === 'la-mid' ? ' la-mid-score' : ''}" style="--score-fill:var(--${color})"`
-    assert.equal(html.split(`<b ${attr}>${value}</b>`).length-1,12)
+    assert.equal(html.split(`<b style="color:var(--${color})">${value}</b>`).length-1,12)
     assert.equal(html.split(`fill="var(--${color})"`).length-1,value ? 12 : 0)
   }
 })
