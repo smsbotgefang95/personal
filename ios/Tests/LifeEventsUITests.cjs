@@ -6266,3 +6266,38 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     assert.match(select('.le-detail').textContent,/Earlier text/)
   })
 }
+
+for (const kind of ['write','new']) test('iPhone keeps audio input mounted through Files cancel and retry for '+kind, async t => {
+  const {select,click} = await screen(t,true)
+  const w = select('main').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
+  w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
+  await click('compose')
+  await click(kind)
+  select('[data-page=audio]').click()
+  const dialog = select('.page-capture')
+  const input = dialog.querySelector('input[type=file]')
+  assert.equal(input.accept,'.m4a,.wav,.mp3')
+  let opens = 0
+  input.onclick = () => opens++
+  dialog.querySelector('.choose').click()
+  input.dispatchEvent(new w.Event('cancel'))
+  dialog.querySelector('.choose').click()
+  assert.equal(opens,2)
+  assert.ok(input.isConnected)
+  const bridge = w.webkit.messageHandlers.journal
+  const original = bridge.postMessage.bind(bridge)
+  let imports = 0
+  bridge.postMessage = async msg => {
+    if (msg.op !== 'journalAttachment') return original(msg)
+    imports++
+    assert.equal(msg.ext,'wav')
+    return 'tone.wav'
+  }
+  Object.defineProperty(input,'files',{value:[new w.File(['tone'],'tone.wav')]})
+  input.dispatchEvent(new w.Event('change',{bubbles:true}))
+  for (let i=0; dialog.open && i<50; i++) await new Promise(resolve=>setTimeout(resolve,10))
+  assert.equal(imports,1)
+  assert.match(select('.page-extras').textContent,/Audio 1/)
+  assert.equal(input.onchange,null)
+})
