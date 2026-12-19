@@ -297,6 +297,14 @@ struct TimeTrackerTests {
     #endif
 
     @MainActor static func main() async throws {
+        let island = IslandTaskLabel("  👩🏽‍💻  Write \n draft  ")
+        precondition(island.full == "👩🏽‍💻 Write draft" && island.short == "Write draft")
+        precondition(IslandTaskLabel("✏️ 计划").short == "计划")
+        precondition(IslandTaskLabel("📚Read").short == "Read")
+        precondition(IslandTaskLabel("🎧").short == "🎧")
+        precondition(IslandTaskLabel("3D design").short == "3D design")
+        precondition(IslandTaskLabel("#1 Review").short == "#1 Review")
+        precondition(IslandTaskLabel("Work_A").short != IslandTaskLabel("Work_B").short)
         let date = try Date("2026-03-09T03:30:00Z", strategy: .iso8601)
         let due = DueTasks(.today, now: date)
         precondition(due.today == "2026-03-08" && due.tomorrow == "2026-03-09")

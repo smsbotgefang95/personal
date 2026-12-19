@@ -28,7 +28,7 @@ Use **Settings → Disconnect** to remove the key, local favorites and widget da
 ## Quick controls
 
 - **Lock Screen** — Start a timer and allow Live Activities if iOS asks. Stop it, switch straight to the suggested activity or tap the list icon to pick another. Unlock the phone if prompted. If you prefer to keep activity names private, turn off **Show timer on Lock Screen** in Time Tracker settings. Dismissing the Live Activity leaves the timer running.
-- **Dynamic Island** — On supported phones, press and hold the timer to see the same controls. Tap the timer to open the full list.
+- **Dynamic Island** — The compact view shows the task on the left and elapsed time on the right. Longer names can lose their leading emoji, wrap or shorten. Press and hold to see more detail and the timer controls. Tap to open the full list. When iOS uses the minimal view for competing Live Activities, only the status icon appears.
 - **Home Screen** — Touch and hold the Home Screen, choose **Edit → Add Widget**, search for **Time Tracker**, then add the small or medium size. When idle, small shows up to two shortcuts and medium shows four. During tracking, both show elapsed time and Stop. Medium also has two switches. Starred activities come first, then recent activities. The running activity is excluded.
 
 The clocks advance locally from the confirmed start time. When push is configured, the server sends web changes directly to the Live Activity. If delivery is delayed or unavailable, open Time Tracker to refresh. After 15 minutes without a fresh snapshot the surfaces indicate the last known state. A stale tap never retries against a newer timer. If the service cannot confirm a change, check the current timer before trying again.

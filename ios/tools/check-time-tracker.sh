@@ -15,6 +15,7 @@ swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -module-cache-pat
     ios/TimeTrackerShared/TrackerSurface.swift ios/TimeTracker/HistoryModel.swift \
     ios/TimeTracker/Tracker{Model,Transport,Store}.swift \
     ios/TimeTracker/ActivitySearch.swift macos/TimeTracker/ActivitySearchRank.swift \
+    ios/TimeTrackerWidgets/IslandTaskLabel.swift \
     ios/Tests/TimeTrackerTests.swift -o "$work/tracker-tests"
 python3 - "$work" <<'PY'
 from pathlib import Path

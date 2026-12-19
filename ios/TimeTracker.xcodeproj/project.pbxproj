@@ -25,6 +25,7 @@
 		B20100000000000000000015 /* TimeTrackerWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000015 /* TimeTrackerWidgets.swift */; };
 		B20100000000000000000016 /* QuickTimerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000016 /* QuickTimerWidget.swift */; };
 		B20100000000000000000017 /* TimerLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000017 /* TimerLiveActivity.swift */; };
+		B2010000000000000000001A /* IslandTaskLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1010000000000000000001A /* IslandTaskLabel.swift */; };
 		B20100000000000000000012 /* TrackerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000012 /* TrackerSurface.swift */; };
 		B20100000000000000000013 /* TimerControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000013 /* TimerControlIntent.swift */; };
 		B10100000000000000000019 /* TimeTrackerWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10100000000000000000019 /* TimeTrackerWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -76,6 +77,7 @@
 		F10100000000000000000015 /* TimeTrackerWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTrackerWidgets.swift; sourceTree = "<group>"; };
 		F10100000000000000000016 /* QuickTimerWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickTimerWidget.swift; sourceTree = "<group>"; };
 		F10100000000000000000017 /* TimerLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerLiveActivity.swift; sourceTree = "<group>"; };
+		F1010000000000000000001A /* IslandTaskLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandTaskLabel.swift; sourceTree = "<group>"; };
 		F10100000000000000000018 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F10100000000000000000019 /* TimeTrackerWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TimeTrackerWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -145,6 +147,7 @@
 				F10100000000000000000015 /* TimeTrackerWidgets.swift */,
 				F10100000000000000000016 /* QuickTimerWidget.swift */,
 				F10100000000000000000017 /* TimerLiveActivity.swift */,
+				F1010000000000000000001A /* IslandTaskLabel.swift */,
 				F10100000000000000000018 /* Info.plist */,
 			);
 			path = TimeTrackerWidgets;
@@ -280,6 +283,7 @@
 				B20100000000000000000015 /* TimeTrackerWidgets.swift in Sources */,
 				B20100000000000000000016 /* QuickTimerWidget.swift in Sources */,
 				B20100000000000000000017 /* TimerLiveActivity.swift in Sources */,
+				B2010000000000000000001A /* IslandTaskLabel.swift in Sources */,
 				B20100000000000000000012 /* TrackerSurface.swift in Sources */,
 				B20100000000000000000013 /* TimerControlIntent.swift in Sources */,
 			);
@@ -328,14 +332,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = TimeTracker/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -351,14 +355,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = TimeTracker/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -374,12 +378,12 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTrackerWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -397,12 +401,12 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTrackerWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
