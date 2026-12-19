@@ -30,26 +30,36 @@ struct BreakClockTests {
         precondition(clock.ringing(1800))
         let due = clock
 
-        // No minimum pause. Mouse movement alone doesn't acknowledge the bell.
-        clock.sample(now: 1801, idle: 0, keyDowns: 1800)
-        precondition(clock.ringing(1801))
-        clock.sample(now: 1802, idle: 0, keyDowns: 1801)
-        precondition(!clock.ringing(1802) && clock.deadline == 3602)
-        for second in 1803...3602 {
+        // Continued typing must leave the overdue reminder ringing.
+        for second in 1801...1860 {
+            clock.sample(now: Double(second), idle: 0, keyDowns: UInt32(second))
+            precondition(clock.ringing(Double(second)) && clock.deadline == 1800)
+        }
+        clock.sample(now: 1875, idle: 15, keyDowns: 1860)
+        precondition(!clock.ringing(1875) && clock.deadline == 1800)
+        clock.sample(now: 1876, idle: 0, keyDowns: 1860)
+        precondition(!clock.ringing(1876) && clock.deadline == 1800)
+        clock.sample(now: 1877, idle: 0, keyDowns: 1861)
+        precondition(clock.deadline == 3677 && !clock.ringing(1877))
+        for second in 1878...3678 {
             clock.sample(now: Double(second), idle: 0, keyDowns: UInt32(second))
         }
-        precondition(clock.deadline == 3602 && clock.ringing(3602))
-        clock.sample(now: 3603, idle: 0, keyDowns: 3605)
-        precondition(clock.deadline == 5403 && !clock.ringing(3603))
+        precondition(clock.deadline == 3677 && clock.ringing(3678))
 
-        // Return after a short break, including before the 15-second quiet point.
-        for pause in [1.0, 10, 15, 15.5, 20, 60, 120, 299] {
+        // A new mouse event interrupts an unfinished break.
+        clock = due
+        clock.sample(now: 1810, idle: 0, keyDowns: 1800)
+        clock.sample(now: 1820, idle: 0, keyDowns: 1801)
+        precondition(clock.ringing(1820))
+
+        for pause in [1.0, 10, 14.99, 15, 15.5, 20, 60, 120, 299] {
             clock = due
             let back = 1800 + pause
             clock.sample(now: back - 0.5, idle: pause - 0.5, keyDowns: 1800)
             precondition(clock.ringing(back - 0.5) == (pause - 0.5 < 15))
             clock.sample(now: back, idle: 0, keyDowns: 1801)
-            precondition(!clock.ringing(back) && clock.deadline == back + 1800)
+            precondition(clock.ringing(back) == (pause < 15))
+            precondition(clock.deadline == (pause < 15 ? 1800 : back + 1800))
         }
 
         // A reminder that came due while away should also clear on return.
@@ -81,7 +91,9 @@ struct BreakClockTests {
         clock.sample(now: 2101, idle: 0, keyDowns: 1820)
         precondition(clock.ringing(2101))
         clock.sample(now: 2102, idle: 0, keyDowns: 1821)
-        precondition(clock.deadline == 3902 && !clock.ringing(2102))
+        precondition(clock.ringing(2102))
+        clock.sample(now: 2117, idle: 0, keyDowns: 1822)
+        precondition(clock.deadline == 3917 && !clock.ringing(2117))
         print("Break clock tests passed")
     }
 }

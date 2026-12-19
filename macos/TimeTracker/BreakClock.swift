@@ -6,7 +6,7 @@ struct BreakClock {
     private(set) var muted = false
     private(set) var quiet = true
     private var lastInput: Double?
-    private var keyDownsWhenDue: UInt32?
+    private var lastDueKeyCount: UInt32?
 
     mutating func reset() {
         self = BreakClock()
@@ -14,26 +14,32 @@ struct BreakClock {
 
     private mutating func schedule(from now: Double, minutes: Int = 30) {
         deadline = now + Double(minutes * 60)
-        keyDownsWhenDue = nil
+        lastDueKeyCount = nil
     }
 
     mutating func sample(now: Double, idle: Double, keyDowns: UInt32) {
         guard idle.isFinite, idle >= 0, idle < 300 else { reset(); return }
         let input = now - idle
         // Also detect an idle interval crossed between samples.
-        if let lastInput, input - lastInput >= 300 { reset() }
+        let gap = input - (lastInput ?? input)
+        if gap >= 300 { reset() }
+        let wasQuiet = quiet
         quiet = idle >= 15
         lastInput = input
         if deadline == nil && idle < 2 { schedule(from: now) }
 
-        // Only a new keypress after the reminder is due starts another interval.
-        // Keep the count while quiet so returning from a break won't replay the bell.
         guard !muted, let deadline, now >= deadline else { return }
-        if let keyDownsWhenDue, keyDowns != keyDownsWhenDue {
-            schedule(from: now)
-        } else {
-            keyDownsWhenDue = keyDowns
+        // Once the break qualifies, stay silent through mouse movement until a keypress.
+        // The returning input may cross 15 seconds between two one-second samples.
+        if let lastDueKeyCount {
+            quiet = quiet || wasQuiet || gap >= 15
+            if quiet && keyDowns != lastDueKeyCount {
+                schedule(from: now)
+                quiet = false
+                return
+            }
         }
+        lastDueKeyCount = keyDowns
     }
 
     func ringing(_ now: Double) -> Bool {

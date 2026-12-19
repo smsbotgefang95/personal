@@ -4,7 +4,7 @@ This app requires macOS 14 or later. It uses the same Swift timer, transport, hi
 
 ## Daily use
 
-- The menu bar bell reminds you to take a break after 30 minutes of Mac use. Once the reminder is due, the next keypress clears it and starts another 30 minutes. Typing during the countdown keeps the same deadline. The bell goes quiet after 15 seconds without input. Five minutes away, locking the screen, or sleep resets the cycle. Click the bell to mute or unmute, or right-click to snooze. This works independently of the task timer and uses only input timing and a keypress count.
+- The menu bar bell reminds you to take a break after 30 minutes of Mac use. While you keep working, the reminder repeats every 15 seconds. After 15 consecutive seconds without keyboard or mouse input, the bell goes quiet and waits for your next keystroke to start another 30 minutes. Five minutes away, locking the screen, or sleep resets the cycle. Click the bell to mute or unmute, or right-click to snooze. This works independently of the task timer and uses only input timing and a keypress count.
 - Click the Dock icon or menu bar timer, or press **Control–Option–T**. Choose **Try with sample activities** to practice. Choose **Settings → Exit demo** before connecting.
 - Enter the same private Time Analysis admin key used on the iPhone. The app verifies it over HTTPS and saves it in a separate Mac Keychain item. Keep the key out of chat, source files, launch arguments, and logs.
 - Type an activity or list name. Use ↑ and ↓ to move and Return to start or switch. Click the star for a Mac-only favorite. **Stop** finishes the current interval. Closing the panel, sleeping, and quitting leave the server timer running.
