@@ -3249,3 +3249,28 @@ body {
   border:7px solid transparent; border-radius:50%; background:#141414bf padding-box;
   font:500 22px/30px system-ui; color:white; text-align:center;
 }
+
+/* Keep each daily prompt closer to its answers than to the previous group. */
+#le-journal .le-story.le-prose button.le-texttap:has(.le-review-question) {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+#le-journal .le-review-question {
+  display: block;
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.35;
+  margin-block: 1em .32em;
+}
+#le-journal .le-review-question:first-child { margin-top: .25em; }
+#le-journal .le-review-answer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .52em;
+  padding-inline-start: .55em;
+  line-height: 1.5;
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+#le-journal .le-review-answer + .le-review-answer { margin-top: .18em; }
+#le-journal .le-review-answer > span:first-child { color: var(--pine); font-weight: 700; }

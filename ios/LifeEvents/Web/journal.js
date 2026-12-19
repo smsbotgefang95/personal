@@ -301,7 +301,10 @@
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => {
     if (!x.journal && !x.raw.noteFormat) return noteHTML(text)
-    if (x.raw.focusDate && !x.raw.noteFormat) text = bulletNotes(text, true)
+    if (x.raw.focusDate && !x.raw.noteFormat) {
+      const reflection = Journal.reflectionHTML(text, esc)
+      if (reflection) return reflection
+    }
     const html = x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false) : esc(text)
     // A single Return and older blank-line separators each get one gap.
     return html.replace(/\r?\n(?:[ \t]*\r?\n)*/g, '<span class="le-paragraph-gap"></span>')

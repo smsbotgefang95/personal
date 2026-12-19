@@ -288,7 +288,7 @@ window.LifeFocus = function lifeFocus({
       return [...evening,...steps].map((q,i)=>fields['answer'+i]?'<h4>'+esc(q)+'</h4>'+answerNote(fields['answer'+i]):'').join('')
     }
     const {body}=Journal.dailyText(saved.raw,day)
-    return (body?'<p class="bk-prose" style="white-space:pre-wrap">'+esc(Journal.bulletNotes(body,true))+'</p>':'')+
+    return (body?'<p class="bk-prose" style="white-space:pre-wrap">'+(Journal.reflectionHTML(body,esc)||esc(body))+'</p>':'')+
       (saved.lesson?'<h4>What I learned</h4>'+answerNote(saved.lesson):'')+
       link('read','Open saved reflection',saved.id)
   }

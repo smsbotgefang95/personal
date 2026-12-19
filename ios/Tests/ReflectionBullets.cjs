@@ -9,3 +9,11 @@ test('reflection questions stay plain and each answer gets one marker', () => {
   assert.equal(bulletNotes('Free text',true),'Free text')
   assert.equal(bulletNotes('First\r\nSecond'),'• First\n• Second')
 })
+test('questions and answers render separately without interpreting markup', () => {
+  const {reflectionHTML} = require('../LifeEvents/Web/model.js')
+  const html = reflectionHTML([evening[0],'<test>','Another','',evening[1],'1. Last'].join('\n'),s=>s.replaceAll('<','&lt;'))
+  assert.equal(html.match(/class="le-review-question"/g).length,2)
+  assert.equal(html.match(/class="le-review-answer"/g).length,3)
+  assert.ok(html.includes('&lt;test>') && html.includes('>1.</span>'))
+  assert.equal(reflectionHTML('Regular journal',String),'')
+})

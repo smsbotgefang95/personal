@@ -88,6 +88,19 @@ const Journal = (() => {
       })
       .join('\n')
   }
+  // Inline elements keep the entire journal preview a single tap target.
+  function reflectionHTML(text, escape) {
+    const lines = bulletNotes(text, true).split('\n')
+    const first = lines.findIndex(line => dailyQuestions.includes(line.trim()))
+    if (first < 0) return ''
+    const intro = escape(lines.slice(0, first).join('\n').trimEnd())
+    return intro + lines.slice(first).filter(line => line.trim()).map(line => {
+      const value = line.trim()
+      if (dailyQuestions.includes(value)) return '<strong class="le-review-question">'+escape(value)+'</strong>'
+      const [, marker, answer] = value.match(/^(•|[-*]|\d+[.)])\s*([\s\S]*)$/)
+      return '<span class="le-review-answer"><span>'+escape(marker)+'</span><span>'+escape(answer)+'</span></span>'
+    }).join('')
+  }
   const lessonText=lesson=>evening[4]+'\n'+lesson
   // Older daily entries included the lesson in both editable fields. Only
   // collapse the exact generated block. Preserve differing or extended prose.
@@ -747,7 +760,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed, dailyPrompts, bulletNotes, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
+    entryTags, publishReviewed, dailyPrompts, bulletNotes, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,
