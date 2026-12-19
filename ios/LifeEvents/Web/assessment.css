@@ -127,7 +127,7 @@
 .la-review .la-result :is(b,small:last-child) {text-align:right}
 .la-review .la-wheel {
   --la-low:light-dark(#b23c40, #ff9393);
-  --la-mid:light-dark(#935900, #ffc266);
+  --la-mid:light-dark(#c69d41, #dbb961);
 }
 #le-journal .la-review .la-answer-text p {white-space:pre-wrap;margin-top:4px;color:var(--body)}
 #le-journal .la-review .la-trend button {

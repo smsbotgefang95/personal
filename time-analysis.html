@@ -4038,6 +4038,7 @@
   let recentTaskHistoryWarmupScheduled = false;
   let taskCatalogEntries = [];
   let timePayload = { entries: [], activeEntry: null, taskOverrides: {}, taskMerges: {}, updatedAt: null };
+  let timeCacheWriteFailed = false;
   let privateTimeSyncState = { mode: "idle", message: "", updatedAt: "", lastSuccessAt: "" };
   let timeAdminKey = "";
   let timeAdminKeyDialogResolve = null;
@@ -5358,13 +5359,17 @@
 
   function cleanClientPayload(payload) {
     const entries = Array.isArray(payload?.entries) ? payload.entries : [];
-    const rawActiveEntry = payload?.activeEntry && payload.activeEntry.id ? payload.activeEntry : null;
-    const activeEntry = rawActiveEntry
+    const deletedEntryKeys = cleanDeletedEntryKeys(payload?.deletedEntryKeys);
+    const deleted = new Set(deletedEntryKeys);
+    const removed = (entry) => deleted.has(`id:${entry.id}`) ||
+      (entry.pendingTimerId && deleted.has(`id:${entry.pendingTimerId}`));
+    const rawActiveEntry = payload?.activeEntry;
+    const activeEntry = rawActiveEntry?.id && !removed(rawActiveEntry)
       ? { ...rawActiveEntry, alarmMuted: rawActiveEntry.alarmMuted === true }
       : null;
     let repaired = false;
     const cleanEntries = entries
-      .filter((entry) => entry && entry.id && entry.start && entry.stop)
+      .filter((entry) => entry && entry.id && entry.start && entry.stop && !removed(entry))
       .map((entry) => {
         const result = repairMalformedSleepSplit(entry);
         if (result.repaired) repaired = true;
@@ -5376,7 +5381,7 @@
       trackerRevision: cleanLabel(payload?.trackerRevision, "initial"),
       taskOverrides: cleanTaskOverrides(payload?.taskOverrides),
       taskMerges: cleanTaskMerges(payload?.taskMerges),
-      deletedEntryKeys: cleanDeletedEntryKeys(payload?.deletedEntryKeys),
+      deletedEntryKeys,
       updatedAt: repaired ? isoNow() : (payload?.updatedAt || null)
     };
   }
@@ -5393,6 +5398,9 @@
   }
 
   function readLocalTimePayload() {
+    // A large history can exceed browser storage. Never reload a previous
+    // timer snapshot in place of this tab's more recent in-memory state.
+    if (timeCacheWriteFailed) return cleanClientPayload(timePayload);
     try {
       const stored = localStorage.getItem(TIME_LOCAL_PAYLOAD_STORAGE);
       return stored ? cleanClientPayload(JSON.parse(stored)) : cleanClientPayload(timePayload);
@@ -5404,7 +5412,10 @@
   function writeLocalTimePayload(payload) {
     try {
       localStorage.setItem(TIME_LOCAL_PAYLOAD_STORAGE, JSON.stringify(cleanClientPayload(payload)));
-    } catch (error) {}
+      timeCacheWriteFailed = false;
+    } catch (error) {
+      timeCacheWriteFailed = true;
+    }
   }
 
   function cleanPrivateTimeSyncState(value) {
@@ -5499,23 +5510,39 @@
     renderPrivateTimeSyncState();
   }
 
-  function mergeTimePayloads(serverPayload, localPayload, { preferServer = false } = {}) {
+  function mergeTimePayloads(serverPayload, localPayload, { preferServer = false, timerConflict = false } = {}) {
     const serverClean = cleanClientPayload(serverPayload);
     const localClean = cleanClientPayload(localPayload);
-    // A recently edited task (or a fast client clock) must never resurrect
-    // a stopped timer or replace a timer another device has started.
-    const changed = serverClean.trackerRevision !== localClean.trackerRevision;
-    if (changed) {
-      const serverIds = new Set(serverClean.entries.map((entry) => entry.id));
-      if (serverClean.activeEntry) serverIds.add(serverClean.activeEntry.id);
-      // A rejected switch may have optimistically closed the same interval,
-      // including a second, independently numbered half of overnight sleep.
+    const closed = new Map(serverClean.entries.map((entry) => [entry.id, entry]));
+    const deleted = new Set(serverClean.deletedEntryKeys);
+    const localTimer = localPayload?.activeEntry?.id;
+    let useServerTimer = timerConflict || serverClean.trackerRevision !== localClean.trackerRevision ||
+      (localTimer && (closed.has(localTimer) || deleted.has(`id:${localTimer}`)));
+    localClean.entries = localClean.entries.filter((entry) => {
+      // Old browsers did not mark pending timer stops. They stamped the
+      // completion with its stop time, even when replaying a closed timer.
+      // Keep explicit history edits and uncontested offline completions.
+      const previous = closed.get(entry.id);
+      if (previous && previous.start === entry.start && previous.stop === entry.stop) return true;
+      const timerId = entry.pendingTimerId || entry.id;
+      const timerStop = entry.pendingTimerId || (/^(native|phone|voice)-/.test(entry.id) &&
+        (!entry.updatedAt || timestampMs(entry.updatedAt) === timestampMs(entry.stop)));
+      if (timerStop && (closed.has(timerId) || deleted.has(`id:${timerId}`))) {
+        // Reject the associated switch or stop without discarding an
+        // unrelated offline timer just because old history was deleted.
+        if (!localTimer || localClean.activeEntry?.start === entry.stop) useServerTimer = true;
+        return false;
+      }
+      return true;
+    });
+    if (useServerTimer && serverClean.activeEntry) {
+      const activeId = serverClean.activeEntry.id;
       localClean.entries = localClean.entries.filter((entry) =>
-        !entry.pendingTimerId || !serverIds.has(entry.pendingTimerId));
+        entry.id !== activeId && entry.pendingTimerId !== activeId);
     }
     return cleanClientPayload({
       entries: mergeTimePayloadEntries(serverClean.entries, localClean.entries, { preferServer }),
-      activeEntry: changed ? serverClean.activeEntry : mergedActiveEntry(serverClean, localClean, { preferServer }),
+      activeEntry: useServerTimer ? serverClean.activeEntry : mergedActiveEntry(serverClean, localClean, { preferServer }),
       trackerRevision: serverClean.trackerRevision,
       taskOverrides: mergePayloadRecordMaps(serverClean.taskOverrides || {}, localClean.taskOverrides || {}, { preferServer }),
       taskMerges: mergePayloadRecordMaps(serverClean.taskMerges || {}, localClean.taskMerges || {}, { preferServer }),
@@ -5557,8 +5584,8 @@
   }
 
   function timePayloadEntryTimestamp(entry) {
-    return Math.max(
-      timestampMs(entry?.updatedAt),
+    // Match the server's explicit edit clock, including shortened intervals.
+    return timestampMs(entry?.updatedAt) || Math.max(
       timestampMs(entry?.stop),
       timestampMs(entry?.start),
       timestampMs(entry?.createdAt)
@@ -5579,7 +5606,11 @@
         const existingTs = timePayloadEntryTimestamp(existing.entry);
         const nextTs = timePayloadEntryTimestamp(entry);
         const sourceWinsTie = source !== existing.source && (preferServer ? source === "server" : source === "local");
-        if (nextTs > existingTs || (nextTs === existingTs && (sourceWinsTie || index < existing.index))) {
+        const hasEdit = Boolean(timestampMs(entry.updatedAt));
+        const existingHasEdit = Boolean(timestampMs(existing.entry.updatedAt));
+        const moreRecent = hasEdit !== existingHasEdit ? hasEdit : nextTs > existingTs;
+        const tied = hasEdit === existingHasEdit && nextTs === existingTs;
+        if (moreRecent || (tied && (sourceWinsTie || index < existing.index))) {
           byId.set(key, { entry, source, index });
         }
       });
@@ -5646,8 +5677,10 @@
     const localClean = cleanClientPayload(localPayload);
     if (!timePayloadHasPrivateData(localClean)) return false;
     if (localClean.trackerRevision === serverClean.trackerRevision) {
-      if (!timePayloadHasPrivateData(serverClean) || latestTimePayloadDate(localClean) > latestTimePayloadDate(serverClean)) return true;
-      if (readPrivateTimeSyncState().mode !== "local-only") return false;
+      if (!timePayloadHasPrivateData(serverClean)) return true;
+      if (latestTimePayloadDate(localClean) > latestTimePayloadDate(serverClean)) {
+        if (JSON.stringify(merged.activeEntry) !== JSON.stringify(serverClean.activeEntry)) return true;
+      } else if (readPrivateTimeSyncState().mode !== "local-only") return false;
     }
     // After a conflict the phone can have the newest overall timestamp while
     // this browser still has an unrelated edit. Compare the remaining records.
@@ -5750,6 +5783,11 @@
           ? "The timer changed on another device. Check the running task and try again."
           : `Time API returned HTTP ${response.status}`);
         error.status = response.status;
+        if (response.status === 409) {
+          const conflict = await response.json().catch(() => null);
+          error.rejectedTimerId = cleanLabel(conflict?.rejectedTimerId, "");
+          if (error.rejectedTimerId) error.message = "This timer was already saved or overlaps recorded time. Check the day's history.";
+        }
         throw error;
       }
       return await response.json();
@@ -5805,14 +5843,20 @@
     try { server = await timeApi("GET"); } catch (_) {}
     let local = timePayload;
     const rejectedTimers = new Set();
+    if (error.rejectedTimerId) rejectedTimers.add(error.rejectedTimerId);
     for (const next of queuedTimeWrites) {
       if (next.payload.appendEntriesOnly || next.payload.trackerRevision !== write.payload.trackerRevision) continue;
       next.conflict = error;
       if (next.payload.activeEntry) rejectedTimers.add(next.payload.activeEntry.id);
       local = mergeTimePayloads(local, next.payload);
     }
-    local.entries = local.entries.filter((entry) => !rejectedTimers.has(entry.pendingTimerId));
-    timePayload = server ? mergeTimePayloads(server, local, { preferServer: true }) : local;
+    // A split sleep timer may have a separately numbered second half.
+    const rejected = local.entries.find((entry) => entry.id === error.rejectedTimerId);
+    if (rejected?.pendingTimerId) rejectedTimers.add(rejected.pendingTimerId);
+    local.entries = local.entries.filter((entry) =>
+      entry.id !== error.rejectedTimerId && !rejectedTimers.has(entry.pendingTimerId));
+    if (local.activeEntry?.id === error.rejectedTimerId) local.activeEntry = null;
+    timePayload = server ? mergeTimePayloads(server, local, { preferServer: true, timerConflict: true }) : local;
     writeLocalTimePayload(timePayload);
     showPrivateTimeLoadButton(true);
     if (server) {
@@ -6392,6 +6436,15 @@
     const currentUpdatedAt = timestampMs(timePayload.updatedAt);
     const nextUpdatedAt = timestampMs(nextPayload.updatedAt);
     if (currentUpdatedAt && nextUpdatedAt && nextUpdatedAt < currentUpdatedAt) return;
+    const activeId = nextPayload.activeEntry?.id;
+    if (activeId && (timePayload.deletedEntryKeys?.includes(`id:${activeId}`) ||
+      timePayload.entries?.some((entry) => entry.id === activeId))) return;
+    if (timePayload.deletedEntryKeys?.length) {
+      nextPayload = cleanClientPayload({
+        ...nextPayload,
+        deletedEntryKeys: mergeDeletedEntryKeys(timePayload.deletedEntryKeys, nextPayload.deletedEntryKeys)
+      });
+    }
     if (timePayload.activeEntry?.id === nextPayload.activeEntry?.id && timePayload.activeEntry?.start === nextPayload.activeEntry?.start) return;
     timePayload = nextPayload;
     renderTimePayloadState({ renderScope: "full" });

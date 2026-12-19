@@ -954,6 +954,79 @@ def completed_time_entry(active, stopped_at):
     return clean_time_entry(completed, require_stop=True)
 
 
+def conflicting_timer_id(current, proposed):
+    """Reject replayed stops and new timer overlaps before writing any part of a save.
+
+    A browser can replay a *completed* row after refreshing its timer revision.
+    A later updatedAt alone is not evidence that this is a legitimate correction.
+    Keep historical overlaps editable and allow timers to meet at an exact boundary.
+    """
+    previous = {entry["id"]: entry for entry in current["entries"]}
+    active = proposed["activeEntry"]
+    old_active = current["activeEntry"]
+    live_id = active["id"] if active else None
+    deleted = set(proposed["deletedEntryKeys"])
+    if active and (live_id in previous or f"id:{live_id}" in deleted):
+        return live_id
+
+    def automatic(key):
+        return key.startswith(("native-", "phone-", "voice-"))
+
+    # Only new or extended automatic intervals need to be checked against
+    # existing history. Do not reject metadata updates or legacy imports
+    # because two unchanged old records happen to overlap.
+    check = set()
+    if active and automatic(live_id) and (not old_active or live_id != old_active["id"]
+                                         or active["start"] != old_active["start"]):
+        check.add(live_id)
+    for row in proposed["entries"]:
+        key = row["id"]
+        if key == live_id:
+            return key
+        old = previous.get(key)
+        if old and (row["start"], row["stop"]) == (old["start"], old["stop"]):
+            continue
+        timer = automatic(key) or (old_active and key == old_active["id"])
+        if not timer and not (active and automatic(live_id)):
+            continue
+        start, stop = iso_timestamp_ms(row["start"]), iso_timestamp_ms(row["stop"])
+        if old and start >= iso_timestamp_ms(old["start"]) and stop <= iso_timestamp_ms(old["stop"]):
+            continue
+        if active and automatic(live_id) and stop > iso_timestamp_ms(active["start"]):
+            return key
+        if timer:
+            # Automatic completion stamps the stop as the edit time. A
+            # second stop must never stretch an already completed timer.
+            if old and stop == iso_timestamp_ms(row.get("updatedAt")):
+                return key
+            check.add(key)
+
+    if not check:
+        return None
+    # Sweep once, even for a backlog of multiple offline timer switches.
+    # Track the furthest end among all rows and among changed timers.
+    intervals = [(iso_timestamp_ms(row["start"]), iso_timestamp_ms(row["stop"]), row["id"])
+                 for row in proposed["entries"] if f"id:{row['id']}" not in deleted]
+    if active:
+        intervals.append((iso_timestamp_ms(active["start"]), float("inf"), live_id))
+    end = timer_end = 0
+    timer_id = None
+    for start, stop, key in sorted(intervals):
+        if start < timer_end:
+            return timer_id
+        if key in check:
+            if start < end:
+                return key
+            timer_end, timer_id = stop, key
+        end = max(end, stop)
+    return None
+
+
+def timer_conflict(key):
+    return {"ok": False, "error": "tracker_conflict", "rejectedTimerId": key,
+            "message": "This timer was already saved or overlaps recorded time. Refresh and check the day's history."}
+
+
 TIME_ENTRY_TASK_FIELDS = (
     "listId", "listName", "taskId", "taskName", "department", "priority", "section",
     "taskCategory", "taskType", "dueDate", "dueDateText", "dueTime", "startDate",
@@ -997,6 +1070,7 @@ def apply_time_voice_command(incoming, now=None):
     now = now or utc_iso_now()
     with TIME_ENTRIES_LOCK:
         payload = load_time_entries_payload()
+        previous = payload.copy()
         active = payload.get("activeEntry")
         if action == "stop":
             if not active:
@@ -1005,6 +1079,8 @@ def apply_time_voice_command(incoming, now=None):
             if completed:
                 payload["entries"] = [completed, *payload.get("entries", [])]
             payload["activeEntry"] = None
+            if rejected := conflicting_timer_id(previous, payload):
+                return 409, timer_conflict(rejected)
             payload["updatedAt"] = now
             rotate_tracker_revision(payload)
             write_time_entries(clean_time_entries_payload(payload))
@@ -1027,6 +1103,8 @@ def apply_time_voice_command(incoming, now=None):
                 payload["entries"] = [completed, *payload.get("entries", [])]
         new_active = running_time_entry(match, now)
         payload["activeEntry"] = new_active
+        if rejected := conflicting_timer_id(previous, payload):
+            return 409, timer_conflict(rejected)
         payload["updatedAt"] = now
         rotate_tracker_revision(payload)
         saved = clean_time_entries_payload(payload)
@@ -1332,6 +1410,7 @@ def tracker_request(incoming=None):
         if incoming["revision"] != snapshot["revision"]:
             return 409, {**snapshot, "ok": False, "error": "tracker_conflict",
                          "message": "The timer changed on another device. Check the current timer and try again."}
+        previous = payload.copy()
         active = payload["activeEntry"]
         now = utc_iso_now()
         next_timer = None
@@ -1360,6 +1439,8 @@ def tracker_request(incoming=None):
             raw["entries"] = completed + raw["entries"]
             payload["entries"] = completed + payload["entries"]
         payload["activeEntry"] = next_timer
+        if rejected := conflicting_timer_id(previous, payload):
+            return 409, {**snapshot, **timer_conflict(rejected)}
         rotate_tracker_revision(payload, from_phone=True)
         raw.update(activeEntry=next_timer, updatedAt=now, trackerRevision=payload["trackerRevision"])
         result = tracker_view(payload)[0]
@@ -3851,6 +3932,12 @@ class Handler(BaseHTTPRequestHandler):
                 elif payload["activeEntry"] != current["activeEntry"]:
                     rotate_tracker_revision(payload)
                 payload = merge_saved_time_history(current, payload)
+                if rejected := conflicting_timer_id(current, payload):
+                    return self.send_json(409, timer_conflict(rejected))
+                if payload["deletedEntryKeys"] != current["deletedEntryKeys"]:
+                    # Polling clients must drop deleted rows even if the
+                    # running timer did not change during the deletion.
+                    rotate_tracker_revision(payload)
                 if (append_only or incoming.get("restoreMissingHistory") is not True) and introduces_duplicate_activity(current, payload):
                     return self.send_json(422, {"ok": False, "error": "duplicate_activity",
                                                 "message": "That activity already exists in this list. Use the existing activity or choose a different name."})

@@ -134,11 +134,32 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
 })
 
 test('Life wheel matches wedge and number colors at score boundaries',()=>{
-  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[6,'la-mid'],[7,'pine'],[10,'pine']]) {
+  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'pine'],[10,'pine']]) {
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
-    assert.equal(html.split(`style="color:var(--${color})">${value}</b>`).length-1,12)
+    assert.equal(html.split(`<b style="color:var(--${color})">${value}</b>`).length-1,12)
     assert.equal(html.split(`fill="var(--${color})"`).length-1,value ? 12 : 0)
   }
+})
+
+test('Edit ratings returns to updated results and preserves reflections',async()=>{
+  const draft={...completedRatings(),step:14,values:'Keep this'}
+  const root={querySelector:()=>null}
+  let saved
+  target.window.LifeAssessment.mount(root,{today:draft.date,draft,records:[],openId:'draft',onDraft:r=>{saved=r}})
+  const click=async la=>{
+    assert.ok(root.innerHTML.includes(`data-la="${la}"`),la)
+    await root.onclick({target:{closest:()=>({dataset:{la}})}})
+  }
+  await click('edit-ratings')
+  assert.match(root.innerHTML,/Life satisfaction/)
+  assert.match(root.innerHTML,/data-la="rating:2"/)
+  await click('rating:1')
+  root.onchange({target:{name:'scores:career',value:'9'}})
+  await click('results')
+  assert.match(root.innerHTML,/<h2>Assessment results<\/h2>/)
+  assert.match(root.innerHTML,/Highest satisfaction in Career/)
+  assert.equal(saved.values,'Keep this')
+  assert.equal(saved.revising,undefined)
 })

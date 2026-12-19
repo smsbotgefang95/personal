@@ -321,7 +321,7 @@ window.LifeAssessment = (() => {
   }
 
   // Screens are derived from the saved answers. N/A removes that area's follow-up page.
-  function pages(r,previous) {
+  function pages(r,previous,showRatings=false) {
     const result=[
       {name:'Life satisfaction', draw:()=>overall(r), ready:()=>scored(r.overall)},
       {name:'Life areas', draw:()=>rateAreas(r), ready:()=>areas.every(a=>answered(r.scores[a.id])) && applicable(r).length>0}
@@ -334,7 +334,8 @@ window.LifeAssessment = (() => {
         <div class="la-reference-body" role="region" aria-label="Assessment results" tabindex="0">${ratings()}</div>
       </details>`
       result.push({name:'Assessment results',draw:()=>title('Assessment results',
-        'Review your ratings before you reflect. Open any area under Dimension details to see its scores.')+ratings(),
+        'Review your ratings before you reflect. Open any area under Dimension details to see its scores.')+btn('edit-ratings','Edit ratings')+
+        (showRatings?`<div class="la-bar" style="flex-wrap:wrap">${result.slice(0,2+applicable(r).length).map((section,i)=>btn('rating:'+i,section.name)).join('')}</div>`:'')+ratings(),
         next:r.level==='Deep'?'Continue to reflection':'Continue to priorities'})
       if(r.level==='Deep') result.push({name:'Annual review',draw:()=>title('A year ahead')+reference()+['values','vision','goals'].map(k=>comment(r,k)).join('')})
       result.push({name:'Quarterly priorities',draw:()=>prioritiesPage(r,reference)})
@@ -364,13 +365,16 @@ window.LifeAssessment = (() => {
       target.textContent=message
       if(message) target.scrollIntoView?.({block:'nearest'})
     }
+    let showRatings=false
     function form() {
-      const steps=pages(r,records.find(x=>x.date<=r.date))
+      const steps=pages(r,records.find(x=>x.date<=r.date),showRatings)
       if(full(r)) r.hasResultsStep=true
       const limit=steps.findIndex(s=>s.ready&&!s.ready())
       const max=limit<0?steps.length-1:limit
       r.step=Math.min(Number.isInteger(r.step)&&r.step>=0?r.step:0,max)
       const step=steps[r.step]
+      const resultsIndex=steps.findIndex(s=>s.name==='Assessment results')
+      if(r.step>=resultsIndex && r.revising==='ratings') delete r.revising
       const last=r.step===steps.length-1
       const jump=last?`<label class="le-field">Edit a section
         <select name="jump">${steps.map((s,i)=>`<option value="${i}" ${i===r.step?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:''
@@ -378,7 +382,7 @@ window.LifeAssessment = (() => {
       return `<div class="la-bar">${tag(r.level+' · '+status)}${btn('pause','Save for later')}</div>
         <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?steps.length+areas.length-applicable(r).length:steps.length}" value="${r.step+1}"></progress>
         ${jump}${step.draw()}
-        ${nav(r.step?btn('back','Back'):'',r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
+        ${nav(r.step?btn('back','Back'):'',r.revising==='ratings'?btn('results','Return to results'):r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
     }
     function result() {
       const previous=records[records.indexOf(current)+1]
@@ -405,6 +409,7 @@ window.LifeAssessment = (() => {
     }
     function remember() {return writing=write()}
     function move(to) {
+      showRatings=false
       r.step=to
       render()
       remember()
@@ -495,8 +500,18 @@ window.LifeAssessment = (() => {
         error('')
         return remember()
       }
+      if(action==='edit-ratings') {
+        showRatings=!showRatings
+        render(false)
+        find(showRatings?'[data-la="rating:0"]':'[data-la="edit-ratings"]')?.focus()
+        return
+      }
+      if(action==='rating') {
+        r.revising='ratings'
+        return move(Number(arg))
+      }
       if(action==='back') return move(r.step-1)
-      if(action!=='next' && action!=='review') return
+      if(action!=='results' && action!=='next' && action!=='review') return
       const step=pages(r)[r.step]
       if(step.ready&&!step.ready()) {
         const first=Array.from(root.querySelectorAll('select')).find(el=>el.value==='')
@@ -507,6 +522,7 @@ window.LifeAssessment = (() => {
         return
       }
       if(r.step===1) r.priorities=r.priorities.filter(id=>scored(r.scores[id]))
+      if(action==='results') return move(pages(r).findIndex(s=>s.name==='Assessment results'))
       move(action==='review'?pages(r).length-1:r.step+1)
     }
     root.onclick=click

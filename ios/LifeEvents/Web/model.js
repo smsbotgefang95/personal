@@ -72,8 +72,66 @@ const Journal = (() => {
     'What am I grateful for?','What did I learn?','What would I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
   const steps=['What mattered today that I hadn’t planned?','What got in the way of my intentions?',
     'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
-  const dailyPrompts={morning,evening,steps}
+  const ahead=['What should I continue?','What should I change?','What should I stop doing?','What deserves more attention?']
+  const dailyPrompts={morning,evening,steps,ahead}
   const dailyQuestions=[...evening,...steps]
+  const reviewEmoji = [
+    '🌟','🧗','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
+    '🎁','🚧','🧭','↩️','🔧'
+  ]
+  const morningEmoji = ['🌅','💛','🤝','😊','🌱','🍃']
+  const promptIcons = new Map()
+  for (const [questions, icons] of [[morning,morningEmoji],[dailyQuestions,reviewEmoji],[ahead,['🔄','🌱','🛑','🔍']]]) {
+    questions.forEach((question,i)=>promptIcons.set(question,icons[i]))
+  }
+  function reviewPrompt(question, escape, icon = promptIcons.get(question)) {
+    if (!icon) return escape(question)
+    return '<span aria-hidden="true">'+icon+'</span> <em class="le-review-prompt">'+escape(question)+'</em>'
+  }
+  const styledReview = kind => ['Weekly','Monthly','Quarterly'].includes(kind)
+  const periodIcons = {
+    Highlight:'🌟',Challenge:'🧗',Lesson:'💡',Focus:'🎯',
+    Mood:'😊',Energy:'⚡','Life areas':'🧭',
+    Pride:'🏆',Joy:'😊','Self-knowledge':'🪞',Habits:'🔄',Direction:'🧭'
+  }
+  function periodPrompt(kind, label, question, escape) {
+    if (!styledReview(kind)) return escape(question)
+    return reviewPrompt(question, escape, periodIcons[label])
+  }
+  function bulletNotes(text, reflection = false, questions = dailyQuestions) {
+    let answering = !reflection
+    return text
+      .split(/\r\n?|\n/)
+      .map((line) => {
+        if (reflection && questions.includes(line.trim())) {
+          answering = true
+          return line
+        }
+        if (!answering || !line.trim() || /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)) return line
+        return line.replace(/^(\s*)/, '$1• ')
+      })
+      .join('\n')
+  }
+  function answerLine(value, escape) {
+    const [, marker, answer] = value.match(/^(•|[-*]|\d+[.)])\s*([\s\S]*)$/)
+    return '<span class="le-review-answer"><span>'+escape(marker)+'</span><span>'+escape(answer)+'</span></span>'
+  }
+  function answerHTML(text, escape) {
+    return bulletNotes(text).split('\n').filter(line=>line.trim())
+      .map(line=>answerLine(line.trim(),escape)).join('')
+  }
+  // Inline elements keep the entire journal preview a single tap target.
+  function reflectionHTML(text, escape, questions = dailyQuestions) {
+    const lines = bulletNotes(text, true, questions).split('\n')
+    const first = lines.findIndex(line => questions.includes(line.trim()))
+    if (first < 0) return ''
+    const intro = escape(lines.slice(0, first).join('\n').trimEnd())
+    return intro + lines.slice(first).filter(line => line.trim()).map(line => {
+      const value = line.trim()
+      if (questions.includes(value)) return '<span class="le-review-question">'+reviewPrompt(value, escape)+'</span>'
+      return answerLine(value, escape)
+    }).join('')
+  }
   const lessonText=lesson=>evening[4]+'\n'+lesson
   // Older daily entries included the lesson in both editable fields. Only
   // collapse the exact generated block. Preserve differing or extended prose.
@@ -733,7 +791,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed, dailyPrompts, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
+    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, styledReview, periodPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,

@@ -296,18 +296,16 @@
     x.people.length
       ? `<div class="le-peers">${I('people', 16)}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
-  const bulletNotes = (text) =>
-    text
-      .split(/\r\n?|\n/)
-      .map((line) => {
-        if (!line.trim() || /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)) return line
-        return line.replace(/^(\s*)/, '$1• ')
-      })
-      .join('\n')
+  const bulletNotes = Journal.bulletNotes
   const noteHTML = (text) =>
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => {
     if (!x.journal && !x.raw.noteFormat) return noteHTML(text)
+    if (Journal.styledReview(x.raw.reviewPeriod?.kind) && !x.raw.noteFormat) return Journal.answerHTML(text,esc)
+    if (x.raw.focusDate && !x.raw.noteFormat) {
+      const reflection = Journal.reflectionHTML(text, esc)
+      if (reflection) return reflection
+    }
     const html = x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false) : esc(text)
     // A single Return and older blank-line separators each get one gap.
     return html.replace(/\r?\n(?:[ \t]*\r?\n)*/g, '<span class="le-paragraph-gap"></span>')
@@ -626,7 +624,7 @@
   }
   function reviewNotes({ saved, legacy }) {
     return saved.map(x => `<article class="le-recap">${compact(x)}
-      <p>${esc(x.note)}</p>
+      <p>${Journal.styledReview(x.raw.reviewPeriod?.kind)?prose(x,x.note):esc(x.note)}</p>
       ${x.lesson ? '<p><strong>Lesson</strong> · ' + esc(x.lesson) + '</p>' : ''}
       ${x.next ? '<p><strong>Next step · ' + esc(x.raw.actionStatus || 'Open') + '</strong> · ' + esc(x.next) + '</p>' : ''}
       </article>`).join('') + (legacy ? `<article class="le-recap"><strong>Earlier reflection</strong><p>${esc(legacy)}</p></article>` : '')
@@ -855,7 +853,7 @@
     return `<section class="le-quarter le-cue"><h3>Plan for ${esc(q.next)}</h3>${quarterPlanView(q.plan)}
       <h3>${esc(q.period.label)} · Saved review</h3>
       <p class="le-mini">Snapshot from ${esc(q.recorded)} with activity through ${esc(q.cutoff)}. Original entries open their latest version.</p>
-      ${quarterPanel('Original reflection',`<p class="le-note">${esc(q.reflection)}</p>`)}
+      ${quarterPanel('Original reflection',`<p class="le-note">${Journal.answerHTML(q.reflection||'',esc)}</p>`)}
       ${quarterOverview(q,false)}</section>`
   }
   function quarterlyGuide(period,resume,saved) {
@@ -875,7 +873,7 @@
       </section>
       ${previous?quarterPanel('My plan for '+period.label,quarterPlanView(previous.raw.quarterSnapshot.plan)+link('read','Open previous review',previous.id)):''}
       ${quarterOverview(q,true)}
-      ${quarterPanel('Personal reflection · 6 questions',quarterQuestions.map(([,prompt],i)=>btn('begin',esc(prompt)+I('pen'),'le-question',String(i))).join(''))}
+      ${quarterPanel('Personal reflection · 6 questions',quarterQuestions.map(([label,prompt],i)=>btn('begin','<span>'+Journal.periodPrompt(period.kind,label,prompt,esc)+'</span>'+I('pen'),'le-question',String(i))).join(''))}
       ${quarterPanel('Plan for '+q.next,'<p>Choose goals, commitments, milestones and one change for next quarter.</p>'+btn('begin',resume?'Continue draft':'Reflect &amp; plan','le-go'))}
       ${historyPanel}</div>`
   }
@@ -909,7 +907,7 @@
       ${period.kind==='Weekly'&&!state.comparing?lifeFocus().review(period,list):''}
       ${state.comparing ? comparison(summary) : `
         <section class="le-questions"><h3>Questions to explore</h3>
-          ${reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${esc(q)}</span>${I('pen')}`, 'le-question', String(i))).join('')}
+          ${reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${Journal.periodPrompt(period.kind,label,q,esc)}</span>${I('pen')}`, 'le-question', String(i))).join('')}
         </section>
         ${list.length ? `<section class="le-recap"><h3>Recorded this period</h3>
           ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${esc(v)}</p>`).join('')}
@@ -2555,7 +2553,7 @@
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
       <div class="le-row">${btn('growthMark',x.raw.growthMilestone?'Remove personal growth milestone':'Mark as personal growth milestone','le-ghost',x.id)}
       ${x.lesson.trim()?btn('growthLesson','Lesson application · '+esc(x.raw.lessonApplication?.status||'Recognized'),'le-ghost',x.id):''}</div>
- <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
+ <div class="le-reflect"><div class="le-row le-rhead">${I('leaf')}What I learned</div><p>${esc(x.raw.focusDate && x.lesson ? bulletNotes(x.lesson) : x.lesson || 'What do you want to remember about this moment?')}</p>${x.next ? `<div class="le-row le-rhead">Next step</div><p>${esc(x.next)}</p>` : ''}${link('lesson', x.next || x.lesson ? 'Edit reflection' : 'Add reflection', x.id)}</div>
  ${
    x.topic && more.length
      ? `<div class="le-cue"><div class="le-split"><h3>More on ${esc(x.topic)}</h3>${link('topic', 'See all', x.topic)}</div>${more
