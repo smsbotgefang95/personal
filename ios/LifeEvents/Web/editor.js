@@ -118,7 +118,10 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   }
   function field(name, label, placeholder = '', rows = 0) {
     let value = name === 'notes' && dailyNotes !== null ? dailyNotes : raw?.[name] ?? ''
-    if (name === 'title' && !raw && review) value = review.kind + ' review · ' + review.label
+    if (name === 'title' && !raw && review) {
+      const titles = { Monthly: '每月回顾', Quarterly: '每季度回顾', Yearly: '每年回顾' }
+      value = (titles[review.kind] ?? review.kind + ' review') + ' · ' + review.label
+    }
     if (!raw && !draft && ['title','action','notes'].includes(name) && seed?.[name]) value=seed[name]
     if (name === 'date' && !raw) value = today
     if (name === 'entryTime' && !raw) value = new Date(createdAt).toTimeString().slice(0, 5)
