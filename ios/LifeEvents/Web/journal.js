@@ -3340,7 +3340,7 @@
       else scroller.scrollTop = 0
       if (name === 'place') journalPlace.focus()
     }
-    show()
+    show(window.lifeMacPicker && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
       button(key).onclick = () => show(element.hidden ? key : null)
