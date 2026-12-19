@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import SwiftUI
 import Carbon.HIToolbox
 
@@ -30,20 +31,27 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
     private var handler: EventHandlerRef?
     private let defaults = UserDefaults.standard
     private let store = TrackerStore()
-    private var lastIcon = ""
+    private var lastIcon: String?
     private var hasLaunched = false
+    private let layoutLog = Logger(subsystem: "com.homehomehooray.personal.TimeTrackerMac", category: "MenuBar")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        defaults.register(defaults: ["showActivity": true, "useShortcut": true])
+        // Suggest a spot near the clock on crowded menu bars. Registration is
+        // a fallback only. AppKit's saved positions from Command-drag win.
+        defaults.register(defaults: [
+            "showActivity": true, "useShortcut": true,
+            "NSStatusItem Preferred Position ActivityTimer": 165,
+            "NSStatusItem Preferred Position BreakBell": 245
+        ])
         makeMenus()
-        setupBell()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        status.autosaveName = "ActivityTimer"
         let button = status.button!
-        button.imagePosition = .imageLeading
-        button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        button.font = MenuBarTimer.font
         button.target = self
         button.action = #selector(toggle)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        setupBell()
         defaults.set(!registerShortcut(), forKey: "shortcutUnavailable")
         panel.behavior = .transient
         panel.animates = false
@@ -113,23 +121,28 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
         let now = Date()
         let delayed = store.lastSync.map { now.timeIntervalSince($0) > 60 } ?? false
         let stale = store.connected && !store.isDemo && (delayed || (!store.canTrack && !store.isSaving && store.message != nil))
-        let icon = stale ? "exclamationmark.triangle" : (store.active == nil ? "timer" : "timer.circle.fill")
-        var title = ""
-        if let active = store.active {
-            let elapsed = Duration.seconds(max(0, now.timeIntervalSince(active.start)).rounded(.down))
-            let clock = elapsed.formatted(.time(pattern: .hourMinuteSecond(padHourToLength: 2)))
-            let name = active.taskName
-            let short = name.count > 16 ? String(name.prefix(15)) + "…" : name
-            title = " " + (defaults.bool(forKey: "showActivity") ? short + "  " : "") + clock
+        let label = MenuBarTimer(
+            task: store.active?.taskName,
+            elapsed: store.active.map { now.timeIntervalSince($0.start) } ?? 0,
+            showActivity: defaults.bool(forKey: "showActivity"), demo: store.isDemo, stale: stale
+        )
+        if lastIcon != label.icon {
+            lastIcon = label.icon
+            button.image = label.icon.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: "Time Tracker") }
+            button.imagePosition = label.icon == nil ? .noImage : .imageLeading
+            // A status item may be enabled but obscured. Check after AppKit
+            // lays out the new title, without logging task names or times.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                guard let self, let button = status.button, let window = button.window else { return }
+                let visible = window.occlusionState.contains(.visible)
+                let fits = button.intrinsicContentSize.width <= button.bounds.width
+                let named = store.active != nil && lastIcon == nil && !button.title.isEmpty
+                layoutLog.debug("Timer visible=\(visible) named=\(named) fits=\(fits) width=\(Int(window.frame.width))")
+            }
         }
-        if store.isDemo { title = " Demo" + title }
-        if lastIcon != icon {
-            lastIcon = icon
-            button.image = NSImage(systemSymbolName: icon, accessibilityDescription: "Time Tracker")
-        }
-        if button.title != title { button.title = title }
-        button.toolTip = stale ? "Time Tracker · Check sync before switching" : "Time Tracker" + title
-        button.setAccessibilityLabel(button.toolTip)
+        if button.title != label.title { button.title = label.title }
+        button.toolTip = label.help
+        button.setAccessibilityLabel(label.help)
     }
 
     @objc private func toggle() {
@@ -273,6 +286,7 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
 extension TimeTrackerMac {
     private func setupBell() {
         bell = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        bell.autosaveName = "BreakBell"
         let button = bell.button!
         button.target = self
         button.action = #selector(clickBell)

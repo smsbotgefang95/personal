@@ -9,6 +9,8 @@ swiftc macos/TimeTracker/BreakClock.swift macos/Tests/BreakClockTests.swift -o "
 "$work/break-tests"
 swiftc macos/TimeTracker/ActivitySearchRank.swift macos/Tests/ActivitySearchTests.swift -o "$work/search-tests"
 "$work/search-tests"
+swiftc macos/TimeTracker/MenuBarTimer.swift macos/Tests/MenuBarTimerTests.swift -o "$work/menu-bar-tests"
+"$work/menu-bar-tests"
 xcodebuild -quiet -project macos/TimeTrackerMac.xcodeproj -scheme TimeTrackerMac \
     -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
     -derivedDataPath "$work" CODE_SIGNING_ALLOWED=NO build
