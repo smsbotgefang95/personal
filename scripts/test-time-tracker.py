@@ -56,6 +56,33 @@ class TrackerCase(unittest.TestCase):
             {"listId": "home", "listName": "Personal", "taskId": "rest", "taskName": "Take a break"},
         ]}))
 
+    def test_daily_routine_midnight(self):
+        base = dict(priority="🌱 Routine_Work", recurrence="daily", dueDate=DAY, dueTime="21:10", status="todo")
+        rows = {"home|||" + str(i): dict(base, **patch) for i, patch in enumerate([
+            {}, dict(priority="🌱 Routine_Life", dueDateManualHold=DAY), dict(priority="Must_Work"),
+            dict(priority="Downtime"), dict(recurrence="weekly"), dict(dueDate="2026-12-15"),
+            dict(dueDate=""), dict(status="done"), dict(recurrence="none"),
+            dict(taskName="Sleep"), dict(taskName="🛏️ SLEEP", priority="🌱 Routine_Life")])}
+        rows["home|||sleep"] = dict(base, priority="🌱 Routine_Life")
+        self.request(switch("initial"))
+        raw = json.loads(self.store.read_text())
+        raw["taskOverrides"] = rows
+        self.store.write_text(json.dumps(raw))
+        today = API.datetime.fromisoformat(self.now.replace("Z", "+00:00")).date()
+        API.complete_daily_routines(today)
+        saved = json.loads(self.store.read_text())
+        for key, row in rows.items():
+            expected = row.copy()
+            if key in ("home|||0", "home|||1"):
+                expected.update(autoDoneDate=DAY, dueDate="2026-12-15", dueDateManaged=True,
+                                dueDateManualHold="", updatedAt=self.now)
+            self.assertEqual(saved["taskOverrides"][key], expected)
+        for field in ("entries", "activeEntry"):
+            self.assertEqual(saved[field], raw[field])
+        self.assertNotEqual(saved["trackerRevision"], raw["trackerRevision"])
+        API.complete_daily_routines(today)
+        self.assertEqual(json.loads(self.store.read_text()), saved)
+
     def request(self, body=None, *, path=PHONE, status=200, key=KEY, headers=(), content_type="application/json"):
         verb = "POST" if body is not None else "GET"
         lines = [f"{verb} {path} HTTP/1.1", "Host: localhost", *headers]

@@ -310,7 +310,7 @@ private struct HistoryActivityPicker: View {
         let matches = store.rankedSearch(search)
         List {
             if search.isEmpty {
-                if let original, !store.tasks.contains(where: { $0.id == original.id }) {
+                if let original, !store.includesActivity(original) {
                     Section("Original activity") { row(original) }
                 }
                 let shortcuts = store.favorites + store.recents.filter { !store.isFavorite($0) }

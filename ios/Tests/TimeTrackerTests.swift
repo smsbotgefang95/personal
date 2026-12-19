@@ -220,9 +220,33 @@ struct TimeTrackerTests {
         precondition(TrackerStore.rankActivities(activities, query: "") == activities)
         let nativeBreak = TrackerTask(listId: "personal", taskId: "native-task:take-a-break", taskName: "Take  A Break", listName: "Personal")
         let workBreak = TrackerTask(listId: "work", taskId: nativeBreak.taskId, taskName: catalogBreak.taskName, listName: "Work")
-        precondition(TrackerStore.searchRows([nativeBreak, catalogBreak, workBreak]) == [catalogBreak, workBreak])
-        precondition(TrackerStore.searchRows([catalogBreak, nativeBreak]) == [catalogBreak])
-        precondition(TrackerStore.searchRows([nativeBreak]) == [nativeBreak])
+        precondition(ActivityChoices([nativeBreak, catalogBreak, workBreak]).rows == [catalogBreak, workBreak])
+        precondition(ActivityChoices([catalogBreak, nativeBreak]).rows == [catalogBreak])
+        precondition(ActivityChoices([nativeBreak]).rows == [nativeBreak])
+        let copy = TrackerTask(listId: "personal", taskId: "native-task:copy", taskName: "Take a break", listName: "Personal")
+        let choices = ActivityChoices([copy, catalogBreak, nativeBreak, workBreak],
+                                      active: nativeBreak.id, recent: [copy, workBreak, workBreak],
+                                      favorites: [catalogBreak.id, copy.id])
+        precondition(choices.rows == [nativeBreak, workBreak] && choices.recent == [workBreak])
+        precondition(choices.favorites == [nativeBreak.id])
+        precondition(ActivityChoices([copy, nativeBreak]).rows == ActivityChoices([nativeBreak, copy]).rows)
+        if CommandLine.arguments.dropFirst().first == "--audit" {
+            let snapshot = try TrackerSnapshot.decode(FileHandle.standardInput.readDataToEndOfFile(), conflict: false)
+            let result = ActivityChoices(snapshot.tasks, active: snapshot.activeEntry?.key, recent: snapshot.recentTasks)
+            let all = Set(snapshot.tasks.map(ActivityChoices.Key.init))
+            precondition(all == Set(result.rows.map(ActivityChoices.Key.init)) && result.rows.count == all.count)
+            for favorite in snapshot.tasks {
+                let view = ActivityChoices(snapshot.tasks, active: snapshot.activeEntry?.key,
+                                           recent: snapshot.recentTasks, favorites: [favorite.id])
+                let shortcuts = view.rows.filter { view.favorites.contains($0.id) } +
+                    view.recent.filter { !view.favorites.contains($0.id) }
+                let ids = Set(shortcuts.map(\.id))
+                let sections = shortcuts + view.rows.filter { !ids.contains($0.id) }
+                precondition(sections.count == all.count && Set(sections.map(ActivityChoices.Key.init)) == all)
+            }
+            print("Verified", snapshot.tasks.count, "IDs across", all.count, "distinct activity choices")
+            return
+        }
         try testHistoryCalendar()
         try testDailyReview()
         let port = UInt16(CommandLine.arguments[1])!
