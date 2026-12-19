@@ -271,10 +271,18 @@
       ? paths.map(path => trail([tag(id), ...path], id)).join('')
       : tag(id)).join('') + loose.map(path => trail(path)).join('')
   }
-  function tags(x) {
+  function entryActions(x) {
+    return `<details class="le-entry-actions">
+      <summary aria-label="Entry actions">⋯</summary>
+      <div>${btn('entryHistory','Entry history','le-entry-option',x.id)}
+        ${btn('archive','Archive','le-entry-option',x.id)}
+        ${btn('askDelete','Delete','le-entry-option le-delete',x.id)}</div>
+    </details>`
+  }
+  function tags(x, actions = false) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${actions ? '<div class="le-entry-tools">'+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -2512,7 +2520,7 @@
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -2529,10 +2537,10 @@
  }
  ${x.next ? link('follow','Follow-up Center · ' + (x.raw.actionStatus || 'Open'),x.raw.actionStatus || 'Open') : ''}
  ${connections(x)}
- <details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
+ ${editable ? '' : `<details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
- <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details></div>`
+ <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}</div>`
   }
   const scopes = ['All', 'Memory', 'Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year']
   let scope = 'All'
@@ -2842,6 +2850,11 @@
     topic: filtered,
     area: filtered,
     read: detail,
+    entryHistory: () => {
+      const item = get(state.ref)
+      cover(item.title, displayDate(item))
+      return `<div class="le-length" id="le-history" data-id="${esc(item.id)}"><p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></div>`
+    },
     lesson: refForm,
     reflect: refForm,
     new: create,
@@ -2911,7 +2924,7 @@
       lesson: 'Reflection',
       reflect: 'Reflection',
       person: 'People',
-      read: 'Memory',
+      read: 'Memory', entryHistory: 'Entry history',
       tagExplorer: 'Tag Explorer', tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
@@ -3087,7 +3100,7 @@
     tagAncestors = new Map((data.tagCatalog || []).map(t =>
       [t.name.toLowerCase(), hierarchy.expand([t.name]).slice(1)]))
     parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents || []).map(name => name.toLowerCase()))
-    tagAreas = new Map((data.tagCatalog || []).map(t=>[t.name.toLowerCase(),t.area]))
+    tagAreas = new Map(resolveTagAreas(data.tagCatalog).catalog.map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
       .map(story)
@@ -3344,7 +3357,13 @@
     }
     form.revealInvalid = reveal
     if (browser) return
+    if (window.lifeMacPicker) box.closest('.le-field').before(extras)
+    const previews = document.createElement('div')
+    previews.className = 'page-previews'
+    box.closest('.le-field').after(previews)
     function renderFiles() {
+      previews.innerHTML = mediaGrid({...editor.raw, journalPlace:'', journalFiles:files})
+      loadMedia(previews)
       extras.hidden = !files.length
       extras.replaceChildren()
       for (const [i,name] of files.entries()) {
@@ -3378,6 +3397,26 @@
     dialog.onclose = stop
 
     dialog.querySelector('.cancel').onclick = () => dialog.close()
+    function finishAttachment(name,token) {
+      if (!name || !dialog.open || token !== generation || !form.isConnected) return
+      files.push(name)
+      renderFiles()
+      form.dispatchEvent(new Event('input',{bubbles:true}))
+      dialog.close()
+    }
+    async function chooseMacFile(audio,token) {
+      choose.disabled = record.disabled = true
+      status.textContent = ''
+      try {
+        const result = await native({op:'pickAttachment',audio})
+        if (!dialog.open || token !== generation || result.cancelled) return
+        if (result.error === 'size') status.textContent = 'Choose a nonempty file up to 12 MB.'
+        else if (result.error === 'format') status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
+        else if (result.name) finishAttachment(result.name,token)
+        else throw new Error('Missing attachment')
+      } catch { status.textContent = 'Could not add this file. Try another.' }
+      finally { choose.disabled = record.disabled = false }
+    }
     async function attach(blob,ext,token) {
       if (!dialog.open || token !== generation) return
       if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
@@ -3392,11 +3431,7 @@
         })
         if (!dialog.open || token !== generation) return
         const name = await native({op:'journalAttachment',data,ext})
-        if (!dialog.open || token !== generation || !form.isConnected) return
-        files.push(name)
-        renderFiles()
-        form.dispatchEvent(new Event('input',{bubbles:true}))
-        dialog.close()
+        finishAttachment(name,token)
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
@@ -3411,6 +3446,7 @@
       choose.hidden = false
       choose.textContent = audio ? 'Choose audio' : 'Choose picture'
       choose.onclick = () => {
+        if (window.lifeMacPicker) return chooseMacFile(audio,token)
         const input = document.createElement('input')
         input.type = 'file'
         input.accept = audio ? '.m4a,.wav,.mp3' : 'image/*'
@@ -3663,7 +3699,7 @@
         return render()
       }
     }
-    if (v === 'read' && !get(state.ref)) {
+    if ((v === 'read' || v === 'entryHistory') && !get(state.ref)) {
       home('timeline')
       return render()
     }
@@ -3766,12 +3802,13 @@
 
   function askDelete() {
     const item = get(state.ref)
-    if (state.view !== 'edit' || !item?.journal || !editor) return
+    const reading = state.view === 'read'
+    if (!item || (reading ? item.raw.decision : state.view !== 'edit' || !item.journal || !editor)) return
     const dialog = document.createElement('dialog')
     dialog.className = 'le-delete-dialog'
     dialog.setAttribute('aria-labelledby', 'le-delete-title')
-    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(item.raw.title) + '”?</strong>' +
-      '<p>Unsaved edits will be discarded. You can restore this entry from Recently deleted in Journal sync for 30 days.</p>' +
+    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(item.raw.title || item.title) + '”?</strong>' +
+      '<p>' + (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.</p>' +
       '<button type="button" class="le-header-link" autofocus>Cancel</button>' +
       '<button type="button" class="le-header-link le-delete">Delete entry</button>'
     dialog.onclose = () => dialog.remove()
@@ -3779,7 +3816,12 @@
     dialog.lastElementChild.onclick = () => {
       dialog.close()
       const current = get(item.id)
-      if (saving || !editor || state.ref !== item.id || !current?.journal) return
+      if (saving || state.ref !== item.id || !current) return
+      if (reading) {
+        if (state.view === 'read') run('trash', item.id)
+        return
+      }
+      if (!editor || !current.journal) return
       return commitEditor(Journal.patch(current.raw, { archived: true, deletedAt: new Date().toISOString() }), true)
     }
     app.append(dialog)
@@ -4345,6 +4387,7 @@
           state.rename = action === 'rename'
           break
         case 'sync':
+        case 'entryHistory':
         case 'read':
         case 'untagged':
         case 'entryTag':
@@ -4427,6 +4470,18 @@
     }
     target.scrollIntoView({block:'nearest'})
   }
+  document.addEventListener('click', event => {
+    const menu = app.querySelector('.le-entry-actions[open]')
+    if (menu && (!menu.contains(event.target) || event.target.closest('button'))) menu.open = false
+  }, true)
+  app.addEventListener('keydown', event => {
+    const menu = app.querySelector('.le-entry-actions[open]')
+    if (menu && event.key === 'Escape') {
+      event.preventDefault()
+      menu.open = false
+      menu.querySelector('summary').focus()
+    }
+  })
   function openEntryText(element, event) {
     if (state.view !== 'read' || saving) return
     const field = element?.dataset.direct || 'notes'
@@ -4442,7 +4497,7 @@
     }
   })
   app.addEventListener('click', (event) => {
-    if (event.target.closest('.le-entry-text') && !event.target.closest('a,button,input,select,textarea,[role="button"],[data-do]')) {
+    if (event.target.closest('.le-entry-text') && !event.target.closest('.le-entry-actions,a,button,input,select,textarea,[role="button"],[data-do]')) {
       if (!window.getSelection().isCollapsed) return
       return openEntryText(event.target.closest('[data-direct]'), event)
     }

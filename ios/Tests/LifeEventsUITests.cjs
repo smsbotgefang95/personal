@@ -73,6 +73,10 @@ async function screen(t, phone, drafts) {
           if(msg.op==='bookArchive'){bridge.archive=msg.payload;return {ok:true}}
           if(msg.op==='patterns') return {ok:true,keys:[]}
           if (msg.op === 'read') return { paired: true, cache: copy(cache), drafts: bridge.drafts }
+          if (msg.op === 'service' && msg.kind === 'history' && bridge.versions) {
+            bridge.historyId = msg.id
+            return {status:200,value:{revision,versions:bridge.versions}}
+          }
           if (msg.op === 'service' && msg.kind === 'code') {
             return { status: 200, value: { code: '01234567', seconds: 120 } }
           }
@@ -189,6 +193,50 @@ for (const phone of [true,false]) test('Life event writing page preserves dates 
   assert.equal(item.entryTime,'10:45')
   assert.equal(item.journalPlace,'Clarksburg')
   assert.equal(item.notes,'Walk')
+})
+
+for (const kind of ['write','new']) test('Mac attachment picker handles cancel, retry and save for '+kind, async t => {
+  const {select,click,field,data} = await screen(t,false)
+  const w = select('main').ownerDocument.defaultView
+  w.lifeMacPicker = true
+  w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
+  w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
+  const bridge = w.webkit.messageHandlers.journal
+  const send = bridge.postMessage.bind(bridge)
+  const calls = []
+  let reply
+  bridge.postMessage = async input => {
+    if (input.op !== 'pickAttachment') return send(input)
+    calls.push(input.audio)
+    return reply
+  }
+  await click('compose')
+  await click(kind)
+  const dialog = select('.page-capture')
+  const choose = async value => {
+    reply = value
+    dialog.querySelector('.choose').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(dialog.querySelector('.choose').disabled,false)
+  }
+  select('[data-page=photo]').click()
+  await choose({cancelled:true})
+  assert.ok(dialog.open && select('.page-extras').hidden)
+  await choose({error:'size'})
+  assert.match(dialog.querySelector('[role=status]').textContent,/12 MB/)
+  await choose({name:'test.png'})
+  assert.ok(!dialog.open && !select('.page-extras').hidden)
+  assert.match(select('.page-extras').textContent,/Photo 1/)
+  select('[data-page=audio]').click()
+  await choose({name:'tone.wav'})
+  assert.match(select('.page-extras').textContent,/Audio 2/)
+  assert.deepEqual(calls,[false,false,false,true])
+  field('title','Media')
+  field('notes','Test')
+  if (kind==='write') chooseSavedTag(select,'Add “Custom”','Custom')
+  await click('choose','Health')
+  await click('save')
+  assert.deepEqual(data().events.at(-1).journalFiles,['test.png','tone.wav'])
 })
 
 async function mergeScreen(t, phone) {
@@ -2044,6 +2092,7 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   const {select,click,remote} = await screen(t,phone)
   const name = 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE.mov'
   await remote(d => {
+    d.events[0].entryType = 'journal'
     d.events[0].appleResources = ['../Resources/'+name,'../Resources/../../private.mov']
     d.events[1].appleResources = ['../Resources/'+name.replace('mov','jpeg')]
   })
@@ -2072,6 +2121,12 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   assert.equal(select('.le-media img').hidden,false)
   select('.le-media button').click()
   assert.deepEqual(calls,[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
+  await click('entryText')
+  const previews = select('.page-previews .le-media')
+  assert.equal(previews.children.length,2)
+  assert.equal(previews.lastElementChild.querySelector('img').hidden,false)
+  previews.lastElementChild.click()
+  assert.deepEqual(calls.at(-1),['mediaOpen',photo])
 })
 
 for (const phone of [false,true]) test('Values library, origins, alignment, decisions, moments and integrity '+phone,async t=>{
@@ -4786,7 +4841,7 @@ for (const phone of [true,false]) test('Filter tags and assign a Life Area in on
   const {remote,click,action,select,data,bridge}=await screen(t,phone)
   await remote(d=>{
     Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk, Work, Notes'})
-    d.tagCatalog=[{name:'Work',area:'Career'},{name:'Unused',area:'',parents:['Work']}]
+    d.tagCatalog=[{name:'Work',area:'Career'},{name:'Unused',area:''}]
   })
   const original=copy(data())
   const input=(id,value)=>{
@@ -4849,9 +4904,10 @@ for (const phone of [true,false]) test('Direct parent filters, reviewed multi-pa
   await click('tmStart')
   await click('tmShown')
   input('search','')
-  input('area-filter','Health')
+  input('area-filter','Career')
   input('parent-filter','')
   await click('tmShown')
+  select('[data-value="Work"] input').click()
   assert.equal(select('#tm-count').textContent,'3 selected')
   await click('tmParentMode')
   input('parent-destination','p:walk')
@@ -4863,15 +4919,15 @@ for (const phone of [true,false]) test('Direct parent filters, reviewed multi-pa
   assert.equal(bridge.pushes.length,0)
   await click('tmApply')
   assert.deepEqual(data().events,original.events)
-  assert.deepEqual(data().tagCatalog[1],{name:'Trail',area:'Health',parents:['Work','Trip']})
-  assert.deepEqual(data().tagCatalog[2],original.tagCatalog[2])
+  assert.deepEqual(data().tagCatalog[1],{name:'Trail',area:'Career',parents:['Work','Trip']})
+  assert.deepEqual(data().tagCatalog[2],{...original.tagCatalog[2],area:'Career'})
   assert.deepEqual(data().tagCatalog.at(-1).parents,['Trip'])
   await click('tmUndo')
   await click('tmApply')
   assert.deepEqual(data(),original)
   input('area-filter','Career')
   await click('tmStart')
-  await click('tmShown')
+  select('[data-value="Work"] input').click()
   await click('tmParentMode')
   input('parent-destination','p:run')
   await click('tmAssign')
@@ -4905,10 +4961,11 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   await click('tmRemoveParent')
   assert.equal(select('#tm-parent-source').value,'p:old')
   await click('tmAssign')
-  assert.match(select('.tm').textContent,/3 tags · 1 skipped/)
+  assert.match(select('.tm').textContent,/3 tags · 2 skipped/)
   assert.equal(bridge.pushes.length,0)
   await click('tmApply')
   const expected=copy(original)
+  expected.tagCatalog[7].area='Career'
   expected.tagCatalog[3].parents=['Keep']
   expected.tagCatalog[4].parents=['Keep','New']
   delete expected.tagCatalog[5].parents
@@ -4933,7 +4990,7 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   pick('parent-destination','p:new')
   await click('tmAssign')
   await click('tmCancel')
-  assert.equal(select('#tm-count').textContent,'4 selected')
+  assert.equal(select('#tm-count').textContent,'5 selected')
   await click('tmAssign')
   await click('tmApply')
   expected.tagCatalog[3].parents=['New','Keep']
@@ -5004,7 +5061,7 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
     d.events.forEach((e,i)=>Object.assign(e,{entryType:'journal',entryTags:['A, Other, b, Main','B, A','C','A'][i]}))
     d.tagCatalog=[{name:'A',area:'Health',parents:['P']},{name:'B',area:'Social',parents:['A','Q','P']},
       {name:'Main',area:'Career',parents:['R']},{name:'Child',area:'',parents:['A','B','Other','Main']},
-      ...['P','Q','R','Other'].map(name=>({name,area:''}))]
+      ...['P','Q','R','Other'].map(name=>({name,area:name==='Q'?'Social':''}))]
   })
   const original=copy(data())
   const input=(id,value)=>{
@@ -5026,7 +5083,7 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
   await click('tmApply')
   assert.equal(bridge.pushes.length,1)
   assert.deepEqual(data().events,original.events.map((e,i)=>({...e,entryTags:['Main, Other','Main','Main','A'][i]})))
-  assert.deepEqual(data().tagCatalog.at(-1),{name:'Main',area:'Career',parents:['R','P','Q']})
+  assert.deepEqual(data().tagCatalog.at(-1),{name:'Main',area:'Social',parents:['R','P','Q']})
   assert.deepEqual(data().tagCatalog[0].parents,['Main','Other'])
   await click('tmUndo')
   await click('tmApply')
@@ -5046,7 +5103,7 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
   input('area','Health')
   await click('tmAssign')
   await click('tmApply')
-  assert.deepEqual(data().tagCatalog.at(-1),{name:'New',area:'Health',parents:['P','Q']})
+  assert.deepEqual(data().tagCatalog.at(-1),{name:'New',area:'Social',parents:['P','Q']})
   assert.equal(data().events[0].entryTags,'New, Other, Main')
   assert.equal(bridge.pushes.length,3)
 })
@@ -5729,7 +5786,7 @@ for (const phone of [false,true]) test('Parent Tag and Life Areas combine in mem
   await click('removeFilter','Parent Tag')
   assert.ok(!action('read','older'))
   await click('searchScope','Parent Tag')
-  assert.ok(!action('searchExact','运动'))
+  assert.ok(action('searchExact','运动'))
   assert.ok(action('searchExact','Activity'))
   await click('searchExact','Activity')
   assert.ok(action('read','first'))
@@ -6123,5 +6180,89 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     assert.equal(data().events[0].notes,'New text')
     select('.le-entry-text').dispatchEvent(new doc.defaultView.KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
     assert.ok(select('#le-editor'))
+  })
+}
+
+for (const phone of [true,false]) for (const journal of [true,false]) {
+  for (const remove of [true,false]) test('entry actions menu phone='+phone+' journal='+journal+' delete='+remove, async t => {
+    const {click,select,remote,data} = await screen(t,phone)
+    if (journal) await remote(d => { d.events[0].entryType = 'journal' })
+    await click('read','first')
+    assert.equal(select('#le-history'), null)
+    assert.doesNotMatch(select('.le-detail').textContent, /Delete this entry|Archive this memory/)
+    assert.equal(select('.le-entry-actions [data-do=entryHistory]').textContent, 'Entry history')
+    const menu = select('.le-detail-header .le-star + .le-entry-actions')
+    const doc = menu.ownerDocument
+    const summary = menu.querySelector('summary')
+    summary.click()
+    assert.ok(menu.open && !select('#le-editor'))
+    summary.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+    assert.ok(!menu.open)
+    summary.click()
+    if (remove) {
+      const proto = doc.defaultView.HTMLDialogElement.prototype
+      proto.showModal = function () { this.open = true }
+      proto.close = function () { this.onclose() }
+      await click('askDelete')
+      select('.le-delete-dialog button').click()
+      assert.ok(!menu.open && !data().events[0].archived)
+      summary.click()
+      await click('askDelete')
+      select('.le-delete-dialog button:last-child').click()
+    } else menu.querySelector('[data-do=archive]').click()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.ok(data().events[0].archived)
+    assert.equal(Boolean(data().events[0].deletedAt),remove)
+  })
+}
+
+for (const phone of [true,false]) test('Parent area cascades through descendants in preview, save and undo '+phone,async t=>{
+  const {remote,click,select,data}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Leaf',area:'Career',parents:['Child']},
+      {name:'Child',area:'Career',parents:['Root']},{name:'Root',area:'Career'},
+      {name:'Other',area:'Social'},{name:'Shared',parents:['Root','Other'],area:'Health'}]
+  })
+  const original=copy(data())
+  await click('tagManager')
+  await click('tmSelect','Child')
+  assert.match(select('.tm').textContent,/Inherited from parent/)
+  assert.ok(!select('#tm-area'))
+  await click('tmCancel')
+  await click('tmSelect','Root')
+  const picker=select('#tm-area')
+  picker.value='Intellectual'
+  picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('tmSave')
+  assert.match(select('.tm').textContent,/#Leaf · Career → Intellectual/)
+  assert.deepEqual(data(),original)
+  await click('tmApply')
+  assert.deepEqual(data().tagCatalog.map(t=>t.area),['Intellectual','Intellectual','Social','Health','Intellectual'])
+  assert.deepEqual(data().events,original.events)
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
+})
+
+for (const phone of [true,false]) for (const journal of [true,false]) {
+  test('entry history from menu phone='+phone+' journal='+journal, async t => {
+    const {click,select,remote,data,bridge} = await screen(t,phone)
+    if (journal) await remote(d => { d.events[0].entryType = 'journal' })
+    bridge.versions = [{revision:1,event:{...data().events[0],notes:'Earlier text'}}]
+    await click('read','first')
+    assert.equal(select('#le-history'),null)
+    select('.le-entry-actions summary').click()
+    await click('entryHistory')
+    assert.equal(bridge.historyId,'first')
+    assert.match(select('#le-history').textContent,/Earlier text/)
+    const restore = select('.le-version button')
+    restore.click()
+    assert.match(restore.textContent,/Confirm restore/)
+    assert.equal(data().events[0].notes,fixtures[0].notes)
+    restore.click()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(data().events[0].notes,'Earlier text')
+    await click('back')
+    assert.match(select('.le-detail').textContent,/Earlier text/)
   })
 }

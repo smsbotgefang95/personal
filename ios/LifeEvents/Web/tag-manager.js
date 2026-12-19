@@ -28,6 +28,28 @@ function tagGraph(catalog = []) {
     expand(names).some(n=>key(n)===id))}
 }
 
+// A tag has one area. Keep its own assignment when no parent has an
+// area or multiple parents disagree. Resolve ancestors before descendants.
+function resolveTagAreas(catalog = []) {
+  const index = new Map(catalog.map(t=>[t.name.toLowerCase(),t]))
+  const inherited = new Map()
+  const memo = new Map()
+  function resolve(tag) {
+    const id = tag.name.toLowerCase()
+    if (memo.has(id)) return memo.get(id)
+    memo.set(id,tag) // Guard imported cycles. The editor rejects new cycles.
+    const areas = new Set((tag.parents || []).map(n=>index.get(n.toLowerCase()))
+      .filter(Boolean).map(parent=>resolve(parent).area).filter(Boolean))
+    if (areas.size === 1) {
+      const [area] = areas
+      inherited.set(id,area)
+      if (tag.area !== area) memo.set(id,{...tag,area})
+    }
+    return memo.get(id)
+  }
+  return {catalog:catalog.map(resolve),inherited}
+}
+
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
 function createTagManager({ areas, replica, btn, esc, cover, render, notify, main }) {
@@ -69,7 +91,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if (!map.has(k)) map.set(k, {name, count: 0})
       map.get(k).count++
     }
-    for (const t of replica.view.data.tagCatalog || [])
+    for (const t of resolveTagAreas(replica.view.data.tagCatalog).catalog)
       map.set(key(t.name),{...t,count:map.get(key(t.name))?.count || 0})
     return map
   }
@@ -300,7 +322,9 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
           <p>Parents · ${(entry.parents||[]).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <p>Children · ${children(list,source).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <div class="le-row">${btn('tmParents','Edit parents','le-ghost')}${btn('tmChildren','Edit children','le-ghost')}</div></section>
-        <div class="le-block">${areaPicker()}${btn('tmSave','Preview area change','le-go')}</div>
+        <div class="le-block">${resolveTagAreas(replica.view.data.tagCatalog).inherited.has(key(source))
+          ? '<p>Life Area · '+esc(entry.area)+' · Inherited from parent tags. Edit the parent area or change the links.</p>'
+          : areaPicker()+btn('tmSave','Preview area change','le-go')}</div>
         ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : ''}
         <label>Rename or merge into<input id="tm-name" maxlength="100" value="${esc(target)}"
           placeholder="Enter a tag" autocapitalize="off" autocomplete="off"></label>
@@ -549,6 +573,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       if ((editingLink() && !old) || (needsParent && !parent)) return notify('Parent unavailable. Select again.')
       const directory = new Map(before.map(t=>[key(t.name),t]))
       assignmentChanges = []
+      const inherited = resolveTagAreas(before).inherited
       for (const id of group.ids) {
         const tag = list.get(id)
         if (!tag) return notify('Tags changed. Cancel and select again.')
@@ -569,11 +594,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
           directory.set(id,updated)
           continue
         }
-        if ((tag.area || '')===group.to) continue
+        if (inherited.has(id) || (tag.area || '')===group.to) continue
         assignmentChanges.push({name:tag.name,from:tag.area || '',to:group.to})
         directory.set(id,{...(directory.get(id) || {name:tag.name}),area:group.to})
       }
-      if (!assignmentChanges.length) return notify(old?'None of the selected tags has this parent.':'Selected tags already have this assignment.')
+      if (!assignmentChanges.length) return notify(old?'None of the selected tags has this parent.':'Selected tags already have this assignment or inherit their area.')
       if (parent && !directory.has(key(parent.name))) directory.set(key(parent.name),{name:parent.name,area:''})
       catalog = [...directory.values()]
       const summary = old ? (parent ? 'Replace #'+old.name+' with #'+parent.name : 'Remove parent #'+old.name)
@@ -672,6 +697,15 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       }
     }
     if (catalog && !undo && tagGraph(catalog).cyclic()) return notify('A tag cannot be its own ancestor. Remove the circular link.')
+    if (catalog && !undo) {
+      const resolved = resolveTagAreas(catalog).catalog
+      resolved.forEach((tag,i)=>{
+        if (tag.area === catalog[i].area) return
+        assignmentChanges ??= []
+        assignmentChanges.push({name:tag.name,from:catalog[i].area,to:tag.area})
+      })
+      catalog = resolved
+    }
     if (!rows.length && !catalog) return notify('No changes to preview.')
     preview = {deletion,mergeInfo,assignmentChanges,catalog,before,rows, revision, label, undo, conversion, batch}
     render()

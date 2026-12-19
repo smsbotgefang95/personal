@@ -94,12 +94,13 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
     if (!box) return
     const id = box.dataset.id
     const list = box.querySelector('section')
-    box.ontoggle = async () => {
-      if (!box.open) return
+    const visible = () => box.isConnected && (!box.matches('details') || box.open)
+    const load = async () => {
+      if (!visible()) return
       list.textContent = 'Checking earlier revisions…'
       try {
         const { revision, versions, truncated } = await service('history', { id })
-        if (!box.isConnected || !box.open) return
+        if (!visible()) return
         const cache = replica.cache
         const current = cache.data.events.find(e => e.id === id)
         if (!current || current.archived || cache.revision !== revision || cache.pending.length) {
@@ -148,6 +149,8 @@ window.JournalRecovery = function ({ app, replica, native, browser, esc, notify,
         if (truncated) list.append(' Some large revisions were omitted.')
       } catch { list.textContent = 'History unavailable. Reopen when connected.' }
     }
+    if (box.matches('details')) box.ontoggle = load
+    else load()
   }
   return { controls, mount() { setup(); history() } }
 }
