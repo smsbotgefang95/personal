@@ -10,6 +10,14 @@ Today places Follow-ups, All Tools and Full Dashboard directly below the date, a
 
 Review groups My Reviews, Life Balance, Discoveries and My Life Story above the selected year’s highlights. Older instructions that start at Review and name a specialist tool now start at All Tools, available from Today, Life Areas or Review. Open a life area for related tools without changing its existing memories or tags.
 
+## Life Assessment and My priorities
+
+Start from **Today → Life Assessment** or **Review → Life Assessment**. Quick is suggested monthly, Full at the end of a quarter, and Deep in December. Choose any level at any time. Rate your overall satisfaction and the 12 areas first. Full and Deep then ask about six dimensions in each applicable area. A zero is a score. N/A leaves the answer out of averages. Unfinished drafts stay on the current device.
+
+Save a review and select **Plan next steps**, or open **Today → My priorities**. Keep up to three active priorities. Pick a dimension, then write or adapt the suggested steps from a yearly goal down to one dated action. **Save plan only** keeps the plan separate from your schedule. **Save and schedule** adds or links the goal, quarterly priority, dated milestone, weekly focus and daily intention together. If the week or day is full, the app keeps your draft.
+
+Open **Why this matters** under a linked intention to revisit the week, month, quarter, year and original assessment. Completing a daily intention leaves the milestone and any linked commitment open. Archiving a plan keeps its scheduled items.
+
 ## Reusing saved work
 
 **Today → Follow-ups** starts with open records. Filter by source or status. One journal entry can have a next step and a decision review with independent statuses. Relationship promises, goal milestones, current commitment targets and dream checklists open their original records. A dashboard deferral still only hides that reminder on the dashboard.

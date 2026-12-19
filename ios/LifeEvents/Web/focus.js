@@ -1,6 +1,7 @@
 'use strict'
 // Keep plans outside the journal until a reflection is explicitly saved.
 window.LifeFocus = function lifeFocus({
+  compassLinks,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify,
@@ -57,7 +58,7 @@ window.LifeFocus = function lifeFocus({
     const p=periodData(x.plan,date)
     const weeklyTitle=priorityChoices.find(([k])=>k===x.priority)?.[1]
     return `<div class="fw-line"><span>${esc(x.title)}</span><small>${esc(x.status)}</small></div>`+
-      (weeklyTitle?note(weeklyTitle):'')+(p?note(p.label):'')
+      (weeklyTitle?note(weeklyTitle):'')+(p?note(p.label):'')+CompassFlow.trace(data,x,esc,link)
   }
   function navigation() {
     const span=view==='fwWeek'?week:{start:date,end:date}
@@ -78,7 +79,7 @@ window.LifeFocus = function lifeFocus({
       if(!canToggle(x))return describe(x)
       const done=x.status==='Completed'
       return btn('fwToggle',`<span class="fw-today-mark">${done?I('check',15):''}</span><span>${esc(x.title)}</span>`,
-        'fw-today-check',i,`aria-pressed="${done}" aria-label="${esc(x.title)}"`)
+        'fw-today-check',i,`aria-pressed="${done}" aria-label="${esc(x.title)}"`)+CompassFlow.trace(data,x,esc,link)
     }).join('')
     const editLabel=morningDraft?'Continue morning draft':day?'Edit intentions':'Set an intention'
     const plan=box('What matters today?',checklist+
@@ -97,7 +98,7 @@ window.LifeFocus = function lifeFocus({
       link('fwOpen','Where my time went','fwAlign:'+now)+
       (tomorrow?link('fwOpen','Plan tomorrow','fwDay:'+tomorrow):'')+
       link('fwOpen','Weekly focus','fwWeek:'+now)+link('fwOpen','My day in detail','fwPage:'+now))
-    return `<section class="fw-today">${plan}<div class="fw-columns">${moments}${reflection}</div>${more}</section>`
+    return `<section class="fw-today">${plan}${compassLinks()}<div class="fw-columns">${moments}${reflection}</div>${more}</section>`
   }
   function dashboard() {
     const content=items(intentions,describe,'Choose up to three intentions for today.')

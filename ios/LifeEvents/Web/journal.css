@@ -2978,6 +2978,17 @@ body {
 }
 #le-journal .fw-today > .lc-box { background:var(--sky); border:1px solid var(--dusk) }
 #le-journal .fw-today .fw-columns { margin-block:14px }
+#le-journal .lc-plan-links { display:flex; flex-wrap:wrap; gap:8px 20px; margin:6px 0 12px }
+#le-journal .lc-plan-trace { margin:0 0 8px 34px; color:var(--body); font-size:14px }
+#le-journal .lc-plan-trace summary { color:var(--pine); padding-block:7px; font-weight:550 }
+#le-journal .lc-plan-trace dl { display:grid; grid-template-columns:max-content 1fr; gap:10px 14px; margin:8px 0 4px }
+#le-journal .lc-plan-trace dt { color:var(--sub) }
+#le-journal .lc-plan-trace dd { margin:0 }
+#le-journal .lc-plan-trace button { margin-inline-end:10px }
+@container (max-width:420px) {
+  #le-journal .lc-plan-trace dl { grid-template-columns:1fr; gap:2px }
+  #le-journal .lc-plan-trace dd { margin-bottom:10px }
+}
 #le-journal .fw-today .le-link {
   width:100%; display:flex; justify-content:space-between; font-size:15px; gap:12px;
 }

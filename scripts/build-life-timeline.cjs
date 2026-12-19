@@ -31,11 +31,11 @@ emit('ios/LifeEvents/Web/food-reference.js','// Generated from the Smart Shoppin
 emit('assets/life-people.css', header + shared('people.css'))
 emit('assets/life-people.js', header + shared('people.js'))
 emit('assets/life-merge.js', header + shared('merge.js'))
-emit('assets/life-timeline.css', header + shared('journal.css') + '\n' + shared('merge-view.css'))
+emit('assets/life-timeline.css', header + ['journal.css','merge-view.css','assessment.css','compass-plan.css'].map(shared).join('\n'))
 emit(
   'assets/life-timeline.js',
   header +
-    ['model.js', 'landscape.js', 'editor.js', 'suggestions.js', 'merge-view.js', 'recovery.js', 'dashboard.js', 'growth.js', 'focus.js', 'values.js', 'relationships.js', 'legacy.js', 'book-print.js', 'bookshelf.js', 'tag-manager.js', 'tag-explorer.js', 'health.js', 'freedom.js', 'experiments.js', 'dreams.js', 'journal.js']
+    ['model.js', 'landscape.js', 'editor.js', 'suggestions.js', 'merge-view.js', 'recovery.js', 'dashboard.js', 'growth.js', 'focus.js', 'values.js', 'relationships.js', 'legacy.js', 'book-print.js', 'bookshelf.js', 'tag-manager.js', 'tag-explorer.js', 'health.js', 'freedom.js', 'experiments.js', 'dreams.js', 'assessment.js','compass-plan.js','compass.js','journal.js']
       .map(shared)
       .join('\n;\n'),
 )

@@ -6307,3 +6307,343 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
   assert.match(select('.page-extras').textContent,photo ? /Photo 1/ : /Audio 1/)
   assert.equal(input.onchange,null)
 })
+
+async function compassPress(select, selector) {
+  const button = select(selector)
+  assert.ok(button, 'Missing button ' + selector)
+  assert.ok(!button.disabled, 'Disabled button ' + selector)
+  button.click()
+  await new Promise(resolve => setImmediate(resolve))
+}
+
+async function startCareerPlan(device) {
+  const {click, select} = device
+  await click('today')
+  await click('lifePlan')
+  changeControl(select('.cp-view [name=area]'), 'career')
+  await compassPress(select, '[data-cp=add]')
+  changeControl(select('[name=dimension]'), 'Independence')
+  await compassPress(select, '[data-cp=suggest]')
+  assert.match(select('[name=annual]').value, /vacation/)
+  assert.match(select('[name=task]').value, /lead follow-up/)
+  assert.equal(select('[name=date]').value, balanceDate(0))
+}
+
+for (const phone of [false, true]) {
+  test('Compass plan saves separately from scheduling, links Today to the week and year, phone=' + phone, async t => {
+    const device = await screen(t, phone)
+    const {click, select, action, data, bridge} = device
+    const press = key => compassPress(select, '[data-cp=' + key + ']')
+    const today = balanceDate(0)
+    const monday = balanceDate((new Date(today).getUTCDay() + 6) % 7)
+    const day = () => data().focus['day:' + today].items
+    const week = () => data().focus['week:' + monday].items
+    await startCareerPlan(device)
+    const titles = {
+      annual:'Take two weeks away',
+      quarter:'Test five business days away',
+      month:'Hand off one routine process',
+      week:'Agree on three escalation rules',
+      task:'List the last three routine decisions'
+    }
+    for (const [name, value] of Object.entries(titles)) changeControl(select('[name=' + name + ']'), value)
+    assert.equal(bridge.pushes.length, 0)
+    await press('save')
+    const ids = Object.keys(data().compassPlans)
+    assert.equal(ids.length, 1)
+    const id = ids[0]
+    assert.equal(data().focus, undefined)
+    assert.equal(data().goals, undefined)
+    assert.equal(data().dashboardSettings, undefined)
+    const edit = () => compassPress(select, '[data-cp=edit][value="' + id + '"]')
+    await edit()
+    for (const [name,value] of Object.entries(titles)) assert.equal(select('[name=' + name + ']').value, value)
+    await press('activate')
+    assert.deepEqual(week().map(x => x.title), [titles.week])
+    assert.deepEqual(day().map(x => x.title), [titles.task])
+    assert.equal(day()[0].priority, week()[0].id)
+    assert.equal(week()[0].area, 'Career')
+    assert.equal(week()[0].quarter, titles.quarter)
+    const goalId = week()[0].goal
+    const goal = data().goals[goalId]
+    assert.equal(goal.title, titles.annual)
+    assert.equal(goal.horizon, 'Annual')
+    assert.deepEqual(goal.milestoneDates, [{text:titles.month,date:data().compassPlans[id].due}])
+    assert.deepEqual(Object.values(data().dashboardSettings)[0].items, [titles.quarter])
+    const firstDay = day()[0].id, firstWeek = week()[0].id
+    const pushes = bridge.pushes.length
+    await edit()
+    await press('activate')
+    assert.equal(bridge.pushes.length, pushes)
+    assert.deepEqual(Object.keys(data().compassPlans), [id])
+    assert.deepEqual(day().map(x => x.id), [firstDay])
+    assert.deepEqual(week().map(x => x.id), [firstWeek])
+    assert.deepEqual(Object.keys(data().goals), [goalId])
+    assert.deepEqual(Object.values(data().dashboardSettings)[0].items, [titles.quarter])
+    await click('today')
+    const trace = select('.lc-plan-trace')
+    assert.ok(trace)
+    for (const key of ['annual','quarter','month','week']) assert.ok(trace.textContent.includes(titles[key]), key)
+    assert.match(action('fwToggle', '0').textContent, /last three routine decisions/)
+    await click('fwToggle', '0')
+    assert.equal(day()[0].status, 'Completed')
+    assert.equal(week()[0].status, 'Unfinished')
+    assert.ok(select('.lc-plan-trace'))
+    await click('fwToggle', '0')
+    assert.equal(day()[0].status, 'Unfinished')
+    assert.deepEqual(data().events, fixtures)
+  })
+}
+
+test('Compass plan cannot overwrite a full day or leave a partial weekly priority', async t => {
+  const device = await screen(t, true)
+  const {click, field, select, data, bridge} = device
+  const today = balanceDate(0)
+  await click('today')
+  await click('fwOpen', 'fwDay:' + today)
+  for (let i = 0; i < 3; i++) field('title' + i, 'Existing item ' + i)
+  await click('fwSave')
+  const before = copy(data())
+  const pushes = bridge.pushes.length
+  await startCareerPlan(device)
+  await compassPress(select, '[data-cp=activate]')
+  assert.match(select('#le-journal').textContent, /three intentions|day is full|already full/i)
+  assert.deepEqual(data(), before)
+  assert.equal(bridge.pushes.length, pushes)
+})
+
+async function startLifeAssessment(t, phone, level) {
+  const device = await screen(t, phone)
+  const {click, select} = device
+  const press = key => compassPress(select, '[data-la="' + key + '"]')
+  const set = (name, value) => {
+    const el = select('[name="' + name + '"]')
+    assert.ok(el, 'Missing assessment answer ' + name)
+    if (el.tagName === 'SELECT') changeControl(el, value)
+    else {
+      el.value = value
+      el.dispatchEvent(new el.ownerDocument.defaultView.Event('input', {bubbles:true}))
+    }
+  }
+  await click('today')
+  await click('lifeAssessment')
+  await press('start:' + level)
+  assert.ok(select('[name=direction]'))
+  assert.equal(select('[name^="scores:"]'), null)
+  assert.equal(select('.la-metrics'), null)
+  return {...device, press, set}
+}
+
+test('Life assessment Quick keeps a private draft, distinguishes blank, zero and N/A, and reopens history', async t => {
+  const {press, set, select, data, bridge} = await startLifeAssessment(t, true, 'Quick')
+  const note = 'More time for <b>painting</b>'
+  await press('rate:8')
+  set('direction', note)
+  await press('next')
+  const scores = () => Array.from(select('main').querySelectorAll('select[name^="scores:"]'))
+  assert.equal(scores().length, 12)
+  assert.ok(scores().every(x => x.value === ''))
+  set('scores:health', '0')
+  set('scores:love', 'na')
+  await press('next')
+  assert.match(select('.la-error').textContent, /each item/)
+  assert.equal(select('.la-metrics'), null)
+  await press('pause')
+  assert.equal(bridge.pushes.length, 0)
+  assert.equal(data().lifeAssessments, undefined)
+  assert.ok(bridge.drafts.includes(note))
+  const reopened = await screen(t, true, bridge.drafts)
+  await reopened.click('today')
+  await reopened.click('lifeAssessment', 'draft')
+  assert.equal(reopened.select('[name="scores:health"]').value, '0')
+  assert.equal(reopened.select('[name="scores:love"]').value, 'na')
+  await press('resume')
+  assert.equal(select('[name="scores:health"]').value, '0')
+  assert.equal(select('[name="scores:love"]').value, 'na')
+  assert.equal(select('[name="scores:career"]').value, '')
+  for (const el of scores()) if (!el.value) set(el.name, '10')
+  await press('next')
+  const metrics = () => Array.from(select('.la-metrics').querySelectorAll('b'), x => x.textContent)
+  assert.deepEqual(metrics(), ['8 / 10','9.1'])
+  assert.equal(select('.la-wheel').querySelectorAll('.la-result').length, 12)
+  assert.equal(select('.la-answer-text b'), null)
+  assert.equal(select('.la-answer-text p').textContent, note)
+  assert.equal(bridge.pushes.length, 0)
+  await press('save')
+  const [record] = Object.values(data().lifeAssessments)
+  assert.equal(record.level, 'Quick')
+  assert.equal(record.overall, 8)
+  assert.equal(record.direction, note)
+  assert.equal(record.scores.health, 0)
+  assert.equal(record.scores.love, null)
+  assert.equal(Object.keys(record.dimensions).length, 0)
+  assert.equal(data().compassPlans, undefined)
+  assert.deepEqual(data().events, fixtures)
+  await press('home')
+  set('trend', 'love')
+  assert.equal(select('.la-trend b').textContent, 'N/A')
+  set('trend', 'health')
+  assert.equal(select('.la-trend b').textContent, '0')
+  await press('open:' + record.id)
+  assert.deepEqual(metrics(), ['8 / 10','9.1'])
+  assert.equal(select('[data-la=save]'), null)
+  assert.equal(bridge.pushes.length, 1)
+})
+
+for (const level of ['Full', 'Deep']) {
+  test('Life assessment ' + level + ' saves independent scores, reflections and priorities before making a plan', async t => {
+    const {press, set, select, data, bridge, click} = await startLifeAssessment(t, level === 'Full', level)
+    await press('rate:9')
+    await press('next')
+    const areas = ['health','intellectual','emotional','character','spiritual','love',
+      'caregiving','social','financial','career','quality','vision']
+    for (const id of areas) set('scores:' + id, id === 'career' ? '4' : '8')
+    await press('next')
+    for (const id of areas) {
+      for (let i = 0; i < 6; i++) set('dimensions:' + id + ':' + i, id === 'career' && i === 1 ? '0' : '7')
+      set('alignment:' + id, '6')
+      set('progress:' + id, 'Stable')
+      set('priority:' + id, id === 'career' ? 'High' : 'Low')
+      if (level === 'Deep' && id === 'career') {
+        await press('pause')
+        assert.equal(bridge.pushes.length, 0)
+        await press('resume')
+        assert.equal(select('[name="dimensions:career:1"]').value, '0')
+        assert.equal(select('[name="priority:career"]').value, 'High')
+      }
+      if (id === 'financial') set('giving', 'Donate equipment')
+      await press('next')
+    }
+    if (level === 'Deep') {
+      set('values', 'Curiosity')
+      set('vision', 'Quiet mornings')
+      set('goals', 'Take time off')
+      await press('next')
+    }
+    set('preserve', 'Keep reading')
+    set('improve', 'Make handoffs easier')
+    set('release', 'Stop checking after dinner')
+    const check = id => select('[name=priorities][value=' + id + ']').click()
+    check('career')
+    if (level === 'Full') {
+      check('love')
+      check('social')
+      check('quality')
+      assert.equal(select('[name=priorities][value=quality]').checked, false)
+      assert.match(select('.la-error').textContent, /three/)
+      check('love')
+      check('social')
+    }
+    await press('next')
+    assert.equal(select('.la-metrics b').textContent, '9 / 10')
+    assert.equal(select('.la-wheel').querySelectorAll('.la-result').length, 12)
+    assert.equal(select('main').querySelectorAll('.la-line').length, 72)
+    assert.equal(bridge.pushes.length, 0)
+    await press('save')
+    const [record] = Object.values(data().lifeAssessments)
+    assert.equal(record.level, level)
+    assert.equal(record.overall, 9)
+    assert.equal(record.scores.career, 4)
+    assert.deepEqual(record.dimensions.career, [7,0,7,7,7,7])
+    assert.equal(record.alignment.career, 6)
+    assert.equal(record.progress.career, 'Stable')
+    assert.equal(record.priority.career, 'High')
+    assert.deepEqual(record.priorities, ['career'])
+    assert.equal(record.giving, 'Donate equipment')
+    assert.equal(record.preserve, 'Keep reading')
+    assert.equal(record.improve, 'Make handoffs easier')
+    assert.equal(record.release, 'Stop checking after dinner')
+    if (level === 'Deep') {
+      assert.equal(record.values, 'Curiosity')
+      assert.equal(record.vision, 'Quiet mornings')
+      assert.equal(record.goals, 'Take time off')
+      await press('home')
+      await press('open:' + record.id)
+      assert.match(select('main').textContent, /Quiet mornings/)
+      assert.equal(select('main').querySelectorAll('.la-line').length, 72)
+    }
+    assert.equal(data().focus, undefined)
+    assert.equal(data().compassPlans, undefined)
+    assert.deepEqual(data().events, fixtures)
+    await press('plan')
+    await compassPress(select, '[data-cp=start][value=career]')
+    assert.ok(select('[name=annual]'))
+    assert.match(select('.cp-review').textContent, /Make handoffs easier/)
+    assert.match(select('[name=dimension] option[value=Independence]').textContent, /0\/10/)
+    assert.equal(bridge.pushes.length, 1)
+    if (level === 'Deep') {
+      changeControl(select('[name=dimension]'), 'Independence')
+      await compassPress(select, '[data-cp=suggest]')
+      await compassPress(select, '[data-cp=activate]')
+      const [plan] = Object.values(data().compassPlans)
+      assert.equal(plan.assessment, record.id)
+      assert.equal(plan.dimension, 'Independence')
+      await click('today')
+      await compassPress(select, '.lc-plan-trace [data-do=lifeAssessment]')
+      assert.match(select('main').textContent, /Quiet mornings/)
+      assert.deepEqual(data().lifeAssessments, {[record.id]:record})
+    }
+  })
+}
+
+test('Compass plan schedules an existing goal and commitment offline in one operation without logging completion', async t => {
+  const device = await screen(t, true)
+  const {remote, select, click, data, bridge, cache} = device
+  const today = balanceDate(0)
+  const original = {title:'Delegate daily operations',status:'Active',area:'Career',horizon:'Annual',
+    steps:'Select a deputy',linkedIds:[],history:[],changed:balanceDate(1),completedSteps:[],
+    milestoneDates:[{text:'Select a deputy',date:today}]}
+  const habit = {plan:{title:'Daily handoff',purpose:'',linkedIds:[],target:1,start:balanceDate(5),
+    end:'',status:'Active',frequency:'Daily'}}
+  await remote(d => {
+    d.goals = {'goal-a':copy(original)}
+    d.commitments = {'plan-1':copy(habit)}
+  })
+  await startCareerPlan(device)
+  changeControl(select('[name=goal]'), 'goal-a')
+  changeControl(select('[name=commitment]'), 'plan-1')
+  assert.equal(select('[name=annual]').value, original.title)
+  const month = select('[name=month]').value, due = select('[name=due]').value
+  bridge.offline = true
+  await compassPress(select, '[data-cp=activate]')
+  assert.deepEqual(cache().pending.map(p => p.type), ['compassPlan'])
+  assert.equal(data().compassPlans, undefined)
+  assert.deepEqual(data().goals['goal-a'], original)
+  await click('today')
+  assert.ok(select('.lc-plan-trace'))
+  bridge.offline = false
+  await bridge.resume()
+  assert.equal(cache().pending.length, 0)
+  assert.deepEqual(Object.keys(data().goals), ['goal-a'])
+  const goal = data().goals['goal-a']
+  assert.equal(goal.steps, original.steps + '\n' + month)
+  assert.deepEqual(goal.milestoneDates, [...original.milestoneDates, {text:month, date:due}])
+  const day = data().focus['day:' + today].items[0]
+  assert.equal(day.plan, 'plan-1')
+  await click('fwToggle', '0')
+  assert.equal(data().focus['day:' + today].items[0].status, 'Completed')
+  assert.deepEqual(data().commitments['plan-1'], habit)
+  assert.deepEqual(data().goals['goal-a'].completedSteps, [])
+})
+
+test('Compass plan preserves the draft if another device edits the same plan', async t => {
+  const device = await screen(t, false)
+  const {select, data, remote, bridge} = device
+  await startCareerPlan(device)
+  await compassPress(select, '[data-cp=save]')
+  await compassPress(select, '[data-cp=edit]')
+  changeControl(select('[name=task]'), 'Local draft')
+  const [saved] = Object.values(data().compassPlans)
+  await remote(db => {
+    const plan = db.compassPlans[saved.id]
+    plan.version = 'other-device'
+    plan.task = 'Changed elsewhere'
+  })
+  await compassPress(select, '[data-cp=activate]')
+  assert.match(select('.cp-view [role=alert]').textContent, /another device/)
+  assert.equal(select('[name=task]').value, 'Local draft')
+  assert.equal(JSON.parse(bridge.drafts).lifePlan.fields.task, 'Local draft')
+  assert.equal(data().compassPlans[saved.id].task, 'Changed elsewhere')
+  assert.equal(data().focus, undefined)
+  assert.equal(bridge.pushes.length, 1)
+})

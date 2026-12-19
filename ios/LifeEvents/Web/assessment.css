@@ -1,0 +1,120 @@
+/* Life assessment uses the journal's light and dark themes on both platforms. */
+#le-journal .la-review {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+  max-width:760px;
+  margin-inline:auto;
+  container-type:inline-size;
+  scroll-margin-top:16px;
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+}
+#le-journal .la-review [hidden] {display:none}
+#le-journal .la-review :is(button,summary) {min-height:44px}
+#le-journal .la-review button {white-space:normal}
+#le-journal .la-review h2 {font-size:clamp(23px,4.4cqw,32px)}
+#le-journal .la-review h3 {margin-top:10px}
+#le-journal .la-review progress {width:100%;height:7px;accent-color:var(--pine)}
+#le-journal .la-review :is(select,textarea) {font-size:16px}
+#le-journal .la-review .la-tag {
+  color:var(--pine);
+  font:600 12px/1.5 var(--sans);
+  text-transform:uppercase;
+  letter-spacing:.065em;
+}
+#le-journal .la-review .la-note {color:var(--body);line-height:1.5}
+#le-journal .la-review h2+.la-note {margin-top:-7px}
+#le-journal .la-review .la-error {color:light-dark(#982c16,#ffb6a1)}
+#le-journal .la-review .la-error:empty {display:none}
+.la-review :is(.la-nav,.la-bar,.la-line) {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.la-review :is(.la-line,.la-bar) {justify-content:space-between}
+.la-review .la-nav {margin-top:6px}
+.la-review .la-nav .le-go {margin-left:auto}
+.la-review .la-levels,.la-review .la-metrics {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px}
+#le-journal .la-review .la-levels button {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--edge);
+  padding:16px 14px;
+  border-radius:var(--radius);
+}
+#le-journal .la-review .la-levels button:is(.la-suggested,:hover) {background:var(--shade);border-color:var(--pine)}
+.la-review .la-levels strong {display:block;font:500 23px/1.25 var(--book);margin:5px 0}
+.la-review .la-levels button>span:last-child {font-size:24px;color:var(--pine)}
+.la-review .la-insights,.la-review .la-metrics {border-radius:var(--radius);padding:16px;background:var(--shade)}
+.la-review :is(.la-insights,.la-history,.la-confirm) {display:grid;gap:10px}
+.la-review .la-confirm {margin-top:8px;padding-top:10px;border-top:1px solid var(--edge)}
+.la-review .la-scale {display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:5px}
+#le-journal .la-review .la-scale button {background:var(--soft);font-size:17px;border-radius:12px;min-height:48px}
+#le-journal .la-review .la-scale button[aria-pressed=true] {background:var(--pine);color:var(--ct);font-weight:700}
+.la-review .la-answer {font-weight:600;color:var(--pine)}
+.la-review .la-key {border-bottom:1px solid var(--edge)}
+.la-review .la-key summary {cursor:pointer;font-size:15px;color:var(--pine);font-weight:600;padding-block:10px}
+.la-review .la-key div {padding-block:6px}
+.la-review .la-key strong {display:inline-block;width:30px}
+.la-review .la-key[open] {padding-bottom:10px}
+#le-journal .la-review :is(.la-field,.la-select) {font-size:15px;font-weight:400}
+#le-journal .la-review .la-select {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 104px;
+  gap:12px;
+  padding-bottom:14px;
+  border-bottom:1px solid var(--edge);
+}
+#le-journal .la-review .la-select select {align-self:center;min-height:44px;padding:8px}
+#le-journal .la-review .la-select:has(select[name^="progress"]) {grid-template-columns:minmax(0,1fr) 136px}
+.la-review :is(.la-field,.la-select) strong {color:var(--ink)}
+.la-review .la-detail {display:block;margin-top:4px;line-height:1.46}
+.la-review [lang=zh-Hans],.la-review small {font-size:13px;color:var(--body)}
+.la-review .la-picks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.la-review .la-picks label {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  cursor:pointer;
+  border:1px solid var(--edge);
+  border-radius:12px;
+  padding:12px;
+}
+.la-review .la-picks label:has(input:checked) {background:var(--shade);border-color:var(--pine)}
+#le-journal .la-review .la-picks input {flex:none;width:19px;height:19px;accent-color:var(--pine)}
+.la-review :is(.la-picks,.la-metrics,.la-trend) small {display:block;font-size:12px}
+.la-review .la-metrics div {display:flex;flex-direction:column;gap:3px}
+.la-review .la-metrics b {margin-top:auto;color:var(--pine);font:500 24px/1.2 var(--book)}
+.la-review .la-wheel {display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,1fr);gap:20px;align-items:center}
+.la-review .la-wheel svg {display:block;width:100%;max-width:330px;margin:auto}
+.la-review .la-result {display:grid;grid-template-columns:22px minmax(0,1fr) 33px 40px;gap:5px;align-items:center;padding-block:4px}
+.la-review .la-result :is(b,small:last-child) {text-align:right}
+.la-review .la-result b {color:var(--pine)}
+#le-journal .la-review .la-answer-text p {white-space:pre-wrap;margin-top:4px;color:var(--body)}
+#le-journal .la-review .la-trend button {
+  display:grid;
+  grid-template-columns:105px minmax(0,1fr) 36px 8px;
+  gap:10px;
+  width:100%;
+  align-items:center;
+  padding:10px 0;
+  border-bottom:1px solid var(--edge);
+  font-size:14px;
+}
+.la-review .la-trend b {text-align:right;color:var(--pine)}
+.la-review .la-track,.la-review .la-track span {display:block;height:7px;border-radius:6px;background:var(--shade)}
+.la-review .la-track span {background:var(--pine)}
+@container (max-width:590px) {
+  #le-journal .la-review .la-levels {grid-auto-flow:row}
+  #le-journal .la-review .la-levels button {align-items:center}
+  .la-review .la-scale {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .la-review .la-picks {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .la-review .la-wheel {grid-template-columns:minmax(0,1fr);gap:10px}
+  .la-review .la-wheel svg {max-width:230px}
+  .la-review .la-metrics {padding:12px;gap:8px}
+  .la-review .la-metrics b {font-size:21px}
+}
+@container (max-width:375px) {
+  .la-review .la-picks {grid-template-columns:minmax(0,1fr)}
+  #le-journal .la-review .la-select {grid-template-columns:minmax(0,1fr)!important;gap:6px}
+}

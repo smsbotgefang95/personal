@@ -1,0 +1,494 @@
+'use strict'
+// Assessment v1. Keep stable IDs and the dimension order for historical responses.
+// A missing key means unanswered, null means deliberately not applicable, and zero is a real score.
+window.LifeAssessment = (() => {
+  const area = (id, name, subject, items, journal = name) => ({
+    id, name, journal,
+    question: 'How satisfied am I with ' + subject + '?',
+    dims:items.map(([name, zh, subject]) => ({ name, zh, question:'How satisfied am I with ' + subject + '?' }))
+  })
+  const areas = [
+    area('health', 'Health & Fitness', 'my health and fitness at this stage of my life', [
+      ['Physical health','身体健康','my overall physical health'],
+      ['Energy','活力','my daily energy and vitality'],
+      ['Fitness','体能','my strength, endurance, flexibility and mobility'],
+      ['Nutrition','营养','my eating habits'],
+      ['Sleep','睡眠','the quality of my sleep and rest'],
+      ['Body confidence','身体自信','how I look and feel in my body']
+    ], 'Health'),
+    area('intellectual', 'Intellectual', 'my intellectual life at this stage of my life', [
+      ['Confidence','自信','my confidence in my intellectual abilities'],
+      ['Curiosity','好奇心','my exploration of new ideas and interests'],
+      ['Learning','学习','how intentionally and consistently I acquire new knowledge and skills'],
+      ['Challenge','挑战','how much I stretch my intellectual abilities'],
+      ['Critical thinking','批判性思维','my ability to evaluate information and form independent judgments'],
+      ['Application','实践','how I apply what I learn to improve my life']
+    ]),
+    area('emotional', 'Emotional', 'my emotional life at this stage of my life', [
+      ['Awareness','觉察','my ability to recognize and understand my emotions'],
+      ['Acceptance','接纳','my ability to accept my feelings without judging myself'],
+      ['Regulation','调节','the way I manage my emotions and choose my responses'],
+      ['Happiness','快乐','the amount of joy, happiness and enjoyment I experience in daily life'],
+      ['Inner peace','内心平静','the sense of calm and peace I experience in my everyday life'],
+      ['Resilience','韧性','my ability to recover emotionally from difficulties and setbacks']
+    ]),
+    area('character', 'Character', 'the person I am and the character I demonstrate in my daily life', [
+      ['Discipline','自律','my ability to maintain good habits and exercise self-control'],
+      ['Order','条理','how I organize my time, environment, information and responsibilities'],
+      ['Generosity','慷慨','my willingness to share my time, knowledge and resources with others'],
+      ['Humor','幽默','my ability to appreciate humor, laugh at myself and bring lightheartedness into daily life'],
+      ['Moderation','节制','my ability to avoid excess and recognize when enough is enough'],
+      ['Resolution','决心','my ability to make firm decisions and carry them through despite obstacles']
+    ]),
+    area('spiritual', 'Spiritual', 'my understanding of existence and the personal philosophy that guides how I live', [
+      ['Existence','存在','my exploration of the origins and nature of life, reality and the universe'],
+      ['Consciousness','意识','my exploration of consciousness, the mind and the nature of the self'],
+      ['Mortality','生死','my understanding and acceptance of death, impermanence and the finite nature of life'],
+      ['Meaning','意义','the meaning and purpose I find or create in my life'],
+      ['Acceptance','接纳','my ability to embrace uncertainty, change and things beyond my control'],
+      ['Wisdom','智慧','how my understanding of life guides my decisions, priorities and way of living']
+    ]),
+    area('love', 'Love', 'my romantic relationship at this stage of my life', [
+      ['Communication','沟通','how openly and honestly we communicate, listen and resolve disagreements'],
+      ['Support','支持','how we support each other’s needs, challenges, aspirations and personal growth'],
+      ['Connection','情感联结','how emotionally close, loved, appreciated and understood I feel'],
+      ['Trust','信任','the honesty, reliability and sense of security in our relationship'],
+      ['Independence','独立','the freedom we each have to pursue our interests, make personal choices and maintain our individuality'],
+      ['Acceptance','接纳','how we accept each other’s personalities, differences and imperfections']
+    ]),
+    area('caregiving', 'Caregiving', 'my relationship with my parent and the care and companionship I provide', [
+      ['Companionship','陪伴','the quality and amount of time I spend with my parent'],
+      ['Communication','沟通','how we communicate, listen to and understand each other'],
+      ['Support','关怀','how I support my parent’s physical, emotional and practical needs'],
+      ['Patience','耐心','my ability to respond patiently and compassionately to my parent’s needs, behaviors and changing circumstances'],
+      ['Experiences','共同经历','the enjoyable experiences and meaningful memories we create together'],
+      ['Appreciation','感恩','how I express love, gratitude and appreciation toward my parent']
+    ], 'Parent'),
+    area('social', 'Social', 'my friendships and social life at this stage of my life', [
+      ['Depth','深度','the closeness and meaningfulness of my personal friendships'],
+      ['Breadth','广度','the variety of friends and social circles with whom I can share different interests and activities'],
+      ['Support','支持','the emotional and practical support available to me through my friends'],
+      ['Reciprocity','互惠','the mutual care, effort and appreciation in my friendships'],
+      ['Enjoyment','乐趣','the fun, laughter and enjoyable experiences I share with my friends'],
+      ['Balance','平衡','the balance between social interaction and time to myself']
+    ]),
+    area('financial', 'Financial', 'my financial life and my ability to provide for my present and future needs', [
+      ['Security','安全感','my ability to live comfortably without financial worry'],
+      ['Retirement','养老','my financial preparation for retirement and old age'],
+      ['Growth','增值','the progress I am making in accumulating wealth and increasing my net worth'],
+      ['Management','理财','how I manage my income, expenses, savings and investments'],
+      ['Organization','条理','how well I organize, track and understand my financial affairs'],
+      ['Preparedness','保障','my financial preparation for emergencies, unexpected events and future family responsibilities']
+    ]),
+    area('career', 'Career', 'my business and the lifestyle it enables me to live', [
+      ['Profitability','盈利能力','my business’s profitability and its ability to consistently achieve my financial goals'],
+      ['Independence','独立运营','my business’s ability to operate successfully without my daily involvement'],
+      ['Efficiency','效率','how effectively my business uses systems, technology and automation to accomplish its work'],
+      ['Enjoyment','乐趣','how much I enjoy my day-to-day work'],
+      ['Flexibility','灵活性','my freedom to choose when, where and how I work'],
+      ['Workload','工作负担','my progress toward working fewer hours while maintaining or increasing my personal income']
+    ]),
+    area('quality', 'Quality of Life', 'the lifestyle I am living and the quality of my everyday life', [
+      ['Environment','居住环境','the beauty, comfort and organization of my home and surroundings'],
+      ['Travel','旅行','how frequently I travel and the places, cultures and destinations I explore'],
+      ['Leisure','闲暇','the time and opportunities I have to enjoy my hobbies, personal interests and recreational activities'],
+      ['Experiences','体验','the variety of new, exciting and memorable experiences in my life'],
+      ['Simplicity','简约','how simple, uncluttered and uncomplicated my daily life is'],
+      ['Creativity','创造力','the opportunities I have to express my creativity and bring my ideas to life']
+    ]),
+    area('vision', 'Life Vision', 'the direction my life is taking and the future I am creating for myself', [
+      ['Clarity','清晰度','how clearly I can describe the life I want to live in the coming years'],
+      ['Alignment','一致性','how closely my current lifestyle, decisions and actions reflect my values and desired future'],
+      ['Priorities','优先次序','my ability to identify and focus on what matters most at this stage of my life'],
+      ['Integration','协调性','how well my goals across different life areas complement and support one another'],
+      ['Planning','规划','the practical plans and milestones I have established to achieve my vision'],
+      ['Execution','执行力','how consistently I translate my plans into meaningful actions and progress']
+    ])
+  ]
+  const levels = {Quick:'Monthly', Full:'Quarterly', Deep:'Yearly'}
+  const progress = ['Improving','Stable','Declining']
+  const priorities = ['High','Medium','Low']
+  const prompts = {
+    direction:['Life direction','If my life continued exactly as it is today for the next five years, how would I feel about it?'],
+    giving:['Giving','To what extent am I able to use my financial resources to help others and contribute to causes I care about?'],
+    values:['Core values','Which values do I want to live by this coming year?'],
+    vision:['Life vision','What do I want an ordinary day in my future life to look like?'],
+    goals:['Annual goals','What would I like to accomplish over the next year?'],
+    preserve:['Preserve','What is going well in my life that I want to continue?'],
+    improve:['Improve','What would I most like to improve over the next three months?'],
+    release:['Release','What should I stop doing, simplify or let go of to make room for what matters?']
+  }
+  const recommended = date => {
+    const month = Number(date.slice(5,7))
+    return month === 12 ? 'Deep' : month%3 === 0 ? 'Full' : 'Quick'
+  }
+  const scored = n => Number.isInteger(n) && n>=0 && n<=10
+  const answered = n => n === null || scored(n)
+  const average = xs => {
+    const ns = xs.filter(scored)
+    return ns.length ? ns.reduce((a,b)=>a+b,0)/ns.length : null
+  }
+  const create = (date, level = recommended(date)) => ({
+    id:'assess-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),
+    date, level, step:0, scores:{}, dimensions:{}, alignment:{}, progress:{}, priority:{}, priorities:[]
+  })
+  const full = r => r.level !== 'Quick'
+  const applicable = r => areas.filter(a=>scored(r.scores[a.id]))
+  const areaReady = (r, a) => {
+    const id = a.id
+    return Array.isArray(r.dimensions[id]) && r.dimensions[id].length===a.dims.length &&
+      a.dims.every((_,i)=>answered(r.dimensions[id][i])) &&
+      answered(r.alignment[id]) && progress.includes(r.progress[id]) && priorities.includes(r.priority[id])
+  }
+  const hasShape = r => r && /^assess-[a-zA-Z0-9-]+$/.test(r.id) &&
+    /^\d{4}-\d\d-\d\d$/.test(r.date) && Number.isFinite(Date.parse(r.date)) &&
+    new Date(r.date).toISOString().slice(0,10)===r.date && Object.hasOwn(levels,r.level) &&
+    ['scores','dimensions','alignment','priority','progress'].every(k=>r[k] && typeof r[k]==='object' && !Array.isArray(r[k])) &&
+    Array.isArray(r.priorities) && Object.keys(prompts).every(k=>
+      r[k]===undefined || (typeof r[k]==='string' && r[k].length<=1000))
+  const valid = r => {
+    if (!hasShape(r) || !scored(r.overall) || Object.keys(r.scores).length!==areas.length ||
+      !areas.every(a=>answered(r.scores[a.id])) || !applicable(r).length ||
+      r.priorities.length>3 ||
+      new Set(r.priorities).size!==r.priorities.length ||
+      !r.priorities.every(id=>areas.some(a=>a.id===id && scored(r.scores[id])))) return false
+    return full(r) ? applicable(r).every(a=>areaReady(r,a)) : !r.priorities.length
+  }
+
+  const copy = v => JSON.parse(JSON.stringify(v))
+  // Preserve hidden answers in an unfinished draft in case N/A was selected by
+  // mistake. Never include those answers in the review, averages or saved copy.
+  function snapshot(r) {
+    const saved=copy(r)
+    delete saved.step
+    delete saved.revising
+    for(const {id} of areas) if(saved.scores[id]===null) {
+      for(const key of ['dimensions','progress','alignment','priority']) delete saved[key][id]
+      if(id==='financial') delete saved.giving
+    }
+    return saved
+  }
+  const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+  const tag = s => '<p class="la-tag">'+esc(s)+'</p>'
+  const note = s => '<p class="la-note">'+esc(s)+'</p>'
+  const human = date => new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+  const score = v => scored(v) ? String(v) : 'N/A'
+  const avg = values => average(values)?.toFixed(1) ?? 'N/A'
+  const marks = Array.from({length:11},(_,i)=>i)
+  const anchor = ['Completely dissatisfied','Extremely dissatisfied','Very dissatisfied','Dissatisfied','Somewhat dissatisfied','Mixed','Somewhat satisfied','Satisfied','Very satisfied','Extremely satisfied','Completely satisfied']
+  const title = (main, sub='') => '<h2>'+esc(main)+'</h2>' + (sub ? note(sub) : '')
+  const nav = (...items) => '<div class="la-nav">'+items.join('')+'</div>'
+  const btn = (action,label,primary=false) =>
+    `<button type="button" data-la="${esc(action)}" class="${primary?'le-go':'le-ghost'}">${esc(label)}</button>`
+  const label = (name,zh='') => '<strong>'+esc(name)+'</strong>'+(zh?' <span lang="zh-Hans">'+esc(zh)+'</span>':'')
+  const comment = (r,key) => `<label class="le-field la-field">
+    <span>${label(prompts[key][0])} <small>Optional</small></span>
+    <span>${esc(prompts[key][1])}</span>
+    <textarea rows="2" maxlength="1000" name="${key}">${esc(r[key])}</textarea></label>`
+  const select = (key, value, values, text, detail='') => {
+    const option = (key,v) => `<option value="${key===null?'na':esc(key)}"${value===key?' selected':''}>${esc(v)}</option>`
+    return `<label class="le-field la-select"><span>${text}${detail?'<span class="la-detail">'+esc(detail)+'</span>':''}</span>
+      <select name="${esc(key)}">${option('','Choose')}${values.map(v=>option(v,v)).join('')}${values===marks?option(null,'N/A'):''}</select></label>`
+  }
+  const scale = (allowNA=true) => note('0 completely dissatisfied · 5 mixed · 10 completely satisfied'+(allowNA?' · N/A if this doesn’t apply':''))
+  const scaleGuide = () => `<details class="la-key"><summary>Rating guide</summary>
+    ${marks.map((n)=>`<div><strong>${n}</strong> ${anchor[n]}</div>`).join('')}</details>`
+  function overall(r) {
+    return title('Life satisfaction','Considering all aspects of my life, how satisfied am I with my life at this stage?')+
+      `<div class="la-scale" role="group" aria-label="Overall life satisfaction">${marks.map(n=>
+        `<button type="button" data-la="rate:${n}" aria-label="${n} · ${anchor[n]}" aria-pressed="${r.overall===n}">${n}</button>`).join('')}</div>
+        <div class="la-answer" aria-live="polite">${anchor[r.overall]||'Choose a rating from 0 to 10'}</div>`+
+      scale(false)+scaleGuide()+comment(r,'direction')
+  }
+  function rateAreas(r) {
+    return title('My 12 life areas','Give each area its own score. A 10 means you’re fully satisfied at this stage of life, even if you have more goals.')+
+      scale()+scaleGuide()+areas.map(a=>select('scores:'+a.id, r.scores[a.id], marks, label(a.name),a.question)).join('')
+  }
+  function dimensions(r, a) {
+    const k = a.id
+    return title(a.name,'These ratings help explain your score. Your own rating stays independent.')+scale()+scaleGuide()+
+      a.dims.map((d,i)=>select('dimensions:'+k+':'+i,r.dimensions[k]?.[i],marks,label(d.name,d.zh),d.question)).join('')+
+      select('alignment:'+k,r.alignment[k],marks,label('Alignment'),'How satisfied am I with how closely this area reflects my vision for my life?')+
+      select('progress:'+k,r.progress[k],progress,label('Progress'),'How has this area changed in the past three months?')+
+      select('priority:'+k,r.priority[k],priorities,label('Priority'),'How much attention does this area need next quarter?')+
+      (k==='financial'?comment(r,'giving'):'')
+  }
+  function prioritiesPage(r) {
+    return title('Looking ahead','Choose up to three areas for the next 90 days. You decide which goals become actions.')+
+      ['preserve','improve','release'].map(k=>comment(r,k)).join('')+
+      `<h3>Quarterly priorities</h3><div class="la-picks">${applicable(r).map(a=>
+        `<label><input type="checkbox" name="priorities" value="${a.id}" ${r.priorities.includes(a.id)?'checked':''}>
+          <span>${a.name}<small>${esc(r.priority[a.id])} priority</small></span></label>`).join('')}</div>`
+  }
+
+  // One sector per area. Unrated areas never get a zero-radius score.
+  function wheel(r) {
+    const point = (n,radius) => {
+      const angle = n*Math.PI/6
+      return [(109+radius*Math.sin(angle)).toFixed(2),(109-radius*Math.cos(angle)).toFixed(2)].join(' ')
+    }
+    const sectors = areas.map(({id},i)=>{
+      const v = r.scores[id]
+      const arc = radius => `M 109 109 L ${point(i-.475,radius)} A ${radius} ${radius} 0 0 1 ${point(i+.475,radius)} Z`
+      const [x,y] = point(i,99).split(' ')
+      return `<path d="${arc(86)}" fill="var(--soft)"/>
+        ${scored(v)&&v>0?`<path d="${arc(v*8.6)}" fill="var(--pine)"/>`:''}
+        <text x="${x}" y="${y}" text-anchor="middle" dy=".34em" font-size="11" fill="var(--body)">${i+1}</text>`
+    }).join('')
+    return `<svg viewBox="0 0 218 218" aria-hidden="true">${sectors}
+      <circle cx="109" cy="109" r="43" fill="none" stroke="var(--edge)"/></svg>`
+  }
+  function comparison(v,previous) {
+    if (!scored(v)||!scored(previous)) return ''
+    const delta = v-previous
+    return `<small>${delta===0?'Same':(delta>0?'+':'')+delta}</small>`
+  }
+  const metric = (name,value) => `<div><small>${esc(name)}</small><b>${esc(value)}</b></div>`
+  function summary(r,previous) {
+    const values=applicable(r).flatMap(a=>r.dimensions[a.id]||[])
+    const results = areas.map(({id,name},i)=>`<div class="la-result">
+      <small>${i+1}</small><span>${name}</span><b>${score(r.scores[id])}</b>
+      ${previous?comparison(r.scores[id],previous.scores[id]):''}</div>`).join('')
+    const insights = []
+    const ranked = applicable(r).sort((a,b)=>r.scores[b.id]-r.scores[a.id])
+    const strongest = ranked[0]
+    if (strongest && r.scores[strongest.id]!==r.scores[ranked.at(-1).id]) {
+      const highest = ranked.filter(a=>r.scores[a.id]===r.scores[strongest.id])
+      insights.push('Highest satisfaction in '+highest.map(a=>a.name).join(', ')+'.')
+    }
+    if(previous) {
+      const down = ranked.filter(a=>scored(previous.scores[a.id]) && r.scores[a.id]<previous.scores[a.id])
+      if(down.length) insights.push('Lower than last time in '+down.map(a=>a.name).join(', ')+'.')
+    }
+    const focus = ranked.filter(a=>r.priority[a.id]==='High' && !r.priorities.includes(a.id))
+    if(focus.length) insights.push('High priority outside your current focus — '+focus.map(a=>a.name).join(', ')+'.')
+    return `<div class="la-metrics">${metric('Overall',r.overall+' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
+       ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
+      note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
+      '<h3>Life wheel</h3>'+(previous?note('Change in points since '+human(previous.date)+'.'):'')+
+      '<div class="la-wheel">'+wheel(r)+'<div>'+results+'</div></div>'+
+      (insights.length?'<div class="la-insights">'+insights.map(note).join('')+'</div>':'')+
+      (full(r)?'<h3>Dimension details</h3>'+applicable(r).map(a=>{
+        const k=a.id
+        return `<details class="la-key"><summary>${a.name} · ${score(r.scores[k])}/10</summary>
+          ${note('Average '+avg(r.dimensions[k])+' · Alignment '+score(r.alignment[k])+' · '+r.progress[k]+' · '+r.priority[k]+' priority')}
+          ${a.dims.map((d,i)=>`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><b>${score(r.dimensions[k][i])}</b></div>`).join('')}</details>`
+      }).join(''):'')+
+      (r.priorities.length?'<h3>Quarterly priorities</h3>'+note(r.priorities.map(k=>areas.find(a=>a.id===k).name).join(', ')):'')+
+      Object.keys(prompts).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
+  }
+  function history(records,trend='overall') {
+    if(!records.length) return note('Your saved assessments and trends will appear here.')
+    const trendValue = r => trend==='overall'?r.overall:r.scores[trend]
+    const key = areas.find(a=>a.id===trend)?.name || 'Life satisfaction'
+    return '<h3>History & trends</h3>'+
+      `<label class="le-field">Compare scores over time<select name="trend">
+       ${[{id:'overall',name:'Life satisfaction'},...areas].map(a=>`<option value="${a.id}" ${a.id===trend?'selected':''}>${a.name}</option>`).join('')}</select></label>
+       <div class="la-trend" aria-label="${key} over time">${records.map(r=>{
+         const v=trendValue(r)
+         return `<button type="button" data-la="open:${esc(r.id)}"><span>${esc(human(r.date))}<small>${r.level}</small></span>
+           <span class="la-track" aria-hidden="true"><span style="width:${scored(v)?v*10:0}%"></span></span><b>${score(v)}</b>›</button>`
+       }).join('')}</div>`
+  }
+  function home(today,draft,records) {
+    const suggested = recommended(today)
+    const captions = {
+      Quick:'Life satisfaction and 12 area ratings · 3–5 min',
+      Full:'Add dimensions, reflections and priorities · 20–30 min',
+      Deep:'Include values, vision and annual goals · 1–2 hours'
+    }
+    const picker = draft ? `<div class="la-insights">${tag('In progress')}${title(draft.level+' assessment',human(draft.date))}
+       ${nav(btn('resume','Continue assessment',true),btn('discard','Discard draft'))}
+       <div class="la-confirm" hidden>${note('Delete the unfinished assessment? Saved assessments won’t change.')}${nav(btn('keep','Keep draft'),btn('remove','Delete draft'))}</div></div>` :
+      '<div class="la-levels">'+Object.keys(levels).map(level=>
+        `<button type="button" data-la="start:${level}" class="${suggested===level?'la-suggested':''}">
+        <span>${tag(levels[level]+(suggested===level?' · Suggested':''))}<strong>${level}</strong>${note(captions[level])}</span>
+        <span aria-hidden="true">›</span></button>`).join('')+'</div>'
+    return title(draft?'Continue your review':'Choose a review',draft?'': 'A longer assessment includes the shorter one.')+
+      picker+`<section class="la-history">${history(records)}</section>`+nav(btn('close','Done'))
+  }
+
+  // Screens are derived from the saved answers. N/A removes that area's follow-up page.
+  function pages(r) {
+    const result=[
+      {name:'Life satisfaction', draw:()=>overall(r), ready:()=>scored(r.overall)},
+      {name:'Life areas', draw:()=>rateAreas(r), ready:()=>areas.every(a=>answered(r.scores[a.id])) && applicable(r).length>0}
+    ]
+    if(full(r)) {
+      for(const a of applicable(r)) result.push({name:a.name,draw:()=>dimensions(r,a),ready:()=>areaReady(r,a)})
+      if(r.level==='Deep') result.push({name:'Annual review',draw:()=>title('A year ahead')+['values','vision','goals'].map(k=>comment(r,k)).join('')})
+      result.push({name:'Quarterly priorities',draw:()=>prioritiesPage(r)})
+    }
+    result.push({name:'Review',draw:()=>title('Review before saving',human(r.date))+summary(snapshot(r))})
+    return result
+  }
+  function mount(root,opts) {
+    const records=(opts.records||[]).filter(valid).slice().sort((a,b)=>
+      b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
+    if(opts.draft && !hasShape(opts.draft)) {
+      root.innerHTML='<section class="la-review">'+title('Draft unavailable','This draft could not be read. It was left unchanged.')+btn('close','Back')+'</section>'
+      root.querySelector('button').onclick=opts.onClose
+      return
+    }
+    let r=opts.draft ? copy(opts.draft) : null
+    if(r && records.some(x=>x.id===r.id)) r=null
+    let current=records.find(x=>x.id===opts.openId)
+    let editing=opts.openId==='draft' && !!r, saving=false
+    const find = selector => root.querySelector(selector)
+    function error(message) {
+      const target=find('.la-error')
+      if(!target) return
+      target.textContent=message
+      if(message) target.scrollIntoView?.({block:'nearest'})
+    }
+    function form() {
+      const steps=pages(r)
+      const limit=steps.findIndex(s=>s.ready&&!s.ready())
+      const max=limit<0?steps.length-1:limit
+      r.step=Math.min(Number.isInteger(r.step)&&r.step>=0?r.step:0,max)
+      const step=steps[r.step]
+      const last=r.step===steps.length-1
+      const jump=last?`<label class="le-field">Edit a section
+        <select name="jump">${steps.map((s,i)=>`<option value="${i}" ${i===r.step?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:''
+      const status=full(r)&&r.step<2?step.name:'Step '+(r.step+1)+' of '+steps.length
+      return `<div class="la-bar">${tag(r.level+' · '+status)}${btn('pause','Save for later')}</div>
+        <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?(r.level==='Deep'?17:16):steps.length}" value="${r.step+1}"></progress>
+        ${jump}${step.draw()}
+        ${nav(r.step?btn('back','Back'):'',r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next','Next',true))}`
+    }
+    function result() {
+      const previous=records[records.indexOf(current)+1]
+      return tag('Saved · '+current.level)+title(human(current.date))+
+        nav(btn('home','All assessments'),opts.onPlan?btn('plan','Plan next steps',true):'')+
+        summary(current,previous)+nav(btn('close','Done'))
+    }
+    function render(scroll=true) {
+      const html=editing?form():current?result():home(opts.today,r,records)
+      root.innerHTML=`<section class="la-review" aria-label="Life assessment">${html}<p role="alert" class="la-error"></p></section>`
+      if(scroll) {
+        const heading=find('h2')
+        heading?.setAttribute('tabindex','-1')
+        heading?.focus({preventScroll:true})
+        find('.la-review')?.scrollIntoView?.({block:'start'})
+      }
+    }
+    // Update the journal draft immediately. The journal serializes native writes.
+    let writing=Promise.resolve(true)
+    async function write() {
+      try { if(await opts.onDraft(copy(r))!==false) return true } catch {}
+      error('Could not save this draft. Keep this page open and try again.')
+      return false
+    }
+    function remember() {return writing=write()}
+    function move(to) {
+      r.step=to
+      render()
+      remember()
+    }
+    function onChange(e) {
+      const el=e.target
+      if(!el.name || saving || (e.type==='input' && el.tagName!=='TEXTAREA')) return
+      if(!editing) {
+        if(el.name==='trend' && !current) {
+          find('.la-history').innerHTML=history(records,el.value)
+          find('select[name=trend]').focus({preventScroll:true})
+        }
+        return
+      }
+      const [field,k,i]=el.name.split(':')
+      const value=el.value
+      error('')
+      if(field==='jump') {
+        r.revising=true
+        return move(Number(value))
+      }
+      if(field==='priorities'){
+        if(el.checked && r.priorities.length>=3) {
+          el.checked=false
+          return error('Choose up to three areas. Uncheck one to make room.')
+        }
+        r.priorities=Array.from(root.querySelectorAll('input[name=priorities]:checked'),x=>x.value)
+      } else if(['scores','dimensions','alignment'].includes(field)) {
+        const n=value==='na'?null:value===''?'':Number(value)
+        // Dense arrays keep blank and N/A distinct through JSON serialization.
+        if(field==='dimensions') (r.dimensions[k]??=Array(6).fill(''))[i]=n
+        else if(n==='') delete r[field][k]
+        else r[field][k]=n
+      } else if(field==='progress'||field==='priority') r[field][k]=value
+      else if(Object.hasOwn(prompts,field)) r[field]=value.slice(0,1000)
+      else return
+      remember()
+    }
+    async function click(e) {
+      const item=e.target.closest('button[data-la]')
+      if(!item || item.disabled || saving) return
+      const [action,arg]=item.dataset.la.split(':')
+      if(action==='close') return opts.onClose()
+      if(action==='plan') return opts.onPlan(copy(current))
+      if(action==='home') {current=null; return render()}
+      if(action==='open') {current=records.find(x=>x.id===arg);return render()}
+      if(action==='keep'||action==='discard') {find('.la-confirm').hidden=action==='keep';return}
+      if(action==='resume'||action==='start') {
+        if(!r && action==='start') r=create(opts.today,arg)
+        if(!r) return
+        editing=true
+        return move(r.step)
+      }
+      if(action==='pause'||action==='remove'||action==='save') {
+        if(action==='save'&&!valid(r)) return error('Check any missing ratings before saving.')
+        saving=true
+        const controls=Array.from(root.querySelectorAll('button,select,textarea,input'))
+        controls.forEach(el=>el.disabled=true)
+        try {
+          if(action==='save') {
+            await writing
+            const saved=snapshot(r)
+            if(await opts.onSave(copy(saved))===false) return error('Could not save. Your draft is still available.')
+            current=saved
+            records.unshift(saved)
+            records.sort((a,b)=>b.date.localeCompare(a.date))
+            r=null
+          } else if(action==='remove') {
+            await writing
+            if(await opts.onDraft(null)===false) return error('Could not discard the draft. Try again.')
+            r=null
+          } else if(!await remember()) return
+          editing=false
+          render()
+        } catch {
+          error('Could not finish saving. Please try again.')
+        } finally {
+          saving=false
+          controls.forEach(el=>el.disabled=false)
+        }
+        return
+      }
+      if(!editing) return
+      if(action==='rate') {
+        r.overall=Number(arg)
+        root.querySelectorAll('.la-scale button').forEach(b=>b.setAttribute('aria-pressed',String(b===item)))
+        find('.la-answer').textContent=anchor[r.overall]
+        error('')
+        return remember()
+      }
+      if(action==='back') return move(r.step-1)
+      if(action!=='next' && action!=='review') return
+      const step=pages(r)[r.step]
+      if(step.ready&&!step.ready()) {
+        const first=Array.from(root.querySelectorAll('select')).find(el=>el.value==='')
+        if(r.step===0) return error('Choose an overall rating from 0 to 10.')
+        if(!first) return error('Choose a rating for at least one area.')
+        error('Choose a response for each item. Use N/A if a rating does not apply.')
+        first.focus()
+        return
+      }
+      if(r.step===1) r.priorities=r.priorities.filter(id=>scored(r.scores[id]))
+      move(action==='review'?pages(r).length-1:r.step+1)
+    }
+    root.onclick=click
+    root.oninput=onChange
+    root.onchange=onChange
+    render(false)
+  }
+  return {areas, recommended, create, valid, average, mount}
+})()
