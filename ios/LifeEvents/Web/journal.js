@@ -2457,20 +2457,23 @@
     }
   }
 
-  function mediaGrid(raw) {
+  function mediaGrid(raw, editing = false) {
     const place = raw.journalPlace ? '<p class="le-mini">⌖ '+esc(raw.journalPlace)+'</p>' : ''
     if (!window.webkit?.messageHandlers?.journal) return place
     const resources = [...(Array.isArray(raw.appleResources) ? raw.appleResources : []), ...(Array.isArray(raw.journalFiles) ? raw.journalFiles : []).map(name=>'../Resources/'+name)]
     if (!resources.length) return place
     const map = mapResource(raw)
     let position = 0
-    const items = resources.map(path => {
+    const items = resources.map((path,index) => {
       if (path === map) return ''
       const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4|m4a|mp3|wav))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
       const label = (/^(m4a|mp3|wav)$/i.test(match[2]) ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
-      return `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
+      const preview = `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
+      const offset = raw.appleResources?.length ?? 0
+      if (!editing || (index < offset && (video || /^(m4a|mp3|wav)$/i.test(match[2])))) return preview
+      return `<div class="le-preview">${preview}<button type="button" class="le-unlink" data-index="${index}" aria-label="Remove ${label} from entry">×</button></div>`
     }).join('')
     const location = map && !memoryPins(raw).length ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
     return place + location + (items ? `<div class="le-media">${items}</div>` : '')
@@ -2479,7 +2482,7 @@
   let mediaObserver
   function loadMedia(main) {
     mediaObserver?.disconnect()
-    const buttons = main.querySelectorAll('.le-media button')
+    const buttons = main.querySelectorAll('.le-media button[data-media]')
     for (const button of buttons) {
       button.onclick = async () => {
         try { await native({op:'mediaOpen', name:button.dataset.media}) }
@@ -3362,23 +3365,20 @@
     previews.className = 'page-previews'
     box.closest('.le-field').after(previews)
     function renderFiles() {
-      previews.innerHTML = mediaGrid({...editor.raw, journalPlace:'', journalFiles:files})
+      const imported = editor.imported
+      previews.innerHTML = mediaGrid({...editor.raw, journalPlace:'', appleResources:imported, journalFiles:files}, true)
       loadMedia(previews)
-      extras.hidden = !files.length
-      extras.replaceChildren()
-      for (const [i,name] of files.entries()) {
-        const open = document.createElement('button')
-        open.type = 'button'
-        open.textContent = (/\.(mp3|m4a|wav)$/i.test(name) ? '♫ Audio ' : 'Photo ') + (i+1)
-        open.onclick = () => native({op:'mediaOpen',name}).catch(()=>notify('Not downloaded yet. Sync and try again.'))
-        const remove = document.createElement('button')
-        remove.type = 'button'
-        remove.textContent = '×'
-        remove.setAttribute('aria-label','Unlink '+open.textContent)
-        remove.onclick = () => { files.splice(i,1); renderFiles(); form.dispatchEvent(new Event('input',{bubbles:true})) }
-        extras.append(open,remove)
+      for (const remove of previews.querySelectorAll('.le-unlink')) {
+        remove.onclick = () => {
+          const index = Number(remove.dataset.index)
+          if (index < imported.length) imported.splice(index,1)
+          else files.splice(index - imported.length,1)
+          renderFiles()
+          form.dispatchEvent(new Event('input',{bubbles:true}))
+        }
       }
-      if (files.length) extras.append('Attachments sync after saving.')
+      extras.hidden = !files.length
+      extras.textContent = files.length ? 'Attachments sync after saving.' : ''
     }
     renderFiles()
     const dialog = document.createElement('dialog')
