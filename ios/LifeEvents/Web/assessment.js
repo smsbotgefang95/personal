@@ -203,7 +203,10 @@ window.LifeAssessment = (() => {
   }
   function rateAreas(r) {
     return title('My 12 life areas','Give each area its own score. A 10 means you’re fully satisfied at this stage of life, even if you have more goals.')+
-      scale()+scaleGuide()+areas.map(a=>select('scores:'+a.id, r.scores[a.id], marks, label(a.name),a.question)).join('')
+      `<div class="la-scale la-area-guide" role="group" aria-label="Rating guide">${marks.map(n=>
+        `<div class="la-score"><strong>${n}</strong> <span>${anchor[n]}</span></div>`).join('')}</div>`+
+      note('Choose N/A if an area doesn’t apply.')+
+      areas.map(a=>select('scores:'+a.id, r.scores[a.id], marks, label(a.name),a.question)).join('')
   }
   function dimensions(r, a) {
     const k = a.id

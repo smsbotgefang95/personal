@@ -65,6 +65,13 @@
 .la-review .la-score button[aria-pressed=true]+span {color:var(--pine);font-weight:600}
 #le-journal .la-review .la-scale button {background:var(--soft);font-size:17px;border-radius:12px;min-height:48px}
 #le-journal .la-review .la-scale button[aria-pressed=true] {background:var(--pine);color:var(--ct);font-weight:700}
+.la-review .la-area-guide strong {
+  display:block;
+  text-align:center;
+  line-height:36px;
+  border-radius:10px;
+  background:var(--soft);
+}
 .la-review .la-answer {font-weight:600;color:var(--pine)}
 .la-review .la-key {border-bottom:1px solid var(--edge)}
 .la-review .la-key summary {cursor:pointer;font-size:15px;color:var(--pine);font-weight:600;padding-block:10px}
@@ -121,7 +128,9 @@
 @container (max-width:590px) {
   #le-journal .la-review .la-levels {grid-auto-flow:row}
   #le-journal .la-review .la-levels button {align-items:center}
-  .la-review .la-scale {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .la-review .la-scale:not(.la-area-guide) {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .la-review .la-area-guide {gap:2px;padding-right:38px;font-size:13px}
+  .la-review .la-area-guide span {transform:rotate(74deg);font-size:12px}
   .la-review .la-picks {grid-template-columns:repeat(2,minmax(0,1fr))}
   .la-review .la-wheel {grid-template-columns:minmax(0,1fr);gap:10px}
   .la-review .la-wheel svg {max-width:230px}
