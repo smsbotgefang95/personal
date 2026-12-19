@@ -23,6 +23,19 @@ struct BreakClockTests {
         clock.reset()
         precondition(clock.deadline == nil && !clock.muted)
 
+        // Returning before the first bell resets only after a full 15 seconds.
+        for pause in [1.0, 14.99, 15, 15.5, 60, 299, 300] {
+            var early = BreakClock()
+            for second in 0...600 { early.sample(now: Double(second), idle: 0) }
+            early.sample(now: 600 + pause - 0.5, idle: pause - 0.5)
+            precondition(early.deadline == 1800)
+            early.sample(now: 600 + pause, idle: 0)
+            let expected = pause < 15 ? 1800 : 2400 + pause
+            precondition(early.deadline == expected)
+            early.sample(now: 601 + pause, idle: 0)
+            precondition(early.deadline == expected)
+        }
+
         // Typing through the deadline must still allow the first chime.
         for second in 0...1800 {
             clock.sample(now: Double(second), idle: 0)
@@ -66,9 +79,10 @@ struct BreakClockTests {
         // A reminder that came due while away should also clear on return.
         clock = BreakClock()
         clock.sample(now: 0, idle: 0)
-        for second in stride(from: 100, through: 1700, by: 100) {
+        for second in stride(from: 10, through: 1700, by: 10) {
             clock.sample(now: Double(second), idle: 0)
         }
+        precondition(clock.deadline == 1800)
         clock.sample(now: 1800, idle: 100)
         precondition(!clock.ringing(1800))
         clock.sample(now: 1820, idle: 0)
@@ -87,7 +101,7 @@ struct BreakClockTests {
         precondition(clock.deadline == 3603)
         clock = due
         clock.snooze(5, now: 1801)
-        clock.sample(now: 1900, idle: 0)
+        for second in 1802...2100 { clock.sample(now: Double(second), idle: 0) }
         precondition(clock.deadline == 2101 && !clock.ringing(1900))
         clock.sample(now: 2101, idle: 0)
         precondition(clock.ringing(2101))

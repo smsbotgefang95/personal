@@ -6,7 +6,6 @@ struct BreakClock {
     private(set) var muted = false
     private(set) var quiet = true
     private var lastInput: Double?
-    private var wasDue = false
 
     mutating func reset() {
         self = BreakClock()
@@ -14,7 +13,6 @@ struct BreakClock {
 
     private mutating func schedule(from now: Double, minutes: Int = 30) {
         deadline = now + Double(minutes * 60)
-        wasDue = false
     }
 
     mutating func sample(now: Double, idle: Double) {
@@ -26,15 +24,12 @@ struct BreakClock {
         let wasQuiet = quiet
         quiet = idle >= 15
         lastInput = input
-        if deadline == nil && idle < 2 { schedule(from: now) }
-
-        guard !muted, let deadline, now >= deadline else { return }
-        // Both keyboard and mouse events end inactivity. The return can cross
-        // the 15-second threshold between consecutive one-second samples.
-        if wasDue && !quiet && (wasQuiet || gap >= 15) {
+        // A break counts anywhere in the countdown. Wait for activity to
+        // resume, even if the original deadline passes while the Mac is idle.
+        if deadline == nil {
+            if idle < 2 { schedule(from: now) }
+        } else if !muted && !quiet && (wasQuiet || gap >= 15) {
             schedule(from: now)
-        } else {
-            wasDue = true
         }
     }
 
