@@ -2302,6 +2302,32 @@
       btn('dashboard','Full Dashboard','le-link')+'</div>'
     return '<div class="le-length lc-page pg fw-page">'+shortcuts+lifeFocus().today()+'</div>'
   }
+  function compassLinks() {
+    const data=replica.view.data
+    const overdue=CompassFlow.active(data).some(p=>CompassFlow.status(data,p,today())==='Needs review')
+    return '<div class="le-row lc-tools-row lc-plan-links">'+
+      link('lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment',drafts.lifeAssessment?'draft':'')+
+      link('lifePlan',drafts.lifePlan?'Continue plan':overdue?'Review priorities':'My priorities')+'</div>'
+  }
+  function compassPage() {
+    cover(state.view==='lifePlan'?'My priorities':'Life Assessment','Direction & Goals')
+    return '<div id="lc-compass" class="le-length"></div>'
+  }
+  function mountCompass() {
+    const page=state
+    CompassFlow.mount($('#lc-compass'),{view:page.view,ref:page.ref,assessment:page.assessment,
+      replica,now:today(),ctxToday:today,stories,planId,reviewPeriod,drafts,persistDrafts,
+      draftsReadable,savePlanEdit,notify,
+      open(view,ref,assessment){
+        if (assessment) page.ref=assessment
+        change(view,ref)
+        state.assessment=assessment
+        render()
+      },
+      close(){undo();render(state.offset)},
+      reload(){if (state===page) {state.ref='';render()}}
+    })
+  }
   // Remember open groups only in the current navigation stack, including on Back.
   function toolGroup(key,title,icon,hint,body) {
     return `<details class="lc-directory-group" data-group="${key}" ${state.groups?.[key]?'open':''}>
@@ -2312,13 +2338,13 @@
   function allTools() {
     state.asOf=today()
     cover('All Tools','Life Compass')
-    return '<div class="le-length lc-directory">'+toolGroups.map(([title,icon,hint,keys],i)=>
+    return '<div class="le-length lc-directory">'+compassLinks()+toolGroups.map(([title,icon,hint,keys],i)=>
       toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
       '<div class="le-row lc-tools-row">'+link('dashboard','Full Dashboard')+link('year','Review')+'</div></div>'
   }
   function reviewMenu() {
     const group=(key,title,icon,hint,keys)=>toolGroup(key,title,icon,hint,keys.map(toolLink).join(''))
-    return '<div class="le-length lc-directory">'+
+    return '<div class="le-length lc-directory">'+compassLinks()+
       toolGroup('periods','My Reviews','calendar','Weekly, monthly, quarterly and yearly',
         reviewKinds.map(k=>link('guide',k,k)).join('')+toolLink('rhReview'))+
       group('balance','Life Balance','compare','Life areas, priorities and tracked time',['balance','ttHome','wbMeaning','wbEnergy'])+
@@ -2772,7 +2798,7 @@
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)+workLinks(key)
   const valuesPage=()=>lifeValues().page()
   function lifeFocus() {
-    return window.LifeFocus({fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({compassLinks,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
@@ -2808,6 +2834,7 @@
   let tagManager
   const manager = () => tagManager ??= createTagManager({areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
+    lifeAssessment:compassPage,lifePlan:compassPage,
     tagExplorer: () => explorer.show(state.explore,stories,areas),
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
@@ -2914,6 +2941,7 @@
     buttons.splice(2, 0, iconBtn('compose', 'plus', 'New entry', '', 28, 'le-add'))
     $('nav').innerHTML = buttons.join('')
     const title = {
+      lifeAssessment:'Life Assessment',lifePlan:'My priorities',
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
       compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
@@ -3184,6 +3212,8 @@
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
           `aria-label="Untagged (${missing}) · All years — Review journal entries"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
+      if (key==='lifePlan') return link(key,'Continue priority plan')
       if (key.startsWith('dream:')) return link('drEdit','Continue dream · '+(draft.fields.title||'Untitled'),key.slice(6))
       if (key.startsWith('rh:')) return link('rhEdit','Continue draft · '+draft.fields.title,key.slice(3))
       if (key.startsWith('wb:')) return draft.fields.kind==='moment'&&!stories.some(s=>s.id===draft.fields.source)?'':link('wbEdit','Continue reflection · '+draft.fields.date,key.slice(3))
@@ -3628,9 +3658,22 @@
       : ''
     const value = (x) =>
       esc(x == null || x === '' ? 'Empty' : typeof x === 'object' ? JSON.stringify(x) : String(x))
+    const pendingSummary = record => {
+      const rows = record.level
+        ? [['Review', record.level+' · '+record.date],['Life satisfaction',record.overall+'/10'],
+          ...LifeAssessment.areas.map(a=>[a.name,record.scores[a.id]===null?'N/A':record.scores[a.id]+'/10'])]
+        : [['Dimension',record.dimension],['Year',record.annual],['Quarter',record.quarter],
+          ['Month',record.month],['Due',record.due],['Week',record.week],['Action',record.task],['Date',record.date]]
+      return rows.filter(([,v])=>v).map(([k,v])=>'<p><strong>'+esc(k)+'</strong> · '+esc(v)+'</p>').join('')
+    }
     const review = conflicts
       .map(
-        (c, i) => replica.cache.pending[c.index]?.type==='financialPlan'?
+        (c, i) => ['compassPlan','lifeAssessment'].includes(replica.cache.pending[c.index]?.type)?
+          '<section class="le-saved"><h3>'+(replica.cache.pending[c.index].type==='compassPlan'?'My priorities':'Life Assessment')+'</h3>'+
+          '<p>Another device saved a change first. Using the synced version discards this pending edit.</p>'+
+          '<details><summary>Review my pending edit</summary>'+pendingSummary(c.mine)+'</details>'+
+          btn('theirs','Use synced version','le-ghost',i)+'</section>':
+          replica.cache.pending[c.index]?.type==='financialPlan'?
           '<section class="le-saved"><h3>Private financial record</h3><p>Conflicting versions · Contents hidden</p>'+btn('mine','Use mine','le-go',i)+btn('theirs','Use synced version','le-ghost',i)+'</section>':
           `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
@@ -3672,7 +3715,7 @@
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
-    if (saving || editor || ['lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (saving || editor || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -3732,6 +3775,7 @@
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
+    if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
     mountMap(main)
     void loadMedia(main)
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
@@ -3917,6 +3961,10 @@
     else if (Object.hasOwn(navs, action)) home(action)
     else
       switch (action) {
+        case 'lifeAssessment':
+        case 'lifePlan':
+          change(action,value)
+          break
         case 'filter':
           filter = value
           break

@@ -1,0 +1,88 @@
+/* The plan follows the same reading width, colors and controls as Life Vision & Goals. */
+#le-journal .cp-view,
+#le-journal .cp-view :is(.cp-controls,.cp-summary,.cp-review) {
+  display:grid;
+  gap:12px;
+  align-items:start;
+}
+#le-journal .cp-view { gap:16px; container-type:inline-size; }
+#le-journal .cp-view :is(.cp-line,.cp-buttons,.cp-add) {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  align-items:center;
+}
+#le-journal .cp-view .cp-line { justify-content:space-between; }
+#le-journal .cp-view .cp-add { align-items:end; }
+#le-journal .cp-view .cp-add > label { flex:1 1 200px; }
+#le-journal .cp-view :is(button,select,input,summary) { min-height:44px; }
+#le-journal .cp-view .le-go { white-space:normal; }
+#le-journal .cp-view .cp-link { padding-inline:6px; color:var(--pine); font-weight:550; }
+#le-journal .cp-view .cp-review {
+  padding:15px;
+  background:var(--shade);
+  border-radius:var(--radius);
+  gap:6px;
+  color:var(--ink);
+}
+#le-journal .cp-view .cp-review p { white-space:pre-wrap; }
+#le-journal .cp-view .cp-review p+strong { margin-block-start:8px; }
+#le-journal .cp-view .cp-review .cp-buttons { margin-top:6px; }
+#le-journal .cp-view details.cp-review {display:block; padding-block:6px;}
+#le-journal .cp-view details.cp-review[open] {padding-bottom:14px;}
+#le-journal .cp-view details.cp-review p+p {margin-top:6px;}
+#le-journal .cp-view summary {cursor:pointer; color:var(--pine); font-weight:550; line-height:20px; padding-block:12px;}
+#le-journal .cp-view .cp-summary {
+  border:1px solid var(--edge);
+  border-radius:var(--radius);
+  padding:16px;
+  gap:6px;
+}
+#le-journal .cp-view .cp-muted {color:var(--body); font-size:13px;}
+#le-journal .cp-view .cp-task {font-size:16px; font-weight:560;}
+#le-journal .cp-view .cp-chip {background:var(--shade); color:var(--pine); padding:5px 10px; font-size:12px; font-weight:600; border-radius:99px;}
+#le-journal .cp-view .cp-note {color:var(--body); background:var(--dusk); padding:8px 10px; border-radius:9px;}
+#le-journal .cp-view dl {margin:0 0 8px;}
+#le-journal .cp-view dl div {display:grid; grid-template-columns:60px 1fr; gap:8px; border-top:1px solid var(--edge); padding:9px 0;}
+#le-journal .cp-view dt {color:var(--body);font-size:13px;}
+#le-journal .cp-view dd {margin:0;}
+#le-journal .cp-view .cp-step {
+  position:relative;
+  display:grid;
+  grid-template-columns:100px 1fr;
+  padding:0 0 22px 25px;
+}
+#le-journal .cp-view .cp-step:not(:last-child)::before {
+  content:"";
+  position:absolute;
+  left:6px;
+  top:10px;
+  bottom:-10px;
+  width:1.5px;
+  background:var(--edge);
+}
+#le-journal .cp-view .cp-step::after {
+  content:"";
+  position:absolute;
+  top:4px;
+  left:1px;
+  width:8px;
+  height:8px;
+  border:2px solid var(--pine);
+  border-radius:50%;
+  background:var(--paper);
+}
+#le-journal .cp-view .cp-step:last-child { padding-bottom:0; }
+#le-journal .cp-view .cp-step:last-child::after { background:var(--pine); }
+#le-journal .cp-view .cp-step-name {color:var(--pine);font-weight:620;}
+#le-journal .cp-view textarea {
+  min-height:clamp(72px, calc(392px - 100cqi), 108px);
+  field-sizing:content;
+  max-height:16em;
+}
+#le-journal .cp-view .le-error:empty {display:none;}
+@container (max-width:480px) {
+  #le-journal .cp-view .cp-step {grid-template-columns:1fr;gap:6px;padding-left:20px;}
+  #le-journal .cp-view .cp-summary {padding:12px;}
+  #le-journal .cp-view .cp-review .cp-buttons > button {flex:1 1 170px;}
+}

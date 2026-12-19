@@ -44,17 +44,47 @@ struct TimerLiveActivity: Widget {
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 }
             } compactLeading: {
-                TimerSignal(context: context)
+                IslandTaskTitle(context: context)
             } compactTrailing: {
                 Elapsed(start: context.state.start)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .frame(width: 55)
+                    .frame(maxWidth: 52)
             } minimal: {
                 TimerSignal(context: context)
             }
             .keylineTint(.mint)
             .widgetURL(TrackerLinks.switchTask)
         }
+    }
+}
+
+private struct IslandTaskTitle: View {
+    let context: TimerContext
+
+    var body: some View {
+        let label = IslandTaskLabel(context.state.task.taskName)
+        let warning = context.isStale || context.state.notice != nil
+        HStack(spacing: 2) {
+            if warning {
+                TimerSignal(context: context).font(.system(size: 10))
+            }
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: label.full)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .fixedSize()
+                Text(verbatim: label.short)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(.white)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: label.full))
+            .privacySensitive()
+        }
+        .frame(maxWidth: 52)
     }
 }
 

@@ -1962,7 +1962,7 @@ body {
 }
 #le-journal[data-view='timeline'] .le-stream .le-story h3 {
   font-family: Georgia, 'Songti SC', 'Life Song', serif;
-  font-weight: 700;
+  font-weight: 400;
   font-size: 16px;
   letter-spacing: -0.024em;
 }

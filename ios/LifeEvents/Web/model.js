@@ -218,6 +218,43 @@ const Journal = (() => {
     const conflicts = []
     const clash = (index, p, field, other, mine) => conflicts.push({ index, id: p.id, field, other, mine })
     for (const [index, p] of cache.pending.entries()) {
+      // Reviews are independent, immutable snapshots. Draft answers never enter sync.
+      if (p.type === 'lifeAssessment') {
+        const v = p.value, other = data.lifeAssessments?.[p.id]
+        const rating = n => n === null || (Number.isInteger(n) && n >= 0 && n <= 10)
+        check(/^assess-[a-zA-Z0-9-]+$/.test(p.id) && v.id === p.id && validDate(v.date) &&
+          ['Quick','Full','Deep'].includes(v.level) && rating(v.overall) && v.overall !== null &&
+          Object.keys(v.scores).length === 12 && Object.values(v.scores).every(rating) &&
+          Array.isArray(v.priorities) && v.priorities.length <= 3)
+        if (other && !equal(other,v)) clash(index,p,'id',other,v)
+        else data.lifeAssessments = {...data.lifeAssessments,[p.id]:v}
+        continue
+      }
+      // Scheduling is a single offline operation. Reuse the normal per-record
+      // validators and only commit if every linked record can be applied.
+      if (p.type === 'compassPlan') {
+        const v = p.value, other = data.compassPlans?.[p.id] ?? null
+        check(/^plan-[a-f0-9]{32}$/.test(p.id) && v.id === p.id &&
+          typeof v.area === 'string' && typeof v.annual === 'string' &&
+          Array.isArray(v.history) && validDate(v.changed) && Array.isArray(p.links) &&
+          p.links.length <= 3 && p.links.every(x=>['goal','focus','dashboardSetting'].includes(x.type)))
+        if (equal(other,v)) continue
+        const active = Object.values(data.compassPlans || {}).filter(x=>!x.archived && x.id!==p.id)
+        if (!equal(other,p.before) || (!v.archived && (active.length >= 3 || active.some(x=>x.area===v.area)))) {
+          clash(index,p,'id',other || 'Priority list changed on another device',v)
+          continue
+        }
+        const linked = project({data,pending:p.links})
+        if (linked.conflicts.length) {
+          clash(index,p,'id',linked.conflicts[0].other,v)
+          continue
+        }
+        for (const key of ['goals','dashboardSettings','focus']) {
+          if (linked.data[key]) data[key]=linked.data[key]
+        }
+        data.compassPlans={...data.compassPlans,[p.id]:v}
+        continue
+      }
       // Priorities belong to a quarter and deferrals to one source. Independent
       // changes from two devices must not replace the entire dashboard.
       // Move both dates in one operation, including retries and conflicts.

@@ -1,0 +1,144 @@
+// node --test ios/Tests/LifeAssessmentTests.cjs
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { runInNewContext } = require('node:vm')
+const target = {window:{}}
+runInNewContext(readFileSync(join(__dirname,'../LifeEvents/Web/assessment.js'),'utf8'),target)
+const {areas, create, recommended, average, valid} = target.window.LifeAssessment
+
+test('Life Compass uses the same twelve areas and six dimensions in every detailed review', () => {
+  assert.equal(areas.length,12)
+  assert.equal(new Set(areas.map(a=>a.id)).size,12)
+  assert.equal(new Set(areas.flatMap(a=>a.dims.map(d=>d.question))).size,72)
+  for (const a of areas) {
+    assert.ok(a.name && a.question && a.journal)
+    assert.equal(new Set(a.dims.map(d=>d.name)).size,6)
+    assert.ok(a.dims.every(d=>d.zh && d.question.endsWith('?')))
+  }
+  for(const [id, labels] of [
+    ['character','Discipline,Order,Generosity,Humor,Moderation,Resolution'],
+    ['spiritual','Existence,Consciousness,Mortality,Meaning,Acceptance,Wisdom'],
+    ['caregiving','Companionship,Communication,Support,Patience,Experiences,Appreciation'],
+    ['career','Profitability,Independence,Efficiency,Enjoyment,Flexibility,Workload'],
+    ['quality','Environment,Travel,Leisure,Experiences,Simplicity,Creativity']
+  ]) assert.equal(areas.find(a=>a.id===id).dims.map(d=>d.name).join(','),labels)
+})
+
+test('One suggested level per month with deep replacing the last full review', () => {
+  const months=Array.from({length:12},(_,i)=>'2027-'+String(i+1).padStart(2,'0')+'-01')
+  assert.deepEqual(months.map(recommended),[
+    'Quick','Quick','Full','Quick','Quick','Full','Quick','Quick','Full','Quick','Quick','Deep'
+  ])
+  assert.equal(create('2027-12-30','Quick').level,'Quick')
+})
+
+test('Missing scores block completion while numeric zero and intentional N/A survive serialization', () => {
+  const r = create('2027-01-31','Quick')
+  r.overall=0
+  for(const a of areas) r.scores[a.id]=null
+  assert.equal(valid(r),false)
+  r.scores.career=8
+  r.scores.health=0
+  assert.equal(average(Object.values(r.scores)),4)
+  assert.equal(average([null,null]),null)
+  assert.equal(valid(JSON.parse(JSON.stringify(r))),true)
+  assert.equal(r.overall,0)
+  for (const v of [undefined,'',-1,11,0.5,false]) {
+    assert.equal(valid({...r,scores:{...r.scores,career:v}}),false)
+  }
+  assert.equal(valid({...r,date:'2027-02-31'}),false)
+  assert.equal(valid({...r,goals:{}}),false)
+})
+
+test('Detailed scores and planning choices are validated separately from satisfaction', () => {
+  const r = create('2027-12-30')
+  r.overall=9
+  for (const {id} of areas) {
+    r.scores[id]=8
+    r.dimensions[id]=[null,5,6,7,0,2]
+    r.alignment[id]=10
+    r.progress[id]='Improving'
+    r.priority[id]='Medium'
+  }
+  assert.equal(valid(r),true)
+  assert.equal(average(r.dimensions.career),4)
+  assert.equal(r.scores.career,8)
+  assert.equal(r.overall,9)
+  for(const invalid of [['bad'],['love','love'],['love','career','health','vision']])
+    assert.equal(valid({...r,priorities:invalid}),false)
+  const copy=JSON.parse(JSON.stringify(r))
+  copy.dimensions.career[2]=''
+  assert.equal(valid(copy),false)
+  copy.dimensions.career[2]=null
+  assert.equal(valid(copy),true)
+  copy.progress.career=''
+  assert.equal(valid(copy),false)
+})
+
+function completedRatings(level='Deep') {
+  const r=create('2026-12-19',level)
+  r.overall=7
+  for(const {id} of areas) {
+    r.scores[id]=id==='career'?0:8
+    r.dimensions[id]=[0,5,6,7,null,2]
+    r.alignment[id]=6
+    r.progress[id]='Stable'
+    r.priority[id]=id==='career'?'High':'Medium'
+  }
+  return r
+}
+
+function openDraft(draft,records=[]) {
+  const root={querySelector:()=>null}
+  target.window.LifeAssessment.mount(root,{today:draft.date,draft,records,openId:'draft'})
+  return root.innerHTML
+}
+
+test('in-progress Deep step 15 shows ratings first and preserves previously typed answers',()=>{
+  const draft={...completedRatings(),step:14,values:'Learn every day',goals:'Write a book'}
+  const prior={...completedRatings(),id:'assess-prior',date:'2026-09-30'}
+  prior.scores.career=3
+  const before=JSON.stringify(draft)
+  const results=openDraft(draft,[prior])
+  assert.match(results,/Step 15 of 18/)
+  assert.match(results,/<h2>Assessment results<\/h2>/)
+  assert.match(results,/Lowest satisfaction in Career/)
+  assert.match(results,/High priority — Career/)
+  assert.match(results,/<small>-3<\/small>/)
+  assert.doesNotMatch(results,/Learn every day|Write a book|<textarea|data-la="save"/)
+  assert.equal(JSON.stringify(draft),before)
+  const continued=openDraft({...draft,hasResultsStep:true,step:15})
+  assert.match(continued,/<h2>A year ahead<\/h2>/)
+  assert.match(continued,/Learn every day/)
+  assert.match(continued,/Write a book/)
+  assert.match(openDraft({...draft,step:15}),/<h2>Looking ahead<\/h2>/)
+  assert.match(openDraft({...draft,step:16}),/<h2>Review before saving<\/h2>/)
+})
+
+test('Full results follow applicable areas, drop hidden scores and never bypass an unfinished rating',()=>{
+  const draft={...completedRatings('Full'),step:13,giving:'Hidden note'}
+  draft.scores.financial=null
+  const results=openDraft(draft)
+  assert.match(results,/Step 14 of 16/)
+  assert.match(results,/<h2>Assessment results<\/h2>/)
+  assert.equal((results.match(/class="la-line"/g)||[]).length,66)
+  assert.doesNotMatch(results,/Hidden note|Financial ·/)
+  assert.match(openDraft({...draft,step:14}),/<h2>Review before saving<\/h2>/)
+  assert.match(openDraft({...draft,step:14,hasResultsStep:true}),/<h2>Looking ahead<\/h2>/)
+  draft.dimensions.career[0]=''
+  const incomplete=openDraft(draft)
+  assert.match(incomplete,/<h2>Career<\/h2>/)
+  assert.doesNotMatch(incomplete,/Assessment results|data-la="save"/)
+})
+
+test('Life wheel matches wedge and number colors at score boundaries',()=>{
+  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[6,'la-mid'],[7,'pine'],[10,'pine']]) {
+    const draft={...completedRatings(),step:14}
+    for (const id of Object.keys(draft.scores)) draft.scores[id]=value
+    const html=openDraft(draft)
+    assert.equal(html.split(`style="color:var(--${color})">${value}</b>`).length-1,12)
+    assert.equal(html.split(`fill="var(--${color})"`).length-1,value ? 12 : 0)
+  }
+})

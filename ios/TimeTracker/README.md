@@ -1,6 +1,8 @@
 # Time Tracker for iPhone
 
-Time Tracker 1.4 for iOS 17 and later shares a timer and completed time entries with Time Analysis. Use **Track** for the live timer and **History** to review a day, fill gaps and correct earlier entries. Task management and longer-term reports stay on the website.
+Time Tracker 1.5 for iOS 17 and later shares tasks, a timer and completed time entries with Time Analysis. Use **Track** to create tasks or run the timer and **History** to review a day, fill gaps and correct earlier entries. The website offers additional task settings and longer-term reports.
+
+Tap **＋** beside **Search activities** on **Track**. The name starts with any text you typed in search. Choose a list and an optional due date. **Add Task** saves for later and leaves the timer alone. The task appears under **Just added**. **Add & Start** saves the task and starts timing it, finishing any previous interval. If the timer changed elsewhere during the save, check the new timer before tapping the saved task to switch. Refresh an open Time Analysis page to see newly saved tasks.
 
 On iPhone and Mac, use **Overdue**, **Due today**, **Due tomorrow**, or **Due all** below search. Counts include unfinished activities across lists, including favorites and recent activities once each. Due all includes unscheduled tasks. Search within Due all to find completed tasks. Dates follow Eastern time.
 
@@ -28,7 +30,7 @@ Use **Settings → Disconnect** to remove the key, local favorites and widget da
 ## Quick controls
 
 - **Lock Screen** — Start a timer and allow Live Activities if iOS asks. Stop it, switch straight to the suggested activity or tap the list icon to pick another. Unlock the phone if prompted. If you prefer to keep activity names private, turn off **Show timer on Lock Screen** in Time Tracker settings. Dismissing the Live Activity leaves the timer running.
-- **Dynamic Island** — On supported phones, press and hold the timer to see the same controls. Tap the timer to open the full list.
+- **Dynamic Island** — The compact view shows the task on the left and elapsed time on the right. Longer names can lose their leading emoji, wrap or shorten. Press and hold to see more detail and the timer controls. Tap to open the full list. When iOS uses the minimal view for competing Live Activities, only the status icon appears.
 - **Home Screen** — Touch and hold the Home Screen, choose **Edit → Add Widget**, search for **Time Tracker**, then add the small or medium size. When idle, small shows up to two shortcuts and medium shows four. During tracking, both show elapsed time and Stop. Medium also has two switches. Starred activities come first, then recent activities. The running activity is excluded.
 
 The clocks advance locally from the confirmed start time. When push is configured, the server sends web changes directly to the Live Activity. If delivery is delayed or unavailable, open Time Tracker to refresh. After 15 minutes without a fresh snapshot the surfaces indicate the last known state. A stale tap never retries against a newer timer. If the service cannot confirm a change, check the current timer before trying again.
@@ -37,7 +39,7 @@ The clocks advance locally from the confirmed start time. When push is configure
 
 ### Configure Live Activity delivery
 
-Enable Push Notifications on the app identifier only. Use a development-signed Debug build with sandbox APNs or a distribution-signed Release build with production APNs. The widget keeps its original entitlements. The app stores a device-specific registration credential accessible after first unlock. It cannot fetch or modify timers. The admin key remains unlock-only.
+Enable Push Notifications on the app identifier only. Development profiles use sandbox APNs even for Release builds. Distribution and App Store builds use production APNs. The widget keeps its original entitlements. The app stores a device-specific registration credential accessible after first unlock. It cannot fetch or modify timers. The admin key remains unlock-only.
 
 On the API host install Python cryptography and HTTP/2 curl. Store the APNs P-256 signing key outside the checkout and web root, readable only by the service account. Configure APNS_KEY_PATH (absolute path), APNS_KEY_ID and APNS_TEAM_ID in the API service environment and restart the service. Without these settings tracking continues locally. The private timer-push.json next to the time store holds device tokens and the last timer display. Keep it outside the web root. Use one API process.
 
@@ -45,7 +47,9 @@ For a live check, open Time Tracker, confirm registration, lock the phone, and t
 
 ## How sync works
 
-The app sends the existing Time Analysis key in the HTTPS request header. The authenticated GET at `/api/time-entries/tracker` returns task labels and identifiers, recent tasks, an optional running timer, and a revision. An unchanged response can use HTTP 304. No historical notes or full history are downloaded to the phone.
+The app sends the existing Time Analysis key in the HTTPS request header. The authenticated GET at `/api/time-entries/tracker` returns task labels and identifiers, recent tasks, an optional running timer, and a revision. An unchanged response can use HTTP 304. This request omits notes and full history.
+
+Creating a task sends one private task and no intervals to the append endpoint at `/api/time-entries`. The app checks the saved task and discards the rest of the reply, which can include other task details and, on a stale revision, history. **Add & Start** then uses the original timer revision to request a switch. Neither write is automatically retried.
 
 The widget reads an atomic App Group file containing only the display state, up to four shortcuts, opaque activity IDs and the server revision. Button intents run in the app process and await the server response. The widget extension has no transport or credential code. Only the app can retrieve the key, which stays in the original device-only Keychain item. The custom URL opens the activity list and cannot issue a command.
 
@@ -59,4 +63,4 @@ The deployment script installs both nginx routes. The service requires a configu
 
 Run `ios/tools/check-time-tracker.sh` from the repository root with Xcode, Python 3 and Node installed. Use `--models-only` to skip the simulator build. The Swift client connects to a temporary loopback HTTP server with test credentials, a two-task catalog and a temporary history. Checks cover duplicate names, widget controls, conflicts, lost replies, stale reads, interval moves, reassignment, history retention, nested overlaps, running timers, precise gap fills and daylight saving transitions.
 
-For an interactive check, use sample activities. Add the widget, start a timer from it, expand the Live Activity and switch tasks. Verify that one timer remains. Stop it, confirm the widget returns to idle, then exit demo and confirm that the widget clears.
+Run **TimeTrackerUITests** from the TimeTracker scheme with a clean iPhone simulator to check both task actions in demo mode. For an interactive check, use sample activities. Add the widget, start a timer from it, expand the Live Activity and switch tasks. Verify that one timer remains. Stop it, confirm the widget returns to idle, then exit demo and confirm that the widget clears.

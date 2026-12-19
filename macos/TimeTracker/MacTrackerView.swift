@@ -12,6 +12,9 @@ struct MacTrackerView: View {
     @State private var query = ""
     @State private var selection: String?
     @State private var hovered: String?
+    @State private var addingTask = false
+    @State private var addedID: String?
+    @State private var addNotice: String?
 
     private struct Grouping: Identifiable {
         let id: String
@@ -29,10 +32,12 @@ struct MacTrackerView: View {
             let results = ranked.sorted { $0.0 < $1.0 }.map { $0.1 }
             return [Grouping(id: "Search results", tasks: results)]
         }
-        let favorites = store.favorites.filter(due.includes)
-        let recent = store.recents.filter { due.includes($0) && !store.isFavorite($0) }
-        let shortcuts = Set((favorites + recent).map(\.id))
+        let added = store.tasks.filter { $0.id == addedID && $0.id != store.active?.key && due.includes($0) }
+        let favorites = store.favorites.filter { $0.id != added.first?.id && due.includes($0) }
+        let recent = store.recents.filter { $0.id != added.first?.id && due.includes($0) && !store.isFavorite($0) }
+        let shortcuts = Set((added + favorites + recent).map(\.id))
         return [
+            Grouping(id: "Just added", tasks: added),
             Grouping(id: "Favorites", tasks: favorites),
             Grouping(id: "Recent", tasks: recent),
             Grouping(id: shortcuts.isEmpty ? "All activities" : "More activities",
@@ -41,32 +46,70 @@ struct MacTrackerView: View {
     }
 
     var body: some View {
-        let sections = groups
-        let matches = sections.flatMap(\.tasks)
         VStack(spacing: 0) {
             header
             timerCard
-            if let message = store.message {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
-                    .symbolRenderingMode(.multicolor)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.top, 10)
-            }
-            ActivitySearch(text: $query, move: { delta in
-                guard !matches.isEmpty else { return }
-                if let index = matches.firstIndex(where: { $0.id == selection }) {
-                    selection = matches[min(max(index + delta, 0), matches.count - 1)].id
-                } else {
-                    selection = (delta > 0 ? matches.first : matches.last)?.id
+            if let message = addNotice ?? store.message {
+                HStack {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .symbolRenderingMode(.multicolor)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if addNotice != nil {
+                        Button("Dismiss", systemImage: "xmark.circle.fill") { addNotice = nil }
+                            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                    }
                 }
-            }, submit: {
-                if let task = matches.first(where: { $0.id == selection }) { start(task) }
-            })
-            .fixedSize(horizontal: false, vertical: true)
-            .onChange(of: query) {
-                selection = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : matches.first?.id
+                .padding(.horizontal, 16).padding(.top, 10)
+            }
+            if addingTask {
+                NewTaskForm(store: store, initialName: query, cancel: { addingTask = false }) { task, notice in
+                    dueFilter = .all
+                    query = ""
+                    selection = nil
+                    addedID = store.active?.key == task.id ? nil : task.id
+                    addNotice = notice
+                    addingTask = false
+                }
+            } else {
+                activities
+            }
+        }
+        .onDisappear { query = ""; selection = nil; hovered = nil }
+    }
+
+    private var activities: some View {
+        let sections = groups
+        let matches = sections.flatMap(\.tasks)
+        return VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                ActivitySearch(text: $query, move: { delta in
+                    guard !matches.isEmpty else { return }
+                    if let index = matches.firstIndex(where: { $0.id == selection }) {
+                        selection = matches[min(max(index + delta, 0), matches.count - 1)].id
+                    } else {
+                        selection = (delta > 0 ? matches.first : matches.last)?.id
+                    }
+                }, submit: {
+                    if let task = matches.first(where: { $0.id == selection }) { start(task) }
+                })
+                .fixedSize(horizontal: false, vertical: true)
+                .onChange(of: query) {
+                    selection = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : matches.first?.id
+                }
+                Button {
+                    addNotice = nil
+                    addingTask = true
+                } label: {
+                    Image(systemName: "plus").font(.headline.bold())
+                        .foregroundStyle(.white).frame(width: 30, height: 30)
+                        .background(Color.indigo, in: Circle())
+                }
+                .buttonStyle(.plain).keyboardShortcut("n")
+                .accessibilityLabel("New task").accessibilityIdentifier("tracker.newTask")
+                .help("New task (⌘N)")
+                .disabled(!store.canTrack || store.tasks.isEmpty)
             }
             .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 6)
 
@@ -117,7 +160,6 @@ struct MacTrackerView: View {
             .font(.callout.weight(.medium)).buttonStyle(.borderless)
             .padding(.horizontal, 17).frame(height: 42)
         }
-        .onDisappear { query = ""; selection = nil; hovered = nil }
     }
 
     private var header: some View {
@@ -140,6 +182,7 @@ struct MacTrackerView: View {
             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             if !store.isDemo {
                 Button {
+                    addNotice = nil
                     Task { await store.refresh() }
                 } label: {
                     if store.isRefreshing {
@@ -212,6 +255,8 @@ struct MacTrackerView: View {
 
     private func start(_ task: TrackerTask) {
         guard store.canTrack, store.active?.key != task.id else { return }
+        addedID = nil
+        addNotice = nil
         store.start(task)
         query = ""
         selection = nil
@@ -256,6 +301,124 @@ struct MacTrackerView: View {
         .onHover { inside in
             if inside { hovered = task.id }
             else if hovered == task.id { hovered = nil }
+        }
+    }
+}
+
+private struct NewTaskForm: View {
+    let store: TrackerStore
+    let cancel: () -> Void
+    let saved: (TrackerTask, String?) -> Void
+    @State private var name: String
+    @State private var listID: String
+    @State private var due = Due.none
+    @State private var customDate = Date()
+    @State private var submitting = false
+    @State private var error: String?
+    @FocusState private var editingName: Bool
+
+    private enum Due: String, CaseIterable {
+        case none = "None", today = "Today", tomorrow = "Tomorrow", date = "Date…"
+        var value: Date? {
+            switch self {
+            case .today: Date()
+            case .tomorrow: HistoryClock.bounds(Date()).end
+            default: nil
+            }
+        }
+    }
+
+    init(store: TrackerStore, initialName: String, cancel: @escaping () -> Void,
+         saved: @escaping (TrackerTask, String?) -> Void) {
+        self.store = store
+        self.cancel = cancel
+        self.saved = saved
+        _name = State(initialValue: initialName)
+        let list = store.active?.task ?? store.recents.first ?? store.tasks.first
+        _listID = State(initialValue: list?.listId ?? "")
+    }
+
+    private var lists: [TrackerTask] {
+        var seen = Set<String>()
+        return store.tasks.filter { seen.insert($0.listId).inserted }
+            .sorted { $0.listName.localizedStandardCompare($1.listName) == .orderedAscending }
+    }
+
+    private var issue: AddTaskError? { store.taskIssue(name: name, listID: listID) }
+    private var ready: Bool { !submitting && store.canTrack && issue == nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("New Task").font(.title2.bold())
+                Spacer()
+                Button("Cancel", action: cancel).buttonStyle(.borderless)
+                    .keyboardShortcut(.cancelAction).disabled(submitting)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Task name").font(.headline)
+                TextField("What do you need to do?", text: $name)
+                    .textFieldStyle(.roundedBorder).controlSize(.large)
+                    .focused($editingName).onSubmit { save(start: false) }
+                    .accessibilityLabel("Task name").accessibilityIdentifier("task.name")
+            }
+            Picker("List", selection: $listID) {
+                ForEach(lists, id: \.listId) { list in Text(list.listName).tag(list.listId) }
+            }
+            .controlSize(.large).accessibilityIdentifier("task.list")
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Due date").font(.headline)
+                Picker("Due date", selection: $due) {
+                    ForEach(Due.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .labelsHidden().pickerStyle(.segmented).accessibilityIdentifier("task.due")
+                if due == .date {
+                    DatePicker("Date", selection: $customDate, displayedComponents: .date)
+                        .environment(\.calendar, HistoryClock.calendar)
+                        .environment(\.timeZone, HistoryClock.calendar.timeZone)
+                }
+            }
+            if let problem = error ?? (issue == .missingName ? nil : issue?.localizedDescription) {
+                Text(problem).font(.callout).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Text(store.active == nil ? "Add Task saves for later. Add & Start starts the timer."
+                                     : "Add Task keeps your timer running. Add & Start switches to the new task.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button { save(start: false) } label: {
+                    Text("Add Task").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).accessibilityIdentifier("task.add")
+                Button { save(start: true) } label: {
+                    Label("Add & Start", systemImage: "play.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered).accessibilityIdentifier("task.addAndStart")
+            }
+            .controlSize(.large).disabled(!ready)
+        }
+        .disabled(submitting)
+        .padding(20)
+        // Wait for the outgoing AppKit search field to release first responder.
+        .onAppear { DispatchQueue.main.async { editingName = true } }
+        .onChange(of: name) { error = nil }
+        .onChange(of: listID) { error = nil }
+    }
+
+    private func save(start: Bool) {
+        guard ready else { return }
+        submitting = true
+        error = nil
+        let date = due == .date ? customDate : due.value
+        Task {
+            defer { submitting = false }
+            do {
+                let result = try await store.addTask(name: name, listID: listID, dueDate: date, start: start)
+                saved(result.task, result.notice)
+            } catch {
+                self.error = store.message == error.localizedDescription ? nil : error.localizedDescription
+            }
         }
     }
 }

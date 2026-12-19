@@ -131,6 +131,20 @@ final class TimerPush {
     private typealias Timer = Activity<TimerAttributes>
     private let credential = TrackerKeychain(pushOnly: true)
     private let client = TrackerTransport()
+    // A Release build installed directly by Xcode can still use development APNs.
+    // App Store builds have no embedded profile and use production.
+    private static let pushEnvironment: String = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let begin = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: begin.lowerBound..<data.endIndex),
+              let profile = try? PropertyListSerialization.propertyList(
+                from: data.subdata(in: begin.lowerBound..<end.upperBound), format: nil) as? [String: Any],
+              let entitlements = profile["Entitlements"] as? [String: Any],
+              entitlements["aps-environment"] as? String == "development" else { return "production" }
+        return "sandbox"
+    }()
+
     private var watches: [String: Task<Void, Never>] = [:]
     private var startToken: Data?
     private var pending: Task<Void, Never>?
@@ -202,11 +216,7 @@ final class TimerPush {
             !ActivityAuthorizationInfo().areActivitiesEnabled
         var fields = ["device": device, "action": remove ? "unregisterPush" : "registerPush"]
         if !remove {
-            #if DEBUG
-            fields["environment"] = "sandbox"
-            #else
-            fields["environment"] = "production"
-            #endif
+            fields["environment"] = Self.pushEnvironment
             if let startToken { fields["startToken"] = hex(startToken) }
             let timer = activity ?? Timer.activities.first
             if let timer, !timer.content.state.isDemo {
