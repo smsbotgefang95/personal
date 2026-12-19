@@ -78,17 +78,17 @@ const Journal = (() => {
     '🌟','🧗','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
     '🎁','🚧','🧭','↩️','🔧'
   ]
-  function reviewPrompt(question, escape) {
-    const icon = reviewEmoji[dailyQuestions.indexOf(question)]
+  const morningEmoji = ['🌅','💛','🤝','😊','🌱','🍃']
+  function reviewPrompt(question, escape, icon = morningEmoji[morning.indexOf(question)] || reviewEmoji[dailyQuestions.indexOf(question)]) {
     if (!icon) return escape(question)
     return '<span aria-hidden="true">'+icon+'</span> <em class="le-review-prompt">'+escape(question)+'</em>'
   }
-  function bulletNotes(text, reflection = false) {
+  function bulletNotes(text, reflection = false, questions = dailyQuestions) {
     let answering = !reflection
     return text
       .split(/\r\n?|\n/)
       .map((line) => {
-        if (reflection && dailyQuestions.includes(line.trim())) {
+        if (reflection && questions.includes(line.trim())) {
           answering = true
           return line
         }
@@ -98,14 +98,14 @@ const Journal = (() => {
       .join('\n')
   }
   // Inline elements keep the entire journal preview a single tap target.
-  function reflectionHTML(text, escape) {
-    const lines = bulletNotes(text, true).split('\n')
-    const first = lines.findIndex(line => dailyQuestions.includes(line.trim()))
+  function reflectionHTML(text, escape, questions = dailyQuestions) {
+    const lines = bulletNotes(text, true, questions).split('\n')
+    const first = lines.findIndex(line => questions.includes(line.trim()))
     if (first < 0) return ''
     const intro = escape(lines.slice(0, first).join('\n').trimEnd())
     return intro + lines.slice(first).filter(line => line.trim()).map(line => {
       const value = line.trim()
-      if (dailyQuestions.includes(value)) return '<span class="le-review-question">'+reviewPrompt(value, escape)+'</span>'
+      if (questions.includes(value)) return '<span class="le-review-question">'+reviewPrompt(value, escape)+'</span>'
       const [, marker, answer] = value.match(/^(•|[-*]|\d+[.)])\s*([\s\S]*)$/)
       return '<span class="le-review-answer"><span>'+escape(marker)+'</span><span>'+escape(answer)+'</span></span>'
     }).join('')

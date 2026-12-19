@@ -38,7 +38,7 @@ window.LifeFocus = function lifeFocus({
     return `<label class="le-field">${esc(title)}<select name="${name}">${choices.map(([k,v])=>
       `<option value="${esc(k)}" ${value===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`
   }
-  const text=(name,title,value='',multi=false)=>`<label class="le-field">${name.startsWith('answer')?Journal.reviewPrompt(title,esc):esc(title)}${multi?
+  const text=(name,title,value='',multi=false)=>`<label class="le-field">${Journal.reviewPrompt(title,esc,view==='fwDay'&&name.startsWith('title')?'☀️':undefined)}${multi?
     `<textarea name="${name}" rows="2">${esc(value)}</textarea>`:`<input name="${name}" value="${esc(value)}">`}</label>`
   const planChoices=plans.map(([id,r])=>[id,r.plan.title])
   const priorityChoices=priorities.map(x=>[x.id,x.title])
@@ -182,11 +182,15 @@ window.LifeFocus = function lifeFocus({
     const last=adjacentReview(week,-1)
     return (last?store[weekKey(last)]?.items||[]:[]).filter(x=>['Unfinished','Partially completed'].includes(x.status))
   }
+  function morningSummary(record) {
+    return morning.map((q,i)=>record?.answers?.[i]
+      ? Journal.reflectionHTML(q+'\n'+record.answers[i],esc,morning) : '').join('')
+  }
   function history(record) {
     if(!record?.history?.length) return ''
     return fold('Change history · '+record.history.length,record.history.map(v=>`<article>${note(v.updated)}
       ${v.items.map(x=>`<p>${esc(x.title)} · ${esc(x.status)}${x.to?' → '+esc(x.to):''}</p>`).join('')}
-      ${v.answers.filter(Boolean).map(note).join('')}</article>`).join(''))
+      ${view==='fwDay'?morningSummary(v):v.answers.filter(Boolean).map(note).join('')}</article>`).join(''))
   }
   // Use the visible journal text so editing or removing the answer leaves no hidden copy.
   const previous=adjacentReview({start:date},-1)
@@ -239,7 +243,7 @@ window.LifeFocus = function lifeFocus({
     const latest=store[key]||null
     const stale=draft&&!Journal.equal(base,latest)?box('This plan changed on another device',
       note('Your draft is below. Compare it with the saved plan before discarding the draft.')+
-      items(latest?.items||[],describe,'No items saved.')+(latest?.answers||[]).filter(Boolean).map(note).join('')):''
+      items(latest?.items||[],describe,'No items saved.')+(isWeek?(latest?.answers||[]).filter(Boolean).map(note).join(''):morningSummary(latest))):''
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     return stale+(isWeek?note(intro):'')+
@@ -278,7 +282,7 @@ window.LifeFocus = function lifeFocus({
   function savedPlan(raw){
     const {plan,unavailable}=Journal.dailyText(raw,store[dayKey(raw.focusDate)])
     if(unavailable)return note('The plan from the time of this reflection is unavailable.')
-    return plan?fold('Plan when this reflection was saved','<p class="bk-prose">'+esc(plan)+'</p>'):''
+    return plan?fold('Plan when this reflection was saved','<p class="bk-prose" style="white-space:pre-wrap">'+(Journal.reflectionHTML(plan,esc,morning)||esc(plan))+'</p>'):''
   }
   const answerNote = text => '<p class="bk-prose" style="white-space:pre-wrap">'+esc(Journal.bulletNotes(text))+'</p>'
   const reviewTags = value => Journal.entryTags('Daily Review, '+(value || '')).join(', ')
@@ -298,7 +302,7 @@ window.LifeFocus = function lifeFocus({
     const eveningText=eveningSummary()
     return '<div class="fw-columns"><div>'+
       box('My direction',items(intentions,describe,'No intentions saved.')+
-        morning.map((q,i)=>day?.answers[i]?'<h4>'+esc(q)+'</h4>'+note(day.answers[i]):'').join('')+
+        morningSummary(day)+
         row(open('fwDay',drafts['focus:fwDay:'+date]?'Continue morning draft':'Daily direction')+open('fwTrack','Update results')))+
       box('Where my time went',actualTime())+'</div><div>'+
       box('Moments & people',(people.length?note(people.join(' · ')):'')+
@@ -346,7 +350,7 @@ window.LifeFocus = function lifeFocus({
     const reflectLabel=date===now?'Reflect on today':'Reflect on '+longdate(date)
     const reflection=eveningSummary()
     return box('My intended day',items(intentions,describe,'No intentions saved.')+
-      morning.map((q,i)=>day?.answers[i]?'<h4>'+esc(q)+'</h4>'+note(day.answers[i]):'').join('')+
+      morningSummary(day)+
       row(open('fwDay','Daily direction')+open('fwTrack','Update results'))) +
       box('My ideal week', (ideal?note(ideal.title)+note(ideal.answers[0])+note(ideal.answers[weekday]||'Open day')+
         note(ideal.answers[8]):note('No template applied to this week.'))+button('fwIdeal','View this week'))+
@@ -361,7 +365,7 @@ window.LifeFocus = function lifeFocus({
     if(date>now) return note('Come back on this date to reflect.')
     if(data.events.some(e=>e.id==='daily-'+date)) return note('An entry already exists for this date. Check archived or hidden entries.')
     const summary=items(intentions,describe,'You can reflect without planning your morning.')+
-      morning.map((q,i)=>day?.answers[i]?`<h4>${esc(q)}</h4>${note(day.answers[i])}`:'').join('')
+      morningSummary(day)
     // Keep each prompt at its original index so drafts, lessons and next steps still round-trip.
     const questions=[...evening,...steps]
     const question=i=>text('answer'+i,questions[i],'',true)

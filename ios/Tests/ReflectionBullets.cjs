@@ -26,3 +26,13 @@ test('all review questions have a decorative emoji without changing saved prompt
     assert.ok(reflectionHTML(q+'\nAnswer',String).includes(label))
   }
 })
+test('morning prompts use italic labels and separate bullets without changing plan status lines', () => {
+  const {dailyPrompts:{morning},reflectionHTML} = require('../LifeEvents/Web/model.js')
+  const plan = 'Walk · Completed\n\n'+morning.map(q=>q+'\nFirst\n• Second').join('\n\n')
+  const html = reflectionHTML(plan,String,morning)
+  assert.ok(html.startsWith('Walk · Completed'))
+  assert.equal(html.match(/<em class="le-review-prompt">/g).length,6)
+  assert.equal(html.match(/class="le-review-answer"/g).length,12)
+  assert.equal(html.match(/•/g).length,12)
+  assert.equal(reflectionHTML(plan,String),'')
+})

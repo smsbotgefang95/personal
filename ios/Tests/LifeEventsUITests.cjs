@@ -5617,7 +5617,9 @@ for(const phone of [true,false]){
     await click('today')
     await click('fwOpen','fwDay:'+day)
     field('title0','Afternoon walk')
-    field('answer0','Be present')
+    assert.equal(select('[name=title0]').closest('label').querySelector('em').textContent,'What matters most today?')
+    assert.equal(select('[name=answer0]').closest('label').querySelector('em').textContent,'How do I want to show up today?')
+    field('answer0','Be present\nListen closely')
     await click('fwSave')
     await click('fwOpen','fwEvening:'+day)
     field('answer10','Soft rain')
@@ -5636,6 +5638,8 @@ for(const phone of [true,false]){
         assert.equal(select('[data-value="fwEvening:'+day+'"]').textContent,'Review saved entry')
       }
       const text=select('.fw-page').textContent
+      assert.equal(select('.fw-page .le-review-question em').textContent,'How do I want to show up today?')
+      assert.match(text,/•Listen closely/)
       assert.match(text,/Completed/)
       assert.doesNotMatch(text,/Unfinished/)
       for(const term of ['Afternoon walk','Be present','Leave time for a walk'])assert.equal(text.split(term).length,2)
