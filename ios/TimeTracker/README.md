@@ -37,7 +37,7 @@ The clocks advance locally from the confirmed start time. When push is configure
 
 ### Configure Live Activity delivery
 
-Enable Push Notifications on the app identifier only. Use a development-signed Debug build with sandbox APNs or a distribution-signed Release build with production APNs. The widget keeps its original entitlements. The app stores a device-specific registration credential accessible after first unlock. It cannot fetch or modify timers. The admin key remains unlock-only.
+Enable Push Notifications on the app identifier only. Development profiles use sandbox APNs even for Release builds. Distribution and App Store builds use production APNs. The widget keeps its original entitlements. The app stores a device-specific registration credential accessible after first unlock. It cannot fetch or modify timers. The admin key remains unlock-only.
 
 On the API host install Python cryptography and HTTP/2 curl. Store the APNs P-256 signing key outside the checkout and web root, readable only by the service account. Configure APNS_KEY_PATH (absolute path), APNS_KEY_ID and APNS_TEAM_ID in the API service environment and restart the service. Without these settings tracking continues locally. The private timer-push.json next to the time store holds device tokens and the last timer display. Keep it outside the web root. Use one API process.
 
