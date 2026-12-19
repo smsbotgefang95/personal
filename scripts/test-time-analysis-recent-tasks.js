@@ -255,49 +255,9 @@ assert.strictEqual(
 
 console.log("Chart tooltip value checks passed.");
 
-const breakAlarmSandbox = {
-  cleanLabel(value, fallback = "") {
-    const text = value == null ? "" : String(value).trim();
-    return text || fallback;
-  }
-};
-
-vm.createContext(breakAlarmSandbox);
-let alarmStops = 0;
-let alarmStarts = 0;
-Object.assign(breakAlarmSandbox, {
-  AI_AGENT_BREAK_ALARM_THRESHOLD_MS: 30 * 60 * 1000,
-  aiAgentBreakAlarmActiveKey: "",
-  stopAiAgentBreakAlarm() { alarmStops += 1; },
-  startAiAgentBreakAlarm() { alarmStarts += 1; }
-});
-vm.runInContext(extractFunction(html, "normalizedBreakAlarmTaskName"), breakAlarmSandbox);
-vm.runInContext(extractFunction(html, "isBreakAlarmExemptEntry"), breakAlarmSandbox);
-vm.runInContext(extractFunction(html, "checkAiAgentBreakAlarm"), breakAlarmSandbox);
-const lifeTimer = { taskName: "🤖 Run AI agent_Life" };
-for (let seconds = 0; seconds < 1800; seconds += 1) {
-  breakAlarmSandbox.checkAiAgentBreakAlarm(lifeTimer, seconds * 1000);
-}
-assert.strictEqual(alarmStops, 0, "countdown must preserve the unlocked audio context");
-assert.strictEqual(alarmStarts, 0, "alarm must not ring before 30 minutes");
-breakAlarmSandbox.checkAiAgentBreakAlarm(lifeTimer, 1800000);
-breakAlarmSandbox.checkAiAgentBreakAlarm(lifeTimer, 3502000);
-assert.strictEqual(alarmStarts, 2, "Life alarm must trigger at 30 minutes and the screenshot duration");
-["Run AI agent_Work", "Automate tasks", "Sleep", "Cook meals", "Custom task", ""].forEach((taskName) => {
-  const before = alarmStarts;
-  breakAlarmSandbox.checkAiAgentBreakAlarm({ taskName }, 1800000);
-  assert.strictEqual(alarmStarts, before + 1, `${taskName || "Unnamed task"} must trigger the alarm at 30 minutes`);
-});
-const beforeBreakTask = alarmStarts;
-breakAlarmSandbox.checkAiAgentBreakAlarm({ taskName: "Take a break" }, 1800000);
-assert.strictEqual(alarmStarts, beforeBreakTask, "Take a break must never trigger the desk-work alarm");
-breakAlarmSandbox.aiAgentBreakAlarmActiveKey = "ringing";
-breakAlarmSandbox.checkAiAgentBreakAlarm(null, 0);
-assert.strictEqual(alarmStops, 1, "stopping a ringing timer must silence it");
-console.log("All-task break alarm checks passed.");
+assert.doesNotMatch(html, /breakAlarm|AI_AGENT_BREAK_ALARM|mute alarm/i);
 
 const taskSwitchSandbox = {
-  DEFAULT_TIME_ANALYSIS_ALARM_MUTED: false,
   LIST_NAME_MAP: { personal: "Personal" },
   nativeId() { return "new-running-entry"; },
   cleanLabel(value, fallback = "") {
@@ -317,62 +277,11 @@ const switchedTimer = taskSwitchSandbox.entryToRunningTimer({
   deskSessionStart: "2026-09-21T14:00:00.000Z",
   alarmMuted: true
 }, "2026-09-21T14:30:00.000Z");
-assert.strictEqual(
-  switchedTimer.deskSessionStart,
-  "2026-09-21T14:30:00.000Z",
-  "switching tasks must begin a fresh 30-minute alarm window"
-);
-assert.strictEqual(
-  switchedTimer.alarmMuted,
-  false,
-  "switching tasks must not carry the previous timer's alarm state"
-);
-const startTimerSource = extractFunction(html, "startTimer");
-assert.ok(
-  startTimerSource.includes("entry.deskSessionStart = cleanLabel(active.deskSessionStart") &&
-    startTimerSource.includes("activeDeskSessionDurationMs() < AI_AGENT_BREAK_ALARM_THRESHOLD_MS") &&
-    startTimerSource.includes("!isBreakAlarmExemptEntry(active)") &&
-    startTimerSource.includes("!isBreakAlarmExemptEntry(entry)"),
-  "task switches must preserve an unexpired desk session but reset one whose alarm is already due"
-);
-assert.ok(
-  startTimerSource.indexOf("stopAiAgentBreakAlarm();") < startTimerSource.indexOf("unlockBusinessMustReminderSound(entry)"),
-  "switching tasks must stop scheduled alarm audio before unlocking audio for the new timer"
-);
-const unlockAlarmSource = extractFunction(html, "unlockBusinessMustReminderSound");
-assert.ok(
-  unlockAlarmSource.includes("keepTimeAnalysisAudioAwake(context)"),
-  "starting a timer must keep its unlocked audio context alive while the tab is in the background"
-);
-assert.ok(
-  unlockAlarmSource.includes("scheduleAiAgentBreakAlarmSound(context, entryToArm)"),
-  "starting a timer must schedule the alarm in the audio clock instead of relying only on background JavaScript timers"
-);
-const scheduledAlarmSource = extractFunction(html, "scheduleAiAgentBreakAlarmSound");
-assert.ok(
-  scheduledAlarmSource.includes("AI_AGENT_BREAK_ALARM_THRESHOLD_MS") &&
-    scheduledAlarmSource.includes("context.currentTime") &&
-    scheduledAlarmSource.includes("playAiAgentBreakAlarmTone"),
-  "the audio clock must schedule the 30-minute alarm tone directly"
-);
-const silenceAlarmSource = extractFunction(html, "silenceAiAgentBreakAlarmSound");
-assert.ok(
-  silenceAlarmSource.includes("timeAnalysisAudioKeepAliveNode.oscillator.stop()"),
-  "muting or stopping the alarm must stop the audio keep-alive oscillator"
-);
-const muteAlarmHandlerSource = html.slice(
-  html.indexOf('document.getElementById("muteBreakAlarmBtn").addEventListener'),
-  html.indexOf('document.addEventListener("click"', html.indexOf('document.getElementById("muteBreakAlarmBtn").addEventListener'))
-);
-assert.ok(
-  muteAlarmHandlerSource.includes("resetExpiredWindow") &&
-    muteAlarmHandlerSource.includes("deskSessionStart: unmutedAt"),
-  "unmuting an expired alarm must begin a fresh 30-minute window instead of immediately ringing again"
-);
-console.log("Task-switch alarm reset checks passed.");
 
-const crossTabAlarmEvents = [];
-const crossTabAlarmSandbox = {
+assert.strictEqual(switchedTimer.alarmMuted, true, "new web timers should stay silent in older tabs");
+assert.strictEqual(switchedTimer.start, "2026-09-21T14:30:00.000Z");
+const crossTabEvents = [];
+const crossTabSandbox = {
   timePayload: {
     updatedAt: "2026-09-02T12:00:00.000Z",
     activeEntry: {
@@ -384,8 +293,6 @@ const crossTabAlarmSandbox = {
       alarmMuted: false
     }
   },
-  timeAnalysisAudioMuted: false,
-  aiAgentBreakAlarmMutedKey: "",
   cleanClientPayload(value) {
     return JSON.parse(JSON.stringify(value));
   },
@@ -397,28 +304,20 @@ const crossTabAlarmSandbox = {
     const parsed = Date.parse(value || "");
     return Number.isFinite(parsed) ? parsed : 0;
   },
-  stopAiAgentBreakAlarm() {
-    crossTabAlarmEvents.push("stop");
-  },
-  silenceAiAgentBreakAlarmSound() {
-    crossTabAlarmEvents.push("silence");
-  },
   renderTimePayloadState() {
-    crossTabAlarmEvents.push("render");
+    crossTabEvents.push("render");
   },
   renderTimerState() {
-    crossTabAlarmEvents.push("render-timer");
+    crossTabEvents.push("render-timer");
   }
 };
 
-vm.createContext(crossTabAlarmSandbox);
+vm.createContext(crossTabSandbox);
 vm.runInContext([
-  extractFunction(html, "normalizedBreakAlarmTaskName"),
-  extractFunction(html, "aiAgentBreakAlarmKey"),
   extractFunction(html, "applyTimeAnalysisLocalPayloadSignal")
-].join("\n\n"), crossTabAlarmSandbox);
+].join("\n\n"), crossTabSandbox);
 
-crossTabAlarmSandbox.applyTimeAnalysisLocalPayloadSignal(JSON.stringify({
+crossTabSandbox.applyTimeAnalysisLocalPayloadSignal(JSON.stringify({
   updatedAt: "2026-09-02T12:01:00.000Z",
   activeEntry: {
     id: "new-entry",
@@ -430,35 +329,24 @@ crossTabAlarmSandbox.applyTimeAnalysisLocalPayloadSignal(JSON.stringify({
   }
 }));
 assert.strictEqual(
-  crossTabAlarmSandbox.timePayload.activeEntry.taskName,
+  crossTabSandbox.timePayload.activeEntry.taskName,
   "🏖️ Take a break",
   "a second Time Analysis tab should adopt the latest active timer"
 );
-assert.strictEqual(
-  crossTabAlarmSandbox.timeAnalysisAudioMuted,
-  false,
-  "switching to an unmuted timer should leave alarm audio enabled"
-);
-assert.ok(
-  crossTabAlarmEvents.includes("stop"),
-  "switching active timers in another tab should stop the old alarm"
-);
-
-crossTabAlarmEvents.length = 0;
-crossTabAlarmSandbox.applyTimeAnalysisLocalPayloadSignal(JSON.stringify({
+crossTabEvents.length = 0;
+crossTabSandbox.applyTimeAnalysisLocalPayloadSignal(JSON.stringify({
   updatedAt: "2026-09-02T12:02:00.000Z",
   activeEntry: null
 }));
 assert.strictEqual(
-  crossTabAlarmSandbox.timePayload.activeEntry,
+  crossTabSandbox.timePayload.activeEntry,
   null,
   "a second Time Analysis tab should adopt a stop from another tab"
 );
 assert.ok(
-  crossTabAlarmEvents.includes("stop")
-    && crossTabAlarmEvents.includes("render")
-    && crossTabAlarmEvents.includes("render-timer"),
-  "adopting a cross-tab stop should stop the alarm and refresh timer controls"
+  crossTabEvents.includes("render")
+    && crossTabEvents.includes("render-timer"),
+  "adopting a cross-tab stop should refresh timer controls"
 );
 
 console.log("Cross-tab timer synchronization checks passed.");
@@ -467,17 +355,11 @@ const saveTimePayloadSource = extractFunction(html, "saveTimePayload");
 assert.ok(
   saveTimePayloadSource.includes("const pendingLatest = latestTimePayloadDate(pendingPayload)") &&
     saveTimePayloadSource.includes("if (latestTimePayloadDate(timePayload) <= pendingLatest)"),
-  "an older save response must not overwrite a newer timer or alarm timestamp"
+  "an older save response must not overwrite a newer timer timestamp"
 );
 console.log("Timer save race checks passed.");
 
-const businessReminderSource = extractFunction(html, "showBusinessMustReminder");
-assert.ok(
-  (businessReminderSource.match(/if \(timeAnalysisAudioMuted\) return;/g) || []).length >= 2,
-  "business reminder audio and its pending notification fallback should both respect mute"
-);
-
-console.log("Business reminder mute checks passed.");
+assert.ok(extractFunction(html, "showBusinessMustReminder").includes("playBusinessMustReminderSound"));
 
 const autoDoneSandbox = {
   cleanLabel(value, fallback = "") {

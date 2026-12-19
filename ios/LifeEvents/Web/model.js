@@ -139,7 +139,7 @@ const Journal = (() => {
     'entryTime',
     'area',
     'areas', 'areasFromTags', 'noteFormat',
-    'linkedIds', 'journalFiles', 'journalPlace',
+    'linkedIds', 'appleResources', 'journalFiles', 'journalPlace',
     'sourceColumn', 'entryTags',
     'title',
     'notes',

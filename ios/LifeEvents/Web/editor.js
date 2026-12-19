@@ -432,11 +432,13 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       if (warning.textContent === personWarning) warning.textContent = ''
     })
   }
+  const imported = [...(draft?.appleResources ?? raw?.appleResources ?? [])]
   const files = [...(draft?.journalFiles ?? raw?.journalFiles ?? [])]
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
       ...(!decision ? {noteFormat} : {}),
+      ...(raw?.appleResources?.length ? {appleResources:imported.slice()} : {}),
       ...(files.length || raw?.journalFiles?.length ? {journalFiles:files.slice()} : {}),
       id: raw?.id ?? ensureId(), createdAt, base: raw,
       ...(quarter?{quarter,planning:readPlanning(controls)}:{}),
@@ -449,6 +451,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function save() {
     const controls = document.getElementById('le-editor').elements
     const fields = {}
+    if (!Journal.equal(imported,raw?.appleResources ?? [])) fields.appleResources = imported.slice()
     if (!Journal.equal(files,raw?.journalFiles ?? [])) fields.journalFiles = files.slice()
     for (const [key, original] of Object.entries(initial)) {
       const input = controls.namedItem(key).value
@@ -529,7 +532,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, raw, files, syncAreas }
+  return { html, mount, save, snapshot, guided, raw, files, imported, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.

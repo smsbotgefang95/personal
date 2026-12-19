@@ -16,6 +16,11 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
 
     private let panel = NSPopover()
     private var status: NSStatusItem!
+    private var bell: NSStatusItem!
+    private var reminder = BreakClock()
+    private var locked = false, inactive = false, dark = false, sleeping = false
+    private var nextChime = 0.0
+    private let chime = NSSound(named: "Glass")
     private var history: NSWindow?
     private var settings: NSWindow?
     private var tick: Timer?
@@ -31,6 +36,7 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         defaults.register(defaults: ["showActivity": true, "useShortcut": true])
         makeMenus()
+        setupBell()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let button = status.button!
         button.imagePosition = .imageLeading
@@ -85,6 +91,7 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         tick?.invalidate()
+        DistributedNotificationCenter.default().removeObserver(self)
         poll?.cancel()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         if let shortcut { UnregisterEventHotKey(shortcut) }
@@ -97,6 +104,7 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
     }
 
     @objc private func tickClock() {
+        sampleBreak()
         if store.active != nil { updateButton() }
     }
 
@@ -259,5 +267,92 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
         }
         return RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(controlKey | optionKey),
                                    EventHotKeyID(signature: 0x4854544D, id: 1), target, 0, &shortcut) == noErr
+    }
+}
+
+extension TimeTrackerMac {
+    private func setupBell() {
+        bell = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let button = bell.button!
+        button.target = self
+        button.action = #selector(clickBell)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+                     NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspace.addObserver(self, selector: #selector(sessionChanged(_:)), name: name, object: nil)
+        }
+        for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
+            DistributedNotificationCenter.default().addObserver(self, selector: #selector(sessionChanged(_:)),
+                name: Notification.Name(name), object: nil, suspensionBehavior: .deliverImmediately)
+        }
+        sampleBreak()
+    }
+
+    @objc private func sessionChanged(_ event: Notification) {
+        switch event.name {
+        case Notification.Name("com.apple.screenIsLocked"): locked = true
+        case Notification.Name("com.apple.screenIsUnlocked"): locked = false
+        case NSWorkspace.sessionDidResignActiveNotification: inactive = true
+        case NSWorkspace.sessionDidBecomeActiveNotification: inactive = false
+        case NSWorkspace.screensDidSleepNotification: dark = true
+        case NSWorkspace.screensDidWakeNotification: dark = false
+        case NSWorkspace.willSleepNotification: sleeping = true
+        case NSWorkspace.didWakeNotification: sleeping = false
+        default: break
+        }
+        reminder.reset()
+        drawBell()
+    }
+
+    private func sampleBreak() {
+        guard !locked && !inactive && !dark && !sleeping else { return }
+        let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .init(rawValue: ~UInt32(0))!)
+        reminder.sample(now: ProcessInfo.processInfo.systemUptime, idle: idle)
+        drawBell()
+    }
+
+    private func drawBell() {
+        guard let button = bell.button else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let due = reminder.ringing(now)
+        let symbol = reminder.muted ? "bell.slash.fill" : due ? "bell.badge.fill" : "bell"
+        let remaining = max(0, Int(ceil((reminder.deadline ?? now) - now)))
+        let title = reminder.muted ? "Break reminders muted" : due ? "Time for a break" :
+            reminder.deadline == nil ? "Waiting for Mac activity" : String(format: "Break in %d:%02d", remaining / 60, remaining % 60)
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        button.contentTintColor = reminder.muted ? .systemOrange : due && Int(now).isMultiple(of: 2) ? .systemRed : nil
+        button.toolTip = title + (reminder.muted ? " · Click to unmute" : " · Click to mute") + " · Right-click to snooze"
+        button.setAccessibilityLabel(title)
+        if due {
+            if now >= nextChime {
+                if chime?.play() != true { NSSound.beep() }
+                nextChime = now + 15
+            }
+        } else {
+            if nextChime > 0 { chime?.stop() }
+            nextChime = 0
+        }
+    }
+
+    @objc private func clickBell() {
+        if NSApp.currentEvent?.type == .rightMouseUp, let button = bell.button {
+            let menu = NSMenu()
+            for minutes in [5, 10, 15] {
+                let item = menu.addItem(withTitle: "Remind me in \(minutes) minutes", action: #selector(snooze(_:)), keyEquivalent: "")
+                item.tag = minutes
+                item.target = self
+            }
+            menu.popUp(positioning: nil, at: .zero, in: button)
+        } else {
+            reminder.toggle(ProcessInfo.processInfo.systemUptime)
+            drawBell()
+        }
+    }
+
+    @objc private func snooze(_ item: NSMenuItem) {
+        reminder.snooze(item.tag, now: ProcessInfo.processInfo.systemUptime)
+        drawBell()
     }
 }

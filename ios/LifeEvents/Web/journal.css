@@ -3231,3 +3231,10 @@ body {
   min-height:1lh;
   padding-bottom:0;
 }
+
+.page-previews .le-preview { position:relative; min-width:0; display:grid }
+#le-journal .page-previews .le-preview .le-unlink {
+  position:absolute; top:0; right:0; width:44px; height:44px; min-height:0; padding:0;
+  border:7px solid transparent; border-radius:50%; background:#141414bf padding-box;
+  font:500 22px/30px system-ui; color:white; text-align:center;
+}
