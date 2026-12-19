@@ -11807,6 +11807,7 @@
       setTrackerStatus("Pick an activity or enter a custom task.", "error");
       return;
     }
+    if (!sourceEntry) customTaskDraft = false;
     unlockBusinessMustReminderSound().catch(() => {});
     if (active) {
       const completed = completedTimerEntries(active, startIso).map((entry) => ({ ...entry, pendingTimerId: active.id }));
@@ -12150,6 +12151,48 @@
   window.addEventListener("pagehide", stopBusinessReminderAudio);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") schedulePrivateTimeRefresh({ delay: 250 });
+  });
+
+  // Use the loaded document's timestamp so a deploy before the first poll is visible.
+  const trackerPageModified = Date.parse(document.lastModified);
+  let trackerUpdateChecking = false;
+  let customTaskDraft = false;
+  document.getElementById("trackerForm").addEventListener("input", () => {
+    customTaskDraft = true;
+  });
+
+  function trackerReloadBlocked() {
+    return customTaskDraft || timeEditorBusy() || editingDraftEntryId || timeAdminKeyDialogPromise
+      || queuedTimeWrites.size || privateTimeRefreshInFlight
+      || privateTimeSyncState.mode === "local-only"
+      || document.querySelector("[data-name-dirty='true']")
+      || document.activeElement?.closest("input, textarea, select, [contenteditable=true]");
+  }
+
+  async function checkTrackerUpdate() {
+    if (trackerUpdateChecking || trackerReloadBlocked()) return;
+    trackerUpdateChecking = true;
+    try {
+      const response = await fetch(location.href, {
+        method: "HEAD", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000)
+      });
+      const modified = Date.parse(response.headers.get("Last-Modified"));
+      if (response.ok && response.headers.get("Content-Type")?.startsWith("text/html")
+          && modified > trackerPageModified && !trackerReloadBlocked()) {
+        location.reload();
+      }
+    } catch {
+      // Offline or mid-deploy. Leave the timer alone and retry on the next check.
+    } finally {
+      trackerUpdateChecking = false;
+    }
+  }
+
+  window.setInterval(checkTrackerUpdate, 60000);
+  window.addEventListener("online", checkTrackerUpdate);
+  window.addEventListener("pageshow", checkTrackerUpdate);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkTrackerUpdate();
   });
 
   installContainedTableWheelScroll();

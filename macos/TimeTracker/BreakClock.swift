@@ -4,6 +4,7 @@ import Foundation
 struct BreakClock {
     private(set) var deadline: Double?
     private(set) var muted = false
+    private(set) var quiet = true
     private var lastInput: Double?
 
     mutating func reset() {
@@ -15,12 +16,13 @@ struct BreakClock {
         let input = now - idle
         // Also detect an idle interval crossed between samples.
         if let lastInput, input - lastInput >= 300 { reset() }
+        quiet = idle >= 15
         lastInput = input
         if deadline == nil && idle < 2 { deadline = now + 1800 }
     }
 
     func ringing(_ now: Double) -> Bool {
-        !muted && deadline.map { now >= $0 } == true
+        !quiet && !muted && deadline.map { now >= $0 } == true
     }
 
     mutating func toggle(_ now: Double) {
