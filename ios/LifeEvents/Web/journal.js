@@ -3387,18 +3387,17 @@
     form.append(dialog)
     const video = dialog.querySelector('video'), status = dialog.querySelector('[role=status]')
     const record = dialog.querySelector('.record'), choose = dialog.querySelector('.choose')
-    // Keep the audio input alive while iOS Files is covering the web view.
-    const audioInput = document.createElement('input')
-    audioInput.type = 'file'
-    audioInput.hidden = true
-    audioInput.accept = '.m4a,.wav,.mp3'
-    audioInput.oninput = event => event.stopPropagation()
-    dialog.append(audioInput)
+    // Keep the input mounted while iOS Photos or Files covers the web view.
+    const attachmentInput = document.createElement('input')
+    attachmentInput.type = 'file'
+    attachmentInput.hidden = true
+    attachmentInput.oninput = event => event.stopPropagation()
+    dialog.append(attachmentInput)
     let stream, recorder, generation = 0
     function stop() {
       generation++
-      audioInput.onchange = null
-      audioInput.value = ''
+      attachmentInput.onchange = null
+      attachmentInput.value = ''
       if (recorder?.state === 'recording') recorder.stop()
       stream?.getTracks().forEach(track => track.stop())
       video.srcObject = stream = recorder = null
@@ -3453,16 +3452,14 @@
       record.hidden = mode === 'photo' || !navigator.mediaDevices?.getUserMedia
       record.textContent = audio ? 'Start recording' : 'Open camera'
       choose.hidden = false
+      const input = attachmentInput
+      input.accept = audio ? '.m4a,.wav,.mp3' : 'image/*'
+      if (mode === 'camera') input.setAttribute('capture','environment')
+      else input.removeAttribute('capture')
       choose.textContent = audio ? 'Choose audio' : 'Choose picture'
       choose.onclick = () => {
         if (window.lifeMacPicker) return chooseMacFile(audio,token)
-        const input = audio ? audioInput : document.createElement('input')
-        if (!audio) {
-          input.type = 'file'
-          input.accept = 'image/*'
-        }
         input.value = ''
-        if (mode === 'camera') input.setAttribute('capture','environment')
         input.onchange = event => {
           event.stopPropagation()
           const file = input.files[0]
