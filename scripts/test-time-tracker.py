@@ -287,6 +287,24 @@ class TrackerTests(TrackerCase):
         self.request({"appendEntriesOnly": True, "taskOverrides": {"work|||native-task:another": task}}, path=WEB)
         self.assertEqual(len([row for row in self.request()["tasks"] if row["taskName"] == task["taskName"]]), 2)
 
+    def test_due_filters(self):
+        from datetime import date
+        today = date(2026, 12, 19)
+        task = {"taskName": "Read", "dueDate": "2026-12-18"}
+        self.assertEqual(API.tracker_schedule(task, today, False)["dueDate"], "")
+        row = task["_schedule"] = {"recurrence": "daily", "recurringText": ""}
+        self.assertEqual(API.tracker_schedule(task, today, True)["dueDate"], "2026-12-19")
+        row["dueDateManualHold"] = task["dueDate"]
+        self.assertEqual(API.tracker_schedule(task, today, True)["dueDate"], task["dueDate"])
+        self.assertEqual(API.tracker_next_due(today, "custom", "Every 1 week on Su"), date(2026, 12, 20))
+        self.assertEqual(API.tracker_next_due(today, "custom", "Every 1 month on 21st day"), date(2026, 12, 21))
+        self.store.write_text(json.dumps({"entries": [], "taskOverrides": {"home|||read": {
+            "dueDate": "2026-12-18", "status": "done", "notes": "secret"}}}))
+        result = self.request()
+        self.assertNotIn("secret", json.dumps(result))
+        read = next(t for t in result["tasks"] if t["listId"] == "home" and t["taskId"] == "read")
+        self.assertEqual((read["dueDate"], read["done"]), ("2026-12-18", True))
+
     def test_private_tasks_aliases_and_unrelated_history(self):
         original = {
             "entries": [{"listId": "work", "taskId": "native-old", "taskName": "Old", "id": "abc",

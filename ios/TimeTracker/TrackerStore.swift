@@ -393,3 +393,50 @@ final class TrackerStore {
         onDisplayChange?(display)
     }
 }
+
+import SwiftUI
+
+struct DueFilterBar: View {
+    @Binding var selection: DueFilter
+    let counts: [DueFilter: Int]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { buttons(DueFilter.allCases) }
+            VStack(spacing: 6) {
+                HStack(spacing: 6) { buttons([.overdue, .today]) }
+                HStack(spacing: 6) { buttons([.tomorrow, .all]) }
+            }
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) { buttons(DueFilter.allCases) }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 6)
+    }
+
+    private func buttons(_ options: [DueFilter]) -> some View {
+        ForEach(options, id: \.self) { option in
+            let selected = selection == option
+            Button { selection = option } label: {
+                Text("\(option.rawValue) (\(counts[option, default: 0]))")
+                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .fixedSize().padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, minHeight: buttonHeight)
+                    .foregroundStyle(selected ? Color.white : Color.primary)
+                    .background(selected ? Color.indigo : Color.secondary.opacity(0.13),
+                                in: RoundedRectangle(cornerRadius: 9))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+    }
+
+    private var buttonHeight: CGFloat {
+        #if os(iOS)
+        44
+        #else
+        32
+        #endif
+    }
+}

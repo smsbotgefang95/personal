@@ -7,6 +7,8 @@ struct MacTrackerView: View {
     let showSettings: () -> Void
     let openAnalysis: () -> Void
 
+    @State private var dueFilter = DueFilter.all
+    private var due: DueTasks { DueTasks(dueFilter, now: store.lastSync ?? Date()) }
     @State private var query = ""
     @State private var selection: String?
     @State private var hovered: String?
@@ -17,23 +19,24 @@ struct MacTrackerView: View {
     }
 
     private var groups: [Grouping] {
+        let due = self.due
         let filter = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if !filter.isEmpty {
             let search = ActivitySearchRank(filter)
-            let ranked = store.search(filter).compactMap { task in
+            let ranked = store.search(filter).filter { dueFilter == .all || due.includes($0) }.compactMap { task in
                 search.rank(task: task.taskName, list: task.listName).map { ($0, task) }
             }
             let results = ranked.sorted { $0.0 < $1.0 }.map { $0.1 }
             return [Grouping(id: "Search results", tasks: results)]
         }
-        let favorites = store.favorites
-        let recent = store.recents.filter { !store.isFavorite($0) }
+        let favorites = store.favorites.filter(due.includes)
+        let recent = store.recents.filter { due.includes($0) && !store.isFavorite($0) }
         let shortcuts = Set((favorites + recent).map(\.id))
         return [
             Grouping(id: "Favorites", tasks: favorites),
             Grouping(id: "Recent", tasks: recent),
             Grouping(id: shortcuts.isEmpty ? "All activities" : "More activities",
-                     tasks: store.tasks.filter { !shortcuts.contains($0.id) })
+                     tasks: store.tasks.filter { due.includes($0) && !shortcuts.contains($0.id) })
         ].filter { !$0.tasks.isEmpty }
     }
 
@@ -67,6 +70,8 @@ struct MacTrackerView: View {
             }
             .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 6)
 
+            DueFilterBar(selection: $dueFilter, counts: due.counts(store.tasks))
+                .onChange(of: dueFilter) { selection = query.isEmpty ? nil : matches.first?.id }
             if matches.isEmpty {
                 if store.tasks.isEmpty && store.isRefreshing {
                     ProgressView("Loading activities…").frame(maxHeight: .infinity)
@@ -92,7 +97,7 @@ struct MacTrackerView: View {
                         }
                         .padding(.horizontal, 9).padding(.bottom, 10)
                     }
-                    .id(query)
+                    .id(dueFilter.rawValue + query)
                     .onChange(of: selection) {
                         if let selection { reader.scrollTo(selection) }
                     }
