@@ -88,6 +88,10 @@ const Journal = (() => {
     if (!icon) return escape(question)
     return '<span aria-hidden="true">'+icon+'</span> <em class="le-review-prompt">'+escape(question)+'</em>'
   }
+  const weeklyIcons = {Highlight:'🌟',Challenge:'🧗',Lesson:'💡',Focus:'🎯'}
+  function weeklyPrompt(label, question, escape) {
+    return reviewPrompt(question, escape, weeklyIcons[label])
+  }
   function bulletNotes(text, reflection = false, questions = dailyQuestions) {
     let answering = !reflection
     return text
@@ -102,6 +106,14 @@ const Journal = (() => {
       })
       .join('\n')
   }
+  function answerLine(value, escape) {
+    const [, marker, answer] = value.match(/^(•|[-*]|\d+[.)])\s*([\s\S]*)$/)
+    return '<span class="le-review-answer"><span>'+escape(marker)+'</span><span>'+escape(answer)+'</span></span>'
+  }
+  function answerHTML(text, escape) {
+    return bulletNotes(text).split('\n').filter(line=>line.trim())
+      .map(line=>answerLine(line.trim(),escape)).join('')
+  }
   // Inline elements keep the entire journal preview a single tap target.
   function reflectionHTML(text, escape, questions = dailyQuestions) {
     const lines = bulletNotes(text, true, questions).split('\n')
@@ -111,8 +123,7 @@ const Journal = (() => {
     return intro + lines.slice(first).filter(line => line.trim()).map(line => {
       const value = line.trim()
       if (questions.includes(value)) return '<span class="le-review-question">'+reviewPrompt(value, escape)+'</span>'
-      const [, marker, answer] = value.match(/^(•|[-*]|\d+[.)])\s*([\s\S]*)$/)
-      return '<span class="le-review-answer"><span>'+escape(marker)+'</span><span>'+escape(answer)+'</span></span>'
+      return answerLine(value, escape)
     }).join('')
   }
   const lessonText=lesson=>evening[4]+'\n'+lesson
@@ -774,7 +785,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
+    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, weeklyPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,

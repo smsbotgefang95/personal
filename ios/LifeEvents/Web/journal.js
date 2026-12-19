@@ -301,6 +301,7 @@
     esc(bulletNotes(text)).replace(/^[ \t]*(•[ \t]*|[-*][ \t]+)/gm, '<span class="le-marker">$1</span>')
   const prose = (x, text) => {
     if (!x.journal && !x.raw.noteFormat) return noteHTML(text)
+    if (x.raw.reviewPeriod?.kind==='Weekly' && !x.raw.noteFormat) return Journal.answerHTML(text,esc)
     if (x.raw.focusDate && !x.raw.noteFormat) {
       const reflection = Journal.reflectionHTML(text, esc)
       if (reflection) return reflection
@@ -623,7 +624,7 @@
   }
   function reviewNotes({ saved, legacy }) {
     return saved.map(x => `<article class="le-recap">${compact(x)}
-      <p>${esc(x.note)}</p>
+      <p>${x.raw.reviewPeriod?.kind==='Weekly'?prose(x,x.note):esc(x.note)}</p>
       ${x.lesson ? '<p><strong>Lesson</strong> · ' + esc(x.lesson) + '</p>' : ''}
       ${x.next ? '<p><strong>Next step · ' + esc(x.raw.actionStatus || 'Open') + '</strong> · ' + esc(x.next) + '</p>' : ''}
       </article>`).join('') + (legacy ? `<article class="le-recap"><strong>Earlier reflection</strong><p>${esc(legacy)}</p></article>` : '')
@@ -906,7 +907,7 @@
       ${period.kind==='Weekly'&&!state.comparing?lifeFocus().review(period,list):''}
       ${state.comparing ? comparison(summary) : `
         <section class="le-questions"><h3>Questions to explore</h3>
-          ${reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${esc(q)}</span>${I('pen')}`, 'le-question', String(i))).join('')}
+          ${reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${period.kind==='Weekly'?Journal.weeklyPrompt(label,q,esc):esc(q)}</span>${I('pen')}`, 'le-question', String(i))).join('')}
         </section>
         ${list.length ? `<section class="le-recap"><h3>Recorded this period</h3>
           ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${esc(v)}</p>`).join('')}

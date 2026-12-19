@@ -432,7 +432,7 @@ window.LifeFocus = function lifeFocus({
         return n?[a+' · '+n]:[]
       }),note,'No tagged memories.'))}
       <h3>Looking ahead</h3>
-      ${note('What should I continue, change or stop? What deserves more attention?')}
+      ${ahead.map(q=>'<p>'+Journal.reviewPrompt(q,esc)+'</p>').join('')}
       ${next?open('fwWeek','Plan next week',next,'le-go'):''}
       ${note('Carry forward only the unfinished priorities you choose.')}</section>`
   }
