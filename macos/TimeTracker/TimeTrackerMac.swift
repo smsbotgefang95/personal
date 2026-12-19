@@ -315,10 +315,8 @@ extension TimeTrackerMac {
         let idle = inputs.map {
             CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0)
         }.min() ?? .infinity
-        // Quartz supplies only a count. No key contents or global event monitor.
-        let keyDowns = CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown)
         let now = ProcessInfo.processInfo.systemUptime
-        reminder.sample(now: now, idle: idle, keyDowns: keyDowns)
+        reminder.sample(now: now, idle: idle)
         drawBell(now: now)
     }
 
@@ -329,7 +327,7 @@ extension TimeTrackerMac {
         let remaining = max(0, Int(ceil((reminder.deadline ?? now) - now)))
         let title = reminder.muted ? "Break reminders muted" : due ? "Time for a break" :
             reminder.deadline == nil ? "Waiting for Mac activity" :
-            remaining == 0 && reminder.quiet ? "Press a key to start another 30 minutes" : String(format: "Break in %d:%02d", remaining / 60, remaining % 60)
+            remaining == 0 && reminder.quiet ? "Move the mouse or press a key to start another 30 minutes" : String(format: "Break in %d:%02d", remaining / 60, remaining % 60)
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
         button.contentTintColor = reminder.muted ? .systemOrange : due && Int(now).isMultiple(of: 2) ? .systemRed : nil
         button.toolTip = title + (reminder.muted ? " · Click to unmute" : " · Click to mute") + " · Right-click to snooze"

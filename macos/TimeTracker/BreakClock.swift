@@ -6,7 +6,7 @@ struct BreakClock {
     private(set) var muted = false
     private(set) var quiet = true
     private var lastInput: Double?
-    private var lastDueKeyCount: UInt32?
+    private var wasDue = false
 
     mutating func reset() {
         self = BreakClock()
@@ -14,10 +14,10 @@ struct BreakClock {
 
     private mutating func schedule(from now: Double, minutes: Int = 30) {
         deadline = now + Double(minutes * 60)
-        lastDueKeyCount = nil
+        wasDue = false
     }
 
-    mutating func sample(now: Double, idle: Double, keyDowns: UInt32) {
+    mutating func sample(now: Double, idle: Double) {
         guard idle.isFinite, idle >= 0, idle < 300 else { reset(); return }
         let input = now - idle
         // Also detect an idle interval crossed between samples.
@@ -29,17 +29,13 @@ struct BreakClock {
         if deadline == nil && idle < 2 { schedule(from: now) }
 
         guard !muted, let deadline, now >= deadline else { return }
-        // Once the break qualifies, stay silent through mouse movement until a keypress.
-        // The returning input may cross 15 seconds between two one-second samples.
-        if let lastDueKeyCount {
-            quiet = quiet || wasQuiet || gap >= 15
-            if quiet && keyDowns != lastDueKeyCount {
-                schedule(from: now)
-                quiet = false
-                return
-            }
+        // Both keyboard and mouse events end inactivity. The return can cross
+        // the 15-second threshold between consecutive one-second samples.
+        if wasDue && !quiet && (wasQuiet || gap >= 15) {
+            schedule(from: now)
+        } else {
+            wasDue = true
         }
-        lastDueKeyCount = keyDowns
     }
 
     func ringing(_ now: Double) -> Bool {
