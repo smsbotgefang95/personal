@@ -1049,6 +1049,71 @@ def read_tracker_store():
     return raw, payload
 
 
+def is_sleep_task(name):
+    # Mirror isSleepTimerEntry without treating similar names as sleep.
+    return re.sub(r"^[^A-Za-z0-9]+", "", name).strip().lower() == "sleep"
+
+
+def complete_daily_routines(today):
+    """Apply the web daily Done patch for the day that just ended."""
+    yesterday = (today - timedelta(days=1)).isoformat()
+    with TIME_ENTRIES_LOCK:
+        raw, payload = read_tracker_store()
+        catalog = {f"{row['listId']}|||{row.get('taskId')}": row for row in load_time_task_catalog()}
+        now = utc_iso_now()
+        changed = False
+        # A stale native alias must never supersede a newer manual edit.
+        latest = {}
+        for key, row in payload["taskOverrides"].items():
+            identity = key.replace("|||native-task:", "|||native-", 1)
+            rank = (iso_timestamp_ms(row["updatedAt"]), iso_timestamp_ms(row["dueDateEditedAt"]),
+                    "|||native-task:" in key)
+            if identity not in latest or rank > latest[identity][0]:
+                latest[identity] = (rank, key, row)
+        for _, key, row in latest.values():
+            if key in payload["taskMerges"] or row["recurrence"] != "daily" or row["status"] != "todo":
+                continue
+            if is_sleep_task(row.get("taskName") or catalog.get(key, {}).get("taskName", "")):
+                continue
+            due = row["dueDate"]
+            if not due or due > yesterday or row["dueDateManualHold"] > yesterday:
+                continue
+            try:
+                datetime.strptime(due, "%Y-%m-%d")
+            except ValueError:
+                continue
+            # Mirror correctedTaskPriority and trackGroupName in time-analysis.html.
+            task_id = key.split("|||", 1)[1]
+            priority = " ".join(str(row.get("priority", catalog.get(key, {}).get("priority", ""))).lower().split())
+            if task_id == "86a64xmy4":
+                continue
+            if task_id not in {"86a9tae9b", "86a654xch"} and (
+                "routine" not in priority or re.search(r"job must|life must|must_(work|business|life|personal)|should", priority)
+            ):
+                continue
+            raw["taskOverrides"][key].update(
+                autoDoneDate=yesterday, dueDate=today.isoformat(), dueDateManaged=True,
+                dueDateManualHold="", status="todo", updatedAt=now)
+            changed = True
+        if changed:
+            rotate_tracker_revision(payload, from_phone=True)
+            raw.update(updatedAt=now, trackerRevision=payload["trackerRevision"])
+            write_time_entries(raw)
+
+
+def routine_midnight_worker():
+    last_day = None
+    while True:
+        today = datetime.now(PERSONAL_TIME_ZONE).date()
+        if today != last_day:
+            try:
+                complete_daily_routines(today)
+                last_day = today
+            except Exception as exc:
+                print("Daily routine completion failed:", type(exc).__name__, flush=True)
+        threading.Event().wait(30)
+
+
 def tracker_task(source, payload, list_names):
     """Resolve the website's legacy IDs, task merges and private overrides."""
     list_id = clean_time_text(source.get("listId"), 80)
@@ -1177,8 +1242,7 @@ def cached_tracker_snapshot(store_version, catalog_version):
 
 
 def tracker_completed_entries(active, now):
-    # Mirror isSleepTimerEntry without treating similar names as sleep.
-    if re.sub(r"^[^A-Za-z0-9]+", "", active["taskName"]).strip().lower() == "sleep":
+    if is_sleep_task(active["taskName"]):
         start = datetime.fromisoformat(active["start"].replace("Z", "+00:00")).astimezone(PERSONAL_TIME_ZONE)
         midnight = (start + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
         boundary = midnight.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -3859,6 +3923,7 @@ def main():
     except Exception as exc:
         print("Timer push unavailable:", type(exc).__name__, flush=True)
     print(f"Vocabulary API listening on http://{host}:{port}", flush=True)
+    threading.Thread(target=routine_midnight_worker, daemon=True).start()
     server.serve_forever()
 
 
