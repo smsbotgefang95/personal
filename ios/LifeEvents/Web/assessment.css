@@ -48,7 +48,21 @@
 .la-review .la-insights,.la-review .la-metrics {border-radius:var(--radius);padding:16px;background:var(--shade)}
 .la-review :is(.la-insights,.la-history,.la-confirm) {display:grid;gap:10px}
 .la-review .la-confirm {margin-top:8px;padding-top:10px;border-top:1px solid var(--edge)}
-.la-review .la-scale {display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:5px}
+.la-review .la-scale {display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:5px;padding-right:68px}
+.la-review .la-score {position:relative;padding-bottom:160px}
+#le-journal .la-review .la-score button {width:100%;padding-inline:0}
+.la-review .la-score span {
+  position:absolute;
+  top:calc(100% - 160px);
+  left:50%;
+  transform-origin:left center;
+  transform:rotate(62deg);
+  white-space:nowrap;
+  font-size:13px;
+  line-height:18px;
+  color:var(--body);
+}
+.la-review .la-score button[aria-pressed=true]+span {color:var(--pine);font-weight:600}
 #le-journal .la-review .la-scale button {background:var(--soft);font-size:17px;border-radius:12px;min-height:48px}
 #le-journal .la-review .la-scale button[aria-pressed=true] {background:var(--pine);color:var(--ct);font-weight:700}
 .la-review .la-answer {font-weight:600;color:var(--pine)}

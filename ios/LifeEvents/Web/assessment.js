@@ -196,9 +196,10 @@ window.LifeAssessment = (() => {
   function overall(r) {
     return title('Life satisfaction','Considering all aspects of my life, how satisfied am I with my life at this stage?')+
       `<div class="la-scale" role="group" aria-label="Overall life satisfaction">${marks.map(n=>
-        `<button type="button" data-la="rate:${n}" aria-label="${n} · ${anchor[n]}" aria-pressed="${r.overall===n}">${n}</button>`).join('')}</div>
+        `<div class="la-score"><button type="button" data-la="rate:${n}" aria-label="${n} · ${anchor[n]}" aria-pressed="${r.overall===n}">${n}</button>
+          <span aria-hidden="true">${anchor[n]}</span></div>`).join('')}</div>
         <div class="la-answer" aria-live="polite">${anchor[r.overall]||'Choose a rating from 0 to 10'}</div>`+
-      scale(false)+scaleGuide()+comment(r,'direction')
+      comment(r,'direction')
   }
   function rateAreas(r) {
     return title('My 12 life areas','Give each area its own score. A 10 means you’re fully satisfied at this stage of life, even if you have more goals.')+
