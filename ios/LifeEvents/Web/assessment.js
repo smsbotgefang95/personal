@@ -228,6 +228,8 @@ window.LifeAssessment = (() => {
   }
 
   // One sector per area. Unrated areas never get a zero-radius score.
+  const scoreColor = v => !scored(v) ? 'var(--body)' :
+    v <= 3 ? 'var(--la-low)' : v <= 6 ? 'var(--la-mid)' : 'var(--pine)'
   function wheel(r) {
     const point = (n,radius) => {
       const angle = n*Math.PI/6
@@ -238,7 +240,7 @@ window.LifeAssessment = (() => {
       const arc = radius => `M 109 109 L ${point(i-.475,radius)} A ${radius} ${radius} 0 0 1 ${point(i+.475,radius)} Z`
       const [x,y] = point(i,99).split(' ')
       return `<path d="${arc(86)}" fill="var(--soft)"/>
-        ${scored(v)&&v>0?`<path d="${arc(v*8.6)}" fill="var(--pine)"/>`:''}
+        ${scored(v)&&v>0?`<path d="${arc(v*8.6)}" fill="${scoreColor(v)}"/>`:''}
         <text x="${x}" y="${y}" text-anchor="middle" dy=".34em" font-size="11" fill="var(--body)">${i+1}</text>`
     }).join('')
     return `<svg viewBox="0 0 218 218" aria-hidden="true">${sectors}
@@ -253,7 +255,7 @@ window.LifeAssessment = (() => {
   function summary(r,previous,ratingsOnly=false) {
     const values=applicable(r).flatMap(a=>r.dimensions[a.id]||[])
     const results = areas.map(({id,name},i)=>`<div class="la-result">
-      <small>${i+1}</small><span>${name}</span><b>${score(r.scores[id])}</b>
+      <small>${i+1}</small><span>${name}</span><b style="color:${scoreColor(r.scores[id])}">${score(r.scores[id])}</b>
       ${previous?comparison(r.scores[id],previous.scores[id]):''}</div>`).join('')
     const insights = []
     const ranked = applicable(r).sort((a,b)=>r.scores[b.id]-r.scores[a.id])

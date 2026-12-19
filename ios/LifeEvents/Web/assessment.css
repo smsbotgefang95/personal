@@ -125,7 +125,10 @@
 .la-review .la-wheel svg {display:block;width:100%;max-width:330px;margin:auto}
 .la-review .la-result {display:grid;grid-template-columns:22px minmax(0,1fr) 33px 40px;gap:5px;align-items:center;padding-block:4px}
 .la-review .la-result :is(b,small:last-child) {text-align:right}
-.la-review .la-result b {color:var(--pine)}
+.la-review .la-wheel {
+  --la-low:light-dark(#b23c40, #ff9393);
+  --la-mid:light-dark(#935900, #ffc266);
+}
 #le-journal .la-review .la-answer-text p {white-space:pre-wrap;margin-top:4px;color:var(--body)}
 #le-journal .la-review .la-trend button {
   display:grid;
