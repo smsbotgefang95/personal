@@ -127,18 +127,19 @@
 .la-review .la-result :is(b,small:last-child) {text-align:right}
 .la-review .la-wheel {
   --la-low:light-dark(#b23c40, #ff9393);
-  --la-mid:light-dark(#ffda39, #ffe066);
+  --la-mid:light-dark(#c69d41, #dbb961);
 }
-.la-review .la-result b.la-mid-score {
-  background:var(--la-mid);
-  color:#453500;
+.la-review .la-result b.la-score {
+  background:var(--score-fill);
+  color:light-dark(#fffefa, #131e24);
   border-radius:50%;
   justify-self:end;
-  width:1.5em;
-  line-height:1.5;
+  width:1.7em;
+  line-height:1.7;
   text-align:center;
   margin-inline-end:-.45em;
 }
+.la-review .la-result b.la-mid-score {color:#2d230f}
 #le-journal .la-review .la-answer-text p {white-space:pre-wrap;margin-top:4px;color:var(--body)}
 #le-journal .la-review .la-trend button {
   display:grid;

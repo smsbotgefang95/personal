@@ -231,9 +231,9 @@ window.LifeAssessment = (() => {
   const scoreColor = v => !scored(v) ? 'var(--body)' :
     v <= 3 ? 'var(--la-low)' : v <= 6 ? 'var(--la-mid)' : 'var(--pine)'
   function scoreLabel(v) {
-    const color = scoreColor(v)
-    const attr = color === 'var(--la-mid)' ? 'class="la-mid-score"' : `style="color:${color}"`
-    return `<b ${attr}>${score(v)}</b>`
+    if (!scored(v)) return '<b>N/A</b>'
+    const middle = v >= 4 && v <= 6
+    return `<b class="la-score${middle ? ' la-mid-score' : ''}" style="--score-fill:${scoreColor(v)}">${score(v)}</b>`
   }
   function wheel(r) {
     const point = (n,radius) => {
