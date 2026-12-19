@@ -190,9 +190,9 @@ window.LifeAssessment = (() => {
     return `<label class="le-field la-select"><span>${text}${detail?'<span class="la-detail">'+esc(detail)+'</span>':''}</span>
       <select name="${esc(key)}">${option('','Choose')}${values.map(v=>option(v,v)).join('')}${values===marks?option(null,'N/A'):''}</select></label>`
   }
-  const scale = (allowNA=true) => note('0 completely dissatisfied · 5 mixed · 10 completely satisfied'+(allowNA?' · N/A if this doesn’t apply':''))
-  const scaleGuide = () => `<details class="la-key"><summary>Rating guide</summary>
-    ${marks.map((n)=>`<div><strong>${n}</strong> ${anchor[n]}</div>`).join('')}</details>`
+  const scaleGuide = () =>
+      `<div class="la-scale la-area-guide" role="group" aria-label="Rating guide">${marks.map(n=>
+        `<div class="la-score"><strong>${n}</strong> <span>${anchor[n]}</span></div>`).join('')}</div>`
   function overall(r) {
     return title('Life satisfaction','Considering all aspects of my life, how satisfied am I with my life at this stage?')+
       `<div class="la-scale" role="group" aria-label="Overall life satisfaction">${marks.map(n=>
@@ -203,14 +203,14 @@ window.LifeAssessment = (() => {
   }
   function rateAreas(r) {
     return title('My 12 life areas','Give each area its own score. A 10 means you’re fully satisfied at this stage of life, even if you have more goals.')+
-      `<div class="la-scale la-area-guide" role="group" aria-label="Rating guide">${marks.map(n=>
-        `<div class="la-score"><strong>${n}</strong> <span>${anchor[n]}</span></div>`).join('')}</div>`+
+      scaleGuide()+
       note('Choose N/A if an area doesn’t apply.')+
       areas.map(a=>select('scores:'+a.id, r.scores[a.id], marks, label(a.name),a.question)).join('')
   }
   function dimensions(r, a) {
     const k = a.id
-    return title(a.name,'These ratings help explain your score. Your own rating stays independent.')+scale()+scaleGuide()+
+    return title(a.name,'These ratings help explain your score. Your own rating stays independent.')+
+      scaleGuide()+note('Choose N/A if a rating doesn’t apply.')+
       a.dims.map((d,i)=>select('dimensions:'+k+':'+i,r.dimensions[k]?.[i],marks,label(d.name,d.zh),d.question)).join('')+
       select('alignment:'+k,r.alignment[k],marks,label('Alignment'),'How satisfied am I with how closely this area reflects my vision for my life?')+
       select('progress:'+k,r.progress[k],progress,label('Progress'),'How has this area changed in the past three months?')+
