@@ -29,6 +29,7 @@
 		B20100000000000000000012 /* TrackerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000012 /* TrackerSurface.swift */; };
 		B20100000000000000000013 /* TimerControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000013 /* TimerControlIntent.swift */; };
 		B10100000000000000000019 /* TimeTrackerWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10100000000000000000019 /* TimeTrackerWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B30100000000000000000001 /* TimeTrackerTaskUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30100000000000000000001 /* TimeTrackerTaskUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,6 +39,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A10200000000000000000002;
 			remoteInfo = TimeTrackerWidgets;
+		};
+		A10400000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10300000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10200000000000000000001;
+			remoteInfo = TimeTracker;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -80,6 +88,8 @@
 		F1010000000000000000001A /* IslandTaskLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandTaskLabel.swift; sourceTree = "<group>"; };
 		F10100000000000000000018 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F10100000000000000000019 /* TimeTrackerWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TimeTrackerWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F30100000000000000000001 /* TimeTrackerTaskUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TimeTrackerTaskUITests.swift; path = Tests/TimeTrackerTaskUITests.swift; sourceTree = "<group>"; };
+		F30100000000000000000002 /* TimeTrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = TimeTrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,6 +116,7 @@
 				A10100000000000000000002 /* TimeTracker */,
 				A10100000000000000000005 /* TimeTrackerShared */,
 				A10100000000000000000006 /* TimeTrackerWidgets */,
+				F30100000000000000000001 /* TimeTrackerTaskUITests.swift */,
 				A10100000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -158,6 +169,7 @@
 			children = (
 				F10100000000000000000007 /* TimeTracker.app */,
 				F10100000000000000000019 /* TimeTrackerWidgets.appex */,
+				F30100000000000000000002 /* TimeTrackerUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -201,6 +213,17 @@
 			productReference = F10100000000000000000019 /* TimeTrackerWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A10200000000000000000003 /* TimeTrackerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C10200000000000000000004 /* TimeTrackerUITests */;
+			buildPhases = (B30200000000000000000001 /* Sources */,);
+			buildRules = ();
+			dependencies = (A10500000000000000000002 /* TimeTracker */,);
+			name = TimeTrackerUITests;
+			productName = TimeTrackerUITests;
+			productReference = F30100000000000000000002 /* TimeTrackerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -214,6 +237,9 @@
 					};
 					A10200000000000000000002 = {
 						ProvisioningStyle = Automatic;
+					};
+					A10200000000000000000003 = {
+						TestTargetID = A10200000000000000000001;
 					};
 				};
 			};
@@ -232,6 +258,7 @@
 			targets = (
 				A10200000000000000000001 /* TimeTracker */,
 				A10200000000000000000002 /* TimeTrackerWidgets */,
+				A10200000000000000000003 /* TimeTrackerUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -289,6 +316,12 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B30200000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (B30100000000000000000001 /* TimeTrackerTaskUITests.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -296,6 +329,11 @@
 			isa = PBXTargetDependency;
 			target = A10200000000000000000002 /* TimeTrackerWidgets */;
 			targetProxy = A10400000000000000000001 /* PBXContainerItemProxy */;
+		};
+		A10500000000000000000002 /* TimeTracker */ = {
+			isa = PBXTargetDependency;
+			target = A10200000000000000000001 /* TimeTracker */;
+			targetProxy = A10400000000000000000002 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -332,14 +370,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = TimeTracker/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.4.2;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -355,14 +393,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = TimeTracker/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.4.2;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -378,12 +416,12 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTrackerWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.4.2;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -401,12 +439,12 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TimeTrackerShared/TimeTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TimeTrackerWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Time Tracker";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.4.2;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTracker.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -415,6 +453,32 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TRACKER_WIDGET";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		C10100000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTrackerUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = TimeTracker;
+			};
+			name = Debug;
+		};
+		C10100000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.TimeTrackerUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = TimeTracker;
 			};
 			name = Release;
 		};
@@ -444,6 +508,15 @@
 			buildConfigurations = (
 				C10100000000000000000005 /* Debug */,
 				C10100000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C10200000000000000000004 /* TimeTrackerUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10100000000000000000007 /* Debug */,
+				C10100000000000000000008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

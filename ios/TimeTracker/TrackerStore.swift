@@ -242,7 +242,6 @@ final class TrackerStore {
         change(to: nil)
     }
 
-    #if os(macOS)
     func taskIssue(name: String, listID: String) -> AddTaskError? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty { return .missingName }
@@ -308,7 +307,6 @@ final class TrackerStore {
                                 : "Task saved. Refresh to see it in the list.")
         }
     }
-    #endif
 
     func loadHistory(for date: Date) async throws -> HistoryDay {
         if isDemo { return HistoryDay(date: date, entries: sampleEntries, activeStart: active?.start) }

@@ -19,7 +19,6 @@ private actor TestTransport: TrackerTransporting {
     func pauseNextRead() { pause = true }
     func resume() { pending?.resume(); pending = nil }
 
-    #if os(macOS)
     private var loseCreationReply = false
     func dropNextCreationReply() { loseCreationReply = true }
     func createTask(key: String, task: TrackerTask, revision: String) async throws -> String {
@@ -30,7 +29,6 @@ private actor TestTransport: TrackerTransporting {
         }
         return saved
     }
-    #endif
 
     func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay {
         let day = try await api.history(key: key, date: date, command: command)
@@ -218,7 +216,6 @@ struct TimeTrackerTests {
         fatalError("Timer save did not finish")
     }
 
-    #if os(macOS)
     @MainActor private static func testTaskCreation(_ mac: TrackerStore, other: TrackerStore,
                                                      transport: TestTransport) async throws {
         mac.preview()
@@ -247,6 +244,7 @@ struct TimeTrackerTests {
         await other.connect("test-key")
         precondition(other.canTrack && other.active?.start == mac.active?.start)
         let running = mac.active!
+        let timerDisplay = mac.display
         let before = try await mac.loadHistory(for: running.start)
         let revision = mac.historyRevision
         let date = try Date("2031-03-10T03:30:00Z", strategy: .iso8601)
@@ -254,6 +252,8 @@ struct TimeTrackerTests {
         precondition(saved.notice == nil && saved.task.taskName == "🪴 Water plants" && saved.task.listId == "Personal")
         precondition(mac.tasks.first { $0.id == saved.task.id }?.dueDate == "2031-03-09")
         precondition(mac.historyRevision == revision && mac.active?.key == running.key && mac.active?.start == running.start)
+        precondition(mac.display?.active == timerDisplay?.active && mac.display?.start == timerDisplay?.start)
+        precondition(mac.display?.shortcuts == timerDisplay?.shortcuts)
         let after = try await mac.loadHistory(for: running.start)
         precondition(after == before)
 
@@ -270,6 +270,8 @@ struct TimeTrackerTests {
         precondition(started.notice == nil && mac.active?.key == started.task.id)
         precondition(mac.tasks.contains(started.task) && mac.historyRevision != revision)
         let switchedAt = mac.active!.start
+        precondition(mac.display?.active?.taskName == started.task.taskName && mac.display?.start == switchedAt)
+        precondition(mac.display?.revision == mac.historyRevision && mac.display?.notice == nil)
         // The second client can still save its new task but must not displace the newer timer.
         let stale = try await other.addTask(name: "Return call", listID: "Personal", dueDate: nil, start: true)
         precondition(stale.notice != nil)
@@ -292,9 +294,8 @@ struct TimeTrackerTests {
         mac.stop()
         try await finish(mac)
         precondition(mac.active == nil && mac.canTrack)
-        print("Mac task creation passed demo, validation, save only, switching, stale timers and lost replies")
+        print("Shared task creation passed demo, validation, save only, switching, stale timers and lost replies")
     }
-    #endif
 
     @MainActor static func main() async throws {
         let island = IslandTaskLabel("  👩🏽‍💻  Write \n draft  ")
@@ -365,13 +366,11 @@ struct TimeTrackerTests {
         let preferences = UserDefaults(suiteName: name)!
         defer { preferences.removePersistentDomain(forName: name) }
         let phone = TrackerStore(transport: transport, credentials: keys, defaults: preferences)
-        #if os(macOS)
         if CommandLine.arguments.contains("--add-tasks") {
             let other = TrackerStore(transport: api, credentials: keys, defaults: preferences)
             try await testTaskCreation(phone, other: other, transport: transport)
             return
         }
-        #endif
         var widget: TrackerSurface?
         phone.onDisplayChange = { widget = $0 }
         phone.preview()

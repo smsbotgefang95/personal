@@ -21,7 +21,6 @@ enum TrackerReply {
     case snapshot(TrackerSnapshot, etag: String?)
 }
 
-#if os(macOS)
 enum AddTaskError: LocalizedError {
     case missingName, longName, missingList, duplicate, unconfirmed
 
@@ -35,14 +34,11 @@ enum AddTaskError: LocalizedError {
         }
     }
 }
-#endif
 
 protocol TrackerTransporting: Sendable {
     func send(key: String, etag: String?, command: TrackerCommand?) async throws -> TrackerReply
     func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay
-    #if os(macOS)
     func createTask(key: String, task: TrackerTask, revision: String) async throws -> String
-    #endif
 }
 
 // Never forward the private header to a redirect destination.
@@ -103,7 +99,6 @@ struct TrackerTransport: TrackerTransporting {
         guard response.statusCode == 200 else { throw TrackerError.unavailable }
     }
 
-    #if os(macOS)
     // Use Time Analysis’s compact task merge. Never submit a copy of the running
     // timer, unrelated overrides, or historical intervals when creating a task.
     func createTask(key: String, task: TrackerTask, revision: String) async throws -> String {
@@ -139,7 +134,6 @@ struct TrackerTransport: TrackerTransporting {
               saved.dueDate == due, !receipt.payload.trackerRevision.isEmpty else { throw AddTaskError.unconfirmed }
         return receipt.payload.trackerRevision
     }
-    #endif
 
     func history(key: String, date: Date, command: HistoryCommand?) async throws -> HistoryDay {
         var url = endpoint.appending(path: "history")
