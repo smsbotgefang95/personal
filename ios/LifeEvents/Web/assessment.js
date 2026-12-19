@@ -161,6 +161,7 @@ window.LifeAssessment = (() => {
   function snapshot(r) {
     const saved=copy(r)
     delete saved.step
+    delete saved.hasResultsStep
     delete saved.revising
     for(const {id} of areas) if(saved.scores[id]===null) {
       for(const key of ['dimensions','progress','alignment','priority']) delete saved[key][id]
@@ -217,8 +218,9 @@ window.LifeAssessment = (() => {
       select('priority:'+k,r.priority[k],priorities,label('Priority'),'How much attention does this area need next quarter?')+
       (k==='financial'?comment(r,'giving'):'')
   }
-  function prioritiesPage(r) {
+  function prioritiesPage(r,reference) {
     return title('Looking ahead','Choose up to three areas for the next 90 days. You decide which goals become actions.')+
+      reference()+
       ['preserve','improve','release'].map(k=>comment(r,k)).join('')+
       `<h3>Quarterly priorities</h3><div class="la-picks">${applicable(r).map(a=>
         `<label><input type="checkbox" name="priorities" value="${a.id}" ${r.priorities.includes(a.id)?'checked':''}>
@@ -248,7 +250,7 @@ window.LifeAssessment = (() => {
     return `<small>${delta===0?'Same':(delta>0?'+':'')+delta}</small>`
   }
   const metric = (name,value) => `<div><small>${esc(name)}</small><b>${esc(value)}</b></div>`
-  function summary(r,previous) {
+  function summary(r,previous,ratingsOnly=false) {
     const values=applicable(r).flatMap(a=>r.dimensions[a.id]||[])
     const results = areas.map(({id,name},i)=>`<div class="la-result">
       <small>${i+1}</small><span>${name}</span><b>${score(r.scores[id])}</b>
@@ -259,13 +261,17 @@ window.LifeAssessment = (() => {
     if (strongest && r.scores[strongest.id]!==r.scores[ranked.at(-1).id]) {
       const highest = ranked.filter(a=>r.scores[a.id]===r.scores[strongest.id])
       insights.push('Highest satisfaction in '+highest.map(a=>a.name).join(', ')+'.')
+      if(ratingsOnly) {
+        const lowest = ranked.filter(a=>r.scores[a.id]===r.scores[ranked.at(-1).id])
+        insights.push('Lowest satisfaction in '+lowest.map(a=>a.name).join(', ')+'.')
+      }
     }
     if(previous) {
       const down = ranked.filter(a=>scored(previous.scores[a.id]) && r.scores[a.id]<previous.scores[a.id])
       if(down.length) insights.push('Lower than last time in '+down.map(a=>a.name).join(', ')+'.')
     }
-    const focus = ranked.filter(a=>r.priority[a.id]==='High' && !r.priorities.includes(a.id))
-    if(focus.length) insights.push('High priority outside your current focus — '+focus.map(a=>a.name).join(', ')+'.')
+    const focus = ranked.filter(a=>r.priority[a.id]==='High' && (ratingsOnly || !r.priorities.includes(a.id)))
+    if(focus.length) insights.push((ratingsOnly?'High priority — ':'High priority outside your current focus — ')+focus.map(a=>a.name).join(', ')+'.')
     return `<div class="la-metrics">${metric('Overall',r.overall+' / 10')}${metric('Area average',avg(Object.values(r.scores)))}
        ${full(r)?metric('Dimension avg.',avg(values)):''}</div>`+
       note('Your own satisfaction ratings stand alone. Averages exclude N/A.')+
@@ -278,8 +284,8 @@ window.LifeAssessment = (() => {
           ${note('Average '+avg(r.dimensions[k])+' · Alignment '+score(r.alignment[k])+' · '+r.progress[k]+' · '+r.priority[k]+' priority')}
           ${a.dims.map((d,i)=>`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><b>${score(r.dimensions[k][i])}</b></div>`).join('')}</details>`
       }).join(''):'')+
-      (r.priorities.length?'<h3>Quarterly priorities</h3>'+note(r.priorities.map(k=>areas.find(a=>a.id===k).name).join(', ')):'')+
-      Object.keys(prompts).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
+      (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+note(r.priorities.map(k=>areas.find(a=>a.id===k).name).join(', ')):'')+
+      (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')
   }
   function history(records,trend='overall') {
     if(!records.length) return note('Your saved assessments and trends will appear here.')
@@ -313,15 +319,23 @@ window.LifeAssessment = (() => {
   }
 
   // Screens are derived from the saved answers. N/A removes that area's follow-up page.
-  function pages(r) {
+  function pages(r,previous) {
     const result=[
       {name:'Life satisfaction', draw:()=>overall(r), ready:()=>scored(r.overall)},
       {name:'Life areas', draw:()=>rateAreas(r), ready:()=>areas.every(a=>answered(r.scores[a.id])) && applicable(r).length>0}
     ]
     if(full(r)) {
       for(const a of applicable(r)) result.push({name:a.name,draw:()=>dimensions(r,a),ready:()=>areaReady(r,a)})
-      if(r.level==='Deep') result.push({name:'Annual review',draw:()=>title('A year ahead')+['values','vision','goals'].map(k=>comment(r,k)).join('')})
-      result.push({name:'Quarterly priorities',draw:()=>prioritiesPage(r)})
+      const ratings = () => summary(snapshot(r),previous,true)
+      const reference = () => `<details class="la-reference">
+        <summary>View assessment results <span>${r.overall} / 10 overall</span></summary>
+        <div class="la-reference-body" role="region" aria-label="Assessment results" tabindex="0">${ratings()}</div>
+      </details>`
+      result.push({name:'Assessment results',draw:()=>title('Assessment results',
+        'Review your ratings before you reflect. Open any area under Dimension details to see its scores.')+ratings(),
+        next:r.level==='Deep'?'Continue to reflection':'Continue to priorities'})
+      if(r.level==='Deep') result.push({name:'Annual review',draw:()=>title('A year ahead')+reference()+['values','vision','goals'].map(k=>comment(r,k)).join('')})
+      result.push({name:'Quarterly priorities',draw:()=>prioritiesPage(r,reference)})
     }
     result.push({name:'Review',draw:()=>title('Review before saving',human(r.date))+summary(snapshot(r))})
     return result
@@ -336,6 +350,9 @@ window.LifeAssessment = (() => {
     }
     let r=opts.draft ? copy(opts.draft) : null
     if(r && records.some(x=>x.id===r.id)) r=null
+    // The first reflection in an older draft now opens on results. Later
+    // drafts keep their place, including those already on the final review.
+    if(r && full(r) && !r.hasResultsStep && Number.isInteger(r.step) && r.step>2+applicable(r).length) r.step++
     let current=records.find(x=>x.id===opts.openId)
     let editing=opts.openId==='draft' && !!r, saving=false
     const find = selector => root.querySelector(selector)
@@ -346,7 +363,8 @@ window.LifeAssessment = (() => {
       if(message) target.scrollIntoView?.({block:'nearest'})
     }
     function form() {
-      const steps=pages(r)
+      const steps=pages(r,records.find(x=>x.date<=r.date))
+      if(full(r)) r.hasResultsStep=true
       const limit=steps.findIndex(s=>s.ready&&!s.ready())
       const max=limit<0?steps.length-1:limit
       r.step=Math.min(Number.isInteger(r.step)&&r.step>=0?r.step:0,max)
@@ -356,9 +374,9 @@ window.LifeAssessment = (() => {
         <select name="jump">${steps.map((s,i)=>`<option value="${i}" ${i===r.step?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:''
       const status=full(r)&&r.step<2?step.name:'Step '+(r.step+1)+' of '+steps.length
       return `<div class="la-bar">${tag(r.level+' · '+status)}${btn('pause','Save for later')}</div>
-        <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?(r.level==='Deep'?17:16):steps.length}" value="${r.step+1}"></progress>
+        <progress aria-label="Assessment progress" max="${full(r)&&r.step<2?steps.length+areas.length-applicable(r).length:steps.length}" value="${r.step+1}"></progress>
         ${jump}${step.draw()}
-        ${nav(r.step?btn('back','Back'):'',r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next','Next',true))}`
+        ${nav(r.step?btn('back','Back'):'',r.revising&&!last?btn('review','Return to review'):'',last?btn('save','Save assessment',true):btn('next',step.next||'Next',true))}`
     }
     function result() {
       const previous=records[records.indexOf(current)+1]

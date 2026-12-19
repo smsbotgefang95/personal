@@ -78,6 +78,21 @@
 .la-review .la-key div {padding-block:6px}
 .la-review .la-key strong {display:inline-block;width:30px}
 .la-review .la-key[open] {padding-bottom:10px}
+.la-review .la-reference {border:1px solid var(--edge);border-radius:var(--radius);background:var(--shade)}
+.la-review .la-reference>summary {cursor:pointer;padding:13px 14px;color:var(--pine);font-weight:600;line-height:1.5}
+.la-review .la-reference>summary span {display:inline-block;font-size:13px;font-weight:500;margin-left:6px;color:var(--body)}
+.la-review .la-reference-body {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:12px;
+  max-height:min(48dvh,480px);
+  overflow:auto;
+  background:var(--paper);
+  border-top:1px solid var(--edge);
+  border-radius:0 0 var(--radius) var(--radius);
+  padding:12px;
+  overflow-wrap:anywhere;
+}
 #le-journal .la-review :is(.la-field,.la-select) {font-size:15px;font-weight:400}
 #le-journal .la-review .la-select {
   display:grid;

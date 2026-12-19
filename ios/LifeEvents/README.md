@@ -14,6 +14,8 @@ Review groups My Reviews, Life Balance, Discoveries and My Life Story above the 
 
 Start from **Today → Life Assessment** or **Review → Life Assessment**. Quick is suggested monthly, Full at the end of a quarter, and Deep in December. Choose any level at any time. Rate your overall satisfaction and the 12 areas first. Full and Deep then ask about six dimensions in each applicable area. A zero is a score. N/A leaves the answer out of averages. Unfinished drafts stay on the current device.
 
+Full and Deep show **Assessment results** after the last area. Review the life wheel and open any area under **Dimension details**. On **A year ahead** and **Looking ahead**, expand **View assessment results** to consult those ratings while you write. The assessment stays a draft until you choose **Save assessment** on the final review.
+
 Save a review and select **Plan next steps**, or open **Today → My priorities**. Keep up to three active priorities. Pick a dimension, then write or adapt the suggested steps from a yearly goal down to one dated action. **Save plan only** keeps the plan separate from your schedule. **Save and schedule** adds or links the goal, quarterly priority, dated milestone, weekly focus and daily intention together. If the week or day is full, the app keeps your draft.
 
 Open **Why this matters** under a linked intention to revisit the week, month, quarter, year and original assessment. Completing a daily intention leaves the milestone and any linked commitment open. Archiving a plan keeps its scheduled items.

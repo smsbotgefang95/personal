@@ -76,3 +76,59 @@ test('Detailed scores and planning choices are validated separately from satisfa
   copy.progress.career=''
   assert.equal(valid(copy),false)
 })
+
+function completedRatings(level='Deep') {
+  const r=create('2026-12-19',level)
+  r.overall=7
+  for(const {id} of areas) {
+    r.scores[id]=id==='career'?0:8
+    r.dimensions[id]=[0,5,6,7,null,2]
+    r.alignment[id]=6
+    r.progress[id]='Stable'
+    r.priority[id]=id==='career'?'High':'Medium'
+  }
+  return r
+}
+
+function openDraft(draft,records=[]) {
+  const root={querySelector:()=>null}
+  target.window.LifeAssessment.mount(root,{today:draft.date,draft,records,openId:'draft'})
+  return root.innerHTML
+}
+
+test('in-progress Deep step 15 shows ratings first and preserves previously typed answers',()=>{
+  const draft={...completedRatings(),step:14,values:'Learn every day',goals:'Write a book'}
+  const prior={...completedRatings(),id:'assess-prior',date:'2026-09-30'}
+  prior.scores.career=3
+  const before=JSON.stringify(draft)
+  const results=openDraft(draft,[prior])
+  assert.match(results,/Step 15 of 18/)
+  assert.match(results,/<h2>Assessment results<\/h2>/)
+  assert.match(results,/Lowest satisfaction in Career/)
+  assert.match(results,/High priority — Career/)
+  assert.match(results,/<small>-3<\/small>/)
+  assert.doesNotMatch(results,/Learn every day|Write a book|<textarea|data-la="save"/)
+  assert.equal(JSON.stringify(draft),before)
+  const continued=openDraft({...draft,hasResultsStep:true,step:15})
+  assert.match(continued,/<h2>A year ahead<\/h2>/)
+  assert.match(continued,/Learn every day/)
+  assert.match(continued,/Write a book/)
+  assert.match(openDraft({...draft,step:15}),/<h2>Looking ahead<\/h2>/)
+  assert.match(openDraft({...draft,step:16}),/<h2>Review before saving<\/h2>/)
+})
+
+test('Full results follow applicable areas, drop hidden scores and never bypass an unfinished rating',()=>{
+  const draft={...completedRatings('Full'),step:13,giving:'Hidden note'}
+  draft.scores.financial=null
+  const results=openDraft(draft)
+  assert.match(results,/Step 14 of 16/)
+  assert.match(results,/<h2>Assessment results<\/h2>/)
+  assert.equal((results.match(/class="la-line"/g)||[]).length,66)
+  assert.doesNotMatch(results,/Hidden note|Financial ·/)
+  assert.match(openDraft({...draft,step:14}),/<h2>Review before saving<\/h2>/)
+  assert.match(openDraft({...draft,step:14,hasResultsStep:true}),/<h2>Looking ahead<\/h2>/)
+  draft.dimensions.career[0]=''
+  const incomplete=openDraft(draft)
+  assert.match(incomplete,/<h2>Career<\/h2>/)
+  assert.doesNotMatch(incomplete,/Assessment results|data-la="save"/)
+})
