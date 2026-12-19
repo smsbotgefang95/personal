@@ -281,6 +281,7 @@ window.LifeFocus = function lifeFocus({
     return plan?fold('Plan when this reflection was saved','<p class="bk-prose">'+esc(plan)+'</p>'):''
   }
   const answerNote = text => '<p class="bk-prose" style="white-space:pre-wrap">'+esc(Journal.bulletNotes(text))+'</p>'
+  const reviewTags = value => Journal.entryTags('Daily Review, '+(value || '')).join(', ')
   function eveningSummary(){
     if(!saved){
       const fields=drafts['focus:fwEvening:'+date]?.fields||{}
@@ -373,8 +374,8 @@ window.LifeFocus = function lifeFocus({
       fold('More reflection questions',others.map(question).join(''),others.some(answered))+
       fold('Small steps toward my ideal life',nextSteps.map(question).join('')+
         note('After saving, open the next day’s Daily Direction to bring your adjustment into an empty intention.'),nextSteps.some(answered))+
-      '<label class="le-field">Tags (required)<input name="entryTags" placeholder="Gratitude, family time"></label>'+
-      pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Quality of Life','')+
+      '<label class="le-field">Tags (required)<input name="entryTags" value="Daily Review" placeholder="Gratitude, family time"></label>'+
+      pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Life Vision','')+
       fold('Link a memory',memory,!!draft?.fields?.memory)+
       (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''),
       'Save to journal')+
@@ -446,7 +447,7 @@ window.LifeFocus = function lifeFocus({
       if(!el.name) continue
       if(el.type==='checkbox') el.checked=draft.carry.includes(el.value)
       else if(Object.hasOwn(draft.fields,el.name)) {
-        const value=draft.fields[el.name]
+        const value=el.name==='entryTags'?reviewTags(draft.fields[el.name]):draft.fields[el.name]
         if(el.tagName==='SELECT'&&value&&![...el.options].some(o=>o.value===value))
           el.add(new Option('Earlier link · keep',value))
         el.value=value
@@ -495,8 +496,7 @@ window.LifeFocus = function lifeFocus({
       const responses=read([...evening,...steps])
       if(!responses.some(Boolean)) return warn('Answer at least one reflection question.')
       if(date>now||saved||data.events.some(e=>e.id==='daily-'+date)) return warn('Check the saved entry for this date.')
-      const entryTags=Journal.entryTags(field('entryTags')).join(', ')
-      if(!entryTags) return warn('Add at least one tag before saving.')
+      const entryTags=reviewTags(field('entryTags'))
       const area=field('area')
       // Use the existing lesson field. Older clients require nonempty
       // journal notes, so retain their sole Q&A format for lesson-only days.
