@@ -218,7 +218,7 @@ private struct MacHistoryEditor: View {
                 }
             })) {
                 if query.isEmpty {
-                    if let original = draft.original?.task, !store.tasks.contains(where: { $0.id == original.id }) {
+                    if let original = draft.original?.task, !store.includesActivity(original) {
                         Section("Original") { row(original) }
                     }
                     let shortcuts = store.favorites + store.recents.filter { !store.isFavorite($0) }

@@ -15,6 +15,47 @@ private extension TrackerTask {
     }
 }
 
+// Presentation only. Keep original interval IDs and running timer commands intact.
+struct ActivityChoices {
+    struct Key: Hashable {
+        let list, name: String
+        init(_ task: TrackerTask) {
+            list = task.listId
+            let text = task.sortName.isEmpty ? task.taskName : task.sortName
+            name = text.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+        }
+    }
+
+    let rows: [TrackerTask]
+    let recent: [TrackerTask]
+    let favorites: [String]
+
+    init(_ source: [TrackerTask], active: String? = nil, recent: [TrackerTask] = [], favorites: [String] = []) {
+        // Keep a running alias selectable as the current row. Otherwise prefer
+        // the catalog ID and break ties independently of server ordering.
+        func priority(_ task: TrackerTask) -> (Int, String) {
+            (task.id == active ? 0 : task.taskId.hasPrefix("native-task:") ? 2 : 1, task.id)
+        }
+        var best = [Key: TrackerTask]()
+        var keys = [String: Key]()
+        for task in source {
+            let key = Key(task)
+            keys[task.id] = key
+            if let prior = best[key], priority(prior) <= priority(task) { continue }
+            best[key] = task
+        }
+        rows = source.filter { best[Key($0)]?.id == $0.id }
+        var seen = Set<String>()
+        self.favorites = favorites.map { id in
+            keys[id].flatMap { best[$0]?.id } ?? id
+        }.filter { seen.insert($0).inserted }
+        seen.removeAll()
+        self.recent = recent.compactMap { best[Key($0)] }.filter {
+            $0.id != active && seen.insert($0.id).inserted
+        }
+    }
+}
+
 @MainActor @Observable
 final class TrackerStore {
     private(set) var active: RunningTimer?
@@ -82,33 +123,17 @@ final class TrackerStore {
         onDisplayChange?(display)
     }
 
-    // Keep the full task list for history, favorites and timer operations.
-    // Search prefers the catalog record when an older native alias also matches.
-    static func searchRows(_ matches: [TrackerTask]) -> [TrackerTask] {
-        struct Alias: Hashable {
-            let list: String
-            let name: String
-        }
-        func alias(_ task: TrackerTask) -> Alias {
-            let name = task.sortName.split(whereSeparator: \.isWhitespace)
-                .joined(separator: " ").lowercased()
-            return Alias(list: task.listId, name: name)
-        }
-        let catalog = Set(matches.lazy.filter { !$0.taskId.hasPrefix("native-task:") }.map(alias))
-        return matches.filter { task in
-            guard task.taskId.hasPrefix("native-task:") else { return true }
-            let key = alias(task)
-            return key.name.isEmpty || !catalog.contains(key)
-        }
+    func includesActivity(_ task: TrackerTask) -> Bool {
+        tasks.contains { $0.id == task.id || ActivityChoices.Key($0) == ActivityChoices.Key(task) }
     }
 
     func search(_ query: String) -> [TrackerTask] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        return Self.searchRows(tasks.filter { task in
+        return tasks.filter { task in
             words.allSatisfy { word in
                 task.taskName.localizedStandardContains(word) || task.listName.localizedStandardContains(word)
             }
-        })
+        }
     }
 
     func preview() {
@@ -355,11 +380,14 @@ final class TrackerStore {
         confirmedRevision = snapshot.revision
         self.etag = etag
         active = snapshot.activeEntry
-        tasks = snapshot.tasks.sorted {
+        let choices = ActivityChoices(snapshot.tasks, active: active?.key,
+                                      recent: snapshot.recentTasks, favorites: favoriteIDs)
+        favoriteIDs = choices.favorites
+        tasks = choices.rows.sorted {
             let order = $0.sortName.localizedStandardCompare($1.sortName)
             return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
         }
-        recents = snapshot.recentTasks
+        recents = choices.recent
         lastSync = isDemo ? nil : Date()
         message = snapshot.ok ? nil : (snapshot.message ?? "Timer changed elsewhere. Check the current activity.")
         onDisplayChange?(display)
