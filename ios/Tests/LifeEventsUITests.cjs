@@ -6266,3 +6266,44 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     assert.match(select('.le-detail').textContent,/Earlier text/)
   })
 }
+
+for (const mode of ['photo','audio'])
+for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted through cancel and retry for '+kind, async t => {
+  const {select,click} = await screen(t,true)
+  const w = select('main').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
+  w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
+  await click('compose')
+  await click(kind)
+  const photo = mode === 'photo'
+  const ext = photo ? 'png' : 'wav'
+  select('[data-page=camera]').click()
+  select('.page-capture .cancel').click()
+  select('[data-page='+mode+']').click()
+  const dialog = select('.page-capture')
+  const input = dialog.querySelector('input[type=file]')
+  assert.equal(input.accept,photo ? 'image/*' : '.m4a,.wav,.mp3')
+  assert.equal(input.hasAttribute('capture'),false)
+  let opens = 0
+  input.onclick = () => opens++
+  dialog.querySelector('.choose').click()
+  input.dispatchEvent(new w.Event('cancel'))
+  dialog.querySelector('.choose').click()
+  assert.equal(opens,2)
+  assert.ok(input.isConnected)
+  const bridge = w.webkit.messageHandlers.journal
+  const original = bridge.postMessage.bind(bridge)
+  let imports = 0
+  bridge.postMessage = async msg => {
+    if (msg.op !== 'journalAttachment') return original(msg)
+    imports++
+    assert.equal(msg.ext,ext)
+    return 'test.'+ext
+  }
+  Object.defineProperty(input,'files',{value:[new w.File(['fixture'],'test.'+ext)]})
+  input.dispatchEvent(new w.Event('change',{bubbles:true}))
+  for (let i=0; dialog.open && i<50; i++) await new Promise(resolve=>setTimeout(resolve,10))
+  assert.equal(imports,1)
+  assert.match(select('.page-extras').textContent,photo ? /Photo 1/ : /Audio 1/)
+  assert.equal(input.onchange,null)
+})

@@ -5034,7 +5034,13 @@
 
   function applyTaskMerge(entry) {
     const sourceKey = taskOverrideKey(entry);
-    const merge = taskMergeForKey(sourceKey);
+    let merge = taskMergeForKey(sourceKey);
+    if (!merge) {
+      const movedList = taskOverrideFor(entry)?.listId;
+      if (movedList && movedList !== entry.listId) {
+        merge = taskMergeForKey(`${movedList}|||${effectiveTaskId(entry.taskId, entry.taskName)}`);
+      }
+    }
     if (!merge) return entry;
     return {
       ...entry,
@@ -5234,6 +5240,24 @@
     return { listId, listName: listNameForId(listId) };
   }
 
+  function activityIdForInput(listId, taskName, original = null) {
+    // A display name can change without changing the stored activity ID.
+    const nameKey = name => String(name || "").replace(/^[^\p{L}\p{N}]+/u, "")
+      .trim().replace(/\s+/g, " ").toLowerCase() || String(name || "").trim();
+    const wanted = nameKey(taskName);
+    const rows = trackerActivities().filter(row => row.listId === listId);
+    if (original) {
+      const current = applyTaskOverride(applyTaskMerge(original));
+      if (current.listId === listId && nameKey(current.taskName) === wanted) return current.taskId;
+    }
+    const match = rows.find(row => nameKey(row.taskName) === wanted);
+    if (match) return match.taskId;
+    const id = taskIdFor(taskName);
+    // Do not repurpose a renamed task or a retired merge source.
+    return rows.some(row => row.taskId === id) || taskMergeForKey(`${listId}|||${id}`)
+      ? taskIdFor(nativeId("activity")) : id;
+  }
+
   function trackerFormValues(startIso = isoNow()) {
     const taskName = normalizeMarkdownEmphasisSpacing(document.getElementById("trackerTask").value.trim());
     const list = selectedList("trackerList");
@@ -5251,7 +5275,7 @@
       durationMs: 0,
       listId: list.listId,
       listName: list.listName,
-      taskId: taskIdFor(taskName),
+      taskId: activityIdForInput(list.listId, taskName),
       taskName,
       department: document.getElementById("trackerDepartment").value.trim(),
       priority: document.getElementById("trackerPriority").value.trim(),
@@ -5756,7 +5780,9 @@
         throw error;
       }
       if (!response.ok) {
-        const error = new Error(response.status === 409
+        const error = new Error(response.status === 422
+          ? "That activity already exists in this list. Use the existing activity or choose a different name."
+          : response.status === 409
           ? "The timer changed on another device. Check the running task and try again."
           : `Time API returned HTTP ${response.status}`);
         error.status = response.status;
@@ -5836,7 +5862,7 @@
 
   function shouldFallbackToLocalTimeSave(error) {
     if (!error) return false;
-    if (error.status === 409) return false;
+    if (error.status === 409 || error.status === 422) return false;
     if (error.status === 401) return true;
     if (privateTimeSyncState.mode === "error" || privateTimeSyncState.mode === "local-only") return true;
     if (Number.isFinite(error.status)) return error.status >= 500;
@@ -8631,14 +8657,15 @@
     const targetParts = taskKeyParts(targetKey);
     const nextMerges = { ...(timePayload.taskMerges || {}) };
     selectedRows.forEach((entry) => {
-      const sourceKey = taskOverrideKey(entry);
-      nextMerges[sourceKey] = {
-        targetKey,
-        targetListId: targetParts.listId,
-        targetTaskId: targetParts.taskId,
-        taskName: keptName,
-        updatedAt: isoNow()
-      };
+      for (const sourceKey of taskOverrideKeysForEdit(entry)) {
+        nextMerges[sourceKey] = {
+          targetKey,
+          targetListId: targetParts.listId,
+          targetTaskId: targetParts.taskId,
+          taskName: keptName,
+          updatedAt: isoNow()
+        };
+      }
     });
     selectedTaskKeys.clear();
     await saveTimePayload({
@@ -12341,7 +12368,7 @@
       listId: list.listId,
       listName: list.listName,
       taskName,
-      taskId: taskIdFor(taskName),
+      taskId: activityIdForInput(list.listId, taskName, entry),
       department: document.getElementById("editDepartment").value.trim(),
       priority: document.getElementById("editPriority").value.trim(),
       section: document.getElementById("editSection").value.trim(),
