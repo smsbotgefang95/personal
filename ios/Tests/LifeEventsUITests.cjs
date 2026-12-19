@@ -994,7 +994,7 @@ test('dashboard counts secondary tags and drills into the selected month', async
   assert.equal(action('read','march'),null)
 })
 
-test('review boundaries, draft restart, mandatory area and saved review discovery', async t => {
+test('review boundaries, draft restart, automatic area and saved review discovery', async t => {
   const {click,select,remote,bridge} = await screen(t,true)
   await remote(d => {
     for (const date of ['2024-12-29','2024-12-30','2025-01-05','2025-01-06'])
@@ -1021,11 +1021,9 @@ test('review boundaries, draft restart, mandatory area and saved review discover
   await resumed.click('resumeReview','review:Yearly:2024-01-01')
   assert.equal(resumed.select('[name=notes]').value, 'I started walking again.')
   await resumed.click('save')
-  assert.match(resumed.select('.le-error').textContent,/life area/)
-  await resumed.click('choose','Health')
-  resumed.field('entryTags','Reflection')
-  await resumed.click('save')
   const saved = resumed.data().events.at(-1)
+  assert.deepEqual(saved.areas,['Life Vision'])
+  assert.equal(saved.entryTags,'Yearly Review')
   assert.equal(saved.reviewPeriod.start,'2024-01-01')
   assert.equal(saved.entryType,'journal')
   await resumed.click('year')
@@ -1621,13 +1619,12 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       assert.match(select('[data-prompt="5"]').textContent,/🧭/)
       const response='Quarter notes\n• Time outside\n\nRead <more>'
       field('notes',response)
-      field('entryTags','Reflection')
+      assert.equal(select('[name=entryTags]').value,'Quarterly Review')
       field('priority1','Sleep <well>')
       field('oneChange','Walk before work')
       select('[name="carry"]').click()
       select('[name="focus"]').click()
       select('[name="retain"]').click()
-      await click('choose','Health')
       await click('back')
       await click('begin','')
       assert.equal(select('[name="carry"]').checked,true)
@@ -1639,6 +1636,8 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       await bridge.resume()
       const saved = data().events.at(-1)
       const q = saved.quarterSnapshot
+      assert.equal(saved.area,'Life Vision')
+      assert.equal(saved.entryTags,'Quarterly Review')
       assert.equal(q.reflection,response)
       assert.equal(saved.notes,response)
       assert.equal(q.next,'Q3 2024')
@@ -6727,11 +6726,18 @@ for(const phone of [false,true]) test(kind+' Review formatting preserves the sha
   assert.equal(select('[data-prompt="2"]').hidden,false)
   const answer='Walk outside\n• Call a friend\n\nRead <more>'
   field('notes',answer)
-  await click('choose','Health')
-  field('entryTags','Reflection')
+  assert.equal(select('[name=entryTags]').value,kind+' Review')
+  if(phone) {
+    await click('choose','Health')
+    field('entryTags','Reflection, '+kind.toLowerCase()+' review')
+  }
   await click('save')
   const saved=data().events.at(-1)
   assert.equal(saved.reviewPeriod.kind,kind)
+  assert.equal(saved.area,'Life Vision')
+  assert.ok(saved.areas.includes('Life Vision'))
+  if(phone) assert.ok(saved.areas.includes('Health'))
+  assert.equal(saved.entryTags,kind+' Review'+(phone?', Reflection':''))
   assert.equal(saved.notes,answer)
   await click('year')
   await click('guide',kind)
@@ -6741,4 +6747,28 @@ for(const phone of [false,true]) test(kind+' Review formatting preserves the sha
   assert.match(recap.textContent,/Read <more>/)
   await click('read',saved.id)
   assert.equal(select('.le-detail').querySelectorAll('.le-review-answer').length,3)
+})
+
+test('review defaults preserve the chosen draft area and leave saved classifications alone',async t=>{
+  const period={kind:'Monthly',label:'April 2024',start:'2024-04-01',end:'2024-04-30'}
+  const draft={id:'earlier-review',fields:{title:'April',notes:'My notes',entryTags:'Family'},
+    areas:['Health'],originalAreas:[],reviewPeriod:period}
+  const {click,select,data,field}=await screen(t,true,JSON.stringify({'review:Monthly:2024-04-01':draft}))
+  await click('resumeReview','review:Monthly:2024-04-01')
+  assert.equal(select('[name=entryTags]').value,'Monthly Review, Family')
+  await click('save')
+  const saved=data().events.at(-1)
+  assert.deepEqual(saved.areas,['Health'])
+  assert.equal(saved.entryTags,'Monthly Review, Family')
+  await click('entryText')
+  field('entryTags','Family')
+  await click('save')
+  await click('entryText')
+  assert.equal(select('[name=entryTags]').value,'Family')
+  field('notes','Updated notes')
+  await click('save')
+  const edited=data().events.find(x=>x.id===saved.id)
+  assert.equal(edited.notes,'Updated notes')
+  assert.deepEqual(edited.areas,['Health'])
+  assert.equal(edited.entryTags,'Family')
 })
