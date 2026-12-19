@@ -227,6 +227,39 @@ class TrackerTests(TrackerCase):
         self.assertEqual(results[0][1]["activeEntry"], results[1][1]["activeEntry"])
         self.assertEqual(self.request(path=WEB)["entries"], [])
 
+    def test_moved_private_copy_follows_destination_merge_in_search_and_history(self):
+        original = {
+            "entries": [{"listId": "work", "taskId": "native-task:copy", "taskName": "Copy",
+                         "id": "one", "start": "2026-08-01T10:00:00Z", "stop": "2026-08-01T10:01:00Z",
+                         "durationMs": 60000}],
+            "taskOverrides": {"work|||native-task:copy": {
+                "privateTask": True, "listId": "home", "taskName": "Read"}},
+            "taskMerges": {"home|||native-task:copy": {"targetKey": "home|||read", "taskName": "Read"}},
+        }
+        self.store.write_text(json.dumps(original))
+        view = self.request()
+        self.assertEqual(len(view["tasks"]), 4)
+        self.assertEqual(view["recentTasks"][0]["taskId"], "read")
+        payload = API.load_time_entries_payload()
+        self.assertEqual(API.history_row(original["entries"][0], payload, {})["taskId"], "read")
+        stale = self.request(path=WEB)
+        stale["taskMerges"] = {}
+        self.assertEqual(self.request(stale, path=WEB, status=422)["error"], "duplicate_activity")
+        self.assertEqual(json.loads(self.store.read_text()), original)
+
+    def test_duplicate_rename_move_and_creation_blocked_under_write_lock(self):
+        key = "home|||native-task:old-name"
+        other = "home|||native-task:new-name"
+        task = {"privateTask": True, "taskName": "🤖 Run AI_Life", "recurrence": "daily"}
+        self.request({"taskOverrides": {key: task, other: dict(task, taskName="Separate")}}, path=WEB)
+        before = self.store.read_bytes()
+        for changed in (other, "home|||native-task:copy", "work|||native-task:moved"):
+            update = dict(task, taskName=" RUN   ai_life ", listId="home", updatedAt=self.now)
+            self.request({"appendEntriesOnly": True, "taskOverrides": {changed: update}}, path=WEB, status=422)
+            self.assertEqual(self.store.read_bytes(), before)
+        self.request({"appendEntriesOnly": True, "taskOverrides": {"work|||native-task:another": task}}, path=WEB)
+        self.assertEqual(len([row for row in self.request()["tasks"] if row["taskName"] == task["taskName"]]), 2)
+
     def test_private_tasks_aliases_and_unrelated_history(self):
         original = {
             "entries": [{"listId": "work", "taskId": "native-old", "taskName": "Old", "id": "abc",

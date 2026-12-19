@@ -1061,17 +1061,25 @@ def tracker_task(source, payload, list_names):
         task_id = "native-task:" + task_id[7:]
     key = f"{list_id}|||{task_id}"
     seen = set()
-    while key in payload["taskMerges"] and key not in seen and len(seen) < 20:
-        seen.add(key)
-        merge = payload["taskMerges"][key]
-        key = alias = merge["targetKey"]
-        task_id, list_id = merge["targetTaskId"], merge["targetListId"]
-        if merge["taskName"]:
-            task["taskName"] = merge["taskName"]
     overrides = payload["taskOverrides"]
-    override = max((overrides[k] for k in (key, alias) if k in overrides), default={},
-                   key=lambda row: (iso_timestamp_ms(row["updatedAt"]), iso_timestamp_ms(row["dueDateEditedAt"])))
-    list_id = override.get("listId") or list_id
+    # A moved task can still be stored under its original list. Follow explicit
+    # merges first, then check the destination for a later merge of that ID.
+    while True:
+        if key not in seen and len(seen) < 20 and key in payload["taskMerges"]:
+            seen.add(key)
+            merge = payload["taskMerges"][key]
+            key = alias = merge["targetKey"]
+            task_id, list_id = merge["targetTaskId"], merge["targetListId"]
+            if merge["taskName"]:
+                task["taskName"] = merge["taskName"]
+            continue
+        override = max((overrides[k] for k in (key, alias) if k in overrides), default={},
+                       key=lambda row: (iso_timestamp_ms(row["updatedAt"]), iso_timestamp_ms(row["dueDateEditedAt"])))
+        list_id = override.get("listId") or list_id
+        destination = f"{list_id}|||{task_id}"
+        if destination == key or destination in seen or len(seen) >= 20 or destination not in payload["taskMerges"]:
+            break
+        key = destination
     fallback = task.get("listName") if list_id == task.get("listId") else None
     task.update(listId=list_id, taskId=task_id, listName=list_names.get(list_id) or fallback or list_id,
                 taskName=override.get("taskName") or task.get("taskName"))
@@ -1125,6 +1133,31 @@ def tracker_view(payload):
         "recentTasks": [public[key] for key in recent],
     }
     return snapshot, tasks
+
+
+def introduces_duplicate_activity(current, proposed):
+    # Compare resolved IDs, including private tasks and historical aliases.
+    # Existing collisions must not block unrelated edits or partial cleanups.
+    def groups(payload):
+        result = {}
+        # Legacy imports use the interval ID as a placeholder task ID.
+        # They are not activity creations and must remain recoverable.
+        activities = dict(payload)
+        activities["entries"] = [row for row in payload["entries"] if row["taskId"] != row["id"]]
+        active = payload["activeEntry"]
+        if active and active["taskId"] == active["id"]:
+            activities["activeEntry"] = None
+        for task in tracker_view(activities)[0]["tasks"]:
+            name = re.sub(r"^[\W_]+", "", task["taskName"])
+            name = " ".join(name.casefold().split()) or task["taskName"].strip()
+            result.setdefault((task["listId"], name), set()).add(task["taskId"])
+        return result
+
+    collisions = {key: ids for key, ids in groups(proposed).items() if len(ids) > 1}
+    if not collisions:
+        return False
+    previous = groups(current)
+    return any(not ids.issubset(previous.get(key, set())) for key, ids in collisions.items())
 
 
 def tracker_file_version(path):
@@ -3684,6 +3717,9 @@ class Handler(BaseHTTPRequestHandler):
                 elif payload["activeEntry"] != current["activeEntry"]:
                     rotate_tracker_revision(payload)
                 payload = merge_saved_time_history(current, payload)
+                if (append_only or incoming.get("restoreMissingHistory") is not True) and introduces_duplicate_activity(current, payload):
+                    return self.send_json(422, {"ok": False, "error": "duplicate_activity",
+                                                "message": "That activity already exists in this list. Use the existing activity or choose a different name."})
                 write_result = write_time_entries(payload)
             # A partial reply cannot supply missing completions from the phone.
             partial = append_only and not stale
