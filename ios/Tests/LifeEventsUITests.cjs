@@ -6714,7 +6714,7 @@ test('Compass plan preserves the draft if another device edits the same plan', a
   assert.equal(bridge.pushes.length, 1)
 })
 
-for(const [kind,count,icon] of [['Weekly',8,'🧗'],['Monthly',3,'⚡']])
+for(const [kind,count,icon] of [['Weekly',8,'🧗'],['Monthly',3,'⚡'],['Yearly',3,'🤝']])
 for(const phone of [false,true]) test(kind+' Review formatting preserves the shared response '+phone,async t=>{
   const {click,select,field,data}=await screen(t,phone)
   await click('year')
