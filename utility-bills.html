@@ -585,6 +585,7 @@
     }
   }
 </style>
+<script defer src="assets/site-update.js?v=1"></script>
 </head>
 <body>
 <site-nav active-page="utility-bills"></site-nav>
@@ -1576,7 +1577,17 @@
     return pages.join("\n");
   }
 
+  window.addEventListener("personal-before-refresh", event => {
+    if (readingBills || state.activeDraft || !els.reviewCard.hidden) event.preventDefault();
+  });
+  let readingBills = 0;
   async function handleFiles(files) {
+    readingBills++;
+    try { await importBills(files); }
+    finally { readingBills--; }
+  }
+
+  async function importBills(files) {
     const selectedFiles = [...files];
     if (!selectedFiles.length) {
       setStatus("No files selected.", "err");
@@ -2091,7 +2102,10 @@
     els.exportBtn.addEventListener("click", exportJson);
     els.importJsonInput.addEventListener("change", (event) => {
       const file = event.target.files?.[0];
-      if (file) importJson(file);
+      if (file) {
+        readingBills++;
+        importJson(file).finally(() => readingBills--);
+      }
     });
     els.resetBtn.addEventListener("click", () => {
       const confirmed = window.confirm("Reset utility bills to the spreadsheet snapshot?");

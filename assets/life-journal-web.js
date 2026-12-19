@@ -545,6 +545,7 @@
     }
   }
   window.addEventListener("beforeunload", warnDraft);
+  window.addEventListener("personal-before-refresh", warnDraft);
   window.addEventListener("online", refresh);
   window.addEventListener("focus", refresh);
   window.addEventListener("pageshow", (event) => {
