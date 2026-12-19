@@ -341,6 +341,9 @@ window.LifeJournalWeb = (() => {
         refresh()
       }
     })
+    window.addEventListener('personal-before-refresh', event => {
+      if (writing || connecting || draft?.isConnected) event.preventDefault()
+    })
     window.addEventListener('beforeunload', (event) => {
       if (writing || draft?.isConnected) {
         event.preventDefault()

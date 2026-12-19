@@ -26,6 +26,9 @@
 
   const syncText={local:'连接同步',syncing:'同步中',synced:'已同步',pending:'待同步',offline:'同步暂停',auth:'请重新连接',storage:'存储异常',conflict:'需重试'};
   const cloud=`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18H6a5 5 0 0 1-.2-10A7 7 0 0 1 19 10a4 4 0 0 1-.1 8H17M12 21V11m-4 4 4-4 4 4"/></svg>`;
+  window.addEventListener("personal-before-refresh", event => {
+    if (syncInfo.pending || syncInfo.phase === "syncing") event.preventDefault();
+  });
   let syncInfo={phase:'local',last:0,pending:0};
   function status(info) {
     syncInfo=info;

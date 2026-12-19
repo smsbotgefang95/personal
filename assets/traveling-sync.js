@@ -204,6 +204,9 @@
     }
     schedule();
   });
+  window.addEventListener("personal-before-refresh", event => {
+    if (dirty || busy || conflict || privateNotes.pending || travelHasDrafts()) event.preventDefault();
+  });
   window.addEventListener("online", () => { schedule(); privateNotes.sync(); });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && dirty) sync();

@@ -1400,6 +1400,7 @@
     .pace-status { min-width: 0; width: 100%; }
   }
 </style>
+<script defer src="assets/site-update.js?v=1"></script>
 </head>
 <body>
 
@@ -4598,6 +4599,9 @@
     y: 0,
     speed: 21
   };
+  window.addEventListener("personal-before-refresh", event => {
+    if (gameState.running || reviewLoopActive || currentYouTubeBtn) event.preventDefault();
+  });
   function shuffleGameItems(items) {
     const copy = items.slice();
     for (let i = copy.length - 1; i > 0; i--) {

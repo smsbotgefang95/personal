@@ -54,7 +54,7 @@ echo "🧹 Cleaning and copying pages to web root..."
 sudo mkdir -p "$WEB_ROOT"
 # Native sources and the bundled itinerary are not website assets.
 # Retire the former public Life Events file. The private journal lives outside both trees.
-rsync -av --delete --filter='H /data/life-events.json' --filter='H /scripts/.fixtures/kpi-dashboard.html.txt' --filter='H /server/vocabulary_api.py' --exclude='/ios/' --exclude='/macos/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
+rsync -av --delete --exclude='/site-revisions.json' --filter='H /data/life-events.json' --filter='H /scripts/.fixtures/kpi-dashboard.html.txt' --filter='H /server/vocabulary_api.py' --exclude='/ios/' --exclude='/macos/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
 
 echo "📚 Preparing shared vocabulary data..."
 mkdir -p "$DATA_DIR"
@@ -581,6 +581,9 @@ rm -f "$TMP_NGINX_CONF"
 
 sudo nginx -t
 sudo systemctl reload nginx
+
+# Publish only after the entire release is available.
+python3 "$BUILD_DIR/scripts/site-revisions.py" "$WEB_ROOT"
 
 echo "=================================================="
 echo "🎉 Success! Your multi-page site is live at: https://$DOMAIN"

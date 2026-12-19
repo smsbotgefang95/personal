@@ -416,6 +416,7 @@
     .shopping-details summary { padding: 9px 10px; }
   }
 </style>
+<script defer src="assets/site-update.js?v=1"></script>
 </head>
 <body>
 <site-nav active-page="smart-shopping"></site-nav>
@@ -3194,6 +3195,9 @@
     els.sort.addEventListener("change", () => { state.sort = els.sort.value; renderImported(); });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") refreshShoppingFromServer();
+    });
+    window.addEventListener("personal-before-refresh", event => {
+      if (shoppingSyncInProgress || Object.keys(pendingMoves).length) event.preventDefault();
     });
     window.addEventListener("focus", refreshShoppingFromServer);
     shoppingRefreshTimer = window.setInterval(refreshShoppingFromServer, 30000);
