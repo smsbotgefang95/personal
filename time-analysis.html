@@ -3418,7 +3418,6 @@
             <div class="tracker-actions">
               <button class="btn btn-danger" id="stopTimerBtn" type="button" disabled>Stop</button>
               <button class="btn btn-ghost" id="cancelTimerBtn" type="button" disabled>Cancel</button>
-              <button class="btn btn-ghost" id="muteBreakAlarmBtn" type="button" disabled>Mute alarm</button>
             </div>
           </div>
         </div>
@@ -3946,7 +3945,6 @@
   const TIME_ADMIN_KEY_STORAGE = "personal.timeTracking.adminKey.v1";
   const TIME_LOCAL_PAYLOAD_STORAGE = "personal.timeTracking.localPayload.v1";
   const TIME_PRIVATE_SYNC_STATE_STORAGE = "personal.timeTracking.privateSyncState.v1";
-  const AI_AGENT_BREAK_ALARM_MUTED_STORAGE = "personal.timeTracking.aiAgentBreakAlarmMuted.v1";
   const BUSINESS_TIME_ZONE = "America/New_York";
   const TRACK_COLLAPSED_STORAGE = "personal.timeTracking.collapsedGroups.v1";
   const HIDDEN_RECENT_TASKS_STORAGE = "personal.timeTracking.hiddenRecentTasks.v1";
@@ -3956,27 +3954,6 @@
   const BUSINESS_MUST_REMINDER_MINUTES = 5;
   const BUSINESS_MUST_REMINDER_WINDOW_MS = 60 * 1000;
   const BUSINESS_MUST_REMINDER_SOUND_VOLUME = 0.34;
-  const AI_AGENT_BREAK_ALARM_THRESHOLD_MS = 30 * 60 * 1000;
-  const AI_AGENT_BREAK_ALARM_REPEAT_MS = 5 * 1000;
-  const AI_AGENT_BREAK_ALARM_SOUND_VOLUME = 0.24;
-  const AI_AGENT_BREAK_ALARM_TONE = [
-    [329.63, 0.00],
-    [329.63, 0.23],
-    [349.23, 0.46],
-    [392.00, 0.69],
-    [392.00, 0.92],
-    [349.23, 1.15],
-    [329.63, 1.38],
-    [293.66, 1.61],
-    [261.63, 1.84],
-    [261.63, 2.07],
-    [293.66, 2.30],
-    [329.63, 2.53],
-    [329.63, 2.76],
-    [293.66, 2.99],
-    [293.66, 3.22]
-  ];
-  const DEFAULT_TIME_ANALYSIS_ALARM_MUTED = false;
   const DEFAULT_RECENT_TASK_EXCLUDED_NAMES = new Set([
     "update daily kpis",
     "soak butt",
@@ -4124,19 +4101,6 @@
   let businessMustReminderSoundReady = false;
   let businessMustReminderNotifications = new Set();
   let businessMustReminderAudioNodes = [];
-  let aiAgentBreakAlarmActiveKey = "";
-  let aiAgentBreakAlarmLastRingAt = 0;
-  let aiAgentBreakAlarmScheduledKey = "";
-  let aiAgentBreakAlarmScheduledAt = 0;
-  let aiAgentBreakAlarmMutedKey = (() => {
-    try {
-      return localStorage.getItem(AI_AGENT_BREAK_ALARM_MUTED_STORAGE) || "";
-    } catch (error) {
-      return "";
-    }
-  })();
-  let aiAgentBreakAlarmAudioNodes = [];
-  let timeAnalysisAudioMuted = Boolean(aiAgentBreakAlarmMutedKey);
   let timeAnalysisAudioGeneration = 0;
   let timePayloadSyncQueue = Promise.resolve();
   const queuedTimeWrites = new Set();
@@ -5292,7 +5256,7 @@
       recurrence,
       taskOrder: "",
       notes: normalizeMarkdownEmphasisSpacing(document.getElementById("trackerNotes").value.trim()),
-      alarmMuted: DEFAULT_TIME_ANALYSIS_ALARM_MUTED,
+      alarmMuted: true,
       createdAt: startIso,
       updatedAt: startIso
     };
@@ -5328,7 +5292,7 @@
       recurrence: inferRecurrence(entry),
       taskOrder: cleanLabel(entry.taskOrder, ""),
       notes: "",
-      alarmMuted: DEFAULT_TIME_ANALYSIS_ALARM_MUTED,
+      alarmMuted: true,
       createdAt: startIso,
       updatedAt: startIso
     };
@@ -5852,7 +5816,6 @@
     writeLocalTimePayload(timePayload);
     showPrivateTimeLoadButton(true);
     if (server) {
-      stopAiAgentBreakAlarm();
       renderTimePayloadState();
     } else {
       error.message = "The timer changed on another device. Refresh private data to check it before tracking again.";
@@ -6369,42 +6332,7 @@
     return Math.max(0, Date.now() - new Date(timePayload.activeEntry.start).getTime());
   }
 
-  function activeDeskSessionDurationMs() {
-    const active = timePayload.activeEntry;
-    if (!active?.start) return 0;
-    const sessionStart = timestampMs(active.deskSessionStart) || timestampMs(active.start);
-    return sessionStart ? Math.max(0, Date.now() - sessionStart) : 0;
-  }
-
-  function normalizedBreakAlarmTaskName(value) {
-    return cleanLabel(value, "")
-      .replace(/^[^A-Za-z0-9]+/, "")
-      .replace(/[_-]+/g, " ")
-      .replace(/[^A-Za-z0-9]+/g, " ")
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, " ");
-  }
-
-  function isBreakAlarmExemptEntry(entry) {
-    return normalizedBreakAlarmTaskName(entry?.taskName) === "take a break";
-  }
-
-  function aiAgentBreakAlarmKey(entry) {
-    if (!entry || !entry.start) return "";
-    return cleanLabel(entry.deskSessionStart, cleanLabel(entry.start, ""));
-  }
-
-  function stopAiAgentBreakAlarm() {
-    silenceAiAgentBreakAlarmSound();
-    aiAgentBreakAlarmActiveKey = "";
-    aiAgentBreakAlarmLastRingAt = 0;
-    aiAgentBreakAlarmScheduledKey = "";
-    aiAgentBreakAlarmScheduledAt = 0;
-    aiAgentBreakAlarmMutedKey = "";
-  }
-
-  function silenceAiAgentBreakAlarmSound() {
+  function stopBusinessReminderAudio() {
     timeAnalysisAudioGeneration += 1;
     businessMustReminderSoundReady = false;
     if (timeAnalysisAudioKeepAliveNode) {
@@ -6430,20 +6358,6 @@
       businessMustReminderAudioContext = null;
     }
     timeAnalysisAudioOutputGain = null;
-    aiAgentBreakAlarmAudioNodes.splice(0).forEach(({ oscillator, gain, context }) => {
-      try {
-        oscillator.stop(context.currentTime);
-      } catch (error) {
-        // A tone that has already finished no longer needs oscillator cleanup.
-      }
-      try {
-        gain.gain.cancelScheduledValues(0);
-        gain.gain.setValueAtTime(0.0001, context.currentTime);
-        gain.disconnect();
-      } catch (error) {
-        // A tone that has already finished no longer needs cleanup.
-      }
-    });
     businessMustReminderAudioNodes.splice(0).forEach(({ oscillator, gain, context }) => {
       try {
         oscillator.stop(context.currentTime);
@@ -6467,23 +6381,6 @@
     });
   }
 
-  function applyTimeAnalysisAlarmMuteSignal(mutedKey) {
-    const active = timePayload.activeEntry;
-    const activeKey = aiAgentBreakAlarmKey(active);
-    if (mutedKey) {
-      aiAgentBreakAlarmMutedKey = mutedKey;
-      timeAnalysisAudioMuted = true;
-      if (active && activeKey === mutedKey && active.alarmMuted !== true) active.alarmMuted = true;
-      silenceAiAgentBreakAlarmSound();
-    } else {
-      aiAgentBreakAlarmMutedKey = "";
-      timeAnalysisAudioMuted = false;
-      if (active && active.alarmMuted === true) active.alarmMuted = false;
-      renderTimerState();
-    }
-    if (active && activeKey === mutedKey) renderTimerState();
-  }
-
   function applyTimeAnalysisLocalPayloadSignal(rawValue) {
     if (!rawValue) return;
     let nextPayload;
@@ -6495,72 +6392,17 @@
     const currentUpdatedAt = timestampMs(timePayload.updatedAt);
     const nextUpdatedAt = timestampMs(nextPayload.updatedAt);
     if (currentUpdatedAt && nextUpdatedAt && nextUpdatedAt < currentUpdatedAt) return;
-    const currentActiveKey = aiAgentBreakAlarmKey(timePayload.activeEntry);
-    const nextActiveKey = aiAgentBreakAlarmKey(nextPayload.activeEntry);
-    const currentMuted = timePayload.activeEntry?.alarmMuted === true;
-    const nextMuted = nextPayload.activeEntry?.alarmMuted === true;
-    const activeChanged = currentActiveKey !== nextActiveKey;
-    const muteChanged = currentMuted !== nextMuted;
-    if (!activeChanged && !muteChanged) return;
-    if (activeChanged) stopAiAgentBreakAlarm();
-    if (nextMuted) {
-      aiAgentBreakAlarmMutedKey = nextActiveKey;
-      timeAnalysisAudioMuted = true;
-      silenceAiAgentBreakAlarmSound();
-    } else {
-      aiAgentBreakAlarmMutedKey = "";
-      timeAnalysisAudioMuted = false;
-    }
+    if (timePayload.activeEntry?.id === nextPayload.activeEntry?.id && timePayload.activeEntry?.start === nextPayload.activeEntry?.start) return;
     timePayload = nextPayload;
     renderTimePayloadState({ renderScope: "full" });
     if (!timePayload.activeEntry) renderTimerState();
   }
 
   window.addEventListener("storage", (event) => {
-    if (event.key === AI_AGENT_BREAK_ALARM_MUTED_STORAGE) {
-      applyTimeAnalysisAlarmMuteSignal(event.newValue || "");
-      return;
-    }
     if (event.key === TIME_LOCAL_PAYLOAD_STORAGE) {
       applyTimeAnalysisLocalPayloadSignal(event.newValue || "");
     }
   });
-
-  function startAiAgentBreakAlarm(entry) {
-    const key = aiAgentBreakAlarmKey(entry);
-    if (!key) return;
-    if (timeAnalysisAudioMuted || aiAgentBreakAlarmMutedKey === key) {
-      silenceAiAgentBreakAlarmSound();
-      return;
-    }
-    const now = Date.now();
-    if (aiAgentBreakAlarmActiveKey !== key) {
-      aiAgentBreakAlarmActiveKey = key;
-      aiAgentBreakAlarmLastRingAt = 0;
-    }
-    if (
-      aiAgentBreakAlarmScheduledKey === key &&
-      aiAgentBreakAlarmScheduledAt &&
-      now - aiAgentBreakAlarmScheduledAt < AI_AGENT_BREAK_ALARM_REPEAT_MS
-    ) {
-      aiAgentBreakAlarmLastRingAt = aiAgentBreakAlarmScheduledAt;
-      setTrackerStatus("Break alarm: You have been at your desk for 30 minutes.", "error");
-      return;
-    }
-    if (aiAgentBreakAlarmLastRingAt && now - aiAgentBreakAlarmLastRingAt < AI_AGENT_BREAK_ALARM_REPEAT_MS) return;
-    aiAgentBreakAlarmLastRingAt = now;
-    playAiAgentBreakAlarmSound().catch(() => {});
-    setTrackerStatus("Break alarm: You have been at your desk for 30 minutes.", "error");
-  }
-
-  function checkAiAgentBreakAlarm(active, durationMs) {
-    if (!active || isBreakAlarmExemptEntry(active) || durationMs < AI_AGENT_BREAK_ALARM_THRESHOLD_MS) {
-      // Keep the gesture-unlocked audio context alive while counting toward 30 minutes.
-      if (aiAgentBreakAlarmActiveKey) stopAiAgentBreakAlarm();
-      return;
-    }
-    startAiAgentBreakAlarm(active);
-  }
 
   function formatClock(ms) {
     const totalSeconds = Math.floor(Math.max(0, ms) / 1000);
@@ -6626,22 +6468,12 @@
   function renderTimerState() {
     const active = timePayload.activeEntry;
     const durationMs = active ? activeDurationMs() : 0;
-    const deskSessionDurationMs = active ? activeDeskSessionDurationMs() : 0;
-    if (active) timeAnalysisAudioMuted = active.alarmMuted !== false;
     document.getElementById("timerStateLabel").textContent = active ? "Running" : "Ready";
     document.getElementById("timerValue").textContent = formatClock(durationMs);
     document.getElementById("timerTask").textContent = active ? `${active.taskName} · ${active.listName}` : "No timer running";
     document.getElementById("startTimerBtn").disabled = false;
     document.getElementById("stopTimerBtn").disabled = !active;
     document.getElementById("cancelTimerBtn").disabled = !active;
-    const muteAlarmButton = document.getElementById("muteBreakAlarmBtn");
-    muteAlarmButton.disabled = !active;
-    muteAlarmButton.textContent = active && (
-      timeAnalysisAudioMuted || aiAgentBreakAlarmMutedKey === aiAgentBreakAlarmKey(active)
-    )
-      ? "Unmute alarm"
-      : "Mute alarm";
-    checkAiAgentBreakAlarm(active, deskSessionDurationMs);
     if (timerTick) window.clearInterval(timerTick);
     timerTick = active ? window.setInterval(renderTimerState, 1000) : null;
     if (active) syncRunningTrackRowClock(durationMs);
@@ -7405,7 +7237,6 @@
   }
 
   function businessMustReminderAudio() {
-    if (timeAnalysisAudioMuted) return null;
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return null;
     if (!businessMustReminderAudioContext) {
@@ -7418,7 +7249,7 @@
   }
 
   function keepTimeAnalysisAudioAwake(context) {
-    if (timeAnalysisAudioMuted || timeAnalysisAudioKeepAliveNode || !timeAnalysisAudioOutputGain) return;
+    if (timeAnalysisAudioKeepAliveNode || !timeAnalysisAudioOutputGain) return;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.frequency.setValueAtTime(20, context.currentTime);
@@ -7429,7 +7260,7 @@
   }
 
   function playBusinessMustReminderTone(context, frequency, toneStart, duration = 0.24) {
-    if (timeAnalysisAudioMuted || !timeAnalysisAudioOutputGain) return;
+    if (!timeAnalysisAudioOutputGain) return;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = "sine";
@@ -7443,42 +7274,8 @@
     oscillator.stop(toneStart + duration + 0.03);
   }
 
-  function playAiAgentBreakAlarmTone(context, frequency, toneStart, duration = 0.34) {
-    if (timeAnalysisAudioMuted || !timeAnalysisAudioOutputGain) return;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(frequency, toneStart);
-    gain.gain.setValueAtTime(0.0001, toneStart);
-    gain.gain.exponentialRampToValueAtTime(AI_AGENT_BREAK_ALARM_SOUND_VOLUME, toneStart + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, toneStart + duration);
-    oscillator.connect(gain).connect(timeAnalysisAudioOutputGain);
-    aiAgentBreakAlarmAudioNodes.push({ oscillator, gain, context });
-    oscillator.start(toneStart);
-    oscillator.stop(toneStart + duration + 0.03);
-  }
-
-  function scheduleAiAgentBreakAlarmSound(context, entry = timePayload.activeEntry) {
-    const key = aiAgentBreakAlarmKey(entry);
-    if (!key || isBreakAlarmExemptEntry(entry) || timeAnalysisAudioMuted || !timeAnalysisAudioOutputGain) return;
-    const sessionStart = timestampMs(entry.deskSessionStart) || timestampMs(entry.start);
-    if (!sessionStart) return;
-    const remainingMs = Math.max(50, AI_AGENT_BREAK_ALARM_THRESHOLD_MS - (Date.now() - sessionStart));
-    const scheduledAt = Date.now() + remainingMs;
-    if (
-      aiAgentBreakAlarmScheduledKey === key &&
-      Math.abs(aiAgentBreakAlarmScheduledAt - scheduledAt) < 1000
-    ) return;
-    const start = context.currentTime + (remainingMs / 1000);
-    AI_AGENT_BREAK_ALARM_TONE.forEach(([frequency, offset]) => {
-      playAiAgentBreakAlarmTone(context, frequency, start + offset, 0.25);
-    });
-    aiAgentBreakAlarmScheduledKey = key;
-    aiAgentBreakAlarmScheduledAt = scheduledAt;
-  }
-
   function primeBusinessMustReminderSound(context) {
-    if (timeAnalysisAudioMuted || !timeAnalysisAudioOutputGain) return;
+    if (!timeAnalysisAudioOutputGain) return;
     const start = context.currentTime + 0.01;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -7490,12 +7287,11 @@
   }
 
   async function playBusinessMustReminderSound() {
-    if (timeAnalysisAudioMuted) return;
     const generation = timeAnalysisAudioGeneration;
     const context = businessMustReminderAudio();
     if (!context) return;
     if (context.state === "suspended") await context.resume();
-    if (timeAnalysisAudioMuted || generation !== timeAnalysisAudioGeneration) return;
+    if (generation !== timeAnalysisAudioGeneration) return;
     keepTimeAnalysisAudioAwake(context);
     businessMustReminderSoundReady = context.state === "running";
     const start = context.currentTime + 0.03;
@@ -7507,32 +7303,14 @@
     ].forEach(([frequency, toneStart]) => playBusinessMustReminderTone(context, frequency, toneStart));
   }
 
-  async function playAiAgentBreakAlarmSound() {
-    if (timeAnalysisAudioMuted) return;
-    const generation = timeAnalysisAudioGeneration;
-    const context = businessMustReminderAudio();
-    if (!context) return;
-    if (context.state === "suspended") await context.resume();
-    if (timeAnalysisAudioMuted || generation !== timeAnalysisAudioGeneration) return;
-    keepTimeAnalysisAudioAwake(context);
-    businessMustReminderSoundReady = context.state === "running";
-    const start = context.currentTime + 0.03;
-    AI_AGENT_BREAK_ALARM_TONE.forEach(([frequency, offset]) => {
-      playAiAgentBreakAlarmTone(context, frequency, start + offset, 0.25);
-    });
-  }
-
-  async function unlockBusinessMustReminderSound(entryToArm = timePayload.activeEntry) {
-    if (timeAnalysisAudioMuted) return false;
+  async function unlockBusinessMustReminderSound() {
     const context = businessMustReminderAudio();
     if (!context) return false;
     try {
       if (context.state === "suspended") await context.resume();
-      if (timeAnalysisAudioMuted) return false;
       if (context.state === "running") {
         primeBusinessMustReminderSound(context);
         keepTimeAnalysisAudioAwake(context);
-        scheduleAiAgentBreakAlarmSound(context, entryToArm);
         businessMustReminderSoundReady = true;
         return true;
       }
@@ -7559,12 +7337,10 @@
   }
 
   function showBusinessMustReminder(entry, dueAt) {
-    if (timeAnalysisAudioMuted) return;
     const dueTime = dueAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     const title = `Due in ${BUSINESS_MUST_REMINDER_MINUTES} min`;
     const body = `${cleanLabel(entry.taskName, "Business task")} is due at ${dueTime}.`;
     playBusinessMustReminderSound().catch(() => {}).finally(() => {
-      if (timeAnalysisAudioMuted) return;
       if ("Notification" in window && Notification.permission === "granted") {
         const notification = new Notification(title, {
           body,
@@ -11860,9 +11636,6 @@
       return false;
     }
     const localPayload = readLocalTimePayload();
-    if (response.trackerRevision && response.trackerRevision !== timePayload.trackerRevision) {
-      stopAiAgentBreakAlarm();
-    }
     const merged = mergeTimePayloads(response, localPayload, { preferServer: timePayloadHasPrivateData(response) });
     if (shouldUploadLocalTimePayload(localPayload, response, merged)) {
       timePayload = cleanClientPayload({
@@ -12034,24 +11807,7 @@
       setTrackerStatus("Pick an activity or enter a custom task.", "error");
       return;
     }
-    if (
-      active &&
-      active.alarmMuted !== true &&
-      activeDeskSessionDurationMs() < AI_AGENT_BREAK_ALARM_THRESHOLD_MS &&
-      !isBreakAlarmExemptEntry(active) &&
-      !isBreakAlarmExemptEntry(entry)
-    ) {
-      entry.deskSessionStart = cleanLabel(active.deskSessionStart, cleanLabel(active.start, startIso));
-    }
-    stopAiAgentBreakAlarm();
-    timeAnalysisAudioMuted = DEFAULT_TIME_ANALYSIS_ALARM_MUTED;
-    aiAgentBreakAlarmMutedKey = "";
-    try {
-      localStorage.removeItem(AI_AGENT_BREAK_ALARM_MUTED_STORAGE);
-    } catch (error) {
-      // Local storage is optional.
-    }
-    unlockBusinessMustReminderSound(entry).catch(() => {});
+    unlockBusinessMustReminderSound().catch(() => {});
     if (active) {
       const completed = completedTimerEntries(active, startIso).map((entry) => ({ ...entry, pendingTimerId: active.id }));
       const nextPayload = cleanClientPayload({
@@ -12097,8 +11853,6 @@
   async function stopTimer(stopIso = isoNow()) {
     const active = timePayload.activeEntry;
     if (!active) return;
-    stopAiAgentBreakAlarm();
-    timeAnalysisAudioMuted = false;
     const completed = completedTimerEntries(active, stopIso).map((entry) => ({ ...entry, pendingTimerId: active.id }));
     timePayload.entries = [...completed, ...(timePayload.entries || [])];
     timePayload.activeEntry = null;
@@ -12111,8 +11865,6 @@
     const active = timePayload.activeEntry;
     if (!active) return;
     if (!window.confirm(`Cancel "${active.taskName}" without saving?`)) return;
-    stopAiAgentBreakAlarm();
-    timeAnalysisAudioMuted = false;
     timePayload.activeEntry = null;
     await saveTimePayload(timePayload);
     setTrackerStatus("Timer canceled", "saved");
@@ -12161,51 +11913,6 @@
     cancelTimer().catch((error) => setTrackerStatus(error.message, "error"));
   });
 
-  document.getElementById("muteBreakAlarmBtn").addEventListener("click", () => {
-    const active = timePayload.activeEntry;
-    const key = aiAgentBreakAlarmKey(active);
-    if (!key) return;
-    const currentlyMuted = timeAnalysisAudioMuted || aiAgentBreakAlarmMutedKey === key || active.alarmMuted === true;
-    if (currentlyMuted) {
-      const unmutedAt = isoNow();
-      const resetExpiredWindow = activeDeskSessionDurationMs() >= AI_AGENT_BREAK_ALARM_THRESHOLD_MS;
-      timeAnalysisAudioMuted = false;
-      aiAgentBreakAlarmMutedKey = "";
-      try {
-        localStorage.removeItem(AI_AGENT_BREAK_ALARM_MUTED_STORAGE);
-      } catch (error) {
-        // Local storage is optional.
-      }
-      timePayload = cleanClientPayload({
-        ...timePayload,
-        activeEntry: {
-          ...active,
-          alarmMuted: false,
-          ...(resetExpiredWindow ? { deskSessionStart: unmutedAt } : {})
-        },
-        updatedAt: unmutedAt
-      });
-      writeLocalTimePayload(timePayload);
-      setTrackerStatus("Break alarm unmuted for this timer.", "saved");
-      unlockBusinessMustReminderSound().catch(() => {});
-      renderTimerState();
-      saveTimePayload(timePayload).catch((error) => setTrackerStatus(error.message, "error"));
-      return;
-    }
-    timePayload = cleanClientPayload({
-      ...timePayload,
-      activeEntry: { ...active, alarmMuted: true },
-      updatedAt: isoNow()
-    });
-    writeLocalTimePayload(timePayload);
-    aiAgentBreakAlarmMutedKey = key;
-    localStorage.setItem(AI_AGENT_BREAK_ALARM_MUTED_STORAGE, key);
-    timeAnalysisAudioMuted = true;
-    silenceAiAgentBreakAlarmSound();
-    setTrackerStatus("Break alarm muted for this timer.", "saved");
-    renderTimerState();
-    saveTimePayload(timePayload).catch((error) => setTrackerStatus(error.message, "error"));
-  });
 
   document.addEventListener("click", (event) => {
     const recentStrip = document.querySelector(".recent-task-strip");
@@ -12440,7 +12147,7 @@
       schedulePrivateTimeRefresh({ checkRevision: true });
     }
   }, 15000);
-  window.addEventListener("pagehide", silenceAiAgentBreakAlarmSound);
+  window.addEventListener("pagehide", stopBusinessReminderAudio);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") schedulePrivateTimeRefresh({ delay: 250 });
   });

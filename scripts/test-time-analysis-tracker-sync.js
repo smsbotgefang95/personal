@@ -40,7 +40,7 @@ function setup() {
     ensureTimeAdminKey: async () => "test", resolveTimeAdminKey: async () => "test",
     showPrivateTimeLoadButton() {}, setTrackerStatus() {}, renderPrivateTimeSyncState() {},
     timeEditorBusy: () => false, scheduleAutoDoneTaskSync: () => events.push("auto"),
-    stopAiAgentBreakAlarm: () => events.push("silence"), renderTimerState: () => events.push("timer"),
+    renderTimerState: () => events.push("timer"),
     renderTimePayloadState: () => events.push("render"),
     readLocalTimePayload: () => ctx.timePayload,
     readPrivateTimeSyncState: () => ctx.privateTimeSyncState,
@@ -153,7 +153,7 @@ async function run() {
   assert.equal(urls.length, 3);
   assert.equal(ctx.stored.activeEntry, null);
   assert.equal(ctx.stored.entries[0].id, "before");
-  assert.ok(["silence", "timer", "auto"].every(name => ctx.events.includes(name)));
+  assert.ok(["timer", "auto"].every(name => ctx.events.includes(name)));
   ctx.timeEditorBusy = () => true;
   await ctx.poll();
   assert.equal(urls.length, 3, "a poll must not clear the open editor");
