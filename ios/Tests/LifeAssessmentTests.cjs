@@ -134,11 +134,12 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
 })
 
 test('Life wheel matches wedge and number colors at score boundaries',()=>{
-  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[6,'la-mid'],[7,'pine'],[10,'pine']]) {
+  for (const [value,color] of [[0,'la-low'],[3,'la-low'],[4,'la-mid'],[5,'la-mid'],[6,'la-mid'],[7,'pine'],[10,'pine']]) {
     const draft={...completedRatings(),step:14}
     for (const id of Object.keys(draft.scores)) draft.scores[id]=value
     const html=openDraft(draft)
-    assert.equal(html.split(`style="color:var(--${color})">${value}</b>`).length-1,12)
+    const attr = color === 'la-mid' ? 'class="la-mid-score"' : `style="color:var(--${color})"`
+    assert.equal(html.split(`<b ${attr}>${value}</b>`).length-1,12)
     assert.equal(html.split(`fill="var(--${color})"`).length-1,value ? 12 : 0)
   }
 })

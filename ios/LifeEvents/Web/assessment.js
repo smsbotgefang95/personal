@@ -230,6 +230,11 @@ window.LifeAssessment = (() => {
   // One sector per area. Unrated areas never get a zero-radius score.
   const scoreColor = v => !scored(v) ? 'var(--body)' :
     v <= 3 ? 'var(--la-low)' : v <= 6 ? 'var(--la-mid)' : 'var(--pine)'
+  function scoreLabel(v) {
+    const color = scoreColor(v)
+    const attr = color === 'var(--la-mid)' ? 'class="la-mid-score"' : `style="color:${color}"`
+    return `<b ${attr}>${score(v)}</b>`
+  }
   function wheel(r) {
     const point = (n,radius) => {
       const angle = n*Math.PI/6
@@ -255,7 +260,7 @@ window.LifeAssessment = (() => {
   function summary(r,previous,ratingsOnly=false) {
     const values=applicable(r).flatMap(a=>r.dimensions[a.id]||[])
     const results = areas.map(({id,name},i)=>`<div class="la-result">
-      <small>${i+1}</small><span>${name}</span><b style="color:${scoreColor(r.scores[id])}">${score(r.scores[id])}</b>
+      <small>${i+1}</small><span>${name}</span>${scoreLabel(r.scores[id])}
       ${previous?comparison(r.scores[id],previous.scores[id]):''}</div>`).join('')
     const insights = []
     const ranked = applicable(r).sort((a,b)=>r.scores[b.id]-r.scores[a.id])
