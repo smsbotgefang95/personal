@@ -105,6 +105,64 @@ class TrackerCase(unittest.TestCase):
 
 
 class TrackerTests(TrackerCase):
+    def test_second_stop_cannot_stretch_completed_timer(self):
+        first = dict(id="native-original", listId="work", taskId="read", taskName="Read",
+                     start="2026-10-29T10:11:00.000Z", stop="2026-10-29T11:00:00.000Z",
+                     updatedAt="2026-11-07T12:00:00.000Z", durationMs=49 * 60000)
+        later = dict(first, id="native-next", start=first["stop"], stop="2026-10-29T11:01:00Z",
+                     durationMs=60000)
+        saved = self.request({"entries": [first, later]}, path=WEB)["payload"]
+        before = self.store.read_bytes()
+        for extra in ({}, {"appendEntriesOnly": True}):
+            for stop in ("2026-11-15T16:50:19.491Z", "2026-12-15T01:00:35.451Z"):
+                replay = dict(first, stop=stop, updatedAt=stop,
+                              durationMs=API.iso_timestamp_ms(stop) - API.iso_timestamp_ms(first["start"]))
+                request = dict(saved, entries=[replay], activeEntry=dict(later, id="native-new", start=stop), **extra)
+                conflict = self.request(request, path=WEB, status=409)
+                self.assertEqual(conflict["rejectedTimerId"], first["id"])
+                self.assertEqual(before, self.store.read_bytes())
+        # Even with a fresh ID, a cached completion spanning saved rows is invalid.
+        for extra in ({}, {"appendEntriesOnly": True}, {"restoreMissingHistory": True}):
+            duplicate = dict(replay, id="native-duplicate")
+            self.request(dict(saved, entries=[duplicate], **extra), path=WEB, status=409)
+            self.assertEqual(before, self.store.read_bytes())
+        # An ordinary user correction in a free interval must still work.
+        shorter = dict(first, stop="2026-10-29T10:59:00Z", updatedAt=self.now, durationMs=48*60000)
+        edited = self.request(dict(saved, entries=[shorter], appendEntriesOnly=True), path=WEB)["payload"]
+        self.assertEqual(edited["entries"][0]["durationMs"], 48*60000)
+        # An automatic re-close must fail even when it would fit into an empty gap.
+        repeated = dict(later, stop=self.now, updatedAt=self.now)
+        self.request(dict(saved, entries=[repeated]), path=WEB, status=409)
+
+    def test_cached_active_timer_and_deleted_entry_replays(self):
+        original = dict(id="native-ended", listId="home", taskId="read", taskName="Read",
+                        start="2026-12-14T14:00:00Z", stop="2026-12-14T14:10:00Z", durationMs=600000)
+        saved = self.request({"entries": [original]}, path=WEB)["payload"]
+        self.request(dict(saved, activeEntry=original), path=WEB, status=409)
+        self.request(dict(saved, activeEntry=dict(original, id="native-old")), path=WEB, status=409)
+        next_timer = dict(original, id="native-on-time", start=original["stop"])
+        live = self.request(dict(saved, activeEntry=next_timer), path=WEB)["payload"]
+        removed = self.request(dict(live, entries=[], deletedEntryKeys=["id:native-ended"]), path=WEB)["payload"]
+        self.assertNotEqual(live["trackerRevision"], removed["trackerRevision"])
+        self.assertEqual(live["activeEntry"], removed["activeEntry"])
+        self.request(live, path=WEB, status=409)
+        self.request(dict(removed, activeEntry=original), path=WEB, status=409)
+        self.request(dict(removed, entries=[original], appendEntriesOnly=True), path=WEB)
+        self.assertEqual(self.request(path=WEB)["entries"], [])
+        self.assertEqual(self.request()["activeEntry"]["id"], next_timer["id"])
+
+    def test_legacy_active_crossing_saved_history_cannot_close_on_phone_or_voice(self):
+        saved = dict(id="native-ended", listId="home", taskId="read", taskName="Read",
+                     start="2026-12-14T14:00:00Z", stop="2026-12-14T14:10:00Z", durationMs=600000)
+        for key in ("native-ended", "native-stale"):
+            running = dict(saved, id=key, start="2026-12-13T12:00:00Z", stop="", durationMs=0)
+            self.store.write_text(json.dumps({"entries": [saved], "activeEntry": running}))
+            original = self.store.read_bytes()
+            status, result = API.apply_time_voice_command({"action": "stop"})
+            self.assertEqual((status, result["error"]), (409, "tracker_conflict"))
+            self.request(switch(self.request()["revision"], "rest"), status=409)
+            self.assertEqual(original, self.store.read_bytes())
+
     def test_push_lifecycle(self):
         spec = importlib.util.spec_from_file_location("timer_push", ROOT / "server/timer_push.py")
         push = importlib.util.module_from_spec(spec)
