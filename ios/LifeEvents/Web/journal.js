@@ -853,7 +853,7 @@
     return `<section class="le-quarter le-cue"><h3>Plan for ${esc(q.next)}</h3>${quarterPlanView(q.plan)}
       <h3>${esc(q.period.label)} · Saved review</h3>
       <p class="le-mini">Snapshot from ${esc(q.recorded)} with activity through ${esc(q.cutoff)}. Original entries open their latest version.</p>
-      ${quarterPanel('Original reflection',`<p class="le-note">${esc(q.reflection)}</p>`)}
+      ${quarterPanel('Original reflection',`<p class="le-note">${Journal.answerHTML(q.reflection||'',esc)}</p>`)}
       ${quarterOverview(q,false)}</section>`
   }
   function quarterlyGuide(period,resume,saved) {
@@ -873,7 +873,7 @@
       </section>
       ${previous?quarterPanel('My plan for '+period.label,quarterPlanView(previous.raw.quarterSnapshot.plan)+link('read','Open previous review',previous.id)):''}
       ${quarterOverview(q,true)}
-      ${quarterPanel('Personal reflection · 6 questions',quarterQuestions.map(([,prompt],i)=>btn('begin',esc(prompt)+I('pen'),'le-question',String(i))).join(''))}
+      ${quarterPanel('Personal reflection · 6 questions',quarterQuestions.map(([label,prompt],i)=>btn('begin','<span>'+Journal.periodPrompt(period.kind,label,prompt,esc)+'</span>'+I('pen'),'le-question',String(i))).join(''))}
       ${quarterPanel('Plan for '+q.next,'<p>Choose goals, commitments, milestones and one change for next quarter.</p>'+btn('begin',resume?'Continue draft':'Reflect &amp; plan','le-go'))}
       ${historyPanel}</div>`
   }

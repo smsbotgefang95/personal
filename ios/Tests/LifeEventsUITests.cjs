@@ -1602,6 +1602,7 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       changeControl(select('#le-anchor'),'2024-04-10')
       const text=()=>select('.le-guide').textContent
       assert.match(text(),/Q2 2024/)
+      assert.equal(select('.le-guide').querySelectorAll('.le-question em.le-review-prompt').length,6)
       assert.match(text(),/1 milestone reached/)
       assert.match(text(),/1 of 2 met · 50%/)
       assert.match(text(),/Needs attention/)
@@ -1616,7 +1617,10 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       await click('shiftReview','1')
       await click('begin','5')
       assert.equal(select('[data-question="5"]').getAttribute('aria-pressed'),'true')
-      field('notes','Quarter notes')
+      assert.equal(select('.le-writing').querySelectorAll('em.le-review-prompt').length,6)
+      assert.match(select('[data-prompt="5"]').textContent,/🧭/)
+      const response='Quarter notes\n• Time outside\n\nRead <more>'
+      field('notes',response)
       field('entryTags','Reflection')
       field('priority1','Sleep <well>')
       field('oneChange','Walk before work')
@@ -1635,6 +1639,8 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       await bridge.resume()
       const saved = data().events.at(-1)
       const q = saved.quarterSnapshot
+      assert.equal(q.reflection,response)
+      assert.equal(saved.notes,response)
       assert.equal(q.next,'Q3 2024')
       assert.equal(q.plan.carry.length,1)
       assert.equal(q.plan.carry[0].text,'Go outside')
@@ -1662,6 +1668,10 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       assert.match(text(),/Sleep <well>/)
       await click('read',saved.id)
       assert.match(select('.le-detail').textContent,/Original reflection/)
+      for (const section of ['.le-entry-text','.le-quarter']) {
+        const lines=select('.le-detail '+section).querySelectorAll('.le-review-answer')
+        assert.deepEqual(Array.from(lines,line=>line.textContent),['•Quarter notes','•Time outside','•Read <more>'])
+      }
       assert.equal(data().events.filter(e=>e.quarterSnapshot).length,1)
     })
     test('Quarterly review keeps milestone and status decisions manual, phone='+phone,async t=>{

@@ -88,10 +88,11 @@ const Journal = (() => {
     if (!icon) return escape(question)
     return '<span aria-hidden="true">'+icon+'</span> <em class="le-review-prompt">'+escape(question)+'</em>'
   }
-  const styledReview = kind => kind==='Weekly' || kind==='Monthly'
+  const styledReview = kind => ['Weekly','Monthly','Quarterly'].includes(kind)
   const periodIcons = {
     Highlight:'🌟',Challenge:'🧗',Lesson:'💡',Focus:'🎯',
-    Mood:'😊',Energy:'⚡','Life areas':'🧭'
+    Mood:'😊',Energy:'⚡','Life areas':'🧭',
+    Pride:'🏆',Joy:'😊','Self-knowledge':'🪞',Habits:'🔄',Direction:'🧭'
   }
   function periodPrompt(kind, label, question, escape) {
     if (!styledReview(kind)) return escape(question)
