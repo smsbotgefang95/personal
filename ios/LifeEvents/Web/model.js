@@ -88,9 +88,14 @@ const Journal = (() => {
     if (!icon) return escape(question)
     return '<span aria-hidden="true">'+icon+'</span> <em class="le-review-prompt">'+escape(question)+'</em>'
   }
-  const weeklyIcons = {Highlight:'🌟',Challenge:'🧗',Lesson:'💡',Focus:'🎯'}
-  function weeklyPrompt(label, question, escape) {
-    return reviewPrompt(question, escape, weeklyIcons[label])
+  const styledReview = kind => kind==='Weekly' || kind==='Monthly'
+  const periodIcons = {
+    Highlight:'🌟',Challenge:'🧗',Lesson:'💡',Focus:'🎯',
+    Mood:'😊',Energy:'⚡','Life areas':'🧭'
+  }
+  function periodPrompt(kind, label, question, escape) {
+    if (!styledReview(kind)) return escape(question)
+    return reviewPrompt(question, escape, periodIcons[label])
   }
   function bulletNotes(text, reflection = false, questions = dailyQuestions) {
     let answering = !reflection
@@ -785,7 +790,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, weeklyPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
+    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, styledReview, periodPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,
