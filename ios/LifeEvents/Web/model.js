@@ -72,14 +72,19 @@ const Journal = (() => {
     'What am I grateful for?','What did I learn?','What would I do differently tomorrow?','What was the best moment?','What did I accomplish?','What made me happy?','Did my time go where I wanted it to?','What do I want to remember?']
   const steps=['What mattered today that I hadn’t planned?','What got in the way of my intentions?',
     'What brought me closer to my ideal life?','What took me further away?','What small adjustment could I try tomorrow?']
-  const dailyPrompts={morning,evening,steps}
+  const ahead=['What should I continue?','What should I change?','What should I stop doing?','What deserves more attention?']
+  const dailyPrompts={morning,evening,steps,ahead}
   const dailyQuestions=[...evening,...steps]
   const reviewEmoji = [
     '🌟','🧗','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
     '🎁','🚧','🧭','↩️','🔧'
   ]
   const morningEmoji = ['🌅','💛','🤝','😊','🌱','🍃']
-  function reviewPrompt(question, escape, icon = morningEmoji[morning.indexOf(question)] || reviewEmoji[dailyQuestions.indexOf(question)]) {
+  const promptIcons = new Map()
+  for (const [questions, icons] of [[morning,morningEmoji],[dailyQuestions,reviewEmoji],[ahead,['🔄','🌱','🛑','🔍']]]) {
+    questions.forEach((question,i)=>promptIcons.set(question,icons[i]))
+  }
+  function reviewPrompt(question, escape, icon = promptIcons.get(question)) {
     if (!icon) return escape(question)
     return '<span aria-hidden="true">'+icon+'</span> <em class="le-review-prompt">'+escape(question)+'</em>'
   }
