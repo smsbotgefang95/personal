@@ -144,6 +144,15 @@
   align-self: stretch;
   border-radius: 0;
 }
+#le-journal nav :is([data-do=today],[data-do=dashboard]) .le-i { color:light-dark(#ac5200,#ffbd76) }
+#le-journal nav [data-do=timeline] .le-i { color:light-dark(#135fca,#80baff) }
+#le-journal nav [data-do=people] .le-i { color:light-dark(#b3245e,#ff95bf) }
+#le-journal nav [data-do=areas] .le-i { color:light-dark(#007565,#6cdec1) }
+#le-journal nav [data-do=year] .le-i { color:light-dark(#8035b2,#dba5ff) }
+#le-journal .le-top nav button:not(.le-add) .le-i { display:none }
+@container (min-width:1060px) {
+  #le-journal .le-top nav button:not(.le-add) .le-i { display:block }
+}
 #le-journal nav button[aria-current] {
   color: var(--pine);
   font-weight: 650;
@@ -1609,6 +1618,7 @@
   #le-journal nav button[aria-current]:after {
     display: none;
   }
+  #le-journal nav button[aria-current] { background:var(--shade) }
   #le-journal nav button[aria-current] .le-i {
     stroke-width: 2.05;
   }
