@@ -13884,13 +13884,18 @@ window.CompassFlow = (() => {
       camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
       audio:'M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4',
       place:'M3 11 21 3l-8 18-2-8z',
+      people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
+      areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
+      mood:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9v1 M15 9v1',
+      more:'M5 12h.5 M12 12h.5 M19 12h.5',
       tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
     }
     function tool(name,label,text) {
       return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`}</button>`
     }
     strip.innerHTML = (browser ? '' : tool('photo','Add photo') + tool('camera','Take photo') + tool('audio','Voice memo')) +
-      tool('place','Location') + tool('tags','Tags and details')
+      tool('place','Location') + tool('tags','Tags') + tool('people','People') + tool('areas','Life areas') +
+      tool('mood','Mood and energy') + tool('more','Additional details')
     $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
     const button = name => $('[data-page="'+name+'"]')
@@ -13900,17 +13905,58 @@ window.CompassFlow = (() => {
     form.prepend(panel)
     panel.append(pair,place)
     const bar = form.querySelector('.le-format')
-    function refresh() {
+    const groups = {
+      tags: form.elements.entryTags.parentElement,
+      people: form.querySelector('#le-people'),
+      areas: form.querySelector('#le-choices')
+    }
+    const draft = form.querySelector('#le-draft-status')?.parentElement
+    if (draft) form.append(draft)
+    const summary = document.createElement('div')
+    summary.className = 'page-summary'
+    options.before(summary)
+    const sections = {...groups}
+    for (const name of ['mood','more']) {
+      const section = document.createElement('section')
+      section.className = 'le-form'
+      const fields = [...options.children].filter(el =>
+        !Object.values(sections).includes(el) && (name === 'mood') === el.matches('.le-rating'))
+      section.append(...fields)
+      options.append(section)
+      sections[name] = section
+    }
+    function refreshSummary() {
+      summary.replaceChildren()
+      function chip(name, label, value) {
+        button(name).classList.toggle('filled', Boolean(value))
+        if (!value) return
+        const item = document.createElement('button')
+        item.type = 'button'
+        item.textContent = label + ' · ' + value
+        item.onclick = () => show(name)
+        summary.append(item)
+      }
+      for (const [name,group] of Object.entries(groups)) {
+        const labels = [...group.querySelectorAll('[role=group] > span > span:first-child')]
+        chip(name, button(name).title, labels.map(el => el.textContent).join(', '))
+      }
+      chip('place','Location',journalPlace.value.trim())
+      const ratings = ['mood','energy'].map(key => form.elements[key].value)
+      chip('mood',ratings[0] ? 'Mood' : 'Energy',ratings.filter(Boolean).join(' · Energy · '))
+      button('more').classList.toggle('filled', Boolean(sections.more.querySelector('#le-picked > *') ||
+        [...sections.more.querySelectorAll('input:not([type=search]),textarea')].some(el => el.value.trim())))
+    }
+    function refresh(event) {
+      if (event?.target === form.elements.title) return
       const day = new Date(date.value+'T12:00')
       button('date').textContent = isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
       box.toggleAttribute('data-empty', !box.textContent.trim())
-      button('place').classList.toggle('filled',!!journalPlace.value.trim())
-      button('tags').classList.toggle('filled',!!form.elements.entryTags.value.trim())
+      if (event?.target !== box) refreshSummary()
     }
     form.addEventListener('input',refresh)
     refresh()
-    const panels = {date:pair,place,tags:options}
+    const panels = {date:pair,place,...sections}
     if (bar) panels.format = bar
     else button('format').hidden = true
     function show(name) {
@@ -13918,7 +13964,8 @@ window.CompassFlow = (() => {
         element.hidden = key !== name
         button(key).setAttribute('aria-expanded',String(!element.hidden))
       }
-      if (name === 'tags') options.scrollIntoView({block:'start'})
+      options.hidden = !Object.hasOwn(sections,name)
+      if (!options.hidden) options.scrollIntoView({block:'start'})
       else scroller.scrollTop = 0
       if (name === 'place') journalPlace.focus()
     }
@@ -13932,13 +13979,14 @@ window.CompassFlow = (() => {
       form.prepend(warning)
       if (/date|time/i.test(message)) return show('date')
       if (/life area|tag|person|people/i.test(message)) {
-        show('tags')
+        show(/person|people/i.test(message) ? 'people' : /life area/i.test(message) ? 'areas' : 'tags')
         options.prepend(warning)
         return
       }
       if (!form.elements.title.value.trim()) return form.elements.title.focus()
       if (!date.value || (draftKey && !entryTime.value)) return show('date')
-      if (!form.elements.entryTags.value.trim() || $('#le-person-query[aria-invalid=true]')) show('tags')
+      if ($('#le-person-query[aria-invalid=true]')) show('people')
+      else if (!form.elements.entryTags.value.trim()) show('tags')
     }
     form.revealInvalid = reveal
     if (browser) return
@@ -13959,6 +14007,8 @@ window.CompassFlow = (() => {
           form.dispatchEvent(new Event('input',{bubbles:true}))
         }
       }
+      button('audio').classList.toggle('filled',files.some(name => /[.](wav|m4a|mp3)$/i.test(name)))
+      button('photo').classList.toggle('filled',!!previews.querySelector('img') || files.some(name => /[.](png|jpe?g|heic|gif)$/i.test(name)))
       extras.hidden = !files.length
       extras.textContent = files.length ? 'Attachments sync after saving.' : ''
     }

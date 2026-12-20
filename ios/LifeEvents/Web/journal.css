@@ -3313,3 +3313,23 @@ body {
 #le-journal .le-review-answer + .le-review-answer { margin-top: .18em; }
 #le-journal .le-review-answer > span:first-child { color: var(--pine); font-weight: 700; }
 #le-journal em.le-review-prompt { font-style: italic; font-weight: 400; }
+
+#le-journal[data-page-editor][data-child] .le-top .le-navtitle {
+  max-width:100%; min-width:0; overflow-x:auto; box-sizing:border-box;
+  justify-content:flex-start; scrollbar-width:none; overscroll-behavior-x:contain;
+}
+#le-journal[data-page-editor] .le-navtitle button { flex:none }
+#le-journal[data-page-editor] .page-summary { display:flex; flex-wrap:wrap; gap:6px; margin-block:12px }
+#le-journal[data-page-editor] .page-summary:empty { display:none }
+#le-journal[data-page-editor] .page-summary button {
+  background:var(--soft); color:var(--accent); padding:8px 12px; border-radius:18px;
+  font:550 14px var(--sans); max-width:100%; overflow-wrap:anywhere; text-align:start;
+}
+#le-journal[data-page-editor] #le-editor > .le-split:has(#le-draft-status) { margin-top:16px }
+@media(max-width:960px) {
+  #le-journal[data-page-editor][data-child] .le-top { grid-template-columns:minmax(0,1fr) auto }
+  #le-journal[data-page-editor][data-child] .le-top .le-navtitle { grid-area:2/1/3/3 }
+}
+#le-journal[data-page-editor] #le-editor:has(.page-options:not([hidden])) :is(.le-note-editor,textarea[name=notes]) {
+  min-height:4lh;
+}
