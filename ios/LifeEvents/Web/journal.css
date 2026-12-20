@@ -3048,6 +3048,10 @@ body {
   width:100%; display:flex; justify-content:space-between; padding-block:9px;
   font-size:15px; min-height:44px; white-space:normal; text-align:left;
 }
+#le-journal [data-group="alignment"] .le-link { gap:12px }
+#le-journal [data-group="alignment"] .le-link .lc-copy { gap:2px; overflow-wrap:anywhere }
+#le-journal [data-group="alignment"] .le-link .lc-copy > * { display:block; white-space:normal }
+#le-journal [data-group="alignment"] .le-link small { color:var(--body); font-weight:400 }
 #le-journal .lc-directory-group summary:hover { color:var(--pine) }
 #le-journal .lc-directory .lc-tools-row { margin-top:10px }
 #le-journal .le-stream > .le-filters:has(+ .lc-timeline-tools:not(:empty)) { margin-bottom:0 }

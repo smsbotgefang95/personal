@@ -1707,6 +1707,90 @@ for (const phone of [true,false]) {
   })
 }
 
+for (const phone of [true,false]) {
+  test('Alignment Review follows unresolved items in Review only, phone='+phone,async t=>{
+    const {click,remote,select,bridge,data}=await screen(t,phone)
+    const panel=()=>select('[data-group=alignment]')
+    await click('year')
+    assert.equal(panel(),null)
+    assert.doesNotMatch(select('.lc-directory').textContent,/Alignment Review/)
+    await click('rhReview')
+    assert.equal(select('#le-journal').dataset.view,'rhReview')
+    await click('back')
+    const today=balanceDate(0)
+    await remote(d=>{
+      d.goals={'goal-a':{title:'Learn <more>',changed:today,history:[],linkedIds:[],status:'Active'}}
+      d.commitments={'plan-a':{plan:{title:'Read every day',purpose:'',start:today,end:'',frequency:'Daily',
+        target:1,status:'Active',linkedIds:[]}}}
+    })
+    assert.equal(panel().open,false)
+    assert.match(panel().querySelector('summary').textContent,/Alignment Review2 items need attention/)
+    panel().querySelector('summary').click()
+    const rows=[...panel().querySelectorAll('button')]
+    assert.deepEqual(rows.map(b=>b.dataset.value),['goal-a','plan-a'])
+    assert.match(rows[0].textContent,/Learn <more>.*No supporting commitments/)
+    assert.equal(rows[0].querySelector('more'),null)
+    assert.match(rows[1].textContent,/Link to a goal or mark independent/)
+    assert.equal(bridge.pushes.length,0)
+    await click('seeGoal','goal-a')
+    assert.ok(select('[data-do=attach]'))
+    await click('back')
+    await click('allTools')
+    await click('vision','')
+    assert.doesNotMatch(select('.le-plans').textContent,/Alignment Review|How Goal Health works|Without support/)
+    await click('back')
+    await click('back')
+    await click('seePlan','plan-a')
+    await click('independent','plan-a')
+    await click('back')
+    assert.match(panel().querySelector('summary').textContent,/1 item needs attention/)
+    assert.equal(panel().querySelector('[data-do=seePlan]'),null)
+    await click('seeGoal','goal-a')
+    await click('attach','plan-a:goal-a')
+    await click('back')
+    assert.deepEqual(data().commitments['plan-a'].plan.alignment.at(-1).ids,['goal-a'])
+    assert.equal(panel(),null)
+    assert.equal(bridge.pushes.length,2)
+  })
+  test('Alignment Review filters by active dates, effective links and completed targets, phone='+phone,async t=>{
+    const {select,click,remote,bridge}=await screen(t,phone)
+    const start=balanceDate(4)
+    const panel=()=>select('[data-group=alignment]')
+    const goal=status=>({title:'Goal',changed:start,status,linkedIds:[],history:[]})
+    const plan=(ids,extra={},met=0)=>({plan:{title:'Plan',purpose:'',frequency:'Daily',linkedIds:[],status:'Active',
+      start,end:'',target:1,alignment:[{date:start,ids}],...extra},
+      log:Object.fromEntries(Array.from({length:met},(_,i)=>['log-'+i,{date:balanceDate(i+1)}]))})
+    await remote(d=>{
+      d.goals={'goal-a':goal('Active'),'goal-b':goal('Paused'),'goal-c':goal('Completed'),'goal-d':goal('Abandoned')}
+      d.commitments={'plan-a':plan(['goal-a'],{},4),'plan-b':plan([],{status:'Paused'}),
+        'plan-c':plan([],{status:'Completed'}),'plan-d':plan([],{start:balanceDate(-1)}),
+        'plan-e':plan([],{end:balanceDate(1)}),'plan-f':plan([],{alignment:[{date:start,ids:[],independent:true}]})}
+    })
+    await click('year')
+    assert.equal(panel(),null)
+    await remote(d=>{
+      d.goals['goal-e']=goal('Active')
+      d.goals['goal-f']=goal('Active')
+      d.commitments['plan-1']=plan(['goal-a'],{},0)
+      d.commitments['plan-2']=plan(['goal-e'],{},1)
+      d.commitments['plan-3']=plan(['goal-f'],{status:'Paused'})
+      d.commitments['plan-4']=plan(['goal-9'])
+    })
+    const items=[...panel().querySelectorAll('button')]
+    assert.deepEqual(items.map(b=>b.dataset.value),['goal-a','goal-e','goal-f','plan-4'])
+    assert.match(items[0].textContent,/Met 4 of 8 recent targets/)
+    assert.match(items[1].textContent,/Met 1 of 4 recent targets/)
+    assert.match(items[2].textContent,/No active commitments/)
+    await remote(d=>{
+      d.commitments['plan-1']=plan(['goal-a'],{},4)
+      d.commitments['plan-2']=plan(['goal-e'],{},4)
+      d.commitments['plan-4']=plan(['goal-f'],{start:balanceDate(0)})
+    })
+    assert.equal(panel(),null)
+    assert.equal(bridge.pushes.length,0)
+  })
+}
+
 async function goalDeletionScreen(t,phone) {
   const ui=await screen(t,phone)
   const {remote,select,click}=ui

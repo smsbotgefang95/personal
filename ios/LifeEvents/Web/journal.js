@@ -2007,9 +2007,9 @@
     }
     return results
   }
-  function supportInfo(id,rowsFor) {
+  function supportInfo(id,rowsFor,records=plans()) {
     const now = today()
-    const rows = plans().filter(([,r])=>supports(r.plan,id)).map(([key,r])=>{
+    const rows = records.filter(([,r])=>supports(r.plan,id)).map(([key,r])=>{
       const p = r.plan
       const span = p.frequency==='Daily'?{start:now,end:now,label:now}:reviewPeriod(p.frequency,now)
       const active = livePlan(p,now)
@@ -2022,12 +2022,13 @@
         btn('detach','Unlink','le-ghost',key+':'+id)+'</article>'}
     })
     const periods = rows.filter(r=>r.active).flatMap(r=>r.past)
-    const rate = periods.filter(x=>x.count>=x.target).length/periods.length
+    const met = periods.filter(x=>x.count>=x.target).length
+    const rate = met/periods.length
     const status = goals()[id].status
     const health = status!=='Active'?status:!rows.length?'No supporting commitments':
       !rows.some(r=>r.active)?'Needs attention':periods.length<2?'Building history':
       rate>=.8?'On track':rate>=.5?'Needs attention':'At risk'
-    return {health,rows}
+    return {health,rows,met,total:periods.length}
   }
   function alignmentHistory(p,id) {
     return (p.alignment||[]).map((a,i,list)=>{
@@ -2051,21 +2052,6 @@
       btn('fromGoal','New commitment','le-ghost',id)+'<details><summary>Link existing commitment</summary>'+
       (plans().filter(([,r])=>!supports(r.plan,id)).map(([k,r])=>btn('attach',esc(r.plan.title)+(aligned(r.plan).independent?' · replaces independent status':''),'le-ghost',k+':'+id)).join('')||'No other commitments')+
       '</details><details><summary>Alignment history</summary>'+plans().map(([,r])=>alignmentHistory(r.plan,id)).join('')+'</details>'
-  }
-  function alignmentReview(info) {
-    const active = goalIds().filter(k=>goals()[k].status==='Active')
-    const current = plans().filter(([,r])=>livePlan(r.plan,today()))
-    const groups = [
-      ['Active goals',active],['With support',active.filter(k=>info[k].rows.length)],
-      ['Without support',active.filter(k=>!info[k].rows.length)],
-      ['Active commitments',current],['Linked commitments',current.filter(([,r])=>aligned(r.plan).ids.length)],
-      ['Independent commitments',current.filter(([,r])=>aligned(r.plan).independent)],
-      ['Goals needing attention',active.filter(k=>['At risk','Needs attention','No supporting commitments'].includes(info[k].health))],
-      ['Unlinked commitments to review',current.filter(([,r])=>!aligned(r.plan).ids.length&&!aligned(r.plan).independent)]
-    ]
-    return '<section class="le-look"><h3>Alignment Review</h3><p class="le-mini">Active goals and current commitments</p>'+
-      groups.map(([name,list])=>'<details><summary>'+name+' · '+list.length+'</summary>'+(list.map(k=>Array.isArray(k)?btn('seePlan',esc(k[1].plan.title),'le-ghost',k[0]):btn('seeGoal',esc(goals()[k].title)+' · '+info[k].health,'le-ghost',k)).join('')||'None')+'</details>').join('')+
-      '<details><summary>How Goal Health works</summary><p>Consistency measures follow-through. Mark goals and milestones manually. We pool up to four finished periods per active commitment since linking. Partial periods, pauses and changes mid-period are excluded. Fewer than two periods means Building history. Meeting at least 80% of targets is On track, 50–79% Needs attention, below 50% At risk. Missing or inactive support also appears in attention.</p></details></section>'
   }
   function goalSummary(p) {
     return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
@@ -2159,7 +2145,8 @@
       return (data.focus?.[slot]?.items||[]).filter(x=>!x.to)
     }
     cover(period?goalLabels[period]:'Life Vision & Goals','Direction & Goals')
-    const info = Object.fromEntries(ids.map(id=>[id,supportInfo(id)]))
+    const records = plans()
+    const info = Object.fromEntries(ids.map(id=>[id,supportInfo(id,null,records)]))
     const card = id => {
       const p = goals()[id]
       return `<section class="le-look" style="overflow-wrap:anywhere">
@@ -2212,9 +2199,7 @@
       '<div class="le-row"><h2>Planning periods</h2>'+btn('goalEdit','New goal','le-go')+'</div>'+
       '<p class="le-mini">Choose any period. Link a goal to a longer-term goal or directly to your vision.</p>'+
       '<div class="lc-horizons">'+overview+'</div>'+
-      link('rhReview','Life Alignment Review')+
-      (ids.length?'<h2>All goals</h2>'+[...ids].sort((a,b)=>horizons.indexOf(goalHorizon(a))-horizons.indexOf(goalHorizon(b))).map(card).join(''):'')+
-      alignmentReview(info))
+      (ids.length?'<h2>All goals</h2>'+[...ids].sort((a,b)=>horizons.indexOf(goalHorizon(a))-horizons.indexOf(goalHorizon(b))).map(card).join(''):''))
   }
   function readMilestoneDates(form) {
     return [...form.querySelectorAll('[name="milestoneDue"]')].filter(el=>Journal.validDate(el.value))
@@ -2493,11 +2478,41 @@
       toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
       compassLinks()+'<div class="le-row lc-tools-row">'+link('dashboard','Full Dashboard')+link('year','Review')+'</div></div>'
   }
+  // Use the same commitment history as Goal Health. A shared commitment
+  // needs one log lookup even when it supports several goals.
+  function alignmentReview(now) {
+    const records = plans(), logs = new Map(), items = []
+    const rowsFor = record => {
+      if (!logs.has(record)) logs.set(record,progress(record,now,false).logs)
+      return logs.get(record)
+    }
+    const item = (action,id,title,reason) => btn(action,
+      '<span class="lc-copy"><span>'+esc(title)+'</span><small>'+esc(reason)+'</small></span>'+I('arrow',15),
+      'le-link',id)
+    for (const id of goalIds()) {
+      const goal = goals()[id]
+      if (goal.status!=='Active') continue
+      const {health,met,total} = supportInfo(id,rowsFor,records)
+      if (!['No supporting commitments','Needs attention','At risk'].includes(health)) continue
+      const reason = health==='No supporting commitments'?'No supporting commitments':
+        !total?'No active commitments':'Met '+met+' of '+total+' recent targets'
+      items.push(item('seeGoal',id,goal.title,'Goal · '+reason))
+    }
+    for (const [id,{plan}] of records) {
+      if (!livePlan(plan,now)) continue
+      const {ids,independent} = aligned(plan)
+      if (!ids.length && !independent)
+        items.push(item('seePlan',id,plan.title,'Commitment · Link to a goal or mark independent'))
+    }
+    if (!items.length) return ''
+    const hint = items.length===1?'1 item needs attention':items.length+' items need attention'
+    return toolGroup('alignment','Alignment Review','visionTarget',hint,items.join(''))
+  }
   function reviewMenu() {
     const group=(key,title,icon,hint,keys)=>toolGroup(key,title,icon,hint,keys.map(toolLink).join(''))
-    return '<div class="le-length lc-directory">'+compassLinks()+
+    return '<div class="le-length lc-directory">'+compassLinks()+alignmentReview(state.asOf)+
       toolGroup('periods','My Reviews','calendar','Weekly, monthly, quarterly and yearly',
-        reviewKinds.map(k=>link('guide',k,k)).join('')+toolLink('rhReview'))+
+        reviewKinds.map(k=>link('guide',k,k)).join('')+link('rhReview','Reflect on how I spent my time'))+
       group('balance','Life Balance','compare','Life areas, priorities and tracked time',['balance','ttHome','wbMeaning','wbEnergy'])+
       group('discover','Discoveries','star','Patterns, insights and personal growth',['fwPatterns','patterns','insights','growth','lessons','decisions'])+
       group('story','My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf'])+

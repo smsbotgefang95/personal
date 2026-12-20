@@ -12,7 +12,9 @@ Review groups My Reviews, Life Balance, Discoveries and My Life Story above the 
 
 ## Direction & Goals
 
-Open **Today → All Tools → Direction & Goals**. Start with **Personal Values & Life Principles**, then **Life Vision & Goals**. Open any planning period from five years through three years, one year, quarter, month, week and day. The separate **Life Alignment Review** helps you review how you spent your time.
+Open **Today → All Tools → Direction & Goals**. Start with **Personal Values & Life Principles**, then **Life Vision & Goals**. Open any planning period from five years through three years, one year, quarter, month, week and day. For a personal reflection on how you spent your time, open **Review → My Reviews → Reflect on how I spent my time**.
+
+**Review → Alignment Review** appears only when an active goal has no active supporting commitment or is falling behind, or when a current commitment has no goal and hasn't been marked independent. Expand the row and select an item to open it. The row disappears when the last issue is resolved.
 
 Choose **Add supporting goal** to start the next period with a parent already selected. Change **Horizon** to skip periods. You can also open any period and choose **New goal**. Leave **Parent goal** on **Standalone goal** or choose your vision or a longer-term goal. Use **Link values & principles** on the saved goal to connect several values. Existing records remain independent until linked.
 
