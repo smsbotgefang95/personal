@@ -2742,25 +2742,26 @@
   let excluding = false
   const memoryFilters = new Map()
   const exclusions = []
-  const multiple = name => name === 'Tag' || name === 'Person'
+  const groupLabels = {Tag: 'tags', Person: 'people', 'Parent Tag': 'parent tags', 'Life Areas': 'life areas', Year: 'years'}
+  const multiple = name => Object.hasOwn(groupLabels, name)
   function exactIncludes(name) {
     return memoryFilters.get(name)?.items?.filter(item => item.exact) || []
   }
-  function searchValues(x, field, scoped = true) {
+  function searchValues(x, field, filters = memoryFilters) {
     // An exclusion checks the whole memory, even tags outside the included branch.
-    const tag = scoped && memoryFilters.get('Tag')
-    const parent = scoped && memoryFilters.get('Parent Tag')
-    const area = scoped && memoryFilters.get('Life Areas')
+    const tag = filters?.get('Tag')
+    const parent = filters?.get('Parent Tag')
+    const area = filters?.get('Life Areas')
     if (field === 'Life Areas' && parent) {
       // A memory may span several areas. Resolve the selected parent's own assignment.
-      return searchValues(x, 'Parent Tag')
+      return searchValues(x, 'Parent Tag', filters)
         .filter(name => matchesValue(name, parent))
         .map(name => tagAreas.get(name.toLowerCase()))
         .filter(Boolean)
     }
     if (tag && (field === 'Parent Tag' || field === 'Life Areas')) {
       // Resolve these facets from matching tags, never from unrelated tags on the memory.
-      const keys = searchValues(x, 'Tag').filter(name => matchesValue(name, tag))
+      const keys = searchValues(x, 'Tag', filters).filter(name => matchesValue(name, tag))
         .map(name => name.toLowerCase())
       if (field === 'Life Areas') return keys.map(key => tagAreas.get(key)).filter(Boolean)
       return keys.flatMap(key => tagAncestors.get(key) || [])
@@ -2824,7 +2825,8 @@
     $('#le-filters').innerHTML = active.map(group => {
       const {name, items, all} = group
       if (!items || items.length < 2) return ''
-      const what = name === 'Tag' ? 'tags' : 'people'
+      if (name === 'Year') return '<span class="le-mini">Any selected year</span>'
+      const what = groupLabels[name]
       return '<div class="le-filters le-search-mode" role="group" aria-label="Match ' + what + '">' +
         ['Any', 'All'].map((mode, i) => btn('matchIncludes', mode + ' ' + what, '', name + ':' + mode,
           `aria-pressed="${all === Boolean(i)}"`)).join('') + '</div>'
@@ -2842,23 +2844,25 @@
       (includes.length + negatives.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
     const choices = new Set()
     const suggest = !['All', 'Content'].includes(scope) && !current?.exact
+    // Related facets must not restrict suggestions to the already selected branch.
+    const facets = new Map(other.map(f => [f.name, f]))
     const matches = entries.filter(x => {
       if (flagged && !x.fav) return false
-      if (!other.every(f => matchesFilter(x, f))) return false
-      if (exclusions.some(f => matchesFilter(x, f, false))) return false
+      if (exclusions.some(f => matchesFilter(x, f, null))) return false
       // Offer exact choices before the live query can hide its own matches.
-      if (suggest) {
-        for (const value of searchValues(x, scope, !excluding)) {
+      if (suggest && other.every(f => matchesFilter(x, f, facets))) {
+        for (const value of searchValues(x, scope, excluding ? null : facets)) {
           if (value && (!current || matchesValue(value, current)) &&
               !selected.some(item => matchesValue(value, item))) choices.add(value)
         }
       }
+      if (!other.every(f => matchesFilter(x, f))) return false
       if (!excluding && multiple(scope)) {
         const group = memoryFilters.get(scope)
         return !group || matchesFilter(x, group)
       }
       if (!current) return true
-      const matched = matchesFilter(x, current, !excluding)
+      const matched = matchesFilter(x, current, excluding ? null : memoryFilters)
       return excluding ? !matched : matched
     })
     const scopedTags = !excluding && ((scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))) ||
@@ -2879,8 +2883,8 @@
     const text = (value || '').toLowerCase()
     return exact ? text === term : text.includes(term)
   }
-  function matchesFilter(x, filter, scoped = true) {
-    const values = searchValues(x, filter.name, scoped)
+  function matchesFilter(x, filter, filters = memoryFilters) {
+    const values = searchValues(x, filter.name, filters)
     if (filter.all) return filter.items.every(item => values.some(value => matchesValue(value, item)))
     return values.some(value => matchesValue(value, filter))
   }
@@ -2893,7 +2897,7 @@
     if (multiple(scope)) {
       const items = exactIncludes(scope)
       if (filter && !items.some(item => item.term === filter.term && filter.exact)) items.push(filter)
-      if (items.length) memoryFilters.set(scope, {name: scope, items, all: memoryFilters.get(scope)?.all ?? true})
+      if (items.length) memoryFilters.set(scope, {name: scope, items, all: memoryFilters.get(scope)?.all ?? (scope !== 'Year')})
       else memoryFilters.delete(scope)
       return
     }
