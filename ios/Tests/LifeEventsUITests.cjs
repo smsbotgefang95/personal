@@ -171,8 +171,23 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   await click('save')
   assert.equal(select('.page-options').hidden,false)
   assert.ok(select('.page-options .le-error').textContent)
+  assert.equal(tool('areas').getAttribute('aria-expanded'),'true')
+  for (const name of ['people','areas','mood','more','tags']) {
+    tool(name).click()
+    assert.equal(select('.le-navtitle [aria-expanded=true]').dataset.page,name)
+    assert.equal(select('.page-options').hidden,false)
+    // Close before switching to the next tool.
+    tool(name).click()
+    assert.ok(select('.page-options').hidden)
+  }
+  tool('tags').click()
   chooseSavedTag(select,'Add “Custom”','Custom')
+  tool('areas').click()
   await click('choose','Health')
+  assert.match(select('.page-summary').textContent,/Custom/)
+  assert.match(select('.page-summary').textContent,/Health/)
+  select('.page-summary button').click()
+  assert.equal(tool('tags').getAttribute('aria-expanded'),'true')
   await click('save')
   assert.equal(data().events.at(-1).journalPlace,'Clarksburg')
   assert.equal(select('[data-page-editor]'),null)
