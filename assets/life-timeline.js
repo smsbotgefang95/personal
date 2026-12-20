@@ -13627,16 +13627,16 @@ window.CompassFlow = (() => {
     const thumb = $('canvas[data-art]')
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
+  const tabIcons = { today:'sun', dashboard:'home', timeline:'journal', people:'people', areas:'grid', year:'calendar' }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
     const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='allTools')
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const iconsFor = { today:'sun', dashboard:'home', timeline: 'journal', areas: 'grid', year: 'calendar' }
     const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' } : primaryTabs
     const buttons = Object.keys(labels).map((k) =>
-      btn(k, I(iconsFor[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
+      btn(k, I(tabIcons[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
     buttons.splice(2, 0, iconBtn('compose', 'plus', 'New entry', '', 28, 'le-add'))
     $('nav').innerHTML = buttons.join('')
@@ -14535,7 +14535,7 @@ window.CompassFlow = (() => {
     else {
       $('.le-top').insertBefore(nav, $('.le-tools'))
       const tabs = Object.entries(browser ? navs : primaryTabs)
-        .map(([id, name]) => btn(id, name, '', '', state.tab === id ? 'aria-current="page"' : ''))
+        .map(([id, name]) => btn(id, I(tabIcons[id], 18) + esc(name), '', '', state.tab === id ? 'aria-current="page"' : ''))
       if (!browser) tabs.splice(2, 0, iconBtn('compose','plus','New entry','',20,'le-add'))
       nav.innerHTML = tabs.join('')
       if (browser && !app.hasAttribute('data-child'))
