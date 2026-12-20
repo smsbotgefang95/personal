@@ -124,6 +124,23 @@ struct GroceryEditor: View {
     @State private var weekly = false
     @State private var date = Date()
     @State private var duplicate: GroceryItem?
+
+    private var storeOptions: [String] {
+        var seen = Set<String>()
+        let names = draft.storeList + store.items.flatMap { $0.info.storeList }
+        return names.filter { seen.insert($0.lowercased()).inserted }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    private func selection(for name: String) -> Binding<Bool> {
+        Binding {
+            draft.storeList.contains { $0.lowercased() == name.lowercased() }
+        } set: { selected in
+            var names = draft.storeList.filter { $0.lowercased() != name.lowercased() }
+            if selected { names.append(name) }
+            draft.stores = names.joined(separator: ", ")
+        }
+    }
     @Environment(\.dismiss) private var dismiss
 
     init(store: GroceryStore, product: GroceryItem? = nil, later: Bool = false, initialName: String = "") {
@@ -147,7 +164,22 @@ struct GroceryEditor: View {
                         }
                     }.pickerStyle(.navigationLink)
                     TextField("Made in", text: $draft.madeIn)
-                    TextField("Stores, separated by commas", text: $draft.stores)
+                    Menu {
+                        ForEach(storeOptions, id: \.self) { name in
+                            Toggle(name, isOn: selection(for: name))
+                        }
+                        if storeOptions.isEmpty { Text("Enter a store below") }
+                    } label: {
+                        HStack {
+                            Text("Stores")
+                            Spacer()
+                            Text(draft.storeList.isEmpty ? "Choose" : "\(draft.storeList.count) selected")
+                            Image(systemName: "chevron.down")
+                        }.contentShape(Rectangle())
+                    }
+                    .menuActionDismissBehavior(.disabled)
+                    TextField("Type store names separated by commas", text: $draft.stores, axis: .vertical)
+                        .accessibilityLabel("Store names")
                 }
                 if product == nil {
                     Section {
