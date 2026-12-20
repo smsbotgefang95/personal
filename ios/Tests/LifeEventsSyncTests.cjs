@@ -437,6 +437,99 @@ test('Independent completion logs survive two offline writers, replay and confli
   assert.equal(a.cache.pending.length,0)
 })
 
+const goal = {title:'Walk farther',changed:'2026-03-01',status:'Active',linkedIds:[imported.id],
+  steps:'First mile',history:[{title:'Start walking',changed:'2026-01-01',linkedIds:[]}]}
+const removeGoal = {type:'deleteGoal',id:'goal-a',before:goal}
+const reviseGoal = {type:'goal',id:'goal-a',before:goal,value:{...goal,title:'Walk twice a week'}}
+
+test('offline goal deletion survives restart and a lost reply, preserving linked records and other goals', async()=>{
+  const initial = {...sample,deletedGoalIds:{'goal-f':true},
+    goals:{vision:{title:'Enjoy the outdoors',linkedIds:[],history:[]},'goal-a':goal,'goal-b':{...goal,steps:''}},
+    commitments:{'plan-a':{plan:{title:'Walk',alignment:[{date:'2026-03-02',ids:['goal-a','goal-b']}]},
+      log:{'log-a':{date:'2026-03-03',note:'Park'}}}},
+    focus:{'week:2026-03-02':{items:[{title:'Visit a park',goal:'goal-a'}]}}}
+  const {server,mac,phone}=journal(initial)
+  const desktop=await mac.launch(), mobile=await phone.launch()
+  phone.online=false
+  await mobile.enqueue(removeGoal)
+  const restarted=await phone.launch()
+  assert.equal(restarted.view.data.goals['goal-a'],undefined)
+  assert.deepEqual(restarted.cache.data,initial)
+  await desktop.enqueue(patch(imported,{notes:'Edited while the phone was offline'}))
+  await desktop.sync()
+  const expected=copy(server.data)
+  delete expected.goals['goal-a']
+  expected.deletedGoalIds['goal-a']=true
+  phone.online=true
+  phone.dropReply=true
+  await restarted.sync()
+  assert.equal(phone.disk.pending.length,1)
+  assert.deepEqual(server.data,expected)
+  await desktop.sync()
+  assert.deepEqual(desktop.view.data,expected)
+  const recovered=await phone.launch()
+  assert.deepEqual(recovered.view.data,expected)
+  assert.deepEqual(recovered.cache.pending,[])
+  assert.deepEqual(server.attempts,[1,2])
+})
+
+test('a goal changed after confirmation survives a competing delete until reviewed again', async()=>{
+  const {server,mac,phone}=journal({...sample,goals:{'goal-a':goal}})
+  const desktop=await mac.launch(), mobile=await phone.launch()
+  await desktop.enqueue(removeGoal)
+  await mobile.enqueue(reviseGoal)
+  mac.beforePush=()=>mobile.sync()
+  await desktop.sync()
+  assert.equal(server.conflicts,1)
+  assert.equal(desktop.view.conflicts[0].field,'id')
+  assert.deepEqual(desktop.view.data.goals['goal-a'],reviseGoal.value)
+  await assert.rejects(desktop.choose(0,true))
+  await desktop.choose(0,false)
+  await desktop.sync()
+  assert.deepEqual(server.data,{...sample,goals:{'goal-a':reviseGoal.value}})
+  assert.deepEqual(desktop.cache.pending,[])
+})
+
+test('neither an offline goal edit nor a replayed creation can resurrect a deleted goal', async()=>{
+  for (const create of [false,true]) {
+    const {server,mac,phone}=journal({...sample,goals:create?{}:{'goal-a':goal}})
+    const mobile=await phone.launch()
+    if (create) {
+      await mobile.enqueue({type:'goal',id:'goal-a',before:null,value:goal})
+      phone.dropReply=true
+      await mobile.sync()
+    } else await mobile.enqueue(reviseGoal)
+    const desktop=await mac.launch()
+    await desktop.enqueue(removeGoal)
+    await desktop.sync()
+    await mobile.sync()
+    assert.equal(mobile.view.conflicts[0].field,'id')
+    assert.deepEqual(mobile.view.data.goals,{})
+    await assert.rejects(mobile.choose(0,true))
+    await mobile.choose(0,false)
+    await mobile.sync()
+    assert.deepEqual(server.data,{...sample,goals:{},deletedGoalIds:{'goal-a':true}})
+    assert.deepEqual(mobile.cache.pending,[])
+  }
+})
+
+test('goal deletion rejects invalid requests and two devices deleting the same goal commit once', async()=>{
+  const {server,mac,phone}=journal({...sample,goals:{vision:goal,'goal-a':goal}})
+  const desktop=await mac.launch(), mobile=await phone.launch()
+  for (const invalid of [{id:'vision'},{id:'goal-'},{id:'plan-a'},{before:null}]) {
+    await assert.rejects(desktop.enqueue({...removeGoal,...invalid}))
+  }
+  assert.deepEqual(desktop.cache.pending,[])
+  await desktop.enqueue(removeGoal)
+  await mobile.enqueue(removeGoal)
+  await desktop.sync()
+  await mobile.sync()
+  assert.deepEqual(server.attempts,[1])
+  assert.deepEqual(mobile.cache.pending,[])
+  assert.deepEqual(mobile.view.conflicts,[])
+  assert.deepEqual(server.data,{...sample,goals:{vision:goal},deletedGoalIds:{'goal-a':true}})
+})
+
 test('Dashboard settings rebase independently across offline devices and preserve a same-quarter conflict',async()=>{
   const {server,mac,phone}=journal()
   const a=await mac.launch(),b=await phone.launch()

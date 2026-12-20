@@ -10,6 +10,16 @@ Today places Follow-ups, All Tools and Full Dashboard directly below the date, a
 
 Review groups My Reviews, Life Balance, Discoveries and My Life Story above the selected year’s highlights. Older instructions that start at Review and name a specialist tool now start at All Tools, available from Today, Life Areas or Review. Open a life area for related tools without changing its existing memories or tags.
 
+## Direction & Goals
+
+Open **Today → All Tools → Direction & Goals**. Start with **Personal Values & Life Principles**, then **Life Vision & Goals**. Open any planning period from five years through three years, one year, quarter, month, week and day. For a personal reflection on how you spent your time, open **Review → My Reviews → Reflect on how I spent my time**.
+
+**Review → Alignment Review** appears only when an active goal has no active supporting commitment or is falling behind, or when a current commitment has no goal and hasn't been marked independent. Expand the row and select an item to open it. The row disappears when the last issue is resolved.
+
+Choose **Add supporting goal** to start the next period with a parent already selected. Change **Horizon** to skip periods. You can also open any period and choose **New goal**. Leave **Parent goal** on **Standalone goal** or choose your vision or a longer-term goal. Use **Link values & principles** on the saved goal to connect several values. Existing records remain independent until linked.
+
+**Plan this week** and **Plan today** open the existing focus tools. Choose **Why this matters** on a linked item to see its goals, vision and values. Open a parent to review its supporting goals and weekly and daily progress. A rescheduled action counts only at its new date. Mark each goal complete separately.
+
 ## Life Assessment and My priorities
 
 Start from **Today → Life Assessment** or **Review → Life Assessment**. Quick is suggested monthly, Full at the end of a quarter, and Deep in December. Choose any level at any time. Rate your overall satisfaction and the 12 areas first. Full and Deep then ask about six dimensions in each applicable area. A zero is a score. N/A leaves the answer out of averages. Unfinished drafts stay on the current device.
@@ -21,6 +31,8 @@ Save a review and select **Plan next steps**, or open **Today → My priorities*
 Open **Why this matters** under a linked intention to revisit the week, month, quarter, year and original assessment. Completing a daily intention leaves the milestone and any linked commitment open. Archiving a plan keeps its scheduled items.
 
 ## Reusing saved work
+
+Move or unlink supporting goals before deleting their parent. In **Life Vision & Goals → All goals**, choose **Delete goal** beside **Edit goal**. Check the name and choose **Cancel** or **Delete goal**. Deletion syncs across devices and removes the goal, its milestones and its edit history. Linked commitments, completion logs, memories and saved reviews stay intact. There is no in-app undo for goals. To keep the goal and its history, use **Edit goal → Status → Retired**.
 
 **Today → Follow-ups** starts with open records. Filter by source or status. One journal entry can have a next step and a decision review with independent statuses. Relationship promises, goal milestones, current commitment targets and dream checklists open their original records. A dashboard deferral still only hides that reminder on the dashboard.
 

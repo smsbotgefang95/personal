@@ -152,10 +152,17 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(select('[name=title]').ownerDocument.activeElement,select('[name=title]'))
   assert.ok(select('.page-options').hidden)
   for (const name of ['photo','camera','audio']) assert.ok(tool(name))
+  const checkFormat = visible => {
+    assert.equal(select('.le-format').hidden,!visible)
+    assert.equal(tool('format').getAttribute('aria-expanded'),String(visible))
+  }
+  checkFormat(true)
   tool('format').click()
-  assert.equal(select('.le-format').hidden,false)
+  checkFormat(false)
+  tool('format').click()
+  checkFormat(true)
   tool('date').click()
-  assert.equal(select('.le-format').hidden,true)
+  checkFormat(false)
   assert.equal(select('[name=date]').closest('.le-pair').hidden,false)
   tool('place').click()
   field('journalPlace','Clarksburg')
@@ -195,8 +202,25 @@ for (const phone of [true,false]) test('Life event writing page preserves dates 
   assert.equal(item.notes,'Walk')
 })
 
+// Use the UUID filenames that JournalMedia.store returns after a file is picked.
+const photoFile = 'A0000000-1111-4222-8333-444444444444.png'
+const audioFile = 'B0000000-1111-4222-8333-444444444444.wav'
+function attachmentPreviews(select) {
+  return Array.from(select('.page-previews').querySelectorAll('button[data-media]'),
+    button => [button.dataset.media,button.textContent])
+}
+async function saveWithAttachments({select,click,field,data},kind,files) {
+  field('title','Media')
+  field('notes','Test')
+  if (kind==='write') chooseSavedTag(select,'Add “Custom”','Custom')
+  await click('choose','Health')
+  await click('save')
+  assert.deepEqual(data().events.at(-1).journalFiles,files)
+}
+
 for (const kind of ['write','new']) test('Mac attachment picker handles cancel, retry and save for '+kind, async t => {
-  const {select,click,field,data} = await screen(t,false)
+  const ui = await screen(t,false)
+  const {select,click} = ui
   const w = select('main').ownerDocument.defaultView
   w.lifeMacPicker = true
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
@@ -224,19 +248,16 @@ for (const kind of ['write','new']) test('Mac attachment picker handles cancel, 
   assert.ok(dialog.open && select('.page-extras').hidden)
   await choose({error:'size'})
   assert.match(dialog.querySelector('[role=status]').textContent,/12 MB/)
-  await choose({name:'test.png'})
+  assert.deepEqual(attachmentPreviews(select),[])
+  await choose({name:photoFile})
   assert.ok(!dialog.open && !select('.page-extras').hidden)
-  assert.match(select('.page-extras').textContent,/Photo 1/)
+  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1']])
   select('[data-page=audio]').click()
-  await choose({name:'tone.wav'})
-  assert.match(select('.page-extras').textContent,/Audio 2/)
+  await choose({name:audioFile})
+  assert.ok(!dialog.open)
+  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1'],[audioFile,'♫ Audio 2']])
   assert.deepEqual(calls,[false,false,false,true])
-  field('title','Media')
-  field('notes','Test')
-  if (kind==='write') chooseSavedTag(select,'Add “Custom”','Custom')
-  await click('choose','Health')
-  await click('save')
-  assert.deepEqual(data().events.at(-1).journalFiles,['test.png','tone.wav'])
+  await saveWithAttachments(ui,kind,[photoFile,audioFile])
 })
 
 async function mergeScreen(t, phone) {
@@ -994,7 +1015,7 @@ test('dashboard counts secondary tags and drills into the selected month', async
   assert.equal(action('read','march'),null)
 })
 
-test('review boundaries, draft restart, mandatory area and saved review discovery', async t => {
+test('review boundaries, draft restart, automatic area and saved review discovery', async t => {
   const {click,select,remote,bridge} = await screen(t,true)
   await remote(d => {
     for (const date of ['2024-12-29','2024-12-30','2025-01-05','2025-01-06'])
@@ -1021,11 +1042,9 @@ test('review boundaries, draft restart, mandatory area and saved review discover
   await resumed.click('resumeReview','review:Yearly:2024-01-01')
   assert.equal(resumed.select('[name=notes]').value, 'I started walking again.')
   await resumed.click('save')
-  assert.match(resumed.select('.le-error').textContent,/life area/)
-  await resumed.click('choose','Health')
-  resumed.field('entryTags','Reflection')
-  await resumed.click('save')
   const saved = resumed.data().events.at(-1)
+  assert.deepEqual(saved.areas,['Life Vision'])
+  assert.equal(saved.entryTags,'Yearly Review')
   assert.equal(saved.reviewPeriod.start,'2024-01-01')
   assert.equal(saved.entryType,'journal')
   await resumed.click('year')
@@ -1579,6 +1598,265 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
   assert.equal(plan().alignment.length,4)
 })
 
+for (const phone of [true,false]) {
+  test('Planning periods connect vision, values, seven goals and real focus progress, phone='+phone, async t=>{
+    const {remote,click,select,field,data,action}=await screen(t,phone)
+    await remote(d=>{
+      d.valuesLibrary=Object.fromEntries(['Learn','Create'].map((title,i)=>{
+        const id='value-'+i
+        return [id,{id,kind:'value',title,core:true,rank:i+1,refs:[],history:[]}]
+      }))
+    })
+    await click('today')
+    await click('allTools')
+    await click('vision','')
+    const periods=['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily']
+    assert.deepEqual([...select('.lc-horizons').children].map(b=>b.dataset.value),periods)
+    await click('goalEdit','vision')
+    field('title','Keep making things')
+    await click('goalSave')
+    const ids=['vision']
+    for (const horizon of periods) {
+      const parent=ids.at(-1)
+      await click('goalChild',parent)
+      assert.equal(select('[name=horizon]').value,horizon)
+      assert.equal(select('[name=parentGoal]').value,parent)
+      field('title',horizon+' project')
+      await click('goalSave')
+      const id=Object.keys(data().goals).find(key=>data().goals[key].horizon===horizon)
+      assert.equal(data().goals[id]?.parentGoal,parent)
+      ids.push(id)
+    }
+    await click('pvEdit','goal:'+ids[1])
+    select('[name=refs][value=value-0]').click()
+    select('[name=refs][value=value-1]').click()
+    await click('pvSave')
+    assert.equal(data().valuesLibrary['goal:'+ids[1]].refs.length,2)
+    await click('goalWeek',ids[6])
+    assert.equal(select('[name=title0]').value,'Weekly project')
+    assert.equal(select('[name=goal0]').value,ids[6])
+    field('status0','Completed')
+    await click('fwSave')
+    const priority=Object.values(data().focus)[0].items[0]
+    await click('goalDay',ids[7])
+    assert.equal(select('[name=title0]').value,'Daily project')
+    assert.equal(select('[name=goal0]').value,ids[7])
+    field('priority0',priority.id)
+    await click('fwSave')
+    await click('today')
+    await click('fwToggle','0')
+    const trace=select('.fw-today .lc-plan-trace')
+    assert.deepEqual([...trace.querySelectorAll('[data-do=seeGoal]')].map(b=>b.dataset.value),[...ids].reverse())
+    assert.equal(trace.querySelectorAll('[data-do=pvDetail]').length,2)
+    await click('seeGoal',ids[1])
+    const summary=select('.lc-goal-links').textContent
+    assert.match(summary,/Weekly priorities · 1 \/ 1 completed/)
+    assert.match(summary,/Daily actions · 1 \/ 1 completed/)
+    assert.match(summary,/Supporting goals · 0 \/ 1 completed/)
+    assert.equal(data().goals[ids[1]].status,'Active')
+    await click('askDeleteGoal',ids[1])
+    assert.equal(select('dialog'),null)
+    assert.ok(data().goals[ids[1]])
+    await click('seeGoal',ids[2])
+    assert.ok(action('seeGoal',ids[1]))
+    assert.ok(action('seeGoal',ids[3]))
+    await click('goalEdit',ids[2])
+    changeControl(select('[name=horizon]'),'Monthly')
+    await click('goalSave')
+    assert.match(select('.le-error').textContent,/shorter time frame/)
+    assert.equal(data().goals[ids[2]].horizon,'Three years')
+    await click('today')
+    await click('lifePlan')
+    await compassPress(select,'[data-cp=direction]')
+    assert.equal(select('.lc-horizons').children.length,7)
+    await click('back')
+    await compassPress(select,'[data-cp=add]')
+    assert.equal(select('[name=goal]').options.length,4)
+    changeControl(select('[name=goal]'),ids[3])
+    assert.match(select('[data-direction]').textContent,/Keep making things.*Five years project.*Three years project/)
+    assert.equal(select('[name=annual]').value,'Annual project')
+  })
+  test('Planning periods allow skipped levels and preserve independent goals, phone='+phone,async t=>{
+    const {click,select,field,data,remote}=await screen(t,phone)
+    await remote(d=>{
+      d.goals={'goal-a':{title:'Explore',status:'Active',horizon:'Five years',linkedIds:[],history:[]}}
+    })
+    await click('today')
+    await click('allTools')
+    await click('vision','Monthly')
+    await click('goalEdit','')
+    assert.equal(select('[name=horizon]').value,'Monthly')
+    assert.equal(select('[name=parentGoal]').value,'')
+    field('title','Plan a short trip')
+    field('parentGoal','goal-a')
+    field('deadline','2030-01-01')
+    await click('goalSave')
+    const id=Object.keys(data().goals).find(k=>k!=='goal-a')
+    assert.equal(data().goals[id].parentGoal,'goal-a')
+    assert.equal(data().goals[id].deadline,'2030-01-01')
+    await click('goalEdit',id)
+    changeControl(select('[name=horizon]'),'Five years')
+    await click('goalSave')
+    assert.match(select('.le-error').textContent,/longer-term parent/)
+    field('parentGoal','')
+    await click('goalSave')
+    assert.equal(data().goals[id].parentGoal,undefined)
+    assert.equal(data().goals[id].history[0].parentGoal,'goal-a')
+    assert.equal(select('.le-navtitle').textContent,'5-year goals')
+    assert.equal(data().focus,undefined)
+  })
+}
+
+for (const phone of [true,false]) {
+  test('Alignment Review follows unresolved items in Review only, phone='+phone,async t=>{
+    const {click,remote,select,bridge,data}=await screen(t,phone)
+    const panel=()=>select('[data-group=alignment]')
+    await click('year')
+    assert.equal(panel(),null)
+    assert.doesNotMatch(select('.lc-directory').textContent,/Alignment Review/)
+    await click('rhReview')
+    assert.equal(select('#le-journal').dataset.view,'rhReview')
+    await click('back')
+    const today=balanceDate(0)
+    await remote(d=>{
+      d.goals={'goal-a':{title:'Learn <more>',changed:today,history:[],linkedIds:[],status:'Active'}}
+      d.commitments={'plan-a':{plan:{title:'Read every day',purpose:'',start:today,end:'',frequency:'Daily',
+        target:1,status:'Active',linkedIds:[]}}}
+    })
+    assert.equal(panel().open,false)
+    assert.match(panel().querySelector('summary').textContent,/Alignment Review2 items need attention/)
+    panel().querySelector('summary').click()
+    const rows=[...panel().querySelectorAll('button')]
+    assert.deepEqual(rows.map(b=>b.dataset.value),['goal-a','plan-a'])
+    assert.match(rows[0].textContent,/Learn <more>.*No supporting commitments/)
+    assert.equal(rows[0].querySelector('more'),null)
+    assert.match(rows[1].textContent,/Link to a goal or mark independent/)
+    assert.equal(bridge.pushes.length,0)
+    await click('seeGoal','goal-a')
+    assert.ok(select('[data-do=attach]'))
+    await click('back')
+    await click('allTools')
+    await click('vision','')
+    assert.doesNotMatch(select('.le-plans').textContent,/Alignment Review|How Goal Health works|Without support/)
+    await click('back')
+    await click('back')
+    await click('seePlan','plan-a')
+    await click('independent','plan-a')
+    await click('back')
+    assert.match(panel().querySelector('summary').textContent,/1 item needs attention/)
+    assert.equal(panel().querySelector('[data-do=seePlan]'),null)
+    await click('seeGoal','goal-a')
+    await click('attach','plan-a:goal-a')
+    await click('back')
+    assert.deepEqual(data().commitments['plan-a'].plan.alignment.at(-1).ids,['goal-a'])
+    assert.equal(panel(),null)
+    assert.equal(bridge.pushes.length,2)
+  })
+  test('Alignment Review filters by active dates, effective links and completed targets, phone='+phone,async t=>{
+    const {select,click,remote,bridge}=await screen(t,phone)
+    const start=balanceDate(4)
+    const panel=()=>select('[data-group=alignment]')
+    const goal=status=>({title:'Goal',changed:start,status,linkedIds:[],history:[]})
+    const plan=(ids,extra={},met=0)=>({plan:{title:'Plan',purpose:'',frequency:'Daily',linkedIds:[],status:'Active',
+      start,end:'',target:1,alignment:[{date:start,ids}],...extra},
+      log:Object.fromEntries(Array.from({length:met},(_,i)=>['log-'+i,{date:balanceDate(i+1)}]))})
+    await remote(d=>{
+      d.goals={'goal-a':goal('Active'),'goal-b':goal('Paused'),'goal-c':goal('Completed'),'goal-d':goal('Abandoned')}
+      d.commitments={'plan-a':plan(['goal-a'],{},4),'plan-b':plan([],{status:'Paused'}),
+        'plan-c':plan([],{status:'Completed'}),'plan-d':plan([],{start:balanceDate(-1)}),
+        'plan-e':plan([],{end:balanceDate(1)}),'plan-f':plan([],{alignment:[{date:start,ids:[],independent:true}]})}
+    })
+    await click('year')
+    assert.equal(panel(),null)
+    await remote(d=>{
+      d.goals['goal-e']=goal('Active')
+      d.goals['goal-f']=goal('Active')
+      d.commitments['plan-1']=plan(['goal-a'],{},0)
+      d.commitments['plan-2']=plan(['goal-e'],{},1)
+      d.commitments['plan-3']=plan(['goal-f'],{status:'Paused'})
+      d.commitments['plan-4']=plan(['goal-9'])
+    })
+    const items=[...panel().querySelectorAll('button')]
+    assert.deepEqual(items.map(b=>b.dataset.value),['goal-a','goal-e','goal-f','plan-4'])
+    assert.match(items[0].textContent,/Met 4 of 8 recent targets/)
+    assert.match(items[1].textContent,/Met 1 of 4 recent targets/)
+    assert.match(items[2].textContent,/No active commitments/)
+    await remote(d=>{
+      d.commitments['plan-1']=plan(['goal-a'],{},4)
+      d.commitments['plan-2']=plan(['goal-e'],{},4)
+      d.commitments['plan-4']=plan(['goal-f'],{start:balanceDate(0)})
+    })
+    assert.equal(panel(),null)
+    assert.equal(bridge.pushes.length,0)
+  })
+}
+
+async function goalDeletionScreen(t,phone) {
+  const ui=await screen(t,phone)
+  const {remote,select,click}=ui
+  const proto=select('main').ownerDocument.defaultView.HTMLDialogElement.prototype
+  proto.showModal=function(){this.open=true}
+  proto.close=function(value){this.open=false;this.returnValue=value;this.onclose()}
+  await remote(d=>{
+    const g={title:'Hike <b>more</b>',status:'Active',changed:balanceDate(5),linkedIds:['first'],history:[]}
+    d.goals={vision:{title:'Explore',linkedIds:[],history:[]},'goal-a':{...g,steps:'Pack'},'goal-b':{...g,title:'Rest'}}
+    d.commitments={'plan-a':{plan:{title:'Walk',purpose:'',start:g.changed,end:'',frequency:'Daily',
+      target:1,status:'Active',linkedIds:['first'],alignment:[{date:g.changed,ids:['goal-a','goal-b']}]},
+      log:{'log-a':{date:balanceDate(1),note:'Trail'}}}}
+  })
+  await click('year')
+  await click('allTools')
+  await click('vision')
+  return ui
+}
+
+for(const phone of [true,false]) {
+  test('Delete goal confirms only the selected goal and preserves linked commitments, phone='+phone,async t=>{
+    const {click,select,action,data,bridge}=await goalDeletionScreen(t,phone)
+    const before=copy(data())
+    assert.equal(action('askDeleteGoal','vision'),null)
+    assert.equal(action('askDeleteGoal','goal-a').textContent,'Delete goal')
+    await click('askDeleteGoal','goal-a')
+    const dialog=select('.le-delete-dialog[open]')
+    assert.ok(dialog.textContent.includes(before.goals['goal-a'].title))
+    assert.equal(dialog.querySelector('button[autofocus]').textContent,'Cancel')
+    dialog.querySelector('button').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(bridge.pushes.length,0)
+    assert.deepEqual(data(),before)
+    await click('seePlan','plan-a')
+    await click('seeGoal','goal-a')
+    await click('askDeleteGoal','goal-a')
+    const confirm=select('.le-delete-dialog button:last-child')
+    assert.equal(confirm.textContent,'Delete goal')
+    confirm.click()
+    await new Promise(resolve=>setImmediate(resolve))
+    delete before.goals['goal-a']
+    assert.deepEqual(data().goals,before.goals)
+    assert.equal(data().deletedGoalIds['goal-a'],true)
+    assert.deepEqual(data().events,before.events)
+    assert.deepEqual(data().commitments,before.commitments)
+    assert.equal(action('askDeleteGoal','goal-a'),null)
+    await click('year')
+    await click('allTools')
+    await click('commitments')
+    assert.equal(action('seeGoal','goal-a'),null)
+    assert.ok(action('seeGoal','goal-b'))
+  })
+
+  test('Delete goal refuses a stale confirmation after another device edits the goal, phone='+phone,async t=>{
+    const {click,select,remote,bridge,cache,data}=await goalDeletionScreen(t,phone)
+    await click('askDeleteGoal','goal-a')
+    const confirm=select('.le-delete-dialog button:last-child')
+    await remote(d=>{d.goals['goal-a'].title='Revised on another device'})
+    confirm.click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(bridge.pushes.length,0)
+    assert.equal(cache().pending.length,0)
+    assert.equal(data().goals['goal-a'].title,'Revised on another device')
+  })
+}
+
   for (const phone of [true,false]) {
     test('Quarterly review preserves history, retries offline and carries only selected items, phone='+phone, async t=>{
       const {remote,click,select,action,field,bridge,data,cache} = await screen(t,phone)
@@ -1621,13 +1899,12 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       assert.match(select('[data-prompt="5"]').textContent,/🧭/)
       const response='Quarter notes\n• Time outside\n\nRead <more>'
       field('notes',response)
-      field('entryTags','Reflection')
+      assert.equal(select('[name=entryTags]').value,'Quarterly Review')
       field('priority1','Sleep <well>')
       field('oneChange','Walk before work')
       select('[name="carry"]').click()
       select('[name="focus"]').click()
       select('[name="retain"]').click()
-      await click('choose','Health')
       await click('back')
       await click('begin','')
       assert.equal(select('[name="carry"]').checked,true)
@@ -1639,6 +1916,8 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
       await bridge.resume()
       const saved = data().events.at(-1)
       const q = saved.quarterSnapshot
+      assert.equal(saved.area,'Life Vision')
+      assert.equal(saved.entryTags,'Quarterly Review')
       assert.equal(q.reflection,response)
       assert.equal(saved.notes,response)
       assert.equal(q.next,'Q3 2024')
@@ -2138,13 +2417,16 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   assert.equal(select('.le-media').children.length,2)
   assert.equal(select('.le-media img').hidden,false)
   select('.le-media button').click()
-  assert.deepEqual(calls,[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
+  assert.deepEqual(calls.splice(0),[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
   await click('entryText')
   const previews = select('.page-previews .le-media')
   assert.equal(previews.children.length,2)
-  assert.equal(previews.lastElementChild.querySelector('img').hidden,false)
-  previews.lastElementChild.click()
-  assert.deepEqual(calls.at(-1),['mediaOpen',photo])
+  assert.deepEqual(calls.splice(0),[['mediaPreview',name],['mediaPreview',photo]])
+  const photoButton = previews.querySelector(`button[data-media="${photo}"]`)
+  assert.equal(photoButton.querySelector('img').hidden,false)
+  photoButton.click()
+  assert.deepEqual(calls,[['mediaOpen',photo]])
+  assert.ok(photoButton.isConnected)
 })
 
 for (const phone of [false,true]) test('Values library, origins, alignment, decisions, moments and integrity '+phone,async t=>{
@@ -5401,7 +5683,9 @@ for(const phone of [true,false]){
     assert.deepEqual(labels(),['Direction & Goals','People & Relationships','Dreams & Experiences',
       'Health & Well-being','Learning & Growth','Financial Freedom','My Life Story'])
     const tools=Array.from(root.querySelectorAll('.lc-directory-items button'),b=>[b.dataset.do,b.dataset.value])
-    assert.equal(tools.length,33)
+    assert.equal(tools.length,40)
+    assert.deepEqual(tools.slice(0,10),[['values',''],['vision',''],
+      ...['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'].map(h=>['vision',h]),['rhReview','']])
     for(const [name,value] of tools){
       const group=select('.lc-directory-items [data-do="'+name+'"][data-value="'+value+'"]').closest('details')
       if(!group.open)group.querySelector('summary').click()
@@ -6294,7 +6578,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
 
 for (const mode of ['photo','audio'])
 for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted through cancel and retry for '+kind, async t => {
-  const {select,click} = await screen(t,true)
+  const ui = await screen(t,true)
+  const {select,click} = ui
   const w = select('main').ownerDocument.defaultView
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
   w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
@@ -6302,6 +6587,7 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
   await click(kind)
   const photo = mode === 'photo'
   const ext = photo ? 'png' : 'wav'
+  const storedFile = photo ? photoFile : audioFile
   select('[data-page=camera]').click()
   select('.page-capture .cancel').click()
   select('[data-page='+mode+']').click()
@@ -6323,14 +6609,16 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
     if (msg.op !== 'journalAttachment') return original(msg)
     imports++
     assert.equal(msg.ext,ext)
-    return 'test.'+ext
+    return storedFile
   }
   Object.defineProperty(input,'files',{value:[new w.File(['fixture'],'test.'+ext)]})
   input.dispatchEvent(new w.Event('change',{bubbles:true}))
   for (let i=0; dialog.open && i<50; i++) await new Promise(resolve=>setTimeout(resolve,10))
   assert.equal(imports,1)
-  assert.match(select('.page-extras').textContent,photo ? /Photo 1/ : /Audio 1/)
+  assert.ok(!dialog.open)
+  assert.deepEqual(attachmentPreviews(select),[[storedFile,photo ? 'Photo 1' : '♫ Audio 1']])
   assert.equal(input.onchange,null)
+  await saveWithAttachments(ui,kind,[storedFile])
 })
 
 async function compassPress(select, selector) {
@@ -6727,11 +7015,18 @@ for(const phone of [false,true]) test(kind+' Review formatting preserves the sha
   assert.equal(select('[data-prompt="2"]').hidden,false)
   const answer='Walk outside\n• Call a friend\n\nRead <more>'
   field('notes',answer)
-  await click('choose','Health')
-  field('entryTags','Reflection')
+  assert.equal(select('[name=entryTags]').value,kind+' Review')
+  if(phone) {
+    await click('choose','Health')
+    field('entryTags','Reflection, '+kind.toLowerCase()+' review')
+  }
   await click('save')
   const saved=data().events.at(-1)
   assert.equal(saved.reviewPeriod.kind,kind)
+  assert.equal(saved.area,'Life Vision')
+  assert.ok(saved.areas.includes('Life Vision'))
+  if(phone) assert.ok(saved.areas.includes('Health'))
+  assert.equal(saved.entryTags,kind+' Review'+(phone?', Reflection':''))
   assert.equal(saved.notes,answer)
   await click('year')
   await click('guide',kind)
@@ -6741,4 +7036,28 @@ for(const phone of [false,true]) test(kind+' Review formatting preserves the sha
   assert.match(recap.textContent,/Read <more>/)
   await click('read',saved.id)
   assert.equal(select('.le-detail').querySelectorAll('.le-review-answer').length,3)
+})
+
+test('review defaults preserve the chosen draft area and leave saved classifications alone',async t=>{
+  const period={kind:'Monthly',label:'April 2024',start:'2024-04-01',end:'2024-04-30'}
+  const draft={id:'earlier-review',fields:{title:'April',notes:'My notes',entryTags:'Family'},
+    areas:['Health'],originalAreas:[],reviewPeriod:period}
+  const {click,select,data,field}=await screen(t,true,JSON.stringify({'review:Monthly:2024-04-01':draft}))
+  await click('resumeReview','review:Monthly:2024-04-01')
+  assert.equal(select('[name=entryTags]').value,'Monthly Review, Family')
+  await click('save')
+  const saved=data().events.at(-1)
+  assert.deepEqual(saved.areas,['Health'])
+  assert.equal(saved.entryTags,'Monthly Review, Family')
+  await click('entryText')
+  field('entryTags','Family')
+  await click('save')
+  await click('entryText')
+  assert.equal(select('[name=entryTags]').value,'Family')
+  field('notes','Updated notes')
+  await click('save')
+  const edited=data().events.find(x=>x.id===saved.id)
+  assert.equal(edited.notes,'Updated notes')
+  assert.deepEqual(edited.areas,['Health'])
+  assert.equal(edited.entryTags,'Family')
 })

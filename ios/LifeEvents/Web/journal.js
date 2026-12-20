@@ -682,7 +682,13 @@
   ]
   const milestoneLines = g => (g.steps || '').split('\n').map(x=>x.trim()).filter(Boolean)
   const goalAt = (g,date) => [g,...(g.history||[])].find(v=>v.changed<=date)
-  const alignmentAt = (p,date) => [...(p.alignment||[])].reverse().find(a=>a.date<=date) || {ids:[]}
+  // Commitments keep their original alignment history, including after a goal is deleted.
+  function availableAlignment(entry) {
+    if (!entry?.ids.length) return entry || {ids:[]}
+    const available = goals()
+    return {...entry,ids:entry.ids.filter(id=>available[id])}
+  }
+  const alignmentAt = (p,date) => availableAlignment([...(p.alignment||[])].reverse().find(a=>a.date<=date))
 
   // A period must fit wholly inside the review, one set of terms and an active link.
   // Keep a shared completion on the plan. Goals only refer to those results.
@@ -1874,7 +1880,11 @@
   }
   function rememberPlanInput(el) {
     if (el.name==='status' && el.value==='Completed' && $('#pg-completion')) $('#pg-completion').open=true
-    if (el.name==='milestoneDue') {
+    if (state.view==='goalEditor' && el.name==='horizon') {
+      state.values.horizon = el.value
+      const parent = el.form.elements.parentGoal
+      parent.innerHTML = parentGoalOptions(state.ref,el.value,parent.value)
+    } else if (el.name==='milestoneDue') {
       state.values.milestoneDates = readMilestoneDates(el.form)
     } else if (state.view==='goalEditor' && ['steps','doneStep'].includes(el.name)) {
       state.values.completedSteps = new FormData(el.form).getAll('doneStep').map(text=>({text}))
@@ -1945,6 +1955,8 @@
       if (!Number.isInteger(target) || target < 1 || target > 9999) return fail('Use a whole target from 1 to 9,999.')
       if (!Journal.validDate(start) || (end && (!Journal.validDate(end) || end < start)))
         return fail('Choose a start date and an optional end date on or after it.')
+      if (state.fromGoal && !goals()[state.fromGoal])
+        return fail('This goal was deleted. Start a new commitment from Personal Commitments.')
       const plan = {...state.original,...(state.fromGoal?{area:goals()[state.fromGoal].area,alignment:[{date:today(),ids:[state.fromGoal]}]}:{}),title:title.trim(),purpose:purpose.trim(),target,frequency,start,end,status,
         linkedIds:[...state.links]}
       if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,preserveTerms(state.original,plan))
@@ -1955,11 +1967,19 @@
     render()
   }
 
-  const goals = () => replica.view.data.goals ?? {}
-  const horizons = ['Annual','Three years','Five years','Custom']
+  // Resolve links against one projection per revision or local edit, even in long reviews.
+  let goalCache, goalRecords
+  function goals() {
+    if (goalCache !== replica.cache) {
+      goalRecords = replica.view.data.goals ?? {}
+      goalCache = replica.cache
+    }
+    return goalRecords
+  }
+  const horizons = [...Journal.goalHorizons,'Custom']
   const goalIds = () => Object.keys(goals()).filter(id=>id.startsWith('goal-'))
   const plans = () => Object.entries(planRecords()).filter(([,r])=>Journal.validPlan(r?.plan))
-  const aligned = p => p.alignment?.at(-1) || {ids:[]}
+  const aligned = p => availableAlignment(p.alignment?.at(-1))
   const supports = (p,id) => aligned(p).ids.includes(id)
   const livePlan = (p,d) => p.status==='Active' && p.start<=d && (!p.end || p.end>=d)
   function consistency(record,id,now,logs=progress(record,now,false).logs) {
@@ -1987,9 +2007,9 @@
     }
     return results
   }
-  function supportInfo(id,rowsFor) {
+  function supportInfo(id,rowsFor,records=plans()) {
     const now = today()
-    const rows = plans().filter(([,r])=>supports(r.plan,id)).map(([key,r])=>{
+    const rows = records.filter(([,r])=>supports(r.plan,id)).map(([key,r])=>{
       const p = r.plan
       const span = p.frequency==='Daily'?{start:now,end:now,label:now}:reviewPeriod(p.frequency,now)
       const active = livePlan(p,now)
@@ -2002,18 +2022,19 @@
         btn('detach','Unlink','le-ghost',key+':'+id)+'</article>'}
     })
     const periods = rows.filter(r=>r.active).flatMap(r=>r.past)
-    const rate = periods.filter(x=>x.count>=x.target).length/periods.length
+    const met = periods.filter(x=>x.count>=x.target).length
+    const rate = met/periods.length
     const status = goals()[id].status
     const health = status!=='Active'?status:!rows.length?'No supporting commitments':
       !rows.some(r=>r.active)?'Needs attention':periods.length<2?'Building history':
       rate>=.8?'On track':rate>=.5?'Needs attention':'At risk'
-    return {health,rows}
+    return {health,rows,met,total:periods.length}
   }
   function alignmentHistory(p,id) {
     return (p.alignment||[]).map((a,i,list)=>{
       const prior = list[i-1]?.ids||[]
       const changes = [...new Set([...prior,...a.ids])].filter(k=>(!id||id===k)&&prior.includes(k)!==a.ids.includes(k))
-        .map(k=>(a.ids.includes(k)?'Linked · ':'Unlinked · ')+esc(id?p.title:goals()[k]?.title||k))
+        .map(k=>(a.ids.includes(k)?'Linked · ':'Unlinked · ')+esc(id?p.title:goals()[k]?.title||'Deleted goal'))
       if (!id && !!a.independent!==!!list[i-1]?.independent) changes.push(a.independent?'Independent':'Independent designation removed')
       return changes.length?'<p class="le-mini">'+a.date+' · '+changes.join(' · ')+'</p>':''
     }).join('')
@@ -2032,21 +2053,6 @@
       (plans().filter(([,r])=>!supports(r.plan,id)).map(([k,r])=>btn('attach',esc(r.plan.title)+(aligned(r.plan).independent?' · replaces independent status':''),'le-ghost',k+':'+id)).join('')||'No other commitments')+
       '</details><details><summary>Alignment history</summary>'+plans().map(([,r])=>alignmentHistory(r.plan,id)).join('')+'</details>'
   }
-  function alignmentReview(info) {
-    const active = goalIds().filter(k=>goals()[k].status==='Active')
-    const current = plans().filter(([,r])=>livePlan(r.plan,today()))
-    const groups = [
-      ['Active goals',active],['With support',active.filter(k=>info[k].rows.length)],
-      ['Without support',active.filter(k=>!info[k].rows.length)],
-      ['Active commitments',current],['Linked commitments',current.filter(([,r])=>aligned(r.plan).ids.length)],
-      ['Independent commitments',current.filter(([,r])=>aligned(r.plan).independent)],
-      ['Goals needing attention',active.filter(k=>['At risk','Needs attention','No supporting commitments'].includes(info[k].health))],
-      ['Unlinked commitments to review',current.filter(([,r])=>!aligned(r.plan).ids.length&&!aligned(r.plan).independent)]
-    ]
-    return '<section class="le-look"><h3>Alignment Review</h3><p class="le-mini">Active goals and current commitments</p>'+
-      groups.map(([name,list])=>'<details><summary>'+name+' · '+list.length+'</summary>'+(list.map(k=>Array.isArray(k)?btn('seePlan',esc(k[1].plan.title),'le-ghost',k[0]):btn('seeGoal',esc(goals()[k].title)+' · '+info[k].health,'le-ghost',k)).join('')||'None')+'</details>').join('')+
-      '<details><summary>How Goal Health works</summary><p>Consistency measures follow-through. Mark goals and milestones manually. We pool up to four finished periods per active commitment since linking. Partial periods, pauses and changes mid-period are excluded. Fewer than two periods means Building history. Meeting at least 80% of targets is On track, 50–79% Needs attention, below 50% At risk. Missing or inactive support also appears in attention.</p></details></section>'
-  }
   function goalSummary(p) {
     return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
       <h3 style="white-space:pre-wrap">${esc(p.title)}</h3>
@@ -2055,23 +2061,145 @@
         (p.milestoneDates?.find(x=>x.text===s.trim())?' · '+esc(p.milestoneDates.find(x=>x.text===s.trim()).date):'')+'</li>').join('')+'</ol>' : ''}
       <div class="le-row">${p.linkedIds.map(get).filter(Boolean).map(x=>btn('read',esc(x.title),'le-ghost',x.id)).join('')}</div>`
   }
+  const goalLabels = {
+    'Five years':'5-year goals', 'Three years':'3-year goals', Annual:'Annual goals',
+    Quarterly:'Quarterly goals', Monthly:'Monthly milestones', Weekly:'Weekly priorities',
+    Daily:'Daily actions', Custom:'Custom goals'
+  }
+  const goalHorizon = id => goals()[id]?.horizon || 'Annual'
+  function parentGoalOptions(id, horizon, parent) {
+    const db = goals()
+    const names = [...(db.vision?['vision']:[]), ...goalIds()]
+      .filter(key=>Journal.canParentGoal(db,id,horizon,key))
+    const option = key => {
+      const label = key==='vision'?'My life vision':goalHorizon(key)+' · '+db[key].title
+      return '<option value="'+esc(key)+'"'+(key===parent?' selected':'')+'>'+esc(label)+'</option>'
+    }
+    const invalid = parent && !names.includes(parent)
+    return '<option value="">Standalone goal</option>'+
+      (invalid?'<option selected value="'+esc(parent)+'">Choose a different parent</option>':'')+
+      names.map(option).join('')
+  }
+  // Read progress from the records that own it. Moving an intention or changing
+  // a goal's parent must never increment a second counter or finish a parent.
+  function goalProgress(data) {
+    const db = data.goals || {}
+    const paths = new Map(Object.keys(db).map(id=>[id,Journal.goalPath(db,id)]))
+    const children = new Map(), activity = new Map()
+    const priorities = CompassFlow.priorityIndex(data)
+    const active = CompassFlow.active(data)
+    const add = (group,id,row) => {
+      if (!group.has(id)) group.set(id,[])
+      group.get(id).push(row)
+    }
+    for (const [id,path] of paths) if (path.length>1) add(children,path[1],id)
+    for (const [slot,record] of Object.entries(data.focus||{})) {
+      const [period,date] = slot.split(':')
+      if (!['day','week'].includes(period)) continue
+      for (const item of record.items) {
+        if (item.to || item.status==='Rescheduled') continue
+        const targets = CompassFlow.goalIdsForItem(data,item,priorities)
+        const ancestors = new Set(targets.flatMap(id=>paths.get(id)||[]))
+        for (const id of ancestors) add(activity,id,{item,date,period})
+      }
+    }
+    const tally = rows => rows.filter(x=>x.status==='Completed').length+' / '+rows.length
+    const goalLink = id => link('seeGoal',id==='vision'?'My life vision':
+      goalHorizon(id)+' · '+db[id].title+' · '+(db[id].status==='Abandoned'?'Retired':db[id].status||'Active'),id)
+    function detail(id) {
+      const ancestors = (paths.get(id)||[]).slice(1).reverse()
+      const childIds = children.get(id)||[]
+      const rows = (activity.get(id)||[]).sort((a,b)=>b.date.localeCompare(a.date))
+      const plans = active.filter(p=>p.goal===id)
+      const show = (period,title) => {
+        const list = rows.filter(row=>row.period===period)
+        return !list.length?'':'<details><summary>'+title+' · '+tally(list.map(x=>x.item))+' completed</summary>'+
+          list.map(({item,date})=>link('fwOpen',date+' · '+item.title+' · '+item.status,
+            (period==='day'?'fwTrack:':'fwWeek:')+date)).join('')+'</details>'
+      }
+      const next = id==='vision'?0:Journal.goalHorizons.indexOf(goalHorizon(id))+1
+      const canAdd = id==='vision'||db[id].status==='Active'
+      return '<div class="lc-goal-links">'+
+        (ancestors.length?'<h4>Supports</h4>'+ancestors.map(goalLink).join(''):'')+
+        (childIds.length?'<h4>Supporting goals · '+tally(childIds.map(k=>db[k]))+' completed</h4>'+
+          childIds.map(goalLink).join(''):'')+
+        plans.map(p=>link('lifePlan','My priorities · '+p.quarter+' · '+p.month,p.id)).join('')+
+        show('week','Weekly priorities')+show('day','Daily actions')+
+        (canAdd?'<div class="le-row">'+(next<Journal.goalHorizons.length?
+          btn('goalChild','Add supporting goal','le-ghost',id):'')+
+          (id==='vision'?'':(goalHorizon(id)==='Daily'?'':btn('goalWeek','Plan this week','le-link',id))+
+            btn('goalDay','Plan today','le-link',id))+'</div>':'')+'</div>'
+    }
+    return {detail,tally,priorities,active}
+  }
   function vision() {
-    cover('Life Vision & Goals','Looking ahead')
-    const info = Object.fromEntries(goalIds().map(id=>[id,supportInfo(id)]))
+    const data = replica.view.data
+    const period = Object.hasOwn(goalLabels,state.ref)?state.ref:''
+    const progress = goalProgress(data)
+    const ids = goalIds()
+    const group = h => ids.filter(id=>goalHorizon(id)===h)
+    const parts = {Annual:'annual',Quarterly:'quarter',Monthly:'month',Weekly:'week',Daily:'task'}
+    const scheduled = h => progress.active.filter(p=>p[parts[h]])
+    function currentItems(h) {
+      const slot = h==='Weekly'?'week:'+reviewPeriod('Weekly',today()).start:h==='Daily'?'day:'+today():''
+      return (data.focus?.[slot]?.items||[]).filter(x=>!x.to)
+    }
+    cover(period?goalLabels[period]:'Life Vision & Goals','Direction & Goals')
+    const records = plans()
+    const info = Object.fromEntries(ids.map(id=>[id,supportInfo(id,null,records)]))
     const card = id => {
       const p = goals()[id]
       return `<section class="le-look" style="overflow-wrap:anywhere">
         ${p ? goalSummary(p) : '<p>What do you want your life to look like?</p>'}
-        ${p?valueLinks('goal:'+id):''}
-        ${btn('goalEdit',id==='vision' ? (p?'Edit vision':'Write my vision') : 'Edit goal','le-ghost',id)}
+        ${p?valueLinks('goal:'+id)+progress.detail(id):''}
+        ${id==='vision' ? btn('goalEdit',p?'Edit vision':'Write my vision','le-ghost',id) :
+          '<div class="le-row">'+btn('goalEdit','Edit goal','le-ghost',id)+
+          btn('askDeleteGoal','Delete goal','le-ghost le-delete',id,'aria-haspopup="dialog"')+'</div>'}
         ${id==='vision'?'':supportingPlans(id,info[id])}
         ${p?.history.length ? '<details><summary>History · '+p.history.length+'</summary>'+p.history.map(old=>'<article><small>'+esc(old.changed)+'</small>'+goalSummary(old)+'</article>').join('')+'</details>' : ''}
       </section>`
     }
-    if(state.focusId) return '<div class="le-length le-plans">'+card(state.focusId)+'</div>'
-    return `<div class="le-length le-plans">${alignmentReview(info)}<h2>My life vision</h2>${card('vision')}
-      <div class="le-row"><h2>Long-term goals</h2>${btn('goalEdit','New goal','le-go')}</div>
-      ${Object.keys(goals()).filter(id=>id.startsWith('goal-')).map(card).join('')}</div>`
+    const page = content => '<div class="le-length le-plans">'+content+'</div>'
+    if(state.focusId && goals()[state.focusId]) return page(card(state.focusId)+link('vision','All planning periods'))
+    if (period) {
+      const selected = group(period)
+      const quick = {
+        Weekly:link('fwOpen','Open Weekly Focus','fwWeek:'+today()),
+        Daily:link('fwOpen','Plan my day','fwDay:'+today()),
+        Annual:link('lifePlan','My priorities'),
+        Quarterly:link('lifePlan','My priorities'),
+        Monthly:link('lifePlan','My priorities')
+      }
+      const part = parts[period]
+      const planned = scheduled(period)
+      const week = period==='Weekly'
+      const current = currentItems(period)
+      return page('<div class="le-row">'+
+        btn('goalEdit','New goal','le-go')+(quick[period]||'')+'</div>'+
+        (current.length?'<section class="le-look"><h3>'+(week?'This week':'Today')+'</h3>'+
+          current.map(x=>link('fwOpen',x.title+' · '+x.status,(week?'fwWeek:':'fwTrack:')+today())+
+            CompassFlow.trace(data,x,esc,link,progress.priorities)).join('')+'</section>':'')+
+        (planned.length?'<section class="le-look"><h3>My priorities</h3>'+
+          planned.map(p=>link('lifePlan',p[part]+(part==='month'?' · '+p.due:''),p.id)).join('')+'</section>':'')+
+        (selected.length?selected.map(card).join(''):'<p class="le-mini">No goals for this period yet. Add one here or skip this period.</p>')+
+        link('vision','All planning periods'))
+    }
+    const periods = Journal.goalHorizons.concat(group('Custom').length?['Custom']:[])
+    const overview = periods.map(h=>{
+      const list = group(h).map(k=>goals()[k])
+      const current = currentItems(h)
+      const count = scheduled(h).length
+      const detail = list.length?progress.tally(list)+' completed':
+        current.length?progress.tally(current)+(h==='Weekly'?' this week':' today'):
+        count?count+(count===1?' plan':' plans'):''
+      return btn('vision','<span>'+goalLabels[h]+'</span><small>'+detail+'</small>'+I('right',16),'lc-horizon',h)
+    }).join('')
+    return page('<div class="le-row">'+link('values','Personal Values & Life Principles')+'</div>'+
+      '<h2>My life vision</h2>'+card('vision')+
+      '<div class="le-row"><h2>Planning periods</h2>'+btn('goalEdit','New goal','le-go')+'</div>'+
+      '<p class="le-mini">Choose any period. Link a goal to a longer-term goal or directly to your vision.</p>'+
+      '<div class="lc-horizons">'+overview+'</div>'+
+      (ids.length?'<h2>All goals</h2>'+[...ids].sort((a,b)=>horizons.indexOf(goalHorizon(a))-horizons.indexOf(goalHorizon(b))).map(card).join(''):''))
   }
   function readMilestoneDates(form) {
     return [...form.querySelectorAll('[name="milestoneDue"]')].filter(el=>Journal.validDate(el.value))
@@ -2094,7 +2222,9 @@
     return `<form id="le-plan-form" class="le-length le-form le-plans">
       ${field(personal?'The life I want to build':'Goal','title')}
       ${personal?'':select('Life area','area',orderAreas(areas))+select('Horizon','horizon',horizons)+
-        '<label class="le-field">Custom target date<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
+        '<label class="le-field">Parent goal (optional)<select name="parentGoal">'+
+          parentGoalOptions(state.ref,p.horizon||'Annual',p.parentGoal)+'</select></label>'+
+        '<label class="le-field">Target date (required for Custom)<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
       ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')+'<div id="le-milestones">'+milestoneControls(p)+'</div>'}
       ${personal?'':`<details id="pg-completion" ${p.status==='Completed'?'open':''}><summary>Goal completion reflection · optional</summary>${PersonalGrowth.completion.map(([key,label])=>field(label,key)).join('')}</details>`}
       <details id="le-plan-links" ${state.sourcesOpen?'open':''}><summary>Memories, lessons &amp; decisions · <span id="le-linked-count">${stories.filter(x=>state.links.has(x.id)).length}</span></summary>
@@ -2116,16 +2246,23 @@
     delete fields.lookup
     fields.title = fields.title.trim()
     const fail = message => $('#le-plan-form .le-error').textContent = message
+    if (before && !goals()[id]) return fail('This goal was deleted on another device. Copy any edits you want to keep before leaving.')
     if (!fields.title) return fail('Describe what you want to achieve.')
     if (fields.horizon==='Custom' && !fields.deadline) return fail('Choose a custom target date.')
-    if (fields.horizon && fields.horizon!=='Custom') fields.deadline=''
-    const next = {...fields,linkedIds:[...state.links]}
+    if (id!=='vision' && !Journal.canSetGoalHierarchy(goals(),id,fields.horizon,fields.parentGoal))
+      return fail('Choose a longer-term parent or a standalone goal. Supporting goals need a shorter time frame.')
     const {history=[],changed,...old} = before || {}
+    const next = {...old,...fields,linkedIds:[...state.links]}
+    if (!fields.parentGoal) delete next.parentGoal
     if (!Journal.equal(old,next)) {
       const value = {...next,changed:today(),history:before?[{...old,changed},...history]:[]}
       if (!await savePlanEdit({type:'goal',id,before,value})) return
     }
     undo()
+    if (state.view==='vision' && state.ref && fields.horizon) {
+      state.ref=fields.horizon
+      state.offset=0
+    }
     render()
   }
   const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
@@ -2266,7 +2403,7 @@
   // any private modules or copy personal records into the navigation.
   const toolGroups = [
     ['Direction & Goals','visionTarget','Values, planning and follow-up',
-      ['vision','values','commitments','fwHome','fwWeek','rhIdeal','rhWeek','rhReview','follow']],
+      ['values','vision',...Journal.goalHorizons,'rhReview','commitments','fwWeek','fwHome','rhIdeal','rhWeek','follow']],
     ['People & Relationships','people','People, connections and shared memories',['people','relationships']],
     ['Dreams & Experiences','sun','Future plans, bucket list and adventures',['lsFuture','drHome','drAges','drTimeline']],
     ['Health & Well-being','heart','Health, energy, happiness and time',['haHome','wbEnergy','lsJoy','wbMeaning','ttHome','balance']],
@@ -2285,6 +2422,7 @@
     fwOrdinary:'Ordinary Days Worth Remembering'}
   const toolsLink = () => link('allTools','All Tools')
   function toolLink(key) {
+    if (Journal.goalHorizons.includes(key)) return link('vision',goalLabels[key],key)
     if(Object.hasOwn(dayTools,key))return link('fwOpen',dayTools[key],key+':'+today())
     return link(key,centers[key]||navs[key])
   }
@@ -2336,15 +2474,45 @@
   function allTools() {
     state.asOf=today()
     cover('All Tools','Life Compass')
-    return '<div class="le-length lc-directory">'+compassLinks()+toolGroups.map(([title,icon,hint,keys],i)=>
+    return '<div class="le-length lc-directory">'+toolGroups.map(([title,icon,hint,keys],i)=>
       toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
-      '<div class="le-row lc-tools-row">'+link('dashboard','Full Dashboard')+link('year','Review')+'</div></div>'
+      compassLinks()+'<div class="le-row lc-tools-row">'+link('dashboard','Full Dashboard')+link('year','Review')+'</div></div>'
+  }
+  // Use the same commitment history as Goal Health. A shared commitment
+  // needs one log lookup even when it supports several goals.
+  function alignmentReview(now) {
+    const records = plans(), logs = new Map(), items = []
+    const rowsFor = record => {
+      if (!logs.has(record)) logs.set(record,progress(record,now,false).logs)
+      return logs.get(record)
+    }
+    const item = (action,id,title,reason) => btn(action,
+      '<span class="lc-copy"><span>'+esc(title)+'</span><small>'+esc(reason)+'</small></span>'+I('arrow',15),
+      'le-link',id)
+    for (const id of goalIds()) {
+      const goal = goals()[id]
+      if (goal.status!=='Active') continue
+      const {health,met,total} = supportInfo(id,rowsFor,records)
+      if (!['No supporting commitments','Needs attention','At risk'].includes(health)) continue
+      const reason = health==='No supporting commitments'?'No supporting commitments':
+        !total?'No active commitments':'Met '+met+' of '+total+' recent targets'
+      items.push(item('seeGoal',id,goal.title,'Goal · '+reason))
+    }
+    for (const [id,{plan}] of records) {
+      if (!livePlan(plan,now)) continue
+      const {ids,independent} = aligned(plan)
+      if (!ids.length && !independent)
+        items.push(item('seePlan',id,plan.title,'Commitment · Link to a goal or mark independent'))
+    }
+    if (!items.length) return ''
+    const hint = items.length===1?'1 item needs attention':items.length+' items need attention'
+    return toolGroup('alignment','Alignment Review','visionTarget',hint,items.join(''))
   }
   function reviewMenu() {
     const group=(key,title,icon,hint,keys)=>toolGroup(key,title,icon,hint,keys.map(toolLink).join(''))
-    return '<div class="le-length lc-directory">'+compassLinks()+
+    return '<div class="le-length lc-directory">'+compassLinks()+alignmentReview(state.asOf)+
       toolGroup('periods','My Reviews','calendar','Weekly, monthly, quarterly and yearly',
-        reviewKinds.map(k=>link('guide',k,k)).join('')+toolLink('rhReview'))+
+        reviewKinds.map(k=>link('guide',k,k)).join('')+link('rhReview','Reflect on how I spent my time'))+
       group('balance','Life Balance','compare','Life areas, priorities and tracked time',['balance','ttHome','wbMeaning','wbEnergy'])+
       group('discover','Discoveries','star','Patterns, insights and personal growth',['fwPatterns','patterns','insights','growth','lessons','decisions'])+
       group('story','My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf'])+
@@ -2962,7 +3130,7 @@
       ...centers, haHome:'Healthy aging',haEditor:'Private entry',haSection:'Healthy aging',haExample:'Example',haSecurity:'Health lock', fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
     }
-    $('.le-navtitle').textContent = title[v] || ''
+    $('.le-navtitle').textContent = v==='vision' && Object.hasOwn(goalLabels,state.ref) ? goalLabels[state.ref] : title[v] || ''
     $('.le-leading').innerHTML = child
       ? btn('back', isJournalEditor() || state.direct ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
@@ -3666,7 +3834,18 @@
     }
     const review = conflicts
       .map(
-        (c, i) => ['compassPlan','lifeAssessment'].includes(replica.cache.pending[c.index]?.type)?
+        (c, i) => c.goalLinkError?
+          '<section class="le-saved"><h3>'+esc(c.mine?.title || 'Goal link')+'</h3><p>'+esc(c.goalLinkError)+'</p>'+
+          '<details><summary>Review my pending edit</summary><blockquote>'+value(c.mine)+'</blockquote></details>'+
+          btn('theirs','Discard pending edit','le-ghost',i)+'</section>':
+          replica.cache.pending[c.index]?.type==='deleteGoal'?
+          '<section class="le-saved"><h3>'+esc(c.other.title)+'</h3><p>This goal changed on another device. It was kept. Review the updated goal before deleting it again.</p>'+
+          btn('theirs','Keep updated goal','le-ghost',i)+'</section>':
+          replica.cache.pending[c.index]?.type==='goal' && c.field==='id'?
+          '<section class="le-saved"><h3>'+esc(c.mine.title)+'</h3><p>This goal was deleted on another device. Copy any edits you want to keep before discarding them.</p>'+
+          '<details><summary>Review my pending edit</summary><blockquote>'+value(c.mine)+'</blockquote></details>'+
+          btn('theirs','Discard pending edit','le-ghost',i)+'</section>':
+          ['compassPlan','lifeAssessment'].includes(replica.cache.pending[c.index]?.type)?
           '<section class="le-saved"><h3>'+(replica.cache.pending[c.index].type==='compassPlan'?'My priorities':'Life Assessment')+'</h3>'+
           '<p>Another device saved a change first. Using the synced version discards this pending edit.</p>'+
           '<details><summary>Review my pending edit</summary>'+pendingSummary(c.mine)+'</details>'+
@@ -3852,21 +4031,57 @@
     return commitEditor(op)
   }
 
-  function askDelete() {
-    const item = get(state.ref)
-    const reading = state.view === 'read'
-    if (!item || (reading ? item.raw.decision : state.view !== 'edit' || !item.journal || !editor)) return
+  function confirmDeletion(title, message, label, accept) {
     const dialog = document.createElement('dialog')
     dialog.className = 'le-delete-dialog'
     dialog.setAttribute('aria-labelledby', 'le-delete-title')
-    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(item.raw.title || item.title) + '”?</strong>' +
-      '<p>' + (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.</p>' +
+    dialog.setAttribute('aria-describedby', 'le-delete-message')
+    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(title) + '”?</strong>' +
+      '<p id="le-delete-message">' + esc(message) + '</p>' +
       '<button type="button" class="le-header-link" autofocus>Cancel</button>' +
-      '<button type="button" class="le-header-link le-delete">Delete entry</button>'
+      '<button type="button" class="le-header-link le-delete">' + esc(label) + '</button>'
     dialog.onclose = () => dialog.remove()
     dialog.querySelector('button').onclick = () => dialog.close()
     dialog.lastElementChild.onclick = () => {
       dialog.close()
+      return accept()
+    }
+    app.append(dialog)
+    dialog.showModal()
+  }
+
+  function askDeleteGoal(id) {
+    const before = goals()[id]
+    if (state.view !== 'vision' || !before || !/^goal-[a-f0-9]+$/.test(id)) return
+    const hasChildren = () => goalIds().some(key=>goals()[key].parentGoal===id)
+    const blocked = 'Move or unlink the supporting goals before deleting this goal.'
+    if (hasChildren()) return notify(blocked)
+    const current = state
+    confirmDeletion(before.title,
+      'This deletes the goal, its milestones and its history on all synced devices. Linked commitments and memories stay. You can’t undo this.',
+      'Delete goal', async () => {
+        if (saving || current !== state) return
+        if (hasChildren()) return notify(blocked)
+        if (!Journal.equal(goals()[id],before)) return notify('This goal changed. Review it before deleting.')
+        if (replica.view.conflicts.some(c=>c.id===id)) return notify('Resolve this goal’s sync conflict first.')
+        const offset = state.focusId ? 0 : scroller.scrollTop
+        const saved = await savePlanEdit({type:'deleteGoal',id,before})
+        // During the save, updated() deferred any concurrent rename received by the browser.
+        if (browser && goals()[id] && renderedCache !== replica.cache) render(offset)
+        if (!saved) return
+        if (goals()[id]) return notify('This goal changed. Review it in Journal sync.')
+        delete state.focusId
+        render(offset)
+        notify('Goal deleted')
+      })
+  }
+
+  function askDelete() {
+    const item = get(state.ref)
+    const reading = state.view === 'read'
+    if (!item || (reading ? item.raw.decision : state.view !== 'edit' || !item.journal || !editor)) return
+    const message = (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.'
+    confirmDeletion(item.raw.title || item.title, message, 'Delete entry', () => {
       const current = get(item.id)
       if (saving || state.ref !== item.id || !current) return
       if (reading) {
@@ -3875,9 +4090,7 @@
       }
       if (!editor || !current.journal) return
       return commitEditor(Journal.patch(current.raw, { archived: true, deletedAt: new Date().toISOString() }), true)
-    }
-    app.append(dialog)
-    dialog.showModal()
+    })
   }
 
   async function commitEditor(op, deleting = false) {
@@ -4269,12 +4482,15 @@
             linkedIds:[...g.hits.keys()]}
           break
         }
+        case 'askDeleteGoal': return askDeleteGoal(value)
         case 'seeGoal':
         case 'seePlan':
+          if (action==='seeGoal' && !goals()[value]) return notify('This goal is no longer available.')
           change(action==='seeGoal'?'vision':'commitments')
           state.focusId=value
           break
         case 'fromGoal':
+          if (!goals()[value]) return notify('This goal is no longer available.')
           openPlan(null,{linkedIds:goals()[value].linkedIds})
           state.fromGoal=value
           break
@@ -4282,6 +4498,7 @@
         case 'detach':
         case 'independent': {
           const [key,id]=value.split(':')
+          if (action==='attach' && !goals()[id]) return notify('This goal is no longer available.')
           const p=planRecords()[key].plan
           const a=aligned(p)
           const ids=new Set(a.ids)
@@ -4359,12 +4576,26 @@
           offset = scroller.scrollTop
           break
         }
-        case 'goalEdit':
-          change('goalEditor',value || planId('goal'))
+        case 'goalWeek':
+        case 'goalDay':
+          if (goals()[value]?.status!=='Active') return notify('Choose an active goal.')
+          change(action==='goalWeek'?'fwWeek':'fwDay',today())
+          state.fromGoal=value
+          break
+        case 'goalChild':
+        case 'goalEdit': {
+          const child = action==='goalChild'
+          if (value && (child || value!=='vision') && !goals()[value]) return notify('This goal is no longer available.')
+          const period = state.view==='vision' && horizons.includes(state.ref)?state.ref:'Annual'
+          const next = value==='vision'?0:Journal.goalHorizons.indexOf(goalHorizon(value))+1
+          if (child && next>=Journal.goalHorizons.length) return
+          change('goalEditor',child || !value?planId('goal'):value)
           state.original = goals()[state.ref] ?? null
-          state.values = {...state.original}
+          state.values = state.original?{...state.original}:child?
+            {area:goals()[value].area,parentGoal:value,horizon:Journal.goalHorizons[next]}:{horizon:period}
           state.links = new Set(state.values.linkedIds || [])
           break
+        }
         case 'goalSave': return saveGoal()
         case 'allTools':
         case 'dashboard':
@@ -4381,7 +4612,7 @@
         case 'lessons':
         case 'decisions':
         case 'follow':
-          change(action)
+          change(action,action==='vision' && Object.hasOwn(goalLabels,value)?value:'')
           if(action==='follow') state.statusFilter=statuses.includes(value)?value:'Open'
           break
         case 'actionStatus':

@@ -130,17 +130,79 @@ window.CompassFlow = (() => {
     return {type:'compassPlan',id:p.id,before:old,value:p,links}
   }
 
-  function trace(data,item,esc,link) {
+  // A moved intention keeps its original priority ID, even across weeks.
+  function priorityIndex(data) {
+    const priorities = new Map()
+    for (const [key,record] of Object.entries(data.focus||{})) {
+      if (!key.startsWith('week:')) continue
+      for (const priority of record.items) priorities.set(priority.id,{priority,date:key.slice(5)})
+    }
+    return priorities
+  }
+  function priorityForItem(data,item,index) {
+    if (item.priority) return (index||priorityIndex(data)).get(item.priority)
+  }
+  function linkedGoals(data,item,priority) {
+    return [...new Set([item.goal,priority?.goal])].filter(id=>id && Object.hasOwn(data.goals||{},id) && data.goals[id])
+  }
+  function goalIdsForItem(data,item,index) {
+    return linkedGoals(data,item,priorityForItem(data,item,index)?.priority)
+  }
+  function goalForItem(data,item,index) {
+    return goalIdsForItem(data,item,index)[0]||''
+  }
+  function trace(data,item,esc,link,index) {
     const plan = data.compassPlans?.[item.compass]
-    if (!plan) return ''
-    const p = [plan,...plan.history].find(v=>v.dayItem===item.id || v.weekItem===item.id)
-    if (!p) return ''
-    const lines = [['This week',p.week],['This month',p.month+' · '+p.due],['This quarter',p.quarter],['This year',p.annual]]
-    return '<details class="lc-plan-trace"><summary>Why this matters · '+esc(p.dimension)+'</summary><dl>'+
-      lines.map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>'+
-      (data.goals?.[p.goal]?link('seeGoal','View goal',p.goal):'')+
-      (data.lifeAssessments?.[p.assessment]?link('lifeAssessment','View assessment',p.assessment):'')+
-      (!plan.archived?link('lifePlan','Review plan',p.id):'')+'</details>'
+    const p = plan && [plan,...(plan.history||[])].find(v=>v.dayItem===item.id || v.weekItem===item.id)
+    const {priority,date} = priorityForItem(data,item,index)||{}
+    const db = data.valuesLibrary||{}
+    const goals = new Set(), refs = new Set()
+    const collect = key => {
+      for (const id of db[key]?.refs||[]) {
+        refs.add(id)
+        if (db[id]?.kind==='principle')
+          for (const value of db[id].refs||[]) if (db[value]?.kind==='value') refs.add(value)
+      }
+    }
+    const follow = id => {
+      if (id) for (const key of Journal.goalPath(data.goals,id)) goals.add(key)
+    }
+    const items = priority ? [item,priority] : [item]
+    for (const id of linkedGoals(data,item,priority)) follow(id)
+    follow(p?.goal)
+    for (const x of items) {
+      collect('item:'+x.id)
+      if (!x.plan) continue
+      collect('plan:'+x.plan)
+      const alignment = data.commitments?.[x.plan]?.plan?.alignment?.at(-1)
+      if (!alignment?.independent) for (const id of alignment?.ids||[]) follow(id)
+    }
+    for (const id of goals) collect('goal:'+id)
+
+    const lines = []
+    if (priority && (!p || priority.title===p.week))
+      lines.push(['This week',link('fwOpen',priority.title,'fwWeek:'+date)])
+    else if (p) lines.push(['This week',esc(p.week)])
+    if (p) lines.push(['This month',esc(p.month+' · '+p.due)])
+    const quarter = p?.quarter || item.quarter || priority?.quarter
+    if (quarter) lines.push(['This quarter',esc(quarter)])
+    // Keep the original Compass plan text when the linked goal has since changed.
+    if (p && data.goals?.[p.goal]?.title!==p.annual) lines.push(['This year',esc(p.annual)])
+    for (const id of goals) {
+      const g = data.goals[id]
+      const title = id==='vision'?'Vision':g.horizon||'Goal'
+      const reason = g.why && g.why!==p?.dimension ? '<div class="le-mini">'+esc(g.why)+'</div>' : ''
+      lines.push([title,link('seeGoal',g.title||title,id)+reason])
+    }
+    for (const [kind,label] of [['principle','Principles'],['value','Values']]) {
+      const ids = [...refs].filter(id=>db[id]?.kind===kind)
+      if (ids.length) lines.push([label,ids.map(id=>link('pvDetail',db[id].title,id)).join('')])
+    }
+    if (!lines.length) return ''
+    return '<details class="lc-plan-trace"><summary>Why this matters'+(p?.dimension?' · '+esc(p.dimension):'')+'</summary><dl>'+
+      lines.map(([k,html])=>'<dt>'+esc(k)+'</dt><dd>'+html+'</dd>').join('')+'</dl>'+
+      (p && data.lifeAssessments?.[p.assessment]?link('lifeAssessment','View assessment',p.assessment):'')+
+      (p && !plan.archived?link('lifePlan','Review plan',p.id):'')+'</details>'
   }
   function mount(el,{view,ref,assessment,replica,now,ctxToday,stories,planId,reviewPeriod,drafts,persistDrafts,
     draftsReadable,savePlanEdit,notify,open,close,reload}) {
@@ -196,14 +258,21 @@ window.CompassFlow = (() => {
     }
     const plans=active(data).map(p=>({...Object.fromEntries(keys.map(k=>[k,p[k]])),
       status:status(data,p,now),scheduledDate:latestAction(data,p)?.date || ''}))
-    const goals=Object.entries(data.goals||{}).filter(([id,g])=>id!=='vision' && g.status==='Active')
-      .map(([id,g])=>({id,title:g.title}))
+    // The guided plan always includes an annual outcome. Keep shorter goals
+    // in their own period or in the weekly and daily focus editors.
+    const goals=Object.entries(data.goals||{}).filter(([id,g])=>id!=='vision' && g.status==='Active' &&
+      Journal.goalHorizons.indexOf(g.horizon)<=Journal.goalHorizons.indexOf('Annual'))
+      .map(([id,g])=>({id,title:g.title,horizon:g.horizon||'Annual',
+        parents:Journal.goalPath(data.goals,id).slice(1).reverse().map(key=>{
+          const parent=data.goals[key]
+          return {label:key==='vision'?'Vision':parent.horizon||'Goal',title:parent.title}
+        })}))
     const commitments=Object.entries(data.commitments||{}).filter(([,r])=>r.plan?.status==='Active')
       .map(([id,r])=>({id,title:r.plan.title}))
     const record = records.find(r=>r.id===(draft?.assessment||assessment||data.compassPlans?.[ref]?.assessment)) ||
       records.find(r=>r.priorities.length) || records[0] || null
     CompassPlan.mount(el,{today:now,areas:LifeAssessment.areas,record,plans,draft:copy(draft||null),
-      goals,commitments,openId:ref,onClose,onDraft,
+      goals,commitments,openId:ref,onClose,onDraft,onDirection:()=>open('vision',''),
       onSave:p=>commit(p,'save'),onActivate:p=>commit(p,'activate'),
       onArchive:p=>confirmArchive(el,()=>commit(p,'archive'))})
   }
@@ -220,5 +289,5 @@ window.CompassFlow = (() => {
       dialog.showModal()
     })
   }
-  return {mount,trace,operation,status,active}
+  return {mount,trace,priorityIndex,goalIdsForItem,goalForItem,operation,status,active}
 })()

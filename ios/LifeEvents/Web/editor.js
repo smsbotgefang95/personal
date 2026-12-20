@@ -8,6 +8,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
   const guided = journal && reviewKinds.includes(review?.kind)
+  const reviewTag = guided && mode==='new' && !raw ? review.kind+' Review' : ''
+  const tagsForSave = input => Journal.entryTags(reviewTag ? reviewTag+', '+input : input).join(', ')
   const quarterly = review?.kind==='Quarterly' && journal
   const quarter = quarterly && !raw ? draft?.quarter ?? quarterSnapshot(review) : null
   function planningFields() {
@@ -97,6 +99,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const yearly = raw && Journal.isYearly(raw)
   const initialAreas = draft ? draft.originalAreas.map((name) => areas.indexOf(name)) : [...(selected || [])]
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
+  if (reviewTag && !selected.length && areas.includes('Life Vision')) selected.push(areas.indexOf('Life Vision'))
   const initial = {}
   function rating(key, label, options) {
     // An older energy effect must survive edits that leave the level untouched.
@@ -367,6 +370,11 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         notes.form.elements.namedItem(name).value = draft.fields[name] ?? initial[name]
       }
     }
+    // Prefill after restoring older drafts, before the tag picker mounts.
+    if (reviewTag) {
+      const tags = notes.form.elements.namedItem('entryTags')
+      tags.value = tagsForSave(tags.value)
+    }
     if (guided) {
       const panel = notes.form.querySelector('.le-writing')
       panel.addEventListener('click', event => {
@@ -458,7 +466,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     if (!Journal.equal(files,raw?.journalFiles ?? [])) fields.journalFiles = files.slice()
     for (const [key, original] of Object.entries(initial)) {
       const input = controls.namedItem(key).value
-      const value = key === 'entryTags' ? Journal.entryTags(input).join(', ') : input
+      const value = key === 'entryTags' ? tagsForSave(input) : input
       if (key === 'entryTags' && value === original) continue
       if (value !== original || (mode === "new" && !["mood","energy","outcomeMatch"].includes(key))) fields[key] = value
     }

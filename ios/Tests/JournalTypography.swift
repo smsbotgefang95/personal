@@ -7,7 +7,7 @@ struct JournalTypography {
     @MainActor static func main() async throws {
         _ = NSApplication.shared
         var failed = false
-        for file in ["ios/LifeEvents/Web/journal.css"] {
+        for file in ["ios/LifeEvents/Web/journal.css", "assets/life-timeline.css"] {
             let css = try String(contentsOfFile: file, encoding: .utf8)
             let script = try String(contentsOfFile: "ios/LifeEvents/Web/editor.js", encoding: .utf8)
             for width in [320, 375, 402, 759, 760, 1024] {
@@ -20,10 +20,12 @@ struct JournalTypography {
                     document.body.innerHTML = `
                       <main id="le-journal"><div id="le-content">
                         <section class="le-length le-detail le-prose">
-                          <h2>春日散步 · A walk in the park</h2>
-                          <p class="le-note"><span>A</span><span class="le-paragraph-gap"></span><span>B</span></p>
+                          <div class="le-entry-text">
+                            <h2>春日散步 · A walk in the park</h2>
+                            <p class="le-note"><span>A</span><span class="le-paragraph-gap"></span><span>B</span></p>
+                          </div>
                         </section>
-                        <div class="le-length"><form id="le-editor" class="le-form"><div class="le-field">
+                        <div class="le-length"><form id="le-editor" class="le-form"><div class="le-field"><span id="le-body-label">Journal</span>
                           <div class="le-rich le-note-editor" contenteditable="true"><div><span>A</span></div><div class="le-blank-row"><br></div><div><span>B</span></div></div>
                         </div></form></div>
                       </div></main>`
@@ -40,7 +42,7 @@ struct JournalTypography {
                         parseFloat(edit.fontSize) === (innerWidth <= 759 ? 16 : 15)))
                     }
                     const reader = document.querySelector('.le-note')
-                    const title = document.querySelector('.le-detail > h2')
+                    const title = document.querySelector('.le-detail .le-entry-text > h2')
                     const heading = document.createElement('span')
                     heading.className = 'le-section-title'
                     heading.textContent = 'Morning'

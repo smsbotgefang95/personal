@@ -39,11 +39,18 @@ function transport(server, errors) {
       const method = init.method || 'GET'
       const headers = new Headers(init.headers)
       const mode = headers.get('X-Life-Journal')
+      assert.equal(headers.has('Authorization'), false)
+      // The public site updater polls independently of the journal transport.
+      if (url === '/site-revisions.json') {
+        assert.equal(method, 'GET')
+        assert.equal(mode, null)
+        assert.equal(init.body, undefined)
+        return Response.json({ 'life-events.html': { 'life-events.html': 'a'.repeat(64) } })
+      }
       const body = init.body ? JSON.parse(init.body) : null
       assert.equal(new URL(url, 'https://example.test').href, 'https://example.test/api/life-journal')
       assert.equal(init.credentials, 'same-origin')
       assert.equal(init.cache, 'no-store')
-      assert.equal(headers.has('Authorization'), false)
       const respond = (status, value) => {
         server.log.push({ mode, method, status, body })
         return Response.json(value, { status })
@@ -158,8 +165,13 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
     }
   }
   const click = async (name, value) => {
+    if (name === 'entryText') {
+      get('.le-detail .le-entry-text').click()
+      return settle()
+    }
     if (name === 'choose') {
-      const input = select('#le-area-query')
+      const input = get('#le-area-query')
+      showDetails(get, input)
       input.focus()
       input.click()
       const option = [...select('#le-area-options').children].find(o => o.lastElementChild.textContent === value)
@@ -182,7 +194,7 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
   }
   const edit = async () => {
     await click('read', 'first')
-    await click('edit')
+    await click('entryText')
   }
   const ready = () => get('#web-gate').hidden && !!select('#le-period')
   await settle()
@@ -190,8 +202,17 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
   return { server, select, get, click, field, focus, edit, wait, ready }
 }
 
+function showDetails(get, field) {
+  const panel = field.closest('.page-options')
+  if (panel?.hidden) {
+    get('[data-page=tags]').click()
+    assert.equal(panel.hidden, false)
+  }
+}
+
 function peoplePicker(get) {
   const query = get('#le-person-query[role="combobox"]')
+  showDetails(get, query)
   for (const id of ['#le-tag-query', '#le-person-query']) {
     assert.equal(get(id).hasAttribute('placeholder'), false)
   }
@@ -246,7 +267,7 @@ test('phone event picker adds an existing person by tap and a new name with Ente
   const added = server.data.events.find((e) => e.title === 'A walk with friends')
   assert.equal(added.people, 'Test person, 林小雨')
   assert.deepEqual(server.data.events.filter((e) => e.id !== added.id), fixture().events)
-  await click('edit')
+  await click('entryText')
   const edited = peoplePicker(get)
   assert.deepEqual(edited.names(), ['Test person', '林小雨'])
   edited.type('')
@@ -304,7 +325,9 @@ test('mixed comma paste deduplicates names and removing one tag preserves unrela
 
 test('cancelling person edits and changing only the title preserves the original people string', async (t) => {
   const data = fixture()
-  data.events[0].people = '  Test person， 李老师 , Alex  '
+  Object.assign(data.events[0], {
+    entryType: 'journal', entryTime: '09:30', entryTags: 'Reflection', people: '  Test person， 李老师 , Alex  ',
+  })
   const original = structuredClone(data)
   const { server, edit, get, click, field } = await screen(t, { data })
   await edit()
@@ -314,10 +337,11 @@ test('cancelling person edits and changing only the title preserves the original
   picker.type('Taylor')
   picker.key('Enter')
   assert.deepEqual(picker.names(), ['Alex', 'Taylor', '李老师'])
-  await click('back')
+  get('.le-discard summary').click()
+  await click('discard')
   assert.deepEqual(server.data, original)
   assert.equal(server.revision, 7)
-  await click('edit')
+  await click('entryText')
   assert.deepEqual(peoplePicker(get).names(), ['Alex', 'Test person', '李老师'])
   field('title', 'Only the title changed')
   await click('save')
@@ -732,14 +756,18 @@ test('journal draft survives reload, requires an area and retries the same ID af
   assert.equal(saved.area, 'Health')
   assert.equal(saved.areas.length, 2)
   assert.ok(Date.parse(saved.createdAt))
-  assert.equal(get('.le-detail .le-note').textContent, notes)
+  const displayed = get('.le-detail .le-note')
+  const gap = get('.le-detail .le-note .le-paragraph-gap')
+  assert.equal(displayed.querySelectorAll('.le-paragraph-gap').length, 1)
+  assert.deepEqual([gap.previousSibling.textContent, gap.nextSibling.textContent], notes.split('\n\n'))
   assert.equal(select('.le-detail b'), null)
   assert.equal(get('.le-detail').ownerDocument.defaultView.sessionStorage.getItem('life-journal-drafts'), null)
-  await click('edit')
+  await click('entryText')
   await click('choose','Health')
   await click('choose','Intellectual')
   await click('save')
   assert.match(get('.le-error').textContent, /life area/)
+  get('.le-discard summary').click()
   await click('discard')
   assert.equal(server.revision, 8)
 })
@@ -750,7 +778,7 @@ test('editing an untitled journal entry requires a title before saving', async t
     notes: 'Old notes', title: '', area: 'Health', date: '2024-04-10' })
   const { click, field, get, server } = await screen(t, { data })
   await click('read', 'legacy')
-  await click('edit')
+  await click('entryText')
   field('notes', 'Updated notes')
   await click('save')
   assert.equal(server.revision, 7)
@@ -779,13 +807,15 @@ test('timeline filters, same-day order, local editing and disjoint changes', asy
   assert.deepEqual(ids(), ['21:00', '08:30'])
   assert.match(get('.le-story').textContent, /9:00 PM/)
   await click('read', '21:00')
-  assert.equal(get('.le-detail.le-prose > h2').textContent, 'Original title')
-  await click('edit')
+  assert.equal(get('.le-detail.le-prose .le-entry-text h2').textContent, 'Original title')
+  // Add tag opens the draft editor. Back in direct text editing would save instead.
+  await click('edit', '21:00')
   field('notes', 'Local edit')
   field('entryTags','Evening')
   field('entryTime', '07:00')
   await click('back')
   await click('back')
+  assert.equal(server.revision, 7)
   server.data.events.at(-1).title = 'Remote title'
   server.revision++
   await focus()
@@ -842,11 +872,14 @@ for (const stale of [false, true]) {
     const { click, get, wait, server } = await screen(t)
     server.versions = [{ revision: 4, event: { ...server.data.events[0], notes: 'original <b>text</b>', extra: 'old', bookmarked: true } }]
     await click('read', 'first')
-    get('#le-history').open = true
+    get('.le-entry-actions summary').click()
+    await click('entryHistory', 'first')
     await wait(() => get('#le-history').querySelector('button'), 'entry history')
+    get('.le-version summary').click()
     assert.match(get('.le-version').textContent, /original <b>text/)
     assert.equal(get('.le-version').querySelector('b'), null)
     get('.le-version button').click()
+    assert.match(get('.le-version button').textContent, /Confirm restore of revision 4/)
     assert.equal(server.revision, 7)
     if (stale) server.beforePush = data => { data.events[0].notes = 'Saved elsewhere' }
     get('.le-version button').click()
@@ -858,9 +891,25 @@ for (const stale of [false, true]) {
 }
 
 test('recent deletion and restoration preserve entry type and existing archive', async t => {
-  const { click, get, server } = await screen(t)
+  const { click, get, server, wait, select } = await screen(t)
   await click('read', 'first')
-  await click('trash', 'first')
+  const requestDelete = async () => {
+    get('.le-entry-actions summary').click()
+    await click('askDelete', 'first')
+    assert.ok(get('.le-delete-dialog').open)
+    assert.equal(get('#le-delete-title').textContent, 'Delete “' + fixture().events[0].title + '”?')
+    assert.equal(server.revision, 7)
+  }
+  await requestDelete()
+  get('.le-delete-dialog button[autofocus]').click()
+  assert.equal(select('.le-delete-dialog'), null)
+  assert.deepEqual(server.data, fixture())
+  await requestDelete()
+  const confirm = get('.le-delete-dialog .le-delete')
+  assert.equal(confirm.textContent, 'Delete entry')
+  confirm.click()
+  await wait(() => server.revision === 8, 'confirmed deletion')
+  assert.equal(select('.le-delete-dialog'), null)
   assert.ok(server.data.events[0].archived)
   assert.ok(Date.parse(server.data.events[0].deletedAt))
   await click('sync')
@@ -878,6 +927,37 @@ test('missing privacy metadata is rejected and idle expiry shields a visible jou
   await wait(() => get('#life-locked').open, 'idle lock')
   assert.ok(w.LifePrivacy.check())
 })
+
+for (const choice of ['use-remote', 'cancel']) {
+  test('a goal renamed during deletion stays visible with its synced title (' + choice + ')', async t => {
+    const data = fixture()
+    data.goals = {
+      'goal-a': { title: 'Go outside', area: 'Health', status: 'Active', changed: '2024-04-10', history: [], linkedIds: ['first'] },
+    }
+    const { click, get, server, wait } = await screen(t, { data })
+    await click('year')
+    await click('vision')
+    await click('askDeleteGoal', 'goal-a')
+    assert.equal(get('#le-delete-title').textContent, 'Delete “Go outside”?')
+    server.beforePush = remote => { remote.goals['goal-a'].title = 'Walk in the woods' }
+    get('.le-delete-dialog .le-delete').click()
+    await wait(() => get('#web-conflict').open, 'concurrent goal edit')
+    assert.match(get('#web-field').textContent, /goal changed on another device/)
+    assert.equal(get('#web-use-mine').hidden, true)
+    assert.match(get('#web-remote').textContent, /Walk in the woods/)
+    get('#web-' + choice).click()
+    await wait(() => !get('#le-content').inert, 'goal conflict resolution')
+    const card = get('[data-do=askDeleteGoal]').closest('.le-look')
+    assert.equal(card.querySelector('h3').textContent, 'Walk in the woods')
+    assert.deepEqual(server.log.filter(r => r.method === 'POST').map(r => r.status), [409])
+    assert.equal(server.data.goals['goal-a'].title, 'Walk in the woods')
+    assert.equal(server.data.deletedGoalIds, undefined)
+    await click('askDeleteGoal', 'goal-a')
+    assert.equal(get('#le-delete-title').textContent, 'Delete “Walk in the woods”?')
+    get('.le-delete-dialog button[autofocus]').click()
+    assert.equal(server.revision, 8)
+  })
+}
 
 for (const phone of [false,true]) test('guided web reflection compares prior notes and saves one next step, phone='+phone, async t => {
   const { click, get, server, field } = await screen(t, { phone })
@@ -1112,13 +1192,18 @@ for(const phone of [true,false]) test('Daily planning and a single private refle
   get('[name=entryTags]').value='Reflection'
   await click('fwSave')
   assert.equal(server.data.events.length,size+1)
-  assert.match(server.data.events.at(-1).notes,/Go outside/)
+  const reflection = server.data.events.at(-1)
+  assert.equal(reflection.id, 'daily-' + date)
+  assert.match(reflection.notes, /Visit the park/)
+  assert.doesNotMatch(reflection.notes, /Go outside/)
+  assert.match(get('.le-detail details.pg-fold').textContent, /Go outside · Unfinished/)
   await click('back')
   assert.ok(get('[data-do=read][data-value="daily-'+date+'"]'))
 })
 
 function chooseSavedTag(find, name, term) {
   const query = find('#le-tag-query')
+  showDetails(find, query)
   query.focus()
   query.value = term
   query.dispatchEvent(new query.ownerDocument.defaultView.Event('input',{bubbles:true}))
@@ -1181,7 +1266,8 @@ for (const phone of [false, true]) test('web journal saves multiple saved tags w
   await click('choose','Health')
   await click('save')
   assert.equal(server.data.events.at(-1).entryTags, 'Custom, Humor, 家庭, Travel')
-  await click('edit')
+  await click('entryText')
+  showDetails(get, get('#le-tag-query'))
   assert.equal(get('[name=entryTags]').value, 'Custom, Humor, 家庭, Travel')
   get('#le-tag-tags [aria-label="Remove Travel"]').click()
   get('#le-tag-tags [aria-label="Remove Humor"]').click()
@@ -1195,7 +1281,7 @@ test('existing entry can add a saved tag without changing its type', async t => 
   data.events[2].entryTags = 'Travel'
   const {get,click,server} = await screen(t,{phone:false,data})
   await click('read','first')
-  await click('edit')
+  await click('entryText')
   assert.equal(get("textarea[name=notes]").rows, 10)
   chooseSavedTag(get,'Travel','#rAV','Custom')
   await click('save')
@@ -1258,7 +1344,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
   assert.equal(original.area,'Social')
   assert.deepEqual([...original.areas],['Social','Health','Family'])
   assert.deepEqual(labels('.le-entry-tag'),['#apple','#Garden','#Work'])
-  assert.deepEqual(labels('.le-person'),['amy','Ben (Business partner · Friend)','Zoe'])
+  assert.deepEqual(labels('.le-person'),['amy','Ben','Zoe'])
   assert.equal(card.querySelectorAll('.le-person')[1].dataset.value,'Ben')
   assert.equal(server.data.relationships.ben.group,'Friends')
   assert.equal(original.entryTags, fields.entryTags)
@@ -1272,16 +1358,17 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
   const saved = () => server.data.events.at(-1)
   const pat = (term = 'Pat') => {
     const input = find('#le-person-query')
+    showDetails(find, input)
     input.focus()
     input.value = term
     input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
     const option = find('#le-person-options [role=option]')
-    assert.equal(option.lastElementChild.textContent,'Pat (Business partner · Coach · Friend)')
+    assert.equal(option.lastElementChild.textContent,'Pat')
     return option
   }
   await click('compose')
   await click(journal ? 'write' : 'new')
-  const checkPersonChip = () => assert.equal(find('#le-person-tags > span > span').textContent,'Pat (Business partner · Coach · Friend)')
+  const checkPersonChip = () => assert.equal(find('#le-person-tags > span > span').textContent,'Pat')
   pat().click()
   checkPersonChip()
   field('title','Area order')
@@ -1337,7 +1424,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
   assert.equal(saved().area,'Social')
   assert.deepEqual([...saved().areas],['Social','Career'])
   assert.equal(saved().people,'Pat')
-  await click('edit')
+  await click('entryText')
+  showDetails(find, find('#le-person-query'))
   checkPersonChip()
   assert.equal(pat('').getAttribute('aria-checked'),'true')
   find('#le-person-tags button[aria-label="Remove Pat"]').click()
@@ -1447,7 +1535,7 @@ for(const phone of [false,true]) test('Relationship chips sorting and removal '+
  await click('teGroup','3')
  await click('tePick','friend')
  await click('tePick','business partner')
- assert.equal(get('.te article .te-meta:last-child > span').textContent,'Pat (Business partner · Friend)')
+ assert.equal(get('.te article .te-meta:last-child > span').textContent,'Pat')
  const chips=()=>[...get('.te-summary').querySelectorAll('[data-do=teRemove]')]
  const labels=()=>chips().map(el=>el.getAttribute('aria-label'))
  assert.deepEqual(labels(),['Remove Business partner','Remove Friend'])

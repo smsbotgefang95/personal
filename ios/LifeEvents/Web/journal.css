@@ -1998,7 +1998,8 @@ body {
 #le-journal .le-story.le-prose h3 {
   font-size: 18px;
 }
-#le-journal .le-detail.le-prose > h2 {
+#le-journal .le-detail.le-prose > h2,
+#le-journal .le-detail.le-prose > .le-entry-text > h2 {
   font-size: 17px;
   font-weight: 400;
   color: var(--body);
@@ -2340,6 +2341,34 @@ body {
 
 /* Personal commitments */
 #le-journal .le-plans { overflow-wrap: anywhere }
+#le-journal[data-view="vision"] .le-plans > h2 { margin-top: 12px }
+#le-journal .lc-horizons {
+  margin-block: 12px;
+  display: grid; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;
+}
+#le-journal .lc-horizon {
+  display: grid; align-items: center; grid-template-columns: 1fr auto auto; gap: 10px;
+  padding: 12px 14px; min-height: 48px; text-align: left; border-radius: 0;
+  background: var(--paper); color: var(--pine); font-weight: 600;
+}
+#le-journal .lc-horizon + .lc-horizon { border-top: 1px solid var(--edge) }
+#le-journal .lc-horizon small { color: var(--body); font-weight: 400; font-size: 13px }
+#le-journal .lc-horizon:is(:hover,:focus-visible) { background: var(--shade) }
+#le-journal .lc-goal-links { display: grid; gap: 4px }
+#le-journal .lc-goal-links h4 { margin-top: 6px; color: var(--body); font-weight: 600 }
+#le-journal .lc-goal-links .le-link { display: flex; gap: 6px; padding-block: 8px; justify-content: space-between }
+#le-journal .lc-goal-links details > .le-link { width: 100% }
+#le-journal .lc-goal-links .le-link svg { flex: none }
+#le-journal .lc-goal-links .le-row { margin-block: 6px }
+#le-journal .lc-directory-items [data-do="vision"]:not([data-value=""]) {
+  border-left: 2px solid var(--edge); border-radius: 0; padding-left: 14px; color: var(--body); font-weight: 500;
+}
+@container (max-width: 440px) {
+  #le-journal .lc-horizon { grid-template-columns: 1fr auto; row-gap: 1px; padding: 9px 12px }
+  #le-journal .lc-horizon small { grid-column: 1 }
+  #le-journal .lc-horizon small:empty { display: none }
+  #le-journal .lc-horizon svg { grid-column: 2; grid-row: 1 / 3 }
+}
 #le-journal .le-plans .le-row, #le-journal .le-plan-actions { flex-wrap: wrap; gap: 8px }
 #le-journal .le-plans p { line-height: 1.55; white-space: pre-wrap }
 #le-journal .le-plan {
@@ -3020,6 +3049,10 @@ body {
   width:100%; display:flex; justify-content:space-between; padding-block:9px;
   font-size:15px; min-height:44px; white-space:normal; text-align:left;
 }
+#le-journal [data-group="alignment"] .le-link { gap:12px }
+#le-journal [data-group="alignment"] .le-link .lc-copy { gap:2px; overflow-wrap:anywhere }
+#le-journal [data-group="alignment"] .le-link .lc-copy > * { display:block; white-space:normal }
+#le-journal [data-group="alignment"] .le-link small { color:var(--body); font-weight:400 }
 #le-journal .lc-directory-group summary:hover { color:var(--pine) }
 #le-journal .lc-directory .lc-tools-row { margin-top:10px }
 #le-journal .le-stream > .le-filters:has(+ .lc-timeline-tools:not(:empty)) { margin-bottom:0 }
@@ -3126,7 +3159,9 @@ body {
 }
 #le-journal .le-delete-dialog::backdrop { background: rgb(0 0 0 / 35%); }
 #le-journal .le-delete-dialog p { margin: 12px 0; }
-#le-journal .le-delete-dialog button { margin: 0 8px; }
+#le-journal .le-delete-dialog button { margin: 0 8px; min-height: 44px; }
+#le-journal .le-plans button.le-delete,
+#le-journal .le-delete-dialog button.le-delete { color: light-dark(#b72d2d, #ff928c); }
 @media (max-width: 520px) {
   #le-journal[data-child] .le-top:has(.le-delete) .le-navtitle { display: none; }
   #le-journal[data-child] .le-top:has(.le-delete) { grid-template-columns: 1fr auto; }
