@@ -7329,3 +7329,48 @@ for (const phone of [true,false]) test('Content combines phrases and keywords wi
   count(3)
   assert.equal(bridge.pushes.length,0)
 })
+
+for (const phone of [true,false]) test('All fields combines terms across fields but keeps phrases intact '+phone,async t=>{
+  const {click,select,remote,bridge}=await screen(t,phone)
+  await remote(d=>{
+    Object.assign(d.events[0],{title:'Morning lake walk',entryTags:'Humor'})
+    Object.assign(d.events[1],{title:'By the lake',notes:'walk today'})
+    Object.assign(d.events[2],{title:'Lake walk at sunset',people:'Lee'})
+  })
+  const count=n=>assert.equal(select('#le-found').querySelectorAll('[data-do=read]').length,n)
+  await click('search')
+  const w=select('#le-query').ownerDocument.defaultView
+  const type=text=>{
+    const q=select('#le-query')
+    q.value=text
+    q.dispatchEvent(new w.Event('input',{bubbles:true}))
+    return q
+  }
+  type('LAKE walk')
+  count(2)
+  await click('addContent')
+  type('test person').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
+  count(1)
+  type('#humor')
+  await click('addContent')
+  count(1)
+  await click('matchIncludes','All:Any')
+  count(2)
+  await click('searchScope','Content')
+  type('sunset')
+  await click('addContent')
+  type('morning')
+  await click('addContent')
+  count(0)
+  await click('matchIncludes','Content:Any')
+  count(2)
+  await click('matchIncludes','All:All')
+  count(1)
+  await click('searchScope','All')
+  await click('searchMode','exclude')
+  type('2024')
+  count(0)
+  await click('clearFilters')
+  count(3)
+  assert.equal(bridge.pushes.length,0)
+})
