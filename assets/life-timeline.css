@@ -3376,9 +3376,9 @@ body {
   font:550 14px var(--sans); max-width:100%; overflow-wrap:anywhere; text-align:start;
 }
 #le-journal .page-summary svg { flex:none; stroke-width:2 }
-#le-journal .page-summary [data-summary=tags] svg { color:light-dark(#a54d00,#ffbd76) }
-#le-journal .page-summary [data-summary=people] svg { color:light-dark(#b3245e,#ff95bf) }
-#le-journal .page-summary [data-summary=areas] svg { color:light-dark(#007565,#6cdec1) }
+#le-journal :is(.le-navtitle [data-page=tags], .page-summary [data-summary=tags]) svg { color:light-dark(#a54d00,#ffbd76) }
+#le-journal :is(.le-navtitle [data-page=people], .page-summary [data-summary=people]) svg { color:light-dark(#b3245e,#ff95bf) }
+#le-journal :is(.le-navtitle [data-page=areas], .page-summary [data-summary=areas]) svg { color:light-dark(#007565,#6cdec1) }
 #le-journal[data-page-editor] #le-editor > .le-split:has(#le-draft-status) { margin-top:16px }
 @media(max-width:960px) {
   #le-journal[data-page-editor][data-child] .le-top { grid-template-columns:minmax(0,1fr) auto }
