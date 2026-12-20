@@ -2871,7 +2871,7 @@
     $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => {
         const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
-        const name = (excluding ? '<span aria-hidden="true">−</span>' : '') + esc(value)
+        const name = esc(value)
         if (scope !== 'Life Areas') return btn('searchExact', name, 'le-ghost', value, label)
         const id = areas.indexOf(value)
         return btn('searchExact', areaIcon(id) + name, 'le-tag', value, `${label} style="${badgePaint(id)}"`)
