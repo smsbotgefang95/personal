@@ -100,6 +100,22 @@ const Journal = (() => {
     if (!styledReview(kind)) return escape(question)
     return reviewPrompt(question, escape, periodIcons[label])
   }
+  const hasMarker = line => /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)
+  // Daily entries can include an unformatted introduction. Period reviews
+  // keep their prompts outside the notes, so every paragraph is an answer.
+  function reviewRows({focusDate, reviewPeriod}) {
+    const period = styledReview(reviewPeriod?.kind)
+    if (!period && !focusDate) return
+    let answering = period
+    return line => {
+      const text = line.trim()
+      if (!period && dailyQuestions.includes(text)) {
+        answering = true
+        return {icon:promptIcons.get(text)}
+      }
+      if (answering && text) return {answer:hasMarker(text) ? 'marked' : 'bullet'}
+    }
+  }
   function bulletNotes(text, reflection = false, questions = dailyQuestions) {
     let answering = !reflection
     return text
@@ -109,7 +125,7 @@ const Journal = (() => {
           answering = true
           return line
         }
-        if (!answering || !line.trim() || /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)) return line
+        if (!answering || !line.trim() || hasMarker(line)) return line
         return line.replace(/^(\s*)/, '$1• ')
       })
       .join('\n')
@@ -865,7 +881,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, styledReview, periodPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
+    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, styledReview, reviewRows, periodPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,
@@ -1712,7 +1728,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         inserting = false
       }
     })
-    if (!decision) mountJournalTools(notes, esc, '', value => { noteFormat = value }, box)
+    if (!decision) mountJournalTools(notes, esc, '', value => { noteFormat = value }, {eventBox:box})
     return true
   }
   let noteFormat = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : raw?.noteFormat || '')
@@ -1747,7 +1763,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     }
     // Use the native input event so Return also works on the iPhone keyboard.
     if (journal || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
-      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value })
+      const context = journal && {focusDate:raw?.focusDate, reviewPeriod:review}
+      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context})
     } else if (!mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
@@ -1915,8 +1932,9 @@ window.journalProse = (text, esc) => text.split(/\r?\n/).map(line => {
 
 // Keep prose available to search, export and older clients. Formatting stores
 // only block types and UTF-16 run lengths. Never restore user-supplied HTML.
-function renderJournalText(text, format, esc, editing) {
+function renderJournalText(text, format, esc, editing, context) {
   if (!editing && format === 'markdown') return window.journalProse(text, esc)
+  const reviewRow = context && Journal.reviewRows(context)
   let styles
   if (typeof format === 'string' && format.startsWith('rich1:')) {
     try { styles = JSON.parse(format.slice(6)) } catch { styles = null }
@@ -1967,6 +1985,10 @@ function renderJournalText(text, format, esc, editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
       html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
+      // Keep review styling when a manual edit adds bold, italics or a soft break.
+      const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
+      if (row?.icon && !kind) body = '<span data-review-icon="'+row.icon+'">'+body+'</span>'
+      if (row?.answer && !kind) body = '<span data-review-answer="'+row.answer+'">'+body+'</span>'
       if (paragraphStart) html += '\n'
       if (list) html += '<span data-list-label>'+(list === 'ol' ? ++number+'. ' : '• ')+'</span>'
       html += kind === 'h' ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
@@ -2017,7 +2039,7 @@ function readJournalText(box) {
   return [lines.join('\n'), styled ? 'rich1:'+JSON.stringify(styles) : '']
 }
 
-function mountJournalTools(notes, esc, format, update, eventBox) {
+function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) {
   const bar = document.createElement('div')
   bar.className = 'le-format'
   bar.setAttribute('role','group')
@@ -2042,10 +2064,20 @@ function mountJournalTools(notes, esc, format, update, eventBox) {
   }
   // Keep real blank rows for selection, undo and plain-text round trips.
   function spaceParagraphs() {
+    const reviewRow = context && Journal.reviewRows(context)
     for (const row of box.children) {
       const gap = row.matches('div,p') && row.previousSibling && row.nextSibling &&
         !row.textContent.trim() && !row.querySelector('div,p,ul,ol,h2')
       row.classList.toggle('le-blank-row', Boolean(gap))
+      if (!reviewRow) continue
+      // Decorate the editable block without inserting characters, changing
+      // the selection or turning automatic italics into a stored style.
+      const style = reviewRow(row.textContent)
+      const plain = row.matches('div,p') && !row.querySelector('div,p,ul,ol,h2')
+      if (plain && style?.icon) row.dataset.reviewIcon = style.icon
+      else delete row.dataset.reviewIcon
+      if (plain && style?.answer) row.dataset.reviewAnswer = style.answer
+      else delete row.dataset.reviewAnswer
     }
   }
   spaceParagraphs()
@@ -10692,7 +10724,7 @@ window.CompassFlow = (() => {
       const reflection = Journal.reflectionHTML(text, esc)
       if (reflection) return reflection
     }
-    const html = x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false) : esc(text)
+    const html = x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false, x.raw) : esc(text)
     // A single Return and older blank-line separators each get one gap.
     return html.replace(/\r?\n(?:[ \t]*\r?\n)*/g, '<span class="le-paragraph-gap"></span>')
   }
@@ -13125,14 +13157,18 @@ window.CompassFlow = (() => {
   }
   const scopes = ['All', 'Memory', 'Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year']
   let scope = 'All'
+  let excluding = false
   const memoryFilters = new Map()
-  function searchValues(x, field) {
-    const tag = memoryFilters.get('Tag')
-    const parentFilter = memoryFilters.get('Parent Tag')
-    if (field === 'Life Areas' && parentFilter) {
+  const exclusions = []
+  function searchValues(x, field, scoped = true) {
+    // An exclusion checks the whole memory, even tags outside the included branch.
+    const tag = scoped && memoryFilters.get('Tag')
+    const parent = scoped && memoryFilters.get('Parent Tag')
+    const area = scoped && memoryFilters.get('Life Areas')
+    if (field === 'Life Areas' && parent) {
       // A memory may span several areas. Resolve the selected parent's own assignment.
       return searchValues(x, 'Parent Tag')
-        .filter(name => matchesValue(name, parentFilter))
+        .filter(name => matchesValue(name, parent))
         .map(name => tagAreas.get(name.toLowerCase()))
         .filter(Boolean)
     }
@@ -13141,7 +13177,6 @@ window.CompassFlow = (() => {
       const keys = searchValues(x, 'Tag').filter(name => matchesValue(name, tag))
         .map(name => name.toLowerCase())
       if (field === 'Life Areas') return keys.map(key => tagAreas.get(key)).filter(Boolean)
-      const area = memoryFilters.get('Life Areas')
       return keys.flatMap(key => tagAncestors.get(key) || [])
         .filter(name => !area || matchesValue(tagAreas.get(name.toLowerCase()), area))
     }
@@ -13149,8 +13184,6 @@ window.CompassFlow = (() => {
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
       case 'Tag':
       case 'Parent Tag': {
-        const area = memoryFilters.get('Life Areas')
-        const parent = memoryFilters.get('Parent Tag')
         if (field === 'Tag' && !area && !parent) return x.filterTags
         return x.filterTags.filter(name => {
           const key = name.toLowerCase()
@@ -13176,45 +13209,66 @@ window.CompassFlow = (() => {
     cover(only ? 'Find a person' : 'Search memories', '')
     const categories = scopes.map(name => btn('searchScope', name,
       scope === name ? 'le-go' : 'le-ghost', name, `aria-pressed="${scope === name}"`)).join('')
+    const mode = `<div class="le-filters le-search-mode" role="group" aria-label="Filter mode">
+      ${btn('searchMode', 'Include', '', 'include', `aria-pressed="${!excluding}"`)}
+      ${btn('searchMode', 'Exclude', '', 'exclude', `aria-pressed="${excluding}"`)}
+    </div>`
     return `<div class="le-length"><div class="le-form">
       ${only ? '' : `<div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
         <div class="le-search-row" id="le-filters"></div>`}
-      <label class="le-field">${only ? 'Name' : scope === 'All' ? 'Memory, tag, parent tag, life area, topic, person or year' : scope}
-        <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : 'Search in English or Chinese'}" value="${esc(search)}"></label>
+      <div class="le-field">
+        <div class="le-split"><label for="le-query">${only ? 'Name' : scope === 'All' ? 'All fields' : scope}</label>${only ? '' : mode}</div>
+        <div class="le-search-input">
+          <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : 'Search in English or Chinese'}" value="${esc(search)}">
+          ${excluding && !only ? btn('addExclusion', 'Add', 'le-ghost', '', 'aria-label="Add exclusion"') : ''}
+        </div>
+      </div>
       ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
         <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}
       <div id="le-found" aria-live="polite"></div></div></div>`
   }
   function memoryResults() {
     const entries = ordered()
-    const active = [...memoryFilters]
-    $('#le-filters').innerHTML = active.map(([name, filter]) =>
-      btn('removeFilter', esc(name + ': ' + filter.text) + ' ×', 'le-ghost', name,
-        `aria-label="Remove ${name} filter"`)).join('') +
-      (active.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
+    const active = [...memoryFilters.values()]
+    const current = excluding ? queryFilter(search) : memoryFilters.get(scope)
+    const other = excluding ? active : active.filter(f => f.name !== scope)
+    const negatives = excluding && current ? [...exclusions, current] : exclusions
+    if (excluding) $('[data-do="addExclusion"]').disabled = !current
+    $('#le-filters').innerHTML = active.map(({name, text}) =>
+      btn('removeFilter', esc(name + ': ' + text) + ' ×', 'le-ghost', name,
+        `aria-label="Remove ${name} filter ${esc(text)}"`)).join('') +
+      negatives.map(({name, text, exact}, index) => {
+        const label = exact ? `${name}: ${text}` : `“${text}” in ${name === 'All' ? 'all fields' : name}`
+        return btn('removeExclusion', 'Exclude ' + esc(label) + ' ×', 'le-ghost le-excluded', index,
+          `aria-label="Remove exclusion for ${esc(label)}"`)
+      }).join('') +
+      (active.length + negatives.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
     const choices = new Set()
-    const suggest = ['Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year'].includes(scope) && !memoryFilters.get(scope)?.exact
+    const suggest = !['All', 'Memory'].includes(scope) && !current?.exact
     const matches = entries.filter(x => {
       if (flagged && !x.fav) return false
-      for (const [name, filter] of active) {
-        if (name === scope) continue
-        if (!matchesFilter(x, name, filter)) return false
-      }
+      if (!other.every(f => matchesFilter(x, f))) return false
+      if (exclusions.some(f => matchesFilter(x, f, false))) return false
+      // Offer exact choices before the live query can hide its own matches.
       if (suggest) {
-        const term = memoryFilters.get(scope)?.term || ''
-        for (const value of searchValues(x, scope)) {
-          if (value && value.toLowerCase().includes(term)) choices.add(value)
+        for (const value of searchValues(x, scope, !excluding)) {
+          if (value && (!current || matchesValue(value, current))) choices.add(value)
         }
       }
-      return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
+      if (!current) return true
+      const matched = matchesFilter(x, current, !excluding)
+      return excluding ? !matched : matched
     })
-    const scopedTags = scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))
-    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags || (scope === 'Parent Tag' && memoryFilters.has('Tag')) ? choices.size : 8)
+    const scopedTags = !excluding && ((scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))) ||
+      (scope === 'Parent Tag' && memoryFilters.has('Tag')))
+    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags ? choices.size : 8)
     $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => {
-        if (scope !== 'Life Areas') return btn('searchExact', esc(value), 'le-ghost', value)
+        const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
+        const name = (excluding ? '<span aria-hidden="true">−</span>' : '') + esc(value)
+        if (scope !== 'Life Areas') return btn('searchExact', name, 'le-ghost', value, label)
         const id = areas.indexOf(value)
-        return btn('searchExact', areaIcon(id) + esc(value), 'le-tag', value, `style="${badgePaint(id)}"`)
+        return btn('searchExact', areaIcon(id) + name, 'le-tag', value, `${label} style="${badgePaint(id)}"`)
       }).join('')
     return matches
   }
@@ -13222,13 +13276,64 @@ window.CompassFlow = (() => {
     const text = (value || '').toLowerCase()
     return exact ? text === term : text.includes(term)
   }
-  function matchesFilter(x, name, filter) {
-    return searchValues(x, name).some(value => matchesValue(value, filter))
+  function matchesFilter(x, filter, scoped = true) {
+    return searchValues(x, filter.name, scoped).some(value => matchesValue(value, filter))
+  }
+  function queryFilter(value, exact = false) {
+    const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    return text ? {name: scope, text, term: text.toLowerCase(), exact} : null
   }
   function setFilter(value, exact = false) {
-    const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
-    if (text) memoryFilters.set(scope, {text, term: text.toLowerCase(), exact})
+    const filter = queryFilter(value, exact)
+    if (filter) memoryFilters.set(scope, filter)
     else memoryFilters.delete(scope)
+  }
+  function addExclusion(value, exact = false) {
+    const filter = queryFilter(value, exact)
+    if (filter && !exclusions.some(f => f.name === scope && f.term === filter.term && f.exact === exact))
+      exclusions.push(filter)
+    search = ''
+  }
+  function clearMemoryFilters() {
+    memoryFilters.clear()
+    exclusions.length = 0
+    excluding = false
+    search = ''
+  }
+  function updateSearch(action, value) {
+    switch (action) {
+      case 'searchScope':
+        if (excluding && scope !== value) addExclusion(search)
+        scope = value
+        break
+      case 'searchMode':
+        if (excluding === (value === 'exclude')) break
+        if (excluding) addExclusion(search)
+        excluding = value === 'exclude'
+        search = ''
+        break
+      case 'searchExact':
+        if (excluding) addExclusion(value, true)
+        else setFilter(value, true)
+        break
+      case 'addExclusion':
+        addExclusion(search)
+        break
+      case 'removeExclusion':
+        if (Number(value) === exclusions.length) search = ''
+        else exclusions.splice(Number(value), 1)
+        break
+      case 'removeFilter':
+        memoryFilters.delete(value)
+        break
+      case 'clearFilters':
+        clearMemoryFilters()
+        break
+    }
+    if (!excluding) search = memoryFilters.get(scope)?.text || ''
+    state.limit = 5
+    render()
+    if (['searchScope', 'searchMode', 'addExclusion'].includes(action)) $('#le-query').select()
   }
   function results() {
     const q = search.trim().toLowerCase()
@@ -14798,23 +14903,17 @@ window.CompassFlow = (() => {
           offset = scroller.scrollTop
           break
         case 'searchScope':
+        case 'searchMode':
+        case 'addExclusion':
+        case 'removeExclusion':
         case 'removeFilter':
         case 'clearFilters':
         case 'searchExact':
-          if (action === 'searchScope') scope = value
-          if (action === 'removeFilter') memoryFilters.delete(value)
-          if (action === 'clearFilters') memoryFilters.clear()
-          if (action === 'searchExact') setFilter(value, true)
-          search = memoryFilters.get(scope)?.text || ''
-          state.limit = 5
-          render()
-          if (action === 'searchScope') $('#le-query').select()
-          return
+          return updateSearch(action, value)
         case 'search':
         case 'marks':
           scope = 'All'
-          memoryFilters.clear()
-          search = ''
+          clearMemoryFilters()
           flagged = action === 'marks'
           change('search', value)
           render()
@@ -15151,6 +15250,15 @@ window.CompassFlow = (() => {
     if (point) range.setStart(point.offsetNode, point.offset)
     if (!range || !element.contains(range.startContainer)) return element.textContent.length
     range.collapse(true)
+    // Reader icons and bullets are real spans. Find the matching editable
+    // row and count from its end, excluding all preceding decorations.
+    const node = range.startContainer
+    const rows = '.le-review-question,.le-review-answer'
+    const review = (node.nodeType === 1 ? node : node.parentElement).closest(rows)
+    if (review && element.contains(review)) {
+      range.setEndAfter(review)
+      return {reviewIndex:[...element.querySelectorAll(rows)].indexOf(review), remaining:range.toString().length}
+    }
     range.setStart(element, 0)
     const prefix = range.cloneContents()
     prefix.querySelectorAll('[data-list-label]').forEach(label => label.remove())
@@ -15179,7 +15287,8 @@ window.CompassFlow = (() => {
     }
     if (typeof offset === 'object') {
       const {line, remaining} = offset
-      const row = target.children[line]
+      const row = offset.reviewIndex === undefined ? target.children[line] :
+        target.querySelectorAll(':scope > [data-review-icon],:scope > [data-review-answer]')[offset.reviewIndex]
       if (row) {
         window.getSelection().collapse(row.firstChild || row, Math.max(0,row.textContent.length - remaining))
         row.scrollIntoView({block:'nearest'})
@@ -15206,6 +15315,11 @@ window.CompassFlow = (() => {
     if (menu && (!menu.contains(event.target) || event.target.closest('button'))) menu.open = false
   }, true)
   app.addEventListener('keydown', event => {
+    if (event.target.id === 'le-query' && excluding && event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault()
+      if (queryFilter(search)) run('addExclusion')
+      return
+    }
     const menu = app.querySelector('.le-entry-actions[open]')
     if (menu && event.key === 'Escape') {
       event.preventDefault()
@@ -15302,7 +15416,7 @@ window.CompassFlow = (() => {
     }
     if (event.target.id === 'le-query') {
       search = event.target.value
-      if (state.ref !== 'person') setFilter(search)
+      if (state.ref !== 'person' && !excluding) setFilter(search)
       state.limit = 5
       results()
     }

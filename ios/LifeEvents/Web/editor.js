@@ -354,7 +354,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         inserting = false
       }
     })
-    if (!decision) mountJournalTools(notes, esc, '', value => { noteFormat = value }, box)
+    if (!decision) mountJournalTools(notes, esc, '', value => { noteFormat = value }, {eventBox:box})
     return true
   }
   let noteFormat = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : raw?.noteFormat || '')
@@ -389,7 +389,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     }
     // Use the native input event so Return also works on the iPhone keyboard.
     if (journal || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
-      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value })
+      const context = journal && {focusDate:raw?.focusDate, reviewPeriod:review}
+      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context})
     } else if (!mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
@@ -557,8 +558,9 @@ window.journalProse = (text, esc) => text.split(/\r?\n/).map(line => {
 
 // Keep prose available to search, export and older clients. Formatting stores
 // only block types and UTF-16 run lengths. Never restore user-supplied HTML.
-function renderJournalText(text, format, esc, editing) {
+function renderJournalText(text, format, esc, editing, context) {
   if (!editing && format === 'markdown') return window.journalProse(text, esc)
+  const reviewRow = context && Journal.reviewRows(context)
   let styles
   if (typeof format === 'string' && format.startsWith('rich1:')) {
     try { styles = JSON.parse(format.slice(6)) } catch { styles = null }
@@ -609,6 +611,10 @@ function renderJournalText(text, format, esc, editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
       html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
+      // Keep review styling when a manual edit adds bold, italics or a soft break.
+      const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
+      if (row?.icon && !kind) body = '<span data-review-icon="'+row.icon+'">'+body+'</span>'
+      if (row?.answer && !kind) body = '<span data-review-answer="'+row.answer+'">'+body+'</span>'
       if (paragraphStart) html += '\n'
       if (list) html += '<span data-list-label>'+(list === 'ol' ? ++number+'. ' : '• ')+'</span>'
       html += kind === 'h' ? '<span class="le-section-title" role="heading" aria-level="3">'+body+'</span>' : body
@@ -659,7 +665,7 @@ function readJournalText(box) {
   return [lines.join('\n'), styled ? 'rich1:'+JSON.stringify(styles) : '']
 }
 
-function mountJournalTools(notes, esc, format, update, eventBox) {
+function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) {
   const bar = document.createElement('div')
   bar.className = 'le-format'
   bar.setAttribute('role','group')
@@ -684,10 +690,20 @@ function mountJournalTools(notes, esc, format, update, eventBox) {
   }
   // Keep real blank rows for selection, undo and plain-text round trips.
   function spaceParagraphs() {
+    const reviewRow = context && Journal.reviewRows(context)
     for (const row of box.children) {
       const gap = row.matches('div,p') && row.previousSibling && row.nextSibling &&
         !row.textContent.trim() && !row.querySelector('div,p,ul,ol,h2')
       row.classList.toggle('le-blank-row', Boolean(gap))
+      if (!reviewRow) continue
+      // Decorate the editable block without inserting characters, changing
+      // the selection or turning automatic italics into a stored style.
+      const style = reviewRow(row.textContent)
+      const plain = row.matches('div,p') && !row.querySelector('div,p,ul,ol,h2')
+      if (plain && style?.icon) row.dataset.reviewIcon = style.icon
+      else delete row.dataset.reviewIcon
+      if (plain && style?.answer) row.dataset.reviewAnswer = style.answer
+      else delete row.dataset.reviewAnswer
     }
   }
   spaceParagraphs()
