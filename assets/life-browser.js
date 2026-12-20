@@ -194,6 +194,7 @@ window.LifeJournalWeb = (() => {
       type === "values" ? "Review this values or principles change." :
       type === "focus" ? "Choose which daily or weekly plan to keep." :
       type === "dashboardSetting" ? "Choose which dashboard change to keep." :
+      type === "deleteGoal" ? "This goal changed on another device. Review the synced version before deleting." :
       type === "goal" ? "Choose which version of this vision or goal to keep." :
       type === "commitment" ? "Choose which version of this commitment to keep." :
       'Choose which version of this ' + (conflict.field || 'reflection') + ' to keep.'

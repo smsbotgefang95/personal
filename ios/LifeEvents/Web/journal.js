@@ -4065,7 +4065,10 @@
         if (!Journal.equal(goals()[id],before)) return notify('This goal changed. Review it before deleting.')
         if (replica.view.conflicts.some(c=>c.id===id)) return notify('Resolve this goal’s sync conflict first.')
         const offset = state.focusId ? 0 : scroller.scrollTop
-        if (!await savePlanEdit({type:'deleteGoal',id,before})) return
+        const saved = await savePlanEdit({type:'deleteGoal',id,before})
+        // During the save, updated() deferred any concurrent rename received by the browser.
+        if (browser && goals()[id] && renderedCache !== replica.cache) render(offset)
+        if (!saved) return
         if (goals()[id]) return notify('This goal changed. Review it in Journal sync.')
         delete state.focusId
         render(offset)

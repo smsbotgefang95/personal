@@ -1998,7 +1998,8 @@ body {
 #le-journal .le-story.le-prose h3 {
   font-size: 18px;
 }
-#le-journal .le-detail.le-prose > h2 {
+#le-journal .le-detail.le-prose > h2,
+#le-journal .le-detail.le-prose > .le-entry-text > h2 {
   font-size: 17px;
   font-weight: 400;
   color: var(--body);
