@@ -7275,6 +7275,8 @@ for (const phone of [true,false]) test('Multiple parent tags, life areas and yea
   assert.ok(!action('matchIncludes','Year:All'))
   await click('searchMode','exclude')
   await click('searchScope','Parent Tag')
+  assert.equal(action('searchExact','Friends').textContent.trim(),'Friends')
+  assert.equal(action('searchExact','Friends').getAttribute('aria-label'),'Exclude Friends')
   await click('searchExact','Friends')
   count(1)
   await click('removeFilter','Year')
