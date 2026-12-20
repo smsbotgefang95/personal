@@ -2737,7 +2737,7 @@
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}</div>`
   }
-  const scopes = ['All', 'Memory', 'Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year']
+  const scopes = ['All', 'Content', 'Tag', 'Parent Tag', 'Life Areas', 'Person', 'Year']
   let scope = 'All'
   let excluding = false
   const memoryFilters = new Map()
@@ -2767,7 +2767,7 @@
         .filter(name => !area || matchesValue(tagAreas.get(name.toLowerCase()), area))
     }
     switch (field) {
-      case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
+      case 'Content': return [x.title, x.note, x.detail, x.lesson, x.next]
       case 'Tag':
       case 'Parent Tag': {
         if (field === 'Tag' && !area && !parent) return x.filterTags
@@ -2782,7 +2782,6 @@
         })
       }
       case 'Life Areas': return x.tags.map(i => areas[i])
-      case 'Topic': return [x.topic]
       case 'Person': return x.people
       case 'Year': return [x.date.slice(0, 4)]
       default: return [[x.title, x.note, x.detail, x.date, x.topic,
@@ -2842,7 +2841,7 @@
       }).join('') +
       (includes.length + negatives.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
     const choices = new Set()
-    const suggest = !['All', 'Memory'].includes(scope) && !current?.exact
+    const suggest = !['All', 'Content'].includes(scope) && !current?.exact
     const matches = entries.filter(x => {
       if (flagged && !x.fav) return false
       if (!other.every(f => matchesFilter(x, f))) return false
