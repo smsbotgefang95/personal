@@ -6168,6 +6168,7 @@ for (const phone of [false,true]) test('Parent Tag and Life Areas combine in mem
   })
   await click('search')
   assert.ok(action('searchScope','Content'))
+  assert.equal(action('searchScope','Parent Tag').nextElementSibling,action('searchScope','Tag'))
   assert.ok(!action('searchScope','Memory'))
   assert.ok(!action('searchScope','Topic'))
   await click('searchScope','Content')
