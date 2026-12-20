@@ -1598,6 +1598,115 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
   assert.equal(plan().alignment.length,4)
 })
 
+for (const phone of [true,false]) {
+  test('Planning periods connect vision, values, seven goals and real focus progress, phone='+phone, async t=>{
+    const {remote,click,select,field,data,action}=await screen(t,phone)
+    await remote(d=>{
+      d.valuesLibrary=Object.fromEntries(['Learn','Create'].map((title,i)=>{
+        const id='value-'+i
+        return [id,{id,kind:'value',title,core:true,rank:i+1,refs:[],history:[]}]
+      }))
+    })
+    await click('today')
+    await click('allTools')
+    await click('vision','')
+    const periods=['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily']
+    assert.deepEqual([...select('.lc-horizons').children].map(b=>b.dataset.value),periods)
+    await click('goalEdit','vision')
+    field('title','Keep making things')
+    await click('goalSave')
+    const ids=['vision']
+    for (const horizon of periods) {
+      const parent=ids.at(-1)
+      await click('goalChild',parent)
+      assert.equal(select('[name=horizon]').value,horizon)
+      assert.equal(select('[name=parentGoal]').value,parent)
+      field('title',horizon+' project')
+      await click('goalSave')
+      const id=Object.keys(data().goals).find(key=>data().goals[key].horizon===horizon)
+      assert.equal(data().goals[id]?.parentGoal,parent)
+      ids.push(id)
+    }
+    await click('pvEdit','goal:'+ids[1])
+    select('[name=refs][value=value-0]').click()
+    select('[name=refs][value=value-1]').click()
+    await click('pvSave')
+    assert.equal(data().valuesLibrary['goal:'+ids[1]].refs.length,2)
+    await click('goalWeek',ids[6])
+    assert.equal(select('[name=title0]').value,'Weekly project')
+    assert.equal(select('[name=goal0]').value,ids[6])
+    field('status0','Completed')
+    await click('fwSave')
+    const priority=Object.values(data().focus)[0].items[0]
+    await click('goalDay',ids[7])
+    assert.equal(select('[name=title0]').value,'Daily project')
+    assert.equal(select('[name=goal0]').value,ids[7])
+    field('priority0',priority.id)
+    await click('fwSave')
+    await click('today')
+    await click('fwToggle','0')
+    const trace=select('.fw-today .lc-plan-trace')
+    assert.deepEqual([...trace.querySelectorAll('[data-do=seeGoal]')].map(b=>b.dataset.value),[...ids].reverse())
+    assert.equal(trace.querySelectorAll('[data-do=pvDetail]').length,2)
+    await click('seeGoal',ids[1])
+    const summary=select('.lc-goal-links').textContent
+    assert.match(summary,/Weekly priorities · 1 \/ 1 completed/)
+    assert.match(summary,/Daily actions · 1 \/ 1 completed/)
+    assert.match(summary,/Supporting goals · 0 \/ 1 completed/)
+    assert.equal(data().goals[ids[1]].status,'Active')
+    await click('askDeleteGoal',ids[1])
+    assert.equal(select('dialog'),null)
+    assert.ok(data().goals[ids[1]])
+    await click('seeGoal',ids[2])
+    assert.ok(action('seeGoal',ids[1]))
+    assert.ok(action('seeGoal',ids[3]))
+    await click('goalEdit',ids[2])
+    changeControl(select('[name=horizon]'),'Monthly')
+    await click('goalSave')
+    assert.match(select('.le-error').textContent,/shorter time frame/)
+    assert.equal(data().goals[ids[2]].horizon,'Three years')
+    await click('today')
+    await click('lifePlan')
+    await compassPress(select,'[data-cp=direction]')
+    assert.equal(select('.lc-horizons').children.length,7)
+    await click('back')
+    await compassPress(select,'[data-cp=add]')
+    assert.equal(select('[name=goal]').options.length,4)
+    changeControl(select('[name=goal]'),ids[3])
+    assert.match(select('[data-direction]').textContent,/Keep making things.*Five years project.*Three years project/)
+    assert.equal(select('[name=annual]').value,'Annual project')
+  })
+  test('Planning periods allow skipped levels and preserve independent goals, phone='+phone,async t=>{
+    const {click,select,field,data,remote}=await screen(t,phone)
+    await remote(d=>{
+      d.goals={'goal-a':{title:'Explore',status:'Active',horizon:'Five years',linkedIds:[],history:[]}}
+    })
+    await click('today')
+    await click('allTools')
+    await click('vision','Monthly')
+    await click('goalEdit','')
+    assert.equal(select('[name=horizon]').value,'Monthly')
+    assert.equal(select('[name=parentGoal]').value,'')
+    field('title','Plan a short trip')
+    field('parentGoal','goal-a')
+    field('deadline','2030-01-01')
+    await click('goalSave')
+    const id=Object.keys(data().goals).find(k=>k!=='goal-a')
+    assert.equal(data().goals[id].parentGoal,'goal-a')
+    assert.equal(data().goals[id].deadline,'2030-01-01')
+    await click('goalEdit',id)
+    changeControl(select('[name=horizon]'),'Five years')
+    await click('goalSave')
+    assert.match(select('.le-error').textContent,/longer-term parent/)
+    field('parentGoal','')
+    await click('goalSave')
+    assert.equal(data().goals[id].parentGoal,undefined)
+    assert.equal(data().goals[id].history[0].parentGoal,'goal-a')
+    assert.equal(select('.le-navtitle').textContent,'5-year goals')
+    assert.equal(data().focus,undefined)
+  })
+}
+
 async function goalDeletionScreen(t,phone) {
   const ui=await screen(t,phone)
   const {remote,select,click}=ui
@@ -5490,7 +5599,9 @@ for(const phone of [true,false]){
     assert.deepEqual(labels(),['Direction & Goals','People & Relationships','Dreams & Experiences',
       'Health & Well-being','Learning & Growth','Financial Freedom','My Life Story'])
     const tools=Array.from(root.querySelectorAll('.lc-directory-items button'),b=>[b.dataset.do,b.dataset.value])
-    assert.equal(tools.length,33)
+    assert.equal(tools.length,40)
+    assert.deepEqual(tools.slice(0,10),[['values',''],['vision',''],
+      ...['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'].map(h=>['vision',h]),['rhReview','']])
     for(const [name,value] of tools){
       const group=select('.lc-directory-items [data-do="'+name+'"][data-value="'+value+'"]').closest('details')
       if(!group.open)group.querySelector('summary').click()

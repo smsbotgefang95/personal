@@ -238,6 +238,46 @@ const Journal = (() => {
     check(validTargets(before) && validTargets(targets))
     return { type:'priorities', id:'Life Balance priorities', before, targets, ...(date?{date}:{}) }
   }
+  const goalHorizons = Object.freeze(['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'])
+
+  // Only follow explicit links. Older goals remain independent and the reader
+  // can still display the intact part of a path after a missing or cyclic link.
+  function goalPath(goals, id) {
+    const path = [], seen = new Set()
+    while (goals && typeof id === 'string' && id && Object.hasOwn(goals,id) && goals[id] && !seen.has(id)) {
+      path.push(id)
+      if (id === 'vision') break
+      seen.add(id)
+      id = goals[id].parentGoal
+    }
+    return path
+  }
+  function canParentGoal(goals, childId, childHorizon, parentId) {
+    if (parentId === undefined || parentId === '') return true
+    if (childId === 'vision') return false
+    const path = goalPath(goals,parentId)
+    if (!path.length || path.includes(childId) || goals[path.at(-1)].parentGoal) return false
+    // Custom dates have no fixed rank. Compare across them so a monthly goal
+    // cannot become an annual goal's ancestor by inserting a custom goal.
+    let rank = goalHorizons.indexOf(childHorizon)
+    for (const key of path) {
+      if (key === 'vision') break
+      const parentRank = goalHorizons.indexOf(goals[key].horizon)
+      if (parentRank < 0) continue
+      if (rank >= 0 && parentRank >= rank) return false
+      rank = parentRank
+    }
+    return true
+  }
+  function canSetGoalHierarchy(goals, id, horizon, parentGoal) {
+    if (!canParentGoal(goals,id,horizon,parentGoal)) return false
+    const next = {...goals,[id]:{horizon,parentGoal}}
+    // Moving a goal must preserve its children's links as well, including
+    // children added by another device while this editor was open.
+    return Object.entries(goals || {}).every(([key,g]) =>
+      key === id || !g?.parentGoal || !goalPath(next,g.parentGoal).includes(id) ||
+      canParentGoal(next,key,g.horizon,g.parentGoal))
+  }
   const frequencies = ['Daily','Weekly','Monthly','Yearly']
   const commitmentStates = ['Active','Paused','Completed','Abandoned']
   function validPlan(p) {
@@ -275,7 +315,7 @@ const Journal = (() => {
     }
     const lookup = new Map(data.events.map((x, i) => [x.id, i]))
     const conflicts = []
-    const clash = (index, p, field, other, mine) => conflicts.push({ index, id: p.id, field, other, mine })
+    const clash = (index, p, field, other, mine, extra) => conflicts.push({ index, id: p.id, field, other, mine, ...extra })
     for (const [index, p] of cache.pending.entries()) {
       // Reviews are independent, immutable snapshots. Draft answers never enter sync.
       if (p.type === 'lifeAssessment') {
@@ -492,6 +532,10 @@ const Journal = (() => {
           clash(index,p,'id',other,p.before)
           continue
         }
+        if (Object.values(data.goals).some(g=>g?.parentGoal===p.id)) {
+          clash(index,p,'id',other,p.before,{goalLinkError:'Another goal still links to this one. Move or unlink its children before deleting it.'})
+          continue
+        }
         data.goals = {...data.goals}
         delete data.goals[p.id]
         // Keep only the ID so a delayed offline create cannot bring it back.
@@ -506,6 +550,13 @@ const Journal = (() => {
           // A lost response may also replay earlier edits in the same deletion batch.
           if (!cache.pending.slice(index+1).some(op=>op.type==='deleteGoal' && op.id===p.id))
             clash(index,p,'id',null,p.value)
+          continue
+        }
+        // Revalidate against the projected graph on every rebase. Reject just
+        // the unsafe edit, never invalidate a whole journal from an older client.
+        if ((other?.parentGoal !== p.value.parentGoal || other?.horizon !== p.value.horizon) &&
+            !canSetGoalHierarchy(data.goals,p.id,p.value.horizon,p.value.parentGoal)) {
+          clash(index,p,'id',other,p.value,{goalLinkError:'This goal link is unavailable or conflicts with another goal’s time frame. Review the hierarchy before editing again.'})
           continue
         }
         if (!equal(other,p.before) && !equal(other,p.value)) clash(index,p,null,other,p.value)
@@ -817,6 +868,7 @@ const Journal = (() => {
     patch,
     reflection,
     priorities,
+    goalHorizons, goalPath, canParentGoal, canSetGoalHierarchy,
     commitment, validPlan, frequencies, commitmentStates,
     validTargets,
     project,

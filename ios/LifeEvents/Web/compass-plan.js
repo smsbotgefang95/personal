@@ -191,6 +191,13 @@ window.CompassPlan = (() => {
       const score = record?.scores?.[id]
       return esc(lookup(id)?.name || id) + (typeof score === 'number' ? ` · ${score}/10` : '')
     }
+    function direction(id) {
+      const goal = goals.find(g=>g.id===id)
+      if (!goal) return ''
+      const chain = [...(goal.parents||[])]
+      if (goal.horizon && goal.horizon!=='Annual') chain.push({label:goal.horizon,title:goal.title})
+      return chain.length?'<dl>'+chain.map(g=>'<div><dt>'+esc(g.label)+'</dt><dd>'+esc(g.title)+'</dd></div>').join('')+'</dl>':''
+    }
     function summary(p) {
       const warning = reviewFlag(p, today)
       const moved = currentDate(p) !== p.date
@@ -199,7 +206,7 @@ window.CompassPlan = (() => {
         <p class="cp-muted">${esc(p.dimension)} · ${moved ? 'Moved to ' : ''}${showDate(currentDate(p))}</p>
         <p class="cp-task">${esc(p.task)}</p>
         ${warning ? `<p class="cp-note">${warning}</p>` : ''}
-        <details><summary>Why this matters</summary><dl>${horizons.slice(0,4).reverse().map(([k,label]) =>
+        <details><summary>Why this matters</summary>${direction(p.goal)}<dl>${horizons.slice(0,4).reverse().map(([k,label]) =>
           `<div><dt>${label}</dt><dd>${esc(p[k])}${k === 'month' ? ' · ' + showDate(p.due) : ''}</dd></div>`).join('')}</dl></details>
         <div class="cp-buttons">
           ${button('edit', 'Review plan', p.id, 'le-go')}
@@ -213,6 +220,9 @@ window.CompassPlan = (() => {
       const remaining = areas.filter(a => !active(a.id)).map(a => ({id:a.id, title:a.name}))
       const first = pending[0] || remaining[0]?.id
       return `<div class="cp-line"><h2>My priorities</h2><span class="cp-chip">${plans.length} of 3</span></div>
+        ${options.onDirection ? `<div class="cp-review">
+          <div class="cp-buttons">${button('direction','Life Vision & Goals','','le-link')}</div>
+          <p class="cp-muted">Review your values, vision and 5-year and 3-year goals. Then connect a yearly goal to this plan.</p></div>` : ''}
         ${record ? `<div class="cp-review">
           <strong>${esc(record.level)} assessment · ${showDate(record.date)}</strong>
           ${record.improve ? `<p>${esc(record.improve)}</p>` : ''}
@@ -224,7 +234,7 @@ window.CompassPlan = (() => {
         ${room ? `<div class="cp-add">${select('area', 'Life area', remaining, first)}
           ${button('add', 'New plan', '', pending.length ? 'le-ghost' : 'le-go')}</div>` :
           `<p class="cp-muted">Archive a priority to make room for another. Existing goals and scheduled actions stay in place.</p>`}
-        ${!plans.length ? '<p class="cp-muted">Start with a yearly goal and work back to one small action. Scheduling is optional.</p>' : ''}
+        ${!plans.length ? '<p class="cp-muted">Work back from your yearly goal to one small action. Scheduling is optional.</p>' : ''}
         <div class="cp-buttons">${button('close','Back')}</div>`
     }
     function scheduleNote() {
@@ -239,7 +249,9 @@ window.CompassPlan = (() => {
         return {id:name, title:name + ' ' + zh + (typeof score === 'number' ? ` · ${score}/10` : score === null ? ' · N/A' : '')}
       })
       const prompts = suggest(area,plan.dimension)
-      const linked = select('goal', 'Life Vision &amp; Goals', goals, plan.goal, 'Create a goal when scheduled')
+      const choices = goals.map(g=>({id:g.id,title:[g.horizon,g.title].filter(Boolean).join(' · ')}))
+      const linked = select('goal', 'Life Vision &amp; Goals', choices, plan.goal, 'Create a goal when scheduled')+
+        '<div data-direction>'+direction(plan.goal)+'</div>'
       const habit = select('commitment', 'Linked commitment or habit', commitments, plan.commitment, 'None')
       const dateField = (key,title) => `<label class="le-field">${title}<input type="date" name="${key}" value="${esc(plan[key])}"></label>`
       const steps = horizons.map(([key,title,prompt]) =>
@@ -314,7 +326,8 @@ window.CompassPlan = (() => {
       }
       if (name === 'goal') {
         const goal = goals.find(g => g.id === value)
-        if (goal && (!plan.annual.trim() || generated.has('annual'))) {
+        find('[data-direction]').innerHTML=direction(value)
+        if (goal && (!goal.horizon || goal.horizon==='Annual') && (!plan.annual.trim() || generated.has('annual'))) {
           field('annual').value = plan.annual = goal.title.slice(0,200)
           generated.delete('annual')
         }
@@ -370,6 +383,7 @@ window.CompassPlan = (() => {
       const op = b.dataset.cp
       const saved = original(b.value)
       if (op === 'close') return options.onClose()
+      if (op === 'direction') return options.onDirection?.()
       if (op === 'add' || op === 'start') return start(op === 'add' ? field('area').value : b.value)
       if (op === 'archive' && saved) return submit(options.onArchive, saved)
       if (op === 'edit' || op === 'next') {

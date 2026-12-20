@@ -81,8 +81,16 @@
   max-height:16em;
 }
 #le-journal .cp-view .le-error:empty {display:none;}
+#le-journal .fw-slot .lc-plan-trace {margin:0;}
+#le-journal .lc-plan-trace dd {min-width:0;overflow-wrap:anywhere;}
+#le-journal .lc-plan-trace button.le-link {
+  width:100%;margin:0;display:flex;justify-content:space-between;
+  white-space:normal;text-align:left;overflow-wrap:anywhere;
+}
 @container (max-width:480px) {
   #le-journal .cp-view .cp-step {grid-template-columns:1fr;gap:6px;padding-left:20px;}
   #le-journal .cp-view .cp-summary {padding:12px;}
   #le-journal .cp-view .cp-review .cp-buttons > button {flex:1 1 170px;}
 }
+#le-journal .cp-view [data-direction]:empty {display:none;}
+#le-journal .cp-view [data-direction] dl {margin:0;overflow-wrap:anywhere;}

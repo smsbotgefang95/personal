@@ -42,6 +42,11 @@ window.LifeFocus = function lifeFocus({
     `<textarea name="${name}" rows="2">${esc(value)}</textarea>`:`<input name="${name}" value="${esc(value)}">`}</label>`
   const planChoices=plans.map(([id,r])=>[id,r.plan.title])
   const priorityChoices=priorities.map(x=>[x.id,x.title])
+  let priorityIndex
+  function trace(x) {
+    if (x.priority) priorityIndex??=CompassFlow.priorityIndex(data)
+    return CompassFlow.trace(data,x,esc,link,priorityIndex)
+  }
   const periodData=(id,d)=>{
     const r=data.commitments?.[id]
     if(!r) return
@@ -58,7 +63,7 @@ window.LifeFocus = function lifeFocus({
     const p=periodData(x.plan,date)
     const weeklyTitle=priorityChoices.find(([k])=>k===x.priority)?.[1]
     return `<div class="fw-line"><span>${esc(x.title)}</span><small>${esc(x.status)}</small></div>`+
-      (weeklyTitle?note(weeklyTitle):'')+(p?note(p.label):'')+CompassFlow.trace(data,x,esc,link)
+      (weeklyTitle?note(weeklyTitle):'')+(p?note(p.label):'')+trace(x)
   }
   function navigation() {
     const span=view==='fwWeek'?week:{start:date,end:date}
@@ -79,14 +84,21 @@ window.LifeFocus = function lifeFocus({
       if(!canToggle(x))return describe(x)
       const done=x.status==='Completed'
       return btn('fwToggle',`<span class="fw-today-mark">${done?I('check',15):''}</span><span>${esc(x.title)}</span>`,
-        'fw-today-check',i,`aria-pressed="${done}" aria-label="${esc(x.title)}"`)+CompassFlow.trace(data,x,esc,link)
+        'fw-today-check',i,`aria-pressed="${done}" aria-label="${esc(x.title)}"`)+trace(x)
+    }).join('')
+    // Intentions already include the links of their weekly priority.
+    const represented=new Set(intentions.map(x=>x.priority))
+    const linkedWeek=priorities.filter(x=>!represented.has(x.id)).map(x=>{
+      const why=trace(x)
+      return why?link('fwOpen',x.title,'fwWeek:'+week.start)+why:''
     }).join('')
     const editLabel=morningDraft?'Continue morning draft':day?'Edit intentions':'Set an intention'
     const plan=box('What matters today?',checklist+
       (!intentions.length&&day?.answers?.some(Boolean)?note(day.answers.find(Boolean)):'')+
       row(open('fwDay',editLabel,now,day?'le-ghost':'le-go')+
         (intentions.length?open('fwTrack','Follow-through'):''))+
-      (intentions.some(x=>x.plan)?note('Log linked commitments separately in Follow-through.'):''))
+      (intentions.some(x=>x.plan)?note('Log linked commitments separately in Follow-through.'):'')+
+      (linkedWeek?fold('Linked priorities this week',linkedWeek):''))
     const memories=stories.filter(x=>x.date===now&&!meta.has(x.id)&&!x.raw.focusDate)
     const show=x=>link('read',x.title,x.id)
     const moments=box('Today’s moments',memories.slice(0,3).map(show).join('')+
@@ -200,18 +212,23 @@ window.LifeFocus = function lifeFocus({
     const isWeek=view==='fwWeek'
     const quarter=reviewPeriod('Quarterly',date)
     const snapshot=stories.find(x=>x.raw.quarterSnapshot?.next===quarter.label)
-    const goalsList=goalIds.map(k=>[k,goals[k].title])
+    const goalsList=goalIds.map(k=>[k,[goals[k].horizon,goals[k].title].filter(Boolean).join(' · ')])
     const quarterItems=data.dashboardSettings?.['focus:'+quarter.start]?.items??snapshot?.raw.quarterSnapshot.plan?.priorities??[]
     const lessons=stories.filter(x=>x.lesson.trim()).map(x=>[x.id,x.lesson])
     const list=base?.items||[]
+    const source=goalIds.includes(state.fromGoal)?goals[state.fromGoal]:null
+    const slot=source&&!draft&&list.length<3?list.length:-1
+    const seedTitle=source?.horizon===(isWeek?'Weekly':'Daily')&&!list.some(x=>x.title===source.title)?source.title:''
+    const hint=source&&draft?'Finish your existing draft before adding another item from this goal.':
+      source&&slot<0?'All three spaces are filled. Choose another date or link an existing item.':''
     const carry=isWeek?earlier().filter(x=>!list.some(y=>y.fromPriority===x.id)):[]
     const fields=[0,1,2].map(i=>{
-      const x=list[i]||{}
+      const x=list[i]||(i===slot?{goal:state.fromGoal,title:seedTitle}:{})
       const name=isWeek?'Priority '+(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
       if(x.status==='Rescheduled') return box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))
-      const connections=(isWeek?
-        pick('goal'+i,'Supporting goal',goalsList,x.goal)+
+      const connections=pick('goal'+i,'Supporting goal',goalsList,x.goal,isWeek?'Independent':'No direct goal')+
+        (isWeek?
         pick('quarter'+i,quarter.label+' priority',quarterItems.map(s=>[s,s]),x.quarter)+
         pick('lesson'+i,'Lesson',lessons,x.lesson):
         pick('priority'+i,'Weekly priority',priorityChoices,x.priority))+
@@ -221,11 +238,12 @@ window.LifeFocus = function lifeFocus({
       return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${fold(links.length?links.join(' · '):'Add optional links',connections,
-          !isWeek&&!!(draft?.fields?.['priority'+i]||draft?.fields?.['plan'+i]))}
+          i===slot||!!(draft?.fields?.['goal'+i]||draft?.fields?.['priority'+i]||draft?.fields?.['plan'+i]))}
+        ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
-    const extraIntentions=list.length>1||!!list[0]?.to||[1,2].some(i=>
-      ['title','priority','plan'].some(name=>draft?.fields?.[name+i]))
+    const extraIntentions=slot>0||list.length>1||!!list[0]?.to||[1,2].some(i=>
+      ['title','goal','priority','plan'].some(name=>draft?.fields?.[name+i]))
     const slots=isWeek?fields.join(''):fields[0]+fold('More intentions',fields.slice(1).join(''),extraIntentions)
     const prompts=isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):
       fold('More morning questions',answers(morning,base?.answers),
@@ -247,7 +265,7 @@ window.LifeFocus = function lifeFocus({
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     const savedAnswers=isWeek&&!stale?planAnswers(latest,ahead):''
-    return stale+(isWeek?note(intro):'')+
+    return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
       (isWeek?'':fold('Look at my plans and people',todayBoard(true)))+
@@ -420,7 +438,7 @@ window.LifeFocus = function lifeFocus({
     const selected=memories.filter(x=>x.fav||x.raw.growthMilestone)
     const show=xs=>items(xs,x=>compact(x),'None recorded.')
     return `<section class="le-look fw-review"><h3>Looking back</h3>
-      ${fold('Weekly focus · '+tally(focus?.items||[]),items(focus?.items||[],x=>`<p>${esc(x.title)} · ${esc(x.status)}</p>`,'No priorities set.')+planAnswers(focus,ahead)+open('fwWeek','Review priorities',period.start))}
+      ${fold('Weekly focus · '+tally(focus?.items||[]),items(focus?.items||[],x=>`<p>${esc(x.title)} · ${esc(x.status)}</p>`+trace(x),'No priorities set.')+planAnswers(focus,ahead)+open('fwWeek','Review priorities',period.start))}
       ${fold('Intentions · '+tally(all),items(days,([k,v])=>link('fwOpen',k.slice(4)+' · '+tally(v.items),'fwTrack:'+k.slice(4)),'No intentions recorded.'))}
       ${fold('Commitment consistency',note('Only finished tracking periods within this week count. Changes and pauses exclude split periods.')+
         items(records,r=>link('seePlan',r.title+' · '+quarterRate(r.periods),r.key),'No commitments this week.'))}
@@ -529,8 +547,10 @@ window.LifeFocus = function lifeFocus({
       const x=before?.items[i]
       if(x?.to) {list.push(x);continue}
       const title=field('title'+i)
-      const links=isWeek?['goal','quarter','lesson','plan','area']:['priority','plan']
+      const links=isWeek?['goal','quarter','lesson','plan','area']:['goal','priority','plan']
       const info=Object.fromEntries(links.map(k=>[k,field(k+i)]))
+      if(info.goal&&info.goal!==x?.goal&&!goalIds.includes(info.goal)) return warn('Choose an available goal or remove its link.')
+      if(!isWeek&&!info.goal&&!Object.hasOwn(x||{},'goal')) delete info.goal
       if(!title) {
         if(x) return warn('Keep a title for existing items. Release items you no longer wish to pursue.')
         if(Object.values(info).some(Boolean)) return warn('Name each linked item.')
@@ -604,6 +624,7 @@ window.LifeFocus = function lifeFocus({
       if(state.discarding!==draftKey) {state.discarding=draftKey;return render()}
       await clear()
       delete state.rhPriority
+      delete state.fromGoal
       delete state.discarding
     } else {
       const i=Number(value)
