@@ -13160,10 +13160,10 @@ window.CompassFlow = (() => {
   let excluding = false
   const memoryFilters = new Map()
   const exclusions = []
-  const groupLabels = {Tag: 'tags', Person: 'people', 'Parent Tag': 'parent tags', 'Life Areas': 'life areas', Year: 'years'}
+  const groupLabels = {Content: 'terms', Tag: 'tags', Person: 'people', 'Parent Tag': 'parent tags', 'Life Areas': 'life areas', Year: 'years'}
   const multiple = name => Object.hasOwn(groupLabels, name)
-  function exactIncludes(name) {
-    return memoryFilters.get(name)?.items?.filter(item => item.exact) || []
+  function pinnedIncludes(name) {
+    return memoryFilters.get(name)?.items?.filter(item => item.pinned) || []
   }
   function searchValues(x, field, filters = memoryFilters) {
     // An exclusion checks the whole memory, even tags outside the included branch.
@@ -13223,8 +13223,9 @@ window.CompassFlow = (() => {
       <div class="le-field">
         <div class="le-split"><label for="le-query">${only ? 'Name' : scope === 'All' ? 'All fields' : scope}</label>${only ? '' : mode}</div>
         <div class="le-search-input">
-          <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : 'Search in English or Chinese'}" value="${esc(search)}">
-          ${excluding && !only ? btn('addExclusion', 'Add', 'le-ghost', '', 'aria-label="Add exclusion"') : ''}
+          <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : scope === 'Content' ? 'Keyword or phrase' : 'Search in English or Chinese'}" value="${esc(search)}">
+          ${excluding && !only ? btn('addExclusion', 'Add', 'le-ghost', '', 'aria-label="Add exclusion"') :
+            scope === 'Content' && !only ? btn('addContent', 'Add', 'le-ghost', '', 'aria-label="Add keyword or phrase"') : ''}
         </div>
       </div>
       ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
@@ -13234,19 +13235,20 @@ window.CompassFlow = (() => {
   function memoryResults() {
     const entries = ordered()
     const active = [...memoryFilters.values()]
-    const selected = excluding ? [] : exactIncludes(scope)
+    const selected = excluding ? [] : pinnedIncludes(scope)
     const current = excluding || multiple(scope) ? queryFilter(search) : memoryFilters.get(scope)
     const other = excluding ? active : active.filter(f => f.name !== scope)
     const negatives = excluding && current ? [...exclusions, current] : exclusions
     if (excluding) $('[data-do="addExclusion"]').disabled = !current
     const includes = active.flatMap(group => group.items || [group])
+    if (!excluding && scope === 'Content') $('[data-do="addContent"]').disabled = !current
     $('#le-filters').innerHTML = active.map(group => {
       const {name, items, all} = group
       if (!items || items.length < 2) return ''
       if (name === 'Year') return '<span class="le-mini">Any selected year</span>'
       const what = groupLabels[name]
       return '<div class="le-filters le-search-mode" role="group" aria-label="Match ' + what + '">' +
-        ['Any', 'All'].map((mode, i) => btn('matchIncludes', mode + ' ' + what, '', name + ':' + mode,
+        ['Any', 'All'].map((mode, i) => btn('matchIncludes', name === 'Content' && !i ? 'Any term' : mode + ' ' + what, '', name + ':' + mode,
           `aria-pressed="${all === Boolean(i)}"`)).join('') + '</div>'
     }).join('') + includes.map(item => {
       const {name, text} = item
@@ -13310,11 +13312,13 @@ window.CompassFlow = (() => {
     const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
     return text ? {name: scope, text, term: text.toLowerCase(), exact} : null
   }
-  function setFilter(value, exact = false) {
-    const filter = queryFilter(value, exact)
+  function setFilter(value, pinned = false) {
+    // Pinned Content terms still match phrases anywhere within a field.
+    const filter = queryFilter(value, pinned && scope !== 'Content')
     if (multiple(scope)) {
-      const items = exactIncludes(scope)
-      if (filter && !items.some(item => item.term === filter.term && filter.exact)) items.push(filter)
+      const items = pinnedIncludes(scope)
+      if (filter && !items.some(item => item.term === filter.term && (pinned || scope === 'Content')))
+        items.push({...filter, pinned})
       if (items.length) memoryFilters.set(scope, {name: scope, items, all: memoryFilters.get(scope)?.all ?? (scope !== 'Year')})
       else memoryFilters.delete(scope)
       return
@@ -13350,6 +13354,9 @@ window.CompassFlow = (() => {
         if (excluding) addExclusion(value, true)
         else setFilter(value, true)
         break
+      case 'addContent':
+        setFilter(search, true)
+        break
       case 'addExclusion':
         addExclusion(search)
         break
@@ -13376,11 +13383,11 @@ window.CompassFlow = (() => {
     }
     if (!excluding) {
       const group = memoryFilters.get(scope)
-      search = group?.items?.find(item => !item.exact)?.text || group?.text || ''
+      search = group?.items?.find(item => !item.pinned)?.text || group?.text || ''
     }
     state.limit = 5
     render()
-    if (['searchScope', 'searchMode', 'addExclusion'].includes(action)) $('#le-query').select()
+    if (['searchScope', 'searchMode', 'addExclusion', 'addContent'].includes(action)) $('#le-query').select()
   }
   function results() {
     const q = search.trim().toLowerCase()
@@ -14951,6 +14958,7 @@ window.CompassFlow = (() => {
           break
         case 'searchScope':
         case 'searchMode':
+        case 'addContent':
         case 'addExclusion':
         case 'removeExclusion':
         case 'matchIncludes':
@@ -15363,9 +15371,9 @@ window.CompassFlow = (() => {
     if (menu && (!menu.contains(event.target) || event.target.closest('button'))) menu.open = false
   }, true)
   app.addEventListener('keydown', event => {
-    if (event.target.id === 'le-query' && excluding && event.key === 'Enter' && !event.isComposing) {
+    if (event.target.id === 'le-query' && (excluding || scope === 'Content') && event.key === 'Enter' && !event.isComposing) {
       event.preventDefault()
-      if (queryFilter(search)) run('addExclusion')
+      if (queryFilter(search)) run(excluding ? 'addExclusion' : 'addContent')
       return
     }
     const menu = app.querySelector('.le-entry-actions[open]')
