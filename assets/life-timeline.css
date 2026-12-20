@@ -186,6 +186,10 @@
 #le-journal .le-tools > .le-icon {
   color: var(--ink);
 }
+#le-journal .le-tools [data-do=people] .le-i { color:light-dark(#b3245e,#ff95bf) }
+#le-journal .le-tools [data-do=sync] .le-i { color:light-dark(#007565,#6cdec1) }
+#le-journal .le-tools [data-do=marks] .le-i { color:light-dark(#ac5200,#ffbd76) }
+#le-journal .le-tools [data-do=search] .le-i { color:light-dark(#135fca,#80baff) }
 #le-journal .le-go {
   background: var(--pine);
   color: var(--ct);
