@@ -306,7 +306,7 @@
       const reflection = Journal.reflectionHTML(text, esc)
       if (reflection) return reflection
     }
-    const html = x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false) : esc(text)
+    const html = x.raw.noteFormat ? renderJournalText(text, x.raw.noteFormat, esc, false, x.raw) : esc(text)
     // A single Return and older blank-line separators each get one gap.
     return html.replace(/\r?\n(?:[ \t]*\r?\n)*/g, '<span class="le-paragraph-gap"></span>')
   }
@@ -4832,6 +4832,15 @@
     if (point) range.setStart(point.offsetNode, point.offset)
     if (!range || !element.contains(range.startContainer)) return element.textContent.length
     range.collapse(true)
+    // Reader icons and bullets are real spans. Find the matching editable
+    // row and count from its end, excluding all preceding decorations.
+    const node = range.startContainer
+    const rows = '.le-review-question,.le-review-answer'
+    const review = (node.nodeType === 1 ? node : node.parentElement).closest(rows)
+    if (review && element.contains(review)) {
+      range.setEndAfter(review)
+      return {reviewIndex:[...element.querySelectorAll(rows)].indexOf(review), remaining:range.toString().length}
+    }
     range.setStart(element, 0)
     const prefix = range.cloneContents()
     prefix.querySelectorAll('[data-list-label]').forEach(label => label.remove())
@@ -4860,7 +4869,8 @@
     }
     if (typeof offset === 'object') {
       const {line, remaining} = offset
-      const row = target.children[line]
+      const row = offset.reviewIndex === undefined ? target.children[line] :
+        target.querySelectorAll(':scope > [data-review-icon],:scope > [data-review-answer]')[offset.reviewIndex]
       if (row) {
         window.getSelection().collapse(row.firstChild || row, Math.max(0,row.textContent.length - remaining))
         row.scrollIntoView({block:'nearest'})

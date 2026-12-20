@@ -6356,6 +6356,58 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   assert.deepEqual(saved().areas,['Intellectual'])
 })
 
+for (const phone of [true,false]) test('Daily review formatting follows edits without rewriting the entry '+phone, async t => {
+  const {click,select,field,data} = await screen(t,phone)
+  const day = balanceDate(0), saved = () => data().events.find(x => x.id === 'daily-'+day)
+  await click('today')
+  await click('fwOpen','fwEvening:'+day)
+  field('answer0','早晨散步')
+  field('answer4','Keep going')
+  field('answer10','Walk\n• Already marked\n2. Numbered\nRead <more>')
+  await click('fwSave')
+  const original = copy(saved())
+  await click('read',original.id)
+  const reader = select('.le-detail .le-note'), doc = reader.ownerDocument
+  const answer = reader.querySelector('.le-review-answer:last-child').lastChild.firstChild
+  doc.caretPositionFromPoint = () => ({offsetNode:answer,offset:2})
+  reader.click()
+  await new Promise(resolve => setImmediate(resolve))
+  const box = select('.le-rich')
+  const selection = doc.defaultView.getSelection()
+  assert.equal(selection.anchorNode,box.lastChild.firstChild)
+  assert.equal(selection.anchorOffset,2)
+  const icons = () => Array.from(box.querySelectorAll('[data-review-icon]'),row => row.dataset.reviewIcon)
+  const markers = () => Array.from(box.querySelectorAll('[data-review-answer]'),row => row.dataset.reviewAnswer)
+  assert.deepEqual(icons(),['🌟','📌'])
+  assert.deepEqual(markers(),['bullet','bullet','marked','marked','bullet'])
+  assert.equal(box.querySelector('img,em,i'),null)
+  const input = () => box.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}))
+  input()
+  assert.equal(select('[name=notes]').value,original.notes)
+  const prompt = box.firstChild.textContent
+  box.firstChild.textContent = 'Introduction'
+  input()
+  assert.deepEqual(icons(),['📌'])
+  assert.equal(box.children[1].hasAttribute('data-review-answer'),false)
+  box.firstChild.textContent = prompt
+  box.lastChild.textContent = 'Read more'
+  input()
+  await click('save')
+  assert.deepEqual(saved(),{...original,notes:original.notes.replace('Read <more>','Read more')})
+  await click('entryText')
+  const reopened = select('.le-rich')
+  assert.equal(reopened.lastChild.dataset.reviewAnswer,'bullet')
+  reopened.lastChild.innerHTML = '<b>Read</b> more'
+  reopened.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}))
+  await click('save')
+  assert.match(saved().noteFormat,/^rich1:/)
+  assert.equal(saved().notes,original.notes.replace('Read <more>','Read more'))
+  assert.equal(select('.le-detail [data-review-icon]').dataset.reviewIcon,'🌟')
+  assert.equal(select('.le-detail [data-review-answer] strong').textContent,'Read')
+  await click('entryText')
+  assert.equal(select('.le-rich [data-review-answer] strong').textContent,'Read')
+})
+
 for (const phone of [true,false]) test('Journal formatting survives editing '+phone, async t => {
   const {remote,click,select,data} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'中文\nWalk\nSwim <img>'}))
@@ -7121,6 +7173,10 @@ for(const phone of [false,true]) test(kind+' Review formatting preserves the sha
   assert.match(recap.textContent,/Read <more>/)
   await click('read',saved.id)
   assert.equal(select('.le-detail').querySelectorAll('.le-review-answer').length,3)
+  await click('entryText')
+  assert.deepEqual(Array.from(select('.le-rich').querySelectorAll('[data-review-answer]'),
+    row => row.dataset.reviewAnswer),['bullet','marked','bullet'])
+  assert.equal(select('[name=notes]').value,answer)
 })
 
 test('review defaults preserve the chosen draft area and leave saved classifications alone',async t=>{

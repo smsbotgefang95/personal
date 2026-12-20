@@ -99,6 +99,22 @@ const Journal = (() => {
     if (!styledReview(kind)) return escape(question)
     return reviewPrompt(question, escape, periodIcons[label])
   }
+  const hasMarker = line => /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)
+  // Daily entries can include an unformatted introduction. Period reviews
+  // keep their prompts outside the notes, so every paragraph is an answer.
+  function reviewRows({focusDate, reviewPeriod}) {
+    const period = styledReview(reviewPeriod?.kind)
+    if (!period && !focusDate) return
+    let answering = period
+    return line => {
+      const text = line.trim()
+      if (!period && dailyQuestions.includes(text)) {
+        answering = true
+        return {icon:promptIcons.get(text)}
+      }
+      if (answering && text) return {answer:hasMarker(text) ? 'marked' : 'bullet'}
+    }
+  }
   function bulletNotes(text, reflection = false, questions = dailyQuestions) {
     let answering = !reflection
     return text
@@ -108,7 +124,7 @@ const Journal = (() => {
           answering = true
           return line
         }
-        if (!answering || !line.trim() || /^\s*(?:•|[-*]\s|\d+[.)]\s)/.test(line)) return line
+        if (!answering || !line.trim() || hasMarker(line)) return line
         return line.replace(/^(\s*)/, '$1• ')
       })
       .join('\n')
@@ -864,7 +880,7 @@ const Journal = (() => {
   }
   return {
     Replica,
-    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, styledReview, periodPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
+    entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, styledReview, reviewRows, periodPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
     priorities,

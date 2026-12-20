@@ -424,7 +424,7 @@
   display: block;
   height: var(--journal-gap);
 }
-#le-journal .le-rich > :not(.le-blank-row) + :not(.le-blank-row),
+#le-journal .le-rich > :not(.le-blank-row) + :not(.le-blank-row,[data-review-icon],[data-review-answer]),
 #le-journal .le-rich li + li {
   padding-block-start: var(--journal-gap);
 }
@@ -3325,6 +3325,43 @@ body {
 #le-journal .le-review-answer + .le-review-answer { margin-top: .18em; }
 #le-journal .le-review-answer > span:first-child { color: var(--pine); font-weight: 700; }
 #le-journal em.le-review-prompt { font-style: italic; font-weight: 400; }
+
+/* Keep generated review decorations outside the selection and saved note.
+   Use ordinary blocks so a mixed bold/italic answer still wraps as one line. */
+#le-journal :is(.le-rich,.le-note) > :is([data-review-icon],[data-review-answer]) {
+  display: block;
+  position: relative;
+  padding-block-start: 0;
+}
+#le-journal :is(.le-rich,.le-note) > [data-review-icon] {
+  padding-inline-start: 1.65em;
+  line-height: 1.35;
+  font-style: italic;
+  color: var(--ink);
+  margin-block: .4em .32em;
+}
+#le-journal :is(.le-rich,.le-note) > [data-review-icon]:first-child { margin-top: .25em }
+#le-journal :is(.le-rich,.le-note) > [data-review-answer] {
+  padding-inline-start: .55em;
+  line-height: 1.5;
+  color: var(--body);
+}
+#le-journal :is(.le-rich,.le-note) > [data-review-answer="bullet"] { padding-inline-start: 1.55em }
+#le-journal :is(.le-rich,.le-note) > [data-review-answer] + [data-review-answer] { margin-top: .18em }
+#le-journal [data-review-icon]::before,
+#le-journal [data-review-answer="bullet"]::before {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  font-style: normal;
+}
+#le-journal [data-review-icon]::before { content: attr(data-review-icon); inset-inline-start: 0 }
+#le-journal [data-review-answer="bullet"]::before {
+  content: '•';
+  inset-inline-start: .55em;
+  color: var(--pine);
+  font-weight: 700;
+}
 
 #le-journal[data-page-editor][data-child] .le-top .le-navtitle {
   max-width:100%; min-width:0; overflow-x:auto; box-sizing:border-box;
