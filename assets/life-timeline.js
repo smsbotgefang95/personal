@@ -10416,6 +10416,7 @@ window.CompassFlow = (() => {
     close: 'm6 6 12 12M6 18 18 6',
     search: 'M17 10.5a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 1 1 13.5 0Zm-2 4.75 5.5 5.5',
     bookmark: 'M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21V5Z',
+    tags: 'M3 3h9l10 10-9 9L3 12z M8 8h.1',
     people:
       'M15 20v-1a4.5 4.5 0 0 0-4.5-4.5H6A4 4 0 0 0 2 18.6V20M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.6 3.6 0 0 1 0 7m2 3a5 5 0 0 1 4 5v1',
     clock: 'M3 11a9 9 0 1 1 2.4 7M3 5v6h6m3-4v5l3 2',
@@ -13888,7 +13889,7 @@ window.CompassFlow = (() => {
       areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
       mood:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9v1 M15 9v1',
       more:'M5 12h.5 M12 12h.5 M19 12h.5',
-      tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
+      tags:icons.tags
     }
     function tool(name,label,text) {
       return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`}</button>`
@@ -13932,7 +13933,11 @@ window.CompassFlow = (() => {
         if (!value) return
         const item = document.createElement('button')
         item.type = 'button'
-        item.textContent = label + ' · ' + value
+        if (name === 'tags') {
+          item.setAttribute('aria-label', label + ' · ' + value)
+          item.innerHTML = I('tags', 16)
+          item.append(value)
+        } else item.textContent = label + ' · ' + value
         item.onclick = () => show(name)
         summary.append(item)
       }
