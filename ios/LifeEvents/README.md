@@ -22,6 +22,8 @@ Open **Why this matters** under a linked intention to revisit the week, month, q
 
 ## Reusing saved work
 
+In **Life Vision & Goals → Long-term goals**, choose **Delete goal** beside **Edit goal**. Check the name and choose **Cancel** or **Delete goal**. Deletion syncs across devices and removes the goal, its milestones and its edit history. Linked commitments, completion logs, memories and saved reviews stay intact. There is no in-app undo for goals. To keep the goal and its history, use **Edit goal → Status → Retired**.
+
 **Today → Follow-ups** starts with open records. Filter by source or status. One journal entry can have a next step and a decision review with independent statuses. Relationship promises, goal milestones, current commitment targets and dream checklists open their original records. A dashboard deferral still only hides that reminder on the dashboard.
 
 Daily views show the current intentions once. Open the journal reflection to see the plan at the time of writing, when available. The lesson has one editable field. A later change to an intention leaves commitment logs alone.

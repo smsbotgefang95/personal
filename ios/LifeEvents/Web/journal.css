@@ -3126,7 +3126,9 @@ body {
 }
 #le-journal .le-delete-dialog::backdrop { background: rgb(0 0 0 / 35%); }
 #le-journal .le-delete-dialog p { margin: 12px 0; }
-#le-journal .le-delete-dialog button { margin: 0 8px; }
+#le-journal .le-delete-dialog button { margin: 0 8px; min-height: 44px; }
+#le-journal .le-plans button.le-delete,
+#le-journal .le-delete-dialog button.le-delete { color: light-dark(#b72d2d, #ff928c); }
 @media (max-width: 520px) {
   #le-journal[data-child] .le-top:has(.le-delete) .le-navtitle { display: none; }
   #le-journal[data-child] .le-top:has(.le-delete) { grid-template-columns: 1fr auto; }

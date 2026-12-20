@@ -682,7 +682,13 @@
   ]
   const milestoneLines = g => (g.steps || '').split('\n').map(x=>x.trim()).filter(Boolean)
   const goalAt = (g,date) => [g,...(g.history||[])].find(v=>v.changed<=date)
-  const alignmentAt = (p,date) => [...(p.alignment||[])].reverse().find(a=>a.date<=date) || {ids:[]}
+  // Commitments keep their original alignment history, including after a goal is deleted.
+  function availableAlignment(entry) {
+    if (!entry?.ids.length) return entry || {ids:[]}
+    const available = goals()
+    return {...entry,ids:entry.ids.filter(id=>available[id])}
+  }
+  const alignmentAt = (p,date) => availableAlignment([...(p.alignment||[])].reverse().find(a=>a.date<=date))
 
   // A period must fit wholly inside the review, one set of terms and an active link.
   // Keep a shared completion on the plan. Goals only refer to those results.
@@ -1945,6 +1951,8 @@
       if (!Number.isInteger(target) || target < 1 || target > 9999) return fail('Use a whole target from 1 to 9,999.')
       if (!Journal.validDate(start) || (end && (!Journal.validDate(end) || end < start)))
         return fail('Choose a start date and an optional end date on or after it.')
+      if (state.fromGoal && !goals()[state.fromGoal])
+        return fail('This goal was deleted. Start a new commitment from Personal Commitments.')
       const plan = {...state.original,...(state.fromGoal?{area:goals()[state.fromGoal].area,alignment:[{date:today(),ids:[state.fromGoal]}]}:{}),title:title.trim(),purpose:purpose.trim(),target,frequency,start,end,status,
         linkedIds:[...state.links]}
       if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,preserveTerms(state.original,plan))
@@ -1955,11 +1963,19 @@
     render()
   }
 
-  const goals = () => replica.view.data.goals ?? {}
+  // Resolve links against one projection per revision or local edit, even in long reviews.
+  let goalCache, goalRecords
+  function goals() {
+    if (goalCache !== replica.cache) {
+      goalRecords = replica.view.data.goals ?? {}
+      goalCache = replica.cache
+    }
+    return goalRecords
+  }
   const horizons = ['Annual','Three years','Five years','Custom']
   const goalIds = () => Object.keys(goals()).filter(id=>id.startsWith('goal-'))
   const plans = () => Object.entries(planRecords()).filter(([,r])=>Journal.validPlan(r?.plan))
-  const aligned = p => p.alignment?.at(-1) || {ids:[]}
+  const aligned = p => availableAlignment(p.alignment?.at(-1))
   const supports = (p,id) => aligned(p).ids.includes(id)
   const livePlan = (p,d) => p.status==='Active' && p.start<=d && (!p.end || p.end>=d)
   function consistency(record,id,now,logs=progress(record,now,false).logs) {
@@ -2013,7 +2029,7 @@
     return (p.alignment||[]).map((a,i,list)=>{
       const prior = list[i-1]?.ids||[]
       const changes = [...new Set([...prior,...a.ids])].filter(k=>(!id||id===k)&&prior.includes(k)!==a.ids.includes(k))
-        .map(k=>(a.ids.includes(k)?'Linked · ':'Unlinked · ')+esc(id?p.title:goals()[k]?.title||k))
+        .map(k=>(a.ids.includes(k)?'Linked · ':'Unlinked · ')+esc(id?p.title:goals()[k]?.title||'Deleted goal'))
       if (!id && !!a.independent!==!!list[i-1]?.independent) changes.push(a.independent?'Independent':'Independent designation removed')
       return changes.length?'<p class="le-mini">'+a.date+' · '+changes.join(' · ')+'</p>':''
     }).join('')
@@ -2063,15 +2079,17 @@
       return `<section class="le-look" style="overflow-wrap:anywhere">
         ${p ? goalSummary(p) : '<p>What do you want your life to look like?</p>'}
         ${p?valueLinks('goal:'+id):''}
-        ${btn('goalEdit',id==='vision' ? (p?'Edit vision':'Write my vision') : 'Edit goal','le-ghost',id)}
+        ${id==='vision' ? btn('goalEdit',p?'Edit vision':'Write my vision','le-ghost',id) :
+          '<div class="le-row">'+btn('goalEdit','Edit goal','le-ghost',id)+
+          btn('askDeleteGoal','Delete goal','le-ghost le-delete',id,'aria-haspopup="dialog"')+'</div>'}
         ${id==='vision'?'':supportingPlans(id,info[id])}
         ${p?.history.length ? '<details><summary>History · '+p.history.length+'</summary>'+p.history.map(old=>'<article><small>'+esc(old.changed)+'</small>'+goalSummary(old)+'</article>').join('')+'</details>' : ''}
       </section>`
     }
-    if(state.focusId) return '<div class="le-length le-plans">'+card(state.focusId)+'</div>'
+    if(state.focusId && goals()[state.focusId]) return '<div class="le-length le-plans">'+card(state.focusId)+'</div>'
     return `<div class="le-length le-plans">${alignmentReview(info)}<h2>My life vision</h2>${card('vision')}
       <div class="le-row"><h2>Long-term goals</h2>${btn('goalEdit','New goal','le-go')}</div>
-      ${Object.keys(goals()).filter(id=>id.startsWith('goal-')).map(card).join('')}</div>`
+      ${goalIds().map(card).join('')}</div>`
   }
   function readMilestoneDates(form) {
     return [...form.querySelectorAll('[name="milestoneDue"]')].filter(el=>Journal.validDate(el.value))
@@ -2116,6 +2134,7 @@
     delete fields.lookup
     fields.title = fields.title.trim()
     const fail = message => $('#le-plan-form .le-error').textContent = message
+    if (before && !goals()[id]) return fail('This goal was deleted on another device. Copy any edits you want to keep before leaving.')
     if (!fields.title) return fail('Describe what you want to achieve.')
     if (fields.horizon==='Custom' && !fields.deadline) return fail('Choose a custom target date.')
     if (fields.horizon && fields.horizon!=='Custom') fields.deadline=''
@@ -3666,7 +3685,14 @@
     }
     const review = conflicts
       .map(
-        (c, i) => ['compassPlan','lifeAssessment'].includes(replica.cache.pending[c.index]?.type)?
+        (c, i) => replica.cache.pending[c.index]?.type==='deleteGoal'?
+          '<section class="le-saved"><h3>'+esc(c.other.title)+'</h3><p>This goal changed on another device. It was kept. Review the updated goal before deleting it again.</p>'+
+          btn('theirs','Keep updated goal','le-ghost',i)+'</section>':
+          replica.cache.pending[c.index]?.type==='goal' && c.field==='id'?
+          '<section class="le-saved"><h3>'+esc(c.mine.title)+'</h3><p>This goal was deleted on another device. Copy any edits you want to keep before discarding them.</p>'+
+          '<details><summary>Review my pending edit</summary><blockquote>'+value(c.mine)+'</blockquote></details>'+
+          btn('theirs','Discard pending edit','le-ghost',i)+'</section>':
+          ['compassPlan','lifeAssessment'].includes(replica.cache.pending[c.index]?.type)?
           '<section class="le-saved"><h3>'+(replica.cache.pending[c.index].type==='compassPlan'?'My priorities':'Life Assessment')+'</h3>'+
           '<p>Another device saved a change first. Using the synced version discards this pending edit.</p>'+
           '<details><summary>Review my pending edit</summary>'+pendingSummary(c.mine)+'</details>'+
@@ -3852,21 +3878,50 @@
     return commitEditor(op)
   }
 
-  function askDelete() {
-    const item = get(state.ref)
-    const reading = state.view === 'read'
-    if (!item || (reading ? item.raw.decision : state.view !== 'edit' || !item.journal || !editor)) return
+  function confirmDeletion(title, message, label, accept) {
     const dialog = document.createElement('dialog')
     dialog.className = 'le-delete-dialog'
     dialog.setAttribute('aria-labelledby', 'le-delete-title')
-    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(item.raw.title || item.title) + '”?</strong>' +
-      '<p>' + (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.</p>' +
+    dialog.setAttribute('aria-describedby', 'le-delete-message')
+    dialog.innerHTML = '<strong id="le-delete-title">Delete “' + esc(title) + '”?</strong>' +
+      '<p id="le-delete-message">' + esc(message) + '</p>' +
       '<button type="button" class="le-header-link" autofocus>Cancel</button>' +
-      '<button type="button" class="le-header-link le-delete">Delete entry</button>'
+      '<button type="button" class="le-header-link le-delete">' + esc(label) + '</button>'
     dialog.onclose = () => dialog.remove()
     dialog.querySelector('button').onclick = () => dialog.close()
     dialog.lastElementChild.onclick = () => {
       dialog.close()
+      return accept()
+    }
+    app.append(dialog)
+    dialog.showModal()
+  }
+
+  function askDeleteGoal(id) {
+    const before = goals()[id]
+    if (state.view !== 'vision' || !before || !/^goal-[a-f0-9]+$/.test(id)) return
+    const current = state
+    confirmDeletion(before.title,
+      'This deletes the goal, its milestones and its history on all synced devices. Linked commitments and memories stay. You can’t undo this.',
+      'Delete goal', async () => {
+        if (saving || current !== state) return
+        if (!Journal.equal(goals()[id],before)) return notify('This goal changed. Review it before deleting.')
+        if (replica.view.conflicts.some(c=>c.id===id)) return notify('Resolve this goal’s sync conflict first.')
+        const offset = state.focusId ? 0 : scroller.scrollTop
+        if (!await savePlanEdit({type:'deleteGoal',id,before})) return
+        if (goals()[id]) return notify('This goal changed. Review it in Journal sync.')
+        delete state.focusId
+        render(offset)
+        notify('Goal deleted')
+      })
+  }
+
+  function askDelete() {
+    const item = get(state.ref)
+    const reading = state.view === 'read'
+    if (!item || (reading ? item.raw.decision : state.view !== 'edit' || !item.journal || !editor)) return
+    const message = (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.'
+    confirmDeletion(item.raw.title || item.title, message, 'Delete entry', () => {
       const current = get(item.id)
       if (saving || state.ref !== item.id || !current) return
       if (reading) {
@@ -3875,9 +3930,7 @@
       }
       if (!editor || !current.journal) return
       return commitEditor(Journal.patch(current.raw, { archived: true, deletedAt: new Date().toISOString() }), true)
-    }
-    app.append(dialog)
-    dialog.showModal()
+    })
   }
 
   async function commitEditor(op, deleting = false) {
@@ -4269,12 +4322,15 @@
             linkedIds:[...g.hits.keys()]}
           break
         }
+        case 'askDeleteGoal': return askDeleteGoal(value)
         case 'seeGoal':
         case 'seePlan':
+          if (action==='seeGoal' && !goals()[value]) return notify('This goal is no longer available.')
           change(action==='seeGoal'?'vision':'commitments')
           state.focusId=value
           break
         case 'fromGoal':
+          if (!goals()[value]) return notify('This goal is no longer available.')
           openPlan(null,{linkedIds:goals()[value].linkedIds})
           state.fromGoal=value
           break
@@ -4282,6 +4338,7 @@
         case 'detach':
         case 'independent': {
           const [key,id]=value.split(':')
+          if (action==='attach' && !goals()[id]) return notify('This goal is no longer available.')
           const p=planRecords()[key].plan
           const a=aligned(p)
           const ids=new Set(a.ids)
@@ -4360,6 +4417,7 @@
           break
         }
         case 'goalEdit':
+          if (value && value!=='vision' && !goals()[value]) return notify('This goal is no longer available.')
           change('goalEditor',value || planId('goal'))
           state.original = goals()[state.ref] ?? null
           state.values = {...state.original}

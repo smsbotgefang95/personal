@@ -483,10 +483,31 @@ const Journal = (() => {
         data.dashboardSettings = {...data.dashboardSettings,[p.id]:v}
         continue
       }
+      if (p.type === 'deleteGoal') {
+        check(/^goal-[a-f0-9]+$/.test(p.id) && typeof p.before?.title === 'string')
+        const other = data.goals?.[p.id]
+        if (!other) continue // A repeated deletion is already complete.
+        if (!equal(other,p.before)) {
+          // Only the version shown in the confirmation can be deleted.
+          clash(index,p,'id',other,p.before)
+          continue
+        }
+        data.goals = {...data.goals}
+        delete data.goals[p.id]
+        // Keep only the ID so a delayed offline create cannot bring it back.
+        data.deletedGoalIds = {...data.deletedGoalIds,[p.id]:true}
+        continue
+      }
       if (p.type === 'goal') {
         check(/^(vision|goal-[a-f0-9]+)$/.test(p.id) && typeof p.value.title === 'string' &&
           Array.isArray(p.value.history) && Array.isArray(p.value.linkedIds))
         const other = data.goals?.[p.id] ?? null
+        if (data.deletedGoalIds?.[p.id]) {
+          // A lost response may also replay earlier edits in the same deletion batch.
+          if (!cache.pending.slice(index+1).some(op=>op.type==='deleteGoal' && op.id===p.id))
+            clash(index,p,'id',null,p.value)
+          continue
+        }
         if (!equal(other,p.before) && !equal(other,p.value)) clash(index,p,null,other,p.value)
         data.goals = {...data.goals,[p.id]:p.value}
         continue

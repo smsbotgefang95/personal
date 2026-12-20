@@ -1577,6 +1577,72 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
   assert.equal(plan().alignment.length,4)
 })
 
+async function goalDeletionScreen(t,phone) {
+  const ui=await screen(t,phone)
+  const {remote,select,click}=ui
+  const proto=select('main').ownerDocument.defaultView.HTMLDialogElement.prototype
+  proto.showModal=function(){this.open=true}
+  proto.close=function(value){this.open=false;this.returnValue=value;this.onclose()}
+  await remote(d=>{
+    const g={title:'Hike <b>more</b>',status:'Active',changed:balanceDate(5),linkedIds:['first'],history:[]}
+    d.goals={vision:{title:'Explore',linkedIds:[],history:[]},'goal-a':{...g,steps:'Pack'},'goal-b':{...g,title:'Rest'}}
+    d.commitments={'plan-a':{plan:{title:'Walk',purpose:'',start:g.changed,end:'',frequency:'Daily',
+      target:1,status:'Active',linkedIds:['first'],alignment:[{date:g.changed,ids:['goal-a','goal-b']}]},
+      log:{'log-a':{date:balanceDate(1),note:'Trail'}}}}
+  })
+  await click('year')
+  await click('allTools')
+  await click('vision')
+  return ui
+}
+
+for(const phone of [true,false]) {
+  test('Delete goal confirms only the selected goal and preserves linked commitments, phone='+phone,async t=>{
+    const {click,select,action,data,bridge}=await goalDeletionScreen(t,phone)
+    const before=copy(data())
+    assert.equal(action('askDeleteGoal','vision'),null)
+    assert.equal(action('askDeleteGoal','goal-a').textContent,'Delete goal')
+    await click('askDeleteGoal','goal-a')
+    const dialog=select('.le-delete-dialog[open]')
+    assert.ok(dialog.textContent.includes(before.goals['goal-a'].title))
+    assert.equal(dialog.querySelector('button[autofocus]').textContent,'Cancel')
+    dialog.querySelector('button').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(bridge.pushes.length,0)
+    assert.deepEqual(data(),before)
+    await click('seePlan','plan-a')
+    await click('seeGoal','goal-a')
+    await click('askDeleteGoal','goal-a')
+    const confirm=select('.le-delete-dialog button:last-child')
+    assert.equal(confirm.textContent,'Delete goal')
+    confirm.click()
+    await new Promise(resolve=>setImmediate(resolve))
+    delete before.goals['goal-a']
+    assert.deepEqual(data().goals,before.goals)
+    assert.equal(data().deletedGoalIds['goal-a'],true)
+    assert.deepEqual(data().events,before.events)
+    assert.deepEqual(data().commitments,before.commitments)
+    assert.equal(action('askDeleteGoal','goal-a'),null)
+    await click('year')
+    await click('allTools')
+    await click('commitments')
+    assert.equal(action('seeGoal','goal-a'),null)
+    assert.ok(action('seeGoal','goal-b'))
+  })
+
+  test('Delete goal refuses a stale confirmation after another device edits the goal, phone='+phone,async t=>{
+    const {click,select,remote,bridge,cache,data}=await goalDeletionScreen(t,phone)
+    await click('askDeleteGoal','goal-a')
+    const confirm=select('.le-delete-dialog button:last-child')
+    await remote(d=>{d.goals['goal-a'].title='Revised on another device'})
+    confirm.click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(bridge.pushes.length,0)
+    assert.equal(cache().pending.length,0)
+    assert.equal(data().goals['goal-a'].title,'Revised on another device')
+  })
+}
+
   for (const phone of [true,false]) {
     test('Quarterly review preserves history, retries offline and carries only selected items, phone='+phone, async t=>{
       const {remote,click,select,action,field,bridge,data,cache} = await screen(t,phone)
