@@ -13,9 +13,9 @@ chmod 700 "$root"
 "$python" -m venv "$root/venv"
 py="$root/venv/bin/python"
 "$py" -m pip install --only-binary :all: cryptography==51.0.1 keyring==25.7.0
+swiftc "$(dirname "$0")/life-backup-status.swift" -o "$root/life-backup-status"
 install -m 600 "$(dirname "$0")/life_backup.py" "$root/life_backup.py"
 "$py" -I "$root/life_backup.py" init
-"$py" -I "$root/life_backup.py" run
 "$py" -I - "$root" "$label" "$plist" <<'PY'
 from pathlib import Path
 import plistlib, sys
@@ -28,4 +28,5 @@ PY
 domain="gui/$(id -u)"
 if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi
 launchctl bootstrap "$domain" "$plist"
-echo "Encrypted backup enabled. Export a recovery key to separate protected storage."
+launchctl kickstart "$domain/$label"
+echo "Encrypted backup scheduled. Check backup-status.json for upload confirmation. Export a recovery key to separate protected storage."
