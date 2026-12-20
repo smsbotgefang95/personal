@@ -2739,14 +2739,18 @@
   }
   const scopes = ['All', 'Memory', 'Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year']
   let scope = 'All'
+  let excluding = false
   const memoryFilters = new Map()
-  function searchValues(x, field) {
-    const tag = memoryFilters.get('Tag')
-    const parentFilter = memoryFilters.get('Parent Tag')
-    if (field === 'Life Areas' && parentFilter) {
+  const exclusions = []
+  function searchValues(x, field, scoped = true) {
+    // An exclusion checks the whole memory, even tags outside the included branch.
+    const tag = scoped && memoryFilters.get('Tag')
+    const parent = scoped && memoryFilters.get('Parent Tag')
+    const area = scoped && memoryFilters.get('Life Areas')
+    if (field === 'Life Areas' && parent) {
       // A memory may span several areas. Resolve the selected parent's own assignment.
       return searchValues(x, 'Parent Tag')
-        .filter(name => matchesValue(name, parentFilter))
+        .filter(name => matchesValue(name, parent))
         .map(name => tagAreas.get(name.toLowerCase()))
         .filter(Boolean)
     }
@@ -2755,7 +2759,6 @@
       const keys = searchValues(x, 'Tag').filter(name => matchesValue(name, tag))
         .map(name => name.toLowerCase())
       if (field === 'Life Areas') return keys.map(key => tagAreas.get(key)).filter(Boolean)
-      const area = memoryFilters.get('Life Areas')
       return keys.flatMap(key => tagAncestors.get(key) || [])
         .filter(name => !area || matchesValue(tagAreas.get(name.toLowerCase()), area))
     }
@@ -2763,8 +2766,6 @@
       case 'Memory': return [x.title, x.note, x.detail, x.lesson, x.next]
       case 'Tag':
       case 'Parent Tag': {
-        const area = memoryFilters.get('Life Areas')
-        const parent = memoryFilters.get('Parent Tag')
         if (field === 'Tag' && !area && !parent) return x.filterTags
         return x.filterTags.filter(name => {
           const key = name.toLowerCase()
@@ -2790,45 +2791,66 @@
     cover(only ? 'Find a person' : 'Search memories', '')
     const categories = scopes.map(name => btn('searchScope', name,
       scope === name ? 'le-go' : 'le-ghost', name, `aria-pressed="${scope === name}"`)).join('')
+    const mode = `<div class="le-filters le-search-mode" role="group" aria-label="Filter mode">
+      ${btn('searchMode', 'Include', '', 'include', `aria-pressed="${!excluding}"`)}
+      ${btn('searchMode', 'Exclude', '', 'exclude', `aria-pressed="${excluding}"`)}
+    </div>`
     return `<div class="le-length"><div class="le-form">
       ${only ? '' : `<div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
         <div class="le-search-row" id="le-filters"></div>`}
-      <label class="le-field">${only ? 'Name' : scope === 'All' ? 'Memory, tag, parent tag, life area, topic, person or year' : scope}
-        <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : 'Search in English or Chinese'}" value="${esc(search)}"></label>
+      <div class="le-field">
+        <div class="le-split"><label for="le-query">${only ? 'Name' : scope === 'All' ? 'All fields' : scope}</label>${only ? '' : mode}</div>
+        <div class="le-search-input">
+          <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : 'Search in English or Chinese'}" value="${esc(search)}">
+          ${excluding && !only ? btn('addExclusion', 'Add', 'le-ghost', '', 'aria-label="Add exclusion"') : ''}
+        </div>
+      </div>
       ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
         <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}
       <div id="le-found" aria-live="polite"></div></div></div>`
   }
   function memoryResults() {
     const entries = ordered()
-    const active = [...memoryFilters]
-    $('#le-filters').innerHTML = active.map(([name, filter]) =>
-      btn('removeFilter', esc(name + ': ' + filter.text) + ' ×', 'le-ghost', name,
-        `aria-label="Remove ${name} filter"`)).join('') +
-      (active.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
+    const active = [...memoryFilters.values()]
+    const current = excluding ? queryFilter(search) : memoryFilters.get(scope)
+    const other = excluding ? active : active.filter(f => f.name !== scope)
+    const negatives = excluding && current ? [...exclusions, current] : exclusions
+    if (excluding) $('[data-do="addExclusion"]').disabled = !current
+    $('#le-filters').innerHTML = active.map(({name, text}) =>
+      btn('removeFilter', esc(name + ': ' + text) + ' ×', 'le-ghost', name,
+        `aria-label="Remove ${name} filter ${esc(text)}"`)).join('') +
+      negatives.map(({name, text, exact}, index) => {
+        const label = exact ? `${name}: ${text}` : `“${text}” in ${name === 'All' ? 'all fields' : name}`
+        return btn('removeExclusion', 'Exclude ' + esc(label) + ' ×', 'le-ghost le-excluded', index,
+          `aria-label="Remove exclusion for ${esc(label)}"`)
+      }).join('') +
+      (active.length + negatives.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
     const choices = new Set()
-    const suggest = ['Tag', 'Parent Tag', 'Life Areas', 'Topic', 'Person', 'Year'].includes(scope) && !memoryFilters.get(scope)?.exact
+    const suggest = !['All', 'Memory'].includes(scope) && !current?.exact
     const matches = entries.filter(x => {
       if (flagged && !x.fav) return false
-      for (const [name, filter] of active) {
-        if (name === scope) continue
-        if (!matchesFilter(x, name, filter)) return false
-      }
+      if (!other.every(f => matchesFilter(x, f))) return false
+      if (exclusions.some(f => matchesFilter(x, f, false))) return false
+      // Offer exact choices before the live query can hide its own matches.
       if (suggest) {
-        const term = memoryFilters.get(scope)?.term || ''
-        for (const value of searchValues(x, scope)) {
-          if (value && value.toLowerCase().includes(term)) choices.add(value)
+        for (const value of searchValues(x, scope, !excluding)) {
+          if (value && (!current || matchesValue(value, current))) choices.add(value)
         }
       }
-      return !memoryFilters.has(scope) || matchesFilter(x, scope, memoryFilters.get(scope))
+      if (!current) return true
+      const matched = matchesFilter(x, current, !excluding)
+      return excluding ? !matched : matched
     })
-    const scopedTags = scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))
-    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags || (scope === 'Parent Tag' && memoryFilters.has('Tag')) ? choices.size : 8)
+    const scopedTags = !excluding && ((scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))) ||
+      (scope === 'Parent Tag' && memoryFilters.has('Tag')))
+    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags ? choices.size : 8)
     $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => {
-        if (scope !== 'Life Areas') return btn('searchExact', esc(value), 'le-ghost', value)
+        const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
+        const name = (excluding ? '<span aria-hidden="true">−</span>' : '') + esc(value)
+        if (scope !== 'Life Areas') return btn('searchExact', name, 'le-ghost', value, label)
         const id = areas.indexOf(value)
-        return btn('searchExact', areaIcon(id) + esc(value), 'le-tag', value, `style="${badgePaint(id)}"`)
+        return btn('searchExact', areaIcon(id) + name, 'le-tag', value, `${label} style="${badgePaint(id)}"`)
       }).join('')
     return matches
   }
@@ -2836,13 +2858,64 @@
     const text = (value || '').toLowerCase()
     return exact ? text === term : text.includes(term)
   }
-  function matchesFilter(x, name, filter) {
-    return searchValues(x, name).some(value => matchesValue(value, filter))
+  function matchesFilter(x, filter, scoped = true) {
+    return searchValues(x, filter.name, scoped).some(value => matchesValue(value, filter))
+  }
+  function queryFilter(value, exact = false) {
+    const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    return text ? {name: scope, text, term: text.toLowerCase(), exact} : null
   }
   function setFilter(value, exact = false) {
-    const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
-    if (text) memoryFilters.set(scope, {text, term: text.toLowerCase(), exact})
+    const filter = queryFilter(value, exact)
+    if (filter) memoryFilters.set(scope, filter)
     else memoryFilters.delete(scope)
+  }
+  function addExclusion(value, exact = false) {
+    const filter = queryFilter(value, exact)
+    if (filter && !exclusions.some(f => f.name === scope && f.term === filter.term && f.exact === exact))
+      exclusions.push(filter)
+    search = ''
+  }
+  function clearMemoryFilters() {
+    memoryFilters.clear()
+    exclusions.length = 0
+    excluding = false
+    search = ''
+  }
+  function updateSearch(action, value) {
+    switch (action) {
+      case 'searchScope':
+        if (excluding && scope !== value) addExclusion(search)
+        scope = value
+        break
+      case 'searchMode':
+        if (excluding === (value === 'exclude')) break
+        if (excluding) addExclusion(search)
+        excluding = value === 'exclude'
+        search = ''
+        break
+      case 'searchExact':
+        if (excluding) addExclusion(value, true)
+        else setFilter(value, true)
+        break
+      case 'addExclusion':
+        addExclusion(search)
+        break
+      case 'removeExclusion':
+        if (Number(value) === exclusions.length) search = ''
+        else exclusions.splice(Number(value), 1)
+        break
+      case 'removeFilter':
+        memoryFilters.delete(value)
+        break
+      case 'clearFilters':
+        clearMemoryFilters()
+        break
+    }
+    if (!excluding) search = memoryFilters.get(scope)?.text || ''
+    state.limit = 5
+    render()
+    if (['searchScope', 'searchMode', 'addExclusion'].includes(action)) $('#le-query').select()
   }
   function results() {
     const q = search.trim().toLowerCase()
@@ -4412,23 +4485,17 @@
           offset = scroller.scrollTop
           break
         case 'searchScope':
+        case 'searchMode':
+        case 'addExclusion':
+        case 'removeExclusion':
         case 'removeFilter':
         case 'clearFilters':
         case 'searchExact':
-          if (action === 'searchScope') scope = value
-          if (action === 'removeFilter') memoryFilters.delete(value)
-          if (action === 'clearFilters') memoryFilters.clear()
-          if (action === 'searchExact') setFilter(value, true)
-          search = memoryFilters.get(scope)?.text || ''
-          state.limit = 5
-          render()
-          if (action === 'searchScope') $('#le-query').select()
-          return
+          return updateSearch(action, value)
         case 'search':
         case 'marks':
           scope = 'All'
-          memoryFilters.clear()
-          search = ''
+          clearMemoryFilters()
           flagged = action === 'marks'
           change('search', value)
           render()
@@ -4820,6 +4887,11 @@
     if (menu && (!menu.contains(event.target) || event.target.closest('button'))) menu.open = false
   }, true)
   app.addEventListener('keydown', event => {
+    if (event.target.id === 'le-query' && excluding && event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault()
+      if (queryFilter(search)) run('addExclusion')
+      return
+    }
     const menu = app.querySelector('.le-entry-actions[open]')
     if (menu && event.key === 'Escape') {
       event.preventDefault()
@@ -4916,7 +4988,7 @@
     }
     if (event.target.id === 'le-query') {
       search = event.target.value
-      if (state.ref !== 'person') setFilter(search)
+      if (state.ref !== 'person' && !excluding) setFilter(search)
       state.limit = 5
       results()
     }

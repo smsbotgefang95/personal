@@ -2969,6 +2969,18 @@ body {
   gap: 6px;
 }
 #le-journal .le-search-row:empty { display: none; }
+#le-journal .le-search-mode { margin: 0; padding: 3px; }
+#le-journal .le-search-mode button { padding: 6px 14px; }
+#le-journal .le-search-mode [data-value="exclude"][aria-pressed="true"] {
+  background: light-dark(#984523, #ffb490);
+}
+#le-journal .le-search-input { display: flex; gap: 8px; }
+#le-journal .le-search-input button { flex: none; border-radius: 10px; }
+#le-journal .le-search-row .le-excluded {
+  color: light-dark(#903d20, #ffc5a7);
+  background: light-dark(#fff2e9, #3e2b25);
+  border-color: light-dark(#eecab7, #89543e);
+}
 #le-journal .le-search-row button {
   width: auto;
   max-width: 100%;

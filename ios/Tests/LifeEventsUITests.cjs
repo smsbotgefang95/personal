@@ -6099,6 +6099,66 @@ for(const phone of [true,false])test('Follow-ups group work by original, respect
   for(const key of ['goals','commitments','dreams','relationships'])assert.deepEqual(data()[key],original[key])
 })
 
+for (const phone of [false,true]) test('Memory search keeps the included tag while excluding several people '+phone,async t=>{
+  const {click,select,action,remote,bridge}=await screen(t,phone)
+  await remote(d=>{
+    Object.assign(d.events[0],{entryTags:'Humor',people:'Lee, Ann'})
+    Object.assign(d.events[2],{entryTags:'Humor',people:'Anna'})
+    Object.assign(d.events[3],{entryTags:'Humor',people:'Annie'})
+  })
+  const results=()=>Array.from(select('#le-found').querySelectorAll('[data-do=read]'),b=>b.dataset.value)
+  await click('search')
+  await click('searchScope','Tag')
+  await click('searchExact','Humor')
+  await click('searchScope','Person')
+  await click('searchMode','exclude')
+  const q=select('#le-query')
+  q.value='ann'
+  q.dispatchEvent(new q.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.deepEqual(results(),[])
+  assert.ok(!action('searchExact','Annie'))
+  await click('searchExact','Ann')
+  assert.equal(select('#le-query').value,'')
+  assert.deepEqual(results(),['older'])
+  await click('searchExact','Anna')
+  assert.deepEqual(results(),[])
+  await click('removeExclusion','0')
+  assert.deepEqual(results(),['first'])
+  await click('searchMode','include')
+  await click('removeFilter','Tag')
+  assert.deepEqual(results(),['first','sheet-import-3'])
+  await click('searchMode','exclude')
+  await click('searchExact','Lee')
+  await click('clearFilters')
+  assert.equal(action('searchMode','include').getAttribute('aria-pressed'),'true')
+  assert.deepEqual(results(),['first','older','sheet-import-3'])
+  assert.equal(bridge.pushes.length,0)
+})
+
+for (const phone of [false,true]) test('Exclusions check every tag branch on a matching memory '+phone,async t=>{
+  const {click,action,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Run',area:'Health'},{name:'Friends',area:'Social',parents:['People']},{name:'People',area:'Social'}]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Run, Friends'})
+    Object.assign(d.events[1],{entryType:'journal',entryTags:'Run'})
+  })
+  await click('search')
+  await click('searchScope','Life Areas')
+  await click('searchExact','Health')
+  await click('searchScope','Tag')
+  await click('searchExact','Run')
+  await click('searchMode','exclude')
+  for (const [scope,value] of [['Tag','Friends'],['Parent Tag','People'],['Life Areas','Social']]) {
+    await click('searchScope',scope)
+    await click('searchExact',value)
+    assert.ok(!action('read','first'))
+    assert.ok(action('read','sheet-import-3'))
+    await click('removeExclusion','0')
+    assert.ok(action('read','first'))
+    assert.ok(!action('read','older'))
+  }
+})
+
 for (const phone of [false,true]) test('Parent Tag and Life Areas combine in memory search '+phone,async t=>{
   const {click,action,remote}=await screen(t,phone)
   await remote(d=>{

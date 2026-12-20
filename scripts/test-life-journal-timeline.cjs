@@ -1543,6 +1543,54 @@ for(const phone of [false,true]) test('Relationship chips sorting and removal '+
  assert.deepEqual(labels(),['Remove Friend'])
 })
 
+test('memory exclusions work alone, with bookmarks and across scopes without changing entries', async t => {
+  const data = fixture()
+  data.events[0].bookmarked = data.events[2].bookmarked = true
+  const {get, click, server} = await screen(t, {data})
+  await click('search', '')
+  const query = () => get('#le-query')
+  const w = query().ownerDocument.defaultView
+  const type = text => {
+    const input = query()
+    input.value = text
+    input.dispatchEvent(new w.Event('input', {bubbles:true}))
+  }
+  const enter = isComposing => query().dispatchEvent(new w.KeyboardEvent('keydown', {key:'Enter', bubbles:true, isComposing}))
+  const count = n => assert.match(get('#le-found').textContent, new RegExp('^' + n + ' memor'))
+  await click('searchMode', 'exclude')
+  type('中文')
+  count(2)
+  enter(true)
+  assert.equal(query().value, '中文')
+  enter(false)
+  assert.equal(query().value, '')
+  get('#le-only').click()
+  count(1)
+  await click('searchScope', 'Memory')
+  type('DINNER')
+  count(0)
+  await click('addExclusion')
+  await click('removeExclusion', '0')
+  count(1)
+  assert.match(get('#le-found').textContent, /Walk/)
+  get('#le-only').click()
+  await click('searchScope', 'Topic')
+  await click('searchExact', 'Walking')
+  count(0)
+  await click('clearFilters')
+  count(3)
+  await click('searchMode', 'exclude')
+  await click('searchScope', 'Year')
+  type('2024')
+  await click('searchMode', 'include')
+  count(2)
+  await click('back')
+  await click('search', '')
+  count(3)
+  assert.equal(get('#le-filters').childElementCount, 0)
+  assert.ok(server.log.every(request => request.method === 'GET'))
+})
+
 test('memory search combines exact metadata, year and independent text filters', async t => {
   const data = fixture()
   data.events[0].entryTags = 'Birthday, Outdoors'
