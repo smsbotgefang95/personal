@@ -3218,7 +3218,7 @@ body {
   padding:0; min-width:42px; height:42px; border-radius:28px;
 }
 #le-journal[data-page-editor] .le-top button[data-page=date] { white-space:nowrap; font-weight:650 }
-#le-journal[data-page-editor] .le-top button.le-header-save { color:white; background:var(--accent) }
+#le-journal[data-page-editor] .le-top button.le-header-save { color:white; background:light-dark(#167344,#20824e) }
 #le-journal[data-page-editor] .le-top button[data-page]:is(:hover,.filled,[aria-expanded=true]) { color:var(--accent); background:var(--soft) }
 #le-journal[data-page-editor] #le-content { max-width:none; padding:12px clamp(18px,3vw,54px) 36px }
 #le-journal[data-page-editor] .le-length { max-width:none }
@@ -3376,6 +3376,13 @@ body {
   font:550 14px var(--sans); max-width:100%; overflow-wrap:anywhere; text-align:start;
 }
 #le-journal .page-summary svg { flex:none; stroke-width:2 }
+#le-journal[data-page-editor] .le-leading [data-do=back] svg { color:light-dark(#4849b5,#b7baff) }
+#le-journal .le-navtitle [data-page=photo] svg { color:light-dark(#367027,#9adf79) }
+#le-journal .le-navtitle [data-page=camera] svg { color:light-dark(#006b87,#68daf5) }
+#le-journal .le-navtitle [data-page=audio] svg { color:light-dark(#c02b25,#ff8981) }
+#le-journal .le-navtitle [data-page=place] svg { color:light-dark(#135fca,#80baff) }
+#le-journal .le-navtitle [data-page=mood] svg { color:light-dark(#896000,#ffd34e) }
+#le-journal .le-navtitle [data-page=more] svg { color:light-dark(#8035b2,#dba5ff) }
 #le-journal :is(.le-navtitle [data-page=tags], .page-summary [data-summary=tags]) svg { color:light-dark(#a54d00,#ffbd76) }
 #le-journal :is(.le-navtitle [data-page=people], .page-summary [data-summary=people]) svg { color:light-dark(#b3245e,#ff95bf) }
 #le-journal :is(.le-navtitle [data-page=areas], .page-summary [data-summary=areas]) svg { color:light-dark(#007565,#6cdec1) }
