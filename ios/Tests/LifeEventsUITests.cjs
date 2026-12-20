@@ -152,10 +152,17 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(select('[name=title]').ownerDocument.activeElement,select('[name=title]'))
   assert.ok(select('.page-options').hidden)
   for (const name of ['photo','camera','audio']) assert.ok(tool(name))
+  const checkFormat = visible => {
+    assert.equal(select('.le-format').hidden,!visible)
+    assert.equal(tool('format').getAttribute('aria-expanded'),String(visible))
+  }
+  checkFormat(true)
   tool('format').click()
-  assert.equal(select('.le-format').hidden,false)
+  checkFormat(false)
+  tool('format').click()
+  checkFormat(true)
   tool('date').click()
-  assert.equal(select('.le-format').hidden,true)
+  checkFormat(false)
   assert.equal(select('[name=date]').closest('.le-pair').hidden,false)
   tool('place').click()
   field('journalPlace','Clarksburg')
@@ -195,8 +202,25 @@ for (const phone of [true,false]) test('Life event writing page preserves dates 
   assert.equal(item.notes,'Walk')
 })
 
+// Use the UUID filenames that JournalMedia.store returns after a file is picked.
+const photoFile = 'A0000000-1111-4222-8333-444444444444.png'
+const audioFile = 'B0000000-1111-4222-8333-444444444444.wav'
+function attachmentPreviews(select) {
+  return Array.from(select('.page-previews').querySelectorAll('button[data-media]'),
+    button => [button.dataset.media,button.textContent])
+}
+async function saveWithAttachments({select,click,field,data},kind,files) {
+  field('title','Media')
+  field('notes','Test')
+  if (kind==='write') chooseSavedTag(select,'Add “Custom”','Custom')
+  await click('choose','Health')
+  await click('save')
+  assert.deepEqual(data().events.at(-1).journalFiles,files)
+}
+
 for (const kind of ['write','new']) test('Mac attachment picker handles cancel, retry and save for '+kind, async t => {
-  const {select,click,field,data} = await screen(t,false)
+  const ui = await screen(t,false)
+  const {select,click} = ui
   const w = select('main').ownerDocument.defaultView
   w.lifeMacPicker = true
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
@@ -224,19 +248,16 @@ for (const kind of ['write','new']) test('Mac attachment picker handles cancel, 
   assert.ok(dialog.open && select('.page-extras').hidden)
   await choose({error:'size'})
   assert.match(dialog.querySelector('[role=status]').textContent,/12 MB/)
-  await choose({name:'test.png'})
+  assert.deepEqual(attachmentPreviews(select),[])
+  await choose({name:photoFile})
   assert.ok(!dialog.open && !select('.page-extras').hidden)
-  assert.match(select('.page-extras').textContent,/Photo 1/)
+  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1']])
   select('[data-page=audio]').click()
-  await choose({name:'tone.wav'})
-  assert.match(select('.page-extras').textContent,/Audio 2/)
+  await choose({name:audioFile})
+  assert.ok(!dialog.open)
+  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1'],[audioFile,'♫ Audio 2']])
   assert.deepEqual(calls,[false,false,false,true])
-  field('title','Media')
-  field('notes','Test')
-  if (kind==='write') chooseSavedTag(select,'Add “Custom”','Custom')
-  await click('choose','Health')
-  await click('save')
-  assert.deepEqual(data().events.at(-1).journalFiles,['test.png','tone.wav'])
+  await saveWithAttachments(ui,kind,[photoFile,audioFile])
 })
 
 async function mergeScreen(t, phone) {
@@ -2203,13 +2224,16 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   assert.equal(select('.le-media').children.length,2)
   assert.equal(select('.le-media img').hidden,false)
   select('.le-media button').click()
-  assert.deepEqual(calls,[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
+  assert.deepEqual(calls.splice(0),[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
   await click('entryText')
   const previews = select('.page-previews .le-media')
   assert.equal(previews.children.length,2)
-  assert.equal(previews.lastElementChild.querySelector('img').hidden,false)
-  previews.lastElementChild.click()
-  assert.deepEqual(calls.at(-1),['mediaOpen',photo])
+  assert.deepEqual(calls.splice(0),[['mediaPreview',name],['mediaPreview',photo]])
+  const photoButton = previews.querySelector(`button[data-media="${photo}"]`)
+  assert.equal(photoButton.querySelector('img').hidden,false)
+  photoButton.click()
+  assert.deepEqual(calls,[['mediaOpen',photo]])
+  assert.ok(photoButton.isConnected)
 })
 
 for (const phone of [false,true]) test('Values library, origins, alignment, decisions, moments and integrity '+phone,async t=>{
@@ -6359,7 +6383,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
 
 for (const mode of ['photo','audio'])
 for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted through cancel and retry for '+kind, async t => {
-  const {select,click} = await screen(t,true)
+  const ui = await screen(t,true)
+  const {select,click} = ui
   const w = select('main').ownerDocument.defaultView
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
   w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
@@ -6367,6 +6392,7 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
   await click(kind)
   const photo = mode === 'photo'
   const ext = photo ? 'png' : 'wav'
+  const storedFile = photo ? photoFile : audioFile
   select('[data-page=camera]').click()
   select('.page-capture .cancel').click()
   select('[data-page='+mode+']').click()
@@ -6388,14 +6414,16 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
     if (msg.op !== 'journalAttachment') return original(msg)
     imports++
     assert.equal(msg.ext,ext)
-    return 'test.'+ext
+    return storedFile
   }
   Object.defineProperty(input,'files',{value:[new w.File(['fixture'],'test.'+ext)]})
   input.dispatchEvent(new w.Event('change',{bubbles:true}))
   for (let i=0; dialog.open && i<50; i++) await new Promise(resolve=>setTimeout(resolve,10))
   assert.equal(imports,1)
-  assert.match(select('.page-extras').textContent,photo ? /Photo 1/ : /Audio 1/)
+  assert.ok(!dialog.open)
+  assert.deepEqual(attachmentPreviews(select),[[storedFile,photo ? 'Photo 1' : '♫ Audio 1']])
   assert.equal(input.onchange,null)
+  await saveWithAttachments(ui,kind,[storedFile])
 })
 
 async function compassPress(select, selector) {
