@@ -130,10 +130,8 @@
 #le-journal .le-logo svg {
   width: 32px;
   height: 32px;
-  color: light-dark(#007565,#6cdec1);
+  color: var(--pine);
 }
-#le-journal .le-logo circle { fill:light-dark(#d66a00,#ffbd56) }
-#le-journal .le-logo path:last-child { fill:light-dark(#135fca,#80baff); opacity:1 }
 #le-journal nav {
   align-self: stretch;
   gap: clamp(14px, 2.6cqw, 29px);
@@ -3392,7 +3390,7 @@ body {
   font:550 14px var(--sans); max-width:100%; overflow-wrap:anywhere; text-align:start;
 }
 #le-journal .page-summary svg { flex:none; stroke-width:2 }
-#le-journal .le-leading [data-do=back] svg { color:light-dark(#4849b5,#b7baff) }
+#le-journal[data-page-editor] .le-leading [data-do=back] svg { color:light-dark(#4849b5,#b7baff) }
 #le-journal .le-navtitle [data-page=photo] svg { color:light-dark(#367027,#9adf79) }
 #le-journal .le-navtitle [data-page=camera] svg { color:light-dark(#006b87,#68daf5) }
 #le-journal .le-navtitle [data-page=audio] svg { color:light-dark(#c02b25,#ff8981) }
