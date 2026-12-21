@@ -59,7 +59,7 @@
 		CA0000000000000000000018 = {isa = XCBuildConfiguration; buildSettings = {
                 CODE_SIGN_IDENTITY = "-";
                 CODE_SIGN_STYLE = Manual;
-                CURRENT_PROJECT_VERSION = 14;
+                CURRENT_PROJECT_VERSION = 15;
                 ENABLE_HARDENED_RUNTIME = YES;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = TimeTracker/Info.plist;
@@ -78,7 +78,7 @@
 		CA0000000000000000000019 = {isa = XCBuildConfiguration; buildSettings = {
                 CODE_SIGN_IDENTITY = "-";
                 CODE_SIGN_STYLE = Manual;
-                CURRENT_PROJECT_VERSION = 14;
+                CURRENT_PROJECT_VERSION = 15;
                 ENABLE_HARDENED_RUNTIME = YES;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = TimeTracker/Info.plist;

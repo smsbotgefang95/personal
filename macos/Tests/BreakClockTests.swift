@@ -23,14 +23,14 @@ struct BreakClockTests {
         clock.reset()
         precondition(clock.deadline == nil && !clock.muted)
 
-        // Returning before the first bell resets only after a full 15 seconds.
-        for pause in [1.0, 14.99, 15, 15.5, 60, 299, 300] {
+        // Returning before the first bell resets only after a full five minutes.
+        for pause in [1.0, 14.99, 15, 15.5, 60, 299.99, 300] {
             var early = BreakClock()
             for second in 0...600 { early.sample(now: Double(second), idle: 0) }
             early.sample(now: 600 + pause - 0.5, idle: pause - 0.5)
             precondition(early.deadline == 1800)
             early.sample(now: 600 + pause, idle: 0)
-            let expected = pause < 15 ? 1800 : 2400 + pause
+            let expected = pause < 300 ? 1800 : 2400 + pause
             precondition(early.deadline == expected)
             early.sample(now: 601 + pause, idle: 0)
             precondition(early.deadline == expected)
@@ -49,16 +49,16 @@ struct BreakClockTests {
             precondition(clock.ringing(Double(second)) && clock.deadline == 1800)
         }
         clock.sample(now: 1875, idle: 15)
-        precondition(!clock.ringing(1875) && clock.deadline == 1800)
-        // Mouse movement alone resets the shared idle time. No keypress is required.
+        precondition(clock.ringing(1875) && clock.deadline == 1800)
+        // A short pause must not dismiss the bell.
         clock.sample(now: 1876, idle: 0.25)
-        precondition(!clock.ringing(1876) && clock.deadline == 3676)
+        precondition(clock.ringing(1876) && clock.deadline == 1800)
         clock.sample(now: 1877, idle: 0)
-        precondition(clock.deadline == 3676 && !clock.ringing(1877))
+        precondition(clock.deadline == 1800 && clock.ringing(1877))
         for second in 1878...3678 {
             clock.sample(now: Double(second), idle: 0)
         }
-        precondition(clock.deadline == 3676 && clock.ringing(3678))
+        precondition(clock.deadline == 1800 && clock.ringing(3678))
 
         // A new mouse event interrupts an unfinished break.
         clock = due
@@ -66,17 +66,17 @@ struct BreakClockTests {
         clock.sample(now: 1820, idle: 0)
         precondition(clock.ringing(1820))
 
-        for pause in [1.0, 10, 14.99, 15, 15.5, 20, 60, 120, 299] {
+        for pause in [1.0, 10, 14.99, 15, 15.5, 20, 60, 120, 299.99, 300] {
             clock = due
             let back = 1800 + pause
             clock.sample(now: back - 0.5, idle: pause - 0.5)
-            precondition(clock.ringing(back - 0.5) == (pause - 0.5 < 15))
+            precondition(clock.ringing(back - 0.5) == (pause - 0.5 < 300))
             clock.sample(now: back, idle: 0)
-            precondition(clock.ringing(back) == (pause < 15))
-            precondition(clock.deadline == (pause < 15 ? 1800 : back + 1800))
+            precondition(clock.ringing(back) == (pause < 300))
+            precondition(clock.deadline == (pause < 300 ? 1800 : back + 1800))
         }
 
-        // A reminder that came due while away should also clear on return.
+        // Reading through the deadline keeps the reminder active.
         clock = BreakClock()
         clock.sample(now: 0, idle: 0)
         for second in stride(from: 10, through: 1700, by: 10) {
@@ -84,9 +84,9 @@ struct BreakClockTests {
         }
         precondition(clock.deadline == 1800)
         clock.sample(now: 1800, idle: 100)
-        precondition(!clock.ringing(1800))
+        precondition(clock.ringing(1800))
         clock.sample(now: 1820, idle: 0)
-        precondition(clock.deadline == 3620 && !clock.ringing(1820))
+        precondition(clock.deadline == 1800 && clock.ringing(1820))
         clock.sample(now: 2120, idle: 300)
         precondition(!clock.ringing(2120) && clock.deadline == nil)
         clock.sample(now: 2200, idle: 0)
@@ -108,7 +108,7 @@ struct BreakClockTests {
         clock.sample(now: 2102, idle: 0)
         precondition(clock.ringing(2102))
         clock.sample(now: 2117, idle: 0)
-        precondition(clock.deadline == 3917 && !clock.ringing(2117))
+        precondition(clock.deadline == 2101 && clock.ringing(2117))
         print("Break clock tests passed")
     }
 }
