@@ -58,6 +58,7 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
         store.onDisplayChange = { [weak self] _ in
             guard let self else { return }
             updateButton()
+            sampleBreak()
             if !store.connected {
                 history?.close()
                 history = nil
@@ -330,7 +331,7 @@ extension TimeTrackerMac {
             CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0)
         }.min() ?? .infinity
         let now = ProcessInfo.processInfo.systemUptime
-        reminder.sample(now: now, idle: idle)
+        reminder.sample(now: now, idle: idle, task: store.active?.taskName)
         drawBell(now: now)
     }
 
@@ -339,7 +340,7 @@ extension TimeTrackerMac {
         let due = reminder.ringing(now)
         let symbol = reminder.muted ? "bell.slash.fill" : due ? "bell.badge.fill" : "bell"
         let remaining = max(0, Int(ceil((reminder.deadline ?? now) - now)))
-        let title = reminder.muted ? "Break reminders muted" : due ? "Time for a break" :
+        let title = reminder.onBreak ? "On break" : reminder.muted ? "Break reminders muted" : due ? "Time for a break" :
             reminder.deadline == nil ? "Waiting for Mac activity" :
             String(format: "Break in %d:%02d", remaining / 60, remaining % 60)
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)

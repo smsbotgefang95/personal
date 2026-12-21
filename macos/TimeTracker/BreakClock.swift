@@ -15,7 +15,19 @@ struct BreakClock {
         deadline = now + Double(minutes * 60)
     }
 
-    mutating func sample(now: Double, idle: Double) {
+    private(set) var onBreak = false
+
+    mutating func sample(now: Double, idle: Double, task: String? = nil) {
+        let name = (task ?? "").lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+        if name == "break" || name == "take a break" {
+            reset()
+            onBreak = true
+            return
+        }
+        if onBreak {
+            reset()
+            schedule(from: now)
+        }
         guard idle.isFinite, idle >= 0, idle < Self.resetInterval else { reset(); return }
         let input = now - idle
         // Also detect an idle interval crossed between samples.

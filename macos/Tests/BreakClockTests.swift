@@ -1,6 +1,15 @@
 @main
 struct BreakClockTests {
     static func main() {
+        for name in ["🏖️ Break", "Take a break"] {
+            var tracked = BreakClock()
+            tracked.sample(now: 0, idle: 0, task: "Work")
+            precondition(tracked.ringing(1800))
+            tracked.sample(now: 1801, idle: 0, task: name)
+            precondition(tracked.onBreak && !tracked.ringing(1921))
+            tracked.sample(now: 1921, idle: 120, task: "Work")
+            precondition(!tracked.ringing(3720) && tracked.ringing(3721))
+        }
         var clock = BreakClock()
         clock.sample(now: 100, idle: 40)
         precondition(clock.deadline == nil)
