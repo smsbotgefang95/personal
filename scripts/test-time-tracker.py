@@ -83,6 +83,16 @@ class TrackerCase(unittest.TestCase):
         API.complete_daily_routines(today)
         self.assertEqual(json.loads(self.store.read_text()), saved)
 
+    def test_short_break_resets_desk_clock(self):
+        self.catalog.write_text(self.catalog.read_text().replace("Take a break", "🏖️ Break"))
+        work = self.request(switch(self.request()["revision"]))
+        self.now = "2026-12-15T12:20:00.000Z"
+        rest = self.request(switch(work["revision"], task="rest"))
+        self.assertEqual(self.request(path=WEB)["activeEntry"]["deskSessionStart"], self.now)
+        self.now = "2026-12-15T12:22:00.000Z"
+        self.request(switch(rest["revision"]))
+        self.assertEqual(self.request(path=WEB)["activeEntry"]["deskSessionStart"], self.now)
+
     def request(self, body=None, *, path=PHONE, status=200, key=KEY, headers=(), content_type="application/json"):
         verb = "POST" if body is not None else "GET"
         lines = [f"{verb} {path} HTTP/1.1", "Host: localhost", *headers]

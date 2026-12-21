@@ -1426,7 +1426,7 @@ def tracker_request(incoming=None):
             if active and not active["alarmMuted"]:
                 desk = active["deskSessionStart"] or active["start"]
                 if (0 <= iso_timestamp_ms(now) - iso_timestamp_ms(desk) < 30 * 60 * 1000
-                        and all(normalize_voice_task_name(item["taskName"]) != "take a break"
+                        and all(normalize_voice_task_name(item["taskName"]) not in ("break", "take a break")
                                 for item in (active, next_timer))):
                     next_timer["deskSessionStart"] = desk
         elif not active:
