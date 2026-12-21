@@ -1,7 +1,28 @@
 import Foundation
 
 // Monotonic seconds, independent of the task and server clocks.
-struct BreakClock {
+struct BreakClock: Codable {
+    private struct Snapshot: Codable {
+        let clock: BreakClock
+        let uptime: Double
+        let wall: Double
+    }
+
+    func snapshot(now: Double, wall: Double) -> Data? {
+        guard deadline != nil else { return nil }
+        return try? JSONEncoder().encode(Snapshot(clock: self, uptime: now, wall: wall))
+    }
+
+    static func restore(_ data: Data?, now: Double, wall: Double) -> BreakClock {
+        // Uptime pauses during sleep. Discard deadlines across sleep, reboot
+        // or a significant wall-clock adjustment while the app was closed.
+        guard let data, let saved = try? JSONDecoder().decode(Snapshot.self, from: data),
+              now >= saved.uptime, abs((wall - saved.wall) - (now - saved.uptime)) < 2,
+              let deadline = saved.clock.deadline, deadline <= saved.uptime + 1800
+        else { return BreakClock() }
+        return saved.clock
+    }
+
     private(set) var deadline: Double?
     private(set) var muted = false
     private static let resetInterval: Double = 5 * 60
