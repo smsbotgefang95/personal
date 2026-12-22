@@ -2316,7 +2316,7 @@ for(const phone of [false,true]){
     await click('fwOpen','fwEvening:'+today)
     assert.match(select('.fw-page').textContent,/Curious/)
     field('answer0','Dinner with family')
-    field('answer10','A quiet walk')
+    field('answer1','A quiet walk')
     field('answer15','Take a break')
     field('memory','first')
     field('answer4','Make time')
@@ -5794,9 +5794,10 @@ for(const phone of [true,false]){
     await click('fwToggle','0')
     assert.equal(data().focus['day:'+date].items[0].status,'Unfinished')
     await click('fwOpen','fwEvening:'+date)
-    assert.deepEqual(visibleInputs('textarea'),['answer10'])
-    assert.equal(select('#fw-form').querySelectorAll('textarea').length,16)
-    enter('answer10','Our walk')
+    assert.deepEqual(visibleInputs('textarea'),['answer0'])
+    assert.equal(select('#fw-form').querySelectorAll('textarea').length,15)
+    assert.equal(select('#fw-form').querySelector('[name=answer10]'),null)
+    enter('answer0','Our walk')
     select('[name=answer4]').closest('details').open=true
     enter('answer4','Leave time to talk')
     assert.equal(select('[name=area]').value,'Life Vision')
@@ -5949,7 +5950,7 @@ for(const phone of [true,false]){
     field('answer0','Be present\nListen closely')
     await click('fwSave')
     await click('fwOpen','fwEvening:'+day)
-    field('answer10','Soft rain')
+    field('answer1','Soft rain')
     field('answer4','Leave time for a walk')
     await click('fwSave')
     const raw=copy(data().events.find(x=>x.id===id))
@@ -6368,7 +6369,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   await click('fwOpen','fwEvening:'+day)
   field('answer0','早晨散步')
   field('answer4','Keep going')
-  field('answer10','Walk\n• Already marked\n2. Numbered\nRead <more>')
+  field('answer1','Walk\n• Already marked\n2. Numbered\nRead <more>')
   await click('fwSave')
   const original = copy(saved())
   await click('read',original.id)
@@ -6383,7 +6384,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   assert.equal(selection.anchorOffset,2)
   const icons = () => Array.from(box.querySelectorAll('[data-review-icon]'),row => row.dataset.reviewIcon)
   const markers = () => Array.from(box.querySelectorAll('[data-review-answer]'),row => row.dataset.reviewAnswer)
-  assert.deepEqual(icons(),['🌟','📌'])
+  assert.deepEqual(icons(),['🌟','🧗'])
   assert.deepEqual(markers(),['bullet','bullet','marked','marked','bullet'])
   assert.equal(box.querySelector('img,em,i'),null)
   const input = () => box.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}))
@@ -6392,7 +6393,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   const prompt = box.firstChild.textContent
   box.firstChild.textContent = 'Introduction'
   input()
-  assert.deepEqual(icons(),['📌'])
+  assert.deepEqual(icons(),['🧗'])
   assert.equal(box.children[1].hasAttribute('data-review-answer'),false)
   box.firstChild.textContent = prompt
   box.lastChild.textContent = 'Read more'

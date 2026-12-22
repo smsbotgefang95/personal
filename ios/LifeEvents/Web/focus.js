@@ -72,7 +72,8 @@ window.LifeFocus = function lifeFocus({
       ${button('fwDate','Today',now)}</div>`
   }
   // Today shows current results. The reflection's original snapshot stays in the journal.
-  const featuredPrompt=10
+  const featuredPrompt=0
+  const retiredPrompt=10 // Preserve saved answer numbers and existing drafts.
   const canToggle=x=>!x.to&&['Unfinished','Completed'].includes(x.status)
   function today() {
     state.asOf=now
@@ -390,11 +391,12 @@ window.LifeFocus = function lifeFocus({
     const questions=[...evening,...steps]
     const question=i=>text('answer'+i,questions[i],'',true)
     const answered=i=>!!draft?.fields?.['answer'+i]
-    const others=evening.map((_,i)=>i).filter(i=>i!==featuredPrompt)
+    const others=evening.map((_,i)=>i).filter(i=>i!==featuredPrompt&&i!==retiredPrompt)
     const nextSteps=steps.map((_,i)=>evening.length+i)
     const memory=pick('memory','Link a memory without copying it',stories.filter(x=>!meta.has(x.id)&&x.date<=date)
       .map(x=>[x.id,x.date+' · '+x.title]),'','No link')
     return form(question(featuredPrompt)+
+      (answered(retiredPrompt)?text('answer'+retiredPrompt,'Previous draft answer','',true):'')+
       fold('More reflection questions',others.map(question).join(''),others.some(answered))+
       fold('Small steps toward my ideal life',nextSteps.map(question).join('')+
         note('After saving, open the next day’s Daily Direction to bring your adjustment into an empty intention.'),nextSteps.some(answered))+
