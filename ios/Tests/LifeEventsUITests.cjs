@@ -185,7 +185,13 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
     dialog.querySelector('.lp-top button').click()
     assert.ok(!dialog.isConnected)
   }
-  for (const name of ['mood','more']) {
+  tool('mood').click()
+  assert.equal(select('dialog.lp-mood-only').querySelectorAll('.le-rating').length,2)
+  select('[name=mood][value=Good]').click()
+  finish('mood')
+  assert.ok(select('#le-editor'))
+  assert.ok(select('[name=mood][value=Good]').checked)
+  for (const name of ['more']) {
     tool(name).click()
     assert.equal(tool(name).getAttribute('aria-expanded'),'true')
     tool(name).click()
@@ -1185,15 +1191,14 @@ for (const phone of [true, false]) test('dashboard requires two fresh confirmati
 })
 
 for (const phone of [true,false]) test('optional ratings and visible insights '+phone, async t=>{
-  const {click,select,field,data,action}=await screen(t,phone)
-  await click('compose')
+  const {click,select,field,data,action,remote}=await screen(t,phone)
+  await remote(d => { d.tagCatalog = [{name:'Reflection',area:'Health'}] }); await click('compose')
   await click('write')
   field('title','Sunny morning')
   field('notes','Outside')
-  field('entryTags','Reflection')
   select('[name=mood][value=Great]').click()
   select('[name=energy][value=High]').click()
-  await click('choose','Health')
+  chooseSavedTag(select,'Reflection','Reflection')
   await click('save')
   const x=data().events.find(e=>e.title==='Sunny morning')
   assert.equal(x.mood,'Great')
@@ -7519,4 +7524,39 @@ for (const phone of [true,false]) test('Untagged only searches journals and othe
   assert.equal(select('#le-untagged-only').checked,false)
   count(3)
   assert.equal(bridge.pushes.length,0)
+})
+
+for (const phone of [true,false]) test('Mood Done saves both ratings once and returns to Memory '+phone,async t=>{
+  const {click,select,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  const before=data().events[0]
+  await click('read','first')
+  const w=select('[data-page=mood]').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+  w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
+  const open=()=>{
+    select('[data-page=mood]').click()
+    const dialog=select('dialog.lp-mood-only[open]')
+    assert.equal(dialog.querySelectorAll('.le-rating').length,2)
+    assert.ok(!dialog.querySelector('#le-people,[name=title],[name=notes],[name=entryTags]'))
+    return dialog
+  }
+  const dialog=open()
+  dialog.querySelector('[name=mood][value=Good]').click()
+  dialog.querySelector('[name=energy][value=High]').click()
+  dialog.querySelector('.lp-top button').click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(select('.le-detail'))
+  assert.ok(!select('#le-editor'))
+  assert.equal(bridge.pushes.length,1)
+  const updated=data().events.find(e=>e.id==='first')
+  for(const key of ['notes','title','entryTags','people']) assert.equal(updated[key],before[key])
+  assert.equal(updated.mood,'Good')
+  assert.equal(updated.energy,'High')
+  const reopened=open()
+  assert.ok(reopened.querySelector('[name=mood][value=Good]').checked)
+  assert.ok(reopened.querySelector('[name=energy][value=High]').checked)
+  reopened.close()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(bridge.pushes.length,1)
 })

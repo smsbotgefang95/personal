@@ -347,3 +347,38 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 .lp-people-only #le-person-query, .lp-people-only #le-person-tags { flex: none }
 .lp-people-only #le-person-options { min-height: 0 }
+
+#le-journal dialog.lp-mood-only[open] {
+  grid-template-rows: auto minmax(0,1fr);
+  height: auto;
+  max-height: 92dvh;
+  max-width: 640px;
+  gap: 22px;
+}
+#le-journal .lp-mood-only .le-form { overflow: auto; padding: 4px; gap: 24px }
+#le-journal .lp-mood-only .le-rating div {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+#le-journal .lp-mood-only .le-rating span {
+  text-align: center;
+  padding: 13px 2px;
+  overflow-wrap: anywhere;
+}
+#le-journal .lp-mood-only .le-rating input:checked:not([value=""]) + span,
+#le-journal .lp-mood-only .lp-top button {
+  color: white;
+  background: #116855;
+}
+#le-journal .lp-mood-only .lp-top button { padding: 9px 16px; min-height: 44px }
+@media (max-width: 760px), (pointer: coarse) {
+  #le-journal dialog.lp-mood-only[open] {
+    height: 100dvh;
+    max-height: none;
+    max-width: none;
+  }
+  #le-journal .lp-mood-only .le-form { align-content: start }
+  #le-journal .lp-mood-only .le-rating div { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
