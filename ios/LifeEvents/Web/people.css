@@ -306,6 +306,7 @@ dialog.lp-browser {
 .lp-browser nav button, .lp-browser h2 { display: flex }
 .lp-browser .le-area-symbol { flex: none }
 .lp-browser nav button[aria-pressed=true] {
+  color: var(--area,var(--accent));
   background: color-mix(in srgb,var(--area,var(--accent)) 14%,transparent);
   font-weight: 650;
 }
