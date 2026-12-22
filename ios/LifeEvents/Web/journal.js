@@ -3760,48 +3760,6 @@
     const panels = {date:pair,place,...sections}
     if (bar) panels.format = bar
     else button('format').hidden = true
-    if (bar) {
-      // iOS can blur the editor before Aa's click, losing the insertion
-      // point before the user even touches a formatting command.
-      const toggle = button('format')
-      let caret
-      // WebKit dismisses the keyboard on touch even with mousedown
-      // cancelled. Keep the touch in the editor and activate on release.
-      let touching = false
-      toggle.addEventListener('touchstart', event => {
-        touching = event.touches.length === 1 && document.activeElement === box
-        if (touching) event.preventDefault()
-      }, {passive:false})
-      toggle.addEventListener('touchcancel', () => { touching = false })
-      toggle.addEventListener('touchend', event => {
-        if (!touching) return
-        touching = false
-        event.preventDefault()
-        const point = event.changedTouches[0]
-        if (toggle.contains(document.elementFromPoint(point.clientX,point.clientY))) toggle.click()
-      }, {passive:false})
-      toggle.addEventListener('pointerdown', event => {
-        caret = null
-        if (event.button !== 0 || document.activeElement !== box) return
-        const selection = window.getSelection()
-        if (!selection.rangeCount || !box.contains(selection.getRangeAt(0).commonAncestorContainer)) return
-        caret = selection.getRangeAt(0).cloneRange()
-        event.preventDefault()
-      })
-      toggle.addEventListener('pointercancel', () => { caret = null })
-      toggle.addEventListener('click', () => {
-        const range = caret
-        caret = null
-        if (!range || !box.contains(range.commonAncestorContainer)) return
-        if (document.activeElement !== box) box.focus({preventScroll:true})
-        const selection = window.getSelection()
-        const current = selection.rangeCount && selection.getRangeAt(0)
-        if (current && current.startContainer === range.startContainer && current.startOffset === range.startOffset &&
-            current.endContainer === range.endContainer && current.endOffset === range.endOffset) return
-        selection.removeAllRanges()
-        selection.addRange(range)
-      })
-    }
     function finishPicker(dialog) {
       // A delayed close event must never submit a replacement editor.
       if (dialog.returnValue === 'done' && form.isConnected && state.view === 'edit' && isJournalEditor()) {
@@ -3871,6 +3829,32 @@
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
       button(key).onclick = () => openTool(['tags','people','mood'].includes(key) || element.hidden ? key : null)
+    }
+    if (bar) {
+      // WebKit may blur the body before Aa receives even pointerdown.
+      // Track the last editing position while typing, then restore it
+      // after the toolbar has changed the layout.
+      const toggle = button('format')
+      let caret
+      function rememberCaret() {
+        const selection = window.getSelection()
+        if (!selection.rangeCount || !box.contains(selection.getRangeAt(0).commonAncestorContainer)) return
+        caret = selection.getRangeAt(0).cloneRange()
+      }
+      for (const name of ['input','keyup','pointerup','beforeinput']) box.addEventListener(name, rememberCaret)
+      toggle.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return
+        rememberCaret()
+        event.preventDefault()
+      })
+      toggle.addEventListener('click', () => {
+        const range = caret
+        if (!range || !box.contains(range.commonAncestorContainer)) return
+        box.focus({preventScroll:true})
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+      })
     }
     const reveal = message => {
       const warning = form.querySelector('.le-error')
