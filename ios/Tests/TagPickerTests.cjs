@@ -17,9 +17,23 @@ const picker = w.JournalPeople.mount(main,{tagMode:true,tagAreas:new Map([['dail
 const input = main.querySelector('input')
 input.focus()
 const rows = () => [...main.querySelectorAll('[role=option]')]
-assert.deepEqual(rows().map(r=>r.children[1].textContent),['📁 Health','Sleep','📁 Other','Zebra','Alpha','📁 Daily','📁 Routine','Sleep','Aardvark'])
-assert.equal(rows()[7].style.paddingInlineStart,'45px')
-assert.deepEqual(rows().map(r=>r.querySelector('.lp-tag-area')?.textContent),['Health',undefined,'Health',undefined,'Life Vision','Home',undefined,'Health',undefined])
+w.HTMLDialogElement.prototype.showModal = function(){ this.open = true }
+main.querySelector('.lp-browse').click()
+const dialog = w.document.querySelector('.lp-browser')
+const chips = () => [...dialog.querySelectorAll('.lp-branch button')]
+assert.deepEqual([...dialog.querySelectorAll('h2')].map(h=>h.textContent),['Health','Life Vision','Home','Unassigned'])
+assert.deepEqual(chips().map(b=>b.firstChild.textContent),['Health','Sleep','Other','Zebra','Alpha','Daily','Routine','Sleep','Aardvark'])
+assert.equal(chips()[2].getAttribute('aria-pressed'),'true')
+chips()[1].click()
+assert.equal(chips()[7].getAttribute('aria-pressed'),'true')
+const search = dialog.querySelector('input')
+search.value = 'daily'
+search.dispatchEvent(new w.Event('input'))
+assert.deepEqual(chips().map(b=>b.firstChild.textContent),['Daily','Routine','Sleep'])
+assert.equal(picker.value(),'Other, Sleep')
+dialog.querySelector('[aria-label="Remove Sleep"]').click()
+assert.equal(picker.value(),'Other')
+assert.ok(dialog.open)
 input.value = 'sleep'
 input.dispatchEvent(new w.Event('input'))
 const matches = rows().filter(r=>!r.classList.contains('lp-create'))
@@ -27,5 +41,5 @@ assert.deepEqual(matches.map(r=>r.children[1].textContent),['Health › Sleep','
 assert.ok(matches.every(r=>r.querySelector('.lp-tag-area').textContent==='Health'))
 matches[0].click()
 assert.deepEqual(picker.value().split(', ').sort(),['Other','Sleep'])
-assert.equal(rows().filter(r=>r.getAttribute('aria-checked')==='true').length,3)
+assert.ok(main.querySelector('#le-tag-options').hidden)
 dom.window.close()

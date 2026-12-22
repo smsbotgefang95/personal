@@ -214,3 +214,87 @@
   font-size: .85em;
   color: var(--muted, GrayText);
 }
+
+:is(#le-journal, body) .lp-picker button.lp-browse {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--lp-tint);
+  color: var(--lp-accent);
+  font: 600 15px system-ui;
+}
+body:has(.lp-browser[open]) { overflow: hidden }
+dialog.lp-browser {
+  --accent: light-dark(#116855,#9ae4cb);
+  --tint: light-dark(#e9f4ef,#243e39);
+  --line: light-dark(#dce6e0,#41514c);
+  color-scheme: light dark;
+  color: light-dark(#202f2c,#f4faf7);
+  background: light-dark(#fff,#17231f);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1120px,94vw);
+  height: 88dvh;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 20px;
+  border: none;
+  border-radius: 20px;
+  font: 15px/1.4 system-ui;
+  overflow: hidden;
+}
+.lp-browser[open] { display: grid; grid-template-rows: auto auto auto minmax(0,1fr); gap: 12px }
+.lp-browser::backdrop { background: #10292170 }
+.lp-browser :is(button,input,select) {
+  font: inherit;
+  color: inherit;
+  border-radius: 12px;
+  background: transparent;
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.lp-browser button:hover { background: var(--tint) }
+.lp-browser .lp-top, .lp-browser .lp-tools, .lp-browser .lp-picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lp-browser .lp-top { justify-content: space-between }
+.lp-browser strong { font-size: 21px }
+.lp-browser input { flex: 1; font-size: 16px; cursor: text }
+.lp-browser select { display: none }
+.lp-browser .lp-picked { flex-wrap: wrap; max-height: 15dvh; overflow: auto; font-size: 14px; color: var(--accent) }
+.lp-browser .lp-picked button { background: var(--tint); padding-block: 5px }
+.lp-browser .lp-body { display: grid; grid-template-columns: 200px minmax(0,1fr); border-top: 1px solid var(--line); min-height: 0 }
+.lp-browser :is(nav,.lp-groups) { overflow: auto; overscroll-behavior: contain }
+.lp-browser nav { padding: 12px 8px 0 0; border-right: 1px solid var(--line) }
+.lp-browser nav button { display: block; width: 100%; text-align: left; border: none; padding: 9px; color: var(--accent) }
+.lp-browser .lp-groups { padding-inline: 18px 8px }
+.lp-browser section { column-width: 300px; column-gap: 20px; padding-bottom: 10px }
+.lp-browser h2 { column-span: all; color: var(--accent); font-size: 17px; margin: 0 0 8px; padding: 12px 0 5px }
+.lp-browser .lp-branch { break-inside: avoid; padding: 0 0 6px }
+.lp-browser .lp-branch button { margin: 0 5px 6px 0 }
+.lp-browser small { display: block; opacity: .8; overflow-wrap: anywhere }
+.lp-browser button.lp-parent { display: block; font-weight: 700; border-color: transparent; padding-inline: 6px }
+.lp-browser :is(.lp-top button,button[aria-pressed=true]) { color: white; background: #116855; border-color: #116855 }
+.lp-browser button[aria-pressed=true]::before { content: '✓ ' }
+@media (max-width: 760px), (pointer: coarse) {
+  dialog.lp-browser {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+    gap: 8px;
+  }
+  .lp-browser nav { display: none }
+  .lp-browser select { display: block; width: 42% }
+  .lp-browser .lp-body { grid-template-columns: minmax(0,1fr) }
+  .lp-browser .lp-groups { padding: 0 }
+  .lp-browser button { min-height: 42px }
+}

@@ -563,7 +563,8 @@ for (const phone of [false, true]) {
     assert.equal(select('[name=title]').getAttribute('placeholder'), 'Title')
     assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
     assert.equal(box.hasAttribute('data-placeholder'), false)
-    for (const id of ['#le-tag-query', '#le-person-query']) {
+    assert.ok(select('.lp-browse'))
+    for (const id of ['#le-person-query']) {
       assert.equal(select(id).hasAttribute('placeholder'), false)
     }
     assert.ok(box.classList.contains('le-event-editor'))
@@ -2758,16 +2759,10 @@ function chooseSavedTag(find, name, term) {
   assert.ok(option,name)
   option.click()
   assert.equal(query.value,'')
-  assert.equal(list.hidden,false)
-  const rows = [...list.children]
+  assert.equal(list.hidden,true)
   const selected = find('[name=entryTags]').value.split(', ')
-  const names = rows.map(row => row.lastElementChild.textContent)
-  assert.deepEqual(names.slice(0,selected.length),[...selected].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
-  assert.ok(rows.slice(0,selected.length).every(row => row.getAttribute('aria-checked') === 'true'))
   const chips = [...find('#le-tag-tags').querySelectorAll('button')].map(button => button.getAttribute('aria-label').slice(7))
-  assert.deepEqual(chips,names.slice(0,selected.length))
-  const rest = names.slice(selected.length)
-  assert.deepEqual(rest,[...rest].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
+  assert.deepEqual(chips,selected.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase())))
 }
 
 for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
@@ -2787,11 +2782,14 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   for (const key of ['ArrowDown','Enter'])
     query.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭, G')
-  const list = select('#le-tag-options')
-  ;[...list.children].find(row => row.lastElementChild.textContent === 'G').click()
-  assert.equal(list.hidden,false)
-  assert.deepEqual([...list.children].map(row => row.lastElementChild.textContent),
-    [...['Custom','A','家庭'].sort((a,b) => a.localeCompare(b)),'B','C','D','E','F','G'])
+  w.HTMLDialogElement.prototype.showModal = function(){ this.open = true }
+  select('.lp-browse').click()
+  const dialog = w.document.querySelector('.lp-browser')
+  const g = [...dialog.querySelectorAll('.lp-branch button')].find(b=>b.textContent==='G')
+  assert.equal(g.getAttribute('aria-pressed'),'true')
+  g.click()
+  assert.ok(dialog.open)
+  assert.equal(g.getAttribute('aria-pressed'),'false')
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭')
   assert.ok(select('#le-person-query'))
 })

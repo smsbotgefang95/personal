@@ -8,7 +8,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, tagAreas, onAreasChange, decorateArea, displayPerson } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, tagAreas, areaTitle = name => name, onAreasChange, decorateArea, displayPerson } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -179,6 +179,131 @@ window.JournalPeople = (() => {
       if (result.checked) selected.delete(identity(result.name))
       add(result.checked ? [] : [result.name])
     }
+    function browseTags() {
+      const dialog = document.createElement('dialog')
+      dialog.className = 'lp-browser'
+      dialog.setAttribute('aria-label', 'Select tags')
+      dialog.innerHTML = `<div class="lp-top"><strong>Select tags</strong><button type="button" autofocus>Done</button></div>
+        <div class="lp-tools"><input type="search" placeholder="Search all tags" aria-label="Search all tags">
+        <select aria-label="Jump to Life Area"></select></div>
+        <div class="lp-picked" aria-live="polite"></div>
+        <div class="lp-body"><nav aria-label="Life Areas"></nav><div class="lp-groups"></div></div>`
+      const search = dialog.querySelector('input')
+      const jump = dialog.querySelector('select')
+      const nav = dialog.querySelector('nav')
+      const groups = dialog.querySelector('.lp-groups')
+      const picked = dialog.querySelector('.lp-picked')
+      function element(host, type, text, cls) {
+        const el = document.createElement(type)
+        if (cls) el.className = cls
+        el.textContent = text
+        if (type === 'button') el.type = 'button'
+        host.append(el)
+        return el
+      }
+      const rows = [...directory].flatMap(([id,name]) =>
+        (paths.get(id) || [[name]]).map(path => ({name,path}))).sort(compareBranches)
+      const buttons = new Map()
+      function refresh() {
+        picked.replaceChildren()
+        element(picked,'span','Selected · ' + selected.size)
+        for (const {name,id} of sortedSelection()) {
+          const chip = element(picked,'button',name + ' ×')
+          chip.setAttribute('aria-label','Remove ' + name)
+          chip.onclick = () => toggle(id)
+        }
+        for (const [button,id] of buttons) button.setAttribute('aria-pressed',String(selected.has(id)))
+      }
+      function toggle(id) {
+        if (selected.has(id)) selected.delete(id)
+        else selected.set(id,directory.get(id))
+        changed()
+        refresh()
+      }
+      function draw() {
+        const term = key(search.value)
+        groups.replaceChildren()
+        buttons.clear()
+        nav.replaceChildren()
+        jump.replaceChildren()
+        element(jump,'option','Jump to area').value = ''
+        const sections = new Map()
+        let branch, current
+        for (const {name,path} of rows) {
+          if (term && !path.some(part => key(part).includes(term))) continue
+          const area = tagAreas.get(path[0].toLowerCase()) || ''
+          let section = sections.get(area)
+          if (!section) {
+            const title = area ? areaTitle(area) : 'Unassigned'
+            section = element(groups,'section','')
+            sections.set(area,section)
+            element(section,'h2',title)
+            element(jump,'option',title).value = String(sections.size)
+            element(nav,'button',title).onclick = () => section.scrollIntoView({block:'start'})
+            current = null
+          }
+          const parent = parents.has(key(name))
+          const lineage = path.slice(0,-1)
+          const group = JSON.stringify(lineage)
+          if (parent || group !== current) {
+            branch = element(section,'div','','lp-branch')
+            if (lineage.length)
+              element(branch,'small',lineage.join(' › '))
+            current = parent ? JSON.stringify(path) : group
+          }
+          const id = key(name)
+          const button = element(branch,'button',name,parent ? 'lp-parent' : '')
+          button.title = path.join(' › ')
+          const own = tagAreas.get(name.toLowerCase())
+          if (own && own !== area) element(button,'small',own)
+          buttons.set(button,id)
+          button.onclick = () => toggle(id)
+        }
+        if (!buttons.size) element(groups,'p','No matching tags')
+        groups.scrollTop = 0
+        refresh()
+      }
+      jump.onchange = () => {
+        const section = groups.children[Number(jump.value)-1]
+        section?.scrollIntoView({block:'start'})
+        jump.selectedIndex = 0
+      }
+      search.oninput = draw
+      dialog.querySelector('button').onclick = () => dialog.close()
+      const viewport = window.visualViewport
+      const resize = () => {
+        if (viewport && viewport.height < window.innerHeight - 80) {
+          dialog.style.height = viewport.height + 'px'
+          dialog.style.top = viewport.offsetTop + 'px'
+          dialog.style.marginBlock = '0'
+        } else dialog.removeAttribute('style')
+      }
+      viewport?.addEventListener('resize',resize)
+      // Dismiss private content if locking or navigation removes the editor.
+      const owner = new MutationObserver(() => {
+        if (!root.isConnected && dialog.open) dialog.close()
+      })
+      owner.observe(document.body,{childList:true,subtree:true})
+      dialog.onclose = () => {
+        owner.disconnect()
+        viewport?.removeEventListener('resize',resize)
+        dialog.remove()
+      }
+      document.body.append(dialog)
+      draw()
+      dialog.showModal()
+    }
+    if (tagPaths && tagAreas) {
+      const browse = document.createElement('button')
+      browse.type = 'button'
+      browse.className = 'lp-browse'
+      browse.textContent = 'Browse all tags'
+      browse.setAttribute('aria-haspopup','dialog')
+      browse.onclick = browseTags
+      find('.lp-find').before(browse)
+      input.setAttribute('aria-label','Quick add tag')
+      input.placeholder = 'Quick add tag'
+    }
     function highlight(index) {
       active = index
       for (const [i, option] of Array.from(list.children).entries()) {
@@ -195,6 +320,7 @@ window.JournalPeople = (() => {
       const typed = typedValue(),
         term = key(typed)
       clear.hidden = !input.value
+      if (tagPaths && !term) return close()
       results = []
       const former = new Set()
       if (term) for (const [old, keep] of previous) if (key(old).includes(term)) former.add(key(keep))
