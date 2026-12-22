@@ -27,6 +27,16 @@ assert.deepEqual(chips().map(b=>b.firstChild.textContent),['Health','Sleep','Oth
 assert.equal(chips()[2].getAttribute('aria-pressed'),'true')
 chips()[1].click()
 assert.equal(chips()[7].getAttribute('aria-pressed'),'true')
+const menu = dialog.querySelector('select')
+dialog.querySelectorAll('nav button')[2].click()
+assert.deepEqual(chips().map(b=>b.firstChild.textContent),['Alpha'])
+assert.equal(menu.selectedIndex,2)
+menu.selectedIndex = 3
+menu.dispatchEvent(new w.Event('change'))
+assert.deepEqual(chips().map(b=>b.firstChild.textContent),['Daily','Routine'])
+assert.equal(picker.value(),'Other, Sleep')
+dialog.querySelector('nav button').click()
+assert.equal(chips().length,9)
 const search = dialog.querySelector('input')
 search.value = 'daily'
 search.dispatchEvent(new w.Event('input'))

@@ -189,7 +189,7 @@ window.JournalPeople = (() => {
       dialog.setAttribute('aria-label', 'Select tags')
       dialog.innerHTML = `<div class="lp-top"><strong>Select tags</strong><button type="button" autofocus>Done</button></div>
         <div class="lp-tools"><input type="search" placeholder="Search all tags" aria-label="Search all tags">
-        <select aria-label="Jump to Life Area"></select></div>
+        <select aria-label="Filter by Life Area"></select></div>
         <div class="lp-picked" aria-live="polite"></div>
         <div class="lp-body"><nav aria-label="Life Areas"></nav><div class="lp-groups"></div></div>`
       const search = dialog.querySelector('input')
@@ -224,26 +224,41 @@ window.JournalPeople = (() => {
         changed()
         refresh()
       }
+      const filters = [null,...window.orderLifeAreas([...new Set(rows.map(row =>
+        tagAreas.get(row.name.toLowerCase())).filter(Boolean))])]
+      if (rows.some(row => !tagAreas.get(row.name.toLowerCase()))) filters.push('')
+      let activeArea = null
+      function filter(index) {
+        activeArea = filters[index]
+        jump.selectedIndex = index
+        Array.from(nav.children).forEach((button,i) =>
+          button.setAttribute('aria-pressed',String(i === index)))
+        search.placeholder = activeArea === null ? 'Search all tags' : 'Search this area'
+        search.setAttribute('aria-label',search.placeholder)
+        draw()
+      }
+      filters.forEach((area,index) => {
+        const title = area === null ? 'All areas' : area ? areaTitle(area) : 'Unassigned'
+        element(jump,'option',title).value = String(index)
+        element(nav,'button',title).onclick = () => filter(index)
+      })
       function draw() {
         const term = key(search.value)
         groups.replaceChildren()
         buttons.clear()
-        nav.replaceChildren()
-        jump.replaceChildren()
-        element(jump,'option','Jump to area').value = ''
         const sections = new Map()
         let branch, current
         for (const {name,path} of rows) {
           if (term && !path.some(part => key(part).includes(term))) continue
-          const area = tagAreas.get(path[0].toLowerCase()) || ''
+          const own = tagAreas.get(name.toLowerCase()) || ''
+          if (activeArea !== null && own !== activeArea) continue
+          const area = activeArea ?? (tagAreas.get(path[0].toLowerCase()) || '')
           let section = sections.get(area)
           if (!section) {
             const title = area ? areaTitle(area) : 'Unassigned'
             section = element(groups,'section','')
             sections.set(area,section)
             element(section,'h2',title)
-            element(jump,'option',title).value = String(sections.size)
-            element(nav,'button',title).onclick = () => section.scrollIntoView({block:'start'})
             current = null
           }
           const parent = parents.has(key(name))
@@ -258,7 +273,6 @@ window.JournalPeople = (() => {
           const id = key(name)
           const button = element(branch,'button',name,parent ? 'lp-parent' : '')
           button.title = path.join(' › ')
-          const own = tagAreas.get(name.toLowerCase())
           if (own && own !== area) element(button,'small',own)
           buttons.set(button,id)
           button.onclick = () => toggle(id)
@@ -267,11 +281,7 @@ window.JournalPeople = (() => {
         groups.scrollTop = 0
         refresh()
       }
-      jump.onchange = () => {
-        const section = groups.children[Number(jump.value)-1]
-        section?.scrollIntoView({block:'start'})
-        jump.selectedIndex = 0
-      }
+      jump.onchange = () => filter(jump.selectedIndex)
       search.oninput = draw
       dialog.querySelector('button').onclick = () => dialog.close()
       const viewport = window.visualViewport
@@ -294,7 +304,7 @@ window.JournalPeople = (() => {
         dialog.remove()
       }
       document.body.append(dialog)
-      draw()
+      filter(0)
       dialog.showModal()
     }
     if (tagPaths && tagAreas) {
