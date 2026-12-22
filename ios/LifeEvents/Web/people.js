@@ -117,12 +117,16 @@ window.JournalPeople = (() => {
       if (displayPerson) el.dataset.profileName = name
       el.textContent = displayPerson ? displayPerson(name) : name
     }
+    function tagCaption(name) {
+      const area = tagAreas?.get(name.toLowerCase())
+      return area && key(area) !== key(name) ? area + ' › ' + name : name
+    }
     function renderTags() {
       tags.replaceChildren()
       for (const [idx, {id, name}] of sortedSelection().entries()) {
         const tag = document.createElement('span')
         const caption = document.createElement('span')
-        captionFor(caption,name)
+        captionFor(caption,tagMode ? tagCaption(name) : name)
         if (decorateArea) tag.classList.add('le-tag')
         decorateArea?.(tag, caption, name)
         if (linked.has(id) && !selected.has(id)) {
@@ -208,7 +212,7 @@ window.JournalPeople = (() => {
         picked.replaceChildren()
         element(picked,'span','Selected · ' + selected.size)
         for (const {name,id} of sortedSelection()) {
-          const chip = element(picked,'button',name + ' ×')
+          const chip = element(picked,'button',tagCaption(name) + ' ×')
           chip.setAttribute('aria-label','Remove ' + name)
           chip.onclick = () => toggle(id)
         }

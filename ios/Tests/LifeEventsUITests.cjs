@@ -6300,6 +6300,8 @@ for (const phone of [true,false]) test('linked life areas follow journal tags '+
   await click('save')
   const badges = () => select('#le-choices [role=group]').textContent
   chooseSavedTag(select,'Learning by Doing','learn')
+  assert.match(select('#le-tag-tags').textContent,/Intellectual › Learning by Doing/)
+  assert.match(select('[data-summary="tags"]').textContent,/Intellectual › Learning by Doing/)
   assert.match(badges(),/Intellectual/)
   assert.equal(select('.le-error').textContent,'')
   chooseSavedTag(select,'Reading','read')
