@@ -3765,6 +3765,21 @@
       // point before the user even touches a formatting command.
       const toggle = button('format')
       let caret
+      // WebKit dismisses the keyboard on touch even with mousedown
+      // cancelled. Keep the touch in the editor and activate on release.
+      let touching = false
+      toggle.addEventListener('touchstart', event => {
+        touching = event.touches.length === 1 && document.activeElement === box
+        if (touching) event.preventDefault()
+      }, {passive:false})
+      toggle.addEventListener('touchcancel', () => { touching = false })
+      toggle.addEventListener('touchend', event => {
+        if (!touching) return
+        touching = false
+        event.preventDefault()
+        const point = event.changedTouches[0]
+        if (toggle.contains(document.elementFromPoint(point.clientX,point.clientY))) toggle.click()
+      }, {passive:false})
       toggle.addEventListener('pointerdown', event => {
         caret = null
         if (event.button !== 0 || document.activeElement !== box) return

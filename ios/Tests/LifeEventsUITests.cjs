@@ -6530,6 +6530,13 @@ test('First Paragraph tap after Aa restores the caret without a body tap', async
   const text = box.firstChild.lastChild, selection = w.getSelection()
   selection.collapse(text, 6)
   const down = el => el.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
+  const touch = name => new w.TouchEvent(name,{cancelable:true,touches:[{}],changedTouches:[{clientX:1,clientY:1}]})
+  doc.elementFromPoint = () => toggle
+  assert.equal(toggle.dispatchEvent(touch('touchstart')),false)
+  assert.equal(toggle.dispatchEvent(touch('touchend')),false)
+  assert.equal(select('.le-format').hidden,false)
+  assert.equal(doc.activeElement,box)
+  toggle.click()
   assert.equal(down(toggle),false)
   toggle.focus()
   selection.removeAllRanges()
