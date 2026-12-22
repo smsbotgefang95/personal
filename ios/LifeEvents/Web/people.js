@@ -8,7 +8,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, tagAreas, areaTitle = name => name, onAreasChange, decorateArea, displayPerson } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, tagAreas, paintFilter, areaTitle = name => name, onAreasChange, decorateArea, displayPerson } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -189,11 +189,11 @@ window.JournalPeople = (() => {
       dialog.setAttribute('aria-label', 'Select tags')
       dialog.innerHTML = `<div class="lp-top"><strong>Select tags</strong><button type="button" autofocus>Done</button></div>
         <div class="lp-tools"><input type="search" placeholder="Search all tags" aria-label="Search all tags">
-        <select aria-label="Filter by Life Area"></select></div>
+        <button type="button" class="lp-filter" aria-expanded="false"></button></div>
         <div class="lp-picked" aria-live="polite"></div>
         <div class="lp-body"><nav aria-label="Life Areas"></nav><div class="lp-groups"></div></div>`
       const search = dialog.querySelector('input')
-      const jump = dialog.querySelector('select')
+      const jump = dialog.querySelector('.lp-filter')
       const nav = dialog.querySelector('nav')
       const groups = dialog.querySelector('.lp-groups')
       const picked = dialog.querySelector('.lp-picked')
@@ -230,7 +230,9 @@ window.JournalPeople = (() => {
       let activeArea = null
       function filter(index) {
         activeArea = filters[index]
-        jump.selectedIndex = index
+        jump.replaceChildren(...Array.from(nav.children[index].childNodes,n=>n.cloneNode(true)))
+        jump.style.cssText = nav.children[index].style.cssText
+        if (dialog.classList.contains('lp-choosing')) toggleMenu(false)
         Array.from(nav.children).forEach((button,i) =>
           button.setAttribute('aria-pressed',String(i === index)))
         search.placeholder = activeArea === null ? 'Search all tags' : 'Search this area'
@@ -239,8 +241,9 @@ window.JournalPeople = (() => {
       }
       filters.forEach((area,index) => {
         const title = area === null ? 'All areas' : area ? areaTitle(area) : 'Unassigned'
-        element(jump,'option',title).value = String(index)
-        element(nav,'button',title).onclick = () => filter(index)
+        const option = element(nav,'button',title)
+        if (area) paintFilter?.(option,area)
+        option.onclick = () => filter(index)
       })
       function draw() {
         const term = key(search.value)
@@ -258,7 +261,8 @@ window.JournalPeople = (() => {
             const title = area ? areaTitle(area) : 'Unassigned'
             section = element(groups,'section','')
             sections.set(area,section)
-            element(section,'h2',title)
+            const heading = element(section,'h2',title)
+            if (area) paintFilter?.(heading,area)
             current = null
           }
           const parent = parents.has(key(name))
@@ -281,7 +285,17 @@ window.JournalPeople = (() => {
         groups.scrollTop = 0
         refresh()
       }
-      jump.onchange = () => filter(jump.selectedIndex)
+      function toggleMenu(open) {
+        dialog.classList.toggle('lp-choosing',open)
+        jump.setAttribute('aria-expanded',String(open))
+        if (open) nav.querySelector('[aria-pressed=true]').focus()
+        else jump.focus()
+      }
+      jump.onclick = () => toggleMenu(!dialog.classList.contains('lp-choosing'))
+      search.onfocus = () => {
+        dialog.classList.remove('lp-choosing')
+        jump.setAttribute('aria-expanded','false')
+      }
       search.oninput = draw
       dialog.querySelector('button').onclick = () => dialog.close()
       const viewport = window.visualViewport

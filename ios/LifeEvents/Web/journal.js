@@ -192,6 +192,12 @@
     input.type = 'hidden'
     const picker = window.JournalPeople.mount(container, {
       tagMode: true, tagPaths: hierarchy.paths, tagAreas,
+      paintFilter(el,name) {
+        const id = areas.indexOf(name)
+        const paint = areaArt.get(name) || areaPaint(id)
+        el.style.setProperty('--area', 'light-dark(' + paint[1] + ',' + paint[2] + ')')
+        el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
+      },
       areaTitle: name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name,
       label: required ? 'Tags (required)' : 'Tags',
       value: input.value, names: options.map(option => option.name),
