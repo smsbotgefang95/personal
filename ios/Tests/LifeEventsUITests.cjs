@@ -6517,6 +6517,32 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
   assert.deepEqual(actual,[command,true,1,end])
 })
 
+test('First Paragraph tap after Aa restores the caret without a body tap', async t => {
+  const {click,select} = await screen(t,true)
+  await click('compose')
+  await click('write')
+  const toggle = select('[data-page=format]')
+  toggle.click()
+  const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
+  box.tabIndex = 0
+  box.innerHTML = '<div>First<br>Second</div>'
+  box.focus()
+  const text = box.firstChild.lastChild, selection = w.getSelection()
+  selection.collapse(text, 6)
+  const down = el => el.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
+  assert.equal(down(toggle),false)
+  toggle.focus()
+  selection.removeAllRanges()
+  toggle.click()
+  assert.equal(doc.activeElement,box)
+  const commands = []
+  doc.execCommand = cmd => commands.push([cmd,selection.anchorNode === text,selection.anchorOffset])
+  const paragraph = select('.le-format [title="Paragraph break"]')
+  down(paragraph)
+  paragraph.click()
+  assert.deepEqual(commands,[['insertParagraph',true,6]])
+})
+
 for (const phone of [true,false]) test('Journal soft breaks survive save and reopen '+phone, async t => {
   const {remote,click,select,data} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))

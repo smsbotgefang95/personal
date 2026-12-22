@@ -3760,6 +3760,33 @@
     const panels = {date:pair,place,...sections}
     if (bar) panels.format = bar
     else button('format').hidden = true
+    if (bar) {
+      // iOS can blur the editor before Aa's click, losing the insertion
+      // point before the user even touches a formatting command.
+      const toggle = button('format')
+      let caret
+      toggle.addEventListener('pointerdown', event => {
+        caret = null
+        if (event.button !== 0 || document.activeElement !== box) return
+        const selection = window.getSelection()
+        if (!selection.rangeCount || !box.contains(selection.getRangeAt(0).commonAncestorContainer)) return
+        caret = selection.getRangeAt(0).cloneRange()
+        event.preventDefault()
+      })
+      toggle.addEventListener('pointercancel', () => { caret = null })
+      toggle.addEventListener('click', () => {
+        const range = caret
+        caret = null
+        if (!range || !box.contains(range.commonAncestorContainer)) return
+        if (document.activeElement !== box) box.focus({preventScroll:true})
+        const selection = window.getSelection()
+        const current = selection.rangeCount && selection.getRangeAt(0)
+        if (current && current.startContainer === range.startContainer && current.startOffset === range.startOffset &&
+            current.endContainer === range.endContainer && current.endOffset === range.endOffset) return
+        selection.removeAllRanges()
+        selection.addRange(range)
+      })
+    }
     function finishPicker(dialog) {
       // A delayed close event must never submit a replacement editor.
       if (dialog.returnValue === 'done' && form.isConnected && state.view === 'edit' && isJournalEditor()) {
