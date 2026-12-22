@@ -3439,3 +3439,9 @@ body {
   #le-journal[data-memory-tools] .le-memory-actions button { flex:1 }
   #le-journal[data-memory-tools] .le-memory-actions button.le-header-save { flex:none }
 }
+#le-journal .le-detail-header .le-cats .le-peers {
+  margin:0; max-width:100%; flex-wrap:wrap; align-items:center;
+}
+#le-journal .le-detail-header .le-peers .le-person {
+  white-space:normal; overflow-wrap:anywhere; text-align:start;
+}
