@@ -280,7 +280,7 @@ window.JournalPeople = (() => {
         groups.replaceChildren()
         buttons.clear()
         const sections = new Map()
-        let branch, current
+        const branches = new Map()
         for (const {name,path} of rows) {
           if (term && !path.some(part => key(part).includes(term))) continue
           const own = tagAreas.get(name.toLowerCase()) || ''
@@ -293,16 +293,19 @@ window.JournalPeople = (() => {
             sections.set(area,section)
             const heading = element(section,'h2',title)
             if (area) paintFilter?.(heading,area)
-            current = null
           }
           const parent = parents.has(key(name))
           const lineage = path.slice(0,-1)
-          const group = JSON.stringify(lineage)
-          if (parent || group !== current) {
-            branch = element(section,'div','','lp-branch')
-            if (lineage.length)
-              element(branch,'small',lineage.join(' › '))
-            current = parent ? JSON.stringify(path) : group
+          // Keep direct tags together even when a subtree sorts between them.
+          const branchKey = parts => JSON.stringify([area,...parts.map(key)])
+          const ancestor = branches.get(branchKey(lineage))
+          let branch = ancestor?.chips
+          if (parent || !branch) {
+            const host = element((lineage.length && ancestor?.host) || section,'div','','lp-branch')
+            if (!ancestor && lineage.length)
+              element(host,'small',lineage.join(' › '))
+            branch = element(host,'div','','lp-chips')
+            branches.set(branchKey(parent ? path : lineage),{host,chips:branch})
           }
           const id = key(name)
           const button = element(branch,'button',name,parent ? 'lp-parent' : '')

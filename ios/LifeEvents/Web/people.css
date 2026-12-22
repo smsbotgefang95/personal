@@ -279,6 +279,7 @@ dialog.lp-browser {
 .lp-browser section { column-width: 300px; column-gap: 20px; padding-bottom: 10px }
 .lp-browser h2 { column-span: all; color: var(--accent); font-size: 17px; margin: 0 0 8px; padding: 12px 0 5px }
 .lp-browser .lp-branch { break-inside: avoid; padding: 0 0 6px }
+.lp-browser .lp-branch > .lp-branch { margin-inline-start: 14px; padding-inline-start: 10px; border-inline-start: 2px solid #8ca99b55 }
 .lp-browser .lp-branch button { margin: 0 5px 6px 0 }
 .lp-browser small { display: block; opacity: .8; overflow-wrap: anywhere }
 .lp-browser button.lp-parent { display: block; font-weight: 700; border-color: transparent; padding-inline: 6px }

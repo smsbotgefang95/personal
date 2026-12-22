@@ -71,4 +71,19 @@ assert.ok(matches.every(r=>r.querySelector('.lp-tag-area').textContent==='Health
 matches[0].click()
 assert.deepEqual(picker.value().split(', ').sort(),['Other','Sleep'])
 assert.ok(main.querySelector('#le-tag-options').hidden)
+const fixture = w.document.createElement('main')
+w.document.body.append(fixture)
+const circles = [{name:'Social Circles'}, ...['American Family','BFSU','BJ8MS','HOA','Vietnamese Family']
+  .map(name=>({name,parents:['Social Circles']})), {name:'Melody Makers',parents:['HOA']}]
+w.JournalPeople.mount(fixture,{tagMode:true,tagAreas:new Map(),tagPaths:graph(circles).paths,names:circles.map(t=>t.name)})
+fixture.querySelector('.lp-browse').click()
+const browser = w.document.querySelector('.lp-browser')
+assert.deepEqual([...browser.querySelectorAll('section > .lp-branch > .lp-chips button')].map(b=>b.textContent),
+  ['Social Circles','American Family','BFSU','BJ8MS','Vietnamese Family'])
+assert.deepEqual([...browser.querySelectorAll('.lp-branch > .lp-branch button')].map(b=>b.textContent),['HOA','Melody Makers'])
+assert.equal(browser.querySelector('.lp-branch small'),null)
+const query = browser.querySelector('input')
+query.value = 'melody'
+query.dispatchEvent(new w.Event('input'))
+assert.equal(browser.querySelector('.lp-branch small').textContent,'Social Circles › HOA')
 dom.window.close()
