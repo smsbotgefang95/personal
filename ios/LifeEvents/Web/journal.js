@@ -2856,15 +2856,19 @@
     const facets = new Map(other.map(f => [f.name, f]))
     const matches = entries.filter(x => {
       if (flagged && !x.fav) return false
-      if (exclusions.some(f => matchesFilter(x, f, null))) return false
+      const hidden = exclusions.some(f => matchesFilter(x, f, null))
+      // Overlapping exclusions should not hide other tags from the picker.
+      const pickingTag = excluding && scope === 'Tag'
+      if (hidden && !pickingTag) return false
       // Offer exact choices before the live query can hide its own matches.
       if (suggest && other.every(f => matchesFilter(x, f, facets))) {
         for (const value of searchValues(x, scope, excluding ? null : facets)) {
           if (value && (!current || matchesValue(value, current)) &&
+              !(pickingTag && exclusions.some(f => f.name === scope && f.exact && matchesValue(value, f))) &&
               !selected.some(item => matchesValue(value, item))) choices.add(value)
         }
       }
-      if (!other.every(f => matchesFilter(x, f))) return false
+      if (hidden || !other.every(f => matchesFilter(x, f))) return false
       if (!excluding && multiple(scope)) {
         const group = memoryFilters.get(scope)
         return !group || matchesFilter(x, group)
@@ -2875,7 +2879,7 @@
     })
     const scopedTags = !excluding && ((scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))) ||
       (scope === 'Parent Tag' && memoryFilters.has('Tag')))
-    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags ? choices.size : 8)
+    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, (scopedTags || (excluding && scope === 'Tag' && current)) ? choices.size : 8)
     $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => {
         const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
@@ -2886,10 +2890,10 @@
       }).join('')
     return matches
   }
-  function matchesValue(value, {term, exact, items}) {
+  function matchesValue(value, {term, exact, items, symptomAlias}) {
     if (items) return items.some(item => matchesValue(value, item))
     const text = (value || '').toLowerCase()
-    return exact ? text === term : text.includes(term)
+    return exact ? text === term : text.includes(term) || (symptomAlias === true && text === 'symptoms')
   }
   function matchesFilter(x, filter, filters = memoryFilters) {
     const values = searchValues(x, filter.name, filters)
@@ -2898,7 +2902,11 @@
   }
   function queryFilter(value, exact = false) {
     const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
-    return text ? {name: scope, text, term: text.toLowerCase(), exact} : null
+    if (!text) return null
+    const term = text.toLowerCase()
+    const filter = {name: scope, text, term, exact}
+    if (excluding && scope === 'Tag' && !exact && term === 'sum') filter.symptomAlias = true
+    return filter
   }
   function setFilter(value, pinned = false) {
     // Pinned text terms still match phrases anywhere within a field.
