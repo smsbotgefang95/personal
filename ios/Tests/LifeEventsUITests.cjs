@@ -2316,7 +2316,7 @@ for(const phone of [false,true]){
     await click('fwOpen','fwEvening:'+today)
     assert.match(select('.fw-page').textContent,/Curious/)
     field('answer0','Dinner with family')
-    field('answer10','A quiet walk')
+    field('answer1','A quiet walk')
     field('answer15','Take a break')
     field('memory','first')
     field('answer4','Make time')
@@ -5794,9 +5794,10 @@ for(const phone of [true,false]){
     await click('fwToggle','0')
     assert.equal(data().focus['day:'+date].items[0].status,'Unfinished')
     await click('fwOpen','fwEvening:'+date)
-    assert.deepEqual(visibleInputs('textarea'),['answer10'])
-    assert.equal(select('#fw-form').querySelectorAll('textarea').length,16)
-    enter('answer10','Our walk')
+    assert.deepEqual(visibleInputs('textarea'),['answer0'])
+    assert.deepEqual(Array.from(select('#fw-form').querySelectorAll('textarea'),el=>el.name),
+      [0,1,2,3,4,11,12,13,14,15].map(i=>'answer'+i))
+    enter('answer0','Our walk')
     select('[name=answer4]').closest('details').open=true
     enter('answer4','Leave time to talk')
     assert.equal(select('[name=area]').value,'Life Vision')
@@ -5949,7 +5950,7 @@ for(const phone of [true,false]){
     field('answer0','Be present\nListen closely')
     await click('fwSave')
     await click('fwOpen','fwEvening:'+day)
-    field('answer10','Soft rain')
+    field('answer1','Soft rain')
     field('answer4','Leave time for a walk')
     await click('fwSave')
     const raw=copy(data().events.find(x=>x.id===id))
@@ -6020,7 +6021,7 @@ for(const phone of [true,false]){
 for (const phone of [true,false]) test('Journal card shows clickable area and full tag paths '+phone, async t=>{
   const {remote,select,data}=await screen(t,phone)
   await remote(d=>{
-    Object.assign(d.events[0],{entryType:'journal',entryTags:'Coaching, Workshop, Run'})
+    Object.assign(d.events[0],{entryType:'journal',areasFromTags:true,entryTags:'Coaching, Workshop, Run'})
     d.tagCatalog=[{name:'Coaching',area:'Career'},{name:'Workshop',area:'Career',parents:['Coaching']},
       {name:'Run',area:'Health',parents:['Trail','Sport']},{name:'Trail',area:'Health',parents:['Outside']}]
   })
@@ -6139,8 +6140,8 @@ for (const phone of [false,true]) test('Exclusions check every tag branch on a m
   const {click,action,remote}=await screen(t,phone)
   await remote(d=>{
     d.tagCatalog=[{name:'Run',area:'Health'},{name:'Friends',area:'Social',parents:['People']},{name:'People',area:'Social'}]
-    Object.assign(d.events[0],{entryType:'journal',entryTags:'Run, Friends'})
-    Object.assign(d.events[1],{entryType:'journal',entryTags:'Run'})
+    Object.assign(d.events[0],{entryType:'journal',areasFromTags:true,entryTags:'Run, Friends'})
+    Object.assign(d.events[1],{entryType:'journal',areasFromTags:true,entryTags:'Run'})
   })
   await click('search')
   await click('searchScope','Life Areas')
@@ -6163,7 +6164,7 @@ for (const phone of [false,true]) test('Parent Tag and Life Areas combine in mem
   const {click,action,remote}=await screen(t,phone)
   await remote(d=>{
     d.tagCatalog=[{name:'Walk',parents:['运动'],area:'Character'},{name:'运动',parents:['Activity'],area:'Health'},{name:'Activity',area:'Character'}]
-    Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk'})
+    Object.assign(d.events[0],{entryType:'journal',areasFromTags:true,entryTags:'Walk'})
     Object.assign(d.events[2],{entryTags:'Activity'})
   })
   await click('search')
@@ -6199,7 +6200,7 @@ for (const phone of [false,true]) test('Tag suggestions respect area and ancestr
   await remote(d=>{
     d.tagCatalog=[{name:'Run',area:'Health',parents:['Sport']},{name:'Sport',area:'Health',parents:['Fitness']},
       {name:'Fitness',area:'Health'},{name:'Friends',area:'Social'},{name:'Sleep',area:'Health'}]
-    Object.assign(d.events[0],{entryType:'journal',entryTags:'Run, Friends, Sleep'})
+    Object.assign(d.events[0],{entryType:'journal',areasFromTags:true,entryTags:'Run, Friends, Sleep'})
   })
   const choices=()=>Array.from(select('#le-suggestions').children,b=>b.textContent)
   await click('search')
@@ -6253,7 +6254,7 @@ for (const phone of [false,true]) test('Selected tag limits parents and areas on
     d.tagCatalog=[{name:'Run',area:'Health',parents:['Sport','Outside']},{name:'Sport',area:'Health',parents:['Fitness']},
       {name:'Fitness',area:'Health'},{name:'Outside',area:'Health'},{name:'Friends',area:'Social',parents:['People']},
       {name:'People',area:'Social'},{name:'Solo',area:'Social'}]
-    Object.assign(d.events[0],{entryType:'journal',entryTags:'Run, Friends, Solo'})
+    Object.assign(d.events[0],{entryType:'journal',areasFromTags:true,entryTags:'Run, Friends, Solo'})
   })
   const choices=()=>Array.from(select('#le-suggestions').children,b=>b.textContent)
   await click('search')
@@ -6352,7 +6353,13 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   add('Reading')
   await click('save')
   assert.equal(saved().areasFromTags,false)
+  assert.deepEqual(saved().areas,['Intellectual'])
   await reopen()
+  assert.doesNotMatch(badges(),/Health/)
+  select('#le-choices button[aria-label="Remove Intellectual"]').click()
+  assert.match(badges(),/Health/)
+  await click('choose','Intellectual')
+  assert.doesNotMatch(badges(),/Health/)
   remove('Reading')
   remove('Walking')
   assert.match(badges(),/Intellectual/)
@@ -6368,7 +6375,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   await click('fwOpen','fwEvening:'+day)
   field('answer0','早晨散步')
   field('answer4','Keep going')
-  field('answer10','Walk\n• Already marked\n2. Numbered\nRead <more>')
+  field('answer1','Walk\n• Already marked\n2. Numbered\nRead <more>')
   await click('fwSave')
   const original = copy(saved())
   await click('read',original.id)
@@ -6383,7 +6390,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   assert.equal(selection.anchorOffset,2)
   const icons = () => Array.from(box.querySelectorAll('[data-review-icon]'),row => row.dataset.reviewIcon)
   const markers = () => Array.from(box.querySelectorAll('[data-review-answer]'),row => row.dataset.reviewAnswer)
-  assert.deepEqual(icons(),['🌟','📌'])
+  assert.deepEqual(icons(),['🌟','🧗'])
   assert.deepEqual(markers(),['bullet','bullet','marked','marked','bullet'])
   assert.equal(box.querySelector('img,em,i'),null)
   const input = () => box.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}))
@@ -6392,7 +6399,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   const prompt = box.firstChild.textContent
   box.firstChild.textContent = 'Introduction'
   input()
-  assert.deepEqual(icons(),['📌'])
+  assert.deepEqual(icons(),['🧗'])
   assert.equal(box.children[1].hasAttribute('data-review-answer'),false)
   box.firstChild.textContent = prompt
   box.lastChild.textContent = 'Read more'
@@ -7250,9 +7257,9 @@ for (const phone of [true,false]) test('Multiple parent tags, life areas and yea
   await remote(d=>{
     d.tagCatalog=[{name:'Run',parents:['Fitness'],area:'Health'},{name:'Fitness',area:'Health'},
       {name:'Visit',parents:['Friends'],area:'Social'},{name:'Friends',area:'Social'}]
-    Object.assign(d.events[0],{entryType:'journal',entryTags:'Run, Visit'})
-    Object.assign(d.events[1],{entryType:'journal',entryTags:'Run'})
-    Object.assign(d.events[2],{entryType:'journal',entryTags:'Visit'})
+    Object.assign(d.events[0],{entryType:'journal',areasFromTags:true,entryTags:'Run, Visit'})
+    Object.assign(d.events[1],{entryType:'journal',areasFromTags:true,entryTags:'Run'})
+    Object.assign(d.events[2],{entryType:'journal',areasFromTags:true,entryTags:'Visit'})
   })
   const count=n=>assert.equal(select('#le-found').querySelectorAll('[data-do=read]').length,n)
   await click('search')
@@ -7373,4 +7380,17 @@ for (const phone of [true,false]) test('All fields combines terms across fields 
   await click('clearFilters')
   count(3)
   assert.equal(bridge.pushes.length,0)
+})
+
+for (const phone of [false,true]) test('manual journal areas override tag defaults in search '+phone,async t=>{
+  const {click,select,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Travel',area:'Quality of Life'}]
+    Object.assign(d.events[0],{entryType:'journal',area:'Parent',areas:['Parent','Love'],entryTags:'Travel'})
+  })
+  await click('search')
+  await click('searchScope','Tag')
+  await click('searchExact','Travel')
+  await click('searchScope','Life Areas')
+  assert.deepEqual(Array.from(select('#le-suggestions').children,b=>b.textContent).sort(),['Love','Parent'])
 })

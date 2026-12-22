@@ -34,7 +34,7 @@ struct MacTrackerView: View {
         }
         let added = store.tasks.filter { $0.id == addedID && $0.id != store.active?.key && due.includes($0) }
         let favorites = store.favorites.filter { $0.id != added.first?.id && due.includes($0) }
-        let recent = store.recents.filter { $0.id != added.first?.id && due.includes($0) && !store.isFavorite($0) }
+        let recent = store.recents.filter { $0.id != added.first?.id && due.includesRecent($0) && !favorites.contains($0) }
         let shortcuts = Set((added + favorites + recent).map(\.id))
         return [
             Grouping(id: "Just added", tasks: added),

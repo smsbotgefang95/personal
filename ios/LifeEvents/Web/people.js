@@ -150,7 +150,7 @@ window.JournalPeople = (() => {
     }
     function choose(result) {
       if (linked.has(result.name) && !selected.has(result.name)) {
-        hint.textContent = 'Remove the linked tag to remove this life area.'
+        add([result.name])
         return
       }
       if (result.checked) selected.delete(identity(result.name))

@@ -1592,8 +1592,10 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const linkedAreas = tags => journal
     ? [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
     : []
+  let currentTags = ''
   function syncAreas(tags) {
-    const linked = linkedAreas(tags)
+    currentTags = tags
+    const linked = selected.length ? [] : linkedAreas(tags)
     for (const name of linked) if (!areas.includes(name)) areas.push(name)
     areaPicker?.setLinkedAreas(linked)
     const warning = document.querySelector('#le-editor .le-error')
@@ -1808,6 +1810,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       value: selected.map(i => areas[i]),
       onAreasChange(names) {
         selected.splice(0, selected.length, ...names.map(name => areas.indexOf(name)))
+        syncAreas(currentTags)
         const warning = areaContainer.closest('form').querySelector('.le-error')
         if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
       },
@@ -1896,7 +1899,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         initialAreas.length !== selected.length ||
         initialAreas.some((i) => !selected.includes(i))
       ) {
-        // Existing manual areas stay independent. The timeline adds tag links dynamically.
+        // Use mapped areas only when the last manual selection is cleared.
         const names = selected.length ? selected.map(i => areas[i]) : linkedAreas(values.entryTags)
         if (!names.length) throw new Error('Choose at least one life area.')
         if (journal && (!selected.length || raw?.areasFromTags === true))
@@ -3603,7 +3606,8 @@ window.LifeFocus = function lifeFocus({
       ${button('fwDate','Today',now)}</div>`
   }
   // Today shows current results. The reflection's original snapshot stays in the journal.
-  const featuredPrompt=10
+  const featuredPrompt=0
+  const retiredPrompts=[5,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
   const canToggle=x=>!x.to&&['Unfinished','Completed'].includes(x.status)
   function today() {
     state.asOf=now
@@ -3921,11 +3925,12 @@ window.LifeFocus = function lifeFocus({
     const questions=[...evening,...steps]
     const question=i=>text('answer'+i,questions[i],'',true)
     const answered=i=>!!draft?.fields?.['answer'+i]
-    const others=evening.map((_,i)=>i).filter(i=>i!==featuredPrompt)
+    const others=evening.map((_,i)=>i).filter(i=>i!==featuredPrompt&&!retiredPrompts.includes(i))
     const nextSteps=steps.map((_,i)=>evening.length+i)
     const memory=pick('memory','Link a memory without copying it',stories.filter(x=>!meta.has(x.id)&&x.date<=date)
       .map(x=>[x.id,x.date+' · '+x.title]),'','No link')
     return form(question(featuredPrompt)+
+      retiredPrompts.filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
       fold('More reflection questions',others.map(question).join(''),others.some(answered))+
       fold('Small steps toward my ideal life',nextSteps.map(question).join('')+
         note('After saving, open the next day’s Daily Direction to bring your adjustment into an empty intention.'),nextSteps.some(answered))+
@@ -6724,7 +6729,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
     const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
       <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
-      <p class="le-mini">Applies to current and future journals with this tag. Manually selected areas stay in place.</p>`
+      <p class="le-mini">Applies only when no life area is selected manually.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
       ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
     if (source) {
@@ -13170,7 +13175,10 @@ window.CompassFlow = (() => {
     // An exclusion checks the whole memory, even tags outside the included branch.
     const tag = filters?.get('Tag')
     const parent = filters?.get('Parent Tag')
-    const area = filters?.get('Life Areas')
+    const manual = x.journal && x.manualTags.length > 0
+    // Manual areas apply to the entire journal, across all tag branches.
+    if (manual && field === 'Life Areas') return x.manualTags.map(i => areas[i])
+    const area = manual ? null : filters?.get('Life Areas')
     if (field === 'Life Areas' && parent) {
       // A memory may span several areas. Resolve the selected parent's own assignment.
       return searchValues(x, 'Parent Tag', filters)
@@ -13802,7 +13810,7 @@ window.CompassFlow = (() => {
     })
     const manualTags = tags.slice()
     const entryTags = Journal.entryTags(raw.entryTags)
-    if (raw.entryType === 'journal') for (const name of entryTags) {
+    if (raw.entryType === 'journal' && !manualTags.length) for (const name of entryTags) {
       const mapped = tagAreas.get(name.toLowerCase())
       if (!mapped) continue
       if (!areas.includes(mapped)) areas.push(mapped)

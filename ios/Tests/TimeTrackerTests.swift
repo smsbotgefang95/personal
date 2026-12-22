@@ -315,6 +315,13 @@ struct TimeTrackerTests {
         }
         precondition(due.counts(scheduled) == [.today: 1, .tomorrow: 1, .overdue: 1, .all: 5])
         precondition(scheduled.filter(due.includes) == [scheduled[1]])
+        let all = DueTasks(.all, now: date)
+        precondition(scheduled.filter(all.includesRecent) == scheduled)
+        precondition(!all.includes(scheduled[5]))
+        for filter in [DueFilter.overdue, .today, .tomorrow] {
+            let scoped = DueTasks(filter, now: date)
+            precondition(scheduled.filter(scoped.includesRecent) == scheduled.filter(scoped.includes))
+        }
         let catalogBreak = TrackerTask(listId: "personal", taskId: "86a9tae9b", taskName: "🏖️ Take a break", listName: "Personal")
         let chores = ["Do laundry", "Do dishes", "See Doctor Zhu", "Organize Mac docs"].map {
             TrackerTask(listId: "personal", taskId: $0, taskName: $0, listName: "Personal")

@@ -1,6 +1,24 @@
+import Foundation
 @main
 struct BreakClockTests {
     static func main() {
+        var original = BreakClock()
+        for second in 0...480 { original.sample(now: Double(second), idle: 0) }
+        let saved = original.snapshot(now: 480, wall: 1480)
+        var resumed = BreakClock.restore(saved, now: 490, wall: 1490)
+        resumed.sample(now: 490, idle: 0)
+        precondition(!resumed.ringing(1799) && resumed.ringing(1800))
+        precondition(BreakClock.restore(saved, now: 490, wall: 1590).deadline == nil)
+        precondition(BreakClock.restore(saved, now: 10, wall: 1490).deadline == nil)
+        precondition(BreakClock.restore(Data(), now: 490, wall: 1490).deadline == nil)
+        resumed.sample(now: 790, idle: 0)
+        precondition(resumed.deadline == 2590)
+        resumed.sample(now: 791, idle: 0, task: "Break")
+        precondition(resumed.snapshot(now: 791, wall: 1791) == nil)
+        original.snooze(5, now: 480)
+        original.toggle(481)
+        let muted = BreakClock.restore(original.snapshot(now: 481, wall: 1481), now: 490, wall: 1490)
+        precondition(muted.muted && muted.deadline == 780 && !muted.ringing(780))
         for name in ["🏖️ Break", "Take a break"] {
             var tracked = BreakClock()
             tracked.sample(now: 0, idle: 0, task: "Work")

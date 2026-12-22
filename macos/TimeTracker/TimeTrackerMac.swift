@@ -18,7 +18,23 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
     private let panel = NSPopover()
     private var status: NSStatusItem!
     private var bell: NSStatusItem!
-    private var reminder = BreakClock()
+    private let clockKey = "breakClock.v1"
+    private var lastCheckpoint = 0.0
+    private var reminder = BreakClock() {
+        didSet {
+            let now = ProcessInfo.processInfo.systemUptime
+            if reminder.deadline != oldValue.deadline || reminder.muted != oldValue.muted ||
+                (reminder.deadline != nil && now - lastCheckpoint >= 15) {
+                saveClock(now)
+            }
+        }
+    }
+
+    private func saveClock(_ now: Double) {
+        defaults.set(reminder.snapshot(now: now, wall: Date().timeIntervalSince1970), forKey: clockKey)
+        lastCheckpoint = now
+    }
+
     private var locked = false, inactive = false, dark = false, sleeping = false
     private var nextChime = 0.0
     private let chime = NSSound(named: "Glass")
@@ -51,6 +67,8 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
         button.target = self
         button.action = #selector(toggle)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        reminder = BreakClock.restore(defaults.data(forKey: clockKey),
+            now: ProcessInfo.processInfo.systemUptime, wall: Date().timeIntervalSince1970)
         setupBell()
         defaults.set(!registerShortcut(), forKey: "shortcutUnavailable")
         panel.behavior = .transient
@@ -99,6 +117,7 @@ final class TimeTrackerMac: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        saveClock(ProcessInfo.processInfo.systemUptime)
         tick?.invalidate()
         DistributedNotificationCenter.default().removeObserver(self)
         poll?.cancel()

@@ -138,6 +138,11 @@ struct DueTasks {
         selection == .all ? task.done != true : bucket(task) == selection
     }
 
+    // Recent reflects tracking history. Specific date filters still require open tasks.
+    func includesRecent(_ task: TrackerTask) -> Bool {
+        selection == .all || includes(task)
+    }
+
     func counts(_ tasks: [TrackerTask]) -> [DueFilter: Int] {
         var result = [DueFilter: Int]()
         for task in tasks where task.done != true {
