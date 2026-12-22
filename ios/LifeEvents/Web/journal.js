@@ -2823,7 +2823,8 @@
         </div>
       </div>
       ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
-        <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}
+        <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>
+        <div><label class="le-inline"><input type="checkbox" id="le-untagged-only" ${untaggedOnly ? 'checked' : ''}>Untagged only</label></div>`}
       <div id="le-found" aria-live="polite"></div></div></div>`
   }
   function memoryResults() {
@@ -2863,6 +2864,7 @@
     // Related facets must not restrict suggestions to the already selected branch.
     const facets = new Map(other.map(f => [f.name, f]))
     const matches = entries.filter(x => {
+      if (untaggedOnly && x.entryTags.length) return false
       if (flagged && !x.fav) return false
       const hidden = exclusions.some(f => matchesFilter(x, f, null))
       // Overlapping exclusions should not hide other tags from the picker.
@@ -2937,6 +2939,7 @@
     search = ''
   }
   function clearMemoryFilters() {
+    untaggedOnly = false
     memoryFilters.clear()
     exclusions.length = 0
     excluding = false
@@ -3348,6 +3351,7 @@
     selected = [],
     search = '',
     flagged = false,
+    untaggedOnly = false,
     stories = [],
     areas = defaultAreas.slice(),
     meta = new Set()
@@ -5197,8 +5201,9 @@
       render()
       return
     }
-    if (id === 'le-only') {
-      flagged = checked
+    if (id === 'le-only' || id === 'le-untagged-only') {
+      if (id === 'le-only') flagged = checked
+      else untaggedOnly = checked
       results()
       return
     }
