@@ -3630,10 +3630,15 @@
   }
   function mountMemoryToolbar() {
     const tools = $('.le-detail-header .le-entry-tools')
-    tools.insertAdjacentHTML('afterbegin', '<div class="le-memory-strip"></div><div class="le-memory-actions">' +
-      btn('askDelete','Delete','le-header-link le-delete') +
-      btn('back','Done','le-header-link le-header-save') + '</div>')
-    mountWritingToolbar(tools.querySelector('.le-header-save'), false, tools.querySelector('.le-memory-strip'))
+    tools.insertAdjacentHTML('afterbegin', '<div class="le-memory-strip"></div>')
+    tools.insertAdjacentHTML('beforeend', '<div class="le-memory-actions">' +
+      btn('askDelete','', 'le-delete', '', 'aria-label="Delete entry" title="Delete entry"') +
+      btn('back','Done','le-header-save') + '</div>')
+    const strip = tools.querySelector('.le-memory-strip')
+    const icon = mountWritingToolbar(tools.querySelector('.le-header-save'), false, strip)
+    tools.querySelector('.le-memory-actions .le-delete').innerHTML = icon('trash',19)
+    strip.after(tools.querySelector('[data-page=format]'))
+    strip.querySelector('[data-page=more]').innerHTML = icon('details',20)
     for (const control of app.querySelectorAll('.le-leading [data-page=date], .le-entry-tools [data-page]')) {
       control.onclick = () => {
         if (saving || state.view !== 'read') return
@@ -3660,6 +3665,8 @@
       people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
       areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
       mood:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9v1 M15 9v1',
+      trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+      details:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
       more:'M5 12h.5 M12 12h.5 M19 12h.5',
       tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
     }
