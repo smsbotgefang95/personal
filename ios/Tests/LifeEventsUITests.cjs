@@ -176,7 +176,7 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(tool('tags').getAttribute('aria-expanded'),'true')
   const w = tool('people').ownerDocument.defaultView
   w.HTMLDialogElement.prototype.showModal = function(){ this.open=true }
-  w.HTMLDialogElement.prototype.close = function(){ this.open=false; this.dispatchEvent(new w.Event('close')) }
+  w.HTMLDialogElement.prototype.close = function(value){ this.returnValue=value; this.open=false; this.dispatchEvent(new w.Event('close')) }
   const finish = name => {
     const dialog = w.document.querySelector('dialog.lp-browser[open]')
     assert.ok(dialog)
@@ -7419,17 +7419,65 @@ for (const phone of [true,false]) test('Memory toolbar beside Favorite opens Tag
   assert.ok(select('.le-entry-tools .le-header-save'))
   const w = select('[data-page=tags]').ownerDocument.defaultView
   w.HTMLDialogElement.prototype.showModal = function(){ this.open=true }
-  w.HTMLDialogElement.prototype.close = function(){ this.open=false; this.dispatchEvent(new w.Event('close')) }
+  w.HTMLDialogElement.prototype.close = function(value){ this.returnValue=value; this.open=false; this.dispatchEvent(new w.Event('close')) }
   select('[data-page=tags]').click()
   const dialog = w.document.querySelector('dialog.lp-browser[open]')
   assert.ok(dialog)
   assert.ok(!dialog.querySelector('[name=notes], [name=title], #le-people'))
   assert.equal(select('[data-page=tags]').getAttribute('aria-expanded'),'true')
   dialog.querySelector('.lp-top button').click()
-  assert.equal(select('[data-page=tags]').getAttribute('aria-expanded'),'false')
-  field('title','Updated walk')
-  await click('save')
-  assert.equal(data().events.find(x=>x.id==='first').title,'Updated walk')
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(!select('#le-editor'))
+  assert.ok(select('.le-detail'))
   select('[data-page=format]').click()
   assert.equal(select('.le-format').hidden,false)
+})
+
+for (const phone of [true,false]) for (const tool of ['tags','people'])
+  test('Picker Done saves once and returns to Memory '+tool+' '+phone, async t=>{
+    const {click,select,remote,data,bridge}=await screen(t,phone)
+    await remote(d=>{
+      Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'})
+      d.tagCatalog=[{name:'Walk',area:'Health'},{name:'Sleep',area:'Health'}]
+    })
+    await click('read','first')
+    const w=select('[data-page=tags]').ownerDocument.defaultView
+    w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+    w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
+    const before=data().events[0]
+    select('[data-page='+tool+']').click()
+    const dialog=w.document.querySelector('dialog[open]')
+    if(tool==='tags') [...dialog.querySelectorAll('.lp-branch button')].find(el=>el.textContent==='Sleep').click()
+    else dialog.querySelector('#le-person-tags button').click()
+    dialog.querySelector('.lp-top button').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.ok(!select('#le-editor'))
+    assert.ok(select('.le-detail'))
+    const updated=data().events.find(e=>e.id==='first')
+    assert.equal(updated.entryTags,tool==='tags'?'Walk, Sleep':'Walk')
+    assert.equal(updated.people,tool==='tags'?before.people:'')
+    assert.equal(updated.notes,before.notes)
+    assert.equal(bridge.pushes.length,1)
+  })
+
+for (const phone of [true,false]) test('Picker Done keeps invalid edits and Escape does not save '+phone, async t=>{
+  const {click,select,remote,bridge,data}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  await click('read','first')
+  const w=select('[data-page=tags]').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+  w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
+  select('[data-page=people]').click()
+  w.document.querySelector('dialog[open]').close()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(select('#le-editor'))
+  select('[data-page=tags]').click()
+  const dialog=w.document.querySelector('dialog[open]')
+  dialog.querySelector('[aria-label="Remove Walk"]').click()
+  dialog.querySelector('.lp-top button').click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(select('#le-editor'))
+  assert.match(select('.le-error').textContent,/tag/i)
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(data().events[0].entryTags,'Walk')
 })

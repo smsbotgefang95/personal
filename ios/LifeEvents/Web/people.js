@@ -324,7 +324,7 @@ window.JournalPeople = (() => {
         jump.setAttribute('aria-expanded','false')
       }
       search.oninput = draw
-      dialog.querySelector('button').onclick = () => dialog.close()
+      dialog.querySelector('button').onclick = () => dialog.close('done')
       const viewport = window.visualViewport
       const resize = () => {
         if (viewport && viewport.height < window.innerHeight - 80) {

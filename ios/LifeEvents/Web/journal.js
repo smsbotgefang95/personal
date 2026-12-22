@@ -3756,6 +3756,12 @@
     const panels = {date:pair,place,...sections}
     if (bar) panels.format = bar
     else button('format').hidden = true
+    function finishPicker(dialog) {
+      // A delayed close event must never submit a replacement editor.
+      if (dialog.returnValue === 'done' && form.isConnected && state.view === 'edit' && isJournalEditor()) {
+        return save()
+      }
+    }
     function openPeople() {
       const people = groups.people
       const trigger = button('people')
@@ -3778,7 +3784,7 @@
           people.querySelector('#le-person-hint').textContent = 'Choose a person, add the name, or clear the search.'
           return
         }
-        dialog.close()
+        dialog.close('done')
       }
       dialog.onclose = () => {
         people.hidden = true
@@ -3787,6 +3793,7 @@
         dialog.remove()
         trigger.setAttribute('aria-expanded','false')
         trigger.focus({preventScroll:true})
+        finishPicker(dialog)
       }
       dialog.showModal()
       input.dispatchEvent(new Event('browsePeople'))
@@ -3798,8 +3805,9 @@
       const trigger = button('tags')
       trigger.setAttribute('aria-expanded','true')
       browse.click()
-      document.querySelector('dialog.lp-browser[open]')?.addEventListener('close', () => {
+      document.querySelector('dialog.lp-browser[open]')?.addEventListener('close', event => {
         trigger.setAttribute('aria-expanded',String(!groups.tags.hidden))
+        finishPicker(event.currentTarget)
       }, {once:true})
     }
     function show(name) {
