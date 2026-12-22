@@ -7388,3 +7388,16 @@ for (const phone of [false,true]) test('mapped tags override legacy journal area
   await click('searchScope','Life Areas')
   assert.deepEqual(Array.from(select('#le-suggestions').children,b=>b.textContent).sort(),['Quality of Life'])
 })
+
+test('Memory Edit opens the full journal editor and saves to the same entry', async t => {
+  const {click,select,remote,data,field} = await screen(t,false)
+  await remote(d => { d.events[0].entryType = 'journal'; d.events[0].entryTags = 'Walk'; d.events[0].entryTime = '10:20' })
+  await click('read','first')
+  select('.le-entry-tools [data-do=edit]').click()
+  await new Promise(resolve => setImmediate(resolve))
+  for (const tool of ['date','people','tags','place','mood','photo','format','more'])
+    assert.ok(select('[data-page="'+tool+'"]'),tool)
+  field('title','Updated walk')
+  await click('save')
+  assert.equal(data().events.find(x=>x.id==='first').title,'Updated walk')
+})
