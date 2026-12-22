@@ -218,8 +218,10 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const linkedAreas = tags => journal
     ? [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
     : []
+  let currentTags = ''
   function syncAreas(tags) {
-    const linked = linkedAreas(tags)
+    currentTags = tags
+    const linked = selected.length ? [] : linkedAreas(tags)
     for (const name of linked) if (!areas.includes(name)) areas.push(name)
     areaPicker?.setLinkedAreas(linked)
     const warning = document.querySelector('#le-editor .le-error')
@@ -434,6 +436,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       value: selected.map(i => areas[i]),
       onAreasChange(names) {
         selected.splice(0, selected.length, ...names.map(name => areas.indexOf(name)))
+        syncAreas(currentTags)
         const warning = areaContainer.closest('form').querySelector('.le-error')
         if (selected.length && warning.textContent === 'Choose at least one life area.') warning.textContent = ''
       },
@@ -522,7 +525,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         initialAreas.length !== selected.length ||
         initialAreas.some((i) => !selected.includes(i))
       ) {
-        // Existing manual areas stay independent. The timeline adds tag links dynamically.
+        // Use mapped areas only when the last manual selection is cleared.
         const names = selected.length ? selected.map(i => areas[i]) : linkedAreas(values.entryTags)
         if (!names.length) throw new Error('Choose at least one life area.')
         if (journal && (!selected.length || raw?.areasFromTags === true))

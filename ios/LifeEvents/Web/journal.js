@@ -2752,7 +2752,10 @@
     // An exclusion checks the whole memory, even tags outside the included branch.
     const tag = filters?.get('Tag')
     const parent = filters?.get('Parent Tag')
-    const area = filters?.get('Life Areas')
+    const manual = x.journal && x.manualTags.length > 0
+    // Manual areas apply to the entire journal, across all tag branches.
+    if (manual && field === 'Life Areas') return x.manualTags.map(i => areas[i])
+    const area = manual ? null : filters?.get('Life Areas')
     if (field === 'Life Areas' && parent) {
       // A memory may span several areas. Resolve the selected parent's own assignment.
       return searchValues(x, 'Parent Tag', filters)
@@ -3384,7 +3387,7 @@
     })
     const manualTags = tags.slice()
     const entryTags = Journal.entryTags(raw.entryTags)
-    if (raw.entryType === 'journal') for (const name of entryTags) {
+    if (raw.entryType === 'journal' && !manualTags.length) for (const name of entryTags) {
       const mapped = tagAreas.get(name.toLowerCase())
       if (!mapped) continue
       if (!areas.includes(mapped)) areas.push(mapped)
