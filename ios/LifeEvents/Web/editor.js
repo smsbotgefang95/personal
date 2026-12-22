@@ -733,7 +733,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
     ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList']
   ]
-  const buttons = [...commands, ['Line break','↵ Break','insertLineBreak']]
+  const buttons = [...commands, ['Paragraph break','¶ Paragraph','insertParagraph']]
   let saved
   const active = command => command === 'formatBlock'
     ? document.queryCommandValue?.(command)?.toLowerCase() === 'h2'
@@ -779,18 +779,32 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
       }
       const value = command === 'formatBlock' ? (active(command) ? 'div' : 'h2') : null
       enableFormatting()
-      document.execCommand(command,false,value)
+      if (command === 'insertParagraph') {
+        // Allow the toolbar's own paragraph event through.
+        insertingParagraph = true
+        try { document.execCommand(command,false,value) }
+        finally { insertingParagraph = false }
+      } else document.execCommand(command,false,value)
       refresh()
     }
     bar.append(button)
   }
+  let insertingParagraph = false
+  function softBreak(event) {
+    if (event.isComposing || !event.cancelable) return
+    const node = window.getSelection()?.anchorNode
+    const element = node?.nodeType === 1 ? node : node?.parentElement
+    if (!event.shiftKey && element?.closest('li')) return
+    enableFormatting()
+    if (document.execCommand?.('insertLineBreak')) event.preventDefault()
+  }
+  // Software keyboards may send only beforeinput.
+  box.addEventListener('beforeinput', event => {
+    if (!insertingParagraph && event.inputType === 'insertParagraph') softBreak(event)
+  })
   box.addEventListener('keydown',event => {
-    if (event.key === 'Enter' && event.shiftKey && !event.isComposing &&
-        !event.metaKey && !event.ctrlKey && !event.altKey) {
-      enableFormatting()
-      if (document.execCommand?.('insertLineBreak')) event.preventDefault()
-      return
-    }
+    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey &&
+        event.keyCode !== 229) return softBreak(event)
     const command = {b:'bold',i:'italic'}[event.key.toLowerCase()]
     if (!command || !(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
     event.preventDefault()

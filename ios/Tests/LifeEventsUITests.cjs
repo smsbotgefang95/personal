@@ -6479,7 +6479,7 @@ for (const phone of [true,false]) test('Journal paragraph spacing preserves blan
 })
 
 for (const phone of [true,false])
-for (const [title,command] of [['Bold','bold'],['Line break','insertLineBreak']])
+for (const [title,command] of [['Bold','bold'],['Paragraph break','insertParagraph']])
 for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'Mac')+' selection for '+title+', end='+end, async t=>{
   const {remote,click,select} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First\nSecond'}))
@@ -6493,8 +6493,17 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
   doc.execCommand = cmd => { actual = [cmd, selection.anchorNode === target, selection.anchorOffset, selection.focusOffset] }
   selection.setBaseAndExtent(target,1,target,end)
   doc.dispatchEvent(new w.Event('selectionchange'))
+  for (const event of [
+    new w.KeyboardEvent('keydown',{key:'Enter',cancelable:true}),
+    new w.InputEvent('beforeinput',{inputType:'insertParagraph',cancelable:true})
+  ]) {
+    doc.execCommand = cmd => { actual = [cmd, selection.anchorNode === target, selection.anchorOffset, selection.focusOffset]; return true }
+    box.dispatchEvent(event)
+    assert.equal(event.defaultPrevented,true)
+    assert.deepEqual(actual,['insertLineBreak',true,1,end])
+  }
   const button = select('.le-format [title="'+title+'"]')
-  if (command === 'insertLineBreak') assert.equal(button.hasAttribute('aria-pressed'),false)
+  if (command === 'insertParagraph') assert.equal(button.hasAttribute('aria-pressed'),false)
   button.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
   box.focus = () => selection.collapse(box.firstElementChild.firstChild,0)
   selection.collapse(box.firstElementChild.firstChild,0)
@@ -6508,7 +6517,7 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))
   await click('read','first')
   await click('entryText')
-  assert.ok(select('.le-format [title="Line break"]'))
+  assert.ok(select('.le-format [title="Paragraph break"]'))
   const box = select('.le-rich')
   box.innerHTML = '<div>First\n第二行<br><b>Third</b></div><div>Next</div>'
   box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
