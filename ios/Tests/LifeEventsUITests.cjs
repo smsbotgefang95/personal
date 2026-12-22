@@ -2783,6 +2783,7 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
     query.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭, G')
   w.HTMLDialogElement.prototype.showModal = function(){ this.open = true }
+  w.HTMLDialogElement.prototype.close = function(){ this.open = false; this.onclose() }
   select('.lp-browse').click()
   const dialog = w.document.querySelector('.lp-browser')
   const g = [...dialog.querySelectorAll('.lp-branch button')].find(b=>b.textContent==='G')
@@ -2790,6 +2791,8 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   g.click()
   assert.ok(dialog.open)
   assert.equal(g.getAttribute('aria-pressed'),'false')
+  dialog.querySelector('.lp-top button').click()
+  assert.equal(dialog.isConnected,false)
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭')
   assert.ok(select('#le-person-query'))
 })

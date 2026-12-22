@@ -18,6 +18,7 @@ const input = main.querySelector('input')
 input.focus()
 const rows = () => [...main.querySelectorAll('[role=option]')]
 w.HTMLDialogElement.prototype.showModal = function(){ this.open = true }
+w.HTMLDialogElement.prototype.close = function(){ this.open = false; this.onclose() }
 main.querySelector('.lp-browse').click()
 const dialog = w.document.querySelector('.lp-browser')
 const chips = () => [...dialog.querySelectorAll('.lp-branch button')]
@@ -34,6 +35,8 @@ assert.equal(picker.value(),'Other, Sleep')
 dialog.querySelector('[aria-label="Remove Sleep"]').click()
 assert.equal(picker.value(),'Other')
 assert.ok(dialog.open)
+dialog.querySelector('.lp-top button').click()
+assert.equal(dialog.isConnected,false)
 input.value = 'sleep'
 input.dispatchEvent(new w.Event('input'))
 const matches = rows().filter(r=>!r.classList.contains('lp-create'))
