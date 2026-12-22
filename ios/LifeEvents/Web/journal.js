@@ -3756,7 +3756,43 @@
     const panels = {date:pair,place,...sections}
     if (bar) panels.format = bar
     else button('format').hidden = true
+    function openPeople() {
+      const people = groups.people
+      const trigger = button('people')
+      const marker = document.createComment('people picker')
+      const dialog = document.createElement('dialog')
+      dialog.className = 'lp-browser lp-people-only'
+      dialog.setAttribute('aria-label','Select people')
+      dialog.innerHTML = '<div class="lp-top"><strong>Select people</strong><button type="button" autofocus>Done</button></div>'
+      show(null)
+      people.replaceWith(marker)
+      people.hidden = false
+      dialog.append(people)
+      form.append(dialog)
+      const input = people.querySelector('#le-person-query')
+      input.placeholder = 'Search or add a person'
+      trigger.setAttribute('aria-expanded','true')
+      dialog.querySelector('button').onclick = () => {
+        if (input.value.trim()) {
+          input.focus()
+          people.querySelector('#le-person-hint').textContent = 'Choose a person, add the name, or clear the search.'
+          return
+        }
+        dialog.close()
+      }
+      dialog.onclose = () => {
+        people.hidden = true
+        input.removeAttribute('placeholder')
+        marker.replaceWith(people)
+        dialog.remove()
+        trigger.setAttribute('aria-expanded','false')
+        trigger.focus({preventScroll:true})
+      }
+      dialog.showModal()
+      input.dispatchEvent(new Event('browsePeople'))
+    }
     function openTool(name) {
+      if (name === 'people') return openPeople()
       const browse = name === 'tags' && groups.tags.querySelector('.lp-browse')
       if (!browse) return show(name)
       const trigger = button('tags')
@@ -3779,7 +3815,7 @@
     show(!browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
-      button(key).onclick = () => openTool(key === 'tags' || element.hidden ? key : null)
+      button(key).onclick = () => openTool(key === 'tags' || key === 'people' || element.hidden ? key : null)
     }
     const reveal = message => {
       const warning = form.querySelector('.le-error')

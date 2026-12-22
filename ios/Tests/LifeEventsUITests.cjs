@@ -174,20 +174,32 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.ok(select('.page-options .le-error').textContent)
   assert.equal(tool('areas'),null)
   assert.equal(tool('tags').getAttribute('aria-expanded'),'true')
-  for (const name of ['people','mood','more','tags']) {
+  const w = tool('people').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal = function(){ this.open=true }
+  w.HTMLDialogElement.prototype.close = function(){ this.open=false; this.dispatchEvent(new w.Event('close')) }
+  const finish = name => {
+    const dialog = w.document.querySelector('dialog.lp-browser[open]')
+    assert.ok(dialog)
+    assert.equal(!!dialog.querySelector('#le-people'), name === 'people')
+    assert.ok(!dialog.querySelector('[name=notes],[name=title],#le-tag-tags'))
+    dialog.querySelector('.lp-top button').click()
+    assert.ok(!dialog.isConnected)
+  }
+  for (const name of ['mood','more']) {
     tool(name).click()
-    assert.equal(select('.le-navtitle [aria-expanded=true]').dataset.page,name)
-    assert.equal(select('.page-options').hidden,false)
-    // Close before switching to the next tool.
+    assert.equal(tool(name).getAttribute('aria-expanded'),'true')
     tool(name).click()
     assert.ok(select('.page-options').hidden)
   }
   tool('tags').click()
+  finish('tags')
   chooseSavedTag(select,'Health Issues','Health Issues')
   tool('people').click()
+  assert.ok(select('dialog #le-person-options [role=option]'))
   const picker = peoplePicker(select)
   picker.search('Test person')
   picker.key('Enter')
+  finish('people')
   for (const [name, value] of [['tags','Health › Health Issues'],['people','Test person']]) {
     const chip = select('.page-summary [data-summary="'+name+'"]')
     assert.equal(chip.textContent,value)
@@ -196,6 +208,7 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
     assert.equal(icon.getAttribute('d'),tool(name).querySelector('path').getAttribute('d'))
     chip.click()
     assert.equal(tool(name).getAttribute('aria-expanded'),'true')
+    finish(name)
   }
   assert.match(select('.page-summary').textContent,/Location · Clarksburg/)
   await click('save')

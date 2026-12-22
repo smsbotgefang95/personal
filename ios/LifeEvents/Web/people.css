@@ -319,3 +319,31 @@ dialog.lp-browser {
 }
 dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-scheme: light dark }
 .lp-browser .lp-picked button.lp-idea { background: transparent; border-style: dashed }
+
+#le-journal dialog.lp-people-only[open] {
+  grid-template-rows: auto minmax(0,1fr);
+  max-width: 720px;
+}
+.lp-people-only #le-people { overflow: auto; min-height: 0 }
+.lp-people-only .lp-picker > label { display: none }
+.lp-people-only #le-person-tags { max-height: 20dvh; overflow: auto }
+.lp-people-only #le-person-options {
+  position: static;
+  margin-top: 10px;
+  max-height: none;
+  box-sizing: border-box;
+  box-shadow: none;
+}
+.lp-people-only .lp-find > svg { top: 22px }
+#le-journal .lp-people-only .lp-find .lp-clear { top: 22px }
+#le-journal .lp-people-only #le-person-query { height: 44px; font-size: 16px }
+#le-journal .lp-people-only .lp-top button { background: #116855; color: white }
+.lp-people-only #le-people .lp-picker,
+.lp-people-only #le-people .lp-find {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.lp-people-only #le-person-query, .lp-people-only #le-person-tags { flex: none }
+.lp-people-only #le-person-options { min-height: 0 }

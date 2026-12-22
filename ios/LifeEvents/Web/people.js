@@ -143,6 +143,7 @@ window.JournalPeople = (() => {
           selected.delete(id)
           close()
           changed()
+          if (root.closest('.lp-people-only[open]')) suggest()
           hint.textContent = name + ' removed'
           setTimeout(() => {
             if (hint.textContent === name + ' removed') hint.textContent = ''
@@ -472,6 +473,7 @@ window.JournalPeople = (() => {
       event.preventDefault()
       add(parse(input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd)))
     })
+    input.addEventListener('browsePeople', suggest)
     input.addEventListener('focus', suggest)
     input.addEventListener('click', () => {
       if (list.hidden) suggest()
@@ -518,7 +520,7 @@ window.JournalPeople = (() => {
         touchingList = false
       })
     input.addEventListener('blur', () => {
-      if (!touchingList) close()
+      if (!touchingList && !root.closest('.lp-people-only[open]')) close()
     })
     clear.onclick = () => {
       input.value = ''
