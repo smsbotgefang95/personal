@@ -31,6 +31,20 @@ const menu = dialog.querySelector('.lp-filter')
 dialog.querySelectorAll('nav button')[2].click()
 assert.deepEqual(chips().map(b=>b.firstChild.textContent),['Alpha'])
 assert.equal(menu.textContent,'Life Vision')
+assert.ok(chips()[0].classList.contains('lp-parent'))
+const moved = catalog.map(t=>({...t,area:t.name==='Zebra'?'Life Vision':pickerArea(t.name)}))
+function pickerArea(name) {
+  if (name==='Alpha') return 'Life Vision'
+  if (['Health','Sleep','Other','Zebra'].includes(name)) return 'Health'
+  return name==='Aardvark' ? '' : 'Home'
+}
+delete moved.find(t=>t.name==='Zebra').parents
+picker.refreshTags(moved,graph(moved).paths)
+assert.deepEqual(chips().map(b=>b.title),['Alpha','Zebra'])
+assert.ok(chips().every(b=>b.classList.contains('lp-parent')))
+assert.equal(picker.value(),'Other, Sleep')
+assert.equal(menu.textContent,'Life Vision')
+picker.refreshTags(catalog.map(t=>({...t,area:pickerArea(t.name)})),graph(catalog).paths)
 menu.click()
 assert.equal(menu.getAttribute('aria-expanded'),'true')
 dialog.querySelectorAll('nav button')[3].click()
