@@ -2755,7 +2755,7 @@ function chooseSavedTag(find, name, term) {
   query.dispatchEvent(new query.ownerDocument.defaultView.Event('input',{bubbles:true}))
   const list = find('#le-tag-options')
   assert.equal(list.hidden,false)
-  const option = [...list.children].find(item => item.lastElementChild.textContent === name)
+  const option = [...list.children].find(item => item.children[1].textContent === name)
   assert.ok(option,name)
   option.click()
   assert.equal(query.value,'')
