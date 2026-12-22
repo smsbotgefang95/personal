@@ -7404,8 +7404,16 @@ for (const phone of [true,false]) test('Memory toolbar beside Favorite opens Tag
   assert.ok(select(".le-memory-actions [data-do=askDelete] svg"))
   assert.equal(select(".le-entry-actions [data-do=askDelete]").textContent,"Delete")
   assert.ok(select('.le-entry-tools .le-header-save'))
+  const w = select('[data-page=tags]').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal = function(){ this.open=true }
+  w.HTMLDialogElement.prototype.close = function(){ this.open=false; this.dispatchEvent(new w.Event('close')) }
   select('[data-page=tags]').click()
+  const dialog = w.document.querySelector('dialog.lp-browser[open]')
+  assert.ok(dialog)
+  assert.ok(!dialog.querySelector('[name=notes], [name=title], #le-people'))
   assert.equal(select('[data-page=tags]').getAttribute('aria-expanded'),'true')
+  dialog.querySelector('.lp-top button').click()
+  assert.equal(select('[data-page=tags]').getAttribute('aria-expanded'),'false')
   field('title','Updated walk')
   await click('save')
   assert.equal(data().events.find(x=>x.id==='first').title,'Updated walk')

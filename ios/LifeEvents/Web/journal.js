@@ -3730,7 +3730,7 @@
           item.innerHTML = pageIcon(name, 16)
           item.append(value)
         } else item.textContent = label + ' · ' + value
-        item.onclick = () => show(name)
+        item.onclick = () => openTool(name)
         summary.append(item)
       }
       for (const [name,group] of Object.entries(groups)) {
@@ -3756,6 +3756,16 @@
     const panels = {date:pair,place,...sections}
     if (bar) panels.format = bar
     else button('format').hidden = true
+    function openTool(name) {
+      const browse = name === 'tags' && groups.tags.querySelector('.lp-browse')
+      if (!browse) return show(name)
+      const trigger = button('tags')
+      trigger.setAttribute('aria-expanded','true')
+      browse.click()
+      document.querySelector('dialog.lp-browser[open]')?.addEventListener('close', () => {
+        trigger.setAttribute('aria-expanded',String(!groups.tags.hidden))
+      }, {once:true})
+    }
     function show(name) {
       for (const [key,element] of Object.entries(panels)) {
         element.hidden = key !== name
@@ -3769,7 +3779,7 @@
     show(!browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
-      button(key).onclick = () => show(element.hidden ? key : null)
+      button(key).onclick = () => openTool(key === 'tags' || element.hidden ? key : null)
     }
     const reveal = message => {
       const warning = form.querySelector('.le-error')

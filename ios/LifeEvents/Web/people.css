@@ -317,3 +317,5 @@ dialog.lp-browser {
   .lp-browser.lp-choosing nav { display: block; border: 0; padding: 6px 0 }
   .lp-browser.lp-choosing .lp-groups { display: none }
 }
+dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-scheme: light dark }
+.lp-browser .lp-picked button.lp-idea { background: transparent; border-style: dashed }

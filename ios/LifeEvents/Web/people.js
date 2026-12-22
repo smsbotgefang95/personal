@@ -216,6 +216,15 @@ window.JournalPeople = (() => {
           chip.setAttribute('aria-label','Remove ' + name)
           chip.onclick = () => toggle(id)
         }
+        if (!search.value && activeArea === null) {
+          for (const suggestion of container.querySelectorAll('.le-tag-ideas:not([hidden]) button')) {
+            const id = key(suggestion.textContent.slice(1))
+            if (!directory.has(id) || selected.has(id)) continue
+            const idea = element(picked,'button',suggestion.textContent,'lp-idea')
+            idea.setAttribute('aria-label',suggestion.getAttribute('aria-label'))
+            idea.onclick = () => toggle(id)
+          }
+        }
         for (const [button,id] of buttons) button.setAttribute('aria-pressed',String(selected.has(id)))
       }
       function toggle(id) {
@@ -282,6 +291,23 @@ window.JournalPeople = (() => {
           button.onclick = () => toggle(id)
         }
         if (!buttons.size) element(groups,'p','No matching tags')
+        const names = parse(search.value)
+        if (names.some(name => !directory.has(key(name)))) {
+          const create = element(groups,'button','Add “' + names.join(', ') + '”')
+          groups.prepend(create)
+          create.onclick = () => {
+            add(names,true)
+            for (const [id,name] of directory) {
+              if (!paths.has(id)) {
+                paths.set(id,[[name]])
+                rows.push({name,path:[name]})
+              }
+            }
+            rows.sort(compareBranches)
+            search.value = ''
+            filter(0)
+          }
+        }
         groups.scrollTop = 0
         refresh()
       }
