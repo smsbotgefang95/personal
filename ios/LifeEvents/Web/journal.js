@@ -284,7 +284,7 @@
   function tags(x, actions = false) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${actions ? '<div class="le-entry-tools">'+btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -3622,18 +3622,31 @@
       form.inert = false
     }
   }
-  function mountWritingPage() {
-    const form = $('#le-editor'), options = $('.page-options')
-    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
-    const {date, entryTime, journalPlace} = form.elements
-    const files = editor.files
-    const back = $('.le-leading [data-do=back]'), done = $('.le-header-save')
+  function mountMemoryToolbar() {
+    const search = $('.le-tools [data-do=search]')
+    $('.le-tools').innerHTML = btn('askDelete','Delete','le-header-link le-delete') +
+      btn('back','Done','le-header-link le-header-save')
+    mountWritingToolbar($('.le-header-save'), false)
+    $('.le-leading').append(search)
+    for (const control of app.querySelectorAll('.le-top [data-page]')) {
+      control.onclick = () => {
+        if (saving || state.view !== 'read') return
+        const name = control.dataset.page
+        change('edit', state.ref)
+        render()
+        const target = $('.le-top [data-page="'+name+'"]')
+        if (target && target.getAttribute('aria-expanded') !== 'true') target.click()
+        if (name === 'format') focusDirect({field:'notes'})
+      }
+    }
+  }
+  function mountWritingToolbar(done, areaPanel) {
+    const back = $('.le-leading [data-do=back]')
     back.setAttribute('aria-label',back.textContent.trim())
     back.innerHTML = I('left',21)
     done.setAttribute('aria-label','Done')
     done.innerHTML = I('check',19) || '✓'
     const strip = $('.le-navtitle')
-    const areaPanel = form.querySelector('#le-choices')
     const paths = {
       photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
       camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
@@ -3656,6 +3669,15 @@
       tool('mood','Mood and energy') + tool('more','Additional details')
     $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
+    return pageIcon
+  }
+  function mountWritingPage() {
+    const form = $('#le-editor'), options = $('.page-options')
+    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
+    const {date, entryTime, journalPlace} = form.elements
+    const files = editor.files
+    const areaPanel = form.querySelector('#le-choices')
+    const pageIcon = mountWritingToolbar($('.le-header-save'), areaPanel)
     const button = name => $('[data-page="'+name+'"]')
     const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
     const panel = document.createElement('div')
@@ -4136,6 +4158,9 @@
     draftKey = null
     app.removeAttribute("data-page-editor")
     phoneChrome(v)
+    const memoryTools = v === 'read' && !!get(state.ref)?.journal
+    app.toggleAttribute('data-memory-tools', memoryTools)
+    if (memoryTools) mountMemoryToolbar()
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav')
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
