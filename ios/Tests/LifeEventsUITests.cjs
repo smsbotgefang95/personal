@@ -6618,7 +6618,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
       if (journal) Object.assign(d.events[0], {entryType:'journal',entryTime:'12:30',entryTags:'Family'})
     })
     await click('read','first')
-    assert.equal(select('.le-detail-header .le-ghost[data-do="edit"]'),null)
+    assert.equal(select('.le-detail-header .le-ghost[data-do="edit"]').dataset.value,'first')
     const blank = select('.le-entry-text .le-note:empty')
     const doc = blank.ownerDocument
     blank.click()
