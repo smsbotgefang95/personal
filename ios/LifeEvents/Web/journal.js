@@ -287,10 +287,10 @@
         ${btn('askDelete','Delete','le-entry-option le-delete',x.id)}</div>
     </details>`
   }
-  function tags(x, actions = false) {
+  function tags(x, actions = false, people = '') {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${actions && x.journal ? peerRow(x) : ''}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${actions && x.journal ? peerRow(x) : people}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -324,7 +324,7 @@
   const excerpt = x => displayNote(x) || (x.raw.focusDate ? x.lesson : '')
   const entry = (x) => {
     const text = excerpt(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small></time><div class="le-item">${tags(x, false, peerRow(x))}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
