@@ -54,7 +54,7 @@ echo "🧹 Cleaning and copying pages to web root..."
 sudo mkdir -p "$WEB_ROOT"
 # Native sources and the bundled itinerary are not website assets.
 # Retire the former public Life Events file. The private journal lives outside both trees.
-rsync -av --delete --exclude='/site-revisions.json' --filter='H /data/life-events.json' --filter='H /scripts/.fixtures/kpi-dashboard.html.txt' --filter='H /server/vocabulary_api.py' --exclude='/ios/' --exclude='/macos/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
+rsync -av --delete --exclude='/site-revisions.json' --filter='H /data/life-events.json' --filter='H /scripts/.fixtures/kpi-dashboard.html.txt' --filter='H /server/vocabulary_api.py' --filter='H /server/financial_compass/' --exclude='/ios/' --exclude='/macos/' --exclude='.git*' --exclude='README.md' --exclude='deploy.sh' "$BUILD_DIR/" "$WEB_ROOT/"
 
 echo "📚 Preparing shared vocabulary data..."
 mkdir -p "$DATA_DIR"
@@ -242,6 +242,47 @@ chmod 644 "$WEB_ROOT/data/vocabulary-overrides.json" "$WEB_ROOT/data/learning-en
 echo "🔁 Starting supervised vocabulary API..."
 /bin/bash "$BUILD_DIR/scripts/install-personal-api-service.sh"
 
+# The API installer above enables user lingering. The relay has its own unit,
+# a clean environment and only in-memory handoffs. Preserve pending handoffs
+# across unrelated deployments by restarting only for a code or unit change.
+RELAY_SERVICE=personal-quickbooks-relay.service
+RELAY_UNIT="$HOME/.config/systemd/user/$RELAY_SERVICE"
+RELAY_SUM=$(sha256sum "$BUILD_DIR/server/financial_compass/relay.py")
+RELAY_CONFIG=$(cat <<UNIT
+# relay.py ${RELAY_SUM%% *}
+[Unit]
+Description=Personal QuickBooks OAuth relay
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/env -i /usr/bin/python3 -I -B %h/personal/server/financial_compass/relay.py
+Restart=on-failure
+RestartSec=5
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=default.target
+UNIT
+)
+if ! cmp -s "$RELAY_UNIT" <(printf '%s\n' "$RELAY_CONFIG"); then
+    printf '%s\n' "$RELAY_CONFIG" > "$RELAY_UNIT"
+    systemctl --user daemon-reload
+    systemctl --user restart "$RELAY_SERVICE"
+else
+    systemctl --user start "$RELAY_SERVICE"
+fi
+systemctl --user enable "$RELAY_SERVICE"
+sleep 1
+systemctl --user is-active --quiet "$RELAY_SERVICE"
+
 # 6. Write/Verify the Nginx Configuration Block
 # Keep the existing TLS listener during a deploy, including when ACME is offline.
 # A new host still uses the HTTP bootstrap and Certbot installer below.
@@ -263,7 +304,12 @@ if [ -f "$SITE_CONF" ] && grep -Eq '^[[:space:]]*listen .*443' "$SITE_CONF"; the
     REDIRECT="server {
     listen 80;
     server_name $DOMAIN;
-    return 301 https://$DOMAIN\$request_uri;
+    location ^~ /api/financial-compass/quickbooks/ {
+        access_log off;
+        error_log /dev/null;
+        return 404;
+    }
+    location / { return 301 https://$DOMAIN\$request_uri; }
 }"
 fi
 echo "🌐 Ensuring Nginx server configuration is updated..."
@@ -279,6 +325,44 @@ server {
         try_files \$uri \$uri/ =404;
         expires -1;
         add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0";
+    }
+
+    # OAuth codes and tickets must stay out of both request and error logs.
+    location = /api/financial-compass/quickbooks/callback {
+        access_log off;
+        error_log /dev/null;
+        if (\$https != on) { return 404; }
+        if (\$request_method != GET) { return 405; }
+        proxy_pass http://127.0.0.1:18766;
+        proxy_http_version 1.1;
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_next_upstream off;
+        proxy_redirect off;
+        proxy_cache off;
+        proxy_buffering off;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "no-store" always;
+    }
+
+    location = /api/financial-compass/quickbooks/claim {
+        access_log off;
+        error_log /dev/null;
+        if (\$https != on) { return 404; }
+        if (\$request_method != POST) { return 405; }
+        client_max_body_size 1k;
+        client_body_buffer_size 1k;
+        proxy_pass http://127.0.0.1:18766;
+        proxy_http_version 1.1;
+        proxy_pass_request_headers off;
+        proxy_set_header Content-Type \$http_content_type;
+        proxy_next_upstream off;
+        proxy_redirect off;
+        proxy_cache off;
+        proxy_buffering off;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "no-store" always;
     }
 
     location = /api/books {

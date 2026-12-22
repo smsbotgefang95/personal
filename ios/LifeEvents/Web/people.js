@@ -8,7 +8,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateArea, displayPerson } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, onAreasChange, decorateArea, displayPerson } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -31,6 +31,20 @@ window.JournalPeople = (() => {
     for (const name of original) if (!selected.has(identity(name))) selected.set(identity(name), name)
     for (const name of [...selected.values(), ...names.map(canonical)]) {
       if (key(name) && !directory.has(identity(name))) directory.set(identity(name), name)
+    }
+    const parents = new Set()
+    const paths = new Map()
+    if (tagPaths) for (const [id,name] of directory) {
+      const branches = tagPaths(name)
+      paths.set(id, branches)
+      for (const path of branches) for (const ancestor of path.slice(0,-1)) parents.add(key(ancestor))
+    }
+    function compareBranches(a,b) {
+      for (let i = 0; i < Math.min(a.path.length,b.path.length); i++) {
+        const order = key(a.path[i]).localeCompare(key(b.path[i]))
+        if (order) return order
+      }
+      return a.path.length - b.path.length
     }
     const initial = [...selected.values()].join(', ')
     let active = -1,
@@ -186,6 +200,11 @@ window.JournalPeople = (() => {
       const checked = sortedSelection().filter(({id}) => matches(id))
         .map(({name}) => ({name, checked:true}))
       results = displayOrder(checked.concat(results))
+      if (tagPaths) {
+        results = results.flatMap(row => row.create ? row :
+          (paths.get(key(row.name)) || [[row.name]]).map(path => ({...row,path})))
+        if (!term) results.sort(compareBranches)
+      }
       list.replaceChildren()
       for (const [i, result] of results.entries()) {
         const option = document.createElement('div')
@@ -204,6 +223,19 @@ window.JournalPeople = (() => {
           leading.textContent = ''
           decorateArea(option, leading, result.name)
         } else if (result.checked) leading.textContent = '✓'
+        if (result.path) {
+          const depth = result.path.length - 1
+          const parent = parents.has(key(result.name))
+          const full = result.path.join(' › ')
+          if (term) text.textContent = full
+          else if (depth) option.style.paddingInlineStart = (9 + Math.min(depth,5)*18) + 'px'
+          if (parent) {
+            text.style.fontWeight = '700'
+            text.prepend('📁 ')
+          }
+          if (!result.checked && depth && !term) leading.textContent = '↳'
+          option.setAttribute('aria-label', full + (parent ? ', parent tag' : ''))
+        }
         option.onclick = () => choose(result)
         list.append(option)
       }
