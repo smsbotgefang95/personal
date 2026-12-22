@@ -34,17 +34,28 @@ window.JournalPeople = (() => {
     }
     const parents = new Set()
     const paths = new Map()
-    if (tagPaths) for (const [id,name] of directory) {
-      const branches = tagPaths(name)
-      paths.set(id, branches)
-      for (const path of branches) for (const ancestor of path.slice(0,-1)) parents.add(key(ancestor))
-    }
-    // Rank each branch by its root so children stay with their parent.
     const areaRanks = new Map()
-    if (tagPaths && tagAreas) {
-      const areas = [...new Set(tagAreas.values())].filter(Boolean)
-      window.orderLifeAreas(areas).forEach((area, i) => areaRanks.set(area, i))
+    let refreshBrowser
+    function indexTags() {
+      paths.clear()
+      parents.clear()
+      areaRanks.clear()
+      if (!tagPaths) return
+      for (const [id,name] of directory) {
+        const branches = tagPaths(name)
+        paths.set(id, branches)
+        for (const path of branches) {
+          // An area-assigned root remains a heading even before its first child.
+          if (path.length === 1 && tagAreas?.get(name.toLowerCase())) parents.add(id)
+          for (const ancestor of path.slice(0,-1)) parents.add(key(ancestor))
+        }
+      }
+      if (tagAreas) {
+        const areas = [...new Set(tagAreas.values())].filter(Boolean)
+        window.orderLifeAreas(areas).forEach((area, i) => areaRanks.set(area, i))
+      }
     }
+    indexTags()
     const branchRank = row => areaRanks.get(tagAreas?.get(row.path[0].toLowerCase())) ?? areaRanks.size
     function compareBranches(a,b) {
       const byArea = branchRank(a) - branchRank(b)
@@ -206,8 +217,9 @@ window.JournalPeople = (() => {
         host.append(el)
         return el
       }
-      const rows = [...directory].flatMap(([id,name]) =>
+      const browserRows = () => [...directory].flatMap(([id,name]) =>
         (paths.get(id) || [[name]]).map(path => ({name,path}))).sort(compareBranches)
+      let rows = browserRows()
       const buttons = new Map()
       function refresh() {
         picked.replaceChildren()
@@ -234,9 +246,7 @@ window.JournalPeople = (() => {
         changed()
         refresh()
       }
-      const filters = [null,...window.orderLifeAreas([...new Set(rows.map(row =>
-        tagAreas.get(row.name.toLowerCase())).filter(Boolean))])]
-      if (rows.some(row => !tagAreas.get(row.name.toLowerCase()))) filters.push('')
+      let filters
       let activeArea = null
       function filter(index) {
         activeArea = filters[index]
@@ -249,12 +259,22 @@ window.JournalPeople = (() => {
         search.setAttribute('aria-label',search.placeholder)
         draw()
       }
-      filters.forEach((area,index) => {
-        const title = area === null ? 'All areas' : area ? areaTitle(area) : 'Unassigned'
-        const option = element(nav,'button',title)
-        if (area) paintFilter?.(option,area)
-        option.onclick = () => filter(index)
-      })
+      refreshBrowser = () => {
+        const offset = groups.scrollTop
+        rows = browserRows()
+        nav.replaceChildren()
+        filters = [null,...window.orderLifeAreas([...new Set(rows.map(row =>
+          tagAreas.get(row.name.toLowerCase())).filter(Boolean))])]
+        if (rows.some(row => !tagAreas.get(row.name.toLowerCase()))) filters.push('')
+        filters.forEach((area,index) => {
+          const title = area === null ? 'All areas' : area ? areaTitle(area) : 'Unassigned'
+          const option = element(nav,'button',title)
+          if (area) paintFilter?.(option,area)
+          option.onclick = () => filter(index)
+        })
+        filter(Math.max(0, filters.indexOf(activeArea)))
+        groups.scrollTop = offset
+      }
       function draw() {
         const term = key(search.value)
         groups.replaceChildren()
@@ -340,12 +360,13 @@ window.JournalPeople = (() => {
       })
       owner.observe(document.body,{childList:true,subtree:true})
       dialog.onclose = () => {
+        refreshBrowser = undefined
         owner.disconnect()
         viewport?.removeEventListener('resize',resize)
         dialog.remove()
       }
       document.body.append(dialog)
-      filter(0)
+      refreshBrowser()
       dialog.showModal()
     }
     if (tagPaths && tagAreas) {
@@ -530,6 +551,18 @@ window.JournalPeople = (() => {
     }
     renderTags()
     return {
+      refreshTags(catalog, pathsFor) {
+        tagPaths = pathsFor
+        tagAreas.clear()
+        for (const {name,area} of catalog) {
+          tagAreas.set(name.toLowerCase(),area)
+          directory.set(key(name),name)
+        }
+        indexTags()
+        renderTags()
+        if (!list.hidden) suggest()
+        refreshBrowser?.()
+      },
       setLinkedAreas(names) {
         if (!areaMode) return
         linked = new Map(names.map(name => [name, name]))

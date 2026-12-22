@@ -202,6 +202,15 @@
       label: required ? 'Tags (required)' : 'Tags',
       value: input.value, names: options.map(option => option.name),
     })
+    let catalogKey = JSON.stringify(replica.view.data.tagCatalog)
+    container.addEventListener('journal-catalog', () => {
+      const catalog = replica.view.data.tagCatalog
+      const next = JSON.stringify(catalog)
+      if (next === catalogKey) return
+      picker.refreshTags(resolveTagAreas(catalog).catalog, tagGraph(catalog).paths)
+      catalogKey = next
+    })
+    container.classList.add('le-tag-picker')
     container.append(input)
     const query = container.querySelector('input[role=combobox]')
     query.setAttribute('aria-required', String(required))
@@ -3446,7 +3455,7 @@
     // expand includes the tag itself first. A parent does not belong to itself.
     tagAncestors = new Map((data.tagCatalog || []).map(t =>
       [t.name.toLowerCase(), hierarchy.expand([t.name]).slice(1)]))
-    parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents || []).map(name => name.toLowerCase()))
+    parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents?.length ? t.parents : t.area ? [t.name] : []).map(name => name.toLowerCase()))
     tagAreas = new Map(resolveTagAreas(data.tagCatalog).catalog.map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
@@ -4200,7 +4209,9 @@
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    // Refresh only the captions during sync so the live draft and caret survive.
+    // Refresh the picker and captions without replacing the live draft or caret.
+    if (renderedCache !== replica.cache)
+      main.querySelector('.le-tag-picker')?.dispatchEvent(new Event('journal-catalog'))
     if (editor && renderedCache !== replica.cache) {
       const data = replica.view.data
       explorerLabels = window.circleLabels(data)
