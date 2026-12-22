@@ -206,3 +206,11 @@
   margin-inline-start: auto;
   font-weight: bold;
 }
+
+#le-tag-options .lp-tag-area {
+  margin-inline-start: auto;
+  max-width: 42%;
+  text-align: end;
+  font-size: .85em;
+  color: var(--muted, GrayText);
+}

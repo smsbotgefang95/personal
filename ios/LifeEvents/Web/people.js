@@ -8,7 +8,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, onAreasChange, decorateArea, displayPerson } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, tagAreas, onAreasChange, decorateArea, displayPerson } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -234,7 +234,15 @@ window.JournalPeople = (() => {
             text.prepend('📁 ')
           }
           if (!result.checked && depth && !term) leading.textContent = '↳'
-          option.setAttribute('aria-label', full + (parent ? ', parent tag' : ''))
+          const area = tagAreas?.get(result.name.toLowerCase())
+          const inherited = depth && area === tagAreas?.get(result.path[depth - 1].toLowerCase())
+          if (area && (term || !inherited)) {
+            const caption = document.createElement('span')
+            caption.className = 'lp-tag-area'
+            caption.textContent = area
+            option.append(caption)
+          }
+          option.setAttribute('aria-label', full + (parent ? ', parent tag' : '') + (area ? ', ' + area : ''))
         }
         option.onclick = () => choose(result)
         list.append(option)
