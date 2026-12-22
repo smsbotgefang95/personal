@@ -3210,6 +3210,7 @@ body {
   --accent: light-dark(#5851db,#aba7ff);
   background:var(--paper);
 }
+#le-journal[data-memory-tools] .le-top > :is(.le-logo, nav) { display:none !important }
 #le-journal[data-page-editor] :is(#le-cover,nav,.le-logo,#le-body-label,[hidden]) { display:none !important }
 #le-journal:is([data-page-editor],[data-memory-tools])[data-child] .le-top {
   display:grid; grid-template-columns:1fr auto 1fr; gap:6px; align-items:center;
