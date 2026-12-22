@@ -191,7 +191,7 @@
     input.closest('label').replaceWith(container)
     input.type = 'hidden'
     const picker = window.JournalPeople.mount(container, {
-      tagMode: true, label: required ? 'Tags (required)' : 'Tags',
+      tagMode: true, tagPaths: hierarchy.paths, label: required ? 'Tags (required)' : 'Tags',
       value: input.value, names: options.map(option => option.name),
     })
     container.append(input)
