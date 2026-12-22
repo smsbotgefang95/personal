@@ -145,7 +145,8 @@ async function screen(t, phone, drafts) {
 }
 
 for (const phone of [true,false]) test('Writing page keeps tools accessible and reveals required details, phone='+phone, async t => {
-  const {select,click,field,data} = await screen(t,phone)
+  const {select,click,field,data,remote} = await screen(t,phone)
+  await remote(d => { d.tagCatalog = [{name:'Health Issues',area:'Health'}] })
   await click('compose')
   await click('write')
   const tool = name => select('[data-page="'+name+'"]')
@@ -171,8 +172,9 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   await click('save')
   assert.equal(select('.page-options').hidden,false)
   assert.ok(select('.page-options .le-error').textContent)
-  assert.equal(tool('areas').getAttribute('aria-expanded'),'true')
-  for (const name of ['people','areas','mood','more','tags']) {
+  assert.equal(tool('areas'),null)
+  assert.equal(tool('tags').getAttribute('aria-expanded'),'true')
+  for (const name of ['people','mood','more','tags']) {
     tool(name).click()
     assert.equal(select('.le-navtitle [aria-expanded=true]').dataset.page,name)
     assert.equal(select('.page-options').hidden,false)
@@ -181,14 +183,12 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
     assert.ok(select('.page-options').hidden)
   }
   tool('tags').click()
-  chooseSavedTag(select,'Add “Health Issues”','Health Issues')
+  chooseSavedTag(select,'Health Issues','Health Issues')
   tool('people').click()
   const picker = peoplePicker(select)
   picker.search('Test person')
   picker.key('Enter')
-  tool('areas').click()
-  await click('choose','Health')
-  for (const [name, value] of [['tags','Health Issues'],['people','Test person'],['areas','Health']]) {
+  for (const [name, value] of [['tags','Health › Health Issues'],['people','Test person']]) {
     const chip = select('.page-summary [data-summary="'+name+'"]')
     assert.equal(chip.textContent,value)
     assert.equal(chip.getAttribute('aria-label'),tool(name).title + ' · ' + value)
@@ -3610,7 +3610,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
   await click(journal ? 'write' : 'new')
   field('title','Area order')
   field('notes','Check the primary area')
-  if (journal) chooseSavedTag(find,'Add “Custom”','Custom')
+  if (journal) return assert.equal(find('#le-area-query'),null)
   const query = () => find('#le-area-query')
   assert.equal(query().labels[0].textContent, 'Life areas')
   assert.equal(query().hasAttribute('placeholder'), false)
@@ -6298,14 +6298,14 @@ for (const phone of [true,false]) test('linked life areas follow journal tags '+
   field('title','Practice')
   field('notes','Try a lesson')
   await click('save')
-  const badges = () => select('#le-choices [role=group]').textContent
+  const badges = () => select('#le-tag-tags').textContent
   chooseSavedTag(select,'Learning by Doing','learn')
   assert.match(select('#le-tag-tags').textContent,/Intellectual › Learning by Doing/)
   assert.match(select('[data-summary="tags"]').textContent,/Intellectual › Learning by Doing/)
   assert.match(badges(),/Intellectual/)
   assert.equal(select('.le-error').textContent,'')
   chooseSavedTag(select,'Reading','read')
-  assert.equal(badges().match(/Intellectual/g).length,1)
+  assert.equal(select('#le-choices, [data-page=areas], [data-summary=areas]'),null)
   select('#le-tag-tags button[aria-label="Remove Reading"]').click()
   assert.match(badges(),/Intellectual/)
   select('#le-tag-tags button').click()
@@ -6327,7 +6327,7 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   field('notes','Try a lesson')
   const add = name => chooseSavedTag(select,name,name)
   const remove = name => select('#le-tag-tags button[aria-label="Remove '+name+'"]').click()
-  const badges = () => select('#le-choices [role=group]').textContent
+  const badges = () => select('#le-tag-tags').textContent
   add('Learning by Doing')
   add('Reading')
   add('Other')
@@ -6352,21 +6352,12 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   await click('save')
   assert.deepEqual(saved().areas,['Health'])
   await reopen()
-  await click('choose','Intellectual')
   add('Reading')
   await click('save')
-  assert.equal(saved().areasFromTags,false)
-  assert.deepEqual(saved().areas,['Intellectual'])
+  assert.equal(saved().areasFromTags,true)
+  assert.deepEqual(saved().areas,['Health','Intellectual'])
   await reopen()
-  assert.doesNotMatch(badges(),/Health/)
-  select('#le-choices button[aria-label="Remove Intellectual"]').click()
-  assert.match(badges(),/Health/)
-  await click('choose','Intellectual')
-  assert.doesNotMatch(badges(),/Health/)
-  remove('Reading')
   remove('Walking')
-  assert.match(badges(),/Intellectual/)
-  assert.doesNotMatch(badges(),/Health/)
   await click('save')
   assert.deepEqual(saved().areas,['Intellectual'])
 })
@@ -7385,7 +7376,7 @@ for (const phone of [true,false]) test('All fields combines terms across fields 
   assert.equal(bridge.pushes.length,0)
 })
 
-for (const phone of [false,true]) test('manual journal areas override tag defaults in search '+phone,async t=>{
+for (const phone of [false,true]) test('mapped tags override legacy journal areas in search '+phone,async t=>{
   const {click,select,remote}=await screen(t,phone)
   await remote(d=>{
     d.tagCatalog=[{name:'Travel',area:'Quality of Life'}]
@@ -7395,5 +7386,5 @@ for (const phone of [false,true]) test('manual journal areas override tag defaul
   await click('searchScope','Tag')
   await click('searchExact','Travel')
   await click('searchScope','Life Areas')
-  assert.deepEqual(Array.from(select('#le-suggestions').children,b=>b.textContent).sort(),['Love','Parent'])
+  assert.deepEqual(Array.from(select('#le-suggestions').children,b=>b.textContent).sort(),['Quality of Life'])
 })

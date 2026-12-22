@@ -3389,20 +3389,17 @@
     if (yearly) meta.add(id)
     const year = /^\d{4}/.test(date) ? date.slice(0, 4) : '0000'
     const period = yearly ? year + '-00' : date.slice(0, 7)
-    // For tag-only entries the stored areas are a compatibility snapshot.
-    // Rebuild from current links so edits and catalog changes cannot pin old areas.
-    const tags = raw.entryType === 'journal' && raw.areasFromTags === true ? [] : uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean)).map((name) => {
+    const entryTags = Journal.entryTags(raw.entryTags)
+    const mapped = raw.entryType === 'journal'
+      ? uniq(entryTags.map(name => tagAreas.get(name.toLowerCase())).filter(Boolean)) : []
+    // Preserve legacy classifications only when no tag resolves to an area.
+    const derived = mapped.length || (raw.entryType === 'journal' && raw.areasFromTags === true)
+    const names = derived ? mapped : uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean))
+    const tags = names.map(name => {
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })
-    const manualTags = tags.slice()
-    const entryTags = Journal.entryTags(raw.entryTags)
-    if (raw.entryType === 'journal' && !manualTags.length) for (const name of entryTags) {
-      const mapped = tagAreas.get(name.toLowerCase())
-      if (!mapped) continue
-      if (!areas.includes(mapped)) areas.push(mapped)
-      if (!tags.includes(areas.indexOf(mapped))) tags.push(areas.indexOf(mapped))
-    }
+    const manualTags = derived ? [] : tags.slice()
     const people = uniq(PeopleMerge.split(PeopleMerge.normalize(replica.cache.data, raw.people)))
     const generated = [year, date].some((prefix) => raw.title === prefix + ' ' + area + ' - ' + topic)
     const line = note
@@ -3636,6 +3633,7 @@
     done.setAttribute('aria-label','Done')
     done.innerHTML = I('check',19) || '✓'
     const strip = $('.le-navtitle')
+    const areaPanel = form.querySelector('#le-choices')
     const paths = {
       photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
       camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
@@ -3654,7 +3652,7 @@
       return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || pageIcon(name, 21)}</button>`
     }
     strip.innerHTML = (browser ? '' : tool('photo','Add photo') + tool('camera','Take photo') + tool('audio','Voice memo')) +
-      tool('place','Location') + tool('tags','Tags') + tool('people','People') + tool('areas','Life areas') +
+      tool('place','Location') + tool('tags','Tags') + tool('people','People') + (areaPanel ? tool('areas','Life areas') : '') +
       tool('mood','Mood and energy') + tool('more','Additional details')
     $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
@@ -3668,7 +3666,7 @@
     const groups = {
       tags: form.elements.entryTags.parentElement,
       people: form.querySelector('#le-people'),
-      areas: form.querySelector('#le-choices')
+      ...(areaPanel ? {areas: areaPanel} : {})
     }
     const draft = form.querySelector('#le-draft-status')?.parentElement
     if (draft) form.append(draft)
@@ -3744,7 +3742,7 @@
       form.prepend(warning)
       if (/date|time/i.test(message)) return show('date')
       if (/life area|tag|person|people/i.test(message)) {
-        show(/person|people/i.test(message) ? 'people' : /life area/i.test(message) ? 'areas' : 'tags')
+        show(/person|people/i.test(message) ? 'people' : areaPanel && /life area/i.test(message) ? 'areas' : 'tags')
         options.prepend(warning)
         return
       }

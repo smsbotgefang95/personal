@@ -175,7 +175,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
-        <div id="le-choices"></div>
         ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
@@ -221,11 +220,11 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   let currentTags = ''
   function syncAreas(tags) {
     currentTags = tags
-    const linked = selected.length ? [] : linkedAreas(tags)
+    const linked = linkedAreas(tags)
     for (const name of linked) if (!areas.includes(name)) areas.push(name)
     areaPicker?.setLinkedAreas(linked)
     const warning = document.querySelector('#le-editor .le-error')
-    if (linked.length && warning?.textContent === 'Choose at least one life area.') warning.textContent = ''
+    if (linked.length && /life area|at least one tag/i.test(warning?.textContent)) warning.textContent = ''
   }
   const personWarning = 'Choose a person, add the name, or clear the search.'
   function needsFirstBullet(text) {
@@ -429,7 +428,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       })
     }
     const areaContainer = document.getElementById('le-choices')
-    areaPicker = window.JournalPeople.mount(areaContainer, {
+    if (!journal) areaPicker = window.JournalPeople.mount(areaContainer, {
       decorateArea,
       label: 'Life areas',
       names: areas,
@@ -519,23 +518,24 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
           throw new Error('The end date must be on or after the start date.')
         if (yearly && ('date' in fields || controls.namedItem('exactDate').checked)) fields.exactDate = true
       }
-      if (
-        !raw ||
-        (journal && raw.areasFromTags === true) ||
-        initialAreas.length !== selected.length ||
-        initialAreas.some((i) => !selected.includes(i))
-      ) {
-        // Use mapped areas only when the last manual selection is cleared.
-        const names = selected.length ? selected.map(i => areas[i]) : linkedAreas(values.entryTags)
+      let names
+      if (journal) {
+        if (!Journal.entryTags(values.entryTags).length) {
+          document.getElementById('le-tag-query').focus()
+          throw new Error('Add at least one tag before saving.')
+        }
+        names = linkedAreas(values.entryTags)
+        if (names.length) fields.areasFromTags = true
+        else if (raw && !('entryTags' in fields)) names = null
+        else if (reviewTag) names = ['Life Vision']
+        else throw new Error('Choose a tag linked to a life area or assign one in Manage Tags.')
+      } else if (!raw || initialAreas.length !== selected.length || initialAreas.some(i => !selected.includes(i))) {
+        names = selected.map(i => areas[i])
         if (!names.length) throw new Error('Choose at least one life area.')
-        if (journal && (!selected.length || raw?.areasFromTags === true))
-          fields.areasFromTags = !selected.length
-        fields.area = names.includes(raw?.area) ? raw.area : names[0]
-        fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
       }
-      if (journal && !Journal.entryTags(values.entryTags).length) {
-        document.getElementById('le-tag-query').focus()
-        throw new Error('Add at least one tag before saving.')
+      if (names) {
+        fields.area = names.includes(raw?.area) ? raw.area : names[0]
+        fields.areas = [fields.area, ...names.filter(name => name !== fields.area)]
       }
       if (!raw) {
         fields.id = ensureId()
