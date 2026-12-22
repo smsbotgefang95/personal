@@ -5795,8 +5795,8 @@ for(const phone of [true,false]){
     assert.equal(data().focus['day:'+date].items[0].status,'Unfinished')
     await click('fwOpen','fwEvening:'+date)
     assert.deepEqual(visibleInputs('textarea'),['answer0'])
-    assert.equal(select('#fw-form').querySelectorAll('textarea').length,15)
-    assert.equal(select('#fw-form').querySelector('[name=answer10]'),null)
+    assert.deepEqual(Array.from(select('#fw-form').querySelectorAll('textarea'),el=>el.name),
+      [0,1,2,3,4,11,12,13,14,15].map(i=>'answer'+i))
     enter('answer0','Our walk')
     select('[name=answer4]').closest('details').open=true
     enter('answer4','Leave time to talk')
