@@ -39,7 +39,16 @@ window.JournalPeople = (() => {
       paths.set(id, branches)
       for (const path of branches) for (const ancestor of path.slice(0,-1)) parents.add(key(ancestor))
     }
+    // Rank each branch by its root so children stay with their parent.
+    const areaRanks = new Map()
+    if (tagPaths && tagAreas) {
+      const areas = [...new Set(tagAreas.values())].filter(Boolean)
+      window.orderLifeAreas(areas).forEach((area, i) => areaRanks.set(area, i))
+    }
+    const branchRank = row => areaRanks.get(tagAreas?.get(row.path[0].toLowerCase())) ?? areaRanks.size
     function compareBranches(a,b) {
+      const byArea = branchRank(a) - branchRank(b)
+      if (byArea) return byArea
       for (let i = 0; i < Math.min(a.path.length,b.path.length); i++) {
         const order = key(a.path[i]).localeCompare(key(b.path[i]))
         if (order) return order
@@ -203,7 +212,10 @@ window.JournalPeople = (() => {
       if (tagPaths) {
         results = results.flatMap(row => row.create ? row :
           (paths.get(key(row.name)) || [[row.name]]).map(path => ({...row,path})))
-        if (!term) results.sort(compareBranches)
+        const createIndex = results.findIndex(row => row.create)
+        const create = createIndex < 0 ? null : results.splice(createIndex, 1)[0]
+        results.sort(compareBranches)
+        if (create) results.splice(createIndex, 0, create)
       }
       list.replaceChildren()
       for (const [i, result] of results.entries()) {
