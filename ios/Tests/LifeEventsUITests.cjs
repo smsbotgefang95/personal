@@ -7389,15 +7389,17 @@ for (const phone of [false,true]) test('mapped tags override legacy journal area
   assert.deepEqual(Array.from(select('#le-suggestions').children,b=>b.textContent).sort(),['Quality of Life'])
 })
 
-test('Memory toolbar opens Tags directly and saves to the same entry', async t => {
-  const {click,select,remote,data,field} = await screen(t,false)
+for (const phone of [true,false]) test('Memory toolbar beside Favorite opens Tags and saves, phone='+phone, async t => {
+  const {click,select,remote,data,field} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
   await click('read','first')
   assert.ok(!select('#le-editor'))
-  for (const tool of ['date','people','tags','place','mood','photo','camera','audio','format','more'])
-    assert.ok(select('.le-top [data-page="'+tool+'"]'),tool)
-  assert.ok(select('.le-top [data-do=askDelete]'))
-  assert.ok(select('.le-top .le-header-save'))
+  assert.ok(select('.le-leading [data-page=date]'))
+  assert.ok(select('.le-memory-actions + .le-star + .le-entry-actions'))
+  for (const tool of ['people','tags','place','mood','photo','camera','audio','format','more'])
+    assert.ok(select('.le-entry-tools [data-page="'+tool+'"]'),tool)
+  assert.ok(select('.le-entry-tools [data-do=askDelete]'))
+  assert.ok(select('.le-entry-tools .le-header-save'))
   select('[data-page=tags]').click()
   assert.equal(select('[data-page=tags]').getAttribute('aria-expanded'),'true')
   field('title','Updated walk')

@@ -3391,15 +3391,15 @@ body {
 }
 #le-journal .page-summary svg { flex:none; stroke-width:2 }
 #le-journal:is([data-page-editor],[data-memory-tools]) .le-leading [data-do=back] svg { color:light-dark(#4849b5,#b7baff) }
-#le-journal .le-navtitle [data-page=photo] svg { color:light-dark(#367027,#9adf79) }
-#le-journal .le-navtitle [data-page=camera] svg { color:light-dark(#006b87,#68daf5) }
-#le-journal .le-navtitle [data-page=audio] svg { color:light-dark(#c02b25,#ff8981) }
-#le-journal .le-navtitle [data-page=place] svg { color:light-dark(#135fca,#80baff) }
-#le-journal .le-navtitle [data-page=mood] svg { color:light-dark(#896000,#ffd34e) }
-#le-journal .le-navtitle [data-page=more] svg { color:light-dark(#8035b2,#dba5ff) }
-#le-journal :is(.le-navtitle [data-page=tags], .page-summary [data-summary=tags]) svg { color:light-dark(#a54d00,#ffbd76) }
-#le-journal :is(.le-navtitle [data-page=people], .page-summary [data-summary=people]) svg { color:light-dark(#b3245e,#ff95bf) }
-#le-journal :is(.le-navtitle [data-page=areas], .page-summary [data-summary=areas]) svg { color:light-dark(#007565,#6cdec1) }
+#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=photo] svg { color:light-dark(#367027,#9adf79) }
+#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=camera] svg { color:light-dark(#006b87,#68daf5) }
+#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=audio] svg { color:light-dark(#c02b25,#ff8981) }
+#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=place] svg { color:light-dark(#135fca,#80baff) }
+#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=mood] svg { color:light-dark(#896000,#ffd34e) }
+#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=more] svg { color:light-dark(#8035b2,#dba5ff) }
+#le-journal :is(:is(.le-navtitle,.le-memory-strip) [data-page=tags], .page-summary [data-summary=tags]) svg { color:light-dark(#a54d00,#ffbd76) }
+#le-journal :is(:is(.le-navtitle,.le-memory-strip) [data-page=people], .page-summary [data-summary=people]) svg { color:light-dark(#b3245e,#ff95bf) }
+#le-journal :is(:is(.le-navtitle,.le-memory-strip) [data-page=areas], .page-summary [data-summary=areas]) svg { color:light-dark(#007565,#6cdec1) }
 #le-journal[data-page-editor] #le-editor > .le-split:has(#le-draft-status) { margin-top:16px }
 @media(max-width:960px) {
   #le-journal:is([data-page-editor],[data-memory-tools])[data-child] .le-top { grid-template-columns:minmax(0,1fr) auto }
@@ -3407,4 +3407,31 @@ body {
 }
 #le-journal[data-page-editor] #le-editor:has(.page-options:not([hidden])) :is(.le-note-editor,textarea[name=notes]) {
   min-height:4lh;
+}
+
+#le-journal[data-memory-tools][data-child] .le-top .le-navtitle {
+  grid-area:1/2; background:none; border:none; box-shadow:none;
+}
+#le-journal[data-memory-tools][data-child] .le-top { grid-template-columns:1fr auto 1fr }
+#le-journal[data-memory-tools] .le-detail-header .le-meta { flex-wrap:wrap; gap:10px }
+#le-journal[data-memory-tools] .le-entry-tools {
+  flex:1 0 100%; min-width:0; flex-wrap:wrap; justify-content:flex-end; row-gap:6px;
+}
+#le-journal .le-memory-strip, #le-journal .le-memory-actions {
+  display:flex; align-items:center; gap:2px;
+}
+#le-journal .le-memory-strip {
+  margin-right:auto; border:1px solid var(--edge); padding:2px; border-radius:24px;
+  max-width:100%; box-sizing:border-box; flex-wrap:wrap; justify-content:space-evenly;
+}
+#le-journal .le-memory-actions { gap:6px; margin-right:8px }
+#le-journal :is(.le-memory-strip,.le-memory-actions) button:not(.le-delete) {
+  display:grid; place-items:center; width:42px; height:42px; padding:0; border-radius:50%;
+}
+#le-journal .le-memory-strip button:hover { background:var(--soft) }
+#le-journal .le-memory-actions [data-page=format] { border:1px solid var(--edge); color:var(--accent); font-weight:650 }
+#le-journal .le-memory-actions button.le-header-save[data-do=back] { background:#167344; color:white }
+@media(max-width:700px) {
+  #le-journal .le-memory-strip { width:100%; gap:0 }
+  #le-journal .le-memory-strip button:not(.le-delete) { width:12.5%; min-width:0 }
 }

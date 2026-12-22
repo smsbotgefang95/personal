@@ -3629,12 +3629,12 @@
     }
   }
   function mountMemoryToolbar() {
-    const search = $('.le-tools [data-do=search]')
-    $('.le-tools').innerHTML = btn('askDelete','Delete','le-header-link le-delete') +
-      btn('back','Done','le-header-link le-header-save')
-    mountWritingToolbar($('.le-header-save'), false)
-    $('.le-leading').append(search)
-    for (const control of app.querySelectorAll('.le-top [data-page]')) {
+    const tools = $('.le-detail-header .le-entry-tools')
+    tools.insertAdjacentHTML('afterbegin', '<div class="le-memory-strip"></div><div class="le-memory-actions">' +
+      btn('askDelete','Delete','le-header-link le-delete') +
+      btn('back','Done','le-header-link le-header-save') + '</div>')
+    mountWritingToolbar(tools.querySelector('.le-header-save'), false, tools.querySelector('.le-memory-strip'))
+    for (const control of app.querySelectorAll('.le-leading [data-page=date], .le-entry-tools [data-page]')) {
       control.onclick = () => {
         if (saving || state.view !== 'read') return
         const name = control.dataset.page
@@ -3646,13 +3646,12 @@
       }
     }
   }
-  function mountWritingToolbar(done, areaPanel) {
+  function mountWritingToolbar(done, areaPanel, strip = $('.le-navtitle')) {
     const back = $('.le-leading [data-do=back]')
     back.setAttribute('aria-label',back.textContent.trim())
     back.innerHTML = I('left',21)
     done.setAttribute('aria-label','Done')
     done.innerHTML = I('check',19) || '✓'
-    const strip = $('.le-navtitle')
     const paths = {
       photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
       camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
@@ -4166,7 +4165,6 @@
     phoneChrome(v)
     const memoryTools = v === 'read' && !!get(state.ref)?.journal
     app.toggleAttribute('data-memory-tools', memoryTools)
-    if (memoryTools) mountMemoryToolbar()
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav')
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
@@ -4182,6 +4180,7 @@
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
+    if (memoryTools) mountMemoryToolbar()
     if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
     mountMap(main)
     void loadMedia(main)
