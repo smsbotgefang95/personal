@@ -8447,3 +8447,31 @@ for (const phone of [false,true]) test('Timeline double activation renames only 
   await click('edit','sample')
   assert.ok(select('.le-inline-story #le-editor'))
 })
+
+test('Mac Timeline photo persists while its compact preview is still rendering',async t=>{
+  const {select,click,remote,bridge,cache}=await screen(t,false)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  const w=select('main').ownerDocument.defaultView
+  w.lifeMacPicker=w.lifeFastCache=true
+  w.HTMLDialogElement.prototype.show ??= function(){ this.open=true }
+  const api=w.webkit.messageHandlers.journal, send=api.postMessage.bind(api)
+  let resolvePreview, requests=0
+  const preview=new Promise(resolve=>{resolvePreview=resolve})
+  api.postMessage=async msg=>{
+    if(msg.op==='pickAttachment')return {name:photoFile,selected:String(Date.now())}
+    if(msg.op==='mediaPreview' && msg.compact){ requests++; return preview }
+    return send(msg)
+  }
+  await click('edit','first')
+  select('[data-page=photo]').click()
+  select('.page-capture .choose').click()
+  for(let i=0;i<50 && !cache().pending.length;i++)await new Promise(r=>setTimeout(r,10))
+  assert.equal(requests,1)
+  assert.equal(cache().pending.length,1)
+  assert.equal(bridge.pushes.length,0)
+  resolvePreview('YWJj')
+  for(let i=0;i<50 && !bridge.change;i++)await new Promise(r=>setTimeout(r,10))
+  assert.equal(bridge.change?.name,photoFile)
+  assert.equal(bridge.change?.preview,'YWJj')
+  assert.equal(requests,1)
+})
