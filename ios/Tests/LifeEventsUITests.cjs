@@ -7775,7 +7775,73 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
   })
 }
 
-for (const tool of ['edit','quick-tags','quick-people','quick-place','quick-photo','quick-date','quick-more']) {
+for (const phone of [false,true]) test('Timeline tag picker only, phone='+phone, async t=>{
+  const {select,click,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Walk',area:'Health'},{name:'Run',area:'Health'}]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',people:'Alex'})
+  })
+  const before=copy(data().events[0])
+  await click('quick-tags','first')
+  const dialog=select('dialog.lp-browser[open]')
+  assert.ok(dialog)
+  assert.equal(select('#le-editor'),null)
+  assert.equal(dialog.querySelectorAll('input').length,1)
+  const run=[...dialog.querySelectorAll('.lp-groups button')].find(b=>b.textContent==='Run')
+  run.click()
+  dialog.querySelector('.lp-top button').click()
+  assert.equal(dialog.open,false)
+  assert.equal(bridge.pushes.length,0)
+  await click('quick-tags','first')
+  const next=select('dialog.lp-browser[open]')
+  const done=next.querySelector('.lp-top button:last-child')
+  next.querySelector('.lp-picked button').click()
+  done.click()
+  assert.equal(next.open,true)
+  assert.match(next.querySelector('[role=alert]').textContent,/at least one/)
+  ;[...next.querySelectorAll('.lp-groups button')].find(b=>b.textContent==='Run').click()
+  done.click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(next.open,false)
+  const after=data().events[0]
+  assert.equal(after.entryTags,'Run')
+  for(const key of ['title','notes','people','date']) assert.equal(after[key],before[key])
+})
+
+for (const phone of [false,true]) test('Timeline people picker only, phone='+phone, async t=>{
+  const {select,click,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',people:'Alex, Sam',entryTags:'Walk'}))
+  const before=copy(data().events[0])
+  await click('quick-people','first')
+  const dialog=select('dialog.lp-people-only[open]')
+  assert.ok(dialog)
+  assert.equal(select('#le-editor'),null)
+  assert.equal(dialog.querySelectorAll('input').length,1)
+  assert.ok(dialog.querySelector('#le-person-options [role=option]'))
+  const remove='#le-person-tags button[aria-label="Remove Alex"]'
+  dialog.querySelector(remove).click()
+  dialog.querySelector('.lp-top button').click()
+  assert.equal(dialog.open,false)
+  assert.equal(bridge.pushes.length,0)
+  await click('quick-people','first')
+  const next=select('dialog.lp-people-only[open]')
+  const done=next.querySelector('.lp-top button:last-child')
+  const query=next.querySelector('#le-person-query')
+  query.value='Unknown'
+  done.click()
+  assert.equal(next.open,true)
+  assert.equal(bridge.pushes.length,0)
+  query.value=''
+  next.querySelector(remove).click()
+  done.click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(next.open,false)
+  const after=data().events[0]
+  assert.equal(after.people,'Sam')
+  for(const key of ['entryTags','area','title','notes','date']) assert.equal(after[key],before[key])
+})
+
+for (const tool of ['edit','quick-place','quick-photo','quick-date','quick-more']) {
   test('Timeline inline control '+tool,async t=>{
     const {select,click,remote,data}=await screen(t,true)
     await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
