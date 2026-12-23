@@ -3491,6 +3491,7 @@ body {
 #le-journal[data-memory-tools][data-page-editor] #le-editor .le-note-editor { min-height:5em }
 
 @media (max-width:759px) {
+  #le-journal .le-entry-links .le-trail { flex-direction:column; align-items:flex-start }
   #le-journal .le-story-heading .le-timeline-tools {
     display:grid;
     grid-template-columns:repeat(7,minmax(0,1fr));
