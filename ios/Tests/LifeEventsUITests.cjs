@@ -101,7 +101,7 @@ async function screen(t, phone, drafts, tagCatalog) {
             return { ok: true }
           }
           if (msg.op === 'write') {
-            cache = msg.cache
+            cache = msg.serialized ? JSON.parse(msg.serialized) : msg.cache
             return { ok: true }
           }
           if (bridge.offline) return { status: 0 }
@@ -8276,4 +8276,30 @@ test('open Timeline recovers a suspended watch and ignores its late reply',async
   release({status:200,value:{server:1}})
   await stalled
   assert.ok(select('[data-media]'))
+})
+for (const phone of [true,false]) test('open Timeline updates a visible photo without replacing the card '+phone,async t=>{
+ const {bridge,remote,select,cache}=await screen(t,phone)
+ await remote(d=>Object.assign(d.events[0],{entryType:'journal',journalFiles:[]}))
+ const w=select('main').ownerDocument.defaultView
+ w.lifeFastCache=true
+ w.HTMLImageElement.prototype.decode=async()=>{}
+ const api=w.webkit.messageHandlers.journal, send=api.postMessage.bind(api)
+ let writes=0
+ api.postMessage=async msg=>{
+  if(msg.op==='mediaPreview')throw Error('missing')
+  if(msg.op==='write'){
+   assert.equal(typeof msg.serialized,'string')
+   assert.equal(!!select('[data-media]'),writes===0)
+   writes++
+  }
+  return send(msg)
+ }
+ for(const files of [[photoFile],[]]){
+  bridge.publish(d=>{d.events[0].journalFiles=files})
+  Object.assign(bridge.dashboard,{index:0,event:{...cache().data.events[0],journalFiles:files},name:photoFile,preview:'AQID'})
+  await bridge.tick()
+  assert.equal(!!select('[data-media]'),!!files.length)
+  assert.deepEqual(copy(cache().data.events[0].journalFiles),files)
+ }
+ assert.equal(writes,2)
 })

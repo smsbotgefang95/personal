@@ -170,6 +170,7 @@ struct JournalTransport {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             let change = kind == "watch" || kind == "event"
+            if change { request.networkServiceType = .responsiveData }
             request.setValue(change ? "changes" : "1", forHTTPHeaderField: "X-Life-Action")
             var fields = ["kind": kind]
             if kind == "history" { fields["id"] = action["id"] as? String }
@@ -647,7 +648,11 @@ actor JournalBridge {
                             data["events"] = events
                             let next: [String:Any] = ["revision":base + 1,"data":data,"status":200]
                             latest = next
-                            scheduleFiles(next,key:credential)
+                            // Return the preview before scanning attachment links.
+                            Task(priority:.utility) {
+                                guard JournalTransport.revision(self.latest?["revision"]) == base + 1 else { return }
+                                self.scheduleFiles(next,key:credential)
+                            }
                         }
                     }
                     return result

@@ -2866,6 +2866,21 @@
     return place + location + (items ? `<div class="le-media">${items}</div>` : '')
   }
 
+  async function loadThumbnail(button, attempt = 0) {
+    if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
+    try {
+      const image = button.querySelector('img')
+
+      image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
+      image.hidden = false
+    } catch (error) {
+      // The entry revision can arrive before its separate file upload.
+      // Retry only linked journal media, never missing imported originals.
+      if (button.hasAttribute('data-journal-file') && button.isConnected &&
+          String(error).includes('missing') && attempt < 8)
+        setTimeout(() => loadThumbnail(button, attempt + 1), 150 * 2 ** attempt)
+    }
+  }
   let mediaObserver
   function loadMedia(main) {
     mediaObserver?.disconnect()
@@ -2883,24 +2898,9 @@
         catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
       }
     }
-    async function preview(button, attempt = 0) {
-      if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
-      try {
-        const image = button.querySelector('img')
-
-        image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
-        image.hidden = false
-      } catch (error) {
-        // The entry revision can arrive before its separate file upload.
-        // Retry only linked journal media, never missing imported originals.
-        if (button.hasAttribute('data-journal-file') && button.isConnected &&
-            String(error).includes('missing') && attempt < 8)
-          setTimeout(() => preview(button, attempt + 1), 150 * 2 ** attempt)
-      }
-    }
     if (!buttons.length) return
     if (!window.IntersectionObserver) {
-      buttons.forEach(button => preview(button))
+      buttons.forEach(button => loadThumbnail(button))
       return
     }
     let queue = Promise.resolve()
@@ -2908,7 +2908,7 @@
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue
         observer.unobserve(target)
-        queue = queue.then(() => preview(target))
+        queue = queue.then(() => loadThumbnail(target))
       }
     }, { rootMargin: '400px 0px' })
     buttons.forEach(button => mediaObserver.observe(button))
@@ -3574,7 +3574,8 @@
   const browser = window.LifeJournalWeb
   // The authenticated watch already has the committed revision. Show its
   // attachment on the matching card while the local snapshot is persisted.
-  function showLivePhoto(previous,event) {
+  let liveCard
+  function showLivePhoto(previous,event,revision) {
     if (!window.lifeFastCache || editor || event.deletedAt || event.archived ||
         !Journal.equal({...previous,journalFiles:event.journalFiles},event)) return
     const body = Array.from(main.querySelectorAll('[data-timeline-body]'))
@@ -3600,6 +3601,7 @@
         }
       }
     } else grid?.remove()
+    liveCard = {body,revision,event,base:replica.cache}
     if (previous.journalFiles?.some(n => !event.journalFiles?.includes(n))) afterPhotoPaint(body,5)
   }
   function afterPhotoPaint(el,stage) {
@@ -4651,6 +4653,15 @@
   let snapshot
   if (!browser) replica.onVerified = async () => {
     snapshot = null
+    if (window.lifeFastCache && state.view === 'timeline') {
+      // A dashboard receipt must not keep the next live edit waiting.
+      const revision = replica.cache.revision
+      native({op:'dashboard'}).then(result => {
+        if (revision === replica.cache.revision && result?.status === 200 && result.value?.rows)
+          snapshot = {...result.value,fetched:Date.now()}
+      }).catch(() => {})
+      return
+    }
     try {
       const result = await native({ op: 'dashboard' })
       if (result?.status === 200 && result.value?.rows)
@@ -4828,6 +4839,21 @@
     if (!replica.ready) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
+    }
+    // Keep the newly decoded card, scroll position and controls intact on
+    // receipt. Only a single, exact, server-confirmed attachment change qualifies.
+    if (liveCard && replica.cache !== liveCard.base) {
+      const {body,revision,event,base} = liveCard
+      liveCard = null
+      if (body.isConnected && !editor && !saving && state.view === 'timeline' &&
+          renderedCache === base && replica.cache.revision === revision &&
+          !replica.cache.pending.length && replica.cache.data.events.includes(event) &&
+          updateAttachmentIndex(replica.view.data)) {
+        for (const button of body.parentElement.querySelectorAll('[data-journal-file]')) {
+          if (button.dataset.media === livePreview?.name) loadThumbnail(button)
+        }
+        return banner()
+      }
     }
     // Refresh the picker and captions without replacing the live draft or caret.
     if (renderedCache !== replica.cache)
@@ -6158,7 +6184,7 @@
           ? {name,preview} : null
         const removed = data.events[index].journalFiles?.find(n => !event.journalFiles?.includes(n))
         const wasVisible = removed && Array.from(main.querySelectorAll('[data-media]')).some(b => b.dataset.media === removed)
-        if (livePreview || removed) showLivePhoto(data.events[index],event)
+        if (livePreview || removed) showLivePhoto(data.events[index],event,revision)
         await replica.sync(false, {status:200,revision,data:{...data,events}})
         if (replica.cache.revision === base && !editor && state.view === 'timeline') render(scroller.scrollTop)
         if (wasVisible && replica.cache.revision === revision &&
@@ -6166,7 +6192,13 @@
           afterPhotoPaint(main,5)
       } else await replica.sync()
     } catch { /* The regular sync handles connectivity and retries. */ }
-    finally { if (id === watchID) checkingTimeline = 0 }
+    finally {
+      if (id === watchID) {
+        checkingTimeline = 0
+        if (window.lifeFastCache && !nextTimelineCheck && canCheckTimeline())
+          setTimeout(checkTimelineRevision, 0)
+      }
+    }
   }
   if (!browser) setInterval(checkTimelineRevision, 200)
   setInterval(

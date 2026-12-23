@@ -40,13 +40,13 @@ private enum JournalMedia {
                   let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: compact ? 320 : 720
+                    kCGImageSourceThumbnailMaxPixelSize: compact ? 240 : 720
                   ] as CFDictionary) else { throw JournalError.storage }
             image = thumb
         }
         let bytes = NSMutableData()
         guard let output = CGImageDestinationCreateWithData(bytes, "public.jpeg" as CFString, 1, nil) else { throw JournalError.storage }
-        CGImageDestinationAddImage(output, image, compact ? [kCGImageDestinationLossyCompressionQuality:0.65] as CFDictionary : nil)
+        CGImageDestinationAddImage(output, image, compact ? [kCGImageDestinationLossyCompressionQuality:0.56] as CFDictionary : nil)
         guard CGImageDestinationFinalize(output) else { throw JournalError.storage }
         return bytes.base64EncodedString()
     }
