@@ -6021,31 +6021,53 @@
       openEntryText()
     }
   })
-  let titleTimer, renameField
+  let titleTimer, pendingTitle, renameField
   function renameInPlace(button, item) {
     const input = document.createElement('input')
     renameField = input
     input.setAttribute('aria-label', 'Rename entry title')
     input.value = item.raw.title || ''
     input.style.cssText = 'font:inherit;color:inherit;width:100%;box-sizing:border-box'
-    button.replaceWith(input)
+    const mobile = !window.lifeMacPicker
+    const field = mobile ? document.createElement('span') : input
+    if (mobile) {
+      field.className = 'le-title-rename'
+      field.append(input)
+      input.enterKeyHint = 'done'
+      for (const label of ['Cancel','Save']) {
+        const action = document.createElement('button')
+        action.type = 'button'
+        action.textContent = label
+        action.className = 'le-ghost'
+        action.onclick = () => label === 'Save' ? commit() : close()
+        field.append(action)
+      }
+    }
+    button.replaceWith(field)
     input.focus()
     input.select()
     function close() {
       input.onblur = null
-      input.replaceWith(button)
+      field.replaceWith(button)
       renameField = null
       updated()
     }
-    input.onblur = () => { if (!saving) close() }
+    if (mobile) {
+      field.addEventListener('click', event => event.stopPropagation())
+      field.cancelRename = close
+    } else input.onblur = () => { if (!saving) close() }
     input.onkeydown = async event => {
       if (event.isComposing || event.keyCode === 229 || !['Escape','Enter'].includes(event.key)) return
       event.preventDefault()
       event.stopPropagation()
+      if (event.key === 'Escape') return close()
+      return commit()
+    }
+    async function commit() {
       if (saving) return
       const title = input.value.trim()
-      if (event.key === 'Escape' || title === item.raw.title) return close()
-      if (!title) return notify('Enter a title or press Esc to cancel.')
+      if (title === item.raw.title) return close()
+      if (!title) return notify('Enter a title to save.')
       const offset = scroller.scrollTop
       if (!await savePlanEdit(Journal.patch(item.raw, {title}))) return input.focus()
       renameField = null
@@ -6054,17 +6076,22 @@
     }
   }
   app.addEventListener('click', (event) => {
+    if (!saving) main.querySelector('.le-title-rename')?.cancelRename()
+    const previous = pendingTitle
+    pendingTitle = null
     clearTimeout(titleTimer)
     const heading = event.target.closest('.le-story-heading .le-open')
-    if (heading && window.lifeMacPicker && !browser && !editor && !saving &&
+    if (heading && !browser && !editor && !saving &&
         state.view === 'timeline' && event.detail > 0) {
       const item = get(heading.dataset.value)
       if (item?.journal && !reviewKinds.includes(item.raw.reviewPeriod?.kind)) {
-        // WebKit sends the second click before dblclick. Keep the heading mounted until then.
-        if (event.detail === 2) return renameInPlace(heading, item)
+        // Two taps on iOS can each arrive as a click with detail 1.
+        if (previous === heading) return renameInPlace(heading, item)
+        pendingTitle = heading
         titleTimer = setTimeout(() => {
+          pendingTitle = null
           if (heading.isConnected && !saving && !editor) run('read', item.id)
-        }, window.lifeDoubleClickMs || 450)
+        }, window.lifeDoubleClickMs || (window.lifeMacPicker ? 450 : 350))
         return
       }
     }
