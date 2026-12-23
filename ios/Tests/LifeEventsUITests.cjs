@@ -24,12 +24,13 @@ const fixtures = [
   { id: 'older', date: '2021-03-01', area: 'Social', title: 'Dinner together', people: 'Test person' },
   { id: 'hidden', date: '2024-05-09', area: 'Social', title: 'Excluded', sourceColumn: 'Hidden' },
 ]
-async function screen(t, phone, drafts) {
+async function screen(t, phone, drafts, tagCatalog) {
   let revision = 1,
     cache = null
   const bridge = { pushes: [], offline: false, drafts }
   let data = {
     events: copy(fixtures),
+    ...(tagCatalog ? {tagCatalog} : {}),
     reflections: {},
     deletedImportIds: [],
     topicOrderByArea: {},
@@ -934,18 +935,41 @@ test('iPhone keeps a single timeline and older memories remain searchable', asyn
   assert.ok(action('read', 'older'))
 })
 
-test('native draft stays local through restart and saves offline as a single classified journal entry', async (t) => {
-  const first = await screen(t, true)
+function journalScreen(t, phone, drafts) {
+  return screen(t, phone, drafts, [{name:'Health Issues',area:'Health'}])
+}
+
+async function chooseHealthTag(select) {
+  assert.equal(select('#le-area-query'), null)
+  const w = select("main").ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal ??= function(){ this.open=true }
+  w.HTMLDialogElement.prototype.close ??= function(){ this.open=false; this.dispatchEvent(new w.Event("close")) }
+  const tags = select('[data-page="tags"]')
+  if (tags) {
+    tags.click()
+    const dialog = select('dialog.lp-browser[open]')
+    const option = [...dialog.querySelectorAll('.lp-groups button')].find(b => b.textContent === 'Health Issues')
+    assert.ok(option)
+    option.click()
+    dialog.querySelector('.lp-top button').click()
+  } else {
+    chooseSavedTag(select,'Health Issues','Health Issues')
+  }
+  assert.match(select('#le-tag-tags').textContent,/Health › Health Issues/)
+  await new Promise(resolve => setImmediate(resolve))
+}
+
+for (const phone of [true,false]) test('native draft stays local through restart and saves offline as a single classified journal entry phone='+phone, async (t) => {
+  const first = await journalScreen(t, phone)
   await first.click('compose')
   first.field('title', 'Daily thoughts')
   first.select('[name=mood][value=Good]').click()
   first.select('[name=energy][value=Low]').click()
   first.field('notes', 'My private thoughts')
-  first.field('entryTags','Reflection')
-  await first.click('choose','Health')
+  await chooseHealthTag(first.select)
   assert.equal(first.bridge.pushes.length, 0)
   assert.ok(first.bridge.drafts)
-  const { click, select, bridge, cache, data } = await screen(t, true, first.bridge.drafts)
+  const { click, select, bridge, cache, data } = await journalScreen(t, phone, first.bridge.drafts)
   bridge.offline = true
   await click('compose')
   assert.equal(select('[name="title"]').value, 'Daily thoughts')
@@ -982,8 +1006,8 @@ function changeControl(input, value) {
   input.dispatchEvent(new input.ownerDocument.defaultView.Event('change', { bubbles: true }))
 }
 
-test('On this day is absent and memory details link a new reflection in both directions', async t => {
-  const {remote, select, click, field, data, action} = await screen(t, true)
+for (const phone of [true,false]) test('On this day is absent and memory details link a new reflection in both directions phone='+phone, async t => {
+  const {remote, select, click, field, data, action} = await journalScreen(t, phone)
   const now = new Date()
   const date = String(now.getFullYear()-4) + '-' + [now.getMonth()+1,now.getDate()].map(n => String(n).padStart(2,'0')).join('-')
   await remote(d => {
@@ -998,8 +1022,7 @@ test('On this day is absent and memory details link a new reflection in both dir
   await click('respond','first')
   field('title','Looking back')
   field('notes','Remembering the walk')
-  field('entryTags','Reflection')
-  await click('choose','Health')
+  await chooseHealthTag(select)
   await click('save')
   const reflection = data().events.at(-1)
   assert.deepEqual(reflection.linkedIds,['first'])
@@ -1288,10 +1311,10 @@ for (const phone of [true,false]) {
     assert.match(text(),/No memories recorded/)
   })
   test('guided draft is isolated, resumes offline and creates one follow-up, phone='+phone, async t=>{
-    const original=await screen(t,phone)
+    const original=await journalScreen(t,phone)
     await original.click('compose')
     original.field('notes','Existing journal draft')
-    await original.click('choose','Health')
+    await chooseHealthTag(original.select)
     const prior=JSON.parse(original.bridge.drafts).new
     await original.click('back')
     await original.click('year')
@@ -1301,12 +1324,11 @@ for (const phone of [true,false]) {
     assert.equal(original.select('[name=notes]').value,'')
     assert.equal(original.select('[data-question="1"]').getAttribute('aria-pressed'),'true')
     original.field('notes','My own words')
-    original.field('entryTags','Reflection')
     original.select('[data-question="2"]').click()
     original.field('lesson','Go slowly')
     original.field('action','Schedule a walk')
-    await original.click('choose','Health')
-    const {bridge,click,select,cache,data}=await screen(t,phone,original.bridge.drafts)
+    await chooseHealthTag(original.select)
+    const {bridge,click,select,cache,data}=await journalScreen(t,phone,original.bridge.drafts)
     bridge.offline=true
     await click('resumeReview','review:Weekly:2024-04-08')
     assert.equal(select('[data-question="2"]').getAttribute('aria-pressed'),'true')
@@ -1329,10 +1351,10 @@ for (const phone of [true,false]) {
   })
 }
 
-test('existing review draft in the original journal slot and a new period coexist', async t=>{
+for (const phone of [true,false]) test('existing review draft in the original journal slot and a new period coexist phone='+phone, async t=>{
   const old = {id:'legacy',fields:{title:'Earlier draft',notes:'Unchanged text'},areas:['Health'],
     originalAreas:[],reviewPeriod:{kind:'Monthly',label:'April 2024',start:'2024-04-01',end:'2024-04-30'}}
-  const {click,select,field,bridge}=await screen(t,true,JSON.stringify({new:old}))
+  const {click,select,field,bridge}=await journalScreen(t,phone,JSON.stringify({new:old}))
   await click('year')
   await click('guide','Monthly')
   changeControl(select('#le-anchor'),'2024-04-01')
@@ -1343,7 +1365,7 @@ test('existing review draft in the original journal slot and a new period coexis
   await click('begin')
   assert.equal(select('[name=notes]').value,'')
   field('notes','New month')
-  await click('choose','Health')
+  await chooseHealthTag(select)
   const drafts=JSON.parse(bridge.drafts)
   assert.deepEqual(drafts.new,old)
   assert.equal(drafts['review:Monthly:2024-05-01'].fields.notes,'New month')
