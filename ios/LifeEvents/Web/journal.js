@@ -4906,7 +4906,7 @@
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
-    if (saving || editor || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (renameField?.isConnected || saving || editor || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -6021,7 +6021,53 @@
       openEntryText()
     }
   })
+  let titleTimer, renameField
+  function renameInPlace(button, item) {
+    const input = document.createElement('input')
+    renameField = input
+    input.setAttribute('aria-label', 'Rename entry title')
+    input.value = item.raw.title || ''
+    input.style.cssText = 'font:inherit;color:inherit;width:100%;box-sizing:border-box'
+    button.replaceWith(input)
+    input.focus()
+    input.select()
+    function close() {
+      input.onblur = null
+      input.replaceWith(button)
+      renameField = null
+      updated()
+    }
+    input.onblur = () => { if (!saving) close() }
+    input.onkeydown = async event => {
+      if (event.isComposing || event.keyCode === 229 || !['Escape','Enter'].includes(event.key)) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (saving) return
+      const title = input.value.trim()
+      if (event.key === 'Escape' || title === item.raw.title) return close()
+      if (!title) return notify('Enter a title or press Esc to cancel.')
+      const offset = scroller.scrollTop
+      if (!await savePlanEdit(Journal.patch(item.raw, {title}))) return input.focus()
+      renameField = null
+      rebuild()
+      render(offset)
+    }
+  }
   app.addEventListener('click', (event) => {
+    clearTimeout(titleTimer)
+    const heading = event.target.closest('.le-story-heading .le-open')
+    if (heading && window.lifeMacPicker && !browser && !editor && !saving &&
+        state.view === 'timeline' && event.detail > 0) {
+      const item = get(heading.dataset.value)
+      if (item?.journal && !reviewKinds.includes(item.raw.reviewPeriod?.kind)) {
+        // WebKit sends the second click before dblclick. Keep the heading mounted until then.
+        if (event.detail === 2) return renameInPlace(heading, item)
+        titleTimer = setTimeout(() => {
+          if (heading.isConnected && !saving && !editor) run('read', item.id)
+        }, window.lifeDoubleClickMs || 450)
+        return
+      }
+    }
     if (event.target.closest('.le-entry-text') && !event.target.closest('.le-entry-actions,a,button,input,select,textarea,[role="button"],[data-do]')) {
       if (!window.getSelection().isCollapsed) return
       return openEntryText(event.target.closest('[data-direct]'), event)

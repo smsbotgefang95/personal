@@ -675,7 +675,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         config.websiteDataStore = .nonPersistent()
         #if os(macOS)
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.lifeMacPicker = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            source: "window.lifeMacPicker = true; window.lifeDoubleClickMs = \(NSEvent.doubleClickInterval * 1000)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #endif
         for key in ["dailyLayout", "homeLayout"] {
             let layout = UserDefaults.standard.stringArray(forKey: key) ?? []

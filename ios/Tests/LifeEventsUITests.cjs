@@ -8408,3 +8408,30 @@ for (const phone of [false, true]) test('Timeline hashtag search saves the origi
   await click('quick-tags','first')
   assert.equal(select('dialog[open] button[title="Travel"]').getAttribute('aria-pressed'), 'true')
 })
+
+test('Mac timeline double click renames only the title', async t => {
+  const {remote,click,select,data} = await journalScreen(t,false)
+  await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
+  await click('timeline')
+  const w = select('main').ownerDocument.defaultView
+  w.lifeMacPicker = true
+  const before = copy(data().events.find(x=>x.id==='sample'))
+  const title = () => select('.le-open[data-value=sample]')
+  const hit = detail => title().dispatchEvent(new w.MouseEvent('click',{bubbles:true,detail}))
+  for (const key of ['Escape','Enter']) {
+    hit(1)
+    hit(2)
+    const field = select('[aria-label="Rename entry title"]')
+    assert.equal(field.value,'Example')
+    assert.equal(select('#le-editor'),null)
+    field.value = '中文 New'
+    field.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
+    await new Promise(resolve=>setTimeout(resolve,60))
+    const expected = key==='Escape' ? 'Example' : '中文 New'
+    assert.equal(title().textContent,expected)
+    assert.deepEqual(copy(data().events.find(x=>x.id==='sample')),{...before,title:expected})
+  }
+  hit(1)
+  await new Promise(resolve=>setTimeout(resolve,520))
+  assert.ok(select('.le-inline-story #le-editor'))
+})
