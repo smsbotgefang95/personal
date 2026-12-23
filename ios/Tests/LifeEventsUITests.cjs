@@ -3518,9 +3518,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
     Object.assign(d.events[0],fields)
     d.relationships={ben:{id:'ben',kind:'circle',person:'Ben',group:'Friends',additionalGroups:['Business partners'],date:'2026-01-01',history:[],refs:[]}}
   })
-  const tabs = find('.le-stream .le-filters')
-  assert.deepEqual([...tabs.querySelectorAll('button')].map(b => b.textContent), ['Journal','Favorites'])
-  assert.equal(tabs.querySelector('[aria-pressed=true]').textContent, 'Journal')
+  assert.equal(find('.le-stream .le-filters'),null)
   const original = data().events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
@@ -8025,7 +8023,7 @@ for (const tool of ['edit','quick-more']) {
     const form=select('.le-stream .le-inline-story #le-editor')
     assert.equal(form.closest(".le-story"),null,"The editor must not inherit the narrow Timeline date column")
     assert.ok(form)
-    assert.ok(select('.le-stream .le-filters'))
+    assert.equal(select('.le-stream .le-filters'),null)
     assert.equal(select('dialog.lp-browser'),null)
     if (tool!=='edit') assert.equal(select('[data-page='+tool.slice(6)+']').getAttribute('aria-expanded'),'true')
     const title=form.elements.title

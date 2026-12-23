@@ -3839,19 +3839,15 @@
       : link('read', 'Revisit memory', x.id)
     return `<section class="le-flash"><div class="le-split"><div class="le-row le-rhead">${I('clock', 17)}Looking back</div><div class="le-when">${controls}</div></div>${art}<div class="le-caption"><div class="le-kicker">${esc(displayDate(x))}</div>${title}${more}</div></section>`
   }
-  let filter = 'journal'
-  const filters = { journal: 'Journal', favorites: 'Favorites' }
   let timelineDay
   function timeline(keepEditor = false) {
     timelineDay = today()
     const p = state.period,
-      list = byPeriod(p).filter((x) => filter !== 'favorites' || x.fav || (state.timelineEdit && state.ref === x.id))
-    const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
-      .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
-    const browseTags = explorer && filter === 'journal'
+      list = byPeriod(p)
+    const browseTags = explorer
       ? btn('tagExplorer','Tag Explorer' + I('right',14),'le-tag-review') : ''
     const missing = untagged().length
-    const reviewTags = missing && filter === 'journal'
+    const reviewTags = missing
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
           `aria-label="Untagged (${missing}) · All years — Review journal entries and older memories"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
@@ -3879,13 +3875,12 @@
       ? '<template data-active-story></template>'
       : meta.has(x.id) ? compact(x, true) : entry(x))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const tags=(filter === 'journal'?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review'):'')+browseTags+reviewTags
+    const tags=btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+browseTags+reviewTags
     const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
       <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
     const utilities=browser?tags+resume.join(''):`<div class="lc-timeline-tools">
       ${tray('tags','Tags',tags)}${tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))}</div>`
-    const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + utilities : ''}${arr.join('')}</section>`
-    return stream(show)
+    return `<section aria-label="Memories" class="le-stream">${utilities}${show.join('')}</section>`
   }
   // Only the completed entry enters the replica. Each edit retains the original
   // values so resuming after sync uses the usual field-by-field conflict checks.
@@ -5249,7 +5244,6 @@
     if (deleting) home('timeline')
     else if (op.type === 'create' && get(op.id)) {
       home('timeline')
-      filter = 'journal'
       jump('period', get(op.id).period)
       change('read', op.id)
     } else undo()
@@ -5397,9 +5391,6 @@
         case 'lifeAssessment':
         case 'lifePlan':
           change(action,value)
-          break
-        case 'filter':
-          filter = value
           break
         case 'growthOpen':
           if (!Object.hasOwn(PersonalGrowth.sections,value)) return
