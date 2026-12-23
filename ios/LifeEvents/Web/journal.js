@@ -2632,8 +2632,7 @@
     state.asOf=today()
     cover('Today',longdate(state.asOf))
     const shortcuts='<div class="lc-today-tools" role="group" aria-label="Today shortcuts">'+
-      btn('follow','Follow-ups','le-link')+btn('allTools','All Tools','le-link')+
-      btn('dashboard','Full Dashboard','le-link')+'</div>'
+      btn('follow','Follow-ups','le-link')+btn('allTools','All Tools','le-link')+'</div>'
     return '<div class="le-length lc-page pg fw-page">'+shortcuts+lifeFocus().today()+'</div>'
   }
   function compassLinks() {
@@ -2672,9 +2671,11 @@
   function allTools() {
     state.asOf=today()
     cover('All Tools','Life Compass')
-    return '<div class="le-length lc-directory">'+toolGroups.map(([title,icon,hint,keys],i)=>
-      toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
-      compassLinks()+'<div class="le-row lc-tools-row">'+link('dashboard','Full Dashboard')+link('year','Review')+'</div></div>'
+    const dashboard=btn('dashboard',`<span class="lc-token">${I('home',20)}</span>
+      <span class="lc-copy"><strong>Dashboard</strong><small>View my life at a glance</small></span>${I('right',17)}`,'lc-tile')
+    return '<div class="le-length lc-directory">'+dashboard+'<div>'+toolGroups.map(([title,icon,hint,keys],i)=>
+      toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+'</div>'+
+      compassLinks()+'<div class="le-row lc-tools-row">'+link('year','Review')+'</div></div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
@@ -3484,7 +3485,7 @@
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
       fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      allTools:'All Tools', people:'People', dashboard:'Full Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      allTools:'All Tools', people:'People', dashboard:'Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',

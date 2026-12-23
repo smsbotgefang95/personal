@@ -110,7 +110,7 @@ window.LifeCompassDashboard = function lifeDashboard({
     target==null?'':`<i style="left:${target}%"></i>`}</span>`
   const links = arr=>arr.map(x=>link('read',x.title,x.id)).join('')
   function overview() {
-    cover(window.LifeJournalWeb?'Life Compass Home':'Full Dashboard',q.label+' · '+num(days,'day')+' left')
+    cover(window.LifeJournalWeb?'Life Compass Home':'Dashboard',q.label+' · '+num(days,'day')+' left')
     const focusText = priorities.length?priorities.join(' · '):goals.vision?.title||'Set your priorities for '+q.label
     const notice = active.filter(x=>['At risk','Needs attention','No supporting commitments'].includes(x.health)).length
     const counts = plans.filter(x=>x.met).length
