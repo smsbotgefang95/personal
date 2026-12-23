@@ -3533,6 +3533,8 @@ body {
 #le-journal .le-timeline-tools.le-direct-tools {
   display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px;
 }
+#le-journal .le-mac-timeline .le-item:has(> [data-timeline-body]):not(.le-text-hover)
+  .le-direct-tools .le-format:not(:focus-within),
 #le-journal .le-item:has(> [data-timeline-body]):not(.le-text-hover):not(:has(> [data-timeline-body]:focus, .le-format:focus-within))
   .le-direct-tools .le-format:not(.le-format-held) {
   display:none;

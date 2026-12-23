@@ -4706,15 +4706,36 @@
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
   })
-  // Keep the controls reachable while the pointer crosses the card to the toolbar.
+  if (window.lifeMacPicker) main.classList.add('le-mac-timeline')
+  // On Mac, a caret can stay in the note long after the mouse has left.
+  // Allow a short crossing of the gap between the text and its controls.
+  let hoveredItem, hoverTimer
+  function hideFormats() {
+    clearTimeout(hoverTimer)
+    hoveredItem?.classList.remove('le-text-hover')
+    hoveredItem = null
+  }
   main.addEventListener('pointerover', event => {
     if (event.pointerType !== 'mouse') return
-    event.target.closest('[data-timeline-body]')?.closest('.le-item')?.classList.add('le-text-hover')
+    const body = event.target.closest('[data-timeline-body]')
+    const item = event.target.closest('.le-item')
+    if (body && item) {
+      hideFormats()
+      hoveredItem = item
+      item.classList.add('le-text-hover')
+    } else if (hoveredItem && item === hoveredItem && event.target.closest('.le-timeline-tools')) {
+      clearTimeout(hoverTimer)
+    }
   })
   main.addEventListener('pointerout', event => {
-    const item = event.target.closest('.le-text-hover')
-    if (item && !item.contains(event.relatedTarget)) item.classList.remove('le-text-hover')
+    if (!hoveredItem || event.pointerType !== 'mouse') return
+    const next = event.relatedTarget
+    if (!next || !hoveredItem.contains(next)) return hideFormats()
+    if (next.closest?.('[data-timeline-body], .le-timeline-tools')) return
+    clearTimeout(hoverTimer)
+    hoverTimer = setTimeout(hideFormats, 220)
   })
+  window.addEventListener('blur', hideFormats)
   function prepareFormat(event) {
     const button = event.target.closest('[data-do^="quick-style-"]')
     const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')
