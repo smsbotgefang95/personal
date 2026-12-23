@@ -688,6 +688,12 @@ def changes(request, fields):
                     and not event.get("deletedAt") and isinstance(preview, str)
                     and len(preview) <= 131072 and re.fullmatch(r"[A-Za-z0-9+/]+=*", preview)):
                 change.update(name=name, preview=preview)
+                # Single-use photo key. Relay only to the other authenticated
+                # native device, never into the journal, history or push payload.
+                ticket = fields.get("photoTicket")
+                if (isinstance(ticket, str) and re.fullmatch(r"[0-9a-f]{32}:[A-Za-z0-9+/]{43}=", ticket)
+                        and name not in (events[index].get("journalFiles") or [])):
+                    change["_photo"] = (label, time.monotonic() + 30, ticket)
             events[index] = event
             try:
                 updated = dict(current["data"], events=events)
@@ -725,7 +731,11 @@ def changes(request, fields):
             change = _recent[2]
             events = latest["data"]["events"]
             if change["index"] < len(events) and events[change["index"]] == change["event"]:
-                reply.update(change)
+                reply.update({k: v for k, v in change.items() if k != "_photo"})
+                if "_photo" in change:
+                    sender, until, ticket = change["_photo"]
+                    if sender != label and time.monotonic() < until:
+                        reply["photoTicket"] = ticket
         return 200, reply
 
 
