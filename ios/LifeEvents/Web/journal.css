@@ -3502,7 +3502,7 @@ body {
   height: min(540px, 90dvh);
   grid-template-rows: auto auto auto minmax(0,1fr);
 }
-#le-journal .le-place-only .lp-tools input { min-width:0; width:100% }
+#le-journal .le-place-only .lp-tools input { min-width:0; width:100%; font-size:17px; min-height:44px; box-sizing:border-box }
 #le-journal .le-place-only .le-place-results { grid-row:4; overflow:auto }
 #le-journal .le-place-only .le-live-map { height:max(0px, calc(100% - 110px)); margin:0 }
 #le-journal .le-place-results > button { display:block; width:100%; text-align:left; white-space:normal; padding:10px; height:auto }
