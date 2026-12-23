@@ -3559,6 +3559,7 @@ body {
 #le-journal[data-memory-tools][data-page-editor] #le-editor .le-note-editor { min-height:5em }
 
 @media (max-width:759px) {
+  #le-journal .le-native-timeline:not(.le-mac-timeline) .le-item > .le-entry-links { padding-top:0 }
   #le-journal :is(.le-detail, .le-item) > .le-entry-links {
     flex-flow:row wrap;
     align-items:center;
