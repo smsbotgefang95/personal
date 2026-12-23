@@ -2141,13 +2141,6 @@ body {
 #le-journal :is(.le-centers, .le-center .le-row) { flex-wrap: wrap; gap: 8px; }
 #le-journal .le-centers { margin-bottom: 16px; }
 
-.le-rating {font-size:14px}
-.le-rating div {display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-.le-rating label {position:relative;cursor:pointer}
-.le-rating input[type=radio] {position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.le-rating span {display:block;padding:10px 8px;border-radius:12px;background:#94857019}
-.le-rating input:checked:not([value=""]) + span {color:white;background:#945022}
-.le-rating input:focus-visible + span {outline:2px solid currentColor}
 #le-journal .le-dashboard details {padding:9px 0;border-bottom:1px solid #8883;overflow-wrap:anywhere}
 #le-journal .le-dashboard summary {cursor:pointer}
 #le-journal .le-heat {display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:5px}
@@ -3420,7 +3413,6 @@ body {
 #le-journal:is([data-page-editor],[data-memory-tools]) .le-leading [data-do=back] svg { color:light-dark(#4849b5,#b7baff) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=photo] svg { color:light-dark(#367027,#9adf79) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=place] svg { color:light-dark(#135fca,#80baff) }
-#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=mood] svg { color:light-dark(#896000,#ffd34e) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=more] svg { color:light-dark(#8035b2,#dba5ff) }
 #le-journal :is(:is(.le-navtitle,.le-memory-strip) [data-page=tags], .page-summary [data-summary=tags]) svg { color:light-dark(#a54d00,#ffbd76) }
 #le-journal :is(:is(.le-navtitle,.le-memory-strip) [data-page=people], .page-summary [data-summary=people]) svg { color:light-dark(#b3245e,#ff95bf) }

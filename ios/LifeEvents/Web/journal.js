@@ -297,7 +297,6 @@
     place:'M3 11 21 3l-8 18-2-8z',
     people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
     areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
-    mood:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9v1 M15 9v1',
     trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
     details:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
     more:'M5 12h.5 M12 12h.5 M19 12h.5',
@@ -316,12 +315,12 @@
         btn('quick-style-'+command,'<span>'+label+'</span>','',x.id,'aria-label="'+name+'" title="'+name+'"')
       ).join('') + '</div>' : quick('format','Formatting','Aa')
     const extra = option('edit','Edit entry') + option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
-      (direct ? '' : option('quick-date','Date and time') + option('quick-mood','Mood and energy')) +
+      (direct ? '' : option('quick-date','Date and time')) +
       option('quick-more','Additional details')
     return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' +
       quick('tags','Tags') + quick('people','People') + quick('photo','Add photo') +
       quick('place','Place') +
-      (direct ? quick('date','Date and time','Date') + quick('mood','Mood and energy') : '') +
+      (direct ? quick('date','Date and time','Date') : '') +
       formats + entryActions(x, extra) + '</div>'
   }
   function entryActions(x, extra = '') {
@@ -3787,40 +3786,6 @@
       form.inert = false
     }
   }
-  // Stay in Memory. Mounting the writing page first can summon the iOS keyboard.
-  function openMemoryRatings() {
-    const ref = state.ref
-    const raw = get(ref).raw
-    const initial = {}
-    const dialog = document.createElement('dialog')
-    dialog.className = 'lp-browser lp-mood-only'
-    dialog.setAttribute('aria-label','Mood and Energy')
-    dialog.innerHTML = '<div class="lp-top"><strong>Mood and Energy</strong><button type="button" autofocus>Done</button></div>' +
-      '<div class="le-form">' + window.JournalRatings(raw, initial) + '<small role="alert"></small></div>'
-    const done = dialog.querySelector('button')
-    dialog.onclose = () => dialog.remove()
-    dialog.oncancel = event => { if (done.disabled) event.preventDefault() }
-    done.onclick = async () => {
-      if (done.disabled || saving) return
-      const changes = {}
-      for (const input of dialog.querySelectorAll('input:checked')) {
-        if (input.value !== initial[input.name]) changes[input.name] = input.value
-      }
-      if (Object.keys(changes).length) {
-        done.disabled = true
-        if (!await savePlanEdit(Journal.patch(raw, changes))) {
-          done.disabled = false
-          dialog.querySelector('[role=alert]').textContent = 'Could not save. Please try again.'
-          return
-        }
-      }
-      dialog.close('done')
-      dialog.remove()
-      if (state.view === 'read' && state.ref === ref) render(scroller.scrollTop)
-    }
-    app.append(dialog)
-    dialog.showModal()
-  }
   function mountMemoryToolbar() {
     const tools = $('.le-detail-header .le-entry-tools')
     tools.insertAdjacentHTML('afterbegin', '<div class="le-memory-strip"></div>')
@@ -3837,7 +3802,6 @@
       control.onclick = () => {
         if (saving || state.view !== 'read') return
         const name = control.dataset.page
-        if (name === 'mood') return openMemoryRatings()
         change('edit', state.ref)
         render()
         const target = $('.le-top [data-page="'+name+'"]')
@@ -3857,7 +3821,7 @@
     }
     strip.innerHTML = (browser ? '' : tool('photo','Add photo')) +
       tool('place','Location') + tool('tags','Tags') + tool('people','People') + (areaPanel ? tool('areas','Life areas') : '') +
-      tool('mood','Mood and energy') + tool('more','Additional details')
+      tool('more','Additional details')
     if (state.timelineEdit) {
       strip.insertAdjacentHTML('afterbegin',tool('date','Edit date and time','Date'))
       done.parentElement.insertAdjacentHTML('afterbegin',btn('back','Close','le-ghost'))
@@ -3939,15 +3903,11 @@
     if (inlineMemory()) box.closest('.le-field').after(summary)
     else options.before(summary)
     const sections = {...groups}
-    for (const name of ['mood','more']) {
-      const section = document.createElement('section')
-      section.className = 'le-form'
-      const fields = [...options.children].filter(el =>
-        !Object.values(sections).includes(el) && (name === 'mood') === el.matches('.le-rating'))
-      section.append(...fields)
-      options.append(section)
-      sections[name] = section
-    }
+    const more = document.createElement('section')
+    more.className = 'le-form'
+    more.append(...[...options.children].filter(el => !Object.values(groups).includes(el)))
+    options.append(more)
+    sections.more = more
     function refreshSummary() {
       summary.replaceChildren()
       function chip(name, label, value) {
@@ -3969,8 +3929,6 @@
         chip(name, button(name).title, labels.map(el => el.textContent).join(', '))
       }
       chip('place','Location',journalPlace.value.trim())
-      const ratings = ['mood','energy'].map(key => form.elements[key].value)
-      chip('mood',ratings[0] ? 'Mood' : 'Energy',ratings.filter(Boolean).join(' · Energy · '))
       button('more').classList.toggle('filled', Boolean(sections.more.querySelector('#le-picked > *') ||
         [...sections.more.querySelectorAll('input:not([type=search]),textarea')].some(el => el.value.trim())))
     }
@@ -4002,7 +3960,7 @@
     }
     function openPicker(name) {
       const content = sections[name]
-      const title = name === 'mood' ? 'Mood and Energy' : 'Select people'
+      const title = 'Select people'
       const trigger = button(name)
       const marker = document.createComment(name + ' picker')
       const dialog = document.createElement('dialog')
@@ -4044,7 +4002,7 @@
         if (name === 'people') $('#le-person-query').dispatchEvent(new Event('browsePeople'))
         return
       }
-      if (name === 'people' || name === 'mood') return openPicker(name)
+      if (name === 'people') return openPicker(name)
       const browse = name === 'tags' && groups.tags.querySelector('.lp-browse')
       if (!browse) return show(name)
       const trigger = button('tags')
@@ -4085,7 +4043,7 @@
     show(!inlineMemory() && !browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
-      button(key).onclick = () => openTool((!inlineMemory() && ['tags','people','mood'].includes(key)) || element.hidden ? key : null)
+      button(key).onclick = () => openTool((!inlineMemory() && ['tags','people'].includes(key)) || element.hidden ? key : null)
     }
     if (panels.format) {
       // WebKit may blur the body before Aa receives even pointerdown.

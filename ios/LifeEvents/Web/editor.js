@@ -138,7 +138,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       field('action', 'What will I do next?', 'One small step…', 2)
     )
   }
-  const checkIn = () => window.JournalRatings(raw, initial)
   function content() {
     if (mode === 'lesson' || mode === 'reflect') {
       cover('Reflection')
@@ -162,11 +161,9 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
-        ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
-          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
-          <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
+          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>` : ''}
         <details ${raw?.sourceColumn || draft?.fields.sourceColumn ? 'open' : ''}><summary>Topic</summary>
         <div class="le-form le-cue">
         ${field('sourceColumn', 'Topic')}</div></details>
@@ -185,7 +182,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
    <div id="le-choices"></div>
-   ${decision ? '' : checkIn()}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
@@ -830,19 +826,4 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context,surface
     else refresh()
   }
   listen(document,'selectionchange',selectionChanged)
-}
-
-window.JournalRatings = function (raw, initial) {
-  function rating(key, label, options) {
-    // An older energy effect must survive edits that leave the level untouched.
-    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
-    return `<div class="le-rating" role="group" aria-label="${label}">
-      <strong>${label}</strong> · Optional
-      <div>${[...options, ''].map((value,i)=>`<label>
-        <input type="radio" name="${key}" value="${value}" ${initial[key]===value?'checked':''}>
-        <span>${key==='mood' && value ? ['😄','🙂','😐','😔','😣'][i]+' ' : ''}${value || 'Clear'}</span>
-      </label>`).join('')}</div></div>`
-  }
-  return rating('mood','Mood',['Great','Good','Neutral','Low','Difficult']) +
-      rating('energy','Energy',['Very high','High','Normal','Low','Very low'])
 }
