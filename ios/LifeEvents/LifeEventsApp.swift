@@ -121,7 +121,7 @@ private final class JournalWebView: WKWebView {
                         self?.evaluateJavaScript("window.lifeTimelineFormat?.(\(index))", completionHandler: nil)
                     }
                 }
-                complete([UIMenu(title: "Format", children: actions)])
+                complete(actions)
             }
         }
         let group = UIMenu(options: .displayInline, children: [format])
