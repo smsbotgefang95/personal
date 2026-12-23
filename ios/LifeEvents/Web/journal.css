@@ -3454,3 +3454,14 @@ body {
   white-space:normal; overflow-wrap:anywhere; text-align:start;
 }
 #le-journal .le-place-results > button { display:block; width:100%; text-align:left; white-space:normal; padding:10px; height:auto }
+
+#le-journal .le-meta:has(.le-timeline-tools) { flex-wrap:wrap; gap:4px }
+#le-journal .le-timeline-tools { margin-left:auto; max-width:100% }
+#le-journal .le-timeline-tools > button.le-icon,
+#le-journal .le-timeline-tools summary {
+  width:36px; min-width:0; height:34px; min-height:0; padding:0; color:var(--sub);
+}
+#le-journal .le-timeline-tools > button.le-icon:is(:hover,:focus-visible) {
+  background:var(--shade); color:var(--ink)
+}
+#le-journal .le-timeline-tools .le-entry-actions > div { width:198px }

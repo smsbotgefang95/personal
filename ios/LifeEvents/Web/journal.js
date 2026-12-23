@@ -292,10 +292,36 @@
       ? paths.map(path => trail([tag(id), ...path], id)).join('')
       : tag(id)).join('') + loose.map(path => trail(path)).join('')
   }
-  function entryActions(x) {
+  const pagePaths = {
+    photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
+    place:'M3 11 21 3l-8 18-2-8z',
+    people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
+    areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
+    mood:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9v1 M15 9v1',
+    trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+    details:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    more:'M5 12h.5 M12 12h.5 M19 12h.5',
+    tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
+  }
+  function pageIcon(name, size) {
+    return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${pagePaths[name]}"/></svg>`
+  }
+  function timelineTools(x) {
+    const quick = (name, label, icon = pageIcon(name, 19)) =>
+      btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
+    const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
+    const extra = option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
+      option('quick-date','Date and time') + option('quick-mood','Mood and energy') +
+      option('quick-more','Additional details')
+    return '<div class="le-entry-tools le-timeline-tools">' +
+      quick('tags','Tags') + quick('people','People') + quick('photo','Add photo') +
+      quick('place','Place') + iconBtn('edit','pen','Edit entry',x.id,19) +
+      quick('format','Formatting','Aa') + entryActions(x, extra) + '</div>'
+  }
+  function entryActions(x, extra = '') {
     return `<details class="le-entry-actions">
       <summary aria-label="Entry actions">⋯</summary>
-      <div>${btn('entryHistory','Entry history','le-entry-option',x.id)}
+      <div>${extra}${btn('entryHistory','Entry history','le-entry-option',x.id)}
         ${btn('archive','Archive','le-entry-option',x.id)}
         ${btn('askDelete','Delete','le-entry-option le-delete',x.id)}</div>
     </details>`
@@ -310,7 +336,8 @@
   }
   function tags(x, actions = false, separateLinks = false) {
     const time = journalTime(x)
-    return `<div class="le-meta"><div class="le-cats">${time ? label(time, true) : ''}${separateLinks ? '' : entryLinks(x, '')}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
+    const quick = separateLinks && !actions && x.journal && !browser && navigator.platform.startsWith('Mac') && state.view === 'timeline'
+    return `<div class="le-meta"><div class="le-cats">${time ? label(time, true) : ''}${separateLinks ? '' : entryLinks(x, '')}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : quick ? timelineTools(x) : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -3714,20 +3741,6 @@
     back.innerHTML = I('left',21)
     done.setAttribute('aria-label','Done')
     done.innerHTML = I('check',19) || '✓'
-    const paths = {
-      photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
-      place:'M3 11 21 3l-8 18-2-8z',
-      people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
-      areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
-      mood:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9v1 M15 9v1',
-      trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
-      details:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-      more:'M5 12h.5 M12 12h.5 M19 12h.5',
-      tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
-    }
-    function pageIcon(name, size) {
-      return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
-    }
     function tool(name,label,text) {
       return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || pageIcon(name, 21)}</button>`
     }
@@ -4562,7 +4575,22 @@
     }
     if (!replica.cache.revision) return
     let offset = 0
-    if (action === 'askDelete') return askDelete()
+    if (action === 'askDelete') {
+      if (state.view === 'timeline' && get(value)?.journal) {
+        change('read', value)
+        render()
+      }
+      return askDelete()
+    }
+    if (!editor && state.view === 'timeline' && action.startsWith('quick-') && get(value)?.journal) {
+      change('edit', value)
+      render()
+      const name = action.slice(6)
+      const target = $('.le-top [data-page="'+name+'"]')
+      if (target && target.getAttribute('aria-expanded') !== 'true') target.click()
+      if (name === 'format') focusDirect({field:'notes'})
+      return
+    }
     if (editor && !['back', 'save', 'discard'].includes(action)) return
     if (action === 'tagExplorer' && explorer) {
       change(action)

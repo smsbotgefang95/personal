@@ -39,6 +39,7 @@ async function screen(t, phone, drafts, tagCatalog) {
   const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', pretendToBeVisual: true })
   const w = dom.window
   t.after(() => w.close())
+  Object.defineProperty(w.navigator, 'platform', {value:phone ? 'iPhone' : 'MacIntel'})
   if (phone) Object.defineProperty(w.navigator, 'userAgent', {value:'Mozilla/5.0 (iPhone)'})
   w.matchMedia = (query) => ({ matches: phone && query.includes('max-width'), addEventListener() {} })
   w.ResizeObserver = class {
@@ -7698,4 +7699,19 @@ for (const phone of [false,true]) test('Journal list and Memory place links belo
   check(card)
   await click('read','first')
   check(select('.le-detail'))
+})
+
+for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone, async t => {
+  const {remote,click,select} = await journalScreen(t,phone)
+  await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
+  await click('timeline')
+  const tools = select('.le-timeline-tools')
+  if (phone) return assert.equal(tools,null)
+  assert.ok(tools,select('main').textContent.slice(0,450))
+  assert.deepEqual([...tools.children].map(el=>el.dataset.do || el.tagName),
+    ['quick-tags','quick-people','quick-photo','quick-place','edit','quick-format','DETAILS'])
+  assert.ok(tools.querySelector('details [data-do=bookmark]'))
+  await click('quick-place','sample')
+  assert.equal(select('[name=title]').value,'Example')
+  assert.equal(select('[name=journalPlace]').closest('label').hidden,false)
 })
