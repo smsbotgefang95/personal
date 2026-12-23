@@ -50,7 +50,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = C11000000000000000000006;
 			buildPhases = (
-				B11000000000000000000009 /* Verify orange icon */,
+				B11000000000000000000009 /* Verify Soft Gold icon */,
 				B11000000000000000000005 /* Sources */,
 				B11000000000000000000006 /* Frameworks */,
 				B11000000000000000000007 /* Resources */,
@@ -88,20 +88,20 @@
 			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		B11000000000000000000009 /* Verify orange icon */ = {
+		B11000000000000000000009 /* Verify Soft Gold icon */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = ();
 			inputPaths = (
-				"$(SRCROOT)/LifeEvents/OrangeIcon.sha256",
+				"$(SRCROOT)/LifeEvents/SoftGoldIcon.sha256",
 				"$(SRCROOT)/LifeEvents/Assets.xcassets/AppIcon.appiconset",
 			);
-			name = "Verify orange icon";
+			name = "Verify Soft Gold icon";
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\ncd \"$SCRIPT_INPUT_FILE_1\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved orange Life Compass icon before building.'; exit 1; }\n";
+			shellScript = "set -e\ncd \"$SCRIPT_INPUT_FILE_1\"\n/usr/bin/shasum -a 256 -c \"$SCRIPT_INPUT_FILE_0\" || { echo 'error: Restore the approved Soft Gold Life Compass icon before building.'; exit 1; }\n";
 		};
 		B11000000000000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -146,7 +146,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 426;
+				CURRENT_PROJECT_VERSION = 427;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo for your journal entry.";
@@ -160,7 +160,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.75.235;
+				MARKETING_VERSION = 1.75.236;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -177,7 +177,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 426;
+				CURRENT_PROJECT_VERSION = 427;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo for your journal entry.";
@@ -191,7 +191,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.75.235;
+				MARKETING_VERSION = 1.75.236;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
