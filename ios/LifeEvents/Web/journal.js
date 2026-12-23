@@ -375,6 +375,15 @@
   const displayNote = x => x.raw.focusDate
     ? Journal.dailyText(x.raw,replica.view.data.focus?.['day:'+x.raw.focusDate]).body : x.note
   const excerpt = x => displayNote(x) || (x.raw.focusDate ? x.lesson : '')
+  // Use the same editable nodes before and after focus. WebKit owns hit
+  // testing, text selection, IME composition and the undo stack.
+  function timelineBody(x) {
+    const draft = drafts['edit:'+x.id]
+    const notes = draft?.fields.notes ?? (x.raw.focusDate ? Journal.withoutDailyLesson(x.raw) : x.raw.notes) ?? ''
+    const format = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : x.raw.noteFormat)
+    return `<div class="le-note le-texttap le-rich" data-timeline-body="${esc(x.id)}"
+      role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true)}</div>`
+  }
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
       return `<article class="le-inline-story le-detail">
@@ -389,7 +398,7 @@
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && !state.timelineEdit && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -4408,7 +4417,77 @@
       }
     } else banner()
   }
+  let textSurface
+  function releaseTextSurface() {
+    if (!textSurface) return
+    const {controller,host,pencil,original,bar} = textSurface
+    controller.abort()
+    host.remove()
+    pencil.replaceWith(original)
+    for (const button of bar.children) button.removeAttribute('aria-pressed')
+    textSurface = null
+  }
+
+  function bindTimelineBody(box) {
+    if (textSurface?.box === box) return
+    const id = box.dataset.timelineBody
+    const item = box.closest('.le-item')
+    const bar = item.querySelector('.le-format')
+    const pencil = item.querySelector('[data-do=edit]')
+    if (!pencil || !get(id) || saving) return
+    if (textSurface) {
+      releaseTextSurface()
+      editor = null
+      draftKey = null
+      undo()
+    }
+    change('timeline',id)
+    state.timelineEdit = true
+    const host = document.createElement('div')
+    host.hidden = true
+    host.innerHTML = create()
+    main.append(host)
+    const controller = new AbortController()
+    const original = pencil.cloneNode(true)
+    textSurface = {box,bar,pencil,original,host,controller}
+    // Reuse the journal form's validation, rich text codec and conflict-aware
+    // draft/save paths without swapping the visible card for that form.
+    editor.mount(personIndex,replica.cache.data.peopleAliases,
+      name => PeopleMerge.resolve(replica.cache.data,name),{box,bar,signal:controller.signal})
+    host.querySelector('form').addEventListener('input', autosave)
+    pencil.innerHTML = I('check',19)
+    pencil.dataset.do = 'save'
+    pencil.title = 'Save text'
+    pencil.setAttribute('aria-label',pencil.title)
+  }
+  main.addEventListener('focusin', event => {
+    if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
+  })
+  function prepareFormat(event) {
+    const button = event.target.closest('[data-do^="quick-style-"]')
+    const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')
+    if (!box) return
+    if (saving) { event.preventDefault(); event.stopPropagation(); return }
+    if (event.type === 'pointerdown') {
+      if (event.button !== 0) return
+      event.preventDefault()
+    }
+    if (textSurface?.box !== box) {
+      const top = scroller.scrollTop
+      box.focus({preventScroll:true})
+      const selection = window.getSelection()
+      if (!box.contains(selection.anchorNode)) {
+        selection.selectAllChildren(box)
+        selection.collapseToEnd()
+      }
+      scroller.scrollTop = top
+    }
+  }
+  main.addEventListener('pointerdown',prepareFormat,true)
+  main.addEventListener('click',prepareFormat,true)
+
   function render(offset = 0) {
+    releaseTextSurface()
     if (renderedCache !== replica.cache) rebuild()
     if (!months().includes(state.period))
       state.period = months().find((p) => p.startsWith(state.year)) || months()[0]
@@ -4508,6 +4587,7 @@
 
   async function save() {
     if (!editor || saving) return
+    if (textSurface) history.at(-1).offset = scroller.scrollTop
     let op
     if (inlineMemory() && !drafts[draftKey]) {
       undo()
@@ -4516,6 +4596,7 @@
     try {
       op = editor.save()
     } catch (error) {
+      if (textSurface) return notify(error.message)
       const warning = $('.le-error')
       warning.textContent = error.message
       $('#le-editor').revealInvalid?.(error.message)
@@ -4601,6 +4682,7 @@
   async function commitEditor(op, deleting = false) {
     saving = true
     let cleared
+    if (textSurface) textSurface.box.contentEditable = 'false'
     const form = $('#le-editor')
     form.inert = true
     try {
@@ -4613,6 +4695,7 @@
     } finally {
       saving = false
       form.inert = false
+      if (textSurface) textSurface.box.contentEditable = 'true'
     }
     rebuild()
     if (deleting) home('timeline')
@@ -4644,7 +4727,7 @@
     const targetEntry = inStream && value && get(value)
     const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
     if (editHere &&
-        Array.from(main.querySelectorAll('.le-timeline-tools [data-do=edit]')).some(el => el.dataset.value === value)) {
+        Array.from(main.querySelectorAll('.le-timeline-tools [data-do=edit], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
       if (editor && !await leaveDraft(false)) return
       const offset = scroller.scrollTop
       if (!state.timelineEdit) change('timeline',value)
@@ -4689,6 +4772,13 @@
       if (target && target.getAttribute('aria-expanded') !== 'true') target.click()
       if (name === 'format') focusDirect({field:'notes'})
       return
+    }
+    if (textSurface && action === 'bookmark') {
+      if (!await leaveDraft(false)) return
+      releaseTextSurface()
+      undo()
+      editor = null
+      draftKey = null
     }
     if (state.timelineEdit && editor && !['save','discard','back','bookmark'].includes(action)) {
       if (!await leaveDraft(false)) return

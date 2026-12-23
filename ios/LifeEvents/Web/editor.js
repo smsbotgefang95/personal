@@ -345,7 +345,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     return true
   }
   let noteFormat = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : raw?.noteFormat || '')
-  function mount(names, aliases, displayPerson) {
+  function mount(names, aliases, displayPerson, surface) {
     const container = document.getElementById('le-people')
     if (!container) return
     mountLinks()
@@ -377,7 +377,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     // Use the native input event so Return also works on the iPhone keyboard.
     if (journal || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
       const context = journal && {focusDate:raw?.focusDate, reviewPeriod:review}
-      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context})
+      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context,surface})
     } else if (!mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
@@ -603,7 +603,9 @@ function renderJournalText(text, format, esc, editing, context) {
     }
     if (editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
-      html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
+      // Match spaceParagraphs before the first focus to avoid a layout shift.
+      const gap = tag === 'div' && !body.trim() && paragraphStart > 0 && i+1 < lines.length
+      html += '<'+tag+(gap ? ' class="le-blank-row"' : '')+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
       // Keep review styling when a manual edit adds bold, italics or a soft break.
       const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
@@ -667,19 +669,21 @@ function journalFormatButtons() {
   ]
 }
 
-function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) {
-  const bar = document.createElement('div')
+function mountJournalTools(notes, esc, format, update, {eventBox,context,surface} = {}) {
+  const bar = surface?.bar || document.createElement('div')
+  const listen = (node, name, fn) => node.addEventListener(name,fn,surface ? {signal:surface.signal} : undefined)
   bar.className = 'le-format'
   bar.setAttribute('role','group')
   bar.setAttribute('aria-label',document.getElementById('le-body-label').textContent + ' formatting')
   // Keep event auto-bullets until the first formatting command. Reuse the
   // same editable DOM so WebKit retains the selection and undo history.
-  const box = eventBox || document.createElement('div')
+  const box = surface?.box || eventBox || document.createElement('div')
   function enableFormatting() {
     box.classList.add('le-rich')
     box.classList.remove('le-empty')
   }
-  if (eventBox) box.before(bar)
+  if (surface) notes.hidden = true
+  else if (eventBox) box.before(bar)
   else {
     box.className = 'le-note-editor le-rich'
     box.contentEditable = 'true'
@@ -716,18 +720,18 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     update(style)
     notes.dispatchEvent(new Event('input',{bubbles:true}))
   }
-  box.addEventListener('input', event => {
+  listen(box,'input', event => {
     if (!box.classList.contains('le-rich')) return
     event.stopPropagation()
     sync()
   })
-  box.addEventListener('paste', event => {
+  listen(box,'paste', event => {
     if (!box.classList.contains('le-rich')) return
     event.preventDefault()
     const text = event.clipboardData?.getData('text/plain')
     if (text) document.execCommand('insertText',false,text)
   })
-  box.addEventListener('drop', event => event.preventDefault())
+  listen(box,'drop', event => event.preventDefault())
   const buttons = journalFormatButtons()
   const commands = buttons.slice(0,-1)
   let saved
@@ -740,25 +744,26 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     saved = selection.getRangeAt(0).cloneRange()
     commands.forEach(([, ,command],i) => bar.children[i].setAttribute('aria-pressed',String(active(command))))
   }
-  for (const [name,label,command] of buttons) {
-    const button = document.createElement('button')
+  for (const [i,[name,label,command]] of buttons.entries()) {
+    const button = surface ? bar.children[i] : document.createElement('button')
     button.type = 'button'
-    button.textContent = label
+    if (!surface) button.textContent = label
     button.title = name
     button.setAttribute('aria-label',name)
     // iOS can move the caret to the first paragraph before click fires.
     // Capture the intended range before focus changes, even if a subsequent
     // selectionchange reports a different position inside the same editor.
     let pressed
-    button.addEventListener("pointerdown", event => {
+    listen(button,"pointerdown", event => {
       if (event.button !== 0) return
       event.preventDefault()
       refresh()
       pressed = saved
     })
-    button.onpointercancel = () => { pressed = null }
-    button.onmousedown = event => event.preventDefault()
-    button.onclick = () => {
+    listen(button,'pointercancel',() => { pressed = null })
+    listen(button,'mousedown',event => event.preventDefault())
+    listen(button,'click',event => {
+      if (surface) event.stopPropagation()
       if (!pressed && document.activeElement === box) refresh()
       const range = pressed || saved
       pressed = null
@@ -782,8 +787,8 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
         finally { insertingParagraph = false }
       } else document.execCommand(command,false,value)
       refresh()
-    }
-    bar.append(button)
+    })
+    if (!surface) bar.append(button)
   }
   let insertingParagraph = false
   function softBreak(event) {
@@ -795,10 +800,10 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     if (document.execCommand?.('insertLineBreak')) event.preventDefault()
   }
   // Software keyboards may send only beforeinput.
-  box.addEventListener('beforeinput', event => {
+  listen(box,'beforeinput', event => {
     if (!insertingParagraph && event.inputType === 'insertParagraph') softBreak(event)
   })
-  box.addEventListener('keydown',event => {
+  listen(box,'keydown',event => {
     if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey &&
         event.keyCode !== 229) return softBreak(event)
     const command = {b:'bold',i:'italic'}[event.key.toLowerCase()]
@@ -812,7 +817,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     if (!box.isConnected) document.removeEventListener('selectionchange',selectionChanged)
     else refresh()
   }
-  document.addEventListener('selectionchange',selectionChanged)
+  listen(document,'selectionchange',selectionChanged)
 }
 
 window.JournalRatings = function (raw, initial) {

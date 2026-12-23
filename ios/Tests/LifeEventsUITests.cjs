@@ -7751,10 +7751,23 @@ for (const command of ['bold','italic','formatBlock','insertUnorderedList','inse
     await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
     await click('timeline')
     assert.equal(select('.le-timeline-tools [data-do=quick-format]'),null)
+    const body = select('[data-timeline-body="sample"]')
+    const toolbar = body.closest('.le-item').querySelector('.le-timeline-tools')
+    const scroll = select('#le-scroll')
+    scroll.scrollTop = 310
+    body.focus()
+    const range = doc.createRange()
+    range.setStart(body.firstChild.firstChild,1)
+    range.setEnd(body.firstChild.firstChild,3)
+    doc.getSelection().removeAllRanges()
+    doc.getSelection().addRange(range)
     await click('quick-style-'+command,'sample')
     assert.equal(select('[name=title]').value,'Example')
-    assert.equal(select('[data-page=format]').hidden,true)
-    assert.equal(select('#le-editor .le-format').hidden,false)
+    assert.equal(doc.getSelection().toString(),'ot')
+    assert.equal(select('[data-timeline-body="sample"]'),body)
+    assert.equal(body.closest('.le-item').querySelector('.le-timeline-tools'),toolbar)
+    assert.equal(scroll.scrollTop,310)
+    assert.equal(select('.le-inline-story'),null)
     assert.ok(calls.includes(command),JSON.stringify(calls))
   })
 }
@@ -7788,3 +7801,34 @@ for (const tool of ['edit','quick-tags','quick-people','quick-mood','quick-place
     assert.ok(select('.le-stream .le-story'))
   })
 }
+
+for (const phone of [true,false]) test('Timeline body saves in place and keeps scroll '+phone, async t=>{
+  const {select,click,remote,data}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  const box=select('[data-timeline-body="first"]')
+  const w=box.ownerDocument.defaultView
+  select('#le-scroll').scrollTop=274
+  box.focus()
+  box.innerHTML='<div>First <strong>word</strong></div><ul><li>Second</li></ul>'
+  box.dispatchEvent(new w.Event('input',{bubbles:true}))
+  await click('save','first')
+  assert.equal(data().events[0].notes,'First word\nSecond')
+  assert.equal(select('#le-scroll').scrollTop,274)
+  assert.equal(select('[data-timeline-body="first"] strong').textContent,'word')
+  assert.equal(select('[data-timeline-body="first"] li').textContent,'Second')
+})
+
+test('Timeline formatting from the toolbar works without a prior click in the body',async t=>{
+  const {select,click,remote}=await screen(t,false)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20',notes:'one\n\ntwo'}))
+  const box=select('[data-timeline-body="first"]')
+  const doc=box.ownerDocument
+  const html=box.innerHTML
+  let hits=0
+  doc.execCommand=name=>{ if(name==='bold') hits++; return true }
+  await click('quick-style-bold','first')
+  assert.equal(doc.activeElement,box)
+  assert.equal(box.innerHTML,html)
+  assert.equal(hits,1)
+  assert.equal(select('.le-inline-story'),null)
+})
