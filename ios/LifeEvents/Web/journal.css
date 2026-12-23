@@ -3434,7 +3434,6 @@ body {
 }
 #le-journal :is(.le-detail, .le-item) > .le-entry-links { margin:12px 0 }
 #le-journal :is(.le-detail, .le-item) > .le-entry-links,
-#le-journal .le-entry-links .le-trail,
 #le-journal .le-entry-links .le-names {
   display:flex;
   flex-flow:column nowrap;
@@ -3442,6 +3441,7 @@ body {
   gap:6px;
   min-width:0;
 }
+#le-journal .le-entry-links .le-trail { flex-flow:row nowrap }
 #le-journal .le-entry-links .le-person + .le-person:before { content:none }
 #le-journal .le-entry-links .le-peers { margin:0; max-width:100%; flex-wrap:nowrap; align-items:flex-start }
 #le-journal .le-story .le-cats:not(.le-entry-links) .le-peers {
