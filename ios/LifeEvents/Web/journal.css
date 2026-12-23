@@ -437,8 +437,7 @@
   display: block;
   height: var(--journal-gap);
 }
-#le-journal .le-rich > :not(.le-blank-row) + :not(.le-blank-row,[data-review-icon],[data-review-answer]),
-#le-journal .le-rich ol > li + li {
+#le-journal .le-rich > :not(.le-blank-row) + :not(.le-blank-row,[data-review-icon],[data-review-answer]) {
   padding-block-start: var(--journal-gap);
 }
 #le-journal .le-note {
