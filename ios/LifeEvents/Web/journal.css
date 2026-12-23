@@ -3465,6 +3465,23 @@ body {
   gap:6px;
   min-width:0;
 }
+#le-journal .le-link-row {
+  display:flex;
+  align-items:flex-start;
+  gap:6px;
+  max-width:100%;
+}
+#le-journal .le-link-row > .le-icon { flex:none; margin:0 }
+#le-journal .le-link-row > :is(.le-link-values, .le-peers) {
+  min-width:0;
+  padding-top:6px;
+}
+#le-journal .le-link-values {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:6px;
+}
 #le-journal .le-entry-links .le-trail { flex-flow:row nowrap }
 #le-journal .le-entry-links .le-person + .le-person:before { content:none }
 #le-journal .le-entry-links .le-peers { margin:0; max-width:100%; flex-wrap:nowrap; align-items:flex-start }
@@ -3496,6 +3513,8 @@ body {
     align-items:center;
     gap:6px 4px;
   }
+  #le-journal .le-entry-links > .le-link-row { width:100% }
+  #le-journal .le-link-row .le-link-values { flex-flow:row wrap; align-items:center; gap:6px 4px }
   /* Let each tag wrap with its own chevron, even across multiple paths. */
   #le-journal .le-entry-links .le-trail { display:contents }
   #le-journal .le-entry-links .le-peers { flex-basis:100% }

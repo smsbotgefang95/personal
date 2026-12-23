@@ -7657,6 +7657,8 @@ for (const phone of [false,true]) test('Journal list and Memory place links belo
   assert.doesNotMatch(card.querySelector('.le-item').textContent,/8:38 PM/)
   assert.ok(card.querySelector('.le-story-heading [data-do=bookmark]'))
   check(card)
+  assert.ok(card.querySelector('[data-do=quick-tags] + .le-link-values .le-entry-tag'))
+  assert.ok(card.querySelector('[data-do=quick-people] + .le-peers .le-person'))
   await click('read','first')
   assert.ok(select('.le-inline-story .page-summary [data-summary=people]'))
 })
@@ -7668,7 +7670,8 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   const tools = select('.le-timeline-tools')
   assert.ok(tools,select('main').textContent.slice(0,450))
   assert.deepEqual([...tools.children].map(el=>el.dataset.do || el.tagName),
-    ['quick-tags','quick-people','quick-photo','quick-place','quick-date','DIV','DETAILS'])
+    ['quick-photo','quick-place','quick-date','DIV','DETAILS'])
+  assert.equal(tools.closest('.le-item').querySelectorAll('.le-link-row > .le-icon').length,2)
   assert.equal(tools.querySelector('details [data-do=quick-more]').textContent,'Additional details')
   assert.ok(tools.querySelector('details [data-do=edit]'))
   assert.equal(tools.querySelector('[data-do=quick-style-bold],[data-do=quick-style-italic]'),null)

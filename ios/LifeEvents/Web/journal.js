@@ -305,9 +305,11 @@
   function pageIcon(name, size) {
     return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${pagePaths[name]}"/></svg>`
   }
+  function timelineShortcut(x, name, label, icon = pageIcon(name, 19)) {
+    return btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
+  }
   function timelineTools(x) {
-    const quick = (name, label, icon = pageIcon(name, 19)) =>
-      btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
+    const quick = (...args) => timelineShortcut(x, ...args)
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
     const direct = !browser
     const formats = direct ? '<div class="le-format" role="group" aria-label="Formatting">' +
@@ -318,7 +320,7 @@
       (direct ? '' : option('quick-date','Date and time')) +
       option('quick-more','Additional details')
     return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' +
-      quick('tags','Tags') + quick('people','People') + quick('photo','Add photo') +
+      quick('photo','Add photo') +
       quick('place','Place') +
       (direct ? quick('date','Date and time','Date') : '') +
       formats + entryActions(x, extra) + '</div>'
@@ -336,7 +338,13 @@
     const areaIds = sortedAreaIds(x.tags)
     return `${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${people}`
   }
-  function entryFooter(x) {
+  function entryFooter(x, shortcuts = false) {
+    if (shortcuts) {
+      return `<div class="le-cats le-entry-links">
+        <div class="le-link-row">${timelineShortcut(x,'tags','Tags')}<div class="le-link-values">${entryLinks(x,'')}</div></div>
+        <div class="le-link-row">${timelineShortcut(x,'people','People')}${peerRow(x,false)}</div>
+      </div>`
+    }
     return `<div class="le-cats le-entry-links">${entryLinks(x, peerRow(x))}</div>`
   }
   function tags(x, actions = false, separateLinks = false) {
@@ -351,9 +359,9 @@
     return label ? name + ' (' + label + ')' : name
   }
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
-  const peerRow = (x) =>
+  const peerRow = (x, showIcon = true) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
+      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
   const bulletNotes = Journal.bulletNotes
   const noteHTML = (text) =>
@@ -396,7 +404,7 @@
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
