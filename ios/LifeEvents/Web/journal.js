@@ -164,12 +164,16 @@
       'le-icon le-star',
       `aria-pressed="${x.fav}"`,
     )
-  const journalLabel = (x) => {
+  const journalTime = (x) => {
     if (!x.journal) return ''
     const t = x.raw.entryTime
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return 'Journal'
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return ''
     const hour = Number(t.slice(0, 2))
-    return 'Journal · ' + (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
+    return (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
+  }
+  const journalLabel = (x) => {
+    const time = journalTime(x)
+    return time ? 'Journal · ' + time : 'Journal'
   }
   const untagged = () => ordered().filter(x => x.journal && !x.entryTags.length)
   function mountTagSuggestions() {
@@ -302,7 +306,8 @@
     return `${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${people}`
   }
   function tags(x, actions = false, people = '') {
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${actions && x.journal ? '' : entryLinks(x, people)}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
+    const time = journalTime(x)
+    return `<div class="le-meta"><div class="le-cats">${time ? label(time, true) : ''}${actions && x.journal ? '' : entryLinks(x, people)}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
