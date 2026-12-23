@@ -2675,11 +2675,9 @@ body {
   display:block;
   & img { height:auto; max-height:none; object-fit:contain }
   & img + span { opacity:0 }
-  @media (min-width:760px) {
-    &:only-child:not(.le-map button) {
-      width:calc(100% * 2 / 3);
-      max-width:none;
-    }
+  &:only-child:not(.le-map button) {
+    width:calc(100% * 2 / 3);
+    max-width:none;
   }
 }
 
