@@ -138,6 +138,7 @@ window.JournalPeople = (() => {
       for (const [idx, {id, name}] of sortedSelection().entries()) {
         const tag = document.createElement('span')
         const caption = document.createElement('span')
+        if (tagMode) caption.dataset.tagName = name
         captionFor(caption,tagMode ? tagCaption(name) : name)
         if (decorateArea) tag.classList.add('le-tag')
         decorateArea?.(tag, caption, name)
