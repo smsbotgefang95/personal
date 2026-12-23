@@ -2781,6 +2781,10 @@
       if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
+        if (livePreview && livePreview.name === button.dataset.media) {
+          image.src = 'data:image/jpeg;base64,' + livePreview.preview
+          image.hidden = false
+        }
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
         image.hidden = false
       } catch (error) {
@@ -3458,7 +3462,39 @@
     conflictSnapshot = []
   const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
   const browser = window.LifeJournalWeb
-  const replica = browser ? browser.create(updated) : new Journal.Replica(native, updated)
+  let livePreview
+  async function nativeExchange(input) {
+    // Use the compact protocol only for one replacement with an identical base.
+    // Never discard a metadata change or a second edit to fit this path.
+    if (input.op !== 'push' || input.revision !== replica.cache.revision || state.view !== 'timeline')
+      return native(input)
+    const { events: before, ...prior } = replica.cache.data
+    const { events, ...rest } = input.data
+    if (events.length !== before.length || !Journal.equal(prior, rest)) return native(input)
+    let index = -1
+    for (let i = 0; i < events.length; i++) {
+      if (Journal.equal(events[i], before[i])) continue
+      if (index !== -1 || events[i].id !== before[i].id) return native(input)
+      index = i
+    }
+    if (index < 0) return native(input)
+    const event = events[index]
+    const change = { op:'event', revision:input.revision, index, event }
+    const name = Array.isArray(event.journalFiles) && event.journalFiles.find(n =>
+      !before[index].journalFiles?.includes(n) && /[.](jpeg|png|gif|heic)$/i.test(n))
+    if (name) {
+      try {
+        const preview = await native({op:'mediaPreview',name,compact:true})
+        if (preview?.length <= 131072) Object.assign(change,{name,preview})
+      } catch { /* Original files still transfer independently. */ }
+    }
+    const answer = await native(change)
+    if ([400,404,413].includes(answer?.status)) return native(input)
+    if (answer?.status !== 200) return answer
+    if (answer.value?.revision !== input.revision + 1) return {status:503}
+    return {status:200, revision:answer.value.revision, data:input.data}
+  }
+  const replica = browser ? browser.create(updated) : new Journal.Replica(nativeExchange, updated)
   const recovery = window.JournalRecovery({ app, replica, native, browser, esc, notify, render })
   function displayDate(x) {
     if (!x) return ''
@@ -5745,7 +5781,7 @@
         && document.querySelector('.le-sync strong')?.textContent.includes('Fully synchronized')) updated()
   }, 1000)
   window.addEventListener('online', () => replica.sync())
-  // Ask for the small, verified sync receipt while Timeline stays visible.
+  // Hold one authenticated request while Timeline is visible. A save wakes it.
   // Keep the normal full exchange as fallback if receipts are unavailable.
   let checkingTimeline = false, nextTimelineCheck = 0
   function canCheckTimeline() {
@@ -5758,17 +5794,24 @@
     checkingTimeline = true
     nextTimelineCheck = Date.now() + 4000
     try {
-      const result = await native({ op: 'dashboard' })
-      // Stay fast only with a recently connected peer. Back off on errors,
-      // single-device use or when the other app stops reporting.
-      const {server:revision, device, rows, now} = result?.value || {}
-      const peer = rows?.[device === 'iphone' ? 'mac' : 'iphone']
-      if (result?.status === 200 && now - peer?.checked <= 10) nextTimelineCheck = 0
-      if (result?.status === 200 && Number.isSafeInteger(revision) &&
-          revision > replica.cache.revision && canCheckTimeline()) await replica.sync()
+      const base = replica.cache.revision
+      const result = await native({ op:'watch', revision:base })
+      const {server:revision, index, event, name, preview} = result?.value || {}
+      if (result?.status !== 200 || !Number.isSafeInteger(revision)) return
+      nextTimelineCheck = 0
+      if (replica.cache.revision !== base || revision <= base || !canCheckTimeline()) return
+      const data = replica.cache.data
+      if (revision === base + 1 && Number.isInteger(index) && event?.id &&
+          data.events[index]?.id === event.id) {
+        const events = data.events.slice()
+        events[index] = event
+        livePreview = name && event.journalFiles?.includes(name) && typeof preview === 'string'
+          ? {name,preview} : null
+        await replica.sync(false, {status:200,revision,data:{...data,events}})
+      } else await replica.sync()
     } catch { /* The regular sync handles connectivity and retries. */ }
     finally { checkingTimeline = false }
-  }, 500)
+  }, 200)
   setInterval(
     () => {
       refreshDay()

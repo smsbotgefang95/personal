@@ -105,6 +105,14 @@ async function screen(t, phone, drafts, tagCatalog) {
             return { ok: true }
           }
           if (bridge.offline) return { status: 0 }
+          if (msg.op === 'watch') return {status:200,value:bridge.dashboard}
+          if (msg.op === 'event') {
+            bridge.change = copy(msg)
+            const next = copy(data)
+            next.events[msg.index] = msg.event
+            const answer = await w.webkit.messageHandlers.journal.postMessage({op:'push',revision:msg.revision,data:next})
+            return answer.status === 200 ? {status:200,value:{revision:answer.revision}} : answer
+          }
           if (msg.op === 'dashboard') return {status:200, value:bridge.dashboard}
           if (msg.op === 'push') {
             bridge.pushes.push(copy(msg))
@@ -7812,7 +7820,7 @@ test('Timeline formatting from the toolbar works without a prior click in the bo
 
 for (const phone of [true,false]) test('open Timeline receives photo changes without resume and preserves typing '+phone,async t=>{
   const {bridge,select,cache}=await screen(t,phone)
-  assert.equal(bridge.interval,500)
+  assert.equal(bridge.interval,200)
   bridge.publish(d=>Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'Walk',journalFiles:[photoFile]}))
   await bridge.tick()
   assert.ok(select('[data-media="'+photoFile+'"]'))
@@ -7844,8 +7852,7 @@ test('open Timeline skips hidden, unchanged and overlapping checks',async t=>{
   Object.defineProperty(doc,'hidden',{value:false})
   bridge.dashboard={server:cache().revision,rows:{}}
   await Promise.all([bridge.tick(),bridge.tick()])
-  await bridge.tick() // no recent peer, so throttle the next check
-  assert.deepEqual(requests,['dashboard'])
+  assert.deepEqual(requests,['watch'])
 })
 for (const phone of [true,false]) test('Timeline autosaves repeated edits without leaving the card '+phone, async t=>{
   const {select,remote,data,bridge}=await screen(t,phone)
@@ -7970,4 +7977,22 @@ test('open Timeline immediately saves a photo unlink without a typing pause',asy
     await new Promise(resolve=>setTimeout(resolve,10))
   assert.equal(data().events[0].journalFiles?.length || 0,0)
   assert.ok(select('.le-stream #le-editor'))
+})
+
+test('open Timeline shows the received preview before the original without pulling the journal',async t=>{
+  const {bridge,select,cache}=await screen(t,false)
+  const api=select('main').ownerDocument.defaultView.webkit.messageHandlers.journal
+  const send=api.postMessage.bind(api)
+  const requests=[]
+  api.postMessage=async msg=>{
+    requests.push(msg.op)
+    if(msg.op==='mediaPreview')throw Error('missing')
+    return send(msg)
+  }
+  bridge.publish(d=>Object.assign(d.events[0],{entryType:'journal',journalFiles:[photoFile]}))
+  Object.assign(bridge.dashboard,{index:0,event:{...cache().data.events[0],entryType:'journal',journalFiles:[photoFile]},name:photoFile,preview:'AQID'})
+  await bridge.tick()
+  assert.equal(requests.includes('pull'),false)
+  assert.equal(select('[data-media] img').hidden,false)
+  assert.match(select('[data-media] img').src,/AQID$/)
 })

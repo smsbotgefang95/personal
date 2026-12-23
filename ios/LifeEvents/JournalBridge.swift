@@ -165,14 +165,15 @@ struct JournalTransport {
                 ["kind":"registerPush", "environment":environment, "token":token])
         }
         if let action {
-            guard let kind = action["kind"] as? String, ["history", "backup", "code", "dashboard"].contains(kind),
+            guard let kind = action["kind"] as? String, ["history", "backup", "code", "dashboard", "watch", "event"].contains(kind),
                   push == nil else { throw JournalError.invalid }
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("1", forHTTPHeaderField: "X-Life-Action")
+            let change = kind == "watch" || kind == "event"
+            request.setValue(change ? "changes" : "1", forHTTPHeaderField: "X-Life-Action")
             var fields = ["kind": kind]
             if kind == "history" { fields["id"] = action["id"] as? String }
-            request.httpBody = try JSONSerialization.data(withJSONObject: kind == "dashboard" ? action : fields)
+            request.httpBody = try JSONSerialization.data(withJSONObject: change || kind == "dashboard" ? action : fields)
         }
         if let push {
             guard let version = Self.revision(push["revision"]), let journal = push["data"] as? [String: Any],
@@ -197,7 +198,7 @@ struct JournalTransport {
         guard status == 200 || status == 409 else {
             return ["status": status, "error": [401, 403].contains(status) ? "unauthorized" : "unavailable"]
         }
-        if action != nil || registration != nil {
+        if (action != nil || registration != nil) && status == 200 {
             guard status == 200, bytes.count <= Self.maxBytes * 3,
                   let result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
             else { throw JournalError.response }
@@ -600,14 +601,39 @@ actor JournalBridge {
         case "write":
             try write(input)
             return ["ok": true]
-        case "pull", "push", "service", "dashboard":
+        case "pull", "push", "service", "dashboard", "watch", "event":
             guard canWrite else { throw JournalError.storage }
             do {
                 guard let credential = try keychain.importIfNeeded(from: bootstrap) else {
                     return ["status": 401, "error": "unauthorized"]
                 }
                 if op == "dashboard", let latest { return try await report(latest, key: credential) }
-                guard op != "dashboard", input["kind"] as? String != "dashboard" else { throw JournalError.invalid }
+                if op == "watch" || op == "event" {
+                    guard let base = JournalTransport.revision(input["revision"]), base > 0 else { throw JournalError.invalid }
+                    var fields: [String: Any] = ["kind":op, "revision":base]
+                    if op == "event" {
+                        for key in ["index","event","name","preview"] { fields[key] = input[key] }
+                    }
+                    let result = try await transport.request(key:credential, action:fields)
+                    if let reply = result["value"] as? [String:Any],
+                       JournalTransport.revision(reply[op == "watch" ? "server" : "revision"]) == base + 1,
+                       JournalTransport.revision(latest?["revision"]) == base,
+                       var data = latest?["data"] as? [String:Any],
+                       var events = data["events"] as? [[String:Any]] {
+                        let change = op == "watch" ? reply : fields
+                        if let i = JournalTransport.revision(change["index"]), events.indices.contains(i),
+                           let event = change["event"] as? [String:Any], let id = event["id"] as? String,
+                           events[i]["id"] as? String == id {
+                            events[i] = event
+                            data["events"] = events
+                            let next: [String:Any] = ["revision":base + 1,"data":data,"status":200]
+                            latest = next
+                            scheduleFiles(next,key:credential)
+                        }
+                    }
+                    return result
+                }
+                guard op != "dashboard", !["dashboard","watch","event"].contains(input["kind"] as? String ?? "") else { throw JournalError.invalid }
                 let result = try await transport.request(key: credential, push: op == "push" ? input : nil,
                                                    action: op == "service" ? input : nil)
                 if op != "service", result["status"] as? Int == 200 { latest = result; scheduleFiles(result,key:credential) }
