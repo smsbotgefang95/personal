@@ -154,6 +154,20 @@ struct LifeEventsBridgeTests {
             let photo = Data(repeating:37,count:5_741_729)
             let name = UUID().uuidString + ".jpeg"
             let (ticket,frame) = try NearbyPhoto.seal(photo,name:name)
+            var window = PhotoWindow(frame:frame)
+            var receiver = PhotoParts(count:window.packets.count)
+            var assembled:Data?
+            let slow = PhotoParts.parse(window.take(lane:1)!.dropFirst(4))!
+            precondition(!window.acknowledge(index:slow.index,lane:0))
+            while let packet = window.take(lane:0) {
+                let part = PhotoParts.parse(packet.dropFirst(4))!
+                precondition(window.acknowledge(index:part.index,lane:0))
+                precondition(!window.acknowledge(index:part.index,lane:0))
+                precondition(receiver.insert(part) == nil)
+            }
+            precondition(!window.complete && window.acknowledge(index:slow.index,lane:1))
+            assembled = receiver.insert(slow)
+            precondition(window.complete && assembled == frame.dropFirst(16))
             for n in 1...4 {
                 var receiver = PhotoParts(count:n)
                 let packets = PhotoParts.split(frame,count:n)

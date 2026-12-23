@@ -39,7 +39,7 @@ private enum JournalMedia {
         } else {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    (compact ? kCGImageSourceCreateThumbnailFromImageIfAbsent : kCGImageSourceCreateThumbnailFromImageAlways): true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
                     kCGImageSourceThumbnailMaxPixelSize: compact ? 240 : 720
                   ] as CFDictionary) else { throw JournalError.storage }
