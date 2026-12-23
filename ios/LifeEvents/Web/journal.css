@@ -318,6 +318,24 @@
   gap: clamp(20px, 3.2cqw, 35px);
   position: relative;
 }
+#le-journal .le-story-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+#le-journal .le-story-heading h3 { min-width: 0; }
+#le-journal .le-story-heading .le-star { flex-shrink: 0; }
+#le-journal .le-date .le-story-time {
+  width: 100%;
+  text-align: center;
+  font: 500 11px/1.25 var(--sans);
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: normal;
+  color: var(--sub);
+}
+#le-journal .le-story-heading:has(.le-timeline-tools) { flex-wrap: wrap; }
 #le-journal .le-story .le-date {
   display: flex;
   align-items: center;
@@ -3208,7 +3226,8 @@ body {
   background:var(--paper);
 }
 #le-journal[data-memory-tools] .le-top > :is(.le-logo, nav) { display:none !important }
-#le-journal[data-page-editor] :is(#le-cover,nav,.le-logo,#le-body-label,[hidden]) { display:none !important }
+#le-journal[data-page-editor] :is(nav,.le-logo,#le-body-label,[hidden]),
+#le-journal[data-page-editor]:not([data-memory-tools]) #le-cover { display:none !important }
 #le-journal:is([data-page-editor],[data-memory-tools])[data-child] .le-top {
   display:grid; grid-template-columns:1fr auto 1fr; gap:6px; align-items:center;
   padding:10px 18px; background:var(--paper); border:none;
@@ -3424,7 +3443,7 @@ body {
 }
 #le-journal[data-memory-tools] .le-entry-tools :is(button,summary):hover { background:var(--paper) }
 #le-journal[data-memory-tools] .le-entry-tools button[data-do=askDelete] { color:light-dark(#aa4540,#ff9994) }
-#le-journal[data-memory-tools] .le-entry-tools button.le-header-save[data-do=back] {
+#le-journal[data-memory-tools] .le-entry-tools button.le-header-save:is([data-do=back],[data-do=save]) {
   color:white; background:#167344; width:34px; height:34px; justify-self:center; border-radius:50%;
 }
 @media(max-width:650px) {
@@ -3465,3 +3484,16 @@ body {
   background:var(--shade); color:var(--ink)
 }
 #le-journal .le-timeline-tools .le-entry-actions > div { width:198px }
+#le-journal[data-memory-tools][data-page-editor] .le-detail { max-width:710px; margin:auto }
+#le-journal[data-memory-tools][data-page-editor] #le-editor .le-note-editor { min-height:5em }
+
+@media (max-width:759px) {
+  #le-journal .le-story-heading .le-timeline-tools {
+    display:grid;
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    width:100%;
+  }
+  #le-journal .le-timeline-tools > button.le-icon,
+  #le-journal .le-timeline-tools summary { width:100%; height:44px }
+  #le-journal .le-timeline-tools .le-entry-actions { min-width:0 }
+}
