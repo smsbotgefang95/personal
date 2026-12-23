@@ -3608,10 +3608,7 @@
     const utilities=browser?tags+resume.join(''):`<div class="lc-timeline-tools">
       ${tray('tags','Tags',tags)}${tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))}</div>`
     const stream = (arr, first = true) => `<section aria-label="Memories" class="le-stream">${first ? tabs + utilities : ''}${arr.join('')}</section>`
-    if (!browser && narrow.matches) return stream(show) + reflect(p)
-    const flash = filter === 'journal' ? flashcard(list) : ''
-    if (narrow.matches) return stream(show.slice(0, 1)) + flash + stream(show.slice(1), false) + reflect(p)
-    return `<div class="le-grid">${stream(show)}<aside class="le-rail">${flash}${reflect(p)}</aside></div>`
+    return stream(show)
   }
   // Only the completed entry enters the replica. Each edit retains the original
   // values so resuming after sync uses the usual field-by-field conflict checks.
