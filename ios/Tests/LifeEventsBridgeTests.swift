@@ -154,7 +154,7 @@ struct LifeEventsBridgeTests {
             let photo = Data(repeating:37,count:5_741_729)
             let name = UUID().uuidString + ".jpeg"
             let (ticket,frame) = try NearbyPhoto.seal(photo,name:name)
-            for lanes in 1...4 {
+            for lanes in 1...6 {
                 var bulk = PhotoWindow(frame:frame)
                 var credits = [(Int,Int)]()
                 for _ in 0..<PhotoWindow.depth(lanes:lanes) {
@@ -163,7 +163,7 @@ struct LifeEventsBridgeTests {
                         credits.append((part.index,lane))
                     }
                 }
-                precondition((30...32).contains(credits.count))
+                precondition((10...12).contains(credits.count))
                 for (index,lane) in credits.reversed() {
                     precondition(bulk.acknowledge(index:index,lane:lane))
                 }
@@ -180,7 +180,14 @@ struct LifeEventsBridgeTests {
                 precondition(!window.acknowledge(index:part.index,lane:0))
                 precondition(receiver.insert(part) == nil)
             }
-            precondition(!window.complete && window.acknowledge(index:slow.index,lane:1))
+            precondition(!window.complete && window.needsRecovery)
+            precondition(window.recover(on:1) == nil)
+            let duplicate = PhotoParts.parse(window.recover(on:0)!.dropFirst(4))!
+            precondition(duplicate.index == slow.index && duplicate.data == slow.data)
+            precondition(window.recover(on:2) == nil)
+            precondition(!window.acknowledge(index:slow.index,lane:2))
+            precondition(window.acknowledge(index:slow.index,lane:0))
+            precondition(!window.acknowledge(index:slow.index,lane:1))
             assembled = receiver.insert(slow)
             precondition(window.complete && assembled == frame.dropFirst(16))
             for n in 1...4 {

@@ -2719,7 +2719,6 @@ body {
   color: var(--pine);
   text-decoration: underline;
 }
-#le-journal .le-stream > .le-filters:has(+ .le-tag-review) { margin-bottom: 0 }
 #le-journal .le-tag-review {
   display: flex;
   width: fit-content;
@@ -3109,7 +3108,6 @@ body {
 #le-journal [data-group="alignment"] .le-link small { color:var(--body); font-weight:400 }
 #le-journal .lc-directory-group summary:hover { color:var(--pine) }
 #le-journal .lc-directory .lc-tools-row { margin-top:10px }
-#le-journal .le-stream > .le-filters:has(+ .lc-timeline-tools:not(:empty)) { margin-bottom:0 }
 #le-journal .lc-timeline-tools:not(:empty) {
   display:flex; flex-wrap:wrap; align-items:flex-start; gap:0 20px; margin-bottom:10px;
 }
