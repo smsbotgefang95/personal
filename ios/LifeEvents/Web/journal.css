@@ -3447,3 +3447,4 @@ body {
 #le-journal .le-detail-header .le-peers .le-person {
   white-space:normal; overflow-wrap:anywhere; text-align:start;
 }
+#le-journal .le-place-results > button { display:block; width:100%; text-align:left; white-space:normal; padding:10px; height:auto }

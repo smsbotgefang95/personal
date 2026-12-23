@@ -50,6 +50,8 @@ async function screen(t, phone, drafts) {
         async postMessage(input) {
           if(['dailyLayout','homeLayout'].includes(input.op)){bridge[input.op]=copy(input.layout);return true}
           const msg = copy(input)
+          if(msg.op==='searchPlace')return bridge.places || []
+          if(msg.op==='memoryMap'){bridge.map=msg;return true}
           if(msg.op==='openItinerary'){bridge.opened=msg.url;return true}
           if(['joyActivities','businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
           if(msg.op==='localHealth'){
@@ -7597,4 +7599,29 @@ for (const phone of [true,false]) test('Mood Done saves both ratings once and re
   reopened.close()
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(bridge.pushes.length,1)
+})
+
+for (const clear of [false,true]) test('Place suggests Apple Maps results, previews and saves the selected pin, clear='+clear, async t => {
+  const {select,click,field,data,bridge} = await screen(t,false)
+  bridge.places = [{placeName:'Seattle, WA',latitude:47.61,longitude:-122.33}]
+  await click('compose')
+  await click('new')
+  field('notes','Walk')
+  select('[data-page="place"]').click()
+  field('journalPlace','Seattle')
+  const input = select('[name=journalPlace]')
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await new Promise(resolve=>setTimeout(resolve,400))
+  select('.le-place-results button').click()
+  assert.equal(bridge.map.pins[0].name,'Seattle, WA')
+  assert.ok(select('.le-live-map'))
+  if (clear) {
+    field('journalPlace','')
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    assert.equal(select('.le-live-map'),null)
+  }
+  await click('choose','Health')
+  await click('save')
+  assert.deepEqual(data().events.at(-1).journalPin,clear ? undefined : bridge.places[0])
+  assert.equal(data().events.at(-1).journalPlace,clear ? '' : 'Seattle, WA')
 })

@@ -433,11 +433,13 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       if (warning.textContent === personWarning) warning.textContent = ''
     })
   }
+  const location = {pin: draft && "journalPin" in draft ? draft.journalPin : raw?.journalPin ?? null}
   const imported = [...(draft?.appleResources ?? raw?.appleResources ?? [])]
   const files = [...(draft?.journalFiles ?? raw?.journalFiles ?? [])]
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
+      journalPin:location.pin,
       ...(!decision ? {noteFormat} : {}),
       ...(raw?.appleResources?.length ? {appleResources:imported.slice()} : {}),
       ...(files.length || raw?.journalFiles?.length ? {journalFiles:files.slice()} : {}),
@@ -452,6 +454,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function save() {
     const controls = document.getElementById('le-editor').elements
     const fields = {}
+    if (!Journal.equal(location.pin,raw?.journalPin ?? null)) fields.journalPin = location.pin
     if (!Journal.equal(imported,raw?.appleResources ?? [])) fields.appleResources = imported.slice()
     if (!Journal.equal(files,raw?.journalFiles ?? [])) fields.journalFiles = files.slice()
     for (const [key, original] of Object.entries(initial)) {
@@ -534,7 +537,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, raw, files, imported, syncAreas }
+  return { html, mount, save, snapshot, guided, raw, files, imported, location, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.

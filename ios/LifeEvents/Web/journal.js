@@ -2613,9 +2613,10 @@
   }
 
   function memoryPins(raw) {
-    if (!Array.isArray(raw.appleJournalLocations)) return []
+    const imported = Array.isArray(raw.appleJournalLocations) ? raw.appleJournalLocations : []
     const pins = new Map()
-    for (const p of raw.appleJournalLocations) {
+    const selected = raw.journalPin?.placeName === raw.journalPlace ? raw.journalPin : null
+    for (const p of [selected,...imported]) {
       const {latitude, longitude} = p || {}
       if (!Number.isFinite(latitude) || Math.abs(latitude)>90 ||
           !Number.isFinite(longitude) || Math.abs(longitude)>180) continue
@@ -3745,6 +3746,50 @@
     panel.className = 'page-panel'
     form.prepend(panel)
     panel.append(pair,place)
+    const results = document.createElement('div')
+    results.className = 'le-place-results'
+    results.setAttribute('aria-live','polite')
+    panel.append(results)
+    let placeTimer, placeGeneration = 0
+    function previewPlace() {
+      const pin = editor.location.pin
+      results.innerHTML = pin ? inlineMap({detail:true,raw:{journalPin:pin,journalPlace:journalPlace.value}}) : ''
+      mountMap(results)
+    }
+    function lookupPlace(event) {
+      clearTimeout(placeTimer)
+      const current = ++placeGeneration
+      if (editor.location.pin?.placeName !== journalPlace.value) editor.location.pin = null
+      previewPlace()
+      const query = journalPlace.value.trim()
+      if (browser || event?.isComposing || editor.location.pin || [...query].length < 2 || query.length > 200) return
+      const valid = () => current === placeGeneration && form.isConnected && !place.hidden
+      results.textContent = 'Searching Apple Maps…'
+      placeTimer = setTimeout(async () => {
+        if (!valid()) return
+        try {
+          const rows = await native({op:'searchPlace',query})
+          if (!valid()) return
+          results.textContent = rows.length ? '' : 'No matches. Try adding a city or save as text.'
+          for (const row of rows) {
+            const choice = document.createElement('button')
+            choice.type = 'button'
+            choice.className = 'le-ghost'
+            choice.textContent = row.placeName
+            choice.onclick = () => {
+              editor.location.pin = row
+              journalPlace.value = row.placeName
+              journalPlace.dispatchEvent(new Event('input',{bubbles:true}))
+            }
+            results.append(choice)
+          }
+        } catch {
+          if (valid()) results.textContent = 'Apple Maps is unavailable. You can still save as text.'
+        }
+      },320)
+    }
+    journalPlace.addEventListener('input',lookupPlace)
+    journalPlace.addEventListener('compositionend',lookupPlace)
     const bar = form.querySelector('.le-format')
     const groups = {
       tags: form.elements.entryTags.parentElement,
@@ -3868,7 +3913,16 @@
       options.hidden = !Object.hasOwn(sections,name)
       if (!options.hidden) options.scrollIntoView({block:'start'})
       else scroller.scrollTop = 0
-      if (name === 'place') journalPlace.focus()
+      results.hidden = name !== 'place'
+      if (name === 'place') {
+        journalPlace.focus()
+        lookupPlace()
+      } else {
+        ++placeGeneration
+        clearTimeout(placeTimer)
+        results.replaceChildren()
+        mountMap(results)
+      }
     }
     show(!browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
