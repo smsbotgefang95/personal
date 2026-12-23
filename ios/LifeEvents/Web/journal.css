@@ -3541,7 +3541,12 @@ body {
 #le-journal .le-timeline-tools > button.le-icon:is(:hover,:focus-visible) {
   background:var(--shade); color:var(--ink)
 }
-#le-journal .le-timeline-tools .le-entry-actions > div { width:198px }
+#le-journal .le-story-heading > .le-entry-actions { margin-left:auto }
+#le-journal .le-story-heading:has(> .le-entry-actions) h3 { max-width:calc(100% - 50px) }
+#le-journal .le-story-heading > .le-entry-actions > div {
+  width:198px; max-height:60vh; overflow-y:auto;
+}
+#le-journal .le-story-heading > .le-entry-actions + .le-direct-tools { width:100%; margin:0 }
 #le-journal[data-memory-tools][data-page-editor] .le-detail { max-width:710px; margin:auto }
 #le-journal[data-memory-tools][data-page-editor] #le-editor .le-note-editor { min-height:5em }
 
@@ -3571,14 +3576,9 @@ body {
 #le-journal .le-timeline-tools.le-direct-tools {
   display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px;
 }
-#le-journal #le-content:not(.le-window-inactive)
-  .le-item:has(> [data-timeline-body]:focus, .le-format:focus-within, .le-format-held) .le-timeline-tools.le-direct-tools
-  > :is([data-do="quick-photo"], [data-do="quick-place"], [data-do="quick-date"], .le-entry-actions:not([open])) {
-  display:none;
-}
 #le-journal .le-mac-timeline.le-window-inactive .le-direct-tools .le-format,
 #le-journal .le-item:has(> [data-timeline-body]):not(:has(> [data-timeline-body]:focus, .le-format:focus-within))
-  .le-direct-tools .le-format:not(.le-format-held) {
+  .le-direct-tools:not(:has(.le-format-held)) {
   display:none;
 }
 #le-journal .le-direct-tools .le-format { margin:0 4px; justify-content:flex-end }
