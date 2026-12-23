@@ -7484,6 +7484,10 @@ for (const phone of [true,false]) test('All fields combines terms across fields 
     q.dispatchEvent(new w.Event('input',{bubbles:true}))
     return q
   }
+  for (const term of ['LAKE walk', '#LAKE walk', '  ＃lake walk']) {
+    type(term)
+    count(2)
+  }
   type('LAKE walk')
   count(2)
   await click('addContent')

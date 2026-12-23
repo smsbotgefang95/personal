@@ -13528,7 +13528,7 @@ window.CompassFlow = (() => {
     return values.some(value => matchesValue(value, filter))
   }
   function queryFilter(value, exact = false) {
-    const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    const text = ['All', 'Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
     if (!text) return null
     const term = text.toLowerCase()
     const filter = {name: scope, text, term, exact}

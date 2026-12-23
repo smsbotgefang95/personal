@@ -1643,11 +1643,16 @@ test('memory exclusions work alone, with bookmarks and across scopes without cha
   }
   const enter = isComposing => query().dispatchEvent(new w.KeyboardEvent('keydown', {key:'Enter', bubbles:true, isComposing}))
   const count = n => assert.match(get('#le-found').textContent, new RegExp('^' + n + ' memor'))
+  for (const term of ['中文', '#中文', '  ＃中文']) {
+    type(term)
+    count(1)
+  }
+  type('')
   await click('searchMode', 'exclude')
-  type('中文')
+  type('#中文')
   count(2)
   enter(true)
-  assert.equal(query().value, '中文')
+  assert.equal(query().value, '#中文')
   enter(false)
   assert.equal(query().value, '')
   get('#le-only').click()
