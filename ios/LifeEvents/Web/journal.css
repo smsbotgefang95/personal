@@ -3395,7 +3395,6 @@ body {
 #le-journal .page-summary svg { flex:none; stroke-width:2 }
 #le-journal:is([data-page-editor],[data-memory-tools]) .le-leading [data-do=back] svg { color:light-dark(#4849b5,#b7baff) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=photo] svg { color:light-dark(#367027,#9adf79) }
-#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=audio] svg { color:light-dark(#c02b25,#ff8981) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=place] svg { color:light-dark(#135fca,#80baff) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=mood] svg { color:light-dark(#896000,#ffd34e) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=more] svg { color:light-dark(#8035b2,#dba5ff) }
@@ -3419,7 +3418,7 @@ body {
 #le-journal[data-memory-tools] .le-entry-tools {
   flex:1 0 100%; min-width:0; box-sizing:border-box; padding:4px;
   background:var(--soft); border-radius:14px; margin-bottom:6px;
-  display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:center;
+  display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); align-items:center;
 }
 #le-journal :is(.le-memory-strip,.le-memory-actions) { display:contents }
 #le-journal[data-memory-tools] .le-entry-tools :is(button:not(.le-entry-option),summary) {

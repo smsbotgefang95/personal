@@ -155,7 +155,8 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(select('[name=title]').ownerDocument.activeElement,select('[name=title]'))
   assert.ok(select('.page-options').hidden)
   assert.equal(tool('camera'),null)
-  for (const name of ['photo','audio']) assert.ok(tool(name))
+  assert.equal(tool('audio'),null)
+  assert.ok(tool('photo'))
   const checkFormat = visible => {
     assert.equal(select('.le-format').hidden,!visible)
     assert.equal(tool('format').getAttribute('aria-expanded'),String(visible))
@@ -300,12 +301,9 @@ for (const kind of ['write','new']) test('Mac attachment picker handles cancel, 
   await choose({name:photoFile})
   assert.ok(!dialog.open && !select('.page-extras').hidden)
   assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1']])
-  select('[data-page=audio]').click()
-  await choose({name:audioFile})
-  assert.ok(!dialog.open)
-  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1'],[audioFile,'♫ Audio 2']])
-  assert.deepEqual(calls,[false,false,false,true])
-  await saveWithAttachments(ui,kind,[photoFile,audioFile])
+  assert.equal(select('[data-page=audio]'),null)
+  assert.deepEqual(calls,[false,false,false])
+  await saveWithAttachments(ui,kind,[photoFile])
 })
 
 async function mergeScreen(t, phone) {
@@ -6788,8 +6786,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
   })
 }
 
-for (const mode of ['photo','audio'])
-for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted through cancel and retry for '+kind, async t => {
+for (const kind of ['write','new']) test('iPhone keeps photo input mounted through cancel and retry for '+kind, async t => {
   const ui = await screen(t,true)
   const {select,click} = ui
   if (kind === "write") await ui.remote(d => { d.tagCatalog = [{name:"Custom",area:"Health"}] })
@@ -6798,16 +6795,16 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
   w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
   await click('compose')
   await click(kind)
-  const photo = mode === 'photo'
-  const ext = photo ? 'png' : 'wav'
-  const storedFile = photo ? photoFile : audioFile
+  const ext = 'png'
+  const storedFile = photoFile
   assert.equal(select('[data-page=camera]'),null)
-  select(photo ? '[data-page=audio]' : '[data-page=photo]').click()
+  assert.equal(select('[data-page=audio]'),null)
+  select('[data-page=photo]').click()
   select('.page-capture .cancel').click()
-  select('[data-page='+mode+']').click()
+  select('[data-page=photo]').click()
   const dialog = select('.page-capture')
   const input = dialog.querySelector('input[type=file]')
-  assert.equal(input.accept,photo ? 'image/*' : '.m4a,.wav,.mp3')
+  assert.equal(input.accept,'image/*')
   assert.equal(input.hasAttribute('capture'),false)
   let opens = 0
   input.onclick = () => opens++
@@ -6830,7 +6827,7 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
   for (let i=0; dialog.open && i<50; i++) await new Promise(resolve=>setTimeout(resolve,10))
   assert.equal(imports,1)
   assert.ok(!dialog.open)
-  assert.deepEqual(attachmentPreviews(select),[[storedFile,photo ? 'Photo 1' : '♫ Audio 1']])
+  assert.deepEqual(attachmentPreviews(select),[[storedFile,'Photo 1']])
   assert.equal(input.onchange,null)
   await saveWithAttachments(ui,kind,[storedFile])
 })
@@ -7473,7 +7470,8 @@ for (const phone of [true,false]) test('Memory toolbar beside Favorite opens Tag
   assert.ok(select('.le-leading [data-page=date]'))
   assert.ok(select('[data-page=format] + .le-star + .le-entry-actions + .le-memory-actions'))
   assert.equal(select('.le-entry-tools [data-page=camera]'),null)
-  for (const tool of ['people','tags','place','mood','photo','audio','format','more'])
+  assert.equal(select('.le-entry-tools [data-page=audio]'),null)
+  for (const tool of ['people','tags','place','mood','photo','format','more'])
     assert.ok(select('.le-entry-tools [data-page="'+tool+'"]'),tool)
   assert.ok(select(".le-memory-actions [data-do=askDelete] svg"))
   assert.equal(select(".le-entry-actions [data-do=askDelete]").textContent,"Delete")
@@ -7633,4 +7631,21 @@ for (const clear of [false,true]) test('Place suggests Apple Maps results, previ
   await click('save')
   assert.deepEqual(data().events.at(-1).journalPin,clear ? undefined : bridge.places[0])
   assert.equal(data().events.at(-1).journalPlace,clear ? '' : 'Seattle, WA')
+})
+
+for (const phone of [true,false]) test('Existing recording opens from Memory, phone='+phone, async t => {
+  const {click,select,remote} = await screen(t,phone)
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',journalFiles:[audioFile]}))
+  await click('read','first')
+  const audio = select('[data-media="'+audioFile+'"]')
+  assert.match(audio.textContent,/Audio 1/)
+  const bridge = audio.ownerDocument.defaultView.webkit.messageHandlers.journal
+  const send = bridge.postMessage.bind(bridge)
+  let opened
+  bridge.postMessage = async msg => {
+    if (msg.op === 'mediaOpen') { opened = msg.name; return }
+    return send(msg)
+  }
+  audio.click()
+  assert.equal(opened,audioFile)
 })
