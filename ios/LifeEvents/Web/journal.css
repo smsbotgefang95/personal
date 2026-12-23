@@ -3484,6 +3484,9 @@ body {
   max-width:100%;
 }
 #le-journal .le-link-row > .le-icon { flex:none; margin:0 }
+/* Let the name set the row height while keeping the full icon hit area. */
+#le-journal .le-item > .le-entry-links:last-child .le-link-row:has(.le-person) > .le-icon { margin-bottom:-10px }
+#le-journal .le-item:has(> .le-entry-links:last-child .le-link-row .le-person) { padding-bottom:7.5px }
 #le-journal .le-link-row > :is(.le-link-values, .le-peers) {
   min-width:0;
   padding-top:6px;
