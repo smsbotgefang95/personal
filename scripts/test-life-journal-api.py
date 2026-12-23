@@ -252,7 +252,9 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(change("event", index=0, event=event, name=name, preview="AQID"),
                              (200, {"revision":2}))
             self.assertEqual(watching.result(timeout=2), (200, dict(server=2,index=0,event=event,name=name,preview="AQID")))
-        self.assertEqual(change("event", index=0, event=event)[0], 409)
+        with patch.object(journal, "checked_snapshot", side_effect=AssertionError("duplicate validation")):
+            self.assertEqual(change("event", index=0, event=event)[0], 409)
+            self.assertEqual(change("watch", SECOND)[1]["event"], event)
         expected = deepcopy(SOURCE)
         expected["events"][0] = event
         self.assertEqual(self.request()[1]["data"], expected)
