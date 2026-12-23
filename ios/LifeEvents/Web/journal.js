@@ -507,9 +507,14 @@
         </div></article>`
     }
     const quick = x.journal && !browser && state.view === 'timeline'
+    const webText = browser && x.journal && state.view === 'timeline' &&
+      !reviewKinds.includes(x.raw.reviewPeriod?.kind)
+    const actions = webText ? entryActions(x,
+      btn('edit','Edit entry','le-entry-option',x.id) +
+      btn('bookmark',x.fav ? 'Remove bookmark' : 'Bookmark','le-entry-option',x.id)) : star(x)
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -2921,7 +2926,7 @@
   }
 
   function inlineMemory() {
-    if (browser || (!state.timelineEdit && state.view !== 'read')) return false
+    if (!state.timelineEdit && (browser || state.view !== 'read')) return false
     const x = get(state.ref)
     return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
   }
@@ -4941,7 +4946,6 @@
     if (textSurface?.box === box) return
     const id = box.dataset.timelineBody
     const item = box.closest('.le-item')
-    const bar = item.querySelector('.le-format')
     const pencil = item.querySelector('[data-do=edit]')
     if (!pencil || !get(id) || saving) return
     if (textSurface) {
@@ -4958,6 +4962,8 @@
     host.innerHTML = create()
     main.append(host)
     const controller = new AbortController()
+    const bar = browser ? browser.timelineMenu(box, controller.signal, () => run('save'), !!drafts[draftKey]) :
+      item.querySelector('.le-format')
     const original = pencil.cloneNode(true)
     textSurface = {box,bar,pencil,original,host,controller}
     // Reuse the journal form's validation, rich text codec and conflict-aware
@@ -4965,6 +4971,14 @@
     editor.mount(personIndex,replica.cache.data.peopleAliases,
       name => PeopleMerge.resolve(replica.cache.data,name),{box,bar,signal:controller.signal})
     host.querySelector('form').addEventListener('input', autosave)
+    if (browser) {
+      const saveText = pencil.cloneNode(false)
+      saveText.textContent = 'Save text'
+      saveText.dataset.do = 'save'
+      pencil.before(saveText)
+      controller.signal.addEventListener('abort', () => saveText.remove(), {once:true})
+      return
+    }
     pencil.innerHTML = I('check',19)
     pencil.dataset.do = 'save'
     pencil.title = 'Save text'
