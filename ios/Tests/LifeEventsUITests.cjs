@@ -7749,7 +7749,7 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
     ['quick-photo','quick-place','quick-date'])
   assert.equal(tools.closest('.le-item').querySelectorAll('.le-link-row > .le-icon').length,2)
   assert.equal(heading.querySelector('details [data-do=quick-more]').textContent,'Additional details')
-  assert.ok(heading.querySelector('details [data-do=edit]'))
+  assert.equal(heading.querySelector('details [data-do=edit]'),null)
   assert.equal(tools.querySelector('[data-do=quick-style-bold],[data-do=quick-style-italic]'),null)
   assert.ok(heading.querySelector('details [data-do=bookmark]'))
   await click('quick-place','sample')
@@ -8041,7 +8041,7 @@ for (const phone of [false,true]) test('Timeline date and time only, phone='+pho
   assert.deepEqual(data().events[0],{...before,date:'2024-04-10',entryTime:'16:45'})
 })
 
-for (const tool of ['edit','quick-more']) {
+for (const tool of ['read','quick-more']) {
   test('Timeline inline control '+tool,async t=>{
     const {select,click,remote,data}=await screen(t,true)
     await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
@@ -8054,7 +8054,7 @@ for (const tool of ['edit','quick-more']) {
     assert.ok(form)
     assert.equal(select('.le-stream .le-filters'),null)
     assert.equal(select('dialog.lp-browser'),null)
-    if (tool!=='edit') assert.equal(select('[data-page='+tool.slice(6)+']').getAttribute('aria-expanded'),'true')
+    if (tool!=='read') assert.equal(select('[data-page='+tool.slice(6)+']').getAttribute('aria-expanded'),'true')
     const title=form.elements.title
     title.value='Temporary'
     title.dispatchEvent(new w.Event('input',{bubbles:true}))
@@ -8160,7 +8160,7 @@ for (const phone of [true,false]) test('Timeline autosaves repeated edits withou
 test('Timeline autosave waits for composition and retains invalid edits as drafts', async t=>{
   const {select,remote,data,bridge,click}=await screen(t,true)
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
-  await click('edit','first')
+  await click('quick-more','first')
   const title=select('#le-editor [name=title]')
   const w=title.ownerDocument.defaultView
   const fire=name=>title.dispatchEvent(new w.Event(name,{bubbles:true}))
@@ -8258,7 +8258,7 @@ for (const phone of [true,false]) test('Timeline displays review formatting befo
 test('open Timeline immediately saves a photo unlink without a typing pause',async t=>{
   const {select,click,remote,data}=await screen(t,true)
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20',journalFiles:[photoFile]}))
-  await click('edit','first')
+  await click('quick-more','first')
   select('.page-previews .le-unlink').click()
   for(let i=0;i<25 && data().events[0].journalFiles?.length;i++)
     await new Promise(resolve=>setTimeout(resolve,10))
@@ -8444,7 +8444,7 @@ for (const phone of [false,true]) test('Timeline double activation renames only 
     assert.equal(select('#le-editor, [aria-label="Rename entry title"]'),null)
     assert.equal(title().textContent,'中文 New')
   }
-  await click('edit','sample')
+  await click('quick-more','sample')
   assert.ok(select('.le-inline-story #le-editor'))
 })
 
@@ -8462,7 +8462,7 @@ test('Mac Timeline photo persists while its compact preview is still rendering',
     if(msg.op==='mediaPreview' && msg.compact){ requests++; return preview }
     return send(msg)
   }
-  await click('edit','first')
+  await click('quick-more','first')
   select('[data-page=photo]').click()
   select('.page-capture .choose').click()
   for(let i=0;i<50 && !cache().pending.length;i++)await new Promise(r=>setTimeout(r,10))

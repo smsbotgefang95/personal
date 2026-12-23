@@ -417,7 +417,7 @@
   function timelineMenu(x) {
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
     return entryActions(x, option('quick-photo','Add photo') + option('quick-place','Location') +
-      option('quick-date','Date and time') + option('edit','Edit entry') +
+      option('quick-date','Date and time') +
       option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') + option('quick-more','Additional details'))
   }
   function entryActions(x, extra = '') {
@@ -4934,10 +4934,9 @@
   let textSurface
   function releaseTextSurface() {
     if (!textSurface) return
-    const {controller,host,pencil,original,bar} = textSurface
+    const {controller,host,bar} = textSurface
     controller.abort()
     host.remove()
-    pencil.replaceWith(original)
     for (const button of bar.children) button.removeAttribute('aria-pressed')
     textSurface = null
   }
@@ -4946,8 +4945,8 @@
     if (textSurface?.box === box) return
     const id = box.dataset.timelineBody
     const item = box.closest('.le-item')
-    const pencil = item.querySelector('[data-do=edit]')
-    if (!pencil || !get(id) || saving) return
+    const anchor = item.querySelector(browser ? '[data-do=edit]' : '[data-do=bookmark]')
+    if (!anchor || !get(id) || saving) return
     if (textSurface) {
       if (editTimer) flushEdit()
       releaseTextSurface()
@@ -4964,25 +4963,22 @@
     const controller = new AbortController()
     const bar = browser ? browser.timelineMenu(box, controller.signal, () => run('save'), !!drafts[draftKey]) :
       item.querySelector('.le-format')
-    const original = pencil.cloneNode(true)
-    textSurface = {box,bar,pencil,original,host,controller}
+    textSurface = {box,bar,host,controller}
     // Reuse the journal form's validation, rich text codec and conflict-aware
     // draft/save paths without swapping the visible card for that form.
     editor.mount(personIndex,replica.cache.data.peopleAliases,
       name => PeopleMerge.resolve(replica.cache.data,name),{box,bar,signal:controller.signal})
     host.querySelector('form').addEventListener('input', autosave)
-    if (browser) {
-      const saveText = pencil.cloneNode(false)
-      saveText.textContent = 'Save text'
-      saveText.dataset.do = 'save'
-      pencil.before(saveText)
-      controller.signal.addEventListener('abort', () => saveText.remove(), {once:true})
-      return
+    const saveText = anchor.cloneNode(false)
+    saveText.dataset.do = 'save'
+    if (browser) saveText.textContent = 'Save text'
+    else {
+      saveText.innerHTML = I('check',19)
+      saveText.title = 'Save text'
+      saveText.setAttribute('aria-label',saveText.title)
     }
-    pencil.innerHTML = I('check',19)
-    pencil.dataset.do = 'save'
-    pencil.title = 'Save text'
-    pencil.setAttribute('aria-label',pencil.title)
+    anchor.before(saveText)
+    controller.signal.addEventListener('abort', () => saveText.remove(), {once:true})
   }
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
@@ -5295,7 +5291,7 @@
     }
     const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
     if (editHere &&
-        Array.from(main.querySelectorAll('.le-story-heading [data-do=edit], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
+        Array.from(main.querySelectorAll('.le-story-heading [data-do=quick-more], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
       if (editor && !await leaveDraft(false)) return
       const offset = scroller.scrollTop
       if (!state.timelineEdit) change('timeline',value)
