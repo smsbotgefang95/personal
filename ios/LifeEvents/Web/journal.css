@@ -1974,14 +1974,6 @@ body {
   display: flex;
   padding-bottom: 16px;
 }
-#le-journal .le-compose .le-ghost {
-  justify-content: flex-start;
-  padding: 20px;
-  gap: 14px;
-  border-radius: 14px;
-  color: var(--pine);
-  font-size: 17px;
-}
 #le-journal .le-field input[type=time] {
   appearance: none;
   min-width: 0;

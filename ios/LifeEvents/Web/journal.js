@@ -3224,14 +3224,6 @@
     lesson: refForm,
     reflect: refForm,
     new: create,
-    compose: () => {
-      cover('New entry')
-      return `<div class="le-length le-form le-compose">
-        ${btn('write', I('pen', 22) + (drafts.new ? 'Continue journal draft' : 'Write in Journal'), 'le-ghost')}
-        ${Object.entries(drafts).filter(([k,d]) => k.startsWith('review:') && d.reviewPeriod)
-          .map(([k,d]) => btn('resumeReview', 'Continue ' + esc(d.reviewPeriod.kind.toLowerCase()) + ' review · ' + esc(d.reviewPeriod.label), 'le-ghost', k)).join('')}
-        ${btn('new', I('calendar', 22) + 'Add Life Event', 'le-ghost')}</div>`
-    },
     search: find,
   }
   let lastPaint = '',
@@ -3279,7 +3271,6 @@
     const title = {
       lifeAssessment:'Life Assessment',lifePlan:'My priorities',
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
-      compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
       bkPrivacy:'Book privacy',bkLayout:'Print layouts',bkConfirm:state.archive?'Archive review':'PDF review',
       bkAnnual:'Annual yearbook',bkBuilder:'Book Builder',bkReader:'Reading Mode',
@@ -4605,9 +4596,6 @@
         case 'filter':
           filter = value
           break
-        case 'compose':
-          change('compose')
-          break
         case 'growthOpen':
           if (!Object.hasOwn(PersonalGrowth.sections,value)) return
           change('growthSection',value)
@@ -4750,8 +4738,8 @@
           autosave()
           return
         }
+        case 'compose':
         case 'write':
-          if (state.view === 'compose') undo()
           change('new', 'journal')
           break
         case 'discard':
@@ -5072,7 +5060,6 @@
           replica.sync()
           return
         case 'new':
-          if (state.view === 'compose') undo()
           change('new', state.view === 'area' ? state.ref : value)
           break
         case 'monthArea': {

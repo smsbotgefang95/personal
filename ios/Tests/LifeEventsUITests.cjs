@@ -116,6 +116,16 @@ async function screen(t, phone, drafts) {
   const action = (a, v) => select(`[data-do="${a}"]${v === undefined ? '' : '[data-value="' + v + '"]'}`)
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
+    // Exercise the legacy memory editor independently of the Journal shortcut.
+    if (a === 'legacyNew') {
+      const button = w.document.createElement('button')
+      button.dataset.do = 'new'
+      button.dataset.value = ''
+      select('main').append(button)
+      button.click()
+      button.remove()
+      return settle()
+    }
     if (a === 'choose') {
       const input = select('#le-area-query')
       input.focus()
@@ -150,7 +160,6 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   const {select,click,field,data,remote} = await screen(t,phone)
   await remote(d => { d.tagCatalog = [{name:'Health Issues',area:'Health'}] })
   await click('compose')
-  await click('write')
   const tool = name => select('[data-page="'+name+'"]')
   assert.equal(select('[name=title]').ownerDocument.activeElement,select('[name=title]'))
   assert.ok(select('.page-options').hidden)
@@ -228,8 +237,7 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
 
 for (const phone of [true,false]) test('Life event writing page preserves dates and optional tags '+phone, async t => {
   const {select,click,field,data} = await screen(t,phone)
-  await click('compose')
-  await click('new')
+  await click('legacyNew')
   const tool = name => select('[data-page="'+name+'"]')
   assert.ok(select('.page-options').hidden)
   tool('date').click()
@@ -283,8 +291,7 @@ for (const kind of ['write','new']) test('Mac attachment picker handles cancel, 
     calls.push(input.audio)
     return reply
   }
-  await click('compose')
-  await click(kind)
+  await click(kind === 'write' ? 'compose' : 'legacyNew')
   const dialog = select('.page-capture')
   const choose = async value => {
     reply = value
@@ -497,8 +504,7 @@ for (const phone of [false, true]) {
   })
   test(platform + ' finds existing people and adds unique typed tags to a new memory', async (t) => {
     const { select, click, field, data, cache } = await screen(t, phone)
-    await click('compose')
-    await click('new')
+    await click('legacyNew')
     field('title', 'Shared walk')
     field('date', '2024-04-23')
     await click('choose','Health')
@@ -578,8 +584,7 @@ for (const phone of [false, true]) {
     const { select, click } = await screen(t, phone)
     const doc = select('.le-story').ownerDocument
     doc.queryCommandSupported = (name) => name === 'insertText'
-    await click('compose')
-    await click('new')
+    await click('legacyNew')
     const box = select('.le-note-editor')
     assert.equal(select('[name=title]').getAttribute('placeholder'), 'Title')
     assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
@@ -631,8 +636,7 @@ for (const phone of [false, true]) {
     const { select, click } = await screen(t, phone)
     const doc = select('.le-story').ownerDocument
     doc.queryCommandSupported = (name) => name === 'insertText'
-    await click('compose')
-    await click('new')
+    await click('legacyNew')
     const box = select('.le-note-editor')
     const notes = select('[name="notes"]')
     const row = box.firstChild
@@ -742,8 +746,7 @@ for (const phone of [false, true]) {
     await click('compare')
     assert.notEqual(select('#le-first').value, select('#le-second').value)
     await click('back')
-    await click('compose')
-    await click('new')
+    await click('legacyNew')
     field('title', 'Morning in the park')
     field('date', '2024-04-23')
     await click('save')
@@ -934,7 +937,6 @@ test('iPhone keeps a single timeline and older memories remain searchable', asyn
 test('native draft stays local through restart and saves offline as a single classified journal entry', async (t) => {
   const first = await screen(t, true)
   await first.click('compose')
-  await first.click('write')
   first.field('title', 'Daily thoughts')
   first.select('[name=mood][value=Good]').click()
   first.select('[name=energy][value=Low]').click()
@@ -945,7 +947,7 @@ test('native draft stays local through restart and saves offline as a single cla
   assert.ok(first.bridge.drafts)
   const { click, select, bridge, cache, data } = await screen(t, true, first.bridge.drafts)
   bridge.offline = true
-  await click('write')
+  await click('compose')
   assert.equal(select('[name="title"]').value, 'Daily thoughts')
   assert.ok(select('[name=mood][value=Good]').checked)
   assert.ok(select('[name=energy][value=Low]').checked)
@@ -1195,7 +1197,6 @@ for (const phone of [true, false]) test('dashboard requires two fresh confirmati
 for (const phone of [true,false]) test('optional ratings and visible insights '+phone, async t=>{
   const {click,select,field,data,action,remote}=await screen(t,phone)
   await remote(d => { d.tagCatalog = [{name:'Reflection',area:'Health'}] }); await click('compose')
-  await click('write')
   field('title','Sunny morning')
   field('notes','Outside')
   select('[name=mood][value=Great]').click()
@@ -1289,7 +1290,6 @@ for (const phone of [true,false]) {
   test('guided draft is isolated, resumes offline and creates one follow-up, phone='+phone, async t=>{
     const original=await screen(t,phone)
     await original.click('compose')
-    await original.click('write')
     original.field('notes','Existing journal draft')
     await original.click('choose','Health')
     const prior=JSON.parse(original.bridge.drafts).new
@@ -2795,7 +2795,6 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   const {remote,click,select,field} = await screen(t,phone)
   await remote(d => { d.events[0].entryTags = 'A,B,C,D,E,F,G,家庭' })
   await click('compose')
-  await click('write')
   assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
   assert.equal(select('[name=notes]').value, '')
   chooseSavedTag(select,'Add “Custom”','#Custom')
@@ -3245,7 +3244,6 @@ for (const phone of [false,true]) test('New journal suggestions use existing nam
   const {remote,select,click,bridge}=await screen(t,phone)
   await remote(d=>{d.events[0].entryTags='Reading, Cooking, HomeHomeHooray'})
   await click('compose')
-  await click('write')
   const panel=select('.le-tag-ideas')
   assert.ok(panel.hidden)
   const type=(el,v)=>{
@@ -3637,8 +3635,7 @@ for(const phone of [true,false])test('Time Tracker is opt-in, read-only and outs
 for (const phone of [true,false]) for (const journal of [true,false]) test('consistent Life Areas on create and edit, journal='+journal+' phone='+phone, async t => {
   const {select:find,field,click,data} = await screen(t,phone)
   const saved = () => data().events.at(-1)
-  await click('compose')
-  await click(journal ? 'write' : 'new')
+  await click(journal ? 'compose' : 'legacyNew')
   field('title','Area order')
   field('notes','Check the primary area')
   if (journal) return assert.equal(find('#le-area-query'),null)
@@ -6325,7 +6322,6 @@ for (const phone of [true,false]) test('linked life areas follow journal tags '+
   const {remote,click,select,field,data} = await screen(t,phone)
   await remote(d => { d.tagCatalog = ['Learning by Doing','Reading'].map(name => ({name,area:'Intellectual'})) })
   await click('compose')
-  await click('write')
   field('title','Practice')
   field('notes','Try a lesson')
   await click('save')
@@ -6353,7 +6349,6 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
     {name:'Walking',area:'Health'}, {name:'Other',area:''}
   ] })
   await click('compose')
-  await click('write')
   field('title','Practice')
   field('notes','Try a lesson')
   const add = name => chooseSavedTag(select,name,name)
@@ -6533,7 +6528,6 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
 test('First Paragraph tap after Aa restores the caret without a body tap', async t => {
   const {click,select} = await screen(t,true)
   await click('compose')
-  await click('write')
   const toggle = select('[data-page=format]')
   toggle.click()
   const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
@@ -6793,8 +6787,7 @@ for (const kind of ['write','new']) test('iPhone keeps photo input mounted throu
   const w = select('main').ownerDocument.defaultView
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
   w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
-  await click('compose')
-  await click(kind)
+  await click(kind === 'write' ? 'compose' : 'legacyNew')
   const ext = 'png'
   const storedFile = photoFile
   assert.equal(select('[data-page=camera]'),null)
@@ -7611,8 +7604,7 @@ for (const phone of [true,false]) test('Mood Done saves both ratings once and re
 for (const clear of [false,true]) test('Place suggests Apple Maps results, previews and saves the selected pin, clear='+clear, async t => {
   const {select,click,field,data,bridge} = await screen(t,false)
   bridge.places = [{placeName:'Seattle, WA',latitude:47.61,longitude:-122.33}]
-  await click('compose')
-  await click('new')
+  await click('legacyNew')
   field('notes','Walk')
   select('[data-page="place"]').click()
   field('journalPlace','Seattle')
@@ -7648,4 +7640,19 @@ for (const phone of [true,false]) test('Existing recording opens from Memory, ph
   }
   audio.click()
   assert.equal(opened,audioFile)
+})
+
+for (const phone of [false,true]) test('Plus opens Journal directly and resumes unfinished writing, phone='+phone, async t => {
+  const first = await screen(t,phone)
+  await first.click('compose')
+  assert.equal(first.select('.le-compose'),null)
+  first.field('notes','Unfinished thoughts')
+  const notes = first.select('[name=notes]')
+  notes.dispatchEvent(new notes.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(first.bridge.drafts)
+  const restarted = await screen(t,phone,first.bridge.drafts)
+  await restarted.click('compose')
+  assert.equal(restarted.select('[name=notes]').value,'Unfinished thoughts')
+  assert.equal(restarted.bridge.pushes.length,0)
 })
