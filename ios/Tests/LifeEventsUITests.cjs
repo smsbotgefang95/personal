@@ -7709,7 +7709,6 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
   await click('timeline')
   const tools = select('.le-timeline-tools')
-  if (phone) return assert.equal(tools,null)
   assert.ok(tools,select('main').textContent.slice(0,450))
   assert.deepEqual([...tools.children].map(el=>el.dataset.do || el.tagName),
     ['quick-tags','quick-people','quick-photo','quick-place','edit','quick-format','DETAILS'])

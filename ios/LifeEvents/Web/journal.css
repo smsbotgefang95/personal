@@ -3486,3 +3486,14 @@ body {
 #le-journal .le-timeline-tools .le-entry-actions > div { width:198px }
 #le-journal[data-memory-tools][data-page-editor] .le-detail { max-width:710px; margin:auto }
 #le-journal[data-memory-tools][data-page-editor] #le-editor .le-note-editor { min-height:5em }
+
+@media (max-width:759px) {
+  #le-journal .le-story-heading .le-timeline-tools {
+    display:grid;
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    width:100%;
+  }
+  #le-journal .le-timeline-tools > button.le-icon,
+  #le-journal .le-timeline-tools summary { width:100%; height:44px }
+  #le-journal .le-timeline-tools .le-entry-actions { min-width:0 }
+}
