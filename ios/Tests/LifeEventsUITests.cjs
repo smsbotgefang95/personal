@@ -7688,8 +7688,8 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   assert.equal(tools.querySelector('[data-do=quick-style-bold],[data-do=quick-style-italic]'),null)
   assert.ok(tools.querySelector('details [data-do=bookmark]'))
   await click('quick-place','sample')
-  assert.equal(select('[name=title]').value,'Example')
-  assert.equal(select('[name=journalPlace]').closest('label').hidden,false)
+  assert.ok(select('dialog.le-place-only[open] [name=journalPlace]'))
+  assert.equal(select('#le-editor'),null)
 })
 for (const phone of [true,false]) test('Edit inside Memory without replacing the form phone='+phone,async t=>{
   const {click,select,remote,data,field}=await screen(t,phone)
@@ -7881,7 +7881,58 @@ for (const phone of [false,true]) test('Timeline photo picker only, phone='+phon
   assert.deepEqual(data().events[0],{...before,journalFiles:[existing,photoFile]})
 })
 
-for (const tool of ['edit','quick-place','quick-date','quick-more']) {
+for (const phone of [false,true]) test('Timeline location picker only, phone='+phone, async t=>{
+  const {select,click,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',people:'Alex',entryTags:'Walk',journalPlace:'Home'}))
+  const before=copy(data().events[0])
+  bridge.places=[{placeName:'Seattle, WA',latitude:47.61,longitude:-122.33}]
+  const w=select('main').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.close=function(){
+    this.open=false
+    this.dispatchEvent(new w.Event('close'))
+  }
+  async function openPlace() {
+    await click('quick-place','first')
+    const dialog=select('dialog.le-place-only[open]')
+    assert.ok(dialog)
+    assert.equal(select('#le-editor'),null)
+    assert.equal(dialog.querySelectorAll('input').length,1)
+    return dialog
+  }
+  const change=(dialog,text)=>{
+    const input=dialog.querySelector('input')
+    input.value=text
+    input.dispatchEvent(new w.Event('input',{bubbles:true}))
+  }
+  const done=async dialog=>{
+    dialog.querySelector('.lp-top button:last-child').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(dialog.open,false)
+  }
+  let dialog=await openPlace()
+  assert.equal(dialog.querySelector('input').value,'Home')
+  change(dialog,'Temporary')
+  dialog.querySelector('button').click()
+  assert.equal(bridge.pushes.length,0)
+  dialog=await openPlace()
+  change(dialog,'Seattle')
+  await new Promise(resolve=>setTimeout(resolve,400))
+  dialog.querySelector('.le-place-results button').click()
+  assert.equal(bridge.map.pins[0].name,'Seattle, WA')
+  await done(dialog)
+  assert.deepEqual(data().events[0],{...before,journalPlace:'Seattle, WA',journalPin:bridge.places[0]})
+  dialog=await openPlace()
+  change(dialog,'')
+  await done(dialog)
+  assert.equal(data().events[0].journalPlace,'')
+  assert.ok(!data().events[0].journalPin)
+  dialog=await openPlace()
+  change(dialog,'New address')
+  await done(dialog)
+  assert.equal(data().events[0].journalPlace,'New address')
+})
+
+for (const tool of ['edit','quick-date','quick-more']) {
   test('Timeline inline control '+tool,async t=>{
     const {select,click,remote,data}=await screen(t,true)
     await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))

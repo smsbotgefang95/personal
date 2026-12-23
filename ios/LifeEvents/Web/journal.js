@@ -3974,37 +3974,25 @@
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
     return pageIcon
   }
-  function mountWritingPage() {
-    const form = $('#le-editor'), options = $('.page-options')
-    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
-    const {date, entryTime, journalPlace} = form.elements
-    const files = editor.files
-    const areaPanel = form.querySelector('#le-choices')
-    const pageIcon = inlineMemory() ? mountMemoryToolbar() : mountWritingToolbar($('.le-header-save'), areaPanel)
-    const button = name => $('[data-page="'+name+'"]')
-    const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
-    const panel = document.createElement('div')
-    panel.className = 'page-panel'
-    form.prepend(panel)
-    panel.append(pair,place)
+  function mountPlaceSearch(panel, place, journalPlace, location) {
     const results = document.createElement('div')
     results.className = 'le-place-results'
     results.setAttribute('aria-live','polite')
     panel.append(results)
     let placeTimer, placeGeneration = 0
     function previewPlace() {
-      const pin = editor.location.pin
+      const pin = location.pin
       results.innerHTML = pin ? inlineMap({detail:true,raw:{journalPin:pin,journalPlace:journalPlace.value}}) : ''
       mountMap(results)
     }
     function lookupPlace(event) {
       clearTimeout(placeTimer)
       const current = ++placeGeneration
-      if (editor.location.pin?.placeName !== journalPlace.value) editor.location.pin = null
+      if (location.pin?.placeName !== journalPlace.value) location.pin = null
       previewPlace()
       const query = journalPlace.value.trim()
-      if (browser || event?.isComposing || editor.location.pin || [...query].length < 2 || query.length > 200) return
-      const valid = () => current === placeGeneration && form.isConnected && !place.hidden
+      if (browser || event?.isComposing || location.pin || [...query].length < 2 || query.length > 200) return
+      const valid = () => current === placeGeneration && panel.isConnected && !place.hidden
       results.textContent = 'Searching Apple Maps…'
       placeTimer = setTimeout(async () => {
         if (!valid()) return
@@ -4018,7 +4006,7 @@
             choice.className = 'le-ghost'
             choice.textContent = row.placeName
             choice.onclick = () => {
-              editor.location.pin = row
+              location.pin = row
               journalPlace.value = row.placeName
               journalPlace.dispatchEvent(new Event('input',{bubbles:true}))
             }
@@ -4031,6 +4019,72 @@
     }
     journalPlace.addEventListener('input',lookupPlace)
     journalPlace.addEventListener('compositionend',lookupPlace)
+    function resetPlace() {
+      ++placeGeneration
+      clearTimeout(placeTimer)
+      results.replaceChildren()
+    }
+    return {results, lookupPlace, resetPlace}
+  }
+
+  function timelinePlace(item) {
+    const raw = item.raw
+    const location = {pin: raw.journalPin ?? null}
+    const dialog = document.createElement('dialog')
+    dialog.className = 'lp-browser le-place-only'
+    dialog.setAttribute('aria-label','Location')
+    dialog.innerHTML = `<div class="lp-top">
+      <button type="button">Cancel</button><strong>Location</strong>
+      <button type="button">Done</button>
+    </div>
+    <label class="lp-tools"><input type="search" name="journalPlace" aria-label="Place or address"
+      placeholder="Place or address" autofocus></label>
+    <span role="alert" hidden></span>`
+    const [cancel, done] = dialog.querySelectorAll('button')
+    const input = dialog.querySelector('input')
+    input.value = raw.journalPlace ?? ''
+    const warning = dialog.querySelector('[role=alert]')
+    const warn = message => {
+      warning.textContent = message
+      warning.hidden = false
+    }
+    const {lookupPlace, resetPlace} = mountPlaceSearch(dialog, input.parentElement, input, location)
+    cancel.onclick = () => dialog.close()
+    dialog.onclose = () => {
+      resetPlace()
+      dialog.remove()
+      mountMap(main)
+    }
+    done.onclick = () => {
+      const journalPlace = input.value.trim()
+      const journalPin = location.pin?.placeName === journalPlace ? location.pin : null
+      if (journalPlace === (raw.journalPlace ?? '') && Journal.equal(journalPin, raw.journalPin ?? null))
+        return dialog.close()
+      const draft = drafts['edit:'+item.id]
+      if (draft?.fields?.journalPlace != null && (draft.fields.journalPlace !== (draft.base?.journalPlace ?? '') ||
+          !Journal.equal(draft.journalPin ?? null, draft.base?.journalPin ?? null)))
+        return warn('Finish the location draft in Edit entry before changing it here.')
+      return saveTimelineSelection(dialog, raw, {journalPlace, journalPin}, warn)
+    }
+    main.append(dialog)
+    dialog.showModal()
+    lookupPlace()
+  }
+
+  function mountWritingPage() {
+    const form = $('#le-editor'), options = $('.page-options')
+    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
+    const {date, entryTime, journalPlace} = form.elements
+    const files = editor.files
+    const areaPanel = form.querySelector('#le-choices')
+    const pageIcon = inlineMemory() ? mountMemoryToolbar() : mountWritingToolbar($('.le-header-save'), areaPanel)
+    const button = name => $('[data-page="'+name+'"]')
+    const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
+    const panel = document.createElement('div')
+    panel.className = 'page-panel'
+    form.prepend(panel)
+    panel.append(pair,place)
+    const {results, lookupPlace, resetPlace} = mountPlaceSearch(panel, place, journalPlace, editor.location)
     const bar = form.querySelector('.le-format')
     const groups = {
       tags: form.elements.entryTags.parentElement,
@@ -4175,9 +4229,7 @@
         journalPlace.focus()
         lookupPlace()
       } else {
-        ++placeGeneration
-        clearTimeout(placeTimer)
-        results.replaceChildren()
+        resetPlace()
         const map = main.querySelector('.le-memory-map')
         if (map) {
           map.innerHTML = inlineMap({raw:{...editor.raw,journalPlace:journalPlace.value,journalPin:editor.location.pin}})
@@ -5002,10 +5054,11 @@
     let offset = 0
     const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
     const targetEntry = inStream && value && get(value)
-    if (['quick-tags','quick-people','quick-photo'].includes(action) && targetEntry?.journal) {
+    if (['quick-tags','quick-people','quick-photo','quick-place'].includes(action) && targetEntry?.journal) {
       if (editor && !await leaveDraft(false)) return
       const item = get(value)
       if (!item) return
+      if (action === 'quick-place') return timelinePlace(item)
       if (action === 'quick-photo') return timelinePhoto(item)
       return action === 'quick-people' ? timelinePeople(item) : timelineTags(item)
     }
