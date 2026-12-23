@@ -1690,3 +1690,41 @@ for (const phone of [true, false]) test('Journal omits Mood and Energy controls,
   assert.equal(doc.querySelector('[data-page=mood], [name=mood], [name=energy], .le-rating'), null)
   assert.ok(doc.querySelector('[data-page=more]'))
 })
+
+for (const phone of [false,true]) test('Timeline selection formats only the active journal and saves explicitly phone='+phone, async t => {
+  const data = fixture()
+  Object.assign(data.events[0], {entryType:'journal',entryTags:'Walk',entryTime:'09:30'})
+  const {get,select,server,wait} = await screen(t,{phone,data})
+  const box = get('[data-timeline-body="first"]')
+  const doc = box.ownerDocument, w = doc.defaultView
+  assert.equal(select('[data-timeline-body="older"]'),null)
+  box.focus()
+  const menu = get('[data-web-format]')
+  assert.ok(menu.hidden)
+  assert.deepEqual([...menu.children].map(b=>b.textContent),['Heading','Bulleted List','Numbered List','Paragraph Break'])
+  const range = doc.createRange()
+  range.selectNodeContents(box.firstChild)
+  range.getBoundingClientRect = () => ({left:40,top:220,bottom:242})
+  doc.getSelection().removeAllRanges()
+  doc.getSelection().addRange(range)
+  doc.dispatchEvent(new w.Event('selectionchange'))
+  assert.equal(menu.hidden,false)
+  const calls=[]
+  doc.execCommand = command => { calls.push(command); return true }
+  for (const button of menu.children) {
+    doc.dispatchEvent(new w.Event('selectionchange'))
+    button.click()
+  }
+  assert.deepEqual(calls,['formatBlock','insertUnorderedList','insertOrderedList','insertParagraph'])
+  assert.ok(menu.hidden)
+  box.firstChild.textContent='Updated'
+  box.dispatchEvent(new w.Event('input',{bubbles:true}))
+  assert.equal(server.revision,7)
+  assert.equal(get('#web-save-text').hidden,false)
+  get('#web-save-text').click()
+  await wait(()=>!select('#web-save-text'),'saved Timeline text')
+  assert.equal(server.revision,8)
+  assert.equal(server.data.events[0].notes,'Updated\nTesting')
+  assert.deepEqual(server.data.events[0].extra,{keep:['原文',42]})
+  assert.equal(select('[data-web-format]'),null)
+})

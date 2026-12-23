@@ -634,12 +634,11 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         if !audio { _ = JournalMedia.warmEncoder }
         attachmentPanel = panel
         panel.animationBehavior = .none
-        // Let WebKit finish dispatching the click before AppKit starts its
-        // panel. Avoid holding the editor behind the sheet close animation.
+        // Keep the asynchronous picker attached when switching to Mirroring.
+        // A standalone panel can end up behind the editor with its reply pending.
         NSApp.activate(ignoringOtherApps:true)
-        panel.begin { [weak self, weak window] result in
+        panel.beginSheetModal(for: window) { [weak self] result in
             panel.orderOut(nil)
-            window?.makeKeyAndOrderFront(nil)
             if self?.attachmentPanel === panel { self?.attachmentPanel = nil }
             guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
             let selected = String(Int(Date().timeIntervalSince1970 * 1000))

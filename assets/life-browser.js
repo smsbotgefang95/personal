@@ -353,5 +353,85 @@ window.LifeJournalWeb = (() => {
     })
     return replica
   }
-  return { create, showFailure }
+  // A web page cannot extend the browser's system edit menu. Keep this
+  // selection palette outside the story so it never displaces the text.
+  function timelineMenu(box, signal, save, hasDraft) {
+    const bar = document.createElement('div')
+    bar.className = 'le-format'
+    bar.dataset.webFormat = ''
+    bar.hidden = true
+    for (const title of ['Heading', 'Bulleted List', 'Numbered List', 'Paragraph Break']) {
+      const button = document.createElement('button')
+      button.textContent = title
+      bar.append(button)
+    }
+    app.append(bar)
+    const done = document.createElement('button')
+    done.type = 'button'
+    done.textContent = 'Save'
+    done.id = 'web-save-text'
+    done.hidden = !hasDraft
+    state.after(done)
+    done.addEventListener('click', save, {signal})
+    box.addEventListener('input', () => { done.hidden = false }, {capture:true,signal})
+    signal.addEventListener('abort', () => { bar.remove(); done.remove() }, {once:true})
+
+    function hide() { bar.hidden = true }
+    function place(rect) {
+      const viewport = window.visualViewport
+      const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0
+      const right = left + (viewport?.width || innerWidth)
+      const bottom = top + (viewport?.height || innerHeight)
+      bar.hidden = false
+      bar.style.maxWidth = (right - left - 16) + 'px'
+      const width = bar.offsetWidth, height = bar.offsetHeight
+      const heading = box.previousElementSibling.getBoundingClientRect()
+      const below = rect.bottom + 10
+      let above = rect.top - height - 10
+      if (above < heading.bottom && above + height > heading.top) above = heading.top - height - 10
+      const y = (matchMedia('(pointer:coarse)').matches && below + height < bottom) ||
+        above < top + 8 ? below : above
+      bar.style.left = Math.max(left + 8, Math.min(rect.left, right - width - 8)) + 'px'
+      bar.style.top = Math.max(top + 8, Math.min(y, bottom - height - 8)) + 'px'
+    }
+    function selected() {
+      if (bar.contains(document.activeElement)) return
+      const selection = window.getSelection()
+      if (document.activeElement !== box || !selection.rangeCount || selection.isCollapsed ||
+          !box.contains(selection.anchorNode) || !box.contains(selection.focusNode)) return hide()
+      place(selection.getRangeAt(0).getBoundingClientRect())
+    }
+    document.addEventListener('selectionchange', selected, {signal})
+    box.addEventListener('contextmenu', event => {
+      // Shift-right-click leaves the browser's own context menu available.
+      if (event.shiftKey || matchMedia('(pointer:coarse)').matches) return
+      event.preventDefault()
+      requestAnimationFrame(() => {
+        if (!signal.aborted && document.activeElement === box)
+          place({left:event.clientX, top:event.clientY, bottom:event.clientY})
+      })
+    }, {signal})
+    box.addEventListener('keydown', event => {
+      if (event.key === 'Escape') hide()
+      else if (event.key === 'F10' && event.shiftKey && window.getSelection().rangeCount) {
+        event.preventDefault()
+        place(window.getSelection().getRangeAt(0).getBoundingClientRect())
+        bar.firstElementChild.focus({preventScroll:true})
+      }
+    }, {signal})
+    bar.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { hide(); box.focus({preventScroll:true}) }
+    })
+    bar.addEventListener('click', hide, true)
+    document.addEventListener('pointerdown', event => {
+      if (!bar.contains(event.target)) hide()
+    }, {signal,capture:true})
+    document.addEventListener('focusin', event => {
+      if (event.target !== box && !bar.contains(event.target)) hide()
+    }, {signal})
+    document.addEventListener('scroll', hide, {signal,capture:true})
+    window.addEventListener('resize', hide, {signal})
+    return bar
+  }
+  return { create, showFailure, timelineMenu }
 })()
