@@ -101,16 +101,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
   if (reviewTag && !selected.length && areas.includes('Life Vision')) selected.push(areas.indexOf('Life Vision'))
   const initial = {}
-  function rating(key, label, options) {
-    // An older energy effect must survive edits that leave the level untouched.
-    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
-    return `<div class="le-rating" role="group" aria-label="${label}">
-      <strong>${label}</strong> · Optional
-      <div>${[...options, ''].map((value,i)=>`<label>
-        <input type="radio" name="${key}" value="${value}" ${initial[key]===value?'checked':''}>
-        <span>${key==='mood' && value ? ['😄','🙂','😐','😔','😣'][i]+' ' : ''}${value || 'Clear'}</span>
-      </label>`).join('')}</div></div>`
-  }
   // A retry after an interrupted acknowledgement must refer to the same memory.
   const createdAt = draft?.createdAt ?? new Date().toISOString()
   let draftId = draft?.id
@@ -148,10 +138,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       field('action', 'What will I do next?', 'One small step…', 2)
     )
   }
-  function checkIn() {
-    return rating('mood','Mood',['Great','Good','Neutral','Low','Difficult']) +
-      rating('energy','Energy',['Very high','High','Normal','Low','Very low'])
-  }
+  const checkIn = () => window.JournalRatings(raw, initial)
   function content() {
     if (mode === 'lesson' || mode === 'reflect') {
       cover('Reflection')
@@ -175,7 +162,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
-        <div id="le-choices"></div>
         ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
@@ -215,17 +201,16 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
   <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}${journal && !guided ? '</section>' : ''}</form></div>`
   let picker, areaPicker
-  const linkedAreas = tags => journal
-    ? [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
-    : []
+  const linkedAreas = tags =>
+    [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
   let currentTags = ''
   function syncAreas(tags) {
     currentTags = tags
-    const linked = selected.length ? [] : linkedAreas(tags)
+    const linked = linkedAreas(tags)
     for (const name of linked) if (!areas.includes(name)) areas.push(name)
     areaPicker?.setLinkedAreas(linked)
     const warning = document.querySelector('#le-editor .le-error')
-    if (linked.length && warning?.textContent === 'Choose at least one life area.') warning.textContent = ''
+    if (linked.length && /life area|at least one tag/i.test(warning?.textContent)) warning.textContent = ''
   }
   const personWarning = 'Choose a person, add the name, or clear the search.'
   function needsFirstBullet(text) {
@@ -429,7 +414,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       })
     }
     const areaContainer = document.getElementById('le-choices')
-    areaPicker = window.JournalPeople.mount(areaContainer, {
+    if (!journal) areaPicker = window.JournalPeople.mount(areaContainer, {
       decorateArea,
       label: 'Life areas',
       names: areas,
@@ -447,11 +432,13 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       if (warning.textContent === personWarning) warning.textContent = ''
     })
   }
+  const location = {pin: draft && "journalPin" in draft ? draft.journalPin : raw?.journalPin ?? null}
   const imported = [...(draft?.appleResources ?? raw?.appleResources ?? [])]
   const files = [...(draft?.journalFiles ?? raw?.journalFiles ?? [])]
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
+      journalPin:location.pin,
       ...(!decision ? {noteFormat} : {}),
       ...(raw?.appleResources?.length ? {appleResources:imported.slice()} : {}),
       ...(files.length || raw?.journalFiles?.length ? {journalFiles:files.slice()} : {}),
@@ -466,6 +453,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function save() {
     const controls = document.getElementById('le-editor').elements
     const fields = {}
+    if (!Journal.equal(location.pin,raw?.journalPin ?? null)) fields.journalPin = location.pin
     if (!Journal.equal(imported,raw?.appleResources ?? [])) fields.appleResources = imported.slice()
     if (!Journal.equal(files,raw?.journalFiles ?? [])) fields.journalFiles = files.slice()
     for (const [key, original] of Object.entries(initial)) {
@@ -519,23 +507,26 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
           throw new Error('The end date must be on or after the start date.')
         if (yearly && ('date' in fields || controls.namedItem('exactDate').checked)) fields.exactDate = true
       }
-      if (
-        !raw ||
-        (journal && raw.areasFromTags === true) ||
-        initialAreas.length !== selected.length ||
-        initialAreas.some((i) => !selected.includes(i))
-      ) {
-        // Use mapped areas only when the last manual selection is cleared.
-        const names = selected.length ? selected.map(i => areas[i]) : linkedAreas(values.entryTags)
+      let names
+      if (journal) {
+        if (!Journal.entryTags(values.entryTags).length) {
+          document.getElementById('le-tag-query').focus()
+          throw new Error('Add at least one tag before saving.')
+        }
+        names = linkedAreas(values.entryTags)
+        if (names.length) fields.areasFromTags = true
+        else if (raw && !('entryTags' in fields)) names = null
+        else if (reviewTag) names = ['Life Vision']
+        else throw new Error('Choose a tag linked to a life area or assign one in Manage Tags.')
+      } else if (!raw || 'entryTags' in fields || initialAreas.length !== selected.length ||
+                 initialAreas.some(i => !selected.includes(i)) || (!selected.length && linkedAreas(values.entryTags).length)) {
+        names = [...new Set([...selected.map(i => areas[i]), ...linkedAreas(values.entryTags)])]
+        if (!selected.length || raw?.areasFromTags) fields.areasFromTags = !selected.length
         if (!names.length) throw new Error('Choose at least one life area.')
-        if (journal && (!selected.length || raw?.areasFromTags === true))
-          fields.areasFromTags = !selected.length
-        fields.area = names.includes(raw?.area) ? raw.area : names[0]
-        fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
       }
-      if (journal && !Journal.entryTags(values.entryTags).length) {
-        document.getElementById('le-tag-query').focus()
-        throw new Error('Add at least one tag before saving.')
+      if (names) {
+        fields.area = names.includes(raw?.area) ? raw.area : names[0]
+        fields.areas = [fields.area, ...names.filter(name => name !== fields.area)]
       }
       if (!raw) {
         fields.id = ensureId()
@@ -547,7 +538,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, raw, files, imported, syncAreas }
+  return { html, mount, save, snapshot, guided, raw, files, imported, location, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.
@@ -733,7 +724,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
     ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList']
   ]
-  const buttons = [...commands, ['Line break','↵ Break','insertLineBreak']]
+  const buttons = [...commands, ['Paragraph break','¶ Paragraph','insertParagraph']]
   let saved
   const active = command => command === 'formatBlock'
     ? document.queryCommandValue?.(command)?.toLowerCase() === 'h2'
@@ -779,18 +770,32 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
       }
       const value = command === 'formatBlock' ? (active(command) ? 'div' : 'h2') : null
       enableFormatting()
-      document.execCommand(command,false,value)
+      if (command === 'insertParagraph') {
+        // Allow the toolbar's own paragraph event through.
+        insertingParagraph = true
+        try { document.execCommand(command,false,value) }
+        finally { insertingParagraph = false }
+      } else document.execCommand(command,false,value)
       refresh()
     }
     bar.append(button)
   }
+  let insertingParagraph = false
+  function softBreak(event) {
+    if (event.isComposing || !event.cancelable) return
+    const node = window.getSelection()?.anchorNode
+    const element = node?.nodeType === 1 ? node : node?.parentElement
+    if (!event.shiftKey && element?.closest('li')) return
+    enableFormatting()
+    if (document.execCommand?.('insertLineBreak')) event.preventDefault()
+  }
+  // Software keyboards may send only beforeinput.
+  box.addEventListener('beforeinput', event => {
+    if (!insertingParagraph && event.inputType === 'insertParagraph') softBreak(event)
+  })
   box.addEventListener('keydown',event => {
-    if (event.key === 'Enter' && event.shiftKey && !event.isComposing &&
-        !event.metaKey && !event.ctrlKey && !event.altKey) {
-      enableFormatting()
-      if (document.execCommand?.('insertLineBreak')) event.preventDefault()
-      return
-    }
+    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey &&
+        event.keyCode !== 229) return softBreak(event)
     const command = {b:'bold',i:'italic'}[event.key.toLowerCase()]
     if (!command || !(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
     event.preventDefault()
@@ -803,4 +808,19 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     else refresh()
   }
   document.addEventListener('selectionchange',selectionChanged)
+}
+
+window.JournalRatings = function (raw, initial) {
+  function rating(key, label, options) {
+    // An older energy effect must survive edits that leave the level untouched.
+    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
+    return `<div class="le-rating" role="group" aria-label="${label}">
+      <strong>${label}</strong> · Optional
+      <div>${[...options, ''].map((value,i)=>`<label>
+        <input type="radio" name="${key}" value="${value}" ${initial[key]===value?'checked':''}>
+        <span>${key==='mood' && value ? ['😄','🙂','😐','😔','😣'][i]+' ' : ''}${value || 'Clear'}</span>
+      </label>`).join('')}</div></div>`
+  }
+  return rating('mood','Mood',['Great','Good','Neutral','Low','Difficult']) +
+      rating('energy','Energy',['Very high','High','Normal','Low','Very low'])
 }

@@ -96,10 +96,26 @@ private final class MemoryMap: NSObject, MKMapViewDelegate {
         if !web.isFlipped { outer.origin.y = web.bounds.height - viewport.maxY }
         inner.origin.y = viewport.maxY - rect.maxY
         #endif
+        let needsFit = clip.isHidden || map.bounds.size != inner.size || input["recenter"] as? Bool == true
         clip.frame = outer
         map.frame = inner
         clip.isHidden = visible.isEmpty
-        guard !locations.isEqual(to: rows) else { return }
+        // Wait for a visible, sized viewport before fitting. Keep manual pans during scrolling.
+        guard !visible.isEmpty, inner.width > 0, inner.height > 0 else { return }
+        if !locations.isEqual(to: rows) {
+            replacePins(rows)
+        } else if !needsFit { return }
+        #if os(macOS)
+        map.layoutSubtreeIfNeeded()
+        #else
+        map.layoutIfNeeded()
+        #endif
+        if let first = pins.first, pins.count == 1 {
+            map.setRegion(MKCoordinateRegion(center: first.coordinate, latitudinalMeters: 500, longitudinalMeters: 500), animated: false)
+        } else if !pins.isEmpty { map.showAnnotations(pins, animated: false) }
+    }
+
+    private func replacePins(_ rows: [[String:Any]]) {
         locations = rows as NSArray
         map.removeAnnotations(pins)
         pins = rows.compactMap { row in
@@ -111,13 +127,12 @@ private final class MemoryMap: NSObject, MKMapViewDelegate {
             return point
         }
         map.addAnnotations(pins)
-        if let first = pins.first, pins.count == 1 {
-            map.setRegion(MKCoordinateRegion(center: first.coordinate, latitudinalMeters: 900, longitudinalMeters: 900), animated: false)
-        } else if !pins.isEmpty { map.showAnnotations(pins, animated: false) }
     }
 
     func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
         let marker = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: nil)
+        marker.displayPriority = .required
+        marker.markerTintColor = .systemRed
         marker.canShowCallout = true
         return marker
     }
@@ -505,6 +520,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     private var makingCopy = false
     @Published var pairing = false
     private var pairingReply: ((Any?, String?) -> Void)?
+    private var placeSearch: MKLocalSearch?
     private var memoryMap: MemoryMap?
     private weak var webView: WKWebView?
     private let entry = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web")
@@ -655,6 +671,34 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             UIApplication.shared.open(url)
             replyHandler(true, nil)
             #endif
+            return
+        }
+        if op == "searchPlace" {
+            guard active, let query = input["query"] as? String, (2...200).contains(query.count)
+            else { replyHandler(nil, "invalid search"); return }
+            placeSearch?.cancel()
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = query
+            request.resultTypes = [.address, .pointOfInterest]
+            let search = MKLocalSearch(request: request)
+            placeSearch = search
+            Task { @MainActor in
+                defer { if placeSearch === search { placeSearch = nil } }
+                do {
+                    let response = try await search.start()
+                    guard active, placeSearch === search else { replyHandler(nil, "inactive"); return }
+                    let rows = response.mapItems.prefix(6).map { item -> [String:Any] in
+                        let point = item.placemark.coordinate
+                        let address = item.placemark.title ?? ""
+                        let title = item.name ?? ""
+                        let label = address.hasPrefix(title) ? address : [title,address].filter { !$0.isEmpty }.joined(separator: ", ")
+                        return ["placeName":label, "latitude":point.latitude, "longitude":point.longitude]
+                    }
+                    replyHandler(rows, nil)
+                } catch let error as MKError where error.code == .placemarkNotFound {
+                    replyHandler([], nil)
+                } catch { replyHandler(nil, "search unavailable") }
+            }
             return
         }
         if op == "memoryMap", let webView {

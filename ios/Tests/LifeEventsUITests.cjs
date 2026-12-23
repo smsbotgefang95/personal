@@ -24,12 +24,13 @@ const fixtures = [
   { id: 'older', date: '2021-03-01', area: 'Social', title: 'Dinner together', people: 'Test person' },
   { id: 'hidden', date: '2024-05-09', area: 'Social', title: 'Excluded', sourceColumn: 'Hidden' },
 ]
-async function screen(t, phone, drafts) {
+async function screen(t, phone, drafts, tagCatalog) {
   let revision = 1,
     cache = null
   const bridge = { pushes: [], offline: false, drafts }
   let data = {
     events: copy(fixtures),
+    ...(tagCatalog ? {tagCatalog} : {}),
     reflections: {},
     deletedImportIds: [],
     topicOrderByArea: {},
@@ -50,6 +51,8 @@ async function screen(t, phone, drafts) {
         async postMessage(input) {
           if(['dailyLayout','homeLayout'].includes(input.op)){bridge[input.op]=copy(input.layout);return true}
           const msg = copy(input)
+          if(msg.op==='searchPlace')return bridge.places || []
+          if(msg.op==='memoryMap'){bridge.map=msg;return true}
           if(msg.op==='openItinerary'){bridge.opened=msg.url;return true}
           if(['joyActivities','businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
           if(msg.op==='localHealth'){
@@ -114,6 +117,16 @@ async function screen(t, phone, drafts) {
   const action = (a, v) => select(`[data-do="${a}"]${v === undefined ? '' : '[data-value="' + v + '"]'}`)
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
+    // Exercise the legacy memory editor independently of the Journal shortcut.
+    if (a === 'legacyNew') {
+      const button = w.document.createElement('button')
+      button.dataset.do = 'new'
+      button.dataset.value = ''
+      select('main').append(button)
+      button.click()
+      button.remove()
+      return settle()
+    }
     if (a === 'choose') {
       const input = select('#le-area-query')
       input.focus()
@@ -145,13 +158,15 @@ async function screen(t, phone, drafts) {
 }
 
 for (const phone of [true,false]) test('Writing page keeps tools accessible and reveals required details, phone='+phone, async t => {
-  const {select,click,field,data} = await screen(t,phone)
+  const {select,click,field,data,remote} = await screen(t,phone)
+  await remote(d => { d.tagCatalog = [{name:'Health Issues',area:'Health'}] })
   await click('compose')
-  await click('write')
   const tool = name => select('[data-page="'+name+'"]')
   assert.equal(select('[name=title]').ownerDocument.activeElement,select('[name=title]'))
   assert.ok(select('.page-options').hidden)
-  for (const name of ['photo','camera','audio']) assert.ok(tool(name))
+  assert.equal(tool('camera'),null)
+  assert.equal(tool('audio'),null)
+  assert.ok(tool('photo'))
   const checkFormat = visible => {
     assert.equal(select('.le-format').hidden,!visible)
     assert.equal(tool('format').getAttribute('aria-expanded'),String(visible))
@@ -171,24 +186,41 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   await click('save')
   assert.equal(select('.page-options').hidden,false)
   assert.ok(select('.page-options .le-error').textContent)
-  assert.equal(tool('areas').getAttribute('aria-expanded'),'true')
-  for (const name of ['people','areas','mood','more','tags']) {
+  assert.equal(tool('areas'),null)
+  assert.equal(tool('tags').getAttribute('aria-expanded'),'true')
+  const w = tool('people').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal = function(){ this.open=true }
+  w.HTMLDialogElement.prototype.close = function(value){ this.returnValue=value; this.open=false; this.dispatchEvent(new w.Event('close')) }
+  const finish = name => {
+    const dialog = w.document.querySelector('dialog.lp-browser[open]')
+    assert.ok(dialog)
+    assert.equal(!!dialog.querySelector('#le-people'), name === 'people')
+    assert.ok(!dialog.querySelector('[name=notes],[name=title],#le-tag-tags'))
+    dialog.querySelector('.lp-top button').click()
+    assert.ok(!dialog.isConnected)
+  }
+  tool('mood').click()
+  assert.equal(select('dialog.lp-mood-only').querySelectorAll('.le-rating').length,2)
+  select('[name=mood][value=Good]').click()
+  finish('mood')
+  assert.ok(select('#le-editor'))
+  assert.ok(select('[name=mood][value=Good]').checked)
+  for (const name of ['more']) {
     tool(name).click()
-    assert.equal(select('.le-navtitle [aria-expanded=true]').dataset.page,name)
-    assert.equal(select('.page-options').hidden,false)
-    // Close before switching to the next tool.
+    assert.equal(tool(name).getAttribute('aria-expanded'),'true')
     tool(name).click()
     assert.ok(select('.page-options').hidden)
   }
   tool('tags').click()
-  chooseSavedTag(select,'Add “Health Issues”','Health Issues')
+  finish('tags')
+  chooseSavedTag(select,'Health Issues','Health Issues')
   tool('people').click()
+  assert.ok(select('dialog #le-person-options [role=option]'))
   const picker = peoplePicker(select)
   picker.search('Test person')
   picker.key('Enter')
-  tool('areas').click()
-  await click('choose','Health')
-  for (const [name, value] of [['tags','Health Issues'],['people','Test person'],['areas','Health']]) {
+  finish('people')
+  for (const [name, value] of [['tags','Health › Health Issues'],['people','Test person']]) {
     const chip = select('.page-summary [data-summary="'+name+'"]')
     assert.equal(chip.textContent,value)
     assert.equal(chip.getAttribute('aria-label'),tool(name).title + ' · ' + value)
@@ -196,6 +228,7 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
     assert.equal(icon.getAttribute('d'),tool(name).querySelector('path').getAttribute('d'))
     chip.click()
     assert.equal(tool(name).getAttribute('aria-expanded'),'true')
+    finish(name)
   }
   assert.match(select('.page-summary').textContent,/Location · Clarksburg/)
   await click('save')
@@ -205,8 +238,7 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
 
 for (const phone of [true,false]) test('Life event writing page preserves dates and optional tags '+phone, async t => {
   const {select,click,field,data} = await screen(t,phone)
-  await click('compose')
-  await click('new')
+  await click('legacyNew')
   const tool = name => select('[data-page="'+name+'"]')
   assert.ok(select('.page-options').hidden)
   tool('date').click()
@@ -237,8 +269,8 @@ function attachmentPreviews(select) {
 async function saveWithAttachments({select,click,field,data},kind,files) {
   field('title','Media')
   field('notes','Test')
-  if (kind==='write') chooseSavedTag(select,'Add “Custom”','Custom')
-  await click('choose','Health')
+  if (kind==='write') chooseSavedTag(select,'Custom','Custom')
+  else await click('choose','Health')
   await click('save')
   assert.deepEqual(data().events.at(-1).journalFiles,files)
 }
@@ -246,6 +278,7 @@ async function saveWithAttachments({select,click,field,data},kind,files) {
 for (const kind of ['write','new']) test('Mac attachment picker handles cancel, retry and save for '+kind, async t => {
   const ui = await screen(t,false)
   const {select,click} = ui
+  if (kind === "write") await ui.remote(d => { d.tagCatalog = [{name:"Custom",area:"Health"}] })
   const w = select('main').ownerDocument.defaultView
   w.lifeMacPicker = true
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
@@ -259,8 +292,7 @@ for (const kind of ['write','new']) test('Mac attachment picker handles cancel, 
     calls.push(input.audio)
     return reply
   }
-  await click('compose')
-  await click(kind)
+  await click(kind === 'write' ? 'compose' : 'legacyNew')
   const dialog = select('.page-capture')
   const choose = async value => {
     reply = value
@@ -277,12 +309,9 @@ for (const kind of ['write','new']) test('Mac attachment picker handles cancel, 
   await choose({name:photoFile})
   assert.ok(!dialog.open && !select('.page-extras').hidden)
   assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1']])
-  select('[data-page=audio]').click()
-  await choose({name:audioFile})
-  assert.ok(!dialog.open)
-  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1'],[audioFile,'♫ Audio 2']])
-  assert.deepEqual(calls,[false,false,false,true])
-  await saveWithAttachments(ui,kind,[photoFile,audioFile])
+  assert.equal(select('[data-page=audio]'),null)
+  assert.deepEqual(calls,[false,false,false])
+  await saveWithAttachments(ui,kind,[photoFile])
 })
 
 async function mergeScreen(t, phone) {
@@ -476,8 +505,7 @@ for (const phone of [false, true]) {
   })
   test(platform + ' finds existing people and adds unique typed tags to a new memory', async (t) => {
     const { select, click, field, data, cache } = await screen(t, phone)
-    await click('compose')
-    await click('new')
+    await click('legacyNew')
     field('title', 'Shared walk')
     field('date', '2024-04-23')
     await click('choose','Health')
@@ -557,13 +585,13 @@ for (const phone of [false, true]) {
     const { select, click } = await screen(t, phone)
     const doc = select('.le-story').ownerDocument
     doc.queryCommandSupported = (name) => name === 'insertText'
-    await click('compose')
-    await click('new')
+    await click('legacyNew')
     const box = select('.le-note-editor')
     assert.equal(select('[name=title]').getAttribute('placeholder'), 'Title')
     assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
     assert.equal(box.hasAttribute('data-placeholder'), false)
-    for (const id of ['#le-tag-query', '#le-person-query']) {
+    assert.ok(select('.lp-browse'))
+    for (const id of ['#le-person-query']) {
       assert.equal(select(id).hasAttribute('placeholder'), false)
     }
     assert.ok(box.classList.contains('le-event-editor'))
@@ -609,8 +637,7 @@ for (const phone of [false, true]) {
     const { select, click } = await screen(t, phone)
     const doc = select('.le-story').ownerDocument
     doc.queryCommandSupported = (name) => name === 'insertText'
-    await click('compose')
-    await click('new')
+    await click('legacyNew')
     const box = select('.le-note-editor')
     const notes = select('[name="notes"]')
     const row = box.firstChild
@@ -720,8 +747,7 @@ for (const phone of [false, true]) {
     await click('compare')
     assert.notEqual(select('#le-first').value, select('#le-second').value)
     await click('back')
-    await click('compose')
-    await click('new')
+    await click('legacyNew')
     field('title', 'Morning in the park')
     field('date', '2024-04-23')
     await click('save')
@@ -909,21 +935,43 @@ test('iPhone keeps a single timeline and older memories remain searchable', asyn
   assert.ok(action('read', 'older'))
 })
 
-test('native draft stays local through restart and saves offline as a single classified journal entry', async (t) => {
-  const first = await screen(t, true)
+function journalScreen(t, phone, drafts) {
+  return screen(t, phone, drafts, [{name:'Health Issues',area:'Health'}])
+}
+
+async function chooseHealthTag(select) {
+  assert.equal(select('#le-area-query'), null)
+  const w = select("main").ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal ??= function(){ this.open=true }
+  w.HTMLDialogElement.prototype.close ??= function(){ this.open=false; this.dispatchEvent(new w.Event("close")) }
+  const tags = select('[data-page="tags"]')
+  if (tags) {
+    tags.click()
+    const dialog = select('dialog.lp-browser[open]')
+    const option = [...dialog.querySelectorAll('.lp-groups button')].find(b => b.textContent === 'Health Issues')
+    assert.ok(option)
+    option.click()
+    dialog.querySelector('.lp-top button').click()
+  } else {
+    chooseSavedTag(select,'Health Issues','Health Issues')
+  }
+  assert.match(select('#le-tag-tags').textContent,/Health › Health Issues/)
+  await new Promise(resolve => setImmediate(resolve))
+}
+
+for (const phone of [true,false]) test('native draft stays local through restart and saves offline as a single classified journal entry phone='+phone, async (t) => {
+  const first = await journalScreen(t, phone)
   await first.click('compose')
-  await first.click('write')
   first.field('title', 'Daily thoughts')
   first.select('[name=mood][value=Good]').click()
   first.select('[name=energy][value=Low]').click()
   first.field('notes', 'My private thoughts')
-  first.field('entryTags','Reflection')
-  await first.click('choose','Health')
+  await chooseHealthTag(first.select)
   assert.equal(first.bridge.pushes.length, 0)
   assert.ok(first.bridge.drafts)
-  const { click, select, bridge, cache, data } = await screen(t, true, first.bridge.drafts)
+  const { click, select, bridge, cache, data } = await journalScreen(t, phone, first.bridge.drafts)
   bridge.offline = true
-  await click('write')
+  await click('compose')
   assert.equal(select('[name="title"]').value, 'Daily thoughts')
   assert.ok(select('[name=mood][value=Good]').checked)
   assert.ok(select('[name=energy][value=Low]').checked)
@@ -958,8 +1006,8 @@ function changeControl(input, value) {
   input.dispatchEvent(new input.ownerDocument.defaultView.Event('change', { bubbles: true }))
 }
 
-test('On this day is absent and memory details link a new reflection in both directions', async t => {
-  const {remote, select, click, field, data, action} = await screen(t, true)
+for (const phone of [true,false]) test('On this day is absent and memory details link a new reflection in both directions phone='+phone, async t => {
+  const {remote, select, click, field, data, action} = await journalScreen(t, phone)
   const now = new Date()
   const date = String(now.getFullYear()-4) + '-' + [now.getMonth()+1,now.getDate()].map(n => String(n).padStart(2,'0')).join('-')
   await remote(d => {
@@ -974,8 +1022,7 @@ test('On this day is absent and memory details link a new reflection in both dir
   await click('respond','first')
   field('title','Looking back')
   field('notes','Remembering the walk')
-  field('entryTags','Reflection')
-  await click('choose','Health')
+  await chooseHealthTag(select)
   await click('save')
   const reflection = data().events.at(-1)
   assert.deepEqual(reflection.linkedIds,['first'])
@@ -1171,15 +1218,13 @@ for (const phone of [true, false]) test('dashboard requires two fresh confirmati
 })
 
 for (const phone of [true,false]) test('optional ratings and visible insights '+phone, async t=>{
-  const {click,select,field,data,action}=await screen(t,phone)
-  await click('compose')
-  await click('write')
+  const {click,select,field,data,action,remote}=await screen(t,phone)
+  await remote(d => { d.tagCatalog = [{name:'Reflection',area:'Health'}] }); await click('compose')
   field('title','Sunny morning')
   field('notes','Outside')
-  field('entryTags','Reflection')
   select('[name=mood][value=Great]').click()
   select('[name=energy][value=High]').click()
-  await click('choose','Health')
+  chooseSavedTag(select,'Reflection','Reflection')
   await click('save')
   const x=data().events.find(e=>e.title==='Sunny morning')
   assert.equal(x.mood,'Great')
@@ -1266,11 +1311,10 @@ for (const phone of [true,false]) {
     assert.match(text(),/No memories recorded/)
   })
   test('guided draft is isolated, resumes offline and creates one follow-up, phone='+phone, async t=>{
-    const original=await screen(t,phone)
+    const original=await journalScreen(t,phone)
     await original.click('compose')
-    await original.click('write')
     original.field('notes','Existing journal draft')
-    await original.click('choose','Health')
+    await chooseHealthTag(original.select)
     const prior=JSON.parse(original.bridge.drafts).new
     await original.click('back')
     await original.click('year')
@@ -1280,12 +1324,11 @@ for (const phone of [true,false]) {
     assert.equal(original.select('[name=notes]').value,'')
     assert.equal(original.select('[data-question="1"]').getAttribute('aria-pressed'),'true')
     original.field('notes','My own words')
-    original.field('entryTags','Reflection')
     original.select('[data-question="2"]').click()
     original.field('lesson','Go slowly')
     original.field('action','Schedule a walk')
-    await original.click('choose','Health')
-    const {bridge,click,select,cache,data}=await screen(t,phone,original.bridge.drafts)
+    await chooseHealthTag(original.select)
+    const {bridge,click,select,cache,data}=await journalScreen(t,phone,original.bridge.drafts)
     bridge.offline=true
     await click('resumeReview','review:Weekly:2024-04-08')
     assert.equal(select('[data-question="2"]').getAttribute('aria-pressed'),'true')
@@ -1308,10 +1351,10 @@ for (const phone of [true,false]) {
   })
 }
 
-test('existing review draft in the original journal slot and a new period coexist', async t=>{
+for (const phone of [true,false]) test('existing review draft in the original journal slot and a new period coexist phone='+phone, async t=>{
   const old = {id:'legacy',fields:{title:'Earlier draft',notes:'Unchanged text'},areas:['Health'],
     originalAreas:[],reviewPeriod:{kind:'Monthly',label:'April 2024',start:'2024-04-01',end:'2024-04-30'}}
-  const {click,select,field,bridge}=await screen(t,true,JSON.stringify({new:old}))
+  const {click,select,field,bridge}=await journalScreen(t,phone,JSON.stringify({new:old}))
   await click('year')
   await click('guide','Monthly')
   changeControl(select('#le-anchor'),'2024-04-01')
@@ -1322,7 +1365,7 @@ test('existing review draft in the original journal slot and a new period coexis
   await click('begin')
   assert.equal(select('[name=notes]').value,'')
   field('notes','New month')
-  await click('choose','Health')
+  await chooseHealthTag(select)
   const drafts=JSON.parse(bridge.drafts)
   assert.deepEqual(drafts.new,old)
   assert.equal(drafts['review:Monthly:2024-05-01'].fields.notes,'New month')
@@ -2631,6 +2674,7 @@ for (const phone of [false, true]) test('compact Add tag opens the journal edito
 for (const phone of [true,false]) test('review untagged journals across years and suggest existing tags '+phone, async t => {
   const {remote,click,select,data,field,action} = await screen(t,phone)
   await remote(d => {
+    d.tagCatalog = [{name:'Humor',area:'Character'}]
     d.events[0].entryTags = 'Humor, 家庭'
     d.events[2].entryType = 'journal'
     d.events[2].entryTime = '10:20'
@@ -2754,27 +2798,25 @@ function chooseSavedTag(find, name, term) {
   query.dispatchEvent(new query.ownerDocument.defaultView.Event('input',{bubbles:true}))
   const list = find('#le-tag-options')
   assert.equal(list.hidden,false)
-  const option = [...list.children].find(item => item.lastElementChild.textContent === name)
+  // Area roots show a folder prefix. Match the full label, including any ancestor path.
+  const option = [...list.children].find(item => {
+    const label = item.children[1].textContent
+    return label === name || (label === '📁 ' + name &&
+      item.getAttribute('aria-label')?.startsWith(name + ', parent tag'))
+  })
   assert.ok(option,name)
   option.click()
   assert.equal(query.value,'')
-  assert.equal(list.hidden,false)
-  const rows = [...list.children]
+  assert.equal(list.hidden,true)
   const selected = find('[name=entryTags]').value.split(', ')
-  const names = rows.map(row => row.lastElementChild.textContent)
-  assert.deepEqual(names.slice(0,selected.length),[...selected].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
-  assert.ok(rows.slice(0,selected.length).every(row => row.getAttribute('aria-checked') === 'true'))
   const chips = [...find('#le-tag-tags').querySelectorAll('button')].map(button => button.getAttribute('aria-label').slice(7))
-  assert.deepEqual(chips,names.slice(0,selected.length))
-  const rest = names.slice(selected.length)
-  assert.deepEqual(rest,[...rest].sort((a,b) => a.toLowerCase().localeCompare(b.toLowerCase())))
+  assert.deepEqual(chips,selected.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase())))
 }
 
 for (const phone of [true,false]) test('new journal picks multiple saved tags alongside typed tags '+phone, async t => {
   const {remote,click,select,field} = await screen(t,phone)
   await remote(d => { d.events[0].entryTags = 'A,B,C,D,E,F,G,家庭' })
   await click('compose')
-  await click('write')
   assert.equal(select('[name=notes]').hasAttribute('placeholder'), false)
   assert.equal(select('[name=notes]').value, '')
   chooseSavedTag(select,'Add “Custom”','#Custom')
@@ -2787,11 +2829,17 @@ for (const phone of [true,false]) test('new journal picks multiple saved tags al
   for (const key of ['ArrowDown','Enter'])
     query.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭, G')
-  const list = select('#le-tag-options')
-  ;[...list.children].find(row => row.lastElementChild.textContent === 'G').click()
-  assert.equal(list.hidden,false)
-  assert.deepEqual([...list.children].map(row => row.lastElementChild.textContent),
-    [...['Custom','A','家庭'].sort((a,b) => a.localeCompare(b)),'B','C','D','E','F','G'])
+  w.HTMLDialogElement.prototype.showModal = function(){ this.open = true }
+  w.HTMLDialogElement.prototype.close = function(){ this.open = false; this.onclose() }
+  select('.lp-browse').click()
+  const dialog = w.document.querySelector('.lp-browser')
+  const g = [...dialog.querySelectorAll('.lp-branch button')].find(b=>b.textContent==='G')
+  assert.equal(g.getAttribute('aria-pressed'),'true')
+  g.click()
+  assert.ok(dialog.open)
+  assert.equal(g.getAttribute('aria-pressed'),'false')
+  dialog.querySelector('.lp-top button').click()
+  assert.equal(dialog.isConnected,false)
   assert.equal(select('[name=entryTags]').value,'Custom, A, 家庭')
   assert.ok(select('#le-person-query'))
 })
@@ -2800,6 +2848,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
   test('edit with saved tags, phone='+phone+' journal='+journal, async t => {
     const {remote,click,select,data} = await screen(t,phone)
     await remote(d => {
+      if (journal) d.tagCatalog = [{name:'Custom',area:'Health'}]
       if (journal) Object.assign(d.events[0], {entryType:'journal', entryTime:'10:20'})
       d.events[0].entryTags = 'Custom'
       d.events[1].entryTags = 'Travel, 家庭'
@@ -2958,6 +3007,11 @@ for (const phone of [false,true]) test('Native memory map handles pins, directio
   const slot = select('.le-live-map')
   assert.match(slot.previousElementSibling.textContent,/Location · Park/)
   assert.equal(calls.at(-1).pins.length,2)
+  const initial = calls.at(-1)
+  select('.le-recenter').click()
+  assert.notEqual(calls.at(-1),initial)
+  assert.equal(calls.at(-1).recenter,true)
+  assert.deepEqual(calls.at(-1).pins,initial.pins)
   assert.equal(calls.at(-1).pins[0].name,pin.placeName)
   assert.equal(select('.le-detail').querySelector('.le-map'),null)
   assert.equal(select('.le-media').textContent,'Photo 1')
@@ -3174,6 +3228,7 @@ for(const phone of [true,false]){
 for (const phone of [false,true]) test('Suggested Tags stay optional and local '+(phone?'phone':'Mac'),async t=>{
   const {remote,select,click,bridge,data}=await screen(t,phone)
   await remote(d=>{
+    d.tagCatalog = [{name:'Family',area:'Social'}]
     Object.assign(d.events[2],{entryType:'journal',entryTags:'Travel, Cooking, Art',notes:'Basil tomato soup recipe'})
     Object.assign(d.events[1],{entryType:'journal',entryTags:'Garden',notes:'Planting purple tulips beside greenhouse'})
     Object.assign(d.events[3],{entryType:'journal',entryTags:'Hidden'})
@@ -3216,7 +3271,6 @@ for (const phone of [false,true]) test('New journal suggestions use existing nam
   const {remote,select,click,bridge}=await screen(t,phone)
   await remote(d=>{d.events[0].entryTags='Reading, Cooking, HomeHomeHooray'})
   await click('compose')
-  await click('write')
   const panel=select('.le-tag-ideas')
   assert.ok(panel.hidden)
   const type=(el,v)=>{
@@ -3460,6 +3514,9 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
     Object.assign(d.events[0],fields)
     d.relationships={ben:{id:'ben',kind:'circle',person:'Ben',group:'Friends',additionalGroups:['Business partners'],date:'2026-01-01',history:[],refs:[]}}
   })
+  const tabs = find('.le-stream .le-filters')
+  assert.deepEqual([...tabs.querySelectorAll('button')].map(b => b.textContent), ['Journal','Favorites'])
+  assert.equal(tabs.querySelector('[aria-pressed=true]').textContent, 'Journal')
   const original = data().events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
@@ -3605,11 +3662,10 @@ for(const phone of [true,false])test('Time Tracker is opt-in, read-only and outs
 for (const phone of [true,false]) for (const journal of [true,false]) test('consistent Life Areas on create and edit, journal='+journal+' phone='+phone, async t => {
   const {select:find,field,click,data} = await screen(t,phone)
   const saved = () => data().events.at(-1)
-  await click('compose')
-  await click(journal ? 'write' : 'new')
+  await click(journal ? 'compose' : 'legacyNew')
   field('title','Area order')
   field('notes','Check the primary area')
-  if (journal) chooseSavedTag(find,'Add “Custom”','Custom')
+  if (journal) return assert.equal(find('#le-area-query'),null)
   const query = () => find('#le-area-query')
   assert.equal(query().labels[0].textContent, 'Life areas')
   assert.equal(query().hasAttribute('placeholder'), false)
@@ -6293,16 +6349,17 @@ for (const phone of [true,false]) test('linked life areas follow journal tags '+
   const {remote,click,select,field,data} = await screen(t,phone)
   await remote(d => { d.tagCatalog = ['Learning by Doing','Reading'].map(name => ({name,area:'Intellectual'})) })
   await click('compose')
-  await click('write')
   field('title','Practice')
   field('notes','Try a lesson')
   await click('save')
-  const badges = () => select('#le-choices [role=group]').textContent
+  const badges = () => select('#le-tag-tags').textContent
   chooseSavedTag(select,'Learning by Doing','learn')
+  assert.match(select('#le-tag-tags').textContent,/Intellectual › Learning by Doing/)
+  assert.match(select('[data-summary="tags"]').textContent,/Intellectual › Learning by Doing/)
   assert.match(badges(),/Intellectual/)
   assert.equal(select('.le-error').textContent,'')
   chooseSavedTag(select,'Reading','read')
-  assert.equal(badges().match(/Intellectual/g).length,1)
+  assert.equal(select('#le-choices, [data-page=areas], [data-summary=areas]'),null)
   select('#le-tag-tags button[aria-label="Remove Reading"]').click()
   assert.match(badges(),/Intellectual/)
   select('#le-tag-tags button').click()
@@ -6319,12 +6376,11 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
     {name:'Walking',area:'Health'}, {name:'Other',area:''}
   ] })
   await click('compose')
-  await click('write')
   field('title','Practice')
   field('notes','Try a lesson')
   const add = name => chooseSavedTag(select,name,name)
   const remove = name => select('#le-tag-tags button[aria-label="Remove '+name+'"]').click()
-  const badges = () => select('#le-choices [role=group]').textContent
+  const badges = () => select('#le-tag-tags').textContent
   add('Learning by Doing')
   add('Reading')
   add('Other')
@@ -6349,21 +6405,12 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   await click('save')
   assert.deepEqual(saved().areas,['Health'])
   await reopen()
-  await click('choose','Intellectual')
   add('Reading')
   await click('save')
-  assert.equal(saved().areasFromTags,false)
-  assert.deepEqual(saved().areas,['Intellectual'])
+  assert.equal(saved().areasFromTags,true)
+  assert.deepEqual(saved().areas,['Health','Intellectual'])
   await reopen()
-  assert.doesNotMatch(badges(),/Health/)
-  select('#le-choices button[aria-label="Remove Intellectual"]').click()
-  assert.match(badges(),/Health/)
-  await click('choose','Intellectual')
-  assert.doesNotMatch(badges(),/Health/)
-  remove('Reading')
   remove('Walking')
-  assert.match(badges(),/Intellectual/)
-  assert.doesNotMatch(badges(),/Health/)
   await click('save')
   assert.deepEqual(saved().areas,['Intellectual'])
 })
@@ -6472,7 +6519,7 @@ for (const phone of [true,false]) test('Journal paragraph spacing preserves blan
 })
 
 for (const phone of [true,false])
-for (const [title,command] of [['Bold','bold'],['Line break','insertLineBreak']])
+for (const [title,command] of [['Bold','bold'],['Paragraph break','insertParagraph']])
 for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'Mac')+' selection for '+title+', end='+end, async t=>{
   const {remote,click,select} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First\nSecond'}))
@@ -6486,8 +6533,17 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
   doc.execCommand = cmd => { actual = [cmd, selection.anchorNode === target, selection.anchorOffset, selection.focusOffset] }
   selection.setBaseAndExtent(target,1,target,end)
   doc.dispatchEvent(new w.Event('selectionchange'))
+  for (const event of [
+    new w.KeyboardEvent('keydown',{key:'Enter',cancelable:true}),
+    new w.InputEvent('beforeinput',{inputType:'insertParagraph',cancelable:true})
+  ]) {
+    doc.execCommand = cmd => { actual = [cmd, selection.anchorNode === target, selection.anchorOffset, selection.focusOffset]; return true }
+    box.dispatchEvent(event)
+    assert.equal(event.defaultPrevented,true)
+    assert.deepEqual(actual,['insertLineBreak',true,1,end])
+  }
   const button = select('.le-format [title="'+title+'"]')
-  if (command === 'insertLineBreak') assert.equal(button.hasAttribute('aria-pressed'),false)
+  if (command === 'insertParagraph') assert.equal(button.hasAttribute('aria-pressed'),false)
   button.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
   box.focus = () => selection.collapse(box.firstElementChild.firstChild,0)
   selection.collapse(box.firstElementChild.firstChild,0)
@@ -6496,12 +6552,38 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
   assert.deepEqual(actual,[command,true,1,end])
 })
 
+test('First Paragraph tap after Aa restores the caret without a body tap', async t => {
+  const {click,select} = await screen(t,true)
+  await click('compose')
+  const toggle = select('[data-page=format]')
+  toggle.click()
+  const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
+  box.tabIndex = 0
+  box.innerHTML = '<div>First<br>Second</div>'
+  box.focus()
+  const text = box.firstChild.lastChild, selection = w.getSelection()
+  selection.collapse(text, 6)
+  const down = el => el.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
+  box.dispatchEvent(new w.KeyboardEvent('keyup',{key:'d'}))
+  toggle.focus()
+  selection.removeAllRanges()
+  assert.equal(down(toggle),false)
+  toggle.click()
+  assert.equal(doc.activeElement,box)
+  const commands = []
+  doc.execCommand = cmd => commands.push([cmd,selection.anchorNode === text,selection.anchorOffset])
+  const paragraph = select('.le-format [title="Paragraph break"]')
+  down(paragraph)
+  paragraph.click()
+  assert.deepEqual(commands,[['insertParagraph',true,6]])
+})
+
 for (const phone of [true,false]) test('Journal soft breaks survive save and reopen '+phone, async t => {
   const {remote,click,select,data} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))
   await click('read','first')
   await click('entryText')
-  assert.ok(select('.le-format [title="Line break"]'))
+  assert.ok(select('.le-format [title="Paragraph break"]'))
   const box = select('.le-rich')
   box.innerHTML = '<div>First\n第二行<br><b>Third</b></div><div>Next</div>'
   box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
@@ -6624,7 +6706,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
       if (journal) Object.assign(d.events[0], {entryType:'journal',entryTime:'12:30',entryTags:'Family'})
     })
     await click('read','first')
-    assert.equal(select('.le-detail-header .le-ghost[data-do="edit"]'),null)
+    assert.equal(select('.le-detail-header .le-ghost[data-do="edit"]')?.dataset.value,journal ? undefined : 'first')
     const blank = select('.le-entry-text .le-note:empty')
     const doc = blank.ownerDocument
     blank.click()
@@ -6725,24 +6807,24 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
   })
 }
 
-for (const mode of ['photo','audio'])
-for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted through cancel and retry for '+kind, async t => {
+for (const kind of ['write','new']) test('iPhone keeps photo input mounted through cancel and retry for '+kind, async t => {
   const ui = await screen(t,true)
   const {select,click} = ui
+  if (kind === "write") await ui.remote(d => { d.tagCatalog = [{name:"Custom",area:"Health"}] })
   const w = select('main').ownerDocument.defaultView
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
   w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
-  await click('compose')
-  await click(kind)
-  const photo = mode === 'photo'
-  const ext = photo ? 'png' : 'wav'
-  const storedFile = photo ? photoFile : audioFile
-  select('[data-page=camera]').click()
+  await click(kind === 'write' ? 'compose' : 'legacyNew')
+  const ext = 'png'
+  const storedFile = photoFile
+  assert.equal(select('[data-page=camera]'),null)
+  assert.equal(select('[data-page=audio]'),null)
+  select('[data-page=photo]').click()
   select('.page-capture .cancel').click()
-  select('[data-page='+mode+']').click()
+  select('[data-page=photo]').click()
   const dialog = select('.page-capture')
   const input = dialog.querySelector('input[type=file]')
-  assert.equal(input.accept,photo ? 'image/*' : '.m4a,.wav,.mp3')
+  assert.equal(input.accept,'image/*')
   assert.equal(input.hasAttribute('capture'),false)
   let opens = 0
   input.onclick = () => opens++
@@ -6765,7 +6847,7 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
   for (let i=0; dialog.open && i<50; i++) await new Promise(resolve=>setTimeout(resolve,10))
   assert.equal(imports,1)
   assert.ok(!dialog.open)
-  assert.deepEqual(attachmentPreviews(select),[[storedFile,photo ? 'Photo 1' : '♫ Audio 1']])
+  assert.deepEqual(attachmentPreviews(select),[[storedFile,'Photo 1']])
   assert.equal(input.onchange,null)
   await saveWithAttachments(ui,kind,[storedFile])
 })
@@ -7153,7 +7235,7 @@ test('Compass plan preserves the draft if another device edits the same plan', a
 
 for(const [kind,count,icon] of [['Weekly',8,'🧗'],['Monthly',3,'⚡'],['Yearly',3,'🤝']])
 for(const phone of [false,true]) test(kind+' Review formatting preserves the shared response '+phone,async t=>{
-  const {click,select,field,data}=await screen(t,phone)
+  const {click,select,field,data}=await screen(t,phone,undefined,[{name:kind+' Review',area:'Life Vision'},{name:'Reflection',area:'Health'}])
   await click('year')
   await click('guide',kind)
   assert.equal(select('.le-questions').querySelectorAll('.le-review-prompt').length,count)
@@ -7166,7 +7248,7 @@ for(const phone of [false,true]) test(kind+' Review formatting preserves the sha
   field('notes',answer)
   assert.equal(select('[name=entryTags]').value,kind+' Review')
   if(phone) {
-    await click('choose','Health')
+    chooseSavedTag(select,'Reflection','Reflection')
     field('entryTags','Reflection, '+kind.toLowerCase()+' review')
   }
   await click('save')
@@ -7195,7 +7277,7 @@ test('review defaults preserve the chosen draft area and leave saved classificat
   const period={kind:'Monthly',label:'April 2024',start:'2024-04-01',end:'2024-04-30'}
   const draft={id:'earlier-review',fields:{title:'April',notes:'My notes',entryTags:'Family'},
     areas:['Health'],originalAreas:[],reviewPeriod:period}
-  const {click,select,data,field}=await screen(t,true,JSON.stringify({'review:Monthly:2024-04-01':draft}))
+  const {click,select,data,field}=await screen(t,true,JSON.stringify({'review:Monthly:2024-04-01':draft}),[{name:'Family',area:'Health'}])
   await click('resumeReview','review:Monthly:2024-04-01')
   assert.equal(select('[name=entryTags]').value,'Monthly Review, Family')
   await click('save')
@@ -7382,7 +7464,7 @@ for (const phone of [true,false]) test('All fields combines terms across fields 
   assert.equal(bridge.pushes.length,0)
 })
 
-for (const phone of [false,true]) test('manual journal areas override tag defaults in search '+phone,async t=>{
+for (const phone of [false,true]) test('mapped tags override legacy journal areas in search '+phone,async t=>{
   const {click,select,remote}=await screen(t,phone)
   await remote(d=>{
     d.tagCatalog=[{name:'Travel',area:'Quality of Life'}]
@@ -7392,5 +7474,228 @@ for (const phone of [false,true]) test('manual journal areas override tag defaul
   await click('searchScope','Tag')
   await click('searchExact','Travel')
   await click('searchScope','Life Areas')
-  assert.deepEqual(Array.from(select('#le-suggestions').children,b=>b.textContent).sort(),['Love','Parent'])
+  assert.deepEqual(Array.from(select('#le-suggestions').children,b=>b.textContent).sort(),['Quality of Life'])
+})
+
+for (const phone of [true,false]) test('Memory toolbar beside Favorite opens Tags and saves, phone='+phone, async t => {
+  const {click,select,remote,data,field} = await screen(t,phone)
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  await click('read','first')
+  assert.ok(!select('#le-editor'))
+  assert.equal(select('.le-detail-header .le-entry-tag, .le-detail-header .le-peers'),null)
+  assert.ok(select('.le-entry-text ~ .le-entry-links .le-entry-tag'))
+  const people = select('.le-entry-links .le-peers')
+  assert.equal(people.querySelector('[data-do=person]').dataset.value,'Test person')
+  assert.equal(select('.le-detail').querySelectorAll('.le-peers').length,1)
+  assert.ok(select('.le-leading [data-page=date]'))
+  assert.ok(select('[data-page=format] + .le-star + .le-entry-actions + .le-memory-actions'))
+  assert.equal(select('.le-entry-tools [data-page=camera]'),null)
+  assert.equal(select('.le-entry-tools [data-page=audio]'),null)
+  for (const tool of ['people','tags','place','mood','photo','format','more'])
+    assert.ok(select('.le-entry-tools [data-page="'+tool+'"]'),tool)
+  assert.ok(select(".le-memory-actions [data-do=askDelete] svg"))
+  assert.equal(select(".le-entry-actions [data-do=askDelete]").textContent,"Delete")
+  assert.ok(select('.le-entry-tools .le-header-save'))
+  const w = select('[data-page=tags]').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal = function(){ this.open=true }
+  w.HTMLDialogElement.prototype.close = function(value){ this.returnValue=value; this.open=false; this.dispatchEvent(new w.Event('close')) }
+  select('[data-page=tags]').click()
+  const dialog = w.document.querySelector('dialog.lp-browser[open]')
+  assert.ok(dialog)
+  assert.ok(!dialog.querySelector('[name=notes], [name=title], #le-people'))
+  assert.equal(select('[data-page=tags]').getAttribute('aria-expanded'),'true')
+  dialog.querySelector('.lp-top button').click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(!select('#le-editor'))
+  assert.ok(select('.le-detail'))
+  select('[data-page=format]').click()
+  assert.equal(select('.le-format').hidden,false)
+})
+
+for (const phone of [true,false]) for (const tool of ['tags','people'])
+  test('Picker Done saves once and returns to Memory '+tool+' '+phone, async t=>{
+    const {click,select,remote,data,bridge}=await screen(t,phone)
+    await remote(d=>{
+      Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'})
+      d.tagCatalog=[{name:'Walk',area:'Health'},{name:'Sleep',area:'Health'}]
+    })
+    await click('read','first')
+    const w=select('[data-page=tags]').ownerDocument.defaultView
+    w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+    w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
+    const before=data().events[0]
+    select('[data-page='+tool+']').click()
+    const dialog=w.document.querySelector('dialog[open]')
+    if(tool==='tags') [...dialog.querySelectorAll('.lp-branch button')].find(el=>el.textContent==='Sleep').click()
+    else dialog.querySelector('#le-person-tags button').click()
+    dialog.querySelector('.lp-top button').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.ok(!select('#le-editor'))
+    assert.ok(select('.le-detail'))
+    const updated=data().events.find(e=>e.id==='first')
+    assert.equal(updated.entryTags,tool==='tags'?'Walk, Sleep':'Walk')
+    assert.equal(updated.people,tool==='tags'?before.people:'')
+    assert.equal(updated.notes,before.notes)
+    assert.equal(bridge.pushes.length,1)
+  })
+
+for (const phone of [true,false]) test('Picker Done keeps invalid edits and Escape does not save '+phone, async t=>{
+  const {click,select,remote,bridge,data}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  await click('read','first')
+  const w=select('[data-page=tags]').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+  w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
+  select('[data-page=people]').click()
+  w.document.querySelector('dialog[open]').close()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(select('#le-editor'))
+  select('[data-page=tags]').click()
+  const dialog=w.document.querySelector('dialog[open]')
+  dialog.querySelector('[aria-label="Remove Walk"]').click()
+  dialog.querySelector('.lp-top button').click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(select('#le-editor'))
+  assert.match(select('.le-error').textContent,/tag/i)
+  assert.equal(bridge.pushes.length,0)
+  assert.equal(data().events[0].entryTags,'Walk')
+})
+
+for (const phone of [true,false]) test('Untagged only searches journals and other memories '+phone, async t=>{
+  const {click,select,remote,bridge}=await screen(t,phone)
+  await remote(d=>{
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'  ',bookmarked:true})
+    Object.assign(d.events[2],{entryTags:'Travel',bookmarked:true})
+  })
+  const count=n=>assert.equal(select('#le-found').querySelectorAll('[data-do=read]').length,n)
+  await click('search')
+  count(3)
+  select('#le-untagged-only').click()
+  count(2)
+  select('#le-only').click()
+  count(1)
+  select('#le-only').click()
+  await click('searchScope','Life Areas')
+  await click('searchExact','Health')
+  count(2)
+  await click('searchScope','Person')
+  await click('searchExact','Test person')
+  count(1)
+  await click('searchScope','Year')
+  await click('searchExact','2024')
+  count(1)
+  assert.ok(select('#le-untagged-only').checked)
+  await click('clearFilters')
+  assert.equal(select('#le-untagged-only').checked,false)
+  count(3)
+  assert.equal(bridge.pushes.length,0)
+})
+
+for (const phone of [true,false]) test('Mood Done saves both ratings once and returns to Memory '+phone,async t=>{
+  const {click,select,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  const before=data().events[0]
+  await click('read','first')
+  const w=select('[data-page=mood]').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+  w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
+  const open=()=>{
+    select('[data-page=mood]').click()
+    assert.ok(select('.le-detail'))
+    assert.ok(!select('#le-editor'))
+    const dialog=select('dialog.lp-mood-only[open]')
+    assert.equal(dialog.querySelectorAll('.le-rating').length,2)
+    assert.ok(!dialog.querySelector('#le-people,[name=title],[name=notes],[name=entryTags]'))
+    return dialog
+  }
+  const dialog=open()
+  dialog.querySelector('[name=mood][value=Good]').click()
+  dialog.querySelector('[name=energy][value=High]').click()
+  dialog.querySelector('.lp-top button').click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(select('.le-detail'))
+  assert.ok(!select('#le-editor'))
+  assert.equal(bridge.pushes.length,1)
+  const updated=data().events.find(e=>e.id==='first')
+  for(const key of ['notes','title','entryTags','people']) assert.equal(updated[key],before[key])
+  assert.equal(updated.mood,'Good')
+  assert.equal(updated.energy,'High')
+  const reopened=open()
+  assert.ok(reopened.querySelector('[name=mood][value=Good]').checked)
+  assert.ok(reopened.querySelector('[name=energy][value=High]').checked)
+  reopened.close()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(bridge.pushes.length,1)
+})
+
+for (const clear of [false,true]) test('Place suggests Apple Maps results, previews and saves the selected pin, clear='+clear, async t => {
+  const {select,click,field,data,bridge} = await screen(t,false)
+  bridge.places = [{placeName:'Seattle, WA',latitude:47.61,longitude:-122.33}]
+  await click('legacyNew')
+  field('notes','Walk')
+  select('[data-page="place"]').click()
+  field('journalPlace','Seattle')
+  const input = select('[name=journalPlace]')
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await new Promise(resolve=>setTimeout(resolve,400))
+  select('.le-place-results button').click()
+  assert.equal(bridge.map.pins[0].name,'Seattle, WA')
+  assert.ok(select('.le-live-map'))
+  if (clear) {
+    field('journalPlace','')
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    assert.equal(select('.le-live-map'),null)
+  }
+  await click('choose','Health')
+  await click('save')
+  assert.deepEqual(data().events.at(-1).journalPin,clear ? undefined : bridge.places[0])
+  assert.equal(data().events.at(-1).journalPlace,clear ? '' : 'Seattle, WA')
+})
+
+for (const phone of [true,false]) test('Existing recording opens from Memory, phone='+phone, async t => {
+  const {click,select,remote} = await screen(t,phone)
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',journalFiles:[audioFile]}))
+  await click('read','first')
+  const audio = select('[data-media="'+audioFile+'"]')
+  assert.match(audio.textContent,/Audio 1/)
+  const bridge = audio.ownerDocument.defaultView.webkit.messageHandlers.journal
+  const send = bridge.postMessage.bind(bridge)
+  let opened
+  bridge.postMessage = async msg => {
+    if (msg.op === 'mediaOpen') { opened = msg.name; return }
+    return send(msg)
+  }
+  audio.click()
+  assert.equal(opened,audioFile)
+})
+
+for (const phone of [false,true]) test('Plus opens Journal directly and resumes unfinished writing, phone='+phone, async t => {
+  const first = await screen(t,phone)
+  await first.click('compose')
+  assert.equal(first.select('.le-compose'),null)
+  first.field('notes','Unfinished thoughts')
+  const notes = first.select('[name=notes]')
+  notes.dispatchEvent(new notes.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(first.bridge.drafts)
+  const restarted = await screen(t,phone,first.bridge.drafts)
+  await restarted.click('compose')
+  assert.equal(restarted.select('[name=notes]').value,'Unfinished thoughts')
+  assert.equal(restarted.bridge.pushes.length,0)
+})
+
+for (const phone of [false,true]) test('Journal list and Memory place links below content, phone='+phone, async t => {
+  const {remote, select, click} = await screen(t, phone)
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTags:'Walk, Travel',people:'Alex, Ben'}))
+  const card = select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
+  function check(container) {
+    const links = container.querySelector('.le-entry-links')
+    assert.ok(container.querySelector('.le-note').compareDocumentPosition(links) & 4)
+    assert.equal(container.querySelector('.le-meta .le-tag, .le-meta .le-person'),null)
+    assert.equal(links.querySelectorAll('.le-entry-tag').length,2)
+    assert.equal(links.querySelectorAll('.le-person').length,2)
+  }
+  check(card)
+  await click('read','first')
+  check(select('.le-detail'))
 })
