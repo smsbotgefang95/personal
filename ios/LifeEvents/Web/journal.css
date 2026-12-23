@@ -3440,9 +3440,19 @@ body {
   #le-journal[data-memory-tools] .le-memory-actions button { flex:1 }
   #le-journal[data-memory-tools] .le-memory-actions button.le-header-save { flex:none }
 }
-#le-journal .le-detail > .le-entry-links { margin:12px 0; flex-wrap:wrap }
-#le-journal .le-story .le-cats .le-peers,
-#le-journal .le-entry-links .le-peers {
+#le-journal .le-detail > .le-entry-links { margin:12px 0 }
+#le-journal .le-detail > .le-entry-links,
+#le-journal .le-entry-links .le-trail,
+#le-journal .le-entry-links .le-names {
+  display:flex;
+  flex-flow:column nowrap;
+  align-items:flex-start;
+  gap:6px;
+  min-width:0;
+}
+#le-journal .le-entry-links .le-person + .le-person:before { content:none }
+#le-journal .le-entry-links .le-peers { margin:0; max-width:100%; flex-wrap:nowrap; align-items:flex-start }
+#le-journal .le-story .le-cats .le-peers {
   margin:0; max-width:100%; flex-wrap:wrap; align-items:center;
 }
 #le-journal .le-story .le-peers .le-person,
