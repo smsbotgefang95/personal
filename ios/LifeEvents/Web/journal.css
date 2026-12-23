@@ -3538,6 +3538,10 @@ body {
 #le-journal .le-timeline-tools.le-direct-tools {
   display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px;
 }
+#le-journal .le-mac-timeline .le-item.le-text-hover .le-timeline-tools.le-direct-tools
+  > :is([data-do="quick-photo"], [data-do="quick-place"], [data-do="quick-date"], .le-entry-actions:not([open])) {
+  display:none;
+}
 #le-journal .le-mac-timeline .le-item:has(> [data-timeline-body]):not(.le-text-hover)
   .le-direct-tools .le-format:not(:focus-within),
 #le-journal .le-item:has(> [data-timeline-body]):not(.le-text-hover):not(:has(> [data-timeline-body]:focus, .le-format:focus-within))
