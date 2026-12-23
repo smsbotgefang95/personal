@@ -7768,6 +7768,7 @@ for (const tool of ['edit','quick-tags','quick-people','quick-mood','quick-place
     w.HTMLDialogElement.prototype.close=function(){this.open=false}
     await click(tool,'first')
     const form=select('.le-stream .le-inline-story #le-editor')
+    assert.equal(form.closest(".le-story"),null,"The editor must not inherit the narrow Timeline date column")
     assert.ok(form)
     assert.ok(select('.le-stream .le-filters'))
     assert.equal(select('dialog.lp-browser'),null)

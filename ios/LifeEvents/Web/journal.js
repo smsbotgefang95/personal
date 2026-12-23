@@ -377,7 +377,7 @@
   const excerpt = x => displayNote(x) || (x.raw.focusDate ? x.lesson : '')
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
-      return `<article class="le-story le-inline-story le-detail">
+      return `<article class="le-inline-story le-detail">
         <div class="le-item">
           <div class="le-split le-detail-header">${tags(x,true,true)}</div>
           ${create()}<div class="le-memory-map"></div>

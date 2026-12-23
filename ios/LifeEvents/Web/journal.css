@@ -3549,3 +3549,7 @@ body {
 #le-journal #le-editor[data-inline] #le-people .lp-find > svg { top:22px }
 #le-journal #le-editor[data-inline] #le-people .lp-clear { top:22px }
 #le-journal[data-timeline-edit] .le-detail-header .le-entry-tools [aria-expanded=true] { background:var(--paper); color:var(--accent) }
+#le-journal[data-timeline-edit] .le-top .le-leading:empty { display:none }
+#le-journal[data-timeline-edit] .le-stream > .le-inline-story { width:100%; box-sizing:border-box }
+#le-journal[data-timeline-edit] .le-inline-story .le-item { min-width:0 }
+#le-journal[data-timeline-edit] .le-detail-header .le-entry-tools .le-memory-actions { display:contents }
