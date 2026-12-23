@@ -1189,7 +1189,9 @@ for(const phone of [true,false]) test('Daily planning and a single private refle
   assert.equal(server.data.events.length,size)
   assert.equal(server.data.focus['day:'+date].items[0].title,'Go outside')
   await click('fwOpen','fwEvening:'+date)
-  get('[name=answer5]').value='Visit the park'
+  // Retired prompts only appear when restoring a previous draft.
+  assert.equal(get('[name=answer0]').form.elements.namedItem('answer5'), null)
+  get('[name=answer0]').value='Visit the park'
   get('[name=entryTags]').value='Reflection'
   await click('fwSave')
   assert.equal(server.data.events.length,size+1)
@@ -1485,6 +1487,11 @@ test('Timeline keeps matching memories without an On This Day card', async (t) =
   data.events[0].date = [now.getFullYear() - 4, now.getMonth() + 1, now.getDate()]
     .map(n => String(n).padStart(2, '0')).join('-')
   const { get, select } = await screen(t, { data })
+  // A newer monthly reflection can be the opening period. Visit the memory's month.
+  const period = get('#le-period')
+  period.value = data.events[0].date.slice(0, 7)
+  period.dispatchEvent(new period.ownerDocument.defaultView.Event('change', { bubbles: true }))
+  assert.equal(get('#le-period').value, data.events[0].date.slice(0, 7))
   assert.equal(select('.le-anniversary'), null)
   assert.doesNotMatch(get('#le-journal').textContent, /on this day/i)
   assert.match(get("#le-journal").textContent, /Walk/)
