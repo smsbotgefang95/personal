@@ -7886,3 +7886,48 @@ test('open Timeline skips hidden, unchanged and overlapping checks',async t=>{
   await Promise.all([bridge.tick(),bridge.tick()])
   assert.deepEqual(requests,['dashboard'])
 })
+for (const phone of [true,false]) test('Timeline autosaves repeated edits without leaving the card '+phone, async t=>{
+  const {select,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  const box=select('[data-timeline-body="first"]')
+  const w=box.ownerDocument.defaultView
+  box.focus()
+  for(const text of ['你好','Second edit','你好']){
+    box.innerHTML='<div>'+text+'</div>'
+    box.dispatchEvent(new w.Event('input',{bubbles:true}))
+    await new Promise(resolve=>setTimeout(resolve,1100))
+    assert.equal(data().events[0].notes,text)
+    assert.equal(select('[data-timeline-body="first"]'),box)
+    assert.equal(bridge.drafts,'{}')
+  }
+})
+
+test('Timeline autosave waits for composition and retains invalid edits as drafts', async t=>{
+  const {select,remote,data,bridge,click}=await screen(t,true)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  await click('edit','first')
+  const title=select('#le-editor [name=title]')
+  const w=title.ownerDocument.defaultView
+  const fire=name=>title.dispatchEvent(new w.Event(name,{bubbles:true}))
+  const idle=()=>new Promise(resolve=>setTimeout(resolve,1100))
+  const original=data().events[0].title
+  fire('compositionstart')
+  title.value='pin'
+  fire('input')
+  await idle()
+  assert.equal(data().events[0].title,original)
+  title.value='拼'
+  fire('input')
+  fire('compositionend')
+  await idle()
+  assert.equal(data().events[0].title,'拼')
+  title.value=''
+  fire('input')
+  await idle()
+  assert.equal(data().events[0].title,'拼')
+  assert.equal(JSON.parse(bridge.drafts)['edit:first'].fields.title,'')
+  title.value='Finished'
+  fire('input')
+  await click('today')
+  assert.equal(data().events[0].title,'Finished')
+})

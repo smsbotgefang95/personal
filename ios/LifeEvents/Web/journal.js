@@ -3675,14 +3675,86 @@
     pendingDraft = browser ? store() : pendingDraft.then(store)
     return pendingDraft
   }
+  let editTimer, composing = false
+  const pendingEdits = new Map()
+  function cancelEditTimer() {
+    clearTimeout(editTimer)
+    editTimer = null
+  }
+  function scheduleEdit() {
+    cancelEditTimer()
+    if (!browser && !composing && draftKey?.startsWith('edit:') && editor?.raw?.entryType === 'journal')
+      editTimer = setTimeout(flushEdit, 900)
+  }
+  main.addEventListener('compositionstart', () => {
+    composing = true
+    cancelEditTimer()
+  }, true)
+  main.addEventListener('compositionend', () => {
+    composing = false
+    if (drafts[draftKey]) scheduleEdit()
+  }, true)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && editTimer) flushEdit()
+  })
+
+  async function flushEdit() {
+    cancelEditTimer()
+    const owner = editor, key = draftKey, draft = drafts[key]
+    if (!draft || !owner || composing || saving || browser || !key?.startsWith('edit:')) return
+    if (pendingEdits.has(key)) {
+      await pendingEdits.get(key)
+      if (owner === editor && drafts[key]) return flushEdit()
+      return
+    }
+    let op
+    try {
+      op = owner.save()
+      if (op && Journal.hidden({...owner.raw,...op.fields}, replica.view.data))
+        return notify('Choose a visible topic to save your changes.')
+    } catch (error) {
+      return notify(error.message)
+    }
+    const write = async () => {
+      try {
+        if (op) {
+          await replica.enqueue(op)
+          owner.accepted(op.fields)
+          rebuild()
+        }
+        // Keystrokes during the native write belong to the next save.
+        if (drafts[key] === draft) delete drafts[key]
+        else if (drafts[key]?.base === draft.base) drafts[key].base = owner.raw
+        const cleared = await persistDrafts()
+        if (owner === editor && !drafts[key]) {
+          const status = $('#le-draft-status')
+          if (status) status.textContent = cleared ? 'Saved on this device' : 'Couldn’t clear the local draft.'
+        }
+        if (op) {
+          if (!drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
+          replica.sync()
+        }
+      } catch {
+        notify('Couldn’t save on this device. Use the checkmark to retry.')
+      } finally {
+        pendingEdits.delete(key)
+      }
+    }
+    const pending = Promise.resolve().then(write)
+    pendingEdits.set(key, pending)
+    return pending
+  }
+
   function autosave() {
     if (!draftKey || saving) return
     drafts[draftKey] = editor.snapshot()
+    scheduleEdit()
     const status = $('#le-draft-status')
     status.textContent = 'Saving draft…'
     const write = persistDrafts()
+    const key = draftKey
     write.then((ok) => {
-      if (pendingDraft === write)
+      if (pendingDraft === write && drafts[key])
         status.textContent = ok ? 'Draft saved ' + draftLocation : 'Draft unavailable. Save before leaving.'
     })
   }
@@ -3695,6 +3767,9 @@
     return false
   }
   async function leaveDraft(discard) {
+    if (!discard && editTimer) await flushEdit()
+    cancelEditTimer()
+    if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
     saving = true
     const form = $('#le-editor')
     form.inert = true
@@ -4439,6 +4514,7 @@
     const pencil = item.querySelector('[data-do=edit]')
     if (!pencil || !get(id) || saving) return
     if (textSurface) {
+      if (editTimer) flushEdit()
       releaseTextSurface()
       editor = null
       draftKey = null
@@ -4490,6 +4566,8 @@
   main.addEventListener('click',prepareFormat,true)
 
   function render(offset = 0) {
+    cancelEditTimer()
+    composing = false
     releaseTextSurface()
     if (renderedCache !== replica.cache) rebuild()
     if (!months().includes(state.period))
@@ -4683,6 +4761,7 @@
   }
 
   async function commitEditor(op, deleting = false) {
+    cancelEditTimer()
     saving = true
     let cleared
     if (textSurface) textSurface.box.contentEditable = 'false'
@@ -4714,6 +4793,8 @@
   }
   async function act(action, value = '') {
     if (saving) return
+    if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
+    if (['save','discard'].includes(action)) cancelEditTimer()
     if (action === 'retry') {
       notify('Checking for changes…')
       await replica.sync()

@@ -1,9 +1,9 @@
 'use strict'
 window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, tagAreas, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
-  const raw = mode === 'new' ? null : draft?.base ?? story?.raw
+  let raw = mode === 'new' ? null : draft?.base ?? story?.raw
   // Display the single editable lesson separately from any journal prose.
   // Untouched legacy entries retain their exact original representation.
-  const dailyNotes = raw?.focusDate ? Journal.withoutDailyLesson(raw) : null
+  let dailyNotes = raw?.focusDate ? Journal.withoutDailyLesson(raw) : null
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
@@ -538,7 +538,15 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, raw, files, imported, location, syncAreas }
+  // Advance only fields written by this editor. Remote changes still need
+  // the original conflict checks. Do not remount or reset live controls.
+  function accepted(fields) {
+    raw = { ...raw, ...fields }
+    if (raw.focusDate) dailyNotes = Journal.withoutDailyLesson(raw)
+    for (const key of Object.keys(initial))
+      if (key in fields) initial[key] = key === 'notes' ? dailyNotes ?? fields.notes : fields[key]
+  }
+  return { html, mount, save, snapshot, accepted, guided, get raw() { return raw }, files, imported, location, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.
