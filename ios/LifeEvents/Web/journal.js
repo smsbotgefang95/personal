@@ -297,7 +297,6 @@
     place:'M3 11 21 3l-8 18-2-8z',
     people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
     areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
-    mood:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9v1 M15 9v1',
     trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
     details:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
     more:'M5 12h.5 M12 12h.5 M19 12h.5',
@@ -310,13 +309,19 @@
     const quick = (name, label, icon = pageIcon(name, 19)) =>
       btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
-    const extra = option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
-      option('quick-date','Date and time') + option('quick-mood','Mood and energy') +
+    const direct = !browser
+    const formats = direct ? '<div class="le-format" role="group" aria-label="Formatting">' +
+      timelineFormatButtons().map(([name,label,command]) =>
+        btn('quick-style-'+command,'<span>'+label+'</span>','',x.id,'aria-label="'+name+'" title="'+name+'"')
+      ).join('') + '</div>' : quick('format','Formatting','Aa')
+    const extra = option('edit','Edit entry') + option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
+      (direct ? '' : option('quick-date','Date and time')) +
       option('quick-more','Additional details')
-    return '<div class="le-entry-tools le-timeline-tools">' +
+    return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' +
       quick('tags','Tags') + quick('people','People') + quick('photo','Add photo') +
-      quick('place','Place') + iconBtn('edit','pen','Edit entry',x.id,19) +
-      quick('format','Formatting','Aa') + entryActions(x, extra) + '</div>'
+      quick('place','Place') +
+      (direct ? quick('date','Date and time','Date') : '') +
+      formats + entryActions(x, extra) + '</div>'
   }
   function entryActions(x, extra = '') {
     return `<details class="le-entry-actions">
@@ -368,11 +373,30 @@
   const displayNote = x => x.raw.focusDate
     ? Journal.dailyText(x.raw,replica.view.data.focus?.['day:'+x.raw.focusDate]).body : x.note
   const excerpt = x => displayNote(x) || (x.raw.focusDate ? x.lesson : '')
+  // Use the same editable nodes before and after focus. WebKit owns hit
+  // testing, text selection, IME composition and the undo stack.
+  function timelineBody(x) {
+    const draft = drafts['edit:'+x.id]
+    const notes = draft?.fields.notes ?? (x.raw.focusDate ? Journal.withoutDailyLesson(x.raw) : x.raw.notes) ?? ''
+    const format = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : x.raw.noteFormat)
+    return `<div class="le-note le-texttap le-rich" data-timeline-body="${esc(x.id)}"
+      role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true)}</div>`
+  }
   const entry = (x) => {
+    if (state.timelineEdit && state.ref === x.id) {
+      return `<article class="le-inline-story le-detail">
+        <div class="le-item">
+          <div class="le-split le-detail-header">${tags(x,true,true)}</div>
+          ${create()}<div class="le-memory-map"></div>
+          <details class="le-saved-links"><summary>Saved memory links</summary>${entryFooter(x)}
+            ${btn('memoryDetail','View memory','le-ghost',x.id)}
+          </details>
+        </div></article>`
+    }
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -2726,7 +2750,7 @@
       const video = /^(mov|mp4)$/i.test(match[2])
       const audio = /^(m4a|mp3|wav)$/i.test(match[2])
       const label = (audio ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
-      const preview = `<button type="button" data-media="${match[1]}" aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
+      const preview = `<button type="button" data-media="${match[1]}"${index >= (raw.appleResources?.length ?? 0) ? ' data-journal-file' : ''} aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
       const offset = raw.appleResources?.length ?? 0
       if (!editing || (index < offset && (video || audio))) return preview
       return `<div class="le-preview">${preview}<button type="button" class="le-unlink" data-index="${index}" aria-label="Remove ${label} from entry">×</button></div>`
@@ -2745,17 +2769,23 @@
         catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
       }
     }
-    async function preview(button) {
+    async function preview(button, attempt = 0) {
       if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
         image.hidden = false
-      } catch { /* The original can still open if thumbnail generation fails. */ }
+      } catch (error) {
+        // The entry revision can arrive before its separate file upload.
+        // Retry only linked journal media, never missing imported originals.
+        if (button.hasAttribute('data-journal-file') && button.isConnected &&
+            String(error).includes('missing') && attempt < 5)
+          setTimeout(() => preview(button, attempt + 1), 1000 * 2 ** attempt)
+      }
     }
     if (!buttons.length) return
     if (!window.IntersectionObserver) {
-      buttons.forEach(preview)
+      buttons.forEach(button => preview(button))
       return
     }
     let queue = Promise.resolve()
@@ -2770,7 +2800,7 @@
   }
 
   function inlineMemory() {
-    if (!window.lifeMacPicker || state.view !== 'read') return false
+    if (browser || (!state.timelineEdit && state.view !== 'read')) return false
     const x = get(state.ref)
     return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
   }
@@ -3311,7 +3341,7 @@
       btn(k, I(tabIcons[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
     buttons.splice(2, 0, iconBtn('compose', 'plus', 'New entry', '', 28, 'le-add'))
-    $('nav').innerHTML = buttons.join('')
+    $('nav:not(.lp-body nav)').innerHTML = buttons.join('')
     const title = {
       lifeAssessment:'Life Assessment',lifePlan:'My priorities',
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
@@ -3567,10 +3597,10 @@
   let filter = 'journal'
   const filters = { journal: 'Journal', favorites: 'Favorites' }
   let timelineDay
-  function timeline() {
+  function timeline(keepEditor = false) {
     timelineDay = today()
     const p = state.period,
-      list = byPeriod(p).filter((x) => filter !== 'favorites' || x.fav)
+      list = byPeriod(p).filter((x) => filter !== 'favorites' || x.fav || (state.timelineEdit && state.ref === x.id))
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
     const browseTags = explorer && filter === 'journal'
@@ -3600,7 +3630,9 @@
       return ''
     }).filter(Boolean)
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
-    const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
+    const show = list.map(x => keepEditor && x.id === state.ref
+      ? '<template data-active-story></template>'
+      : meta.has(x.id) ? compact(x, true) : entry(x))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
     const tags=(filter === 'journal'?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review'):'')+browseTags+reviewTags
     const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
@@ -3649,14 +3681,86 @@
     pendingDraft = browser ? store() : pendingDraft.then(store)
     return pendingDraft
   }
+  let editTimer, composing = false
+  const pendingEdits = new Map()
+  function cancelEditTimer() {
+    clearTimeout(editTimer)
+    editTimer = null
+  }
+  function scheduleEdit() {
+    cancelEditTimer()
+    if (!browser && !composing && draftKey?.startsWith('edit:') && editor?.raw?.entryType === 'journal')
+      editTimer = setTimeout(flushEdit, 900)
+  }
+  main.addEventListener('compositionstart', () => {
+    composing = true
+    cancelEditTimer()
+  }, true)
+  main.addEventListener('compositionend', () => {
+    composing = false
+    if (drafts[draftKey]) scheduleEdit()
+  }, true)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && editTimer) flushEdit()
+  })
+
+  async function flushEdit() {
+    cancelEditTimer()
+    const owner = editor, key = draftKey, draft = drafts[key]
+    if (!draft || !owner || composing || saving || browser || !key?.startsWith('edit:')) return
+    if (pendingEdits.has(key)) {
+      await pendingEdits.get(key)
+      if (owner === editor && drafts[key]) return flushEdit()
+      return
+    }
+    let op
+    try {
+      op = owner.save()
+      if (op && Journal.hidden({...owner.raw,...op.fields}, replica.view.data))
+        return notify('Choose a visible topic to save your changes.')
+    } catch (error) {
+      return notify(error.message)
+    }
+    const write = async () => {
+      try {
+        if (op) {
+          await replica.enqueue(op)
+          owner.accepted(op.fields)
+          rebuild()
+        }
+        // Keystrokes during the native write belong to the next save.
+        if (drafts[key] === draft) delete drafts[key]
+        else if (drafts[key]?.base === draft.base) drafts[key].base = owner.raw
+        const cleared = await persistDrafts()
+        if (owner === editor && !drafts[key]) {
+          const status = $('#le-draft-status')
+          if (status) status.textContent = cleared ? 'Saved on this device' : 'Couldn’t clear the local draft.'
+        }
+        if (op) {
+          if (!drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
+          replica.sync()
+        }
+      } catch {
+        notify('Couldn’t save on this device. Use the checkmark to retry.')
+      } finally {
+        pendingEdits.delete(key)
+      }
+    }
+    const pending = Promise.resolve().then(write)
+    pendingEdits.set(key, pending)
+    return pending
+  }
+
   function autosave() {
     if (!draftKey || saving) return
     drafts[draftKey] = editor.snapshot()
+    scheduleEdit()
     const status = $('#le-draft-status')
     status.textContent = 'Saving draft…'
     const write = persistDrafts()
+    const key = draftKey
     write.then((ok) => {
-      if (pendingDraft === write)
+      if (pendingDraft === write && drafts[key])
         status.textContent = ok ? 'Draft saved ' + draftLocation : 'Draft unavailable. Save before leaving.'
     })
   }
@@ -3669,6 +3773,9 @@
     return false
   }
   async function leaveDraft(discard) {
+    if (!discard && editTimer) await flushEdit()
+    cancelEditTimer()
+    if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
     saving = true
     const form = $('#le-editor')
     form.inert = true
@@ -3680,40 +3787,6 @@
       saving = false
       form.inert = false
     }
-  }
-  // Stay in Memory. Mounting the writing page first can summon the iOS keyboard.
-  function openMemoryRatings() {
-    const ref = state.ref
-    const raw = get(ref).raw
-    const initial = {}
-    const dialog = document.createElement('dialog')
-    dialog.className = 'lp-browser lp-mood-only'
-    dialog.setAttribute('aria-label','Mood and Energy')
-    dialog.innerHTML = '<div class="lp-top"><strong>Mood and Energy</strong><button type="button" autofocus>Done</button></div>' +
-      '<div class="le-form">' + window.JournalRatings(raw, initial) + '<small role="alert"></small></div>'
-    const done = dialog.querySelector('button')
-    dialog.onclose = () => dialog.remove()
-    dialog.oncancel = event => { if (done.disabled) event.preventDefault() }
-    done.onclick = async () => {
-      if (done.disabled || saving) return
-      const changes = {}
-      for (const input of dialog.querySelectorAll('input:checked')) {
-        if (input.value !== initial[input.name]) changes[input.name] = input.value
-      }
-      if (Object.keys(changes).length) {
-        done.disabled = true
-        if (!await savePlanEdit(Journal.patch(raw, changes))) {
-          done.disabled = false
-          dialog.querySelector('[role=alert]').textContent = 'Could not save. Please try again.'
-          return
-        }
-      }
-      dialog.close('done')
-      dialog.remove()
-      if (state.view === 'read' && state.ref === ref) render(scroller.scrollTop)
-    }
-    app.append(dialog)
-    dialog.showModal()
   }
   function mountMemoryToolbar() {
     const tools = $('.le-detail-header .le-entry-tools')
@@ -3731,7 +3804,6 @@
       control.onclick = () => {
         if (saving || state.view !== 'read') return
         const name = control.dataset.page
-        if (name === 'mood') return openMemoryRatings()
         change('edit', state.ref)
         render()
         const target = $('.le-top [data-page="'+name+'"]')
@@ -3742,8 +3814,8 @@
   }
   function mountWritingToolbar(done, areaPanel, strip = $('.le-navtitle')) {
     const back = $('.le-leading [data-do=back]')
-    back.setAttribute('aria-label',back.textContent.trim())
-    back.innerHTML = I('left',21)
+    if (back) back.setAttribute('aria-label',back.textContent.trim())
+    if (back) back.innerHTML = I('left',21)
     done.setAttribute('aria-label','Done')
     done.innerHTML = I('check',19) || '✓'
     function tool(name,label,text) {
@@ -3751,8 +3823,11 @@
     }
     strip.innerHTML = (browser ? '' : tool('photo','Add photo')) +
       tool('place','Location') + tool('tags','Tags') + tool('people','People') + (areaPanel ? tool('areas','Life areas') : '') +
-      tool('mood','Mood and energy') + tool('more','Additional details')
-    $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
+      tool('more','Additional details')
+    if (state.timelineEdit) {
+      strip.insertAdjacentHTML('afterbegin',tool('date','Edit date and time','Date'))
+      done.parentElement.insertAdjacentHTML('afterbegin',btn('back','Close','le-ghost'))
+    } else $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
     return pageIcon
   }
@@ -3821,19 +3896,20 @@
     }
     const draft = form.querySelector('#le-draft-status')?.parentElement
     if (draft) form.append(draft)
+    if (inlineMemory()) {
+      form.dataset.inline = ''
+      panel.after(options)
+    }
     const summary = document.createElement('div')
     summary.className = 'page-summary'
-    options.before(summary)
+    if (inlineMemory()) box.closest('.le-field').after(summary)
+    else options.before(summary)
     const sections = {...groups}
-    for (const name of ['mood','more']) {
-      const section = document.createElement('section')
-      section.className = 'le-form'
-      const fields = [...options.children].filter(el =>
-        !Object.values(sections).includes(el) && (name === 'mood') === el.matches('.le-rating'))
-      section.append(...fields)
-      options.append(section)
-      sections[name] = section
-    }
+    const more = document.createElement('section')
+    more.className = 'le-form'
+    more.append(...[...options.children].filter(el => !Object.values(groups).includes(el)))
+    options.append(more)
+    sections.more = more
     function refreshSummary() {
       summary.replaceChildren()
       function chip(name, label, value) {
@@ -3855,23 +3931,28 @@
         chip(name, button(name).title, labels.map(el => el.textContent).join(', '))
       }
       chip('place','Location',journalPlace.value.trim())
-      const ratings = ['mood','energy'].map(key => form.elements[key].value)
-      chip('mood',ratings[0] ? 'Mood' : 'Energy',ratings.filter(Boolean).join(' · Energy · '))
       button('more').classList.toggle('filled', Boolean(sections.more.querySelector('#le-picked > *') ||
         [...sections.more.querySelectorAll('input:not([type=search]),textarea')].some(el => el.value.trim())))
     }
     function refresh(event) {
       if (event?.target === form.elements.title) return
       const day = new Date(date.value+'T12:00')
-      button('date').textContent = isNaN(day) ? 'Set date' :
+      button('date').textContent = inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
+      if (state.timelineEdit) {
+        const time = journalTime({journal:true,raw:{entryTime:entryTime.value}})
+        $('.le-inline-story .le-cats').textContent = [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
+      }
       box.toggleAttribute('data-empty', !box.textContent.trim())
       if (event?.target !== box) refreshSummary()
     }
     form.addEventListener('input',refresh)
     refresh()
     const panels = {date:pair,place,...sections}
-    if (bar) panels.format = bar
+    if (!browser && bar) {
+      button('format').hidden = true
+      bar.hidden = false
+    } else if (bar) panels.format = bar
     else button('format').hidden = true
     function finishPicker(dialog) {
       // A delayed close event must never submit a replacement editor.
@@ -3881,7 +3962,7 @@
     }
     function openPicker(name) {
       const content = sections[name]
-      const title = name === 'mood' ? 'Mood and Energy' : 'Select people'
+      const title = 'Select people'
       const trigger = button(name)
       const marker = document.createComment(name + ' picker')
       const dialog = document.createElement('dialog')
@@ -3917,7 +3998,13 @@
       input?.dispatchEvent(new Event('browsePeople'))
     }
     function openTool(name) {
-      if (name === 'people' || name === 'mood') return openPicker(name)
+      if (inlineMemory()) {
+        show(name)
+        if (name === 'tags' && !groups.tags.querySelector('.lp-inline')) groups.tags.querySelector('.lp-browse')?.click()
+        if (name === 'people') $('#le-person-query').dispatchEvent(new Event('browsePeople'))
+        return
+      }
+      if (name === 'people') return openPicker(name)
       const browse = name === 'tags' && groups.tags.querySelector('.lp-browse')
       if (!browse) return show(name)
       const trigger = button('tags')
@@ -3934,7 +4021,10 @@
         button(key).setAttribute('aria-expanded',String(!element.hidden))
       }
       options.hidden = !Object.hasOwn(sections,name)
-      if (!options.hidden) options.scrollIntoView({block:'start'})
+      if (inlineMemory()) {
+        form.querySelector('.page-capture[open]')?.close()
+        if (name) $('.le-detail-header').scrollIntoView({block:'start'})
+      } else if (!options.hidden) options.scrollIntoView({block:'start'})
       else scroller.scrollTop = 0
       results.hidden = name !== 'place'
       if (name === 'place') {
@@ -3955,9 +4045,9 @@
     show(!inlineMemory() && !browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
-      button(key).onclick = () => openTool(['tags','people','mood'].includes(key) || element.hidden ? key : null)
+      button(key).onclick = () => openTool((!inlineMemory() && ['tags','people'].includes(key)) || element.hidden ? key : null)
     }
-    if (bar) {
+    if (panels.format) {
       // WebKit may blur the body before Aa receives even pointerdown.
       // Track the last editing position while typing, then restore it
       // after the toolbar has changed the layout.
@@ -4084,6 +4174,7 @@
       finally { choose.disabled = record.disabled = false }
     }
     button('photo').onclick = () => {
+      if (dialog.open) return dialog.close()
       const mode = 'photo'
       const audio = mode === 'audio'
       const token = ++generation
@@ -4155,7 +4246,11 @@
           status.textContent = 'Capture unavailable. Check permissions or choose a file.'
         } finally { record.disabled = false }
       }
-      dialog.showModal()
+      if (inlineMemory()) {
+        show(null)
+        panel.after(dialog)
+        dialog.show()
+      } else dialog.showModal()
     }
   }
 
@@ -4179,7 +4274,7 @@
       },
       esc,
       btn,
-      cover,
+      cover: state.timelineEdit ? () => {} : cover,
       areas,
       selected,
       tagAreas,
@@ -4311,17 +4406,68 @@
       el.innerHTML = ''
       return
     }
+    // Timeline already confirms saves with a floating status message.
+    const timeline = !browser && state.view === 'timeline'
+    el.classList.toggle('le-floating-warning', timeline)
     const pending = replica.cache.pending.length
     const trouble = !['Up to date', 'Syncing…', 'Checking for changes'].includes(replica.mode)
     const message = replica.view.conflicts.length
       ? 'Review overlapping edits'
       : trouble
         ? replica.mode
-        : pending
+        : pending && !timeline
           ? 'Saved on this device'
           : ''
     el.innerHTML = message ? btn('sync', esc(message) + I('right', 14), 'le-link') : ''
   }
+  // A fixed scrollTop alone loses the reading position when a newer story
+  // changes height. Remember visible stories in order in case one is removed.
+  function timelinePosition() {
+    if (browser || state.view !== 'timeline' || scroller.scrollTop <= 0) return
+    const viewport = scroller.getBoundingClientRect()
+    const visible = new Map()
+    for (const title of main.querySelectorAll('.le-story .le-open')) {
+      const rect = title.closest('.le-story').getBoundingClientRect()
+      if (rect.top >= viewport.bottom) break
+      if (rect.bottom > viewport.top) visible.set(title.dataset.value, rect.top - viewport.top)
+    }
+    return visible
+  }
+
+  function restoreTimelinePosition(visible) {
+    if (!visible?.size || state.view !== 'timeline') return
+    const titles = new Map(Array.from(main.querySelectorAll('.le-story .le-open'), el => [el.dataset.value, el]))
+    for (const [id, top] of visible) {
+      const story = titles.get(id)?.closest('.le-story')
+      if (!story) continue
+      scroller.scrollTop += story.getBoundingClientRect().top - scroller.getBoundingClientRect().top - top
+      break
+    }
+  }
+
+  // Keep the editor attached so WebKit retains the caret, composition and
+  // undo history. Remote changes to other cards must still be visible.
+  function refreshAroundEditor() {
+    const stream = main.querySelector('.le-stream')
+    const active = textSurface?.box.closest('.le-story') || stream?.querySelector('.le-inline-story')
+    if (!active || active.parentNode !== stream) return
+    const position = timelinePosition()
+    const top = active.getBoundingClientRect().top
+    const offset = scroller.scrollTop
+    rebuild()
+    const next = document.createElement('template')
+    next.innerHTML = timeline(true)
+    const slot = next.content.querySelector('[data-active-story]')
+    // A remotely deleted or moved entry remains editable until resolved.
+    if (!slot) return
+    for (const child of [...stream.children]) if (child !== active) child.remove()
+    while (slot.previousElementSibling) stream.insertBefore(slot.parentNode.firstElementChild, active)
+    while (slot.nextElementSibling) stream.append(slot.nextElementSibling)
+    loadMedia(main)
+    if (position?.size) restoreTimelinePosition(position)
+    else if (offset > 0) scroller.scrollTop += active.getBoundingClientRect().top - top
+  }
+
   function updated() {
     if (!replica.ready) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
@@ -4331,6 +4477,8 @@
     if (renderedCache !== replica.cache)
       main.querySelector('.le-tag-picker')?.dispatchEvent(new Event('journal-catalog'))
     if (editor && renderedCache !== replica.cache) {
+      if (!saving && state.view === 'timeline' && state.timelineEdit &&
+          !replica.cache.pending.length && !pendingEdits.has(draftKey)) refreshAroundEditor()
       const data = replica.view.data
       explorerLabels = window.circleLabels(data)
       if (!browser) circleLabels = explorerLabels
@@ -4344,6 +4492,7 @@
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
       const before = scroller.scrollTop
+      const position = timelinePosition()
       const focused = $('#le-query') === document.activeElement
       const caret = focused ? $('#le-query').selectionStart : null
       rebuild()
@@ -4356,13 +4505,87 @@
         } else home('timeline')
       }
       render(before)
+      restoreTimelinePosition(position)
       if (focused && $('#le-query')) {
         $('#le-query').focus({ preventScroll: true })
         $('#le-query').setSelectionRange(caret, caret)
       }
     } else banner()
   }
+  let textSurface
+  function releaseTextSurface() {
+    if (!textSurface) return
+    const {controller,host,pencil,original,bar} = textSurface
+    controller.abort()
+    host.remove()
+    pencil.replaceWith(original)
+    for (const button of bar.children) button.removeAttribute('aria-pressed')
+    textSurface = null
+  }
+
+  function bindTimelineBody(box) {
+    if (textSurface?.box === box) return
+    const id = box.dataset.timelineBody
+    const item = box.closest('.le-item')
+    const bar = item.querySelector('.le-format')
+    const pencil = item.querySelector('[data-do=edit]')
+    if (!pencil || !get(id) || saving) return
+    if (textSurface) {
+      if (editTimer) flushEdit()
+      releaseTextSurface()
+      editor = null
+      draftKey = null
+      undo()
+    }
+    change('timeline',id)
+    state.timelineEdit = true
+    const host = document.createElement('div')
+    host.hidden = true
+    host.innerHTML = create()
+    main.append(host)
+    const controller = new AbortController()
+    const original = pencil.cloneNode(true)
+    textSurface = {box,bar,pencil,original,host,controller}
+    // Reuse the journal form's validation, rich text codec and conflict-aware
+    // draft/save paths without swapping the visible card for that form.
+    editor.mount(personIndex,replica.cache.data.peopleAliases,
+      name => PeopleMerge.resolve(replica.cache.data,name),{box,bar,signal:controller.signal})
+    host.querySelector('form').addEventListener('input', autosave)
+    pencil.innerHTML = I('check',19)
+    pencil.dataset.do = 'save'
+    pencil.title = 'Save text'
+    pencil.setAttribute('aria-label',pencil.title)
+  }
+  main.addEventListener('focusin', event => {
+    if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
+  })
+  function prepareFormat(event) {
+    const button = event.target.closest('[data-do^="quick-style-"]')
+    const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')
+    if (!box) return
+    if (saving) { event.preventDefault(); event.stopPropagation(); return }
+    if (event.type === 'pointerdown') {
+      if (event.button !== 0) return
+      event.preventDefault()
+    }
+    if (textSurface?.box !== box) {
+      const top = scroller.scrollTop
+      box.focus({preventScroll:true})
+      const selection = window.getSelection()
+      if (!box.contains(selection.anchorNode)) {
+        selection.selectAllChildren(box)
+        selection.collapseToEnd()
+      }
+      scroller.scrollTop = top
+    }
+  }
+  main.addEventListener('pointerdown',prepareFormat,true)
+  main.addEventListener('click',prepareFormat,true)
+
   function render(offset = 0) {
+    cancelEditTimer()
+    composing = false
+    releaseTextSurface()
     if (renderedCache !== replica.cache) rebuild()
     if (!months().includes(state.period))
       state.period = months().find((p) => p.startsWith(state.year)) || months()[0]
@@ -4380,14 +4603,19 @@
       home('timeline')
       return render()
     }
+    if (state.timelineEdit && !get(state.ref)) {
+      undo()
+      return render(state.offset)
+    }
     editor = null
     draftKey = null
     app.removeAttribute("data-page-editor")
     phoneChrome(v)
-    const memoryTools = v === 'read' && !!get(state.ref)?.journal
+    app.toggleAttribute('data-timeline-edit', !!state.timelineEdit)
+    const memoryTools = !!state.timelineEdit || v === 'read' && !!get(state.ref)?.journal
     app.toggleAttribute('data-memory-tools', memoryTools)
     app.toggleAttribute('data-start', !hasData)
-    const nav = $('nav')
+    const nav = $('nav:not(.lp-body nav)')
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
     else {
       $('.le-top').insertBefore(nav, $('.le-tools'))
@@ -4457,6 +4685,7 @@
 
   async function save() {
     if (!editor || saving) return
+    if (textSurface) history.at(-1).offset = scroller.scrollTop
     let op
     if (inlineMemory() && !drafts[draftKey]) {
       undo()
@@ -4465,6 +4694,7 @@
     try {
       op = editor.save()
     } catch (error) {
+      if (textSurface) return notify(error.message)
       const warning = $('.le-error')
       warning.textContent = error.message
       $('#le-editor').revealInvalid?.(error.message)
@@ -4548,8 +4778,10 @@
   }
 
   async function commitEditor(op, deleting = false) {
+    cancelEditTimer()
     saving = true
     let cleared
+    if (textSurface) textSurface.box.contentEditable = 'false'
     const form = $('#le-editor')
     form.inert = true
     try {
@@ -4562,7 +4794,9 @@
     } finally {
       saving = false
       form.inert = false
+      if (textSurface) textSurface.box.contentEditable = 'true'
     }
+    const position = textSurface && timelinePosition()
     rebuild()
     if (deleting) home('timeline')
     else if (op.type === 'create' && get(op.id)) {
@@ -4572,11 +4806,14 @@
       change('read', op.id)
     } else undo()
     render(state.offset)
+    restoreTimelinePosition(position)
     notify(deleting ? (cleared ? 'Moved to Recently deleted' : 'Entry deleted, but couldn’t clear the local draft.') : !cleared ? 'Saved, but couldn’t clear the local draft.' : browser ? 'Journal updated' : 'Saved on this device')
     if (!browser) replica.sync()
   }
   async function act(action, value = '') {
     if (saving) return
+    if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
+    if (['save','discard'].includes(action)) cancelEditTimer()
     if (action === 'retry') {
       notify('Checking for changes…')
       await replica.sync()
@@ -4589,8 +4826,36 @@
     }
     if (!replica.cache.revision) return
     let offset = 0
+    const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
+    const targetEntry = inStream && value && get(value)
+    const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
+    if (editHere &&
+        Array.from(main.querySelectorAll('.le-timeline-tools [data-do=edit], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
+      if (editor && !await leaveDraft(false)) return
+      const offset = scroller.scrollTop
+      if (!state.timelineEdit) change('timeline',value)
+      state.timelineEdit = true
+      state.ref = value
+      render(offset)
+      $('.le-inline-story .le-detail-header').scrollIntoView({block:'start'})
+      if (action === 'inlineNotes') return focusDirect({field:'notes'})
+      if (!action.startsWith('quick-')) return $('#le-editor [name=title]').focus({preventScroll:true})
+      const name = action.slice(6)
+      if (name.startsWith('style-')) {
+        const index = journalFormatButtons().findIndex(([, ,command]) => command === name.slice(6))
+        focusDirect({field:'notes'})
+        return $('#le-editor .le-format')?.children[index]?.click()
+      }
+      $('[data-page="'+name+'"]')?.click()
+      if (name === 'format') focusDirect({field:'notes'})
+      return
+    }
     if (action === 'askDelete') {
-      if (state.view === 'timeline' && get(value)?.journal) {
+      if (state.view === 'timeline' && get(value)?.journal && value !== state.ref) {
+        if (state.timelineEdit) {
+          if (!await leaveDraft(false)) return
+          undo()
+        }
         change('read', value)
         render()
       }
@@ -4600,10 +4865,28 @@
       change('edit', value)
       render()
       const name = action.slice(6)
+      if (name.startsWith('style-')) {
+        const index = journalFormatButtons().findIndex(([, ,command]) => command === name.slice(6))
+        focusDirect({field:'notes'})
+        $('#le-editor .le-format')?.children[index]?.click()
+        return
+      }
       const target = $('.le-top [data-page="'+name+'"]')
       if (target && target.getAttribute('aria-expanded') !== 'true') target.click()
       if (name === 'format') focusDirect({field:'notes'})
       return
+    }
+    if (textSurface && action === 'bookmark') {
+      if (!await leaveDraft(false)) return
+      releaseTextSurface()
+      undo()
+      editor = null
+      draftKey = null
+    }
+    if (state.timelineEdit && editor && !['save','discard','back','bookmark'].includes(action)) {
+      if (!await leaveDraft(false)) return
+      undo()
+      editor = null
     }
     if (editor && !['back', 'save', 'discard'].includes(action)) {
       if (!inlineMemory()) return
@@ -4618,6 +4901,7 @@
       }
       if (action !== 'bookmark' && drafts[draftKey] && !await leaveDraft(false)) return
     }
+    if (action === 'memoryDetail') action = 'read'
     if (action === 'tagExplorer' && explorer) {
       change(action)
       state.explore = explorer.initial()
@@ -5106,7 +5390,7 @@
           await replica.enqueue(Journal.patch(x.raw, { bookmarked: !x.fav }))
           if (inlineMemory()) {
             rebuild()
-            $('.le-entry-tools .le-star').outerHTML = star(get(value))
+            if (value === state.ref) $('.le-detail-header .le-star').outerHTML = star(get(value))
           }
           if(['lessons','fwPage','fwOrdinary'].includes(state.view)) render(scroller.scrollTop)
           notify(x.fav ? 'Bookmark removed' : 'Bookmarked')
@@ -5283,7 +5567,10 @@
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
       return manager().reviewAction(button.dataset.do,button.dataset.value,button)
-    if (button && !button.disabled) run(button.dataset.do, button.dataset.value)
+    if (button && !button.disabled) {
+      const note = button.matches('.le-story .le-texttap') && button.closest('.le-item').querySelector('.le-timeline-tools')
+      run(note && !reviewKinds.includes(get(button.dataset.value)?.raw.reviewPeriod?.kind) ? 'inlineNotes' : button.dataset.do, button.dataset.value)
+    }
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -5437,6 +5724,25 @@
         && document.querySelector('.le-sync strong')?.textContent.includes('Fully synchronized')) updated()
   }, 1000)
   window.addEventListener('online', () => replica.sync())
+  // Ask for the small, verified sync receipt while Timeline stays visible.
+  // Keep the normal full exchange as fallback if receipts are unavailable.
+  let checkingTimeline = false
+  function canCheckTimeline() {
+    return state.view === 'timeline' && !document.hidden && navigator.onLine !== false &&
+      replica.ready && replica.paired && !replica.busy && !replica.retryTimer &&
+      !saving && replica.cache.revision > 0 && !replica.cache.pending.length
+  }
+  if (!browser) setInterval(async function checkTimelineRevision() {
+    if (checkingTimeline || !canCheckTimeline()) return
+    checkingTimeline = true
+    try {
+      const result = await native({ op: 'dashboard' })
+      const revision = result?.value?.server
+      if (result?.status === 200 && Number.isSafeInteger(revision) &&
+          revision > replica.cache.revision && canCheckTimeline()) await replica.sync()
+    } catch { /* The regular sync handles connectivity and retries. */ }
+    finally { checkingTimeline = false }
+  }, 4000)
   setInterval(
     () => {
       refreshDay()

@@ -1,9 +1,9 @@
 'use strict'
 window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, tagAreas, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
-  const raw = mode === 'new' ? null : draft?.base ?? story?.raw
+  let raw = mode === 'new' ? null : draft?.base ?? story?.raw
   // Display the single editable lesson separately from any journal prose.
   // Untouched legacy entries retain their exact original representation.
-  const dailyNotes = raw?.focusDate ? Journal.withoutDailyLesson(raw) : null
+  let dailyNotes = raw?.focusDate ? Journal.withoutDailyLesson(raw) : null
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
@@ -138,7 +138,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       field('action', 'What will I do next?', 'One small step…', 2)
     )
   }
-  const checkIn = () => window.JournalRatings(raw, initial)
   function content() {
     if (mode === 'lesson' || mode === 'reflect') {
       cover('Reflection')
@@ -162,11 +161,9 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
-        ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
-          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
-          <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
+          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>` : ''}
         <details ${raw?.sourceColumn || draft?.fields.sourceColumn ? 'open' : ''}><summary>Topic</summary>
         <div class="le-form le-cue">
         ${field('sourceColumn', 'Topic')}</div></details>
@@ -185,7 +182,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
    <div id="le-choices"></div>
-   ${decision ? '' : checkIn()}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
@@ -345,7 +341,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     return true
   }
   let noteFormat = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : raw?.noteFormat || '')
-  function mount(names, aliases, displayPerson) {
+  function mount(names, aliases, displayPerson, surface) {
     const container = document.getElementById('le-people')
     if (!container) return
     mountLinks()
@@ -377,7 +373,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     // Use the native input event so Return also works on the iPhone keyboard.
     if (journal || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
       const context = journal && {focusDate:raw?.focusDate, reviewPeriod:review}
-      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context})
+      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context,surface})
     } else if (!mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
@@ -538,7 +534,15 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, raw, files, imported, location, syncAreas }
+  // Advance only fields written by this editor. Remote changes still need
+  // the original conflict checks. Do not remount or reset live controls.
+  function accepted(fields) {
+    raw = { ...raw, ...fields }
+    if (raw.focusDate) dailyNotes = Journal.withoutDailyLesson(raw)
+    for (const key of Object.keys(initial))
+      if (key in fields) initial[key] = key === 'notes' ? dailyNotes ?? fields.notes : fields[key]
+  }
+  return { html, mount, save, snapshot, accepted, guided, get raw() { return raw }, files, imported, location, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.
@@ -603,7 +607,9 @@ function renderJournalText(text, format, esc, editing, context) {
     }
     if (editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
-      html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
+      // Match spaceParagraphs before the first focus to avoid a layout shift.
+      const gap = tag === 'div' && !body.trim() && paragraphStart > 0 && i+1 < lines.length
+      html += '<'+tag+(gap ? ' class="le-blank-row"' : '')+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
       // Keep review styling when a manual edit adds bold, italics or a soft break.
       const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
@@ -659,19 +665,33 @@ function readJournalText(box) {
   return [lines.join('\n'), styled ? 'rich1:'+JSON.stringify(styles) : '']
 }
 
-function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) {
-  const bar = document.createElement('div')
+function journalFormatButtons() {
+  return [
+    ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
+    ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList'],
+    ['Paragraph break','¶ Paragraph','insertParagraph']
+  ]
+}
+
+function timelineFormatButtons() {
+  return journalFormatButtons().filter(([, ,command]) => command !== 'bold' && command !== 'italic')
+}
+
+function mountJournalTools(notes, esc, format, update, {eventBox,context,surface} = {}) {
+  const bar = surface?.bar || document.createElement('div')
+  const listen = (node, name, fn) => node.addEventListener(name,fn,surface ? {signal:surface.signal} : undefined)
   bar.className = 'le-format'
   bar.setAttribute('role','group')
   bar.setAttribute('aria-label',document.getElementById('le-body-label').textContent + ' formatting')
   // Keep event auto-bullets until the first formatting command. Reuse the
   // same editable DOM so WebKit retains the selection and undo history.
-  const box = eventBox || document.createElement('div')
+  const box = surface?.box || eventBox || document.createElement('div')
   function enableFormatting() {
     box.classList.add('le-rich')
     box.classList.remove('le-empty')
   }
-  if (eventBox) box.before(bar)
+  if (surface) notes.hidden = true
+  else if (eventBox) box.before(bar)
   else {
     box.className = 'le-note-editor le-rich'
     box.contentEditable = 'true'
@@ -708,23 +728,20 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     update(style)
     notes.dispatchEvent(new Event('input',{bubbles:true}))
   }
-  box.addEventListener('input', event => {
+  listen(box,'input', event => {
     if (!box.classList.contains('le-rich')) return
     event.stopPropagation()
     sync()
   })
-  box.addEventListener('paste', event => {
+  listen(box,'paste', event => {
     if (!box.classList.contains('le-rich')) return
     event.preventDefault()
     const text = event.clipboardData?.getData('text/plain')
     if (text) document.execCommand('insertText',false,text)
   })
-  box.addEventListener('drop', event => event.preventDefault())
-  const commands = [
-    ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
-    ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList']
-  ]
-  const buttons = [...commands, ['Paragraph break','¶ Paragraph','insertParagraph']]
+  listen(box,'drop', event => event.preventDefault())
+  const buttons = surface ? timelineFormatButtons() : journalFormatButtons()
+  const commands = buttons.slice(0,-1)
   let saved
   const active = command => command === 'formatBlock'
     ? document.queryCommandValue?.(command)?.toLowerCase() === 'h2'
@@ -735,25 +752,26 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     saved = selection.getRangeAt(0).cloneRange()
     commands.forEach(([, ,command],i) => bar.children[i].setAttribute('aria-pressed',String(active(command))))
   }
-  for (const [name,label,command] of buttons) {
-    const button = document.createElement('button')
+  for (const [i,[name,label,command]] of buttons.entries()) {
+    const button = surface ? bar.children[i] : document.createElement('button')
     button.type = 'button'
-    button.textContent = label
+    if (!surface) button.textContent = label
     button.title = name
     button.setAttribute('aria-label',name)
     // iOS can move the caret to the first paragraph before click fires.
     // Capture the intended range before focus changes, even if a subsequent
     // selectionchange reports a different position inside the same editor.
     let pressed
-    button.addEventListener("pointerdown", event => {
+    listen(button,"pointerdown", event => {
       if (event.button !== 0) return
       event.preventDefault()
       refresh()
       pressed = saved
     })
-    button.onpointercancel = () => { pressed = null }
-    button.onmousedown = event => event.preventDefault()
-    button.onclick = () => {
+    listen(button,'pointercancel',() => { pressed = null })
+    listen(button,'mousedown',event => event.preventDefault())
+    listen(button,'click',event => {
+      if (surface) event.stopPropagation()
       if (!pressed && document.activeElement === box) refresh()
       const range = pressed || saved
       pressed = null
@@ -777,8 +795,8 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
         finally { insertingParagraph = false }
       } else document.execCommand(command,false,value)
       refresh()
-    }
-    bar.append(button)
+    })
+    if (!surface) bar.append(button)
   }
   let insertingParagraph = false
   function softBreak(event) {
@@ -790,10 +808,10 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     if (document.execCommand?.('insertLineBreak')) event.preventDefault()
   }
   // Software keyboards may send only beforeinput.
-  box.addEventListener('beforeinput', event => {
+  listen(box,'beforeinput', event => {
     if (!insertingParagraph && event.inputType === 'insertParagraph') softBreak(event)
   })
-  box.addEventListener('keydown',event => {
+  listen(box,'keydown',event => {
     if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey &&
         event.keyCode !== 229) return softBreak(event)
     const command = {b:'bold',i:'italic'}[event.key.toLowerCase()]
@@ -807,20 +825,5 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     if (!box.isConnected) document.removeEventListener('selectionchange',selectionChanged)
     else refresh()
   }
-  document.addEventListener('selectionchange',selectionChanged)
-}
-
-window.JournalRatings = function (raw, initial) {
-  function rating(key, label, options) {
-    // An older energy effect must survive edits that leave the level untouched.
-    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
-    return `<div class="le-rating" role="group" aria-label="${label}">
-      <strong>${label}</strong> · Optional
-      <div>${[...options, ''].map((value,i)=>`<label>
-        <input type="radio" name="${key}" value="${value}" ${initial[key]===value?'checked':''}>
-        <span>${key==='mood' && value ? ['😄','🙂','😐','😔','😣'][i]+' ' : ''}${value || 'Clear'}</span>
-      </label>`).join('')}</div></div>`
-  }
-  return rating('mood','Mood',['Great','Good','Neutral','Low','Difficult']) +
-      rating('energy','Energy',['Very high','High','Normal','Low','Very low'])
+  listen(document,'selectionchange',selectionChanged)
 }

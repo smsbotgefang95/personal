@@ -196,8 +196,9 @@ window.JournalPeople = (() => {
       add(result.checked ? [] : [result.name])
     }
     function browseTags() {
-      const dialog = document.createElement('dialog')
-      dialog.className = 'lp-browser'
+      const inline = root.closest('form[data-inline]')
+      const dialog = document.createElement(inline ? 'div' : 'dialog')
+      dialog.className = inline ? 'lp-browser lp-inline' : 'lp-browser'
       dialog.setAttribute('aria-label', 'Select tags')
       dialog.innerHTML = `<div class="lp-top"><strong>Select tags</strong><button type="button" autofocus>Done</button></div>
         <div class="lp-tools"><input type="search" placeholder="Search all tags" aria-label="Search all tags">
@@ -347,6 +348,13 @@ window.JournalPeople = (() => {
         jump.setAttribute('aria-expanded','false')
       }
       search.oninput = draw
+      if (inline) {
+        dialog.querySelector('.lp-top').remove()
+        jump.hidden = true
+        root.append(dialog)
+        refreshBrowser()
+        return
+      }
       dialog.querySelector('button').onclick = () => dialog.close('done')
       const viewport = window.visualViewport
       const resize = () => {

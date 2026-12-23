@@ -1660,3 +1660,12 @@ for (const phone of [false, true]) test('Web tag catalog previews area changes a
   assert.equal(server.data.tagCatalog[1].area, 'Career')
   assert.equal(server.data.events[0].entryTags, 'Walk')
 })
+
+for (const phone of [true, false]) test('Journal omits Mood and Energy controls, phone=' + phone, async t => {
+  const { click, get } = await screen(t, { phone })
+  await click('compose')
+  await click('write')
+  const doc = get('#le-editor').ownerDocument
+  assert.equal(doc.querySelector('[data-page=mood], [name=mood], [name=energy], .le-rating'), null)
+  assert.ok(doc.querySelector('[data-page=more]'))
+})

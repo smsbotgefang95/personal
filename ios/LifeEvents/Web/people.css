@@ -50,7 +50,7 @@
   min-width: 0;
   padding-block: 6px;
 }
-:is(#le-journal, body) .lp-picker button {
+:is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)) {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -64,7 +64,7 @@
   border-radius: 50%;
   font: 400 21px/1 system-ui;
 }
-:is(#le-journal, body) .lp-picker button:hover {
+:is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)):hover {
   background: color-mix(in srgb, var(--lp-accent) 11%, transparent);
   color: var(--lp-accent);
 }
@@ -172,7 +172,7 @@
     font-size: 16px;
     min-height: 46px;
   }
-  :is(#le-journal, body) .lp-picker button {
+  :is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)) {
     width: 40px;
     height: 40px;
   }
@@ -348,37 +348,3 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 .lp-people-only #le-person-query, .lp-people-only #le-person-tags { flex: none }
 .lp-people-only #le-person-options { min-height: 0 }
-
-#le-journal dialog.lp-mood-only[open] {
-  grid-template-rows: auto minmax(0,1fr);
-  height: fit-content;
-  max-height: 92dvh;
-  max-width: 640px;
-  gap: 22px;
-}
-#le-journal .lp-mood-only .le-form { align-content: start; overflow: auto; padding: 4px; gap: 24px }
-#le-journal .lp-mood-only .le-rating div {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 8px;
-  margin-top: 10px;
-}
-#le-journal .lp-mood-only .le-rating span {
-  text-align: center;
-  padding: 13px 2px;
-  overflow-wrap: anywhere;
-}
-#le-journal .lp-mood-only .le-rating input:checked:not([value=""]) + span,
-#le-journal .lp-mood-only .lp-top button {
-  color: white;
-  background: #116855;
-}
-#le-journal .lp-mood-only .lp-top button { padding: 9px 16px; min-height: 44px }
-@media (max-width: 760px), (pointer: coarse) {
-  #le-journal dialog.lp-mood-only[open] {
-    height: 100dvh;
-    max-height: none;
-    max-width: none;
-  }
-  #le-journal .lp-mood-only .le-rating div { grid-template-columns: repeat(2,minmax(0,1fr)) }
-}
