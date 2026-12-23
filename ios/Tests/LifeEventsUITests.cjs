@@ -6428,6 +6428,17 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   assert.deepEqual(saved().areas,['Intellectual'])
 })
 
+for (const phone of [true,false]) test('Daily review heading uses numeric date '+phone, async t => {
+  const {remote,select,data} = await screen(t,phone)
+  const title = '每日回顾 · December 22, 2026'
+  await remote(d => Object.assign(d.events[0],{entryType:'journal',date:'2026-12-22',focusDate:'2026-12-22',title}))
+  const heading = () => select('.le-story h3 [data-value="first"]').textContent
+  assert.equal(heading(),'每日回顾 · 12/22/2026')
+  assert.equal(data().events[0].title,title)
+  await remote(d => { d.events[0].title = 'Personal review' })
+  assert.equal(heading(),'Personal review')
+})
+
 for (const phone of [true,false]) test('Daily review formatting follows edits without rewriting the entry '+phone, async t => {
   const {click,select,field,data} = await screen(t,phone)
   const day = balanceDate(0), saved = () => data().events.find(x => x.id === 'daily-'+day)
