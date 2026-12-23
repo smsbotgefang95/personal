@@ -2022,12 +2022,10 @@ body {
   font-display: swap;
   unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2FFFF;
 }
-@media (min-width: 760px) {
-  #le-journal[data-view='timeline'] .le-stream .le-story:has(.le-story-heading)::after {
-    /* Center on the first title line, even when the toolbar is taller. */
-    top: calc(19px * 1.3 / 2);
-    transform: translateY(-50%);
-  }
+#le-journal[data-view='timeline'] .le-stream .le-story:has(.le-story-heading)::after {
+  /* Center on the first title line, even when the toolbar is taller. */
+  top: calc(19px * 1.3 / 2);
+  transform: translateY(-50%);
 }
 #le-journal[data-view='timeline'] .le-stream .le-story h3 {
   font-family: Georgia, "Life Song", "Songti SC", serif;
