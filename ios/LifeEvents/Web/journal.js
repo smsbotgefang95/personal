@@ -4559,6 +4559,15 @@
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
   })
+  // Keep the controls reachable while the pointer crosses the card to the toolbar.
+  main.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'mouse') return
+    event.target.closest('[data-timeline-body]')?.closest('.le-item')?.classList.add('le-text-hover')
+  })
+  main.addEventListener('pointerout', event => {
+    const item = event.target.closest('.le-text-hover')
+    if (item && !item.contains(event.relatedTarget)) item.classList.remove('le-text-hover')
+  })
   function prepareFormat(event) {
     const button = event.target.closest('[data-do^="quick-style-"]')
     const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')

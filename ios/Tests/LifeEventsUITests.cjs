@@ -7713,7 +7713,19 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     const toolbar = body.closest('.le-item').querySelector('.le-timeline-tools')
     const scroll = select('#le-scroll')
     scroll.scrollTop = 310
+    const item = body.closest('.le-item')
+    if (!phone) {
+      const pointer = (target,type,relatedTarget) => target.dispatchEvent(Object.assign(
+        new doc.defaultView.MouseEvent(type,{bubbles:true,relatedTarget}),{pointerType:'mouse'}))
+      pointer(body,'pointerover',null)
+      assert.ok(item.classList.contains('le-text-hover'))
+      pointer(body,'pointerout',toolbar)
+      assert.ok(item.classList.contains('le-text-hover'))
+      pointer(toolbar,'pointerout',null)
+      assert.ok(!item.classList.contains('le-text-hover'))
+    }
     body.focus()
+    assert.equal(doc.activeElement,body)
     const range = doc.createRange()
     range.setStart(body.firstChild.firstChild,1)
     range.setEnd(body.firstChild.firstChild,3)

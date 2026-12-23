@@ -3504,6 +3504,10 @@ body {
 #le-journal .le-timeline-tools.le-direct-tools {
   display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px;
 }
+#le-journal .le-item:has(> [data-timeline-body]):not(.le-text-hover):not(:has(> [data-timeline-body]:focus, .le-format:focus-within))
+  .le-direct-tools .le-format button:not([data-do=quick-style-insertParagraph]) {
+  display:none;
+}
 #le-journal .le-direct-tools .le-format { margin:0 4px; justify-content:flex-end }
 #le-journal .le-timeline-tools.le-direct-tools > button.le-icon,
 #le-journal .le-timeline-tools.le-direct-tools summary { width:36px; height:36px }
