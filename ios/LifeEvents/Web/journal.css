@@ -3586,41 +3586,10 @@ body {
   #le-journal .le-timeline-tools .le-entry-actions { min-width:0 }
 }
 
-#le-journal .le-timeline-tools.le-direct-tools {
-  display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px;
-}
-#le-journal .le-mac-timeline .le-story-heading .le-timeline-tools.le-direct-tools,
-#le-journal .le-item:has(> [data-timeline-body]):not(:has(> [data-timeline-body]:focus, .le-format:focus-within))
-  .le-direct-tools:not(:has(.le-format-held)) {
-  display:none;
-}
-#le-journal .le-direct-tools .le-format { margin:0 4px; justify-content:flex-end }
-#le-journal .le-timeline-tools.le-direct-tools > button.le-icon,
-#le-journal .le-timeline-tools.le-direct-tools summary { width:36px; height:36px }
-#le-journal .le-direct-tools [data-do=quick-date] { font-size:12px }
+/* Native selection menus use these command buttons without a toolbar row. */
+#le-journal .le-native-timeline .le-story-heading .le-timeline-tools.le-direct-tools { display:none }
 #le-journal [data-page=format][hidden] { display:none !important }
 
-@media (max-width:759px) {
-  #le-journal .le-story-heading .le-timeline-tools.le-direct-tools {
-    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px;
-    width:100%; margin:4px 0;
-  }
-  #le-journal #le-content:not(.le-mac-timeline) .le-story-heading .le-timeline-tools.le-direct-tools {
-    grid-template-columns:repeat(4,minmax(0,1fr));
-  }
-  #le-journal .le-direct-tools .le-format { display:contents }
-  #le-journal .le-timeline-tools.le-direct-tools > button.le-icon,
-  #le-journal .le-timeline-tools.le-direct-tools summary,
-  #le-journal .le-timeline-tools.le-direct-tools .le-format button {
-    width:100%; min-width:0; height:44px; padding:0;
-  }
-  #le-journal .le-direct-tools .le-format button { font-size:16px }
-  #le-journal .le-direct-tools .le-format button span { display:none }
-  #le-journal .le-direct-tools [data-do=quick-style-formatBlock]::before { content:"H2"; font-weight:700 }
-  #le-journal .le-direct-tools [data-do=quick-style-insertUnorderedList]::before { content:"\2022\2009\2261" }
-  #le-journal .le-direct-tools [data-do=quick-style-insertOrderedList]::before { content:"1\2009\2261" }
-  #le-journal .le-direct-tools [data-do=quick-style-insertParagraph]::before { content:"\00b6" }
-}
 #le-journal .le-inline-story { display:block; min-width:0; scroll-margin-top:80px }
 #le-journal .le-inline-story::before, #le-journal .le-inline-story::after { display:none }
 #le-journal .le-inline-story .le-detail-header { scroll-margin-top:82px }

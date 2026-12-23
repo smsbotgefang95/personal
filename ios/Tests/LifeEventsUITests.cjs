@@ -7781,23 +7781,10 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     doc.getSelection().addRange(range)
     if (phone) {
       const win = doc.defaultView
-      const bar = toolbar.querySelector('.le-format')
-      const button = bar.querySelector('[data-do=quick-style-'+command+']')
-      doc.dispatchEvent(new win.Event('selectionchange'))
-      body.blur()
-      assert.ok(bar.classList.contains('le-format-held'))
-      doc.getSelection().collapse(body.firstChild.firstChild,0)
-      doc.dispatchEvent(new win.Event('selectionchange'))
-      for (const type of ['pointerdown','pointerup']) {
-        button.dispatchEvent(new win.MouseEvent(type,{bubbles:true,cancelable:true}))
-      }
-      doc.elementFromPoint = () => button
-      const end = Object.assign(new win.Event('touchend',{bubbles:true,cancelable:true}),
-        {touches:[],changedTouches:[{clientX:20,clientY:20}]})
-      button.dispatchEvent(end)
-      assert.ok(end.defaultPrevented)
-      assert.equal(doc.activeElement,body)
+      assert.equal(win.lifeTimelineCanFormat(),true)
+      win.lifeTimelineFormat(['formatBlock','insertUnorderedList','insertOrderedList','insertParagraph'].indexOf(command))
       assert.deepEqual(calls,[command])
+      assert.equal(doc.activeElement,body)
     } else {
       const menu = new doc.defaultView.MouseEvent('contextmenu',{bubbles:true,cancelable:true})
       body.firstChild.dispatchEvent(menu)
@@ -7814,6 +7801,12 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     assert.equal(body.closest('.le-item').querySelector('.le-timeline-tools'),toolbar)
     assert.equal(scroll.scrollTop,310)
     assert.equal(select('.le-inline-story'),null)
+    if (phone) {
+      body.blur()
+      assert.equal(doc.defaultView.lifeTimelineCanFormat(),false)
+      doc.defaultView.lifeTimelineFormat(0)
+      assert.deepEqual(calls,[command])
+    }
     assert.ok(calls.includes(command),JSON.stringify(calls))
   })
 }

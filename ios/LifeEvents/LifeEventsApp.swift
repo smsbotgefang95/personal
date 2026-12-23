@@ -104,6 +104,34 @@ private final class JournalWebView: WKWebView {
 }
 #else
 private typealias MapContainer = UIView
+
+private final class JournalWebView: WKWebView {
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .context else { return }
+        // Resolve the focused editor when UIKit requests the menu, even on
+        // the first selection after focus changes. Never cache a prior entry.
+        let format = UIDeferredMenuElement.uncached { [weak self] complete in
+            guard let self else { complete([]); return }
+            self.evaluateJavaScript("window.lifeTimelineCanFormat?.()") { [weak self] result, _ in
+                guard let self, result as? Bool == true else { complete([]); return }
+                let titles = ["Heading", "Bulleted List", "Numbered List", "Paragraph Break"]
+                let actions = titles.enumerated().map { index, title in
+                    UIAction(title: title) { [weak self] _ in
+                        self?.evaluateJavaScript("window.lifeTimelineFormat?.(\(index))", completionHandler: nil)
+                    }
+                }
+                complete([UIMenu(title: "Format", children: actions)])
+            }
+        }
+        let group = UIMenu(options: .displayInline, children: [format])
+        if builder.menu(for: .standardEdit) != nil {
+            builder.insertSibling(group, afterMenu: .standardEdit)
+        } else {
+            builder.insertChild(group, atEndOfMenu: .root)
+        }
+    }
+}
 #endif
 
 @MainActor
@@ -656,11 +684,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             source: "window.lifeFastCache = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "journal")
-        #if os(macOS)
         let view = JournalWebView(frame: .zero, configuration: config)
-        #else
-        let view = WKWebView(frame: .zero, configuration: config)
-        #endif
         view.navigationDelegate = self
         view.uiDelegate = self
         view.allowsLinkPreview = false

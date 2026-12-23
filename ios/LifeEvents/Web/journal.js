@@ -4998,6 +4998,12 @@
     // WebKit retains the caret while another window is active.
     window.addEventListener('blur', () => main.classList.add('le-window-inactive'))
     window.addEventListener('focus', () => main.classList.remove('le-window-inactive'))
+  } else if (!browser) {
+    window.lifeTimelineCanFormat = () => !!textSurface?.box.isConnected &&
+      document.activeElement === textSurface.box && !saving
+    window.lifeTimelineFormat = index => {
+      if (window.lifeTimelineCanFormat()) textSurface.bar.children[index]?.click()
+    }
   }
   function prepareFormat(event) {
     const button = event.target.closest('[data-do^="quick-style-"]')
