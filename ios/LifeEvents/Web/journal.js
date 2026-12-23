@@ -6021,7 +6021,7 @@
       openEntryText()
     }
   })
-  let titleTimer, pendingTitle, renameField
+  let pendingTitle, renameField
   function renameInPlace(button, item) {
     const input = document.createElement('input')
     renameField = input
@@ -6079,21 +6079,18 @@
     if (!saving) main.querySelector('.le-title-rename')?.cancelRename()
     const previous = pendingTitle
     pendingTitle = null
-    clearTimeout(titleTimer)
     const heading = event.target.closest('.le-story-heading .le-open')
-    if (heading && !browser && !editor && !saving &&
-        state.view === 'timeline' && event.detail > 0) {
+    if (heading && !browser && state.view === 'timeline' && event.detail > 0) {
+      if (editor || saving) return
       const item = get(heading.dataset.value)
       if (item?.journal && !reviewKinds.includes(item.raw.reviewPeriod?.kind)) {
-        // Two taps on iOS can each arrive as a click with detail 1.
-        if (previous === heading) return renameInPlace(heading, item)
-        pendingTitle = heading
-        titleTimer = setTimeout(() => {
-          pendingTitle = null
-          if (heading.isConnected && !saving && !editor) run('read', item.id)
-        }, window.lifeDoubleClickMs || (window.lifeMacPicker ? 450 : 350))
-        return
+        // A single pointer activation never navigates. iOS may send detail 1 for both taps.
+        const interval = window.lifeDoubleClickMs || (window.lifeMacPicker ? 450 : 350)
+        if (previous?.heading === heading && event.timeStamp - previous.time <= interval)
+          return renameInPlace(heading, item)
+        pendingTitle = {heading, time:event.timeStamp}
       }
+      return
     }
     if (event.target.closest('.le-entry-text') && !event.target.closest('.le-entry-actions,a,button,input,select,textarea,[role="button"],[data-do]')) {
       if (!window.getSelection().isCollapsed) return

@@ -8434,7 +8434,12 @@ for (const phone of [false,true]) test('Timeline double activation renames only 
     assert.equal(title().textContent,expected)
     assert.deepEqual(copy(data().events.find(x=>x.id==='sample')),{...before,title:expected})
   }
-  hit(1)
-  await new Promise(resolve=>setTimeout(resolve,520))
+  for (let i = 0; i < 2; i++) {
+    hit(1)
+    await new Promise(resolve=>setTimeout(resolve,520))
+    assert.equal(select('#le-editor, [aria-label="Rename entry title"]'),null)
+    assert.equal(title().textContent,'中文 New')
+  }
+  await click('edit','sample')
   assert.ok(select('.le-inline-story #le-editor'))
 })
