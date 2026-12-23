@@ -376,6 +376,16 @@
     ? Journal.dailyText(x.raw,replica.view.data.focus?.['day:'+x.raw.focusDate]).body : x.note
   const excerpt = x => displayNote(x) || (x.raw.focusDate ? x.lesson : '')
   const entry = (x) => {
+    if (state.timelineEdit && state.ref === x.id) {
+      return `<article class="le-story le-inline-story le-detail">
+        <div class="le-item">
+          <div class="le-split le-detail-header">${tags(x,true,true)}</div>
+          ${create()}<div class="le-memory-map"></div>
+          <details class="le-saved-links"><summary>Saved memory links</summary>${entryFooter(x)}
+            ${btn('memoryDetail','View memory','le-ghost',x.id)}
+          </details>
+        </div></article>`
+    }
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
@@ -2777,7 +2787,7 @@
   }
 
   function inlineMemory() {
-    if (browser || state.view !== 'read') return false
+    if (browser || (!state.timelineEdit && state.view !== 'read')) return false
     const x = get(state.ref)
     return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
   }
@@ -3318,7 +3328,7 @@
       btn(k, I(tabIcons[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
     buttons.splice(2, 0, iconBtn('compose', 'plus', 'New entry', '', 28, 'le-add'))
-    $('nav').innerHTML = buttons.join('')
+    $('nav:not(.lp-body nav)').innerHTML = buttons.join('')
     const title = {
       lifeAssessment:'Life Assessment',lifePlan:'My priorities',
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
@@ -3577,7 +3587,7 @@
   function timeline() {
     timelineDay = today()
     const p = state.period,
-      list = byPeriod(p).filter((x) => filter !== 'favorites' || x.fav)
+      list = byPeriod(p).filter((x) => filter !== 'favorites' || x.fav || (state.timelineEdit && state.ref === x.id))
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
     const browseTags = explorer && filter === 'journal'
@@ -3749,8 +3759,8 @@
   }
   function mountWritingToolbar(done, areaPanel, strip = $('.le-navtitle')) {
     const back = $('.le-leading [data-do=back]')
-    back.setAttribute('aria-label',back.textContent.trim())
-    back.innerHTML = I('left',21)
+    if (back) back.setAttribute('aria-label',back.textContent.trim())
+    if (back) back.innerHTML = I('left',21)
     done.setAttribute('aria-label','Done')
     done.innerHTML = I('check',19) || '✓'
     function tool(name,label,text) {
@@ -3759,7 +3769,10 @@
     strip.innerHTML = (browser ? '' : tool('photo','Add photo')) +
       tool('place','Location') + tool('tags','Tags') + tool('people','People') + (areaPanel ? tool('areas','Life areas') : '') +
       tool('mood','Mood and energy') + tool('more','Additional details')
-    $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
+    if (state.timelineEdit) {
+      strip.insertAdjacentHTML('afterbegin',tool('date','Edit date and time','Date'))
+      done.parentElement.insertAdjacentHTML('afterbegin',btn('back','Close','le-ghost'))
+    } else $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
     return pageIcon
   }
@@ -3828,9 +3841,14 @@
     }
     const draft = form.querySelector('#le-draft-status')?.parentElement
     if (draft) form.append(draft)
+    if (inlineMemory()) {
+      form.dataset.inline = ''
+      panel.after(options)
+    }
     const summary = document.createElement('div')
     summary.className = 'page-summary'
-    options.before(summary)
+    if (inlineMemory()) box.closest('.le-field').after(summary)
+    else options.before(summary)
     const sections = {...groups}
     for (const name of ['mood','more']) {
       const section = document.createElement('section')
@@ -3872,6 +3890,10 @@
       const day = new Date(date.value+'T12:00')
       button('date').textContent = inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
+      if (state.timelineEdit) {
+        const time = journalTime({journal:true,raw:{entryTime:entryTime.value}})
+        $('.le-inline-story .le-cats').textContent = [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
+      }
       box.toggleAttribute('data-empty', !box.textContent.trim())
       if (event?.target !== box) refreshSummary()
     }
@@ -3927,6 +3949,12 @@
       input?.dispatchEvent(new Event('browsePeople'))
     }
     function openTool(name) {
+      if (inlineMemory()) {
+        show(name)
+        if (name === 'tags' && !groups.tags.querySelector('.lp-inline')) groups.tags.querySelector('.lp-browse')?.click()
+        if (name === 'people') $('#le-person-query').dispatchEvent(new Event('browsePeople'))
+        return
+      }
       if (name === 'people' || name === 'mood') return openPicker(name)
       const browse = name === 'tags' && groups.tags.querySelector('.lp-browse')
       if (!browse) return show(name)
@@ -3944,7 +3972,10 @@
         button(key).setAttribute('aria-expanded',String(!element.hidden))
       }
       options.hidden = !Object.hasOwn(sections,name)
-      if (!options.hidden) options.scrollIntoView({block:'start'})
+      if (inlineMemory()) {
+        form.querySelector('.page-capture[open]')?.close()
+        if (name) $('.le-detail-header').scrollIntoView({block:'start'})
+      } else if (!options.hidden) options.scrollIntoView({block:'start'})
       else scroller.scrollTop = 0
       results.hidden = name !== 'place'
       if (name === 'place') {
@@ -3965,7 +3996,7 @@
     show(!inlineMemory() && !browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
-      button(key).onclick = () => openTool(['tags','people','mood'].includes(key) || element.hidden ? key : null)
+      button(key).onclick = () => openTool((!inlineMemory() && ['tags','people','mood'].includes(key)) || element.hidden ? key : null)
     }
     if (panels.format) {
       // WebKit may blur the body before Aa receives even pointerdown.
@@ -4094,6 +4125,7 @@
       finally { choose.disabled = record.disabled = false }
     }
     button('photo').onclick = () => {
+      if (dialog.open) return dialog.close()
       const mode = 'photo'
       const audio = mode === 'audio'
       const token = ++generation
@@ -4165,7 +4197,11 @@
           status.textContent = 'Capture unavailable. Check permissions or choose a file.'
         } finally { record.disabled = false }
       }
-      dialog.showModal()
+      if (inlineMemory()) {
+        show(null)
+        panel.after(dialog)
+        dialog.show()
+      } else dialog.showModal()
     }
   }
 
@@ -4189,7 +4225,7 @@
       },
       esc,
       btn,
-      cover,
+      cover: state.timelineEdit ? () => {} : cover,
       areas,
       selected,
       tagAreas,
@@ -4390,14 +4426,19 @@
       home('timeline')
       return render()
     }
+    if (state.timelineEdit && !get(state.ref)) {
+      undo()
+      return render(state.offset)
+    }
     editor = null
     draftKey = null
     app.removeAttribute("data-page-editor")
     phoneChrome(v)
-    const memoryTools = v === 'read' && !!get(state.ref)?.journal
+    app.toggleAttribute('data-timeline-edit', !!state.timelineEdit)
+    const memoryTools = !!state.timelineEdit || v === 'read' && !!get(state.ref)?.journal
     app.toggleAttribute('data-memory-tools', memoryTools)
     app.toggleAttribute('data-start', !hasData)
-    const nav = $('nav')
+    const nav = $('nav:not(.lp-body nav)')
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
     else {
       $('.le-top').insertBefore(nav, $('.le-tools'))
@@ -4599,8 +4640,36 @@
     }
     if (!replica.cache.revision) return
     let offset = 0
+    const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
+    const targetEntry = inStream && value && get(value)
+    const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
+    if (editHere &&
+        Array.from(main.querySelectorAll('.le-timeline-tools [data-do=edit]')).some(el => el.dataset.value === value)) {
+      if (editor && !await leaveDraft(false)) return
+      const offset = scroller.scrollTop
+      if (!state.timelineEdit) change('timeline',value)
+      state.timelineEdit = true
+      state.ref = value
+      render(offset)
+      $('.le-inline-story .le-detail-header').scrollIntoView({block:'start'})
+      if (action === 'inlineNotes') return focusDirect({field:'notes'})
+      if (!action.startsWith('quick-')) return $('#le-editor [name=title]').focus({preventScroll:true})
+      const name = action.slice(6)
+      if (name.startsWith('style-')) {
+        const index = journalFormatButtons().findIndex(([, ,command]) => command === name.slice(6))
+        focusDirect({field:'notes'})
+        return $('#le-editor .le-format')?.children[index]?.click()
+      }
+      $('[data-page="'+name+'"]')?.click()
+      if (name === 'format') focusDirect({field:'notes'})
+      return
+    }
     if (action === 'askDelete') {
-      if (state.view === 'timeline' && get(value)?.journal) {
+      if (state.view === 'timeline' && get(value)?.journal && value !== state.ref) {
+        if (state.timelineEdit) {
+          if (!await leaveDraft(false)) return
+          undo()
+        }
         change('read', value)
         render()
       }
@@ -4621,6 +4690,11 @@
       if (name === 'format') focusDirect({field:'notes'})
       return
     }
+    if (state.timelineEdit && editor && !['save','discard','back','bookmark'].includes(action)) {
+      if (!await leaveDraft(false)) return
+      undo()
+      editor = null
+    }
     if (editor && !['back', 'save', 'discard'].includes(action)) {
       if (!inlineMemory()) return
       if (action === 'edit') return $('[data-page=tags]').click()
@@ -4634,6 +4708,7 @@
       }
       if (action !== 'bookmark' && drafts[draftKey] && !await leaveDraft(false)) return
     }
+    if (action === 'memoryDetail') action = 'read'
     if (action === 'tagExplorer' && explorer) {
       change(action)
       state.explore = explorer.initial()
@@ -5122,7 +5197,7 @@
           await replica.enqueue(Journal.patch(x.raw, { bookmarked: !x.fav }))
           if (inlineMemory()) {
             rebuild()
-            $('.le-entry-tools .le-star').outerHTML = star(get(value))
+            if (value === state.ref) $('.le-detail-header .le-star').outerHTML = star(get(value))
           }
           if(['lessons','fwPage','fwOrdinary'].includes(state.view)) render(scroller.scrollTop)
           notify(x.fav ? 'Bookmark removed' : 'Bookmarked')
@@ -5299,7 +5374,10 @@
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
       return manager().reviewAction(button.dataset.do,button.dataset.value,button)
-    if (button && !button.disabled) run(button.dataset.do, button.dataset.value)
+    if (button && !button.disabled) {
+      const note = button.matches('.le-story .le-texttap') && button.closest('.le-item').querySelector('.le-timeline-tools')
+      run(note && !reviewKinds.includes(get(button.dataset.value)?.raw.reviewPeriod?.kind) ? 'inlineNotes' : button.dataset.do, button.dataset.value)
+    }
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()

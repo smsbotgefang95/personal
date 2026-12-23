@@ -6659,7 +6659,7 @@ for (const phone of [false,true]) test('direct journal editing saves with Done, 
   await click('read','first')
   const title = select('.le-detail [name=title]')
   const doc = title.ownerDocument
-  assert.notEqual(doc.activeElement,title)
+  assert.equal(doc.activeElement,title)
   field('title','安全施工')
   title.dispatchEvent(new doc.defaultView.InputEvent('input',{bubbles:true}))
   const box = select('.le-detail .le-rich')
@@ -7487,11 +7487,9 @@ for (const phone of [true,false]) test('Memory toolbar beside Favorite opens Tag
   await click('read','first')
   assert.ok(select('.le-detail #le-editor'))
   assert.equal(select('.le-detail-header .le-entry-tag, .le-detail-header .le-peers'),null)
-  assert.ok(select('.le-detail-header ~ .le-entry-links .le-entry-tag'))
-  const people = select('.le-entry-links .le-peers')
-  assert.equal(people.querySelector('[data-do=person]').dataset.value,'Test person')
-  assert.equal(select('.le-detail').querySelectorAll('.le-peers').length,1)
-  assert.ok(select('.le-leading [data-page=date]'))
+  assert.ok(select('.le-inline-story .page-summary [data-summary=tags]'))
+  assert.match(select('.le-inline-story .page-summary').textContent,/Test person/)
+  assert.ok(select('.le-inline-story [data-page=date]'))
   assert.ok(select('[data-page=format] + .le-star + .le-entry-actions + .le-memory-actions'))
   assert.equal(select('.le-entry-tools [data-page=camera]'),null)
   assert.equal(select('.le-entry-tools [data-page=audio]'),null)
@@ -7504,11 +7502,11 @@ for (const phone of [true,false]) test('Memory toolbar beside Favorite opens Tag
   w.HTMLDialogElement.prototype.showModal = function(){ this.open=true }
   w.HTMLDialogElement.prototype.close = function(value){ this.returnValue=value; this.open=false; this.dispatchEvent(new w.Event('close')) }
   select('[data-page=tags]').click()
-  const dialog = w.document.querySelector('dialog.lp-browser[open]')
+  const dialog = select('.le-inline-story .lp-inline')
   assert.ok(dialog)
   assert.ok(!dialog.querySelector('[name=notes], [name=title], #le-people'))
   assert.equal(select('[data-page=tags]').getAttribute('aria-expanded'),'true')
-  dialog.querySelector('.lp-top button').click()
+  assert.equal(select('dialog[open]'),null)
   await new Promise(resolve=>setImmediate(resolve))
   assert.ok(select('.le-detail #le-editor'))
   assert.ok(select('.le-detail'))
@@ -7517,7 +7515,7 @@ for (const phone of [true,false]) test('Memory toolbar beside Favorite opens Tag
 })
 
 for (const phone of [true,false]) for (const tool of ['tags','people'])
-  test('Picker Done stays inline until Memory saves once '+tool+' '+phone, async t=>{
+  test('Picker stays inline until Memory saves once '+tool+' '+phone, async t=>{
     const {click,select,remote,data,bridge}=await screen(t,phone)
     await remote(d=>{
       Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'})
@@ -7529,10 +7527,10 @@ for (const phone of [true,false]) for (const tool of ['tags','people'])
     w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
     const before=data().events[0]
     select('[data-page='+tool+']').click()
-    const dialog=w.document.querySelector('dialog[open]')
+    const dialog=select('.le-inline-story .page-options')
     if(tool==='tags') [...dialog.querySelectorAll('.lp-branch button')].find(el=>el.textContent==='Sleep').click()
     else dialog.querySelector('#le-person-tags button').click()
-    dialog.querySelector('.lp-top button').click()
+    assert.equal(select('dialog[open]'),null)
     await new Promise(resolve=>setImmediate(resolve))
     assert.ok(select('.le-detail #le-editor'))
     assert.ok(select('.le-detail'))
@@ -7544,7 +7542,7 @@ for (const phone of [true,false]) for (const tool of ['tags','people'])
     assert.equal(bridge.pushes.length,1)
   })
 
-for (const phone of [true,false]) test('Picker Done keeps invalid edits and Escape does not save '+phone, async t=>{
+for (const phone of [true,false]) test('Picker keeps invalid edits and closing it does not save '+phone, async t=>{
   const {click,select,remote,bridge,data}=await screen(t,phone)
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
   await click('read','first')
@@ -7552,13 +7550,13 @@ for (const phone of [true,false]) test('Picker Done keeps invalid edits and Esca
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
   w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
   select('[data-page=people]').click()
-  w.document.querySelector('dialog[open]').close()
+  select('[data-page=people]').click()
   await new Promise(resolve=>setImmediate(resolve))
   assert.ok(select('#le-editor'))
   select('[data-page=tags]').click()
-  const dialog=w.document.querySelector('dialog[open]')
+  const dialog=select('.le-inline-story .page-options')
   dialog.querySelector('[aria-label="Remove Walk"]').click()
-  dialog.querySelector('.lp-top button').click()
+  assert.equal(select('dialog[open]'),null)
   await new Promise(resolve=>setImmediate(resolve))
   await click('save')
   assert.ok(select('#le-editor'))
@@ -7597,7 +7595,7 @@ for (const phone of [true,false]) test('Untagged only searches journals and othe
   assert.equal(bridge.pushes.length,0)
 })
 
-for (const phone of [true,false]) test('Mood Done keeps both ratings inline until Memory saves '+phone,async t=>{
+for (const phone of [true,false]) test('Mood picker keeps both ratings inline until Memory saves '+phone,async t=>{
   const {click,select,remote,data,bridge}=await screen(t,phone)
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
   const before=data().events[0]
@@ -7609,7 +7607,7 @@ for (const phone of [true,false]) test('Mood Done keeps both ratings inline unti
     select('[data-page=mood]').click()
     assert.ok(select('.le-detail'))
     assert.ok(select('.le-detail #le-editor'))
-    const dialog=select('dialog.lp-mood-only[open]')
+    const dialog=select('.le-inline-story .page-options section:not([hidden])')
     assert.equal(dialog.querySelectorAll('.le-rating').length,2)
     assert.ok(!dialog.querySelector('#le-people,[name=title],[name=notes],[name=entryTags]'))
     return dialog
@@ -7617,7 +7615,7 @@ for (const phone of [true,false]) test('Mood Done keeps both ratings inline unti
   const dialog=open()
   dialog.querySelector('[name=mood][value=Good]').click()
   dialog.querySelector('[name=energy][value=High]').click()
-  dialog.querySelector('.lp-top button').click()
+  assert.equal(select('dialog[open]'),null)
   await new Promise(resolve=>setImmediate(resolve))
   assert.ok(select('.le-detail'))
   assert.ok(select('.le-detail #le-editor'))
@@ -7631,7 +7629,7 @@ for (const phone of [true,false]) test('Mood Done keeps both ratings inline unti
   const reopened=open()
   assert.ok(reopened.querySelector('[name=mood][value=Good]').checked)
   assert.ok(reopened.querySelector('[name=energy][value=High]').checked)
-  reopened.close()
+  select('[data-page=mood]').click()
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(bridge.pushes.length,1)
 })
@@ -7708,7 +7706,7 @@ for (const phone of [false,true]) test('Journal list and Memory place links belo
   assert.ok(card.querySelector('.le-story-heading [data-do=bookmark]'))
   check(card)
   await click('read','first')
-  check(select('.le-detail'))
+  assert.ok(select('.le-inline-story .page-summary [data-summary=people]'))
 })
 
 for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone, async t => {
@@ -7761,5 +7759,34 @@ for (const command of ['bold','italic','formatBlock','insertUnorderedList','inse
     assert.equal(select('[data-page=format]').hidden,true)
     assert.equal(select('#le-editor .le-format').hidden,false)
     assert.ok(calls.includes(command),JSON.stringify(calls))
+  })
+}
+
+for (const tool of ['edit','quick-tags','quick-people','quick-mood','quick-place','quick-photo','quick-date','quick-more']) {
+  test('Timeline inline control '+tool,async t=>{
+    const {select,click,remote,data}=await screen(t,true)
+    await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+    const w=select('main').ownerDocument.defaultView
+    w.HTMLDialogElement.prototype.show=function(){this.open=true}
+    w.HTMLDialogElement.prototype.close=function(){this.open=false}
+    await click(tool,'first')
+    const form=select('.le-stream .le-inline-story #le-editor')
+    assert.ok(form)
+    assert.ok(select('.le-stream .le-filters'))
+    assert.equal(select('dialog.lp-browser'),null)
+    if(tool==='quick-photo') assert.ok(form.querySelector('.page-capture[open]'))
+    else if (tool!=='edit') assert.equal(select('[data-page='+tool.slice(6)+']').getAttribute('aria-expanded'),'true')
+    const title=form.elements.title
+    title.value='Temporary'
+    title.dispatchEvent(new w.Event('input',{bubbles:true}))
+    for(const key of ['tags','people','mood','more','date','format']){
+      select('[data-page='+key+']').click()
+      assert.equal(select('#le-editor'),form)
+      assert.equal(select('dialog[open]'),null)
+    }
+    await click('save')
+    assert.equal(data().events[0].title,'Temporary')
+    assert.equal(select('#le-editor'),null)
+    assert.ok(select('.le-stream .le-story'))
   })
 }
