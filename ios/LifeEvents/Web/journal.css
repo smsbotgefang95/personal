@@ -3657,6 +3657,6 @@ body {
 /* Center the Mac Timeline as a column, preserving each entry's natural alignment. */
 #le-journal[data-view='timeline']:has(#le-content.le-mac-timeline) :is(#le-heading, .le-stream) {
   width: 100%;
-  max-width: 740px;
+  max-width: 800px;
   margin-inline: auto;
 }
