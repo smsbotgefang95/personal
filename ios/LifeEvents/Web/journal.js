@@ -396,7 +396,7 @@
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && !state.timelineEdit && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -3597,7 +3597,7 @@
   let filter = 'journal'
   const filters = { journal: 'Journal', favorites: 'Favorites' }
   let timelineDay
-  function timeline() {
+  function timeline(keepEditor = false) {
     timelineDay = today()
     const p = state.period,
       list = byPeriod(p).filter((x) => filter !== 'favorites' || x.fav || (state.timelineEdit && state.ref === x.id))
@@ -3630,7 +3630,9 @@
       return ''
     }).filter(Boolean)
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
-    const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
+    const show = list.map(x => keepEditor && x.id === state.ref
+      ? '<template data-active-story></template>'
+      : meta.has(x.id) ? compact(x, true) : entry(x))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
     const tags=(filter === 'journal'?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review'):'')+browseTags+reviewTags
     const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
@@ -4443,6 +4445,29 @@
     }
   }
 
+  // Keep the editor attached so WebKit retains the caret, composition and
+  // undo history. Remote changes to other cards must still be visible.
+  function refreshAroundEditor() {
+    const stream = main.querySelector('.le-stream')
+    const active = textSurface?.box.closest('.le-story') || stream?.querySelector('.le-inline-story')
+    if (!active || active.parentNode !== stream) return
+    const position = timelinePosition()
+    const top = active.getBoundingClientRect().top
+    const offset = scroller.scrollTop
+    rebuild()
+    const next = document.createElement('template')
+    next.innerHTML = timeline(true)
+    const slot = next.content.querySelector('[data-active-story]')
+    // A remotely deleted or moved entry remains editable until resolved.
+    if (!slot) return
+    for (const child of [...stream.children]) if (child !== active) child.remove()
+    while (slot.previousElementSibling) stream.insertBefore(slot.parentNode.firstElementChild, active)
+    while (slot.nextElementSibling) stream.append(slot.nextElementSibling)
+    loadMedia(main)
+    if (position?.size) restoreTimelinePosition(position)
+    else if (offset > 0) scroller.scrollTop += active.getBoundingClientRect().top - top
+  }
+
   function updated() {
     if (!replica.ready) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
@@ -4452,6 +4477,8 @@
     if (renderedCache !== replica.cache)
       main.querySelector('.le-tag-picker')?.dispatchEvent(new Event('journal-catalog'))
     if (editor && renderedCache !== replica.cache) {
+      if (!saving && state.view === 'timeline' && state.timelineEdit &&
+          !replica.cache.pending.length && !pendingEdits.has(draftKey)) refreshAroundEditor()
       const data = replica.view.data
       explorerLabels = window.circleLabels(data)
       if (!browser) circleLabels = explorerLabels

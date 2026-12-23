@@ -7914,3 +7914,23 @@ test('open Timeline retries a late photo without another revision',async t=>{
   assert.equal(attempts,2)
   assert.equal(img.hidden,false)
 })
+
+for (const phone of [true,false]) test('open Timeline updates neighboring photos with a live caret '+phone,async t=>{
+  const {bridge,select}=await screen(t,phone)
+  bridge.publish(d=>{
+    for(const e of d.events.slice(0,2))Object.assign(e,{entryType:'journal',entryTime:'09:45',entryTags:'Walk',date:'2024-04-10'})
+  })
+  await bridge.tick()
+  const box=select('[data-timeline-body="first"]')
+  box.focus()
+  const doc=box.ownerDocument
+  const photo='[data-media="'+photoFile+'"]'
+  for(const files of [[photoFile],[]]){
+    bridge.publish(d=>{d.events[1].journalFiles=files})
+    await bridge.tick()
+    assert.equal(Boolean(select(photo)),!!files.length)
+    assert.equal(doc.activeElement,box)
+    assert.ok(select('[data-timeline-body="sheet-import-3"]'))
+    assert.equal(doc.querySelectorAll('.le-stream').length,1)
+  }
+})
