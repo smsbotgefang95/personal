@@ -50,7 +50,7 @@
   min-width: 0;
   padding-block: 6px;
 }
-:is(#le-journal, body) .lp-picker button {
+:is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)) {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -64,7 +64,7 @@
   border-radius: 50%;
   font: 400 21px/1 system-ui;
 }
-:is(#le-journal, body) .lp-picker button:hover {
+:is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)):hover {
   background: color-mix(in srgb, var(--lp-accent) 11%, transparent);
   color: var(--lp-accent);
 }
@@ -172,7 +172,7 @@
     font-size: 16px;
     min-height: 46px;
   }
-  :is(#le-journal, body) .lp-picker button {
+  :is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)) {
     width: 40px;
     height: 40px;
   }

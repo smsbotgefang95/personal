@@ -3234,24 +3234,24 @@ body {
   display:grid; grid-template-columns:1fr auto 1fr; gap:6px; align-items:center;
   padding:10px 18px; background:var(--paper); border:none;
 }
-#le-journal:is([data-page-editor],[data-memory-tools]) .le-leading,
-#le-journal:is([data-page-editor],[data-memory-tools]) .le-tools { display:flex; align-items:center; gap:6px }
-#le-journal:is([data-page-editor],[data-memory-tools]) .le-tools { justify-self:end }
-#le-journal:is([data-page-editor],[data-memory-tools])[data-child] .le-top .le-navtitle {
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-leading,
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-tools { display:flex; align-items:center; gap:6px }
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-tools { justify-self:end }
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit]))[data-child] .le-top .le-navtitle {
   display:flex; position:static; transform:none; overflow:visible; max-width:none;
   padding:1px 6px; justify-self:center; gap:2px;
 }
-#le-journal:is([data-page-editor],[data-memory-tools]) :is(.le-top .le-navtitle,[data-do=back],[data-page=format]) {
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) :is(.le-top .le-navtitle,[data-do=back],[data-page=format]) {
   background:var(--paper); border:1px solid var(--edge); border-radius:30px;
   box-shadow:0 3px 12px #00000008;
 }
-#le-journal:is([data-page-editor],[data-memory-tools]) .le-top button:not(.le-delete) {
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-top button:not(.le-delete) {
   color:var(--ink); font:550 16px var(--sans); display:grid; place-items:center;
   padding:0; min-width:42px; height:42px; border-radius:28px;
 }
-#le-journal:is([data-page-editor],[data-memory-tools]) .le-top button[data-page=date] { white-space:nowrap; font-weight:650 }
-#le-journal:is([data-page-editor],[data-memory-tools]) .le-top button.le-header-save { color:white; background:light-dark(#167344,#20824e) }
-#le-journal:is([data-page-editor],[data-memory-tools]) .le-top button[data-page]:is(:hover,.filled,[aria-expanded=true]) { color:var(--accent); background:var(--soft) }
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-top button[data-page=date] { white-space:nowrap; font-weight:650 }
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-top button.le-header-save { color:white; background:light-dark(#167344,#20824e) }
+#le-journal:is([data-page-editor],[data-memory-tools]):where(:not([data-timeline-edit])) .le-top button[data-page]:is(:hover,.filled,[aria-expanded=true]) { color:var(--accent); background:var(--soft) }
 #le-journal[data-page-editor] #le-content { max-width:none; padding:12px clamp(18px,3vw,54px) 36px }
 #le-journal[data-page-editor] .le-length { max-width:none }
 #le-journal[data-page-editor] #le-editor { gap:0; grid-template-columns:minmax(0,1fr) }
@@ -3554,3 +3554,13 @@ body {
 #le-journal[data-timeline-edit] .le-stream > .le-inline-story { width:100%; box-sizing:border-box }
 #le-journal[data-timeline-edit] .le-inline-story .le-item { min-width:0 }
 #le-journal[data-timeline-edit] .le-detail-header .le-entry-tools .le-memory-actions { display:contents }
+/* Inline tag labels need room for their names and selection marks. */
+#le-journal .lp-inline .lp-chips { display:flex; flex-wrap:wrap; gap:6px }
+#le-journal .lp-inline :is(.lp-chips,.lp-picked) button {
+  width:auto; height:auto; min-height:40px; max-width:100%; margin:0;
+  padding:7px 11px; border-radius:12px; font-size:15px; line-height:1.35;
+  white-space:normal; overflow-wrap:anywhere;
+}
+#le-journal .lp-inline .lp-groups section { columns:1 }
+#le-journal .lp-inline .lp-groups h2 { font:650 16px/1.35 var(--sans); padding:10px 0 6px; margin:0 }
+#le-journal .lp-inline button[aria-pressed=true] { color:white; background:#116855 }
