@@ -3541,6 +3541,7 @@ body {
 #le-journal .le-timeline-tools > button.le-icon:is(:hover,:focus-visible) {
   background:var(--shade); color:var(--ink)
 }
+#le-journal .le-story-heading:has(> .le-entry-actions) { align-items: center; }
 #le-journal .le-story-heading > .le-entry-actions { margin-left:auto }
 #le-journal .le-story-heading:has(> .le-entry-actions) h3 { max-width:calc(100% - 50px) }
 #le-journal .le-story-heading > .le-entry-actions > div {
