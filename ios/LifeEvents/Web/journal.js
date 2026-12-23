@@ -5624,6 +5624,25 @@
         && document.querySelector('.le-sync strong')?.textContent.includes('Fully synchronized')) updated()
   }, 1000)
   window.addEventListener('online', () => replica.sync())
+  // Ask for the small, verified sync receipt while Timeline stays visible.
+  // Keep the normal full exchange as fallback if receipts are unavailable.
+  let checkingTimeline = false
+  function canCheckTimeline() {
+    return state.view === 'timeline' && !document.hidden && navigator.onLine !== false &&
+      replica.ready && replica.paired && !replica.busy && !replica.retryTimer &&
+      !saving && replica.cache.revision > 0 && !replica.cache.pending.length
+  }
+  if (!browser) setInterval(async function checkTimelineRevision() {
+    if (checkingTimeline || !canCheckTimeline()) return
+    checkingTimeline = true
+    try {
+      const result = await native({ op: 'dashboard' })
+      const revision = result?.value?.server
+      if (result?.status === 200 && Number.isSafeInteger(revision) &&
+          revision > replica.cache.revision && canCheckTimeline()) await replica.sync()
+    } catch { /* The regular sync handles connectivity and retries. */ }
+    finally { checkingTimeline = false }
+  }, 4000)
   setInterval(
     () => {
       refreshDay()

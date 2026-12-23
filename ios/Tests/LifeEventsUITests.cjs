@@ -38,6 +38,15 @@ async function screen(t, phone, drafts, tagCatalog) {
   }
   const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', pretendToBeVisual: true })
   const w = dom.window
+  const interval = w.setInterval.bind(w)
+  w.setInterval = (fn, delay, ...args) => {
+    if (fn.name === 'checkTimelineRevision') {
+      bridge.tick = fn
+      bridge.interval = delay
+      return 0
+    }
+    return interval(fn, delay, ...args)
+  }
   // jsdom 26 lacks the native dialog methods used by the tag browser.
   w.HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
   w.HTMLDialogElement.prototype.close ??= function () { this.open = false }
@@ -152,9 +161,13 @@ async function screen(t, phone, drafts, tagCatalog) {
     w.dispatchEvent(new w.CustomEvent('journal-command', { detail: 'active' }))
     await settle()
   }
-  const remote = async (change) => {
+  bridge.publish = change => {
     change(data)
     revision++
+    bridge.dashboard = {server:revision,rows:{}}
+  }
+  const remote = async (change) => {
+    bridge.publish(change)
     await bridge.resume()
   }
   await settle()
@@ -7835,4 +7848,41 @@ test('Timeline formatting from the toolbar works without a prior click in the bo
   assert.equal(box.innerHTML,html)
   assert.equal(hits,1)
   assert.equal(select('.le-inline-story'),null)
+})
+
+for (const phone of [true,false]) test('open Timeline receives photo changes without resume and preserves typing '+phone,async t=>{
+  const {bridge,select,cache}=await screen(t,phone)
+  assert.equal(bridge.interval,4000)
+  bridge.publish(d=>Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'Walk',journalFiles:[photoFile]}))
+  await bridge.tick()
+  assert.ok(select('[data-media="'+photoFile+'"]'))
+  bridge.publish(d=>{d.events[0].journalFiles=[]})
+  await bridge.tick()
+  assert.equal(select('[data-media="'+photoFile+'"]'),null)
+  const box=select('[data-timeline-body="first"]')
+  box.focus()
+  box.textContent='Unsaved test'
+  box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  bridge.publish(d=>{d.events[1].notes='Remote change'})
+  await bridge.tick()
+  assert.equal(cache().revision,4)
+  assert.equal(select('[data-timeline-body="first"]'),box)
+  assert.equal(box.textContent,'Unsaved test')
+  assert.equal(bridge.pushes.length,0)
+})
+
+test('open Timeline skips hidden, unchanged and overlapping checks',async t=>{
+  const {bridge,select,cache}=await screen(t,false)
+  const doc=select('main').ownerDocument
+  const api=doc.defaultView.webkit.messageHandlers.journal
+  const send=api.postMessage.bind(api)
+  const requests=[]
+  api.postMessage=msg=>{requests.push(msg.op);return send(msg)}
+  Object.defineProperty(doc,'hidden',{value:true,configurable:true})
+  await bridge.tick()
+  assert.deepEqual(requests,[])
+  Object.defineProperty(doc,'hidden',{value:false})
+  bridge.dashboard={server:cache().revision,rows:{}}
+  await Promise.all([bridge.tick(),bridge.tick()])
+  assert.deepEqual(requests,['dashboard'])
 })
