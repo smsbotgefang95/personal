@@ -2650,6 +2650,7 @@ for (const phone of [false, true]) test('compact Add tag opens the journal edito
 for (const phone of [true,false]) test('review untagged journals across years and suggest existing tags '+phone, async t => {
   const {remote,click,select,data,field,action} = await screen(t,phone)
   await remote(d => {
+    d.tagCatalog = [{name:'Humor',area:'Character'}]
     d.events[0].entryTags = 'Humor, 家庭'
     d.events[2].entryType = 'journal'
     d.events[2].entryTime = '10:20'
@@ -2773,7 +2774,12 @@ function chooseSavedTag(find, name, term) {
   query.dispatchEvent(new query.ownerDocument.defaultView.Event('input',{bubbles:true}))
   const list = find('#le-tag-options')
   assert.equal(list.hidden,false)
-  const option = [...list.children].find(item => item.children[1].textContent === name)
+  // Area roots show a folder prefix. Match the full label, including any ancestor path.
+  const option = [...list.children].find(item => {
+    const label = item.children[1].textContent
+    return label === name || (label === '📁 ' + name &&
+      item.getAttribute('aria-label')?.startsWith(name + ', parent tag'))
+  })
   assert.ok(option,name)
   option.click()
   assert.equal(query.value,'')
@@ -2819,6 +2825,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
   test('edit with saved tags, phone='+phone+' journal='+journal, async t => {
     const {remote,click,select,data} = await screen(t,phone)
     await remote(d => {
+      if (journal) d.tagCatalog = [{name:'Custom',area:'Health'}]
       if (journal) Object.assign(d.events[0], {entryType:'journal', entryTime:'10:20'})
       d.events[0].entryTags = 'Custom'
       d.events[1].entryTags = 'Travel, 家庭'
@@ -3193,6 +3200,7 @@ for(const phone of [true,false]){
 for (const phone of [false,true]) test('Suggested Tags stay optional and local '+(phone?'phone':'Mac'),async t=>{
   const {remote,select,click,bridge,data}=await screen(t,phone)
   await remote(d=>{
+    d.tagCatalog = [{name:'Family',area:'Social'}]
     Object.assign(d.events[2],{entryType:'journal',entryTags:'Travel, Cooking, Art',notes:'Basil tomato soup recipe'})
     Object.assign(d.events[1],{entryType:'journal',entryTags:'Garden',notes:'Planting purple tulips beside greenhouse'})
     Object.assign(d.events[3],{entryType:'journal',entryTags:'Hidden'})
