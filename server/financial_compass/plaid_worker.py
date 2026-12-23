@@ -350,6 +350,13 @@ def calendar(state, now):
             "latest": state["checks"][latest][-1] if latest else None}
 
 
+def reference_scope(state, now):
+    return {"end": str(now.date()),
+            "start": str(now.date() - timedelta(days=matcher.WINDOW + matcher.OVERLAP - 1)),
+            "targets": [[PROVIDERS[i][0], a.get("mask")] for i, a in roster(state)],
+            "aliases": ALIASES}
+
+
 def read_reference(state, now):
     # This process receives only selected Monarch fields over a private terminal.
     # Disable echo before advertising readiness. Never put rows in argv or logs.
@@ -358,10 +365,7 @@ def read_reference(state, now):
     if old:
         tty.setraw(fd)
     try:
-        scope = {"end": str(now.date()),
-                 "start": str(now.date() - timedelta(days=matcher.WINDOW + matcher.OVERLAP - 1)),
-                 "targets": [[PROVIDERS[i][0], a.get("mask")] for i, a in roster(state)],
-                 "aliases": ALIASES}
+        scope = reference_scope(state, now)
         print(json.dumps(scope, separators=(",", ":")), flush=True)
         buf = bytearray()
         while len(buf) < 4 * 1024 * 1024 and select.select([fd], [], [], 180)[0]:
@@ -406,6 +410,18 @@ def main():
     command = parser.parse_args().command
     store = storage.PlaidStore()
     now = datetime.now(EASTERN)
+    if command == "scheduled":
+        with store.locked():
+            code = scheduled_run(store, store.load(), now)
+        # Never hold the import lock across Monarch network requests.
+        if __name__ == "__main__":
+            from financial_compass import monarch_local
+        else:
+            from . import monarch_local
+        try:
+            return max(code, monarch_local.scheduled(store, datetime.now(EASTERN)))
+        except storage.Busy:
+            return code
     if command == "compare":
         with store.locked():
             state = store.load()
@@ -415,8 +431,6 @@ def main():
         now = datetime.now(EASTERN)
     with store.locked():
         state = store.load()
-        if command == "scheduled":
-            return scheduled_run(store, state, now)
         if command == "sync":
             cfg = read_config()
             if not state:

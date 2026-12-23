@@ -63,7 +63,8 @@ class PlaidInstallTests(unittest.TestCase):
         self.assertFalse((self.root / "state.aesgcm").exists())
         self.assertEqual({p.name for p in self.worker.iterdir()},
                          {"__init__.py", "storage.py", "plaid_source.py", "plaid_compare.py",
-                          "plaid_worker.py", "plaid_recovery.py", "plaid_monarch.js"})
+                          "plaid_worker.py", "plaid_recovery.py", "plaid_monarch.js",
+                          "monarch_mcp.py", "monarch_local.py", "monarch_reference.py"})
         config = plistlib.loads(self.agent.read_bytes())
         self.assertEqual(config["Label"], "com.homehomehooray.financial-compass.plaid")
         self.assertEqual(config["ProgramArguments"], ["/opt/homebrew/bin/python3", "-I", "-B",
