@@ -90,6 +90,30 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(self.run_day(NOW + timedelta(hours=4)), 1)
         self.assertEqual(w.source_health(self.state["sources"][BANK], NOW), "ok")
 
+    def test_posting_delay_is_open_and_recheck_keeps_timing_history(self):
+        at = NOW + timedelta(days=1)
+        self.run_day(at)
+        tx = self.state["sources"][BANK]["transactions"]["x"]
+        tx["pending"] = True
+        payload = packet(at)
+        account = payload["accounts"][0]
+        def outcome():
+            return w.reconcile(self.state, payload, at)["accounts"]["Capital One 1234"]["result"]
+        account["balance"] = -10
+        self.assertEqual(outcome(), "posting-delay")
+        account["closed_at_provider"] = True
+        self.assertEqual(outcome(), "different")
+        account["closed_at_provider"] = False
+        account["balance"] = -10.01
+        self.assertEqual(outcome(), "different")
+        account["balance"] = -5
+        tx["pending"] = False
+        self.assertEqual(outcome(), "matched")
+        counts = w.calendar(self.state, at)["by_account"]["Capital One 1234"]
+        self.assertEqual(counts["ever_posting_delay_days"], 1)
+        self.assertEqual(counts["ever_different_days"], 1)
+        self.assertEqual(counts["matched"], 1)
+
     def test_parent_only_and_history(self):
         self.run_day(NOW)
         report = w.reconcile(self.state, packet(), NOW)

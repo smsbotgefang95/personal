@@ -71,7 +71,12 @@ The first day is the baseline. The next 30 Eastern calendar days each have a sep
 
 - `status` shows read timestamps, upstream health and counts. `report` shows the calendar, per-account day totals and latest details. Balance deltas are signed Plaid cents minus signed Monarch cents. Debt is negative.
 - `matched` covers the signed balance and posted transactions for two available feeds. Pending counts are separate. A match may use the authorization date. Different native period totals can reflect transactions on opposite sides of the cutoff.
-- `different` includes unmatched posted entries or unequal balances. Date candidates still require review. `check-source` means a stale, closed or degraded reference needs attention even when numbers agree. `balance-only` excludes transaction verification.
+- Additional matches require the same signed amount exactly once on each side across all posted, pending and overlap rows. Both dates must be inside the 30-day window. The report counts these separately.
+  - `ach_matches` pairs same-day deposits or debits when the originator and payroll or payment description agree despite different trace fields.
+  - `card_payment_matches` pairs a same-day credit when Plaid explicitly identifies a card autopayment and Monarch describes a credit card payment.
+  - `posting_date_matches` pairs a posted card purchase with the same normalized merchant in both feeds when Plaid has no authorization date and posts one or two days later. Other date candidates still need review.
+- `posting-delay` flags a single outstanding pending versus posted transaction on healthy feeds. Its merchant and posting or authorization date agree and its amount explains the entire signed balance gap. It stays open. Neither the posted counts nor the balances are adjusted. `ever_posting_delay_days` preserves the history if a later comparison clears it.
+- `different` includes other unmatched posted entries or unequal balances. `check-source` means a stale, closed or degraded reference needs attention even when numbers agree. `balance-only` excludes transaction verification.
 - `unpaired`, `review-link`, missing imports and missing comparisons never count as verified. Compare account-day results over the trial. Do not add overlapping transaction counts across days. Records from multiple attempts are retained. A recheck can resolve the day's result while preserving earlier differences.
 
 ### Diagnostics

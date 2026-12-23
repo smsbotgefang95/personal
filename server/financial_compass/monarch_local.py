@@ -77,6 +77,8 @@ def finish(grant, state, at):
         "partial_days": [d for d, v in days.items() if isinstance(v, dict) and v["missing"]],
         "ever_different_days": sum(any(c["outcomes"].get("different") for c in state["checks"][d])
                                    for d, v in days.items() if isinstance(v, dict)),
+        "ever_posting_delay_days": sum(any(c["outcomes"].get("posting-delay") for c in state["checks"][d])
+                                       for d, v in days.items() if isinstance(v, dict)),
         "account_days": dict(totals),
         "last_day": final[-1]["outcomes"] if final else None,
         "recommendation": "review-for-retirement" if all_clear else "keep-monarch-and-review",

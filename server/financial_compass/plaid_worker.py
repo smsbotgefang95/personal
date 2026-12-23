@@ -309,8 +309,12 @@ def reconcile(state, payload, now):
                        or result["balance_unavailable"] or result["source_health"] != "ok")
         different = (result["balance_delta_cents"] or result["plaid_only"] or result["monarch_only"]
                      or result["ambiguous"] or result["merchant_conflicts"])
-        result["result"] = ("different" if different else "check-source" if unavailable
-                            else "balance-only" if balance_only else "matched")
+        if (result["posting_delay"] and not unavailable and not result["merchant_conflicts"]
+                and not result["ambiguous"] and not result["date_candidates"]):
+            result["result"] = "posting-delay"
+        else:
+            result["result"] = ("different" if different else "check-source" if unavailable
+                                else "balance-only" if balance_only else "matched")
         report[name] = result
     if not new_links:
         raise Error("no-comparable-accounts")
@@ -346,6 +350,8 @@ def calendar(state, now):
             totals[row["result"]] += 1
             totals["ever_different_days"] += int(any(
                 c["accounts"].get(account, {}).get("result") == "different" for c in history))
+            totals["ever_posting_delay_days"] += int(any(
+                c["accounts"].get(account, {}).get("result") == "posting-delay" for c in history))
     return {"start": str(start), "end": str(end), "days": days, "by_account": counts,
             "latest": state["checks"][latest][-1] if latest else None}
 
