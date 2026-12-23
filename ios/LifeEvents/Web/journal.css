@@ -2614,6 +2614,7 @@ body {
 #le-journal .fw-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:10px }
 #le-journal .fw-line { display:flex; gap:10px; justify-content:space-between; padding-block:7px }
 #le-journal .fw-line small { color:var(--pine); font-weight:600 }
+#le-journal .fw-banner .fw-line > small { min-width:min-content; overflow-wrap:normal; text-align:end }
 #le-journal .fw-line + .fw-line { border-top:1px solid var(--edge) }
 #le-journal .fw-menu .lc-tile:last-child { grid-column:1/-1 }
 #le-journal .fw-page .le-period-nav { grid-template-columns:auto minmax(0,1fr) auto auto; max-width:440px; width:100% }

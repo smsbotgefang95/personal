@@ -4,7 +4,7 @@ Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or M
 
 ## Native navigation
 
-Life Compass opens on Timeline. Expand Tags to manage, explore or review tags. Continue Drafts appears when resumable drafts exist. The center + opens the journal and event choices. People is in the toolbar.
+Life Compass opens on Timeline. Open Tags in the toolbar to manage, explore or review tags. Back from Tag Explorer returns to Tag Manager. Continue Drafts appears when resumable drafts exist. The center + opens the journal and event choices. People is in the toolbar.
 
 Today places Follow-ups and All Tools directly below the date, above your intentions, moments and evening reflection. In Evening alignment, choosing another day shows the dates for reflecting on that day and planning the following day. Expand the optional prompts to see the complete forms. Checking an intention changes its result only. Use Follow-through to confirm a linked commitment separately. Choose **Today → All Tools → Dashboard** above the seven tool categories to see your customizable overview and shortcuts.
 
@@ -116,6 +116,8 @@ node scripts/build-life-timeline.cjs --check
 NODE_PATH="$work/node_modules" node --test ios/Tests/LifeEvents*Tests.cjs scripts/test-life-events-transfer.cjs scripts/test-life-journal-ui.cjs scripts/test-life-journal-timeline.cjs
 python3 scripts/test-life-journal-api.py
 python3 scripts/test-life-journal-browser.py
+xcrun swiftc -parse-as-library ios/Tests/DashboardStatusLayout.swift -o "$work/dashboard-layout"
+"$HOME/.codex/build-queue/queue" visual-run "Dashboard status layout" "$work/dashboard-layout"
 xcrun swiftc -module-cache-path "$work/Modules" ios/LifeEvents/JournalBridge.swift ios/Tests/LifeEventsBridgeTests.swift -o "$work/check-life-events"
 "$work/check-life-events"
 ```
