@@ -1,6 +1,6 @@
-"""Check the seven existing feeds. Only the separate, Trial-attested path can refresh."""
+"""Recover failed updates for seven existing feeds under an explicit Trial policy."""
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -31,9 +31,7 @@ def instant(value):
     raise w.Error("invalid-update-time")
 
 
-def validate_trial(config, now, proof):
-    # A live Dashboard observation comes from the local Codex task. The API
-    # does not expose billing tier. Never cache a standing Trial authorization.
+def validate_observation(config, now, proof):
     client = config.get("client_id")
     if (config.get("env") != "production" or not isinstance(proof, dict)
             or proof.get("plan") != "Free trial" or not isinstance(client, str)
@@ -41,6 +39,10 @@ def validate_trial(config, now, proof):
             or proof.get("client_suffix") != client[-12:]
             or not 0 <= now.timestamp() - instant(proof.get("checked_at")) <= PROOF_SECONDS):
         raise w.Error("verify-current-free-trial")
+
+
+def validate_trial(config, now, proof):
+    validate_observation(config, now, proof)
     targets = proof.get("eligible")
     if (not isinstance(targets, dict) or not targets
             or not set(targets) <= {name for name, _ in w.PROVIDERS.values()}):
@@ -48,6 +50,88 @@ def validate_trial(config, now, proof):
     for failure in targets.values():
         if instant(failure) > instant(proof["checked_at"]):
             raise w.Error("invalid-recovery-scope")
+
+
+def local_scope(state, config):
+    """Bind permission to this one team, client and the seven enrolled Items."""
+    client, team = config.get("client_id"), config.get("team_id")
+    if (config.get("env") != "production"
+            or any(not isinstance(s, str) or not re.fullmatch("[0-9a-f]{24}", s)
+                   for s in (client, team))):
+        raise w.Error("review-production-team")
+    items = config["environments"]["production"]["items"]
+    ids = {a["institution_id"]: a["item_id"] for a in items}
+    if (len(items) != len(w.PROVIDERS) or set(ids) != set(w.PROVIDERS)
+            or not all(ids.values()) or len(set(ids.values())) != len(ids)
+            or ids != state.get("ids")):
+        raise w.Error("review-existing-connections")
+    for i, value in ids.items():
+        saved = state["sources"][i]["item"]
+        if saved.get("item_id") != value or saved.get("institution_id") != i:
+            raise w.Error("identity-changed")
+    return {"client": client, "team": team, "items": ids,
+            "products": {i: kind for i, (_, kind) in w.PROVIDERS.items()}}
+
+
+def enable_local(store, state, config, now, observation):
+    # Trial status is verified once during setup. A later billing change on
+    # the same client cannot be discovered from /item/get.
+    validate_observation(config, now, observation)
+    scope = local_scope(state, config)
+    state["local_recovery"] = {"scope": scope, "enabled_at": w.stamp(now)}
+    store.save(state)
+
+
+def disable_local(store, state):
+    # This must also work when credentials are unavailable or have changed.
+    if state.pop("local_recovery", None) is not None:
+        store.save(state)
+
+
+def local_status(state):
+    policy = state.get("local_recovery") or {}
+    return {"enabled": bool(policy), "enabled_at": policy.get("enabled_at"),
+            "last_check": policy.get("last_check")}
+
+
+def local_due(state, now):
+    policy = state.get("local_recovery")
+    if not policy:
+        return False
+    previous = policy.get("last_check")
+    if not previous:
+        return True
+    last = instant(previous["checked_at"])
+    # Use Eastern wall-clock slots, including missed slots after sleep or DST.
+    here = now.astimezone(w.EASTERN)
+    slot = here.replace(hour=(here.hour // 6) * 6, minute=15, second=0, microsecond=0)
+    if here < slot:
+        slot -= timedelta(hours=6)
+    if last < slot.timestamp():
+        return True
+    for receipt in state.get("refreshes", {}).values():
+        if receipt["result"] in ("accepted", "uncertain"):
+            sent = instant(receipt["requested_at"])
+            if last <= sent <= now.timestamp() - 60:
+                return True
+    # A regular retry may discover a failure between the six-hour checks.
+    for i, data in state["sources"].items():
+        if (w.source_health(data, now) == "failed-after-success"
+                and instant(data["read_at"]) > last):
+            return True
+    return False
+
+
+def run_local(store, state, config, now):
+    if not local_due(state, now):
+        return None
+    try:
+        report = run(store, state, config, now, local=True)
+    except w.Error as exc:
+        report = {"checked_at": w.stamp(now), "issues": {"recovery": str(exc)}}
+    state["local_recovery"]["last_check"] = report
+    store.save(state)
+    return report
 
 
 def request(config, item, kind):
@@ -89,12 +173,16 @@ def read_recovered(store, state, call, i, kind, now, failure):
     store.save(state)
 
 
-def run(store, state, config, now, proof=None):
+def run(store, state, config, now, proof=None, *, local=False):
     """Run under the same lock as the importer. Output no balances, credentials or Item IDs."""
     started = time.monotonic()
     if not state or config.get("env") != "production":
         raise w.Error("no-production-import")
-    if proof is not None:
+    if local:
+        policy = state.get("local_recovery")
+        if not policy or proof is not None or policy.get("scope") != local_scope(state, config):
+            raise w.Error("local-recovery-disabled-or-changed")
+    elif proof is not None:
         validate_trial(config, now, proof)
     out = {"checked_at": w.stamp(now), "healthy": [], "eligible": {}, "requested": [],
            "recovered": [], "pending": {}, "issues": {}}
@@ -136,15 +224,21 @@ def run(store, state, config, now, proof=None):
             if prior and now.timestamp() - instant(prior["requested_at"]) < COOLDOWN:
                 out["pending"][name] = "cooldown"
                 continue
-            if proof is None:
+            # A failed on-demand refresh can itself generate another failure
+            # timestamp. Do not loop on a continuing outage.
+            if local and prior and (not good or instant(good) <= instant(prior["failure"])):
+                out["pending"][name] = "awaiting-bank-recovery"
+                continue
+            if not local and proof is None:
                 out["eligible"][name] = failed
                 continue
-            if proof["eligible"][name] != failed:
+            if not local and proof["eligible"][name] != failed:
                 raise w.Error("failure-changed")
             # Reserve before sending. A timeout or crash is not permission to replay.
             receipt = {"product": kind, "failure": failed,
                        "requested_at": w.stamp(now), "result": "uncertain"}
-            if now.timestamp() + time.monotonic() - started - instant(proof["checked_at"]) > PROOF_SECONDS:
+            if not local and (now.timestamp() + time.monotonic() - started
+                              - instant(proof["checked_at"]) > PROOF_SECONDS):
                 raise w.Error("trial-check-expired")
             state.setdefault("refreshes", {})[i] = receipt
             store.save(state)
@@ -174,16 +268,29 @@ def main():
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("command", choices=("check", "refresh"))
+    parser.add_argument("command", choices=("check", "refresh", "enable-local", "disable-local", "status"))
     args = parser.parse_args()
     proof = None
-    if args.command == "refresh":
+    if args.command in ("refresh", "enable-local"):
         proof = json.loads(sys.stdin.buffer.read(8193))
         if not isinstance(proof, dict):
             raise w.Error("missing-trial-check")
     store = w.storage.PlaidStore()
     with store.locked():
-        result = run(store, store.load(), w.read_config(), datetime.now(w.EASTERN), proof)
+        state = store.load()
+        if not state:
+            raise w.Error("no-production-import")
+        now = datetime.now(w.EASTERN)
+        if args.command == "disable-local":
+            disable_local(store, state)
+            result = local_status(state)
+        elif args.command == "enable-local":
+            enable_local(store, state, w.read_config(), now, proof)
+            result = local_status(state)
+        elif args.command == "status":
+            result = local_status(state)
+        else:
+            result = run(store, state, w.read_config(), now, proof)
     print(json.dumps(result, separators=(",", ":")))
 
 

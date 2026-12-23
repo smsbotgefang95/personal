@@ -377,6 +377,27 @@ def read_reference(state, now):
             termios.tcsetattr(fd, termios.TCSANOW, old)
 
 
+def scheduled_run(store, state, now):
+    # Keep the existing launchd wakeup and lock. A health check can be due
+    # even before 06:15, when no ordinary import would run.
+    if __name__ == "__main__":
+        from financial_compass import plaid_recovery as recovery
+    else:
+        from . import plaid_recovery as recovery
+
+    importing = not state or any(due(state, i, now) for i in PROVIDERS)
+    if not importing and not recovery.local_due(state, now):
+        return 0
+    cfg = read_config()
+    if not state:
+        state = initialize(cfg, now.date())
+    if importing:
+        import_data(store, state, cfg, now, True)
+    report = recovery.run_local(store, state, cfg, now)
+    return int(any(a.get("error") for a in state["attempts"].values())
+               or bool(report and report["issues"]))
+
+
 def main():
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -394,16 +415,13 @@ def main():
         now = datetime.now(EASTERN)
     with store.locked():
         state = store.load()
-        if command in ("scheduled", "sync"):
-            scheduled = command == "scheduled"
-            if scheduled and state and not any(due(state, i, now) for i in PROVIDERS):
-                return 0
+        if command == "scheduled":
+            return scheduled_run(store, state, now)
+        if command == "sync":
             cfg = read_config()
             if not state:
                 state = initialize(cfg, now.date())
-            import_data(store, state, cfg, now, scheduled)
-            if scheduled:
-                return int(any(a.get("error") for a in state["attempts"].values()))
+            import_data(store, state, cfg, now, False)
         elif not state:
             raise Error("no-import-yet")
         if command == "compare":

@@ -1,6 +1,6 @@
 # Daily Financial Compass imports
 
-The Mac worker uses the seven existing Plaid connections. It only reads the products already enabled on them. It never opens Link, updates the Plaid CLI cursor, changes Monarch or writes to QuickBooks. The regular importer makes no on-demand refresh requests. Failure recovery is separate and requires a fresh Trial check.
+The Mac worker uses the seven existing Plaid connections. It only reads the products already enabled on them. It never opens Link, updates the Plaid CLI cursor, changes Monarch or writes to QuickBooks. Ordinary reads use a restricted list of endpoints. Only failure recovery can request a refresh.
 
 | Source | Data saved locally |
 | --- | --- |
@@ -24,21 +24,30 @@ The login agent `com.homehomehooray.financial-compass.plaid` checks on login and
 
 The login agent does not run Monarch. It can continue on its own after the comparison period. The Plaid CLI config remains in its original location, read only at import time. A dedicated Keychain key protects the encrypted ledger and its daily receipts under Application Support. Never publish account data, copy credentials into source, delete the Keychain item or reset cursors to address a discrepancy.
 
-## Free recovery for failed updates
+## Automatic recovery on the Mac
 
-The separate local Codex task **Recover failed Financial Compass bank updates** checks all seven Items at 12:25 a.m., 6:25 a.m., 12:25 p.m. and 6:25 p.m. Eastern. The Mac and Codex must be available. It continues independently of the 30-day comparison. Pausing this task stops automatic refresh requests. The normal 6:15 a.m. import and delayed-feed retries keep running.
+The same login agent checks Plaid at 12:15 a.m., 6:15 a.m., 12:15 p.m. and 6:15 p.m. Eastern, or on the next available wake. It also checks after an import discovers a failed update. The Mac must be logged in, online and able to read the login Keychain. Codex, the Financial Compass window and the Plaid dashboard can all be closed. Keep the local Plaid CLI configuration with its production API credentials. Signing out of the dashboard in a browser is fine. Running `plaid logout` removes credentials the importer needs.
 
-To check current provider health without requesting a refresh, run the installed helper. It reimports affected records if Plaid has already recovered.
+**Before applying for a paid plan, disable local recovery.** Both on-demand refresh products are [included on the Plaid Trial](https://plaid.com/docs/account/billing/). They can incur fees on a paid plan. The API does not report current billing terms. The Mac cannot detect a paid upgrade that keeps the same client and connections. Disabling local recovery leaves the regular scheduled imports in place. Review their subscription fees separately before upgrading.
+
+Check the last automatic run from Terminal with this command.
 
 ```sh
-/opt/homebrew/bin/python3 -I -B "$HOME/Library/Application Support/Financial Compass/Plaid/financial_compass/plaid_recovery.py" check
+/opt/homebrew/bin/python3 -I -B "$HOME/Library/Application Support/Financial Compass/Plaid/financial_compass/plaid_recovery.py" status
 ```
 
-1. Only a provider's latest failed product update qualifies. A stale success alone, an active login error, a changed account connection or expired consent does not. Local read failures retain their normal retry behavior.
-2. When there are eligible failures, the task checks the signed-in [Plaid overview](https://dashboard.plaid.com/overview) for the exact Free trial plan and the public production client identifier. It skips refresh if the page cannot verify the plan. Both refresh products are [included on Trial and can be billed on paid plans](https://plaid.com/docs/account/billing/). Pause the recovery task before changing plans.
-3. The task supplies its live observation to the helper's refresh command on standard input. The helper checks the plan label, the final twelve characters of the client identifier, the original failure timestamps and the five-minute window from the status check. The assistant observes the dashboard because the Item API does not certify billing terms. Never reuse an earlier observation or save it as a configuration setting.
-4. The helper rechecks each matching failure, then records a reservation in the encrypted ledger before requesting [Transactions Refresh](https://plaid.com/docs/api/products/transactions/#transactionsrefresh) for bank and card connections or [Investments Refresh](https://plaid.com/docs/api/products/investments/#investmentsrefresh) for Fidelity and Merrill. An unsupported institution, timeout or uncertain response cannot trigger another request for the same failure. A new failure must also clear a four-hour cooldown per connection.
-5. The task checks again after submission. The Mac worker can also make an early read at the next quarter hour at least one minute after submission, subject to its existing hours and daily cap. A later successful provider timestamp and a complete validated import are required to mark recovery. The last refresh result is included in the worker's status output. Open Financial Compass and press **⌘R** to reread the local ledger.
+To stop automatic refresh requests, run this command and verify that the output shows `enabled` as false. If the importer holds the lock, let it finish first.
+
+```sh
+/opt/homebrew/bin/python3 -I -B "$HOME/Library/Application Support/Financial Compass/Plaid/financial_compass/plaid_recovery.py" disable-local
+```
+
+### Setup and safeguards
+
+- Install the worker as above. Local recovery starts disabled on a new installation. To enable it, first confirm “Free trial” for the correct team on the live [Plaid overview](https://dashboard.plaid.com/overview). Within five minutes, supply the observed `plan`, final 12 characters of the public Production Client ID as `client_suffix`, and observation time `checked_at` in ISO 8601 with offset as a JSON object to `plaid_recovery.py enable-local` on standard input. No API secrets or browser sessions belong in the input. Pause any previous Codex recovery task once the local run is verified.
+- The opt-in binds the full client ID, team, existing seven Item identities and products inside the encrypted ledger. A scope change suspends refreshes and requires review. The schedule needs no further dashboard observations. The separate manual `refresh` command still requires fresh verification and a list of specific failures. The `check` command can verify and import recoveries without ordering a refresh.
+- Only a newer failed provider update qualifies. A stale success alone, an active login error, changed connection or expired consent does not qualify. The worker reserves each attempt before sending [Transactions Refresh](https://plaid.com/docs/api/products/transactions/#transactionsrefresh) for five banks and cards or [Investments Refresh](https://plaid.com/docs/api/products/investments/#investmentsrefresh) for Fidelity and Merrill. Each continuing outage gets one request, even after an uncertain response or restart. A new incident requires an intervening successful bank update and a four-hour cooldown.
+- The worker checks accepted or uncertain requests again on the next quarter hour at least one minute later, including overnight. Recovery requires a newer successful provider update and a complete validated import. The latest result is recorded locally. Press **⌘R** in the Mac app to reread the saved ledger. The separate Monarch and Apple checks still use their own schedules.
 
 ## Independent Monarch check
 
