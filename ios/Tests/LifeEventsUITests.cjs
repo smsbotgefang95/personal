@@ -7931,3 +7931,21 @@ test('Timeline autosave waits for composition and retains invalid edits as draft
   await click('today')
   assert.equal(data().events[0].title,'Finished')
 })
+
+for (const phone of [true,false]) test('Timeline pins the visible story when sync inserts or removes an earlier entry '+phone, async t=>{
+  const {select,remote}=await screen(t,phone)
+  const scroll=select('#le-scroll')
+  const proto=scroll.ownerDocument.defaultView.HTMLElement.prototype
+  const bounds=proto.getBoundingClientRect
+  proto.getBoundingClientRect=function(){
+    if(this===scroll) return {top:60,bottom:560}
+    if(!this.matches('.le-story')) return bounds.call(this)
+    const top=260+this.ownerDocument.querySelectorAll('.le-story .le-open[data-value="newer"]').length*160-scroll.scrollTop
+    return this.querySelector('[data-value="newer"]') ? {top:top-160,bottom:top} : {top,bottom:top+400}
+  }
+  scroll.scrollTop=390
+  await remote(d=>d.events.unshift({...d.events[0],id:'newer',date:'2024-04-11'}))
+  assert.equal(scroll.scrollTop,550)
+  await remote(d=>{d.events[0].date="2024-03-30"})
+  assert.equal(scroll.scrollTop,390)
+})

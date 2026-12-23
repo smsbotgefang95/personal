@@ -4455,6 +4455,31 @@
           : ''
     el.innerHTML = message ? btn('sync', esc(message) + I('right', 14), 'le-link') : ''
   }
+  // A fixed scrollTop alone loses the reading position when a newer story
+  // changes height. Remember visible stories in order in case one is removed.
+  function timelinePosition() {
+    if (browser || state.view !== 'timeline' || scroller.scrollTop <= 0) return
+    const viewport = scroller.getBoundingClientRect()
+    const visible = new Map()
+    for (const title of main.querySelectorAll('.le-story .le-open')) {
+      const rect = title.closest('.le-story').getBoundingClientRect()
+      if (rect.top >= viewport.bottom) break
+      if (rect.bottom > viewport.top) visible.set(title.dataset.value, rect.top - viewport.top)
+    }
+    return visible
+  }
+
+  function restoreTimelinePosition(visible) {
+    if (!visible?.size || state.view !== 'timeline') return
+    const titles = new Map(Array.from(main.querySelectorAll('.le-story .le-open'), el => [el.dataset.value, el]))
+    for (const [id, top] of visible) {
+      const story = titles.get(id)?.closest('.le-story')
+      if (!story) continue
+      scroller.scrollTop += story.getBoundingClientRect().top - scroller.getBoundingClientRect().top - top
+      break
+    }
+  }
+
   function updated() {
     if (!replica.ready) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
@@ -4477,6 +4502,7 @@
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
       const before = scroller.scrollTop
+      const position = timelinePosition()
       const focused = $('#le-query') === document.activeElement
       const caret = focused ? $('#le-query').selectionStart : null
       rebuild()
@@ -4489,6 +4515,7 @@
         } else home('timeline')
       }
       render(before)
+      restoreTimelinePosition(position)
       if (focused && $('#le-query')) {
         $('#le-query').focus({ preventScroll: true })
         $('#le-query').setSelectionRange(caret, caret)
@@ -4779,6 +4806,7 @@
       form.inert = false
       if (textSurface) textSurface.box.contentEditable = 'true'
     }
+    const position = textSurface && timelinePosition()
     rebuild()
     if (deleting) home('timeline')
     else if (op.type === 'create' && get(op.id)) {
@@ -4788,6 +4816,7 @@
       change('read', op.id)
     } else undo()
     render(state.offset)
+    restoreTimelinePosition(position)
     notify(deleting ? (cleared ? 'Moved to Recently deleted' : 'Entry deleted, but couldn’t clear the local draft.') : !cleared ? 'Saved, but couldn’t clear the local draft.' : browser ? 'Journal updated' : 'Saved on this device')
     if (!browser) replica.sync()
   }
