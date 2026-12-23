@@ -275,9 +275,17 @@ struct PhotoParts {
 // Acknowledgements only pace encrypted packets. They never confirm an
 // attachment, authorize a write, or affect the independent server backup.
 struct PhotoWindow {
-    // Budget roughly 4 MiB across the active lanes, so Wi-Fi round
-    // trips do not stall TCP after every 256 KiB of a large original.
-    static func depth(lanes:Int) -> Int { 32 / max(1,lanes) }
+    // Limit unacknowledged bytes per path so a slow connection cannot
+    // hold most of an original while the other paths sit idle.
+    static func depth(lanes:Int) -> Int { max(2, 12 / max(1,lanes)) }
+    private var rescue = [Int:Int]()
+    mutating func recover(on lane:Int) -> Data? {
+        guard next == packets.count, outstanding.count <= 4,
+              !outstanding.values.contains(lane), !rescue.values.contains(lane),
+              let index = outstanding.keys.filter({ rescue[$0] == nil }).min() else { return nil }
+        rescue[index] = lane
+        return packets[index]
+    }
     let packets:[Data]
     private var next = 0
     private var outstanding = [Int:Int]()
@@ -291,10 +299,12 @@ struct PhotoWindow {
         return packets[next]
     }
     mutating func acknowledge(index:Int,lane:Int) -> Bool {
-        guard outstanding[index] == lane else { return false }
+        guard outstanding[index] == lane || rescue[index] == lane else { return false }
         outstanding[index] = nil
+        rescue[index] = nil
         return true
     }
+    var needsRecovery:Bool { next == packets.count && (1...4).contains(outstanding.count) }
     var complete:Bool { next == packets.count && outstanding.isEmpty }
 }
 
@@ -305,8 +315,9 @@ final class NearbyPhoto {
     private var browser: NWBrowser?
     private var links = [NWConnection]()
     private var ready = [NWConnection]()
+    private var assembledIDs = Set<String>()
     private var partial = [String:PhotoParts]()
-    private let lanes = 4
+    private let lanes = 6
     private var sending = [String:PhotoWindow]()
     private var laneIDs = [ObjectIdentifier:Int]()
     private var nextLane = 0
@@ -346,7 +357,7 @@ final class NearbyPhoto {
                 self.listener?.cancel(); self.listener = nil
                 self.browser?.cancel(); self.browser = nil
                 self.links.forEach { $0.cancel() }
-                self.links.removeAll(); self.ready.removeAll(); self.partial.removeAll()
+                self.links.removeAll(); self.ready.removeAll(); self.partial.removeAll(); self.assembledIDs.removeAll()
                 self.sending.removeAll(); self.laneIDs.removeAll()
                 self.inbox.removeAll(); self.waiting.removeAll(); self.outbound.removeAll()
             }
@@ -448,6 +459,13 @@ final class NearbyPhoto {
                        self.sending[id]?.acknowledge(index:Int(data.last!),lane:lane) == true {
                         self.sendNext(id,on:c)
                         if self.sending[id]?.complete == true { self.sending[id] = nil }
+                        else if self.sending[id]?.needsRecovery == true {
+                            // Allow an ordinary final ACK to arrive before duplicating any bytes.
+                            self.queue.asyncAfter(deadline:.now()+0.035) { [weak self] in
+                                guard let self else { return }
+                                for link in self.ready { self.sendNext(id,on:link,recovery:true) }
+                            }
+                        }
                     }
                     self.receive(c,4)
                     return
@@ -459,6 +477,8 @@ final class NearbyPhoto {
                 c.send(content:ack,completion:.contentProcessed { [weak c] error in
                     if error != nil { c?.cancel() }
                 })
+                // A delayed duplicate must not create another partial transfer.
+                if self.assembledIDs.contains(id) { self.receive(c,4); return }
                 if self.partial[id] == nil {
                     guard self.partial.count < 3 else { return c.cancel() }
                     self.partial[id] = PhotoParts(count:packet.count)
@@ -469,6 +489,10 @@ final class NearbyPhoto {
                     return
                 }
                 self.partial[id] = nil
+                if self.assembledIDs.count < 128 {
+                    self.assembledIDs.insert(id)
+                    self.queue.asyncAfter(deadline:.now()+15) { self.assembledIDs.remove(id) }
+                }
                 if self.inbox.count >= 3 { self.inbox.removeAll() }
                 self.inbox[id] = combined
                 self.finish(id)
@@ -495,9 +519,10 @@ final class NearbyPhoto {
             }
         }
     }
-    private func sendNext(_ id:String,on c:NWConnection) {
-        guard let lane = laneIDs[ObjectIdentifier(c)],
-              let packet = sending[id]?.take(lane:lane) else { return }
+    private func sendNext(_ id:String,on c:NWConnection,recovery:Bool = false) {
+        guard let lane = laneIDs[ObjectIdentifier(c)] else { return }
+        let next = recovery ? sending[id]?.recover(on:lane) : sending[id]?.take(lane:lane)
+        guard let packet = next else { return }
         c.send(content:packet,completion:.contentProcessed { [weak c] error in
             if error != nil { c?.cancel() }
         })
