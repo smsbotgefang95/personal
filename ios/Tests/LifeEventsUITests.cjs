@@ -8382,3 +8382,29 @@ test('Mac Timeline omits the Tags menu and empty toolbar',async t=>{
   assert.equal(select('#le-journal').dataset.view,'timeline')
   assert.equal(select('details[data-group=tags], .lc-timeline-tools, .le-tag-review'),null)
 })
+
+for (const phone of [false, true]) test('Timeline hashtag search saves the original tag name, phone=' + phone, async t => {
+  const {select, click, remote, data, bridge} = await screen(t, phone, undefined, undefined, !phone)
+  await remote(d => {
+    d.tagCatalog = [{name:'Travel', area:'Health'}, {name:'散步', area:'Health'}]
+    Object.assign(d.events[0], {entryType:'journal', entryTags:'散步'})
+  })
+  await click('quick-tags','first')
+  const dialog = select('dialog.lp-browser[open]')
+  const search = dialog.querySelector('input[type=search]')
+  function results(term) {
+    search.value = term
+    search.dispatchEvent(new search.ownerDocument.defaultView.Event('input', {bubbles:true}))
+    return [...dialog.querySelectorAll('.lp-groups button[title]')].map(button => button.title)
+  }
+  assert.deepEqual(results('#rAV'), ['Travel'])
+  assert.deepEqual(results('＃步'), ['散步'])
+  assert.deepEqual(results('  #Travel'), ['Travel'])
+  assert.equal(bridge.pushes.length, 0)
+  dialog.querySelector('button[title="Travel"]').click()
+  dialog.querySelector('.lp-top button:last-child').click()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(data().events[0].entryTags.split(', ').sort(), ['Travel','散步'])
+  await click('quick-tags','first')
+  assert.equal(select('dialog[open] button[title="Travel"]').getAttribute('aria-pressed'), 'true')
+})
