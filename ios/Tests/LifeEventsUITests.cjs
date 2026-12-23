@@ -24,11 +24,6 @@ const fixtures = [
   { id: 'older', date: '2021-03-01', area: 'Social', title: 'Dinner together', people: 'Test person' },
   { id: 'hidden', date: '2024-05-09', area: 'Social', title: 'Excluded', sourceColumn: 'Hidden' },
 ]
-async function openDashboard(click) {
-  await click('today')
-  await click('allTools')
-  await click('dashboard')
-}
 async function screen(t, phone, drafts, tagCatalog, mac = false) {
   let revision = 1,
     cache = null
@@ -2118,7 +2113,7 @@ for (const phone of [true,false]) {
     const before=copy(data())
     assert.equal(select('#le-journal').dataset.view,'timeline')
     assert.ok(action('people'))
-    await openDashboard(click)
+    await click('dashboard')
     assert.equal(select('.lc-board').querySelectorAll('.lc-tile').length,7)
     assert.ok(action('people'))
     assert.match(select('.lc-vision').textContent,/Try hiking/)
@@ -2189,7 +2184,7 @@ for (const phone of [true,false]) {
   })
   test('Dashboard handles empty goals and lets me date a milestone without completing it '+phone,async t=>{
     const {click,select,field,data}=await screen(t,phone)
-    await openDashboard(click)
+    await click('dashboard')
     await click('goalEdit')
     field('title','Read a book')
     field('steps','Chapter one')
@@ -2286,7 +2281,7 @@ for(const phone of [true,false]) {
       Object.assign(d.events[0],{lesson:'Be prepared',decision:true,reviewDate:balanceDate(0)})
       d.events.push({id:'later',title:'Try again',area:'Health',date:balanceDate(0)})
     })
-    await openDashboard(click)
+    await click('dashboard')
     await click('dashOpen','growth')
     await click('growth')
     await click('growthOpen','lessons')
@@ -2341,7 +2336,7 @@ for(const phone of [false,true]){
       db.goals={'goal-a':{title:'Move',status:'Active',changed:balanceDate(90),history:[],linkedIds:[]}}
       db.commitments={'plan-a':{plan:{title:'Walk',purpose:'',linkedIds:[],target:3,start:balanceDate(60),end:'',status:'Active',frequency:'Weekly'}}}
     })
-    await openDashboard(click)
+    await click('dashboard')
     assert.equal(select('.lc-board').querySelectorAll('.lc-tile').length,7)
     assert.match(select('.fw-banner').textContent,/Today & This Week/)
     await click('fwOpen','fwHome:'+today)
@@ -2441,7 +2436,7 @@ for(const phone of [false,true]){
     assert.equal(select('[name=title0]').value,'Already planned')
     assert.equal(select('[name=title1]').value,'Take a break')
     assert.equal(data().focus['day:'+tomorrow],undefined)
-    await openDashboard(click)
+    await click('dashboard')
     assert.match(select('.fw-banner').textContent,/1 \/ 3 weekly/)
     await click('dashReview','Weekly:'+today)
     assert.match(select('.fw-review').textContent,/Intentions · 1 of 2 completed/)
@@ -2460,12 +2455,12 @@ for(const phone of [false,true]){
   test('Moves respect the three item limit, retain original dates and never log a commitment '+phone,async t=>{
     const {click,select,field,data,bridge,cache}=await screen(t,phone)
     const day=balanceDate(0),full=balanceDate(-1),later=balanceDate(-2)
-    await openDashboard(click)
+    await click('dashboard')
     await click('fwOpen','fwDay:'+day)
     changeControl(select('#fw-date'),full)
     for(let i=0;i<3;i++) field('title'+i,'Task '+i)
     await click('fwSave')
-    await openDashboard(click)
+    await click('dashboard')
     await click('fwOpen','fwDay:'+day)
     field('title0','Move this')
     field('title1','Skip this')
@@ -2797,7 +2792,7 @@ for(const phone of [true,false]) test('Life story chapters, links, private lette
   }
   assert.equal(Object.keys(data().lifeStory).length,6)
   assert.deepEqual(data().events,original)
-  await openDashboard(click)
+  await click('dashboard')
   assert.ok(action('lsOpen'))
   assert.match(select('#le-journal').textContent,/ready to revisit/)
   assert.doesNotMatch(select('#le-journal').textContent,/Private text|letters <b>|challenges <b>/)
@@ -3773,7 +3768,7 @@ for(const phone of [true,false]){
   test('Rhythm templates, applied snapshots and alignment choices '+phone,async t=>{
     const {click,field,select,action,data,bridge}=await screen(t,phone)
     const original=copy(data().events)
-    await openDashboard(click)
+    await click('dashboard')
     assert.match(select('.rh-summary').textContent,/My Life This Week/)
     assert.equal(bridge.reads,undefined)
     await click('rhWeek')
@@ -3877,7 +3872,7 @@ for(const phone of [true,false]){
   })
   test('Dream draft remains private and can be resumed '+phone,async t=>{
     const {select,click,bridge,data}=await screen(t,phone)
-    await openDashboard(click)
+    await click('dashboard')
     await click('drHome')
     await click('drNew')
     const title=select('[name=title]')
@@ -3976,7 +3971,7 @@ for(const phone of [true,false]){
   test('Dream preparation, selected dashboard and single linked experience '+phone,async t=>{
     const {select,click,field,data,bridge,action}=await screen(t,phone)
     const count=data().events.length
-    await openDashboard(click)
+    await click('dashboard')
     await click('drBoard')
     await click('drPrepare')
     await click('drPrepare','example')
@@ -4009,7 +4004,7 @@ for(const phone of [true,false]){
     assert.match(select('main').textContent,/Done · Learn route/)
     await click('rhIdeal')
     await click('back')
-    await openDashboard(click)
+    await click('dashboard')
     await click('drBoard')
     assert.match(select('main').textContent,/Something to look forward to.*山 Walk.*Next adventure · 2099/s)
     await click('drDetail',d.id)
@@ -4340,7 +4335,7 @@ for(const phone of [true,false])test('Transformation reviews keep independent pe
     await click('back')
     await click('back')
   }
-  await openDashboard(click)
+  await click('dashboard')
   await click('xpBoard')
   assert.match(select('main').textContent,/My selected discovery/)
   assert.doesNotMatch(select('main').textContent,/Private discovery/)
@@ -4418,7 +4413,7 @@ for(const phone of [true,false])test('Financial Freedom private dated records, a
   await click('fiSave')
   await click('fiReveal')
   assert.match(text(),/Net worth over time.*Not applicable/s)
-  await openDashboard(click)
+  await click('dashboard')
   assert.doesNotMatch(text(),/400,000|Time outdoors/)
   assert.deepEqual(data().events,events)
   assert.equal(bridge.reads,undefined)
@@ -4512,7 +4507,7 @@ for(const phone of [true,false])test('Financial Freedom private money reflection
     assert.doesNotMatch(text(),/Private milestone/)
     await click('back')
   }
-  await openDashboard(click)
+  await click('dashboard')
   assert.match(text(),/My Freedom to Live/)
   assert.doesNotMatch(text(),/Private milestone|Private wisdom/)
   bridge.deny=true
@@ -4765,7 +4760,7 @@ for(const phone of [true,false])test('Healthy aging care, experiences, period re
     await click('back')
     await click('back')
   }
-  await openDashboard(click)
+  await click('dashboard')
   assert.match(text(),/My Freedom to Enjoy Life/)
   assert.doesNotMatch(text(),/Private trip|Private visit|Private next step/)
   await click('haSection','enjoy')
@@ -4952,7 +4947,7 @@ for(const phone of [true,false])test('Living my future today, private selections
   assert.match(text(),/20 possible occasions/)
   await click('lsSave')
   assert.match(text(),/20 possible occasions/)
-  await openDashboard(click)
+  await click('dashboard')
   await click('lsFuturePage','present')
   assert.match(text(),/Picnic on Friday/)
   assert.doesNotMatch(text(),/Family trip/)
@@ -5740,7 +5735,7 @@ for(const phone of [true,false])test('Lifelong learning histories, teaching, gui
     assert.ok(action('lsOpen'))
   }
   assert.equal(Object.values(data().lifeStory).filter(x=>x.kind==='studyReview').length,3)
-  await openDashboard(click)
+  await click('dashboard')
   await click('lsPage','mind')
   assert.match(text(),/Listening sessions/)
   assert.doesNotMatch(text(),/Excluded/)
@@ -5758,10 +5753,13 @@ for(const phone of [true,false])test('Life Compass Home, ordinary days and disti
       e.entryTags='Walk'
     }
   })
-  await openDashboard(click)
+  await click('dashboard')
   await click('fwHomeLayout','0:down')
   assert.equal(bridge.homeLayout[1],'daily')
   await click('fwHomeLayout','1:toggle')
+  assert.equal(select('.fw-banner'),null)
+  await click('today')
+  await click('dashboard')
   assert.equal(select('.fw-banner'),null)
   await click('fwHomeLayout','reset')
   assert.ok(select('.fw-banner'))
@@ -5789,7 +5787,7 @@ for(const phone of [true,false]){
     const root=select('#le-journal'), initial=copy(data())
     const labels=()=>Array.from(root.querySelectorAll('.lc-directory-group summary strong'),n=>n.textContent)
     assert.equal(root.dataset.view,'timeline')
-    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','year'])
+    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','dashboard','year'])
     assert.equal(select('details[data-group=tags], .le-tag-review'),null)
     await click('areas')
     assert.ok(action('allTools'))
@@ -5799,6 +5797,7 @@ for(const phone of [true,false]){
     assert.deepEqual(labels(),['My Reviews','Life Balance','Discoveries','My Life Story'])
     assert.equal(select('.le-centers'),null)
     await click('allTools')
+    assert.equal(select('.lc-directory [data-do=dashboard]'),null)
     assert.deepEqual(labels(),['Direction & Goals','People & Relationships','Dreams & Experiences',
       'Health & Well-being','Learning & Growth','Financial Freedom','My Life Story'])
     const tools=Array.from(root.querySelectorAll('.lc-directory-items button'),b=>[b.dataset.do,b.dataset.value])
@@ -5818,25 +5817,31 @@ for(const phone of [true,false]){
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
   })
-  test('Dashboard opens first in All Tools and Back returns through the directory '+phone,async t=>{
+  test('Dashboard is a primary tab with its own sections and independent Review '+phone,async t=>{
     const {click,select,action,bridge,data}=await screen(t,phone)
     const initial=copy(data()),root=select('#le-journal')
-    await click('today')
-    await click('allTools')
-    const directory=select('.lc-directory')
-    assert.equal(directory.firstElementChild,action('dashboard'))
-    assert.equal(directory.querySelectorAll('[data-do=dashboard]').length,1)
-    assert.equal(action('dashboard').querySelector('strong').textContent,'Dashboard')
-    assert.equal(bridge.reads,undefined)
+    const current=()=>Array.from(root.querySelectorAll('nav [aria-current=page]'),el=>el.dataset.do)
+    assert.deepEqual(current(),['timeline'])
+    assert.equal(select('nav [data-do=dashboard]').textContent,'Dashboard')
     await click('dashboard')
     assert.equal(root.dataset.view,'dashboard')
-    assert.equal(select('.le-navtitle').textContent,'Dashboard')
+    assert.deepEqual(current(),['dashboard'])
+    assert.equal(root.hasAttribute('data-child'),false)
+    assert.equal(action('back'),null)
     assert.equal(select('#le-cover h1').textContent,'Dashboard')
-    assert.ok(select('.lc-board'))
+    assert.ok(select('.lc-board') && action('fwHomeLayout','reset'))
+    await click('dashOpen','goals')
+    assert.equal(root.dataset.view,'dashSection')
     await click('back')
-    assert.equal(root.dataset.view,'allTools')
-    await click('back')
-    assert.equal(root.dataset.view,'today')
+    assert.equal(root.dataset.view,'dashboard')
+    assert.deepEqual(current(),['dashboard'])
+    await click('year')
+    assert.deepEqual(current(),['year'])
+    assert.ok(select('[data-group=periods]'))
+    await click('dashboard')
+    assert.deepEqual(current(),['dashboard'])
+    assert.equal(action('back'),null)
+    assert.equal(bridge.reads,undefined)
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
   })
@@ -5891,7 +5896,7 @@ for(const phone of [true,false]){
     }
     await click('today')
     assert.ok(select('.fw-today')&&action('allTools'))
-    assert.equal(action('dashboard'),null)
+    assert.equal(select('#le-content [data-do=dashboard]'),null)
     assert.equal(select('.lc-board'),null)
     assert.equal(bridge.reads,undefined)
     await click('fwOpen','fwDay:'+date)

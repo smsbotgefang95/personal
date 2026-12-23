@@ -84,7 +84,7 @@ window.CompassFlow = (() => {
     const source = stories.find(x=>x.raw.quarterSnapshot?.version===1 && x.raw.quarterSnapshot.next===quarter.label)
     const priorities = before?.items ?? source?.raw.quarterSnapshot.plan?.priorities ?? []
     if (!priorities.includes(p.quarter)) {
-      requirePlan(priorities.length<3,'That quarter already has three priorities. Use an existing priority or review them in All Tools → Dashboard.')
+      requirePlan(priorities.length<3,'That quarter already has three priorities. Use an existing priority or review them on the Dashboard tab.')
       const history = before ? [{date:before.date,items:before.items},...before.history] : []
       links.push({type:'dashboardSetting',id:qk,before,value:{date:now,items:[...priorities,p.quarter],history}})
     }

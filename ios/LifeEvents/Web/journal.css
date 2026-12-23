@@ -3096,7 +3096,6 @@ body {
 #le-journal .fw-page .pg-fold > summary { min-height:44px; cursor:pointer; padding-block:11px }
 #le-journal .fw-page .pg-fold .fw-slot + .fw-slot { margin-top:10px }
 #le-journal .lc-directory-group { --accent:var(--pine); border-bottom:1px solid var(--edge) }
-#le-journal .lc-directory > .lc-tile { width:100%; align-items:center }
 #le-journal .lc-directory-group:nth-child(3n) { --accent:var(--gold) }
 #le-journal .lc-directory-group summary {
   display:grid; grid-template-columns:36px minmax(0,1fr) 18px; align-items:center;
@@ -3678,7 +3677,6 @@ body {
 #le-journal .le-tools [data-do=areas][aria-current=page] { background: var(--shade) }
 
 @media (max-width:759px) {
-  #le-journal nav[aria-label="Journal"]:has([data-do=today]) { grid-template-columns:repeat(4,1fr) }
   #le-journal .le-top:has(.le-tools [data-do=tagManager]) {
     padding-inline:clamp(6px, calc(50vw - 154px), 14px);
   }

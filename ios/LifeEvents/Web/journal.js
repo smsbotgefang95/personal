@@ -116,7 +116,7 @@
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',timeline:'Timeline',year:'Review'}
+  const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard',year:'Review'}
   const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' } : {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
@@ -2671,10 +2671,8 @@
   function allTools() {
     state.asOf=today()
     cover('All Tools','Life Compass')
-    const dashboard=btn('dashboard',`<span class="lc-token">${I('home',20)}</span>
-      <span class="lc-copy"><strong>Dashboard</strong><small>View my life at a glance</small></span>${I('right',17)}`,'lc-tile')
-    return '<div class="le-length lc-directory">'+dashboard+'<div>'+toolGroups.map(([title,icon,hint,keys],i)=>
-      toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+'</div>'+
+    return '<div class="le-length lc-directory">'+toolGroups.map(([title,icon,hint,keys],i)=>
+      toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
       compassLinks()+'<div class="le-row lc-tools-row">'+link('year','Review')+'</div></div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
@@ -5819,7 +5817,6 @@
         }
         case 'goalSave': return saveGoal()
         case 'allTools':
-        case 'dashboard':
         case 'bookshelf':
         case 'legacy':
         case 'relationships':
