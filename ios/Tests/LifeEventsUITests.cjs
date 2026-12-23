@@ -1,4 +1,4 @@
-// NODE_PATH=<test-prefix>/node_modules node --test ios/Tests/LifeEventsUITests.cjs
+// NODE_PATH=<test-prefix>/node_modules NODE_OPTIONS=--max-old-space-size=4096 node --test ios/Tests/LifeEventsUITests.cjs
 // Requires jsdom 26.1.0. Never starts a network request or accesses a device cache.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -38,6 +38,9 @@ async function screen(t, phone, drafts, tagCatalog) {
   }
   const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', pretendToBeVisual: true })
   const w = dom.window
+  // jsdom 26 lacks the native dialog methods used by the tag browser.
+  w.HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
+  w.HTMLDialogElement.prototype.close ??= function () { this.open = false }
   t.after(() => w.close())
   Object.defineProperty(w.navigator, 'platform', {value:phone ? 'iPhone' : 'MacIntel'})
   if (phone) Object.defineProperty(w.navigator, 'userAgent', {value:'Mozilla/5.0 (iPhone)'})
@@ -158,6 +161,12 @@ async function screen(t, phone, drafts, tagCatalog) {
   return { select, click, field, action, remote, bridge, data: () => data, cache: () => cache }
 }
 
+function displayedDetail(select) {
+  const detail = select('.le-detail').cloneNode(true)
+  detail.querySelectorAll('[hidden], textarea, input').forEach(node => node.remove())
+  return detail.textContent
+}
+
 for (const phone of [true,false]) test('Writing page keeps tools accessible and reveals required details, phone='+phone, async t => {
   const {select,click,field,data,remote} = await screen(t,phone)
   await remote(d => { d.tagCatalog = [{name:'Health Issues',area:'Health'}] })
@@ -234,7 +243,7 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.match(select('.page-summary').textContent,/Location · Clarksburg/)
   await click('save')
   assert.equal(data().events.at(-1).journalPlace,'Clarksburg')
-  assert.equal(select('[data-page-editor]'),null)
+  assert.ok(select('.le-detail #le-editor'))
 })
 
 for (const phone of [true,false]) test('Life event writing page preserves dates and optional tags '+phone, async t => {
@@ -711,7 +720,10 @@ for (const phone of [false, true]) {
   })
 
   test(platform + ' journal navigation and real save handlers', async (t) => {
-    const { select, click, field, data, cache, action } = await screen(t, phone)
+    const { select, click, field, data, cache, action, remote } = await screen(t, phone)
+    await remote(db => { db.reflections['2024-04'] = 'Another walk together' })
+    assert.ok(select('.le-stream .le-story'))
+    assert.equal(select('.le-flash, .le-reflect, .le-rail'), null)
     assert.equal(select('#le-period').value, '2024-04')
     assert.equal(cache().stats.visible, 3)
     assert.equal(select('.le-story b'), null)
@@ -732,9 +744,9 @@ for (const phone of [false, true]) {
     await click('save')
     assert.equal(data().events[0].lesson, 'Leave early')
     await click('back')
-    await click('reflect')
-    field('reflection', 'Another walk together')
-    await click('save')
+    assert.ok(select('.le-stream'))
+    assert.equal(select('[data-do=reflect]'), null)
+
     assert.equal(data().reflections['2024-04'], 'Another walk together')
     await click('people')
     await click('person', 'Test person')
@@ -1236,7 +1248,7 @@ for (const phone of [true,false]) test('optional ratings and visible insights '+
   assert.ok(action('read',x.id))
   assert.ok(!action('read','hidden'))
   await click('read',x.id)
-  await click('entryText')
+  assert.ok(select('.le-detail #le-editor'))
   select('[name=mood][value=""]').click()
   await click('save')
   assert.equal(data().events.find(e=>e.id===x.id).mood,'')
@@ -2476,7 +2488,7 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   })
   const grid = select('.le-story .le-media')
   assert.equal(grid.children.length,2)
-  assert.match(grid.textContent,/▶ Video 1Photo 2/)
+  assert.deepEqual(Array.from(grid.children, b => b.getAttribute('aria-label')), ['▶ Video 1', 'Photo 2'])
   for (const button of grid.children) {
     assert.equal(button.querySelector('img').hidden,false)
     button.click()
@@ -2487,10 +2499,10 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   assert.equal(select('.le-media img').hidden,false)
   select('.le-media button').click()
   assert.deepEqual(calls.splice(0),[['mediaPreview',name],['mediaPreview',photo],['mediaOpen',name]])
-  await click('entryText')
+  assert.ok(select('.le-detail #le-editor'))
   const previews = select('.page-previews .le-media')
   assert.equal(previews.children.length,2)
-  assert.deepEqual(calls.splice(0),[['mediaPreview',name],['mediaPreview',photo]])
+  assert.deepEqual(calls.splice(0), [], 'The inline editor reuses the loaded previews')
   const photoButton = previews.querySelector(`button[data-media="${photo}"]`)
   assert.equal(photoButton.querySelector('img').hidden,false)
   photoButton.click()
@@ -2855,7 +2867,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
       d.events[1].entryTags = 'Travel, 家庭'
     })
     await click('read','first')
-    await click('entryText')
+    if (journal) assert.ok(select('.le-detail #le-editor'))
+    else await click('entryText')
     if (journal) {
       const people = select('#le-people')
       assert.equal(people.closest('details'), null)
@@ -2871,7 +2884,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     await click('save')
     assert.equal(data().events[0].entryTags,'Custom, 家庭')
     assert.equal(data().events[0].entryType === 'journal',journal)
-    await click('entryText')
+    if (journal) await click('read', 'first')
+    else await click('entryText')
     assert.equal(select('[name=entryTags]').value,'Custom, 家庭')
   })
 }
@@ -2982,7 +2996,7 @@ for (const phone of [false,true]) test('Journal map precedes numbered photos on 
   const map = select('.le-detail .le-map')
   assert.match(map.previousElementSibling.textContent,/Location · Park/)
   assert.equal(map.textContent,'Location map')
-  assert.equal(map.nextElementSibling.textContent,'Photo 1')
+  assert.equal(map.nextElementSibling.querySelector('button').getAttribute('aria-label'),'Photo 1')
   assert.equal(map.querySelector('button').dataset.media,base.split('/').pop()+'.heic')
 })
 
@@ -3015,7 +3029,7 @@ for (const phone of [false,true]) test('Native memory map handles pins, directio
   assert.deepEqual(calls.at(-1).pins,initial.pins)
   assert.equal(calls.at(-1).pins[0].name,pin.placeName)
   assert.equal(select('.le-detail').querySelector('.le-map'),null)
-  assert.equal(select('.le-media').textContent,'Photo 1')
+  assert.equal(select('.le-media').querySelector('button').getAttribute('aria-label'),'Photo 1')
   select('.le-open-map').click()
   assert.ok(calls.at(-1).open)
   await click('back')
@@ -3238,7 +3252,7 @@ for (const phone of [false,true]) test('Suggested Tags stay optional and local '
   })
   const original=copy(data())
   await click('read','first')
-  await click('entryText')
+  assert.ok(select('.le-detail #le-editor'))
   const ideas=()=>[...select('.le-tag-ideas').querySelectorAll('button')].map(b=>b.textContent)
   const value=()=>select('[name=entryTags]').value
   assert.deepEqual(ideas(),['#Travel','#Cooking'])
@@ -3247,7 +3261,7 @@ for (const phone of [false,true]) test('Suggested Tags stay optional and local '
   assert.equal(bridge.pushes.length,0)
   await click('save')
   assert.equal(data().events[0].entryTags,'Family')
-  await click('entryText')
+  await click('read', 'first')
   select('.le-tag-ideas button').click()
   assert.equal(value(),'Family, Travel')
   assert.deepEqual(ideas(),['#Cooking'])
@@ -4049,7 +4063,7 @@ for (const phone of [false,true]) test('Journal names stay plain across relation
   assert.equal(action('person','Pat').textContent,'Pat')
   await remote(d=>{d.relationships.p.group='Mentors'})
   assert.equal(action('person','Pat').textContent,'Pat')
-  await click('entryText')
+  assert.ok(select('.le-detail #le-editor'))
   const chips=()=>select('#le-person-tags [data-profile-name="Pat"]').textContent
   assert.equal(chips(),'Pat')
   field('notes','Unsaved draft')
@@ -6031,9 +6045,12 @@ for(const phone of [true,false]){
     }
     await click('read',id)
     assert.match(select('.le-detail details.pg-fold').textContent,/Afternoon walk · Unfinished/)
-    assert.equal(select('.le-detail').textContent.split('Leave time for a walk').length,2)
+    assert.equal(displayedDetail(select).split('Leave time for a walk').length,2)
     assert.deepEqual(data().events.find(x=>x.id===id),raw)
     await remote(db=>{db.focus[slot].history[0].items[0].title='Different branch'})
+    // Reopen to read the new snapshot without replacing an active editor.
+    await click('today')
+    await click('read', id)
     assert.match(select('.le-detail').textContent,/plan from the time of this reflection is unavailable/)
     assert.doesNotMatch(select('.le-detail').textContent,/Different branch/)
   })
@@ -6046,14 +6063,19 @@ for(const phone of [true,false]){
     field('entryTags','Family')
     await click('fwSave')
     await click('read',id)
-    assert.equal(select('.le-detail').textContent.split('Make time').length,2)
-    await click('entryText')
+    assert.equal(displayedDetail(select).split('Make time').length,2)
+    assert.ok(select('.le-detail #le-editor'))
     assert.equal(select('[name=notes]').value,'')
     assert.equal(select('[name=lesson]').value,'Make time')
     assert.ok(select('[name=lesson]').closest('details').open)
     field('lesson','Take the long way')
+    const lesson = select('[name=lesson]')
+    lesson.dispatchEvent(new lesson.ownerDocument.defaultView.Event('input', { bubbles: true }))
     await click('save')
-    assert.equal(select('.le-detail').textContent.split('Take the long way').length,2)
+    assert.equal(data().events.find(x => x.id === id).lesson, 'Take the long way')
+    await click('today')
+    await click('read', id)
+    assert.equal(displayedDetail(select).split('Take the long way').length,2)
     assert.doesNotMatch(select('.le-detail').textContent,/Make time/)
     const legacy='Family walk · Unfinished\n\nWhat did I learn?\nTake the long way\n\nWhat made me happy?\nSunset'
     await remote(db=>{
@@ -6062,8 +6084,10 @@ for(const phone of [true,false]){
       saved.notes=legacy
     })
     const writes=bridge.pushes.length
+    await click('today')
+    await click('read', id)
     assert.match(select('.le-detail details.pg-fold').textContent,/Family walk · Unfinished/)
-    assert.equal(select('.le-detail').textContent.split('Take the long way').length,2)
+    assert.equal(displayedDetail(select).split('Take the long way').length,2)
     assert.match(select('.le-detail').textContent,/Sunset/)
     await click('fwOpen','fwAlign:'+day)
     assert.doesNotMatch(select('.fw-page').textContent,/Unfinished/)
@@ -6389,8 +6413,9 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   const id = data().events.at(-1).id
   const saved = () => data().events.find(x => x.id === id)
   const reopen = async () => {
-    if (!select('.le-entry-text')) await click('read',id)
-    await click('entryText')
+    if (!select('.le-detail #le-editor')) await click('read',id)
+    assert.ok(select('.le-detail #le-editor'))
+
   }
   assert.equal(saved().areasFromTags,true)
   await reopen()
@@ -6427,13 +6452,11 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   await click('fwSave')
   const original = copy(saved())
   await click('read',original.id)
-  const reader = select('.le-detail .le-note'), doc = reader.ownerDocument
-  const answer = reader.querySelector('.le-review-answer:last-child').lastChild.firstChild
-  doc.caretPositionFromPoint = () => ({offsetNode:answer,offset:2})
-  reader.click()
-  await new Promise(resolve => setImmediate(resolve))
-  const box = select('.le-rich')
+  const box = select('.le-detail .le-rich'), doc = box.ownerDocument
   const selection = doc.defaultView.getSelection()
+  selection.collapse(box.lastChild.firstChild, 2)
+  box.click()
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(selection.anchorNode,box.lastChild.firstChild)
   assert.equal(selection.anchorOffset,2)
   const icons = () => Array.from(box.querySelectorAll('[data-review-icon]'),row => row.dataset.reviewIcon)
@@ -6454,7 +6477,8 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   input()
   await click('save')
   assert.deepEqual(saved(),{...original,notes:original.notes.replace('Read <more>','Read more')})
-  await click('entryText')
+  await click('today')
+  await click('read',original.id)
   const reopened = select('.le-rich')
   assert.equal(reopened.lastChild.dataset.reviewAnswer,'bullet')
   reopened.lastChild.innerHTML = '<b>Read</b> more'
@@ -6462,9 +6486,9 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   await click('save')
   assert.match(saved().noteFormat,/^rich1:/)
   assert.equal(saved().notes,original.notes.replace('Read <more>','Read more'))
+  await click('today')
+  await click('read',original.id)
   assert.equal(select('.le-detail [data-review-icon]').dataset.reviewIcon,'🌟')
-  assert.equal(select('.le-detail [data-review-answer] strong').textContent,'Read')
-  await click('entryText')
   assert.equal(select('.le-rich [data-review-answer] strong').textContent,'Read')
 })
 
@@ -6472,8 +6496,7 @@ for (const phone of [true,false]) test('Journal formatting survives editing '+ph
   const {remote,click,select,data} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'中文\nWalk\nSwim <img>'}))
   await click('read','first')
-  assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,2)
-  await click('entryText')
+  assert.equal(select('.le-detail .le-rich').children.length,3)
   const box = select('.le-rich')
   assert.ok(select("[name=notes]").hidden)
   assert.equal(box.querySelector('h2'),null)
@@ -6483,9 +6506,8 @@ for (const phone of [true,false]) test('Journal formatting survives editing '+ph
   assert.equal(select("[name=notes]").value,expected)
   await click('save')
   assert.equal(data().events[0].notes,expected)
-  assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,2)
-  assert.equal(select('.le-detail .le-section-title').textContent,'中文')
-  await click('entryText')
+  await click('read','first')
+  assert.equal(select('.le-rich h2').textContent,'中文')
   assert.equal(select('.le-rich ol strong').textContent,'Walk')
   assert.equal(select('.le-rich ol em').textContent,'Swim')
   assert.equal(select('.le-rich').querySelector('img'),null)
@@ -6495,8 +6517,7 @@ test('Previous Journal formatting opens directly in rich text',async t=>{
   const {remote,click,select} = await screen(t,false)
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'## Hello\n• **Walk**\n• _Swim_',noteFormat:'markdown'}))
   await click('read','first')
-  assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,2)
-  await click('entryText')
+  assert.equal(select('.le-rich ul').children.length,2)
   assert.equal(select('.le-rich h2').textContent,'Hello')
   assert.equal(select('.le-rich ul strong').textContent,'Walk')
   assert.equal(select('.le-rich ul em').textContent,'Swim')
@@ -6507,7 +6528,7 @@ for (const phone of [true,false]) test('Journal paragraph spacing preserves blan
   const notes = '中文\n\n\nEnglish'
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes}))
   await click('read','first')
-  await click('entryText')
+  assert.ok(select('.le-detail #le-editor'))
   const box = select('.le-rich')
   assert.equal(box.querySelectorAll('.le-blank-row').length,2)
   const input = () => box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
@@ -6525,7 +6546,7 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
   const {remote,click,select} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First\nSecond'}))
   await click('read','first')
-  await click('entryText')
+  assert.ok(select('.le-detail #le-editor'))
   const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
   const selection = w.getSelection(), target = box.lastElementChild.firstChild
   doc.queryCommandState = () => false
@@ -6583,16 +6604,14 @@ for (const phone of [true,false]) test('Journal soft breaks survive save and reo
   const {remote,click,select,data} = await screen(t,phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'A',notes:'First'}))
   await click('read','first')
-  await click('entryText')
+  assert.ok(select('.le-detail #le-editor'))
   assert.ok(select('.le-format [title="Paragraph break"]'))
   const box = select('.le-rich')
   box.innerHTML = '<div>First\n第二行<br><b>Third</b></div><div>Next</div>'
   box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
   await click('save')
   assert.equal(data().events[0].notes,'First\n第二行\nThird\nNext')
-  assert.equal(select('.le-detail .le-note').querySelectorAll('br').length,2)
-  assert.equal(select('.le-detail .le-note').querySelectorAll('.le-paragraph-gap').length,1)
-  await click('entryText')
+  await click('read','first')
   const reopened = select('.le-rich')
   assert.equal(reopened.children.length,2)
   assert.equal(reopened.firstChild.querySelectorAll('br').length,2)
@@ -6603,7 +6622,7 @@ for (const phone of [true, false]) test('Journal editor confirms recoverable del
   const { remote, click, select, data } = await screen(t, phone)
   await remote(d => { Object.assign(d.events[0], {entryType:'journal', entryTime:'10:20'}) })
   await click('read', 'first')
-  await click('entryText')
+  assert.ok(select('.le-detail #le-editor'))
   const proto = select('#le-editor').ownerDocument.defaultView.HTMLDialogElement.prototype
   proto.showModal = function () { this.open = true }
   proto.close = function () { this.onclose() }
