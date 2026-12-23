@@ -433,14 +433,16 @@
     const areaIds = sortedAreaIds(x.tags)
     return `${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${people}`
   }
+  const isReviewEntry = raw => Boolean(raw?.focusDate || raw?.reviewPeriod)
   function entryFooter(x, shortcuts = false) {
+    const review = isReviewEntry(x.raw)
     if (shortcuts) {
       return `<div class="le-cats le-entry-links">
         <div class="le-link-row">${timelineShortcut(x,'tags','Tags')}<div class="le-link-values">${entryLinks(x,'')}</div></div>
-        <div class="le-link-row">${timelineShortcut(x,'people','People')}${peerRow(x,false)}</div>
+        ${review ? peerRow(x,false) : `<div class="le-link-row">${timelineShortcut(x,'people','People')}${peerRow(x,false)}</div>`}
       </div>`
     }
-    return `<div class="le-cats le-entry-links">${entryLinks(x, peerRow(x))}</div>`
+    return `<div class="le-cats le-entry-links">${entryLinks(x, peerRow(x,!review))}</div>`
   }
   function tags(x, actions = false, separateLinks = false) {
     const time = journalTime(x)
@@ -4067,6 +4069,10 @@
     strip.innerHTML = (browser ? '' : tool('photo','Add photo')) +
       tool('place','Location') + tool('tags','Tags') + tool('people','People') + (areaPanel ? tool('areas','Life areas') : '') +
       tool('more','Additional details')
+    // The editor still uses the button to label existing people chips.
+    if (isReviewEntry(editor?.raw ?? get(state.ref)?.raw) ||
+        (state.view === 'new' && (state.seed?.reviewPeriod || drafts[draftKey]?.reviewPeriod)))
+      strip.querySelector('[data-page=people]').style.display = 'none'
     if (state.timelineEdit) {
       strip.insertAdjacentHTML('afterbegin',tool('date','Edit date and time','Date'))
       done.parentElement.insertAdjacentHTML('afterbegin',btn('back','Close','le-ghost'))
