@@ -742,42 +742,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context,surface
     if (text) document.execCommand('insertText',false,text)
   })
   listen(box,'drop', event => event.preventDefault())
-  // iOS can blur the editable body before dispatching pointerdown to the
-  // toolbar. Keep its row in the hit-test layout until the tap finishes.
   const phoneTimeline = surface && !window.lifeMacPicker
-  if (phoneTimeline) {
-    let hideTimer
-    const hold = () => {
-      clearTimeout(hideTimer)
-      bar.classList.add('le-format-held')
-    }
-    const release = () => {
-      clearTimeout(hideTimer)
-      hideTimer = setTimeout(() => {
-        if (document.activeElement !== box) bar.classList.remove('le-format-held')
-      }, 400)
-    }
-    listen(box,'focus',hold)
-    listen(box,'blur',release)
-    listen(bar,'pointerdown',hold)
-    listen(bar,'pointerup',release)
-    listen(bar,'pointercancel',release)
-    // Complete a tap before WebKit synthesizes a mouse click at the new
-    // layout position. Leave scroll gestures and multi-touch alone.
-    bar.addEventListener('touchend', event => {
-      const button = event.target.closest('button')
-      if (!button || !event.cancelable || event.touches.length || event.changedTouches.length !== 1) return
-      const {clientX, clientY} = event.changedTouches[0]
-      if (!button.contains(document.elementFromPoint(clientX, clientY))) return
-      event.preventDefault()
-      button.click()
-    }, {passive:false, signal:surface.signal})
-    surface.signal.addEventListener('abort', () => {
-      clearTimeout(hideTimer)
-      bar.classList.remove('le-format-held')
-    }, {once:true})
-    if (document.activeElement === box) hold()
-  }
   const buttons = surface ? timelineFormatButtons() : journalFormatButtons()
   const commands = buttons.slice(0,-1)
   let saved

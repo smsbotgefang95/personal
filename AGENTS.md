@@ -114,7 +114,7 @@ When adding or replacing food pictures in Smart Shopping, use a square (1:1) ima
 
 ## Life Events updates
 
-Preserve the approved orange icon with a yellow sun, ivory upper leaves and butter-yellow lower leaves on both Mac and iPhone. The original Personal workspace contains the approved assets and checksum manifest. GitHub and temporary release checkouts may still contain the green icon.
+Preserve the approved Soft Gold icon with an amber sun, deep green upper leaves, sage lower leaves and warm ivory background on both Mac and iPhone. The original Personal workspace contains the approved assets and checksum manifest.
 
 - Before building from any checkout, run the original Personal workspace's `ios/tools/check-life-events-icon.sh "$release_root"`. For an older icon in a clean release copy, run the same script with `--apply "$release_root"` to copy just the approved icon set. Never regenerate checksums from a candidate build. Stop if verification fails.
 - Keep the newest app changes. Check both installed versions before assigning a higher build number and again before installing to avoid overwriting a concurrent update. Verify the candidate icon set again before installation.

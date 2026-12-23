@@ -421,8 +421,8 @@
   border-radius: 999px;
 }
 /* One opaque swatch for area tags, their table icons and picker icons. */
-#le-journal .le-trail:has([data-do="area"]) .le-entry-tag { --dot: inherit; --tint: inherit }
-#le-journal .le-trail:has([data-do="area"]) .le-entry-tag,
+#le-journal .le-trail:has(.le-area-symbol) .le-entry-tag { --dot: inherit; --tint: inherit }
+#le-journal .le-trail:has(.le-area-symbol) .le-entry-tag,
 #le-journal .le-tag:not(.le-entry-tag),
 #le-journal .le-bubble.le-area-icon,
 #le-journal #le-area-options [role="option"] > span:first-child {
@@ -3415,17 +3415,18 @@ body {
 #le-journal:is([data-page-editor],[data-memory-tools]) .le-navtitle button { flex:none }
 #le-journal[data-page-editor] .page-summary { display:flex; flex-wrap:wrap; gap:6px; margin-block:12px }
 #le-journal[data-page-editor] .page-summary:empty { display:none }
-#le-journal[data-page-editor] .page-summary button {
+#le-journal[data-page-editor] .page-summary > button {
   background:var(--soft); color:var(--accent); padding:8px 12px; border-radius:18px;
   font:550 14px var(--sans); max-width:100%; overflow-wrap:anywhere; text-align:start;
 }
-#le-journal .page-summary svg { flex:none; stroke-width:2 }
+#le-journal[data-page-editor] .page-summary { flex-direction:column; align-items:flex-start }
+#le-journal .page-summary > button svg { flex:none; stroke-width:2 }
 #le-journal:is([data-page-editor],[data-memory-tools]) .le-leading [data-do=back] svg { color:light-dark(#4849b5,#b7baff) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=photo] svg { color:light-dark(#367027,#9adf79) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=place] svg { color:light-dark(#135fca,#80baff) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=more] svg { color:light-dark(#8035b2,#dba5ff) }
-#le-journal :is(:is(.le-navtitle,.le-memory-strip) [data-page=tags], .page-summary [data-summary=tags]) svg { color:light-dark(#a54d00,#ffbd76) }
-#le-journal :is(:is(.le-navtitle,.le-memory-strip) [data-page=people], .page-summary [data-summary=people]) svg { color:light-dark(#b3245e,#ff95bf) }
+#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=tags] svg { color:light-dark(#a54d00,#ffbd76) }
+#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=people] svg { color:light-dark(#b3245e,#ff95bf) }
 #le-journal :is(:is(.le-navtitle,.le-memory-strip) [data-page=areas], .page-summary [data-summary=areas]) svg { color:light-dark(#007565,#6cdec1) }
 #le-journal[data-page-editor] #le-editor > .le-split:has(#le-draft-status) { margin-top:16px }
 @media(max-width:960px) {
