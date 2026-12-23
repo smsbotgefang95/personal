@@ -70,9 +70,25 @@
         // in place of its parent. The worker separately validates every split sum.
         const expanded = transactions.reduce((n, t) => n + (t.parts.length || 1), 0);
         if (total !== expanded && total !== transactions.length) throw Error("Incomplete Monarch results");
-        const chars = JSON.stringify({start, end, accounts, transactions, total: transactions.length}) + "\n";
-        if (chars.length > 1000000) throw Error("Monarch response too large");
-        const out = await tools.write_stdin({session_id, chars, yield_time_ms: 3000, max_output_tokens: 5000});
+        // Send reviewable batches. The worker accepts one complete JSON record,
+        // and commits nothing until the final newline and all counts reconcile.
+        const header = JSON.stringify({start, end, accounts, total: transactions.length});
+        const batches = [header.slice(0, -1) + ',"transactions":['];
+        for (const [i, transaction] of transactions.entries()) {
+            const entry = (i ? ',' : '') + JSON.stringify(transaction);
+            if (batches.at(-1).length + entry.length > 3500) batches.push('');
+            batches[batches.length - 1] += entry;
+        }
+        batches[batches.length - 1] += ']}\n';
+        if (batches.length > 250 || batches.some(b => b.length > 3700))
+            throw Error("Review unusually large Monarch input");
+        let out;
+        for (const [i, chars] of batches.entries()) {
+            const last = i === batches.length - 1;
+            out = await tools.write_stdin({session_id, chars, yield_time_ms: last ? 3000 : 250,
+                                           max_output_tokens: 5000});
+            if (!last && (!out.session_id || out.output)) throw Error("Incomplete comparison input");
+        }
         submitted = true;
         if (out.exit_code !== 0) throw Error("Check the import, split integrity and comparison window");
         try { return JSON.parse(out.output); } catch { throw Error("Check the private comparison report"); }

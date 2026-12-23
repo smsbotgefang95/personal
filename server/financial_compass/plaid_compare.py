@@ -1,5 +1,6 @@
 """Per-account, read-only matching of Plaid rows and Monarch parent transactions."""
 from collections import Counter, defaultdict
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -46,8 +47,18 @@ class _Row:
 
 def _labels(row, fields):
     # Keep text transient. Account reports contain no merchants or record IDs.
-    return frozenset(filter(None, ("".join(c for c in (row.get(k) or "").casefold()
-                                          if c.isalnum()) for k in fields)))
+    labels = set()
+    for k in fields:
+        raw = (row.get(k) or "").casefold()
+        labels.add("".join(c for c in raw if c.isalnum()))
+        # The same ACH entry can have differently redacted trace numbers.
+        # Require the same long, multiword bank description before the number.
+        if k in ("name", "cleansed_description", "original_description"):
+            prefix = re.split(r"[0-9*#]", raw, maxsplit=1)[0]
+            words = re.findall(r"[a-z]+", prefix)
+            if (" des:" in prefix or " mobile " in prefix) and len(words) >= 2 and len("".join(words)) >= 12:
+                labels.add("".join(words))
+    return frozenset(labels - {""})
 
 
 def _rows(data, plaid, start, today, account_id):
@@ -89,7 +100,7 @@ def _evidence(a, b):
         for x in a.labels for y in b.labels)
 
 
-def _match(plaid, monarch, start):
+def _match(plaid, monarch, start, residuals=None):
     # Only equivalent rows can share a counter. Consume each occurrence once.
     # A competing authorization/posting date or merchant leaves a review item.
     left, right = plaid.copy(), monarch.copy()
@@ -135,6 +146,8 @@ def _match(plaid, monarch, start):
         a for a, b, r in edges if r != 3 and left[a] and right[b]})
     result["merchant_conflicts"] = sum(left[a] for a in {
         a for a, b, r in edges if r == 3 and left[a] and right[b]})
+    if residuals is not None:
+        residuals.extend((+left, +right))
     return result
 
 
@@ -143,8 +156,10 @@ def compare(account, rows, reference, transactions, today):
     start = today - timedelta(days=WINDOW - 1)
     plaid, pending_p = _rows(rows, True, start, today, account.get("account_id"))
     monarch, pending_m = _rows(transactions, False, start, today, reference.get("id"))
-    matches = _match(plaid, monarch, start)
-    pending = _match(pending_p, pending_m, start)
+    residuals = []
+    matches = _match(plaid, monarch, start, residuals)
+    pending = _match(pending_p, pending_m, start, residuals)
+    p, m, pp, mp = residuals
     age = _age(reference.get("last_synced_at"), today)
     balances = account.get("balances") or {}
     delta = None
@@ -171,6 +186,8 @@ def compare(account, rows, reference, transactions, today):
         "monarch_only": count(monarch) - matches["matched"] + matches["edge_monarch"],
         "pending_plaid": count(pending_p), "pending_monarch": count(pending_m),
         "pending_matched": pending["matched"],
+        "plaid_pending_monarch_posted": _match(pp, m, start)["matched"],
+        "monarch_pending_plaid_posted": _match(p, mp, start)["matched"],
         "date_candidates": matches["date_candidates"],
         "ambiguous": matches["ambiguous"],
         "merchant_conflicts": matches["merchant_conflicts"],

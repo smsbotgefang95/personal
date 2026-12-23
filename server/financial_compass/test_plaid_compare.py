@@ -58,6 +58,17 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(report["pending_plaid"], 1)
         self.assertEqual(report["pending_monarch"], 1)
         self.assertEqual(report["posted_plaid_cents"], 0)
+        self.assertEqual(report["plaid_pending_monarch_posted"], 0)
+        shifting = check([bank(pending=True)], [ref()])
+        self.assertEqual(shifting["plaid_pending_monarch_posted"], 1)
+        self.assertEqual(shifting["monarch_only"], 1)
+        self.assertEqual(shifting["matched"], 0)
+
+    def test_differently_redacted_bank_descriptions(self):
+        credit = bank(label="Test Company DES:PAY ID:00456")
+        debit = ref(label="Direct deposit", cleansed_description="TEST COMPANY DES:PAY ID:*****")
+        self.assertEqual(check([credit], [debit])["matched"], 1)
+        self.assertEqual(check([credit], [dict(debit, amount=-6)])["matched"], 0)
 
     def test_no_netting_and_no_reuse(self):
         self.assertEqual(check([bank()], [ref(value=-2), ref("second", value=-2.21)])["matched"], 0)
