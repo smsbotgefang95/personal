@@ -4940,6 +4940,7 @@
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
   })
+  if (!browser) main.classList.add('le-native-timeline')
   if (window.lifeMacPicker) {
     main.classList.add('le-mac-timeline')
     // WebKit retains the caret while another window is active.

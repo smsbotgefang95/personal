@@ -3666,12 +3666,12 @@ body {
   margin-top: 0;
 }
 
-/* Keep the Mac menu centered on the first line even when the title wraps. */
-#le-journal[data-view='timeline'] .le-mac-timeline .le-story-heading > .le-entry-actions {
+/* Keep the native menu centered on the first line even when the title wraps. */
+#le-journal[data-view='timeline'] .le-native-timeline .le-story-heading > .le-entry-actions {
   align-self: flex-start;
   margin-block: calc((19px * 1.3 - 44px) / 2);
 }
-#le-journal[data-view='timeline'] .le-mac-timeline .le-story .le-date {
+#le-journal[data-view='timeline'] .le-native-timeline .le-story .le-date {
   font-family: "Times New Roman", serif;
   margin-top: -2px;
 }
