@@ -222,3 +222,9 @@ body [hidden],
     padding-top: env(safe-area-inset-top);
   }
 }
+
+/* Match the native timeline's uniform-height numerals and first title line. */
+#le-journal[data-view='timeline'] .le-story .le-date {
+  font-family: "Times New Roman", serif;
+  margin-top: -2px;
+}
