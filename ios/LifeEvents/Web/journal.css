@@ -3660,3 +3660,14 @@ body {
   max-width: 800px;
   margin-inline: auto;
 }
+
+#le-journal .le-story-heading .le-open { touch-action: manipulation; }
+#le-journal .le-story-heading h3:has(.le-title-rename) { flex: 1; }
+#le-journal .le-title-rename {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+#le-journal .le-title-rename input { min-width: 0; flex: 0 0 100%; }
+#le-journal .le-title-rename button { min-height: 44px; font-size: 16px; }

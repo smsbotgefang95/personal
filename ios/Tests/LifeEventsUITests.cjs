@@ -7484,6 +7484,10 @@ for (const phone of [true,false]) test('All fields combines terms across fields 
     q.dispatchEvent(new w.Event('input',{bubbles:true}))
     return q
   }
+  for (const term of ['LAKE walk', '#LAKE walk', '  ＃lake walk']) {
+    type(term)
+    count(2)
+  }
   type('LAKE walk')
   count(2)
   await click('addContent')
@@ -8381,4 +8385,65 @@ test('Mac Timeline omits the Tags menu and empty toolbar',async t=>{
   const {select}=await screen(t,false,undefined,undefined,true)
   assert.equal(select('#le-journal').dataset.view,'timeline')
   assert.equal(select('details[data-group=tags], .lc-timeline-tools, .le-tag-review'),null)
+})
+
+for (const phone of [false, true]) test('Timeline hashtag search saves the original tag name, phone=' + phone, async t => {
+  const {select, click, remote, data, bridge} = await screen(t, phone, undefined, undefined, !phone)
+  await remote(d => {
+    d.tagCatalog = [{name:'Travel', area:'Health'}, {name:'散步', area:'Health'}]
+    Object.assign(d.events[0], {entryType:'journal', entryTags:'散步'})
+  })
+  await click('quick-tags','first')
+  const dialog = select('dialog.lp-browser[open]')
+  const search = dialog.querySelector('input[type=search]')
+  function results(term) {
+    search.value = term
+    search.dispatchEvent(new search.ownerDocument.defaultView.Event('input', {bubbles:true}))
+    return [...dialog.querySelectorAll('.lp-groups button[title]')].map(button => button.title)
+  }
+  assert.deepEqual(results('#rAV'), ['Travel'])
+  assert.deepEqual(results('＃步'), ['散步'])
+  assert.deepEqual(results('  #Travel'), ['Travel'])
+  assert.equal(bridge.pushes.length, 0)
+  dialog.querySelector('button[title="Travel"]').click()
+  dialog.querySelector('.lp-top button:last-child').click()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(data().events[0].entryTags.split(', ').sort(), ['Travel','散步'])
+  await click('quick-tags','first')
+  assert.equal(select('dialog[open] button[title="Travel"]').getAttribute('aria-pressed'), 'true')
+})
+
+for (const phone of [false,true]) test('Timeline double activation renames only the title phone='+phone, async t => {
+  const {remote,click,select,data} = await journalScreen(t,phone)
+  await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
+  await click('timeline')
+  const w = select('main').ownerDocument.defaultView
+  w.lifeMacPicker = !phone
+  const before = copy(data().events.find(x=>x.id==='sample'))
+  const title = () => select('.le-open[data-value=sample]')
+  const hit = detail => title().dispatchEvent(new w.MouseEvent('click',{bubbles:true,detail}))
+  for (const key of ['Escape','Enter']) {
+    hit(1)
+    hit(phone ? 1 : 2)
+    const field = select('[aria-label="Rename entry title"]')
+    assert.equal(field.value,'Example')
+    assert.equal(select('#le-editor'),null)
+    field.value = '中文 New'
+    if (phone) {
+      field.blur()
+      select('.le-title-rename button:'+(key==='Escape'?'first-of-type':'last-of-type')).click()
+    } else field.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}))
+    await new Promise(resolve=>setTimeout(resolve,60))
+    const expected = key==='Escape' ? 'Example' : '中文 New'
+    assert.equal(title().textContent,expected)
+    assert.deepEqual(copy(data().events.find(x=>x.id==='sample')),{...before,title:expected})
+  }
+  for (let i = 0; i < 2; i++) {
+    hit(1)
+    await new Promise(resolve=>setTimeout(resolve,520))
+    assert.equal(select('#le-editor, [aria-label="Rename entry title"]'),null)
+    assert.equal(title().textContent,'中文 New')
+  }
+  await click('edit','sample')
+  assert.ok(select('.le-inline-story #le-editor'))
 })

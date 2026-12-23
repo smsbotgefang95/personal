@@ -3129,7 +3129,7 @@
     return values.some(value => matchesValue(value, filter))
   }
   function queryFilter(value, exact = false) {
-    const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    const text = ['All', 'Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
     if (!text) return null
     const term = text.toLowerCase()
     const filter = {name: scope, text, term, exact}
@@ -4906,7 +4906,7 @@
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
-    if (saving || editor || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (renameField?.isConnected || saving || editor || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -6021,7 +6021,77 @@
       openEntryText()
     }
   })
+  let pendingTitle, renameField
+  function renameInPlace(button, item) {
+    const input = document.createElement('input')
+    renameField = input
+    input.setAttribute('aria-label', 'Rename entry title')
+    input.value = item.raw.title || ''
+    input.style.cssText = 'font:inherit;color:inherit;width:100%;box-sizing:border-box'
+    const mobile = !window.lifeMacPicker
+    const field = mobile ? document.createElement('span') : input
+    if (mobile) {
+      field.className = 'le-title-rename'
+      field.append(input)
+      input.enterKeyHint = 'done'
+      for (const label of ['Cancel','Save']) {
+        const action = document.createElement('button')
+        action.type = 'button'
+        action.textContent = label
+        action.className = 'le-ghost'
+        action.onclick = () => label === 'Save' ? commit() : close()
+        field.append(action)
+      }
+    }
+    button.replaceWith(field)
+    input.focus()
+    input.select()
+    function close() {
+      input.onblur = null
+      field.replaceWith(button)
+      renameField = null
+      updated()
+    }
+    if (mobile) {
+      field.addEventListener('click', event => event.stopPropagation())
+      field.cancelRename = close
+    } else input.onblur = () => { if (!saving) close() }
+    input.onkeydown = async event => {
+      if (event.isComposing || event.keyCode === 229 || !['Escape','Enter'].includes(event.key)) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.key === 'Escape') return close()
+      return commit()
+    }
+    async function commit() {
+      if (saving) return
+      const title = input.value.trim()
+      if (title === item.raw.title) return close()
+      if (!title) return notify('Enter a title to save.')
+      const offset = scroller.scrollTop
+      if (!await savePlanEdit(Journal.patch(item.raw, {title}))) return input.focus()
+      renameField = null
+      rebuild()
+      render(offset)
+    }
+  }
   app.addEventListener('click', (event) => {
+    if (!saving) main.querySelector('.le-title-rename')?.cancelRename()
+    const previous = pendingTitle
+    pendingTitle = null
+    const heading = event.target.closest('.le-story-heading .le-open')
+    if (heading && !browser && state.view === 'timeline' && event.detail > 0) {
+      if (editor || saving) return
+      const item = get(heading.dataset.value)
+      if (item?.journal && !reviewKinds.includes(item.raw.reviewPeriod?.kind)) {
+        // A single pointer activation never navigates. iOS may send detail 1 for both taps.
+        const interval = window.lifeDoubleClickMs || (window.lifeMacPicker ? 450 : 350)
+        if (previous?.heading === heading && event.timeStamp - previous.time <= interval)
+          return renameInPlace(heading, item)
+        pendingTitle = {heading, time:event.timeStamp}
+      }
+      return
+    }
     if (event.target.closest('.le-entry-text') && !event.target.closest('.le-entry-actions,a,button,input,select,textarea,[role="button"],[data-do]')) {
       if (!window.getSelection().isCollapsed) return
       return openEntryText(event.target.closest('[data-direct]'), event)
