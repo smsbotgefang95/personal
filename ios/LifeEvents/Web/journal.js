@@ -4426,7 +4426,9 @@
       // A completed picker or unlink is a discrete edit, with no typing delay.
       if (editTimer) flushEdit()
       // Queue the durable edit before requesting full-resolution thumbnails.
-      renderFiles()
+      if (window.lifeMacPicker && inlineMemory()) {
+        requestAnimationFrame(() => { if (form.isConnected) renderFiles() })
+      } else renderFiles()
     }
     function renderFiles() {
       const imported = editor.imported

@@ -578,26 +578,27 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             let selected = String(Int(Date().timeIntervalSince1970 * 1000))
             let ext = url.pathExtension.lowercased()
             guard extensions.contains(ext) else { reply(["error":"format"], nil); return }
-            Task {
-                do {
-                    let result: [String:String] = try await Task.detached(priority:.userInitiated) {
-                        let access = url.startAccessingSecurityScopedResource()
-                        defer { if access { url.stopAccessingSecurityScopedResource() } }
-                        let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
-                        guard info.isRegularFile == true, let size = info.fileSize,
-                              (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
-                        let data = try Data(contentsOf:url, options:.mappedIfSafe)
-                        guard data.count == size else { throw JournalError.storage }
-                        let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
-                        var response = ["selected":selected,"name":name]
-                        if !audio {
-                            response["preview"] = try? await JournalMedia.preview(
-                                JournalMedia.folder.appendingPathComponent(name), compact:true)
-                        }
-                        return response
-                    }.value
-                    reply(result, nil)
-                } catch { reply(nil, "Cannot read attachment") }
+            // Start reading in the selection callback, even if AppKit is
+            // still processing the panel close on the main run loop.
+            let loading = Task.detached(priority:.userInitiated) { () throws -> [String:String] in
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
+                guard info.isRegularFile == true, let size = info.fileSize,
+                      (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
+                let data = try Data(contentsOf:url, options:.mappedIfSafe)
+                guard data.count == size else { throw JournalError.storage }
+                let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
+                var response = ["selected":selected,"name":name]
+                if !audio {
+                    response["preview"] = try? await JournalMedia.preview(
+                        JournalMedia.folder.appendingPathComponent(name), compact:true)
+                }
+                return response
+            }
+            Task(priority:.userInitiated) {
+                do { reply(try await loading.value, nil) }
+                catch { reply(nil, "Cannot read attachment") }
             }
         }
     }
