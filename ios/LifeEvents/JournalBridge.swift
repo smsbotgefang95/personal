@@ -540,11 +540,21 @@ actor JournalBridge {
     }
 
     private func write(_ input: [String: Any]) throws {
-        guard canWrite, let object = input["cache"] as? [String: Any],
-              !object.isEmpty, JSONSerialization.isValidJSONObject(object) else { throw JournalError.invalid }
-        guard (JournalTransport.revision(object["revision"]) ?? 0) >= nativeRevision else { throw JournalError.storage }
-        let data = try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
+        guard canWrite else { throw JournalError.invalid }
+        // Transfer one UTF-8 snapshot across WebKit instead of walking every
+        // property twice. Keep the structured path for native background saves.
+        let data: Data
+        if let json = input["serialized"] as? String {
+            data = Data(json.utf8)
+        } else {
+            guard let cache = input["cache"] as? [String:Any], JSONSerialization.isValidJSONObject(cache)
+            else { throw JournalError.invalid }
+            data = try JSONSerialization.data(withJSONObject: cache, options: [.withoutEscapingSlashes])
+        }
         guard data.count <= cacheLimit else { throw JournalError.storage }
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String:Any], !object.isEmpty
+        else { throw JournalError.invalid }
+        guard (JournalTransport.revision(object["revision"]) ?? 0) >= nativeRevision else { throw JournalError.storage }
         try store(data, to: cache)
         generation += 1
 
@@ -575,11 +585,19 @@ actor JournalBridge {
         }
     }
 
+    // Bounded local diagnostics only. No file names, images or journal content.
+    private var photoTimes = [[String:Int]]()
     func handle(_ op: String, input: [String: Any]) async throws -> [String: Any] {
         switch op {
         case "joyActivities","businessTotals","timeTotals","shoppingPreferences","healthActivities":
             guard let key = try keychain.read() else { throw JournalError.unauthorized }
             return try await transport.timeTotals(key:key,report:op)
+        case "photoTime":
+            guard let stage = input["stage"] as? Int, (0...5).contains(stage),
+                  let ms = input["ms"] as? Int else { throw JournalError.invalid }
+            photoTimes = Array(photoTimes.suffix(23)) + [["stage":stage,"ms":ms]]
+            try store(JSONEncoder().encode(photoTimes), to:directory.appendingPathComponent("TimelineTiming.json"))
+            return ["ok":true]
         case "read": return try read()
         case "resume":
             let snapshot = try read()

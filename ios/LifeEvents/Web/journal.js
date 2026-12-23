@@ -253,10 +253,9 @@
       dialog.inert = false
       return warn('Couldn’t save changes. Please try again.')
     }
+    replica.sync(!browser)
     dialog.close()
-    rebuild()
-    render(scroller.scrollTop)
-    replica.sync()
+    if (renderedCache !== replica.cache) render(scroller.scrollTop)
   }
   function timelinePeople(item) {
     const raw = item.raw
@@ -2864,6 +2863,13 @@
     mediaObserver?.disconnect()
     const buttons = main.querySelectorAll('.le-media button[data-media]')
     for (const button of buttons) {
+      // Decode the arriving preview immediately, ahead of the lazy thumbnail queue.
+      if (livePreview?.name === button.dataset.media) {
+        const image = button.querySelector('img')
+        image.src = 'data:image/jpeg;base64,' + livePreview.preview
+        image.hidden = false
+        image.decode?.().then(() => afterPhotoPaint(button,4)).catch(() => {})
+      }
       button.onclick = async () => {
         try { await native({op:'mediaOpen', name:button.dataset.media}) }
         catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
@@ -2873,10 +2879,7 @@
       if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
-        if (livePreview && livePreview.name === button.dataset.media) {
-          image.src = 'data:image/jpeg;base64,' + livePreview.preview
-          image.hidden = false
-        }
+
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
         image.hidden = false
       } catch (error) {
@@ -3561,8 +3564,22 @@
     conflictSnapshot = []
   const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
   const browser = window.LifeJournalWeb
+  function afterPhotoPaint(el,stage) {
+    if (!window.lifeFastCache) return
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect()
+      if (el.isConnected && !document.hidden && rect.width && rect.bottom > 0 && rect.top < innerHeight)
+        photoTime(stage)
+    }))
+  }
   let livePreview
+  // 0/1 picker return or unlink, 2/3 request, 4/5 receiving paint.
+  function photoTime(stage, ms = Date.now()) {
+    if (window.lifeFastCache) native({op:'photoTime',stage,ms}).catch(() => {})
+  }
   async function nativeExchange(input) {
+    if (input.op === 'write' && window.lifeFastCache)
+      return native({op:'write', serialized:JSON.stringify(input.cache)})
     // Use the compact protocol only for one replacement with an identical base.
     // Never discard a metadata change or a second edit to fit this path.
     if (input.op !== 'push' || input.revision !== replica.cache.revision || state.view !== 'timeline')
@@ -3587,6 +3604,8 @@
         if (preview?.length <= 131072) Object.assign(change,{name,preview})
       } catch { /* Original files still transfer independently. */ }
     }
+    if (name) photoTime(2)
+    else if (before[index].journalFiles?.some(n => !event.journalFiles?.includes(n))) photoTime(3)
     const answer = await native(change)
     if ([400,404,413].includes(answer?.status)) return native(input)
     if (answer?.status !== 200) return answer
@@ -3869,6 +3888,7 @@
         if (op) {
           await replica.enqueue(op)
           owner.accepted(op.fields)
+          replica.sync(!browser)
           rebuild()
         }
         // Keystrokes during the native write belong to the next save.
@@ -3881,7 +3901,6 @@
         }
         if (op) {
           if (!drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
-          replica.sync(!browser)
         }
       } catch {
         notify('Couldn’t save on this device. Use the checkmark to retry.')
@@ -4300,6 +4319,7 @@
       loadMedia(previews)
       for (const remove of previews.querySelectorAll('.le-unlink')) {
         remove.onclick = () => {
+          photoTime(1)
           const index = Number(remove.dataset.index)
           if (index < imported.length) imported.splice(index,1)
           else files.splice(index - imported.length,1)
@@ -4374,7 +4394,7 @@
         if (!dialog.open || token !== generation || result.cancelled) return
         if (result.error === 'size') status.textContent = 'Choose a nonempty file up to 12 MB.'
         else if (result.error === 'format') status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-        else if (result.name) finishAttachment(result.name,token)
+        else if (result.name) { if (!audio) photoTime(0,Number(result.selected)); finishAttachment(result.name,token) }
         else throw new Error('Missing attachment')
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
@@ -4384,6 +4404,7 @@
       if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
       try {
         choose.disabled = record.disabled = true
+        if (blob.type.startsWith('image/')) photoTime(0)
         status.textContent = 'Adding…'
         const data = await new Promise((resolve,reject) => {
           const reader = new FileReader()
@@ -4818,6 +4839,8 @@
     if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
     const hasData = !!replica.cache.revision
     const v = hasData ? state.view : 'sync'
+    if (window.lifeFastCache && window.lifeMacPicker)
+      native({op:'timelineVisible',visible:v === 'timeline'}).catch(() => {})
     if (v === 'person' && !byPerson(state.ref).length) {
       state.ref = PeopleMerge.resolve(replica.cache.data, state.ref)
       if (!byPerson(state.ref).length) {
@@ -5989,7 +6012,12 @@
         events[index] = event
         livePreview = name && event.journalFiles?.includes(name) && typeof preview === 'string'
           ? {name,preview} : null
+        const removed = data.events[index].journalFiles?.find(n => !event.journalFiles?.includes(n))
+        const wasVisible = removed && Array.from(main.querySelectorAll('[data-media]')).some(b => b.dataset.media === removed)
         await replica.sync(false, {status:200,revision,data:{...data,events}})
+        if (wasVisible && replica.cache.revision === revision &&
+            !Array.from(main.querySelectorAll('[data-media]')).some(b => b.dataset.media === removed))
+          afterPhotoPaint(main,5)
       } else await replica.sync()
     } catch { /* The regular sync handles connectivity and retries. */ }
     finally { checkingTimeline = false }
