@@ -8342,3 +8342,11 @@ for (const phone of [true,false]) test('open Timeline updates a visible photo wi
  }
  assert.equal(writes,2)
 })
+
+for (const phone of [true, false]) test('Timeline preserves the lesson without a reflection shortcut phone=' + phone, async t => {
+  const {select, remote, data} = await screen(t, phone)
+  await remote(d => Object.assign(d.events[0], {people: '', lesson: 'Keep this reflection'}))
+  const card = select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
+  assert.equal(card.querySelector('.le-insight'), null)
+  assert.equal(data().events[0].lesson, 'Keep this reflection')
+})
