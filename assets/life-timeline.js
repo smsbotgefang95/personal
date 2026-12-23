@@ -1475,17 +1475,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
   if (reviewTag && !selected.length && areas.includes('Life Vision')) selected.push(areas.indexOf('Life Vision'))
   const initial = {}
-  function rating(key, label, options) {
-    // An older energy effect must survive edits that leave the level untouched.
-    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
-    return `<div class="le-rating" role="group" aria-label="${label}">
-      <strong>${label}</strong> · Optional
-      <div>${[...options, ''].map((value,i)=>`<label>
-        <input type="radio" name="${key}" value="${value}" ${initial[key]===value?'checked':''}>
-        <span>${key==='mood' && value ? ['😄','🙂','😐','😔','😣'][i]+' ' : ''}${value || 'Clear'}</span>
-      </label>`).join('')}</div></div>`
-  }
-  // A retry after an interrupted acknowledgement must refer to the same memory.
   const createdAt = draft?.createdAt ?? new Date().toISOString()
   let draftId = draft?.id
   function ensureId() {
@@ -1522,10 +1511,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       field('action', 'What will I do next?', 'One small step…', 2)
     )
   }
-  function checkIn() {
-    return rating('mood','Mood',['Great','Good','Neutral','Low','Difficult']) +
-      rating('energy','Energy',['Very high','High','Normal','Low','Very low'])
-  }
   function content() {
     if (mode === 'lesson' || mode === 'reflect') {
       cover('Reflection')
@@ -1550,11 +1535,9 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
         <div id="le-choices"></div>
-        ${guided ? '' : checkIn()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
-          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>
-          <details ${raw?.mood || raw?.energy || draft?.fields.mood || draft?.fields.energy ? 'open' : ''}><summary>Mood and energy today</summary>${checkIn()}</details>` : ''}
+          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>` : ''}
         <details ${raw?.sourceColumn || draft?.fields.sourceColumn ? 'open' : ''}><summary>Topic</summary>
         <div class="le-form le-cue">
         ${field('sourceColumn', 'Topic')}</div></details>
@@ -1573,7 +1556,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
    <div id="le-choices"></div>
-   ${decision ? '' : checkIn()}
    ${decision ? `${field('reason','Why I chose this','',3)}${field('expected','Expected outcome','',2)}
    ${field('reviewDate','Review date')}
    <h3>Review</h3>${field('actual','Actual outcome','',3)}
@@ -14054,7 +14036,6 @@ window.CompassFlow = (() => {
       place:'M3 11 21 3l-8 18-2-8z',
       people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
       areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
-      mood:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 5 8 0 M9 9v1 M15 9v1',
       more:'M5 12h.5 M12 12h.5 M19 12h.5',
       tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
     }
@@ -14066,7 +14047,7 @@ window.CompassFlow = (() => {
     }
     strip.innerHTML = (browser ? '' : tool('photo','Add photo') + tool('camera','Take photo') + tool('audio','Voice memo')) +
       tool('place','Location') + tool('tags','Tags') + tool('people','People') + tool('areas','Life areas') +
-      tool('mood','Mood and energy') + tool('more','Additional details')
+      tool('more','Additional details')
     $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
     const button = name => $('[data-page="'+name+'"]')
@@ -14087,15 +14068,11 @@ window.CompassFlow = (() => {
     summary.className = 'page-summary'
     options.before(summary)
     const sections = {...groups}
-    for (const name of ['mood','more']) {
-      const section = document.createElement('section')
-      section.className = 'le-form'
-      const fields = [...options.children].filter(el =>
-        !Object.values(sections).includes(el) && (name === 'mood') === el.matches('.le-rating'))
-      section.append(...fields)
-      options.append(section)
-      sections[name] = section
-    }
+    const more = document.createElement('section')
+    more.className = 'le-form'
+    more.append(...[...options.children].filter(el => !Object.values(groups).includes(el)))
+    options.append(more)
+    sections.more = more
     function refreshSummary() {
       summary.replaceChildren()
       function chip(name, label, value) {
@@ -14117,8 +14094,6 @@ window.CompassFlow = (() => {
         chip(name, button(name).title, labels.map(el => el.textContent).join(', '))
       }
       chip('place','Location',journalPlace.value.trim())
-      const ratings = ['mood','energy'].map(key => form.elements[key].value)
-      chip('mood',ratings[0] ? 'Mood' : 'Energy',ratings.filter(Boolean).join(' · Energy · '))
       button('more').classList.toggle('filled', Boolean(sections.more.querySelector('#le-picked > *') ||
         [...sections.more.querySelectorAll('input:not([type=search]),textarea')].some(el => el.value.trim())))
     }
