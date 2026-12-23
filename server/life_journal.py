@@ -129,11 +129,15 @@ def locked():
 
 
 def read(path, limit=MAX_BYTES + 1024):
+    return decode(read_bytes(path, limit))
+
+
+def read_bytes(path, limit=MAX_BYTES + 1024):
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
         s = os.fstat(stream.fileno())
         check(stat.S_ISREG(s.st_mode) and s.st_uid == os.geteuid()
               and not s.st_mode & 0o077 and s.st_size <= limit)
-        return decode(stream.read(limit + 1))
+        return stream.read(limit + 1)
 
 
 def sync_dir(path):
@@ -145,11 +149,15 @@ def sync_dir(path):
 
 
 def write(path, value):
+    write_bytes(path, encode(value))
+
+
+def write_bytes(path, raw):
     handle = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
     tmp = Path(handle.name)
     try:
         with handle:
-            handle.write(encode(value))
+            handle.write(raw)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp, path)
@@ -304,9 +312,30 @@ def checked_snapshot(snapshot):
     return snapshot
 
 
-def save(root, revision, data):
+# One read-only snapshot under store.lock. Recheck permissions and exact
+# contents on every hit, including after restores and out-of-process writes.
+_verified = None
+
+
+def foreground_snapshot(root):
+    global _verified
+    try:
+        raw = read_bytes(root / "journal.json")
+    except FileNotFoundError:
+        return load(root)
+    if _verified and _verified[0] == root and _verified[1] == raw:
+        return _verified[2]
+    snapshot = checked_snapshot(decode(raw))
+    _verified = (root, raw, snapshot)
+    return snapshot
+
+
+def save(root, revision, data, *, current=None):
     """Caller holds the file lock across read, compare, archive and replace."""
-    current = load(root)
+    global _verified
+    compact = current is not None
+    if not compact:
+        current = load(root)
     if revision != current["revision"]:
         return 409, current
     if revision and not preserves(current["data"], data):
@@ -326,7 +355,10 @@ def save(root, revision, data):
         except FileExistsError:
             check(backup.samefile(path))  # Prior attempt interrupted before replace.
         sync_dir(history)
-    write(path, dict(snapshot, sha256=sha(raw)))
+    # Append the checksum to the already encoded object using the same schema.
+    stored = raw[:-1] + b',"sha256":' + encode(sha(raw)) + b'}'
+    write_bytes(path, stored)
+    _verified = (root, stored, snapshot) if compact else None
     if not revision:
         private_dir(history)
         sync_dir(root)
@@ -453,7 +485,7 @@ def dashboard(root, label, fields):
     if label not in names or label not in paired:
         return 403, {"error": "native_required"}
     now = int(time.time())
-    revision = load(root)["revision"]
+    revision = foreground_snapshot(root)["revision"]
     path = root / "sync-dashboard.json"
     try:
         saved = read(path)
@@ -640,12 +672,12 @@ def changes(request, fields):
         label = authorized(root, request.headers)
         if label not in ("mac", "iphone"):
             return 401, {"error": "device_required"}
-        current = load(root)
+        current = foreground_snapshot(root)
         if fields.get("kind") == "event":
             if revision != current["revision"]:
                 return 409, current
             index, event = fields.get("index"), fields.get("event")
-            events = current["data"]["events"]
+            events = list(current["data"]["events"])
             if (type(index) is not int or not 0 <= index < len(events)
                     or not isinstance(event, dict) or event.get("id") != events[index]["id"]):
                 return 400, {"error": "invalid_event"}
@@ -658,10 +690,11 @@ def changes(request, fields):
                 change.update(name=name, preview=preview)
             events[index] = event
             try:
-                validate(current["data"])
+                updated = dict(current["data"], events=events)
+                validate(updated)
             except ValueError:
                 return 400, {"error": "invalid_event"}
-            result = published(root, label, save(root, revision, current["data"]), change)
+            result = published(root, label, save(root, revision, updated, current=current), change)
             if result[0] != 200:
                 return result
             return 200, {"revision": result[1]["revision"]}
@@ -684,7 +717,7 @@ def changes(request, fields):
     with locked() as root:
         if authorized(root, request.headers) != label:
             return 401, {"error": "device_required"}
-        latest = load(root)
+        latest = foreground_snapshot(root)
         version = latest["revision"]
         reply = {"server": version}
         if (_recent and _recent[:2] == (root, version) and _recent[2]

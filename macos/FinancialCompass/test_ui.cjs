@@ -72,7 +72,8 @@ test('provider text stays inert in the list and transaction details', t => {
 test('date ranges use the supplied local day and include leap day and both endpoints', t => {
   const data = snapshot();
   data.transactions.unshift(entry('checking', '2024-03-02', 'Future', 100));
-  const { set, names } = screen(t, data);
+  const { $, set, names } = screen(t, data);
+  $('[data-view="all"]').click();
   const firstWeek = [merchant, 'Office supplies', 'Deposit'];
   const firstMonth = [...firstWeek, 'Apple Card debit', 'Rebate'];
   for (const [range, expected] of [
@@ -86,6 +87,7 @@ test('date ranges use the supplied local day and include leap day and both endpo
 
 test('search, pending and account filters combine and clear within the selected account', t => {
   const { $, names, set } = screen(t);
+  $('[data-view="all"]').click();
   assert.match($('#accounts').textContent, /Business/);
   set('#query', '  SUPPLIES    business ');
   assert.deepEqual(names(), ['Office supplies']);
@@ -139,6 +141,7 @@ test('failed reads can retry and a failed reload keeps the last good data visibl
   $('#ledger .action').click();
   assert.deepEqual(messages, ['refresh', 'refresh']);
   window.receiveCompass(snapshot());
+  $('[data-view="all"]').click();
   $('[data-account="work"]').click();
   $('#reload').click();
   $('#reload').click();
@@ -159,4 +162,59 @@ test('failed reads can retry and a failed reload keeps the last good data visibl
   assert.equal($('#balance').hidden, true);
   assert.deepEqual(names(), [merchant, 'Deposit', 'Apple Card debit', 'Paper']);
   assert.equal($('#ledger').getAttribute('aria-busy'), 'false');
+});
+
+test('personal opens first, scopes the account list and searches, and keeps Wallet', t => {
+  const data = snapshot();
+  data.accounts.push({ ...bank, id:'idle', kind:'investment', balance:0, inactive:true });
+  const { $, names, set, window } = screen(t, data);
+  assert.equal($('#views [aria-pressed="true"]').dataset.view, 'personal');
+  assert.equal($('#scopeName').textContent, 'Personal accounts');
+  assert.equal($('.total').textContent, '2 accounts');
+  assert.equal($('[data-account="work"], [data-account="idle"]'), null);
+  assert.deepEqual(names(), [merchant, 'Deposit', 'Apple Card debit', 'Paper']);
+  set('#query', 'supplies');
+  assert.deepEqual(names(), []);
+  $('[data-view="business"]').click();
+  assert.equal($('.total').textContent, '1 account');
+  assert.deepEqual(names(), ['Office supplies']);
+  set('#query', 'office');
+  assert.deepEqual(names(), ['Office supplies', 'Rebate']);
+  set('#query','');
+  assert.equal($('[data-account="checking"], [data-account="card"]'), null);
+  $('[data-account="work"]').click();
+  $('#privacy').click();
+  window.receiveCompass(data);
+  assert.equal($('#views [aria-pressed="true"]').dataset.view, 'business');
+  assert.equal($('#balance').textContent, '••••');
+  $('[data-view="all"]').click();
+  assert.equal($('#balance').hidden, true);
+  assert.equal($('.total').textContent, '4 accounts');
+  assert.equal(names().length, 6);
+  assert.doesNotMatch($('#shell').outerHTML, /\$/);
+  assert.match($('#accounts').textContent, /Inactive/);
+  $('[data-account="idle"]').click();
+  assert.deepEqual(names(), []);
+  $('#ledger .action').click();
+  assert.equal(names().length, 6);
+  $('[data-view="personal"]').click();
+  assert.equal($('#balance').hidden, true);
+  assert.equal(names().length, 4);
+});
+
+test('reload clears an out-of-view selection and never leaks another group into an empty view', t => {
+  const { $, window, names } = screen(t);
+  $('[data-account="checking"]').click();
+  const data = snapshot();
+  data.accounts[0].business = true;
+  window.receiveCompass(data);
+  assert.equal($('#balance').hidden, true);
+  assert.deepEqual(names(), ['Apple Card debit']);
+  data.accounts = data.accounts.filter(a => a.business);
+  window.receiveCompass(data);
+  assert.deepEqual(names(), []);
+  assert.equal($('#ledger h2').textContent, 'No personal accounts');
+  $('#ledger .action').click();
+  assert.equal($('#scopeName').textContent, 'All accounts');
+  assert.equal(names().length, 5);
 });

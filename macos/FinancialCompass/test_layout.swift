@@ -19,10 +19,11 @@ const accounts = [
  ['Citi','Credit card','credit',-30712],
  ['Fidelity','Investments','investment',121349632],
  ['Merrill','Retirement','investment',4670256],
- ['Bank of America','Business checking','cash',432100]
+ ['Bank of America','Business checking','cash',432100],
+ ['Fidelity','Empty investment','investment',0]
 ].map(([institution,name,kind,balance], i) => ({
  id:String(i), name, institution, mask:institution==='Apple Wallet' ? '' : String(4020+i),
- kind, business:i===10, calculated:institution==='Apple Wallet',balance,
+ kind, business:i===10, inactive:i===11, calculated:institution==='Apple Wallet',balance,
  warning:i===5 ? 'Bank update delayed' : '', updatedAt:asOf
 }));
 const transactions = [
@@ -46,12 +47,18 @@ const q = id => document.querySelector(id);
 const check = (value, name) => {if (!value) throw new Error(name+' at '+innerWidth);};
 const fits = el => el.scrollWidth <= el.clientWidth + 1;
 const outside = el => el.getBoundingClientRect().right > innerWidth + 1;
-check(q('#ledger').children.length===12,'transaction count');
-check(document.querySelectorAll('.account').length===11,'account count');
+check(q('#scopeName').textContent==='Personal accounts','personal default');
+check(q('#ledger').children.length===11,'personal transaction count');
+check(document.querySelectorAll('.account').length===10,'personal account count');
 const compact = innerWidth <= 820;
 if (compact) q('#openNav').click();
 check(q('#sidebar').clientWidth > 0, 'open accounts');
-check([...document.querySelectorAll('.account, #accounts, .brand')].every(fits),'sidebar overflow');
+check([...document.querySelectorAll('.account, #accounts, .brand, #views, #views button, .all')].every(fits),'sidebar overflow');
+q('[data-view="all"]').click();
+check(q('#ledger').children.length===12 && document.querySelectorAll('.account').length===12,'all accounts');
+check(q('[data-account="11"]') && q('#accounts').textContent.includes('Inactive'),'inactive');
+q('[data-view="business"]').click();
+check(document.querySelectorAll('.account').length===1 && document.querySelectorAll('.row').length===1,'business filter');
 q('[data-account="10"]').click();
 check(!compact || !q('#sidebar').clientWidth,'close accounts');
 check(q('#balance').textContent==='$4,321.00','balance');
@@ -65,6 +72,7 @@ check(q('.search').clientWidth >= 130,'search width');
 check([...document.querySelectorAll('.heading,.scope,.tools,.row,#ledger,#main')].every(fits),'main overflow');
 check(!outside(q('#pending')),'pending cutoff');
 q('.all').click();
+q('[data-view="personal"]').click();
 q('#range').value='all';
 q('#range').dispatchEvent(new Event('change'));
 check([...document.querySelectorAll('.row')].every(fits),'list overflow');

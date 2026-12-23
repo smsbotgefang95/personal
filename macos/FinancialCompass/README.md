@@ -1,6 +1,6 @@
 # Financial Compass for Mac
 
-Open **Financial Compass** in your Applications folder. The app opens to Accounts & Transactions. Choose an account to see its balance and activity. Choose **All accounts** to return. In a narrow window, use the menu beside Transactions to open the account list.
+Open **Financial Compass** in your Applications folder. Accounts & Transactions opens in **Personal**, including Apple Card and Apple Cash. Switch to **Business** or **All accounts** above the account list. Search and transaction filters apply within that view. Choose an account for its balance and activity, then **All transactions** to return to the group. In a narrow window, use the menu beside Transactions to open the account list.
 
 - Press **⌘F** to search by transaction name, category, institution, account name or last four digits. Use a date range and **Pending** to narrow the results. Dates follow the Eastern calendar. Open a transaction for its full details.
 - Use the eye to hide amounts while the window is open. This still shows transaction names, account labels and last four digits.
@@ -8,7 +8,9 @@ Open **Financial Compass** in your Applications folder. The app opens to Account
 
 ## How to read the amounts
 
-Credit card debt is negative. Outgoing transactions have a minus sign. Investment activity shows cash movement, including cash spent on securities. The list includes transfers, both sides of payments, pending charges and business activity. It does not calculate spending or household totals. The Business group includes accounts whose account name or official name includes “business”, “LLC”, “corporation” or “corp” as a separate word. Other accounts are grouped by type. The grouping does not determine the tax treatment of a transaction.
+Credit card debt is negative. Outgoing transactions have a minus sign. Investment activity shows cash movement, including cash spent on securities. The list includes transfers, both sides of payments and pending charges. It does not calculate spending or household totals.
+
+**Business** includes Merrill BIA-Edge and accounts whose name or official name includes “business”, “LLC”, “corporation” or “corp” as a separate word. **All accounts** also shows an **Inactive** section for personal investments when a healthy investment feed shows a zero USD balance, no holdings and no saved transactions. They return to Personal when any of those conditions changes. The view has no effect on syncing, Monarch verification or tax treatment.
 
 Apple Card and Apple Cash balances are calculated from the starting balances and net movement in the Wallet export. That export has no merchant descriptions. The update time for Apple is the file timestamp. Amounts must be available in US dollars to display. A source warning can indicate delayed or incomplete information. A missing source does not erase the other source’s history.
 

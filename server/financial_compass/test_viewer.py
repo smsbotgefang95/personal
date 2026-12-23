@@ -68,6 +68,38 @@ class ViewerTests(unittest.TestCase):
         self.account["name"] = "Individual"
         self.assertFalse(self.read()["accounts"][0]["business"])
 
+    def test_merrill_business_product_is_scoped_to_its_institution(self):
+        self.account.update(type="investment", name="BIA-Edge", official_name=None)
+        self.assertFalse(self.read()["accounts"][0]["business"])
+        self.bank = {"sources": {"ins_115610": self.data}}
+        self.assertTrue(self.read()["accounts"][0]["business"])
+        self.account["name"] = "Individual"
+        self.assertFalse(self.read()["accounts"][0]["business"])
+
+    def test_inactive_requires_a_known_zero_and_no_position_or_saved_activity(self):
+        self.account.update(type="credit", name="Personal", official_name=None)
+        self.account["balances"]["current"] = 0
+        self.data["transactions"] = {}
+        self.assertFalse(self.read()["accounts"][0]["inactive"])
+        self.account["type"] = "investment"
+        self.assertFalse(self.read()["accounts"][0]["inactive"])
+        self.data.update(holdings=[], status={"investments": self.status})
+        self.assertTrue(self.read()["accounts"][0]["inactive"])
+        self.assertFalse(self.read(NOW + timedelta(days=3))["accounts"][0]["inactive"])
+        self.data["holdings"] = [{"account_id": self.account["account_id"]}]
+        self.assertFalse(self.read()["accounts"][0]["inactive"])
+        self.data["holdings"] = []
+        self.data["transactions"] = {"row": self.row}
+        self.assertFalse(self.read()["accounts"][0]["inactive"])
+        self.data["transactions"] = {}
+        for balance in (None, 0.01, 100):
+            self.account["balances"]["current"] = balance
+            self.assertFalse(self.read()["accounts"][0]["inactive"])
+        self.account.update(name="Example LLC")
+        self.account["balances"]["current"] = 0
+        self.assertFalse(self.read()["accounts"][0]["inactive"])
+        self.assertTrue(self.read()["accounts"][0]["business"])
+
     def test_investment_cash_movement(self):
         self.account.update(type="investment", name="Portfolio", official_name=None)
         self.data.update(holdings=[], status={"investments": self.status})
