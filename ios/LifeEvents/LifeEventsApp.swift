@@ -44,6 +44,21 @@ private enum JournalMedia {
                   ] as CFDictionary) else { throw JournalError.storage }
             image = thumb
         }
+        return try encode(image, compact: compact)
+    }
+
+    #if os(macOS)
+    // Initialize ImageIO once, without opening a user file before confirmation.
+    static let warmEncoder = Task.detached(priority: .userInitiated) {
+        if let pixel = CGContext(data:nil, width:1, height:1, bitsPerComponent:8,
+            bytesPerRow:4, space:CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage() {
+            _ = try? encode(pixel, compact:true)
+        }
+    }
+    #endif
+
+    private static func encode(_ image: CGImage, compact: Bool) throws -> String {
         let bytes = NSMutableData()
         guard let output = CGImageDestinationCreateWithData(bytes, "public.jpeg" as CFString, 1, nil) else { throw JournalError.storage }
         CGImageDestinationAddImage(output, image, compact ? [kCGImageDestinationLossyCompressionQuality:0.56] as CFDictionary : nil)
@@ -539,7 +554,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     let bridge = JournalBridge()
 
     #if os(macOS)
-    // Keep the selection in AppKit. WebKit receives only an attachment ID.
+    // Keep the selection in AppKit. Return an ID and optional small preview, never the source path.
     private func pickAttachment(audio: Bool, reply: @escaping (Any?, String?) -> Void) {
         guard active, let window = webView?.window, window.attachedSheet == nil else {
             reply(nil, "Picker unavailable")
@@ -551,6 +566,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
+        if !audio { _ = JournalMedia.warmEncoder }
         panel.beginSheetModal(for: window) { result in
             guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
             let selected = String(Int(Date().timeIntervalSince1970 * 1000))
@@ -558,7 +574,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             guard extensions.contains(ext) else { reply(["error":"format"], nil); return }
             Task {
                 do {
-                    let result: [String:String] = try await Task.detached {
+                    let result: [String:String] = try await Task.detached(priority:.userInitiated) {
                         let access = url.startAccessingSecurityScopedResource()
                         defer { if access { url.stopAccessingSecurityScopedResource() } }
                         let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
@@ -566,7 +582,13 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                               (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
                         let data = try Data(contentsOf:url, options:.mappedIfSafe)
                         guard data.count == size else { throw JournalError.storage }
-                        return ["selected":selected,"name":try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)]
+                        let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
+                        var response = ["selected":selected,"name":name]
+                        if !audio {
+                            response["preview"] = try? await JournalMedia.preview(
+                                JournalMedia.folder.appendingPathComponent(name), compact:true)
+                        }
+                        return response
                     }.value
                     reply(result, nil)
                 } catch { reply(nil, "Cannot read attachment") }
