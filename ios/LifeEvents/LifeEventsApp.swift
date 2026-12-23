@@ -554,9 +554,10 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     let bridge = JournalBridge()
 
     #if os(macOS)
+    private var pickingAttachment = false
     // Keep the selection in AppKit. Return an ID and optional small preview, never the source path.
     private func pickAttachment(audio: Bool, reply: @escaping (Any?, String?) -> Void) {
-        guard active, let window = webView?.window, window.attachedSheet == nil else {
+        guard active, !pickingAttachment, let window = webView?.window, window.attachedSheet == nil else {
             reply(nil, "Picker unavailable")
             return
         }
@@ -567,7 +568,12 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         if !audio { _ = JournalMedia.warmEncoder }
-        panel.beginSheetModal(for: window) { result in
+        // Avoid holding WebKit replies behind a document sheet dismissal.
+        // The asynchronous app-modal panel still prevents edits during selection.
+        panel.animationBehavior = .none
+        pickingAttachment = true
+        panel.begin { [weak self] result in
+            self?.pickingAttachment = false
             guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
             let selected = String(Int(Date().timeIntervalSince1970 * 1000))
             let ext = url.pathExtension.lowercased()

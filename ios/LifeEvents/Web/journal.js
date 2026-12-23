@@ -4422,10 +4422,11 @@
     previews.className = 'page-previews'
     box.closest('.le-field').after(previews)
     function attachmentChanged() {
-      renderFiles()
       form.dispatchEvent(new Event('input',{bubbles:true}))
       // A completed picker or unlink is a discrete edit, with no typing delay.
       if (editTimer) flushEdit()
+      // Queue the durable edit before requesting full-resolution thumbnails.
+      renderFiles()
     }
     function renderFiles() {
       const imported = editor.imported
