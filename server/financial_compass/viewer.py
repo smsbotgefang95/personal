@@ -1,4 +1,4 @@
-"""Read the locally saved ledgers and send only display fields to the Mac app."""
+"""Read local ledgers and write only the Mac app's separate review record."""
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
@@ -11,9 +11,9 @@ from zoneinfo import ZoneInfo
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from financial_compass import storage
+    from financial_compass import reviews, storage
 else:
-    from . import storage
+    from . import reviews, storage
 
 
 EASTERN = ZoneInfo("America/New_York")
@@ -104,7 +104,7 @@ def _bank(source, data, attempt, now):
             "warning": warning or ("USD balance unavailable" if current is None else ""),
         }
 
-    for row in data["transactions"].values():
+    for receipt, row in data["transactions"].items():
         key = row["account_id"]
         # Plaid reports debits as positive, including purchases of securities.
         amount = _usd(row, "amount", -1, currency[key])
@@ -119,6 +119,7 @@ def _bank(source, data, attempt, now):
             detail = _label(category.get("primary")).replace("_", " ").capitalize()
         name = _label(row.get("merchant_name") or row.get("name")) or detail or "Transaction"
         transactions.append({
+            "id": _id(accounts[key]["id"], receipt),
             "accountId": accounts[key]["id"], "name": name,
             "date": date.fromisoformat(row["date"]).isoformat(),
             "authorizedDate": date.fromisoformat(row["authorized_date"]).isoformat()
@@ -143,12 +144,13 @@ def _wallet(state, now):
             "balance": state["balances"][name], "calculated": True,
             "updatedAt": updated.isoformat(timespec="seconds"), "warning": warning,
         }
-    for row in state["rows"].values():
+    for receipt, row in state["rows"].items():
         name = row["account"]
         amount = row["value"]
         # The export stores only dates, movement, account and booking status.
         label = "Credit" if amount > 0 else "Debit" if amount < 0 else "Transaction"
         transactions.append({
+            "id": _id(accounts[name]["id"], receipt),
             "accountId": accounts[name]["id"], "date": date.fromisoformat(row["day"]).isoformat(),
             "authorizedDate": None, "name": f"{name} {label.lower()}", "amount": amount,
             "pending": not row["booked"], "detail": "Merchant unavailable",
@@ -156,7 +158,7 @@ def _wallet(state, now):
     return list(accounts.values()), transactions, []
 
 
-def snapshot(now=None):
+def _ledgers(now=None):
     now = now.astimezone(EASTERN) if now else datetime.now(EASTERN)
     accounts, transactions, issues = [], [], []
 
@@ -190,6 +192,38 @@ def snapshot(now=None):
             "accounts": accounts, "transactions": transactions, "issues": issues}
 
 
+def snapshot(now=None):
+    return reviews.display(_ledgers(now))
+
+
+def _unique_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate field")
+    return obj
+
+
+def serve(argv, stream):
+    if not argv:
+        return snapshot()
+    if argv != ["save-review"]:
+        return {"error": "invalid"}
+    data = stream.read(65537)
+    if len(data) > 65536:
+        return {"error": "invalid"}
+    try:
+        request = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_fields)
+    except (ValueError, RecursionError):
+        return {"error": "invalid"}
+    try:
+        return reviews.save(request, _ledgers)
+    except storage.Busy:
+        return {"error": "busy"}
+    except (storage.StorageError, OSError):
+        return {"error": "unavailable"}
+
+
 if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    sys.stdout.buffer.write(json.dumps(snapshot(), allow_nan=False, separators=(",", ":")).encode())
+    output = serve(sys.argv[1:], sys.stdin.buffer)
+    sys.stdout.buffer.write(json.dumps(output, allow_nan=False, separators=(",", ":")).encode())

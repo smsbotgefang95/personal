@@ -2,9 +2,19 @@
 
 Open **Financial Compass** in your Applications folder. Accounts & Transactions opens in **Personal**, including Apple Card and Apple Cash. Switch to **Business** or **All accounts** above the account list. Search and transaction filters apply within that view. Choose an account for its balance and activity, then **All transactions** to return to the group. In a narrow window, use the menu beside Transactions to open the account list.
 
-- Press **⌘F** to search by transaction name, category, institution, account name or last four digits. Use a date range and **Pending** to narrow the results. Dates follow the Eastern calendar. Open a transaction for its full details.
+- Press **⌘F** to search by transaction name, category, tag, note, institution, account name or last four digits. Search for “tax-related” to find flagged transactions. Dates follow the Eastern calendar.
 - Use the eye to hide amounts while the window is open. This still shows transaction names, account labels and last four digits.
 - The bottom of the account list opens sync status. **⌘R** rereads the saved ledgers. The independent daily workers refresh the underlying data. Source update times can be earlier than the time the app read the files.
+
+## Review transactions
+
+Choose **Needs review** to see posted transactions still awaiting your review in this view. Start with **Last 7 days** for a short list. **Pending** switches to transactions that can be edited once they post. Show amounts to edit.
+
+Open a posted transaction to assign a category, add tags and write a note. Use **Tax-related** as a reminder to check an item. Check **Reviewed** when you are done, then choose **Save**. Saving with Reviewed unchecked leaves it in the queue. To reopen a completed item, turn off Needs review, open the item, clear Reviewed and save. **Source details** keeps the original bank information visible.
+
+Use **Split** to divide one transaction among categories. Enter positive amounts for the parts, including for a purchase. They must add up exactly to the transaction. The app keeps its direction and displays the original transaction once. Each part can have a separate note. Tags, the main note and flags apply to the whole transaction. If the saved amount changes, the transaction returns to Needs review and you can adjust the previous parts.
+
+The starting catalog is a one-time local copy of category and tag definitions. Category choices keep their groups, including separate labels for identical names. Disabled categories stay out of the menu. Historical Monarch assignments, notes, tags on individual transactions and review decisions are separate from this catalog. Local edits never change Monarch, QuickBooks, the original ledgers or the 30-day comparison.
 
 ## How to read the amounts
 
@@ -18,7 +28,9 @@ Apple Card and Apple Cash balances are calculated from the starting balances and
 
 Requires macOS 14 or later, Apple command line developer tools to build, and Homebrew Python at `/opt/homebrew/bin/python3` on the Mac running the [Plaid](../../server/financial_compass/PLAID.md) and [Wallet](../../server/financial_compass/WALLET.md) workers. Each worker supplies its existing local Keychain helper and encrypted ledger. No sync credentials, app server, Monarch connection or QuickBooks access are needed by this viewer.
 
-The native window loads only bundled files in a nonpersistent WebKit view. A read request starts the bundled Python reader in isolated mode. It sends display fields through a pipe to the window. It does not write back to either ledger. Avoid running the viewer script in a terminal or logging its output because it contains private account and transaction information.
+The native window loads only bundled files in a nonpersistent WebKit view. It communicates over pipes with the bundled Python reader in isolated mode. The separate encrypted `Plaid/Reviews` record uses the existing local Plaid Keychain helper. Reviews are keyed by source account and transaction ID. A new provider ID starts a new review. A save checks the current posting and revision under a lock before recording an edit. Earlier versions stay in the encrypted record. Avoid running the viewer script in a terminal or logging its output because it contains private account and transaction information.
+
+For a new installation, pass a private catalog in memory to `financial_compass.reviews.seed_catalog(catalog)` once the Plaid helper is installed. The catalog contains `categories` with string `id`, `name`, `group` and boolean `disabled`, plus `tags` with string `id` and `name`. Use the source IDs as strings, including when names repeat. The initializer refuses to overwrite an existing record. Keep all actual categories, tags, notes and transactions outside the source tree. If the record is missing or unreadable, the app still shows source transactions and pauses editing.
 
 Run the standard project icon check from the original workspace against the release checkout before building. In the release checkout, run each build or test command sequentially through the user’s shared build queue. Install jsdom 26 on the Node module path for UI tests. The Python and Node tests use synthetic data.
 
@@ -39,4 +51,12 @@ The optional WebKit layout check uses fictional transactions at seven window wid
 
 ```sh
 xcrun swift macos/FinancialCompass/test_layout.swift macos/FinancialCompass/Web
+```
+
+For a save and reopen check, use a freshly built test app in a private directory `$out`. The harness runs the actual WebKit message handler, packaged viewer and review code against a fictional ledger and test vault. Prepare and compile through the build queue, then run the last command through the visual queue.
+
+```sh
+/opt/homebrew/bin/python3 -IB macos/FinancialCompass/prepare_save_test.py "$out/Financial Compass.app"
+xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library -framework WebKit -framework AppKit "$out/bridge.swift" -o "$out/save-test"
+"$HOME/.codex/build-queue/queue" visual-run "Financial Compass save and reopen" "$out/save-test"
 ```

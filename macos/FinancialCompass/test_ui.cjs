@@ -218,3 +218,147 @@ test('reload clears an out-of-view selection and never leaks another group into 
   assert.equal($('#scopeName').textContent, 'All accounts');
   assert.equal(names().length, 5);
 });
+
+function editable() {
+  const data = snapshot();
+  data.reviewsAvailable = true;
+  data.catalog = {
+    categories:[
+      {id:'a',name:'Other',group:'Travel',disabled:false},
+      {id:'b',name:'Other',group:'Personal',disabled:false},
+      {id:'c',name:'Hidden',group:'Old',disabled:true}
+    ],
+    tags:[{id:'t',name:'Trip <img>'},{id:'u',name:'Work'}]
+  };
+  data.transactions.forEach((row,i) => Object.assign(row,{id:String(i),revision:'initial',review:null}));
+  return data;
+}
+
+test('review uses stable IDs, preserves notes, and filters within the current scope', t => {
+  const data = editable(), { $, set, names, window, messages } = screen(t,data);
+  $('#pending').click();
+  $('#ledger .row').click();
+  assert.equal($('#saveReview'),null);
+  $('#closeDialog').click();
+  $('#needsReview').click();
+  assert.deepEqual(names(),['Deposit','Apple Card debit','Paper']);
+  $('#ledger .row').click();
+  assert.equal($('#category').options.length,3);
+  assert.equal($('#category').hidden,false);
+  assert.equal($('#category').options[1].textContent,'Other · Travel');
+  assert.equal($('#category').options[2].textContent,'Other · Personal');
+  set('#category','b');
+  set('#tag','t');
+  set('#tag','u');
+  $('.chip').click();
+  set('#tag','t');
+  const note = 'Receipt\n  <img onerror=alert()> 🍎';
+  set('#reviewNote',note);
+  $('#reviewed').click();
+  $('#tax').click();
+  window.requestCompassRefresh();
+  assert.deepEqual(messages,['refresh']);
+  $('#saveReview').click();
+  $('#saveReview').click();
+  assert.equal(messages.length,2);
+  assert.ok($('#editor').disabled);
+  const saved = JSON.parse(JSON.stringify(messages[1]));
+  assert.deepEqual(saved,{action:'saveReview',id:'2',revision:'initial',review:{
+    categoryId:'b',tagIds:['u','t'],note,reviewed:true,tax:true,splits:[]
+  }});
+  data.transactions[2].review = saved.review;
+  window.receiveCompass(data);
+  assert.deepEqual(names(),['Apple Card debit','Paper']);
+  $('#needsReview').click();
+  set('#query','receipt trip tax-related other');
+  assert.deepEqual(names(),['Deposit']);
+  assert.ok($('.checked'));
+  $('#ledger .row').click();
+  assert.equal($('#reviewNote').value,note);
+  assert.equal($('#category').value,'b');
+  assert.equal($('img,[onerror]'),null);
+  assert.ok($('#reviewed').checked && $('#tax').checked);
+});
+
+test('split editor validates cents, sums and categories and leaves one source posting', t => {
+  const data = editable();
+  const { $, set, window, messages, names } = screen(t,data);
+  set('#query','paper');
+  $('.row').click();
+  set('#category','a');
+  $('#split').click();
+  assert.equal($('#category').hidden,true);
+  assert.equal($('.part select').value,'a');
+  set('.part .splitAmount','1.01');
+  set('.part textarea','Special receipt');
+  set('.part:last-child .splitAmount','3.55');
+  $('#saveReview').click();
+  assert.equal($('#reviewError').hidden,false);
+  set('.part:last-child select','b');
+  for (const wrong of ['3.54','-3.55','3.550','3e2','0','']) {
+    set('.part:last-child .splitAmount',wrong);
+    $('#saveReview').click();
+    assert.equal(messages.length,1);
+  }
+  $('.allocations .link').click();
+  assert.equal($('.part:last-child .splitAmount').value,'3.55');
+  $('.part:nth-child(2) .removePart').click();
+  set('.part:last-child select','b');
+  $('#saveReview').click();
+  const saved = JSON.parse(JSON.stringify(messages[1].review));
+  assert.equal(saved.categoryId,'');
+  assert.deepEqual(saved.splits,[{categoryId:'a',amount:-101,note:'Special receipt'},{categoryId:'b',amount:-355}]);
+  data.transactions[5].review = saved;
+  window.receiveCompass(data);
+  set('#query','travel special');
+  assert.deepEqual(names(),['Paper']);
+  $('.row').click();
+  assert.equal($('.part:last-child select').value,'b');
+  assert.equal($('.part textarea').value,'Special receipt');
+  assert.equal($('.remaining').textContent,'Total matches');
+  $('#closeDialog').click();
+  $('#privacy').click();
+  $('.row').click();
+  assert.equal($('.splitAmount'),null);
+  assert.doesNotMatch($('#details').textContent,/\$|3\.55/);
+});
+
+test('corrected posting needs review and cannot resave the previous split amounts', t => {
+  const data = editable();
+  Object.assign(data.transactions[2], {reviewChanged:true,
+    previousSplits:[{categoryId:'a',amount:100},{categoryId:'b',amount:200}],
+    review:{categoryId:'',tagIds:[],splits:[],note:'Check',reviewed:false,tax:false}});
+  const { $,messages } = screen(t,data);
+  $('#needsReview').click();
+  $('.row').click();
+  assert.match($('#details').textContent,/posted amount changed/);
+  assert.equal($('#reviewed').checked,false);
+  assert.equal($('.part .splitAmount').value,'1.00');
+  $('#saveReview').click();
+  assert.equal(messages.length,1);
+});
+
+test('an unsuccessful save leaves the draft intact and closing requires explicit discard', t => {
+  const { $, set, window, messages } = screen(t,editable());
+  $('#needsReview').click();
+  $('.row').click();
+  set('#reviewNote','keep this');
+  $('#saveReview').click();
+  $('#closeDialog').click();
+  assert.ok($('#details').open);
+  window.reviewFailed('stale');
+  assert.match($('#reviewError').textContent,/changed/);
+  assert.equal($('#reviewNote').value,'keep this');
+  assert.equal($('#editor').disabled,false);
+  $('#closeDialog').click();
+  assert.equal($('#discard').hidden,false);
+  $('#discard .link').click();
+  assert.equal($('#reviewNote').value,'keep this');
+  $('#closeDialog').click();
+  $('#discard .drop').click();
+  assert.equal($('#details').open,false);
+  window.requestCompassRefresh();
+  $('.row').click();
+  assert.equal($('#details').open,false);
+  assert.equal(messages.length,3);
+});

@@ -2,17 +2,31 @@ import AppKit
 import WebKit
 
 // Keep financial data out of URLs, browser storage, the console and the app bundle.
-private func readSnapshot(at script: URL) -> Data? {
+private func readSnapshot(at script: URL, saving review: Data?) -> Data? {
     let process = Process()
     let pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/python3")
-    process.arguments = ["-I", "-B", script.path]
+    process.arguments = ["-I", "-B", script.path] + (review == nil ? [] : ["save-review"])
     process.environment = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()]
-    process.standardInput = FileHandle.nullDevice
+    let input = review == nil ? nil : Pipe()
+    if let input {
+        // A failed reader must not terminate the app with SIGPIPE.
+        guard fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) == 0 else { return nil }
+        process.standardInput = input
+    } else {
+        process.standardInput = FileHandle.nullDevice
+    }
     process.standardOutput = pipe
     process.standardError = FileHandle.nullDevice
     do {
         try process.run()
+        if let review, let writer = input?.fileHandleForWriting {
+            // Drain output concurrently and always send EOF to the reader.
+            DispatchQueue.global(qos: .userInitiated).async {
+                defer { try? writer.close() }
+                try? writer.write(contentsOf: review)
+            }
+        }
         let data = try pipe.fileHandleForReading.readToEnd()
         process.waitUntilExit()
         return process.terminationStatus == 0 ? data : nil
@@ -28,7 +42,8 @@ final class FinancialCompass: NSObject, NSApplicationDelegate, NSWindowDelegate,
     private let webRoot = Bundle.main.resourceURL!.appendingPathComponent("Web", isDirectory: true)
     private var page: URL { webRoot.appendingPathComponent("index.html") }
     private var window: NSWindow?
-    private var reading = false
+    private var busy = false
+    private var pageGeneration = 0
 
     static func main() {
         let app = NSApplication.shared
@@ -101,7 +116,7 @@ final class FinancialCompass: NSObject, NSApplicationDelegate, NSWindowDelegate,
         view?.configuration.userContentController.removeScriptMessageHandler(forName: "compass")
         window?.contentView = nil
         window = nil
-        reading = false
+        pageGeneration += 1
     }
 
     private func localPage(_ url: URL?) -> Bool {
@@ -116,27 +131,67 @@ final class FinancialCompass: NSObject, NSApplicationDelegate, NSWindowDelegate,
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard webView === window?.contentView else { return }
+        pageGeneration += 1
         webView.loadFileURL(page, allowingReadAccessTo: webRoot)
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "compass", message.body as? String == "refresh",
-              message.webView === window?.contentView, message.frameInfo.isMainFrame,
-              localPage(message.frameInfo.request.url) else { return }
-        reload()
+        guard message.name == "compass", let view = message.webView,
+              view === window?.contentView, message.frameInfo.isMainFrame,
+              localPage(view.url), localPage(message.frameInfo.request.url) else { return }
+        if message.body as? String == "refresh" {
+            if !busy { requestSnapshot(for: view) }
+            return
+        }
+        guard var request = message.body as? [String: Any],
+              request.removeValue(forKey: "action") as? String == "saveReview" else { return }
+        guard !busy else { return reviewFailed("busy", in: view) }
+        guard request.count == 3, request["id"] is String, request["revision"] is String,
+              request["review"] is [String: Any], JSONSerialization.isValidJSONObject(request),
+              let data = try? JSONSerialization.data(withJSONObject: request), data.count <= 65536 else {
+            return reviewFailed("invalid", in: view)
+        }
+        requestSnapshot(for: view, saving: data)
     }
 
     @objc private func reload() {
-        guard !reading, let view = window?.contentView as? WKWebView, localPage(view.url) else { return }
-        reading = true
+        guard !busy, let view = window?.contentView as? WKWebView, localPage(view.url) else { return }
+        view.callAsyncJavaScript("window.requestCompassRefresh()", arguments: [:],
+                                 in: nil, in: .page, completionHandler: nil)
+    }
+
+    private func reviewFailed(_ error: String?, in view: WKWebView) {
+        let code = error.flatMap { ["stale", "invalid", "busy"].contains($0) ? $0 : nil } ?? "unavailable"
+        view.callAsyncJavaScript("window.reviewFailed(code)", arguments: ["code": code],
+                                 in: nil, in: .page, completionHandler: nil)
+    }
+
+    private func requestSnapshot(for view: WKWebView, saving review: Data? = nil) {
+        busy = true
+        let generation = pageGeneration
         let script = Bundle.main.resourceURL!.appendingPathComponent("financial_compass/viewer.py")
         Task { [weak view] in
-            let data = await Task.detached(priority: .userInitiated) { readSnapshot(at: script) }.value
-            guard let view, view === window?.contentView else { return }
-            reading = false
-            guard localPage(view.url) else { return }
-            guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                view.evaluateJavaScript("window.compassFailed()", completionHandler: nil)
+            let data = await Task.detached(priority: .userInitiated) {
+                readSnapshot(at: script, saving: review)
+            }.value
+            busy = false
+            guard let active = window?.contentView as? WKWebView, localPage(active.url) else { return }
+            // A replacement page may have requested data while a save was running.
+            if generation != pageGeneration {
+                requestSnapshot(for: active)
+                return
+            }
+            guard let view, view === active else { return }
+            let response = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            guard let object = response, object["error"] == nil,
+                  object["accounts"] is [Any], object["transactions"] is [Any] else {
+                if review != nil {
+                    reviewFailed(response?["error"] as? String, in: view)
+                } else {
+                    view.callAsyncJavaScript("window.compassFailed()", arguments: [:],
+                                             in: nil, in: .page, completionHandler: nil)
+                }
                 return
             }
             view.callAsyncJavaScript("window.receiveCompass(snapshot)", arguments: ["snapshot": object],
