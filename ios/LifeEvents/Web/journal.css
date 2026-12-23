@@ -1776,6 +1776,15 @@ body {
   text-align: center;
   flex: none;
 }
+#le-banner.le-floating-warning {
+  position: relative;
+  height: 0;
+  z-index: 4;
+}
+#le-banner.le-floating-warning button {
+  background: var(--shade);
+  border-radius: 18px;
+}
 #le-banner:not(:empty) button {
   padding: 5px 10px;
   min-height: 34px;

@@ -4366,13 +4366,16 @@
       el.innerHTML = ''
       return
     }
+    // Timeline already confirms saves with a floating status message.
+    const timeline = !browser && state.view === 'timeline'
+    el.classList.toggle('le-floating-warning', timeline)
     const pending = replica.cache.pending.length
     const trouble = !['Up to date', 'Syncing…', 'Checking for changes'].includes(replica.mode)
     const message = replica.view.conflicts.length
       ? 'Review overlapping edits'
       : trouble
         ? replica.mode
-        : pending
+        : pending && !timeline
           ? 'Saved on this device'
           : ''
     el.innerHTML = message ? btn('sync', esc(message) + I('right', 14), 'le-link') : ''

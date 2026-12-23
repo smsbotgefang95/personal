@@ -7803,7 +7803,7 @@ for (const tool of ['edit','quick-tags','quick-people','quick-mood','quick-place
 }
 
 for (const phone of [true,false]) test('Timeline body saves in place and keeps scroll '+phone, async t=>{
-  const {select,click,remote,data}=await screen(t,phone)
+  const {select,click,remote,data,bridge}=await screen(t,phone)
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
   const box=select('[data-timeline-body="first"]')
   const w=box.ownerDocument.defaultView
@@ -7811,7 +7811,11 @@ for (const phone of [true,false]) test('Timeline body saves in place and keeps s
   box.focus()
   box.innerHTML='<div>First <strong>word</strong></div><ul><li>Second</li></ul>'
   box.dispatchEvent(new w.Event('input',{bubbles:true}))
+  let pendingBanner
+  bridge.beforePush=()=>{ pendingBanner=select('#le-banner').textContent }
   await click('save','first')
+  assert.equal(pendingBanner,'')
+  assert.match(select('#le-status').textContent,/Saved on this device/)
   assert.equal(data().events[0].notes,'First word\nSecond')
   assert.equal(select('#le-scroll').scrollTop,274)
   assert.equal(select('[data-timeline-body="first"] strong').textContent,'word')
