@@ -4727,36 +4727,12 @@
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
   })
-  if (window.lifeMacPicker) main.classList.add('le-mac-timeline')
-  // On Mac, a caret can stay in the note long after the mouse has left.
-  // Allow a short crossing of the gap between the text and its controls.
-  let hoveredItem, hoverTimer
-  function hideFormats() {
-    clearTimeout(hoverTimer)
-    hoveredItem?.classList.remove('le-text-hover')
-    hoveredItem = null
+  if (window.lifeMacPicker) {
+    main.classList.add('le-mac-timeline')
+    // WebKit retains the caret while another window is active.
+    window.addEventListener('blur', () => main.classList.add('le-window-inactive'))
+    window.addEventListener('focus', () => main.classList.remove('le-window-inactive'))
   }
-  main.addEventListener('pointerover', event => {
-    if (event.pointerType !== 'mouse') return
-    const body = event.target.closest('[data-timeline-body]')
-    const item = event.target.closest('.le-item')
-    if (body && item) {
-      hideFormats()
-      hoveredItem = item
-      item.classList.add('le-text-hover')
-    } else if (hoveredItem && item === hoveredItem && event.target.closest('.le-timeline-tools')) {
-      clearTimeout(hoverTimer)
-    }
-  })
-  main.addEventListener('pointerout', event => {
-    if (!hoveredItem || event.pointerType !== 'mouse') return
-    const next = event.relatedTarget
-    if (!next || !hoveredItem.contains(next)) return hideFormats()
-    if (next.closest?.('[data-timeline-body], .le-timeline-tools')) return
-    clearTimeout(hoverTimer)
-    hoverTimer = setTimeout(hideFormats, 220)
-  })
-  window.addEventListener('blur', hideFormats)
   function prepareFormat(event) {
     const button = event.target.closest('[data-do^="quick-style-"]')
     const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')

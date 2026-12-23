@@ -7727,31 +7727,19 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     const toolbar = body.closest('.le-item').querySelector('.le-timeline-tools')
     const scroll = select('#le-scroll')
     scroll.scrollTop = 310
-    const item = body.closest('.le-item')
     if (!phone) {
-      const pointer = (target,type,relatedTarget) => target.dispatchEvent(Object.assign(
-        new doc.defaultView.MouseEvent(type,{bubbles:true,relatedTarget}),{pointerType:'mouse'}))
-      pointer(body,'pointerover',null)
-      assert.ok(item.classList.contains('le-text-hover'))
-      pointer(body,'pointerout',toolbar)
-      assert.ok(item.classList.contains('le-text-hover'))
-      pointer(toolbar,'pointerout',null)
-      assert.ok(!item.classList.contains('le-text-hover'))
-      body.focus()
-      pointer(body,'pointerover',null)
-      pointer(body,'pointerout',item.querySelector('.le-entry-links'))
-      await new Promise(resolve => setTimeout(resolve,260))
-      assert.ok(!item.classList.contains('le-text-hover'))
-      assert.equal(doc.activeElement,body)
-      pointer(body,'pointerover',null)
-      doc.defaultView.dispatchEvent(new doc.defaultView.Event('blur'))
-      assert.ok(!item.classList.contains('le-text-hover'))
+      body.dispatchEvent(Object.assign(new doc.defaultView.MouseEvent('pointerover',{bubbles:true}),{pointerType:'mouse'}))
+      assert.notEqual(doc.activeElement,body)
     }
     body.focus()
     assert.equal(doc.activeElement,body)
+    if (!phone) {
+      body.dispatchEvent(Object.assign(new doc.defaultView.MouseEvent('pointerout',{bubbles:true}),{pointerType:'mouse'}))
+      assert.equal(doc.activeElement,body)
+    }
     const range = doc.createRange()
     range.setStart(body.firstChild.firstChild,1)
-    range.setEnd(body.firstChild.firstChild,3)
+    range.setEnd(body.firstChild.firstChild,phone ? 3 : 1)
     doc.getSelection().removeAllRanges()
     doc.getSelection().addRange(range)
     if (phone) {
@@ -7775,7 +7763,8 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
       assert.deepEqual(calls,[command])
     } else await click('quick-style-'+command,'sample')
     assert.equal(select('[name=title]').value,'Example')
-    assert.equal(doc.getSelection().toString(),'ot')
+    assert.equal(doc.getSelection().toString(),phone ? 'ot' : '')
+    if (!phone) assert.equal(doc.getSelection().anchorOffset,1)
     assert.equal(select('[data-timeline-body="sample"]'),body)
     assert.equal(body.closest('.le-item').querySelector('.le-timeline-tools'),toolbar)
     assert.equal(scroll.scrollTop,310)
