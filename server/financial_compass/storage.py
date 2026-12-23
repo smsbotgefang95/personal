@@ -11,6 +11,7 @@ from contextlib import contextmanager
 ROOT = Path.home() / "Library/Application Support/Financial Compass/QuickBooks Sandbox"
 PRODUCTION_ROOT = ROOT.with_name("QuickBooks Production")
 WALLET_ROOT = ROOT.with_name("Apple Wallet")
+PLAID_ROOT = ROOT.with_name("Plaid")
 MAX_RECORD = 32 * 1024 * 1024
 
 
@@ -122,6 +123,17 @@ class EncryptedStore:
                 os.close(directory)
         finally:
             Path(tmp).unlink(missing_ok=True)
+
+
+class PlaidStore(EncryptedStore):
+    record_format = "plaid-v1"
+
+    def __init__(self, root=PLAID_ROOT, vault=None):
+        location = root.resolve()
+        if any(location.is_relative_to(other.resolve()) or other.resolve().is_relative_to(location)
+               for other in (ROOT, PRODUCTION_ROOT, WALLET_ROOT)):
+            raise StorageError("Separate Plaid storage is required")
+        super().__init__(root, vault)
 
 
 class WalletStore(EncryptedStore):
