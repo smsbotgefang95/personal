@@ -2696,10 +2696,11 @@
       const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4|m4a|mp3|wav))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
-      const label = (/^(m4a|mp3|wav)$/i.test(match[2]) ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
-      const preview = `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
+      const audio = /^(m4a|mp3|wav)$/i.test(match[2])
+      const label = (audio ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
+      const preview = `<button type="button" data-media="${match[1]}" aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
       const offset = raw.appleResources?.length ?? 0
-      if (!editing || (index < offset && (video || /^(m4a|mp3|wav)$/i.test(match[2])))) return preview
+      if (!editing || (index < offset && (video || audio))) return preview
       return `<div class="le-preview">${preview}<button type="button" class="le-unlink" data-index="${index}" aria-label="Remove ${label} from entry">×</button></div>`
     }).join('')
     const location = map && !memoryPins(raw).length ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
