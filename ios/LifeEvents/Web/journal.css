@@ -3534,7 +3534,7 @@ body {
   display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px;
 }
 #le-journal .le-item:has(> [data-timeline-body]):not(.le-text-hover):not(:has(> [data-timeline-body]:focus, .le-format:focus-within))
-  .le-direct-tools .le-format {
+  .le-direct-tools .le-format:not(.le-format-held) {
   display:none;
 }
 #le-journal .le-direct-tools .le-format { margin:0 4px; justify-content:flex-end }

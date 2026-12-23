@@ -7742,7 +7742,26 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     range.setEnd(body.firstChild.firstChild,3)
     doc.getSelection().removeAllRanges()
     doc.getSelection().addRange(range)
-    await click('quick-style-'+command,'sample')
+    if (phone) {
+      const win = doc.defaultView
+      const bar = toolbar.querySelector('.le-format')
+      const button = bar.querySelector('[data-do=quick-style-'+command+']')
+      doc.dispatchEvent(new win.Event('selectionchange'))
+      body.blur()
+      assert.ok(bar.classList.contains('le-format-held'))
+      doc.getSelection().collapse(body.firstChild.firstChild,0)
+      doc.dispatchEvent(new win.Event('selectionchange'))
+      for (const type of ['pointerdown','pointerup']) {
+        button.dispatchEvent(new win.MouseEvent(type,{bubbles:true,cancelable:true}))
+      }
+      doc.elementFromPoint = () => button
+      const end = Object.assign(new win.Event('touchend',{bubbles:true,cancelable:true}),
+        {touches:[],changedTouches:[{clientX:20,clientY:20}]})
+      button.dispatchEvent(end)
+      assert.ok(end.defaultPrevented)
+      assert.equal(doc.activeElement,body)
+      assert.deepEqual(calls,[command])
+    } else await click('quick-style-'+command,'sample')
     assert.equal(select('[name=title]').value,'Example')
     assert.equal(doc.getSelection().toString(),'ot')
     assert.equal(select('[data-timeline-body="sample"]'),body)
