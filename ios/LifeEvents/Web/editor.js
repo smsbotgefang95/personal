@@ -659,6 +659,14 @@ function readJournalText(box) {
   return [lines.join('\n'), styled ? 'rich1:'+JSON.stringify(styles) : '']
 }
 
+function journalFormatButtons() {
+  return [
+    ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
+    ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList'],
+    ['Paragraph break','¶ Paragraph','insertParagraph']
+  ]
+}
+
 function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) {
   const bar = document.createElement('div')
   bar.className = 'le-format'
@@ -720,11 +728,8 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     if (text) document.execCommand('insertText',false,text)
   })
   box.addEventListener('drop', event => event.preventDefault())
-  const commands = [
-    ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
-    ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList']
-  ]
-  const buttons = [...commands, ['Paragraph break','¶ Paragraph','insertParagraph']]
+  const buttons = journalFormatButtons()
+  const commands = buttons.slice(0,-1)
   let saved
   const active = command => command === 'formatBlock'
     ? document.queryCommandValue?.(command)?.toLowerCase() === 'h2'

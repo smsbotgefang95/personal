@@ -310,13 +310,20 @@
     const quick = (name, label, icon = pageIcon(name, 19)) =>
       btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
+    const direct = window.lifeMacPicker
+    const formats = direct ? '<div class="le-format" role="group" aria-label="Formatting">' +
+      journalFormatButtons().map(([name,label,command]) =>
+        btn('quick-style-'+command,label,'',x.id,'aria-label="'+name+'" title="'+name+'"')
+      ).join('') + '</div>' : quick('format','Formatting','Aa')
     const extra = option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
-      option('quick-date','Date and time') + option('quick-mood','Mood and energy') +
-      option('quick-more','Additional details')
-    return '<div class="le-entry-tools le-timeline-tools">' +
+      (direct ? '' : option('quick-date','Date and time') + option('quick-mood','Mood and energy') +
+      option('quick-more','Additional details'))
+    return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' +
+      (direct ? quick('date','Date and time','Date') + quick('mood','Mood and energy') +
+        quick('more','Additional details',pageIcon('details',19)) : '') +
       quick('tags','Tags') + quick('people','People') + quick('photo','Add photo') +
       quick('place','Place') + iconBtn('edit','pen','Edit entry',x.id,19) +
-      quick('format','Formatting','Aa') + entryActions(x, extra) + '</div>'
+      formats + entryActions(x, extra) + '</div>'
   }
   function entryActions(x, extra = '') {
     return `<details class="le-entry-actions">
@@ -3871,7 +3878,10 @@
     form.addEventListener('input',refresh)
     refresh()
     const panels = {date:pair,place,...sections}
-    if (bar) panels.format = bar
+    if (window.lifeMacPicker && bar) {
+      button('format').hidden = true
+      bar.hidden = false
+    } else if (bar) panels.format = bar
     else button('format').hidden = true
     function finishPicker(dialog) {
       // A delayed close event must never submit a replacement editor.
@@ -3957,7 +3967,7 @@
       button(key).onmousedown = e => e.preventDefault()
       button(key).onclick = () => openTool(['tags','people','mood'].includes(key) || element.hidden ? key : null)
     }
-    if (bar) {
+    if (panels.format) {
       // WebKit may blur the body before Aa receives even pointerdown.
       // Track the last editing position while typing, then restore it
       // after the toolbar has changed the layout.
@@ -4600,6 +4610,12 @@
       change('edit', value)
       render()
       const name = action.slice(6)
+      if (name.startsWith('style-')) {
+        const index = journalFormatButtons().findIndex(([, ,command]) => command === name.slice(6))
+        focusDirect({field:'notes'})
+        $('#le-editor .le-format')?.children[index]?.click()
+        return
+      }
       const target = $('.le-top [data-page="'+name+'"]')
       if (target && target.getAttribute('aria-expanded') !== 'true') target.click()
       if (name === 'format') focusDirect({field:'notes'})

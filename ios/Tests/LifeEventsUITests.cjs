@@ -7733,3 +7733,21 @@ for (const phone of [true,false]) test('Edit inside Memory without replacing the
   assert.equal(data().events[0].notes,'Updated 中文')
   assert.ok(data().events[0].bookmarked)
 })
+
+for (const command of ['bold','italic','formatBlock','insertUnorderedList','insertOrderedList','insertParagraph']) {
+  test('Mac direct Timeline formatting '+command, async t => {
+    const {remote,click,select} = await journalScreen(t,false)
+    const doc = select('main').ownerDocument
+    doc.defaultView.lifeMacPicker = true
+    const calls = []
+    doc.execCommand = name => { calls.push(name); return true }
+    await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
+    await click('timeline')
+    assert.equal(select('.le-timeline-tools [data-do=quick-format]'),null)
+    await click('quick-style-'+command,'sample')
+    assert.equal(select('[name=title]').value,'Example')
+    assert.equal(select('[data-page=format]').hidden,true)
+    assert.equal(select('#le-editor .le-format').hidden,false)
+    assert.ok(calls.includes(command),JSON.stringify(calls))
+  })
+}

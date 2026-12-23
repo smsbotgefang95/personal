@@ -3497,3 +3497,12 @@ body {
   #le-journal .le-timeline-tools summary { width:100%; height:44px }
   #le-journal .le-timeline-tools .le-entry-actions { min-width:0 }
 }
+
+#le-journal .le-timeline-tools.le-direct-tools {
+  display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px;
+}
+#le-journal .le-direct-tools .le-format { margin:0 4px; justify-content:flex-end }
+#le-journal .le-timeline-tools.le-direct-tools > button.le-icon,
+#le-journal .le-timeline-tools.le-direct-tools summary { width:36px; height:36px }
+#le-journal .le-direct-tools [data-do=quick-date] { font-size:12px }
+#le-journal [data-page=format][hidden] { display:none !important }
