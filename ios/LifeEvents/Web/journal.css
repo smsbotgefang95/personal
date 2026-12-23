@@ -2035,6 +2035,10 @@ body {
   letter-spacing: normal;
   overflow-wrap: anywhere;
 }
+#le-journal[data-view='timeline'] .le-stream .le-story .le-title-emoji {
+  position: relative;
+  bottom: 0.14em;
+}
 #le-journal .le-story.le-prose h3 {
   font-size: 18px;
 }
