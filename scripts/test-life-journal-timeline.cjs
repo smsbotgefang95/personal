@@ -805,7 +805,8 @@ test('timeline filters, same-day order, local editing and disjoint changes', asy
   assert.deepEqual(ids(), ['08:30'])
   await click('filter', 'journal')
   assert.deepEqual(ids(), ['21:00', '08:30'])
-  assert.match(get('.le-story').textContent, /9:00 PM/)
+  assert.equal(get('.le-story .le-date .le-story-time').textContent, '9:00 PM')
+  assert.doesNotMatch(get('.le-story .le-item').textContent, /9:00 PM/)
   await click('read', '21:00')
   assert.equal(get('.le-detail.le-prose .le-entry-text h2').textContent, 'Original title')
   // Add tag opens the draft editor. Back in direct text editing would save instead.
