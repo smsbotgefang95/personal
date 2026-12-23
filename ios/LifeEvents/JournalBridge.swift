@@ -599,6 +599,7 @@ actor JournalBridge {
             try store(JSONEncoder().encode(photoTimes), to:directory.appendingPathComponent("TimelineTiming.json"))
             return ["ok":true]
         case "read": return try read()
+        case "backgroundRevision": return ["revision":nativeRevision]
         case "resume":
             let snapshot = try read()
             return ["cache": snapshot["cache"] ?? NSNull(), "background": snapshot["background"] ?? NSNull()]
@@ -655,6 +656,15 @@ actor JournalBridge {
                 let result = try await transport.request(key: credential, push: op == "push" ? input : nil,
                                                    action: op == "service" ? input : nil)
                 if op != "service", result["status"] as? Int == 200 { latest = result; scheduleFiles(result,key:credential) }
+                if op == "pull", result["status"] as? Int == 200,
+                   let known = JournalTransport.revision(input["knownRevision"]), known > 0,
+                   JournalTransport.revision(result["revision"]) == known,
+                   let disk = try? Data(contentsOf:cache),
+                   let saved = try? JSONSerialization.jsonObject(with:disk) as? [String:Any],
+                   JournalTransport.revision(saved["revision"]) == known,
+                   let document = saved["data"] as? NSDictionary, document.isEqual(result["data"]) {
+                    return ["status":200,"revision":known,"unchanged":true]
+                }
                 return result
             } catch let error as JournalError {
                 return ["status": 0, "error": error.rawValue]

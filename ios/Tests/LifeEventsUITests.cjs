@@ -8253,3 +8253,27 @@ for (const phone of [false,true]) test('Untagged Review filters older memories a
   await click('tmApply')
   assert.deepEqual(data(),original)
 })
+
+test('open Timeline recovers a suspended watch and ignores its late reply',async t=>{
+  const {bridge,select}=await screen(t,true)
+  const w=select('main').ownerDocument.defaultView
+  const api=w.webkit.messageHandlers.journal
+  const send=api.postMessage.bind(api)
+  let release, count=0, now=w.Date.now()
+  w.Date.now=()=>now
+  api.postMessage=async msg=>{
+    if(msg.op==='watch' && ++count===1) return new Promise(resolve=>{release=resolve})
+    return send(msg)
+  }
+  const stalled=bridge.tick()
+  await bridge.tick()
+  assert.equal(count,1)
+  now+=13000
+  bridge.publish(data=>{data.events[0].journalFiles=[photoFile]})
+  await bridge.tick()
+  assert.equal(count,2)
+  assert.ok(select('[data-media]'))
+  release({status:200,value:{server:1}})
+  await stalled
+  assert.ok(select('[data-media]'))
+})

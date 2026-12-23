@@ -3621,6 +3621,14 @@
       preparedPhoto = {name, result:native({op:'mediaPreview',name,compact:true}).catch(() => null)}
   }
   async function nativeExchange(input) {
+    if (input.op === 'pull' && window.lifeFastCache) {
+      // Keep the unchanged journal out of the WebKit reply on safety polls.
+      const local = replica.cache
+      const reply = await native({...input, knownRevision:local.revision})
+      if (reply?.unchanged && reply.revision === local.revision)
+        return {status:200,revision:local.revision,data:local.data}
+      return reply
+    }
     if (input.op === 'write' && window.lifeFastCache)
       return native({op:'write', serialized:JSON.stringify(input.cache)})
     // Use the compact protocol only for one replacement with an identical base.
@@ -6077,7 +6085,8 @@
     if (e.detail === 'healthLock')return lockHealth()
     if (e.detail === 'financeLock')return lockFinance()
     if (e.detail === 'active') refreshDay()
-    if (!browser && e.detail === 'active') replica.resume()
+    if (!browser && (e.detail === 'active' || e.detail === 'push')) wakeTimeline()
+    else if (e.detail === 'push') replica.sync()
     else if (e.detail === 'active' || e.detail === 'sync') replica.sync()
     else if (e.detail === 'new') run('compose')
     else if (e.detail === 'search') run('search')
@@ -6096,21 +6105,48 @@
   window.addEventListener('online', () => replica.sync())
   // Hold one authenticated request while Timeline is visible. A save wakes it.
   // Keep the normal full exchange as fallback if receipts are unavailable.
-  let checkingTimeline = false, nextTimelineCheck = 0
+  let checkingTimeline = 0, nextTimelineCheck = 0, watchID = 0, lastWatch = 0
+  let waking
+  function wakeTimeline() {
+    if (document.hidden) return
+    if (!window.lifeFastCache || state.view !== 'timeline' || !replica.ready || !replica.paired)
+      return replica.resume()
+    if (waking) return waking
+    // Focus, visibility and silent notifications can arrive together. Adopt a
+    // background save first, otherwise keep the in-flight compact watch alive.
+    waking = native({op:'backgroundRevision'}).then(result => {
+      if (result.revision > replica.cache.revision || replica.cache.pending.length || !replica.lastSync)
+        return replica.resume()
+      nextTimelineCheck = 0
+      return checkTimelineRevision()
+    }).catch(() => replica.resume()).finally(() => { waking = null })
+    return waking
+  }
+  if (!browser && window.lifeFastCache) {
+    document.addEventListener('visibilitychange', wakeTimeline)
+    window.addEventListener('pageshow', e => { if (e.persisted) wakeTimeline() })
+  }
   function canCheckTimeline() {
     return state.view === 'timeline' && !document.hidden && navigator.onLine !== false &&
       replica.ready && replica.paired && !replica.busy && !replica.retryTimer &&
       !saving && replica.cache.revision > 0 && !replica.cache.pending.length
   }
-  if (!browser) setInterval(async function checkTimelineRevision() {
-    if (checkingTimeline || Date.now() < nextTimelineCheck || !canCheckTimeline()) return
-    checkingTimeline = true
+  async function checkTimelineRevision() {
+    const now = Date.now()
+    if (now < nextTimelineCheck || !canCheckTimeline()) return
+    // The server waits at most eight seconds. A suspended WebKit reply must
+    // never own the watch forever. Ignore replies from superseded requests.
+    if (checkingTimeline && now >= checkingTimeline && now - checkingTimeline < 12000) return
+    checkingTimeline = now
+    const id = ++watchID
     nextTimelineCheck = Date.now() + 4000
     try {
       const base = replica.cache.revision
       const result = await native({ op:'watch', revision:base })
+      if (id !== watchID) return
       const {server:revision, index, event, name, preview} = result?.value || {}
       if (result?.status !== 200 || !Number.isSafeInteger(revision)) return
+      lastWatch = Date.now()
       nextTimelineCheck = 0
       if (replica.cache.revision !== base || revision <= base || !canCheckTimeline()) return
       const data = replica.cache.data
@@ -6130,11 +6166,13 @@
           afterPhotoPaint(main,5)
       } else await replica.sync()
     } catch { /* The regular sync handles connectivity and retries. */ }
-    finally { checkingTimeline = false }
-  }, 200)
+    finally { if (id === watchID) checkingTimeline = 0 }
+  }
+  if (!browser) setInterval(checkTimelineRevision, 200)
   setInterval(
     () => {
       refreshDay()
+      if (!browser && canCheckTimeline() && Date.now() - lastWatch < 12000) return
       if (!document.hidden && replica.paired && !replica.busy) replica.sync()
     },
     browser ? 30000 : 60000,
