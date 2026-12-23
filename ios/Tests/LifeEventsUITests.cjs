@@ -24,7 +24,7 @@ const fixtures = [
   { id: 'older', date: '2021-03-01', area: 'Social', title: 'Dinner together', people: 'Test person' },
   { id: 'hidden', date: '2024-05-09', area: 'Social', title: 'Excluded', sourceColumn: 'Hidden' },
 ]
-async function screen(t, phone, drafts, tagCatalog) {
+async function screen(t, phone, drafts, tagCatalog, mac = false) {
   let revision = 1,
     cache = null
   const bridge = { pushes: [], offline: false, drafts }
@@ -58,12 +58,14 @@ async function screen(t, phone, drafts, tagCatalog) {
     observe() {}
   }
   w.HTMLElement.prototype.scrollIntoView = () => {}
+  if (mac) w.lifeMacPicker = true
   w.webkit = {
     messageHandlers: {
       journal: {
         async postMessage(input) {
           if(['dailyLayout','homeLayout'].includes(input.op)){bridge[input.op]=copy(input.layout);return true}
           const msg = copy(input)
+          if(msg.op==='timelineContext'){bridge.timelineContext=msg.editable;return true}
           if(msg.op==='searchPlace')return bridge.places || []
           if(msg.op==='memoryMap'){bridge.map=msg;return true}
           if(msg.op==='openItinerary'){bridge.opened=msg.url;return true}
@@ -7751,9 +7753,8 @@ for (const phone of [true,false]) test('Edit inside Memory without replacing the
 
 for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','insertParagraph']) {
   for (const phone of [true,false]) test((phone ? 'iPhone' : 'Mac')+' direct Timeline formatting '+command, async t => {
-    const {remote,click,select} = await journalScreen(t,phone)
+    const {remote,click,select,bridge} = await screen(t,phone,undefined,[{name:'Health Issues',area:'Health'}],!phone)
     const doc = select('main').ownerDocument
-    doc.defaultView.lifeMacPicker = !phone
     const calls = []
     doc.execCommand = name => { calls.push(name); return true }
     await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
@@ -7775,7 +7776,7 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     }
     const range = doc.createRange()
     range.setStart(body.firstChild.firstChild,1)
-    range.setEnd(body.firstChild.firstChild,phone ? 3 : 1)
+    range.setEnd(body.firstChild.firstChild,3)
     doc.getSelection().removeAllRanges()
     doc.getSelection().addRange(range)
     if (phone) {
@@ -7797,9 +7798,17 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
       assert.ok(end.defaultPrevented)
       assert.equal(doc.activeElement,body)
       assert.deepEqual(calls,[command])
-    } else await click('quick-style-'+command,'sample')
+    } else {
+      const menu = new doc.defaultView.MouseEvent('contextmenu',{bubbles:true,cancelable:true})
+      body.firstChild.dispatchEvent(menu)
+      assert.equal(menu.defaultPrevented,false)
+      assert.equal(bridge.timelineContext,true)
+      doc.defaultView.lifeTimelineFormat(['formatBlock','insertUnorderedList','insertOrderedList','insertParagraph'].indexOf(command))
+      toolbar.closest('.le-story-heading').dispatchEvent(new doc.defaultView.MouseEvent('contextmenu',{bubbles:true}))
+      assert.equal(bridge.timelineContext,false)
+    }
     assert.equal(select('[name=title]').value,'Example')
-    assert.equal(doc.getSelection().toString(),phone ? 'ot' : '')
+    assert.equal(doc.getSelection().toString(),'ot')
     if (!phone) assert.equal(doc.getSelection().anchorOffset,1)
     assert.equal(select('[data-timeline-body="sample"]'),body)
     assert.equal(body.closest('.le-item').querySelector('.le-timeline-tools'),toolbar)
