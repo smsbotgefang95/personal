@@ -3658,3 +3658,10 @@ body {
 @media(max-width:759px) {
   #le-journal .le-story [data-timeline-body] { font-size:16px }
 }
+
+#le-journal[data-view='timeline'] .le-story-heading + .le-note:has(> .le-review-question:first-child) {
+  margin-top: 1px;
+}
+#le-journal[data-view='timeline'] .le-story-heading + .le-note > .le-review-question:first-child {
+  margin-top: 0;
+}
