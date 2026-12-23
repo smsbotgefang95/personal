@@ -318,6 +318,24 @@
   gap: clamp(20px, 3.2cqw, 35px);
   position: relative;
 }
+#le-journal .le-story-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+#le-journal .le-story-heading h3 { min-width: 0; }
+#le-journal .le-story-heading .le-star { flex-shrink: 0; }
+#le-journal .le-date .le-story-time {
+  width: 100%;
+  text-align: center;
+  font: 500 11px/1.25 var(--sans);
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: normal;
+  color: var(--sub);
+}
+#le-journal .le-story-heading:has(.le-timeline-tools) { flex-wrap: wrap; }
 #le-journal .le-story .le-date {
   display: flex;
   align-items: center;

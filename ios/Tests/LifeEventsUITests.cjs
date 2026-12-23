@@ -7687,7 +7687,7 @@ for (const phone of [false,true]) test('Plus opens Journal directly and resumes 
 
 for (const phone of [false,true]) test('Journal list and Memory place links below content, phone='+phone, async t => {
   const {remote, select, click} = await screen(t, phone)
-  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTags:'Walk, Travel',people:'Alex, Ben'}))
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'20:38',entryTags:'Walk, Travel',people:'Alex, Ben'}))
   const card = select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   function check(container) {
     const links = container.querySelector('.le-entry-links')
@@ -7696,6 +7696,9 @@ for (const phone of [false,true]) test('Journal list and Memory place links belo
     assert.equal(links.querySelectorAll('.le-entry-tag').length,2)
     assert.equal(links.querySelectorAll('.le-person').length,2)
   }
+  assert.equal(card.querySelector('.le-date small + .le-story-time').textContent,'8:38 PM')
+  assert.doesNotMatch(card.querySelector('.le-item').textContent,/8:38 PM/)
+  assert.ok(card.querySelector('.le-story-heading [data-do=bookmark]'))
   check(card)
   await click('read','first')
   check(select('.le-detail'))
