@@ -790,8 +790,20 @@ test('editing an untitled journal entry requires a title before saving', async t
   assert.equal(server.data.events.at(-1).notes, 'Updated notes')
 })
 
-test('timeline filters, same-day order, local editing and disjoint changes', async (t) => {
+test('Timeline shows bookmarked and ordinary entries without a Favorites tab', async t => {
   const data = fixture()
+  data.events.push({id: 'saved', date: '2024-04-10', entryType: 'journal', entryTime: '08:30',
+    area: 'Health', title: 'Saved memory', notes: 'Saved', bookmarked: true})
+  const { select, get } = await screen(t, { data })
+  assert.equal(select('.le-stream .le-filters'), null)
+  get('.le-stream [data-do="read"][data-value="first"]')
+  get('.le-stream [data-do="read"][data-value="saved"]')
+  get('[data-do="marks"]')
+})
+
+test('timeline same-day order, local editing and disjoint changes', async (t) => {
+  const data = fixture()
+  data.tagCatalog = [{name: 'Evening', area: 'Health'}]
   for (const entryTime of ['08:30', '21:00']) {
     data.events.push({ id: entryTime, entryType: 'journal', entryTime, notes: 'Test ' + entryTime,
       title: 'Original title', area: 'Health', date: '2024-04-10', bookmarked: entryTime === '08:30' })
@@ -799,12 +811,6 @@ test('timeline filters, same-day order, local editing and disjoint changes', asy
   const { click, field, get, select, focus, server } = await screen(t, { data })
   const ids = () => Array.from(get('.le-stream').querySelectorAll('h3 button'), b => b.dataset.value)
   assert.deepEqual(ids(), ['21:00', '08:30', 'first'])
-  await click('filter', 'event')
-  assert.deepEqual(ids(), ['first'])
-  await click('filter', 'favorites')
-  assert.deepEqual(ids(), ['08:30'])
-  await click('filter', 'journal')
-  assert.deepEqual(ids(), ['21:00', '08:30'])
   assert.equal(get('.le-story .le-date .le-story-time').textContent, '9:00 PM')
   assert.doesNotMatch(get('.le-story .le-item').textContent, /9:00 PM/)
   await click('read', '21:00')
@@ -826,7 +832,7 @@ test('timeline filters, same-day order, local editing and disjoint changes', asy
   assert.equal(select('#le-editor'), null)
   assert.equal(server.data.events.at(-1).title, 'Remote title')
   assert.equal(server.data.events.at(-1).notes, 'Local edit')
-  assert.deepEqual(ids(), ['08:30', '21:00'])
+  assert.deepEqual(ids(), ['08:30', '21:00', 'first'])
 })
 
 test('browser lock hides open entries, rejects a bad code and resumes an unfinished draft', async t => {
@@ -1243,7 +1249,7 @@ for (const phone of [false, true]) test('compact review link includes earlier ye
   const data = fixture()
   data.events[2].entryType = 'journal'
   const { get, click } = await screen(t, { phone, data })
-  assert.equal(get('.le-filters ~ .le-tag-review[data-do="untagged"]').textContent, 'Untagged (3) · All years')
+  assert.equal(get('.le-stream .le-tag-review[data-do="untagged"]').textContent, 'Untagged (3) · All years')
   await click('untagged')
   const filter = get('#le-review-area')
   filter.value = 'Health'
