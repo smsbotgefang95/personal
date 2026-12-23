@@ -40,13 +40,13 @@ private enum JournalMedia {
                   let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: compact ? 320 : 720
+                    kCGImageSourceThumbnailMaxPixelSize: compact ? 240 : 720
                   ] as CFDictionary) else { throw JournalError.storage }
             image = thumb
         }
         let bytes = NSMutableData()
         guard let output = CGImageDestinationCreateWithData(bytes, "public.jpeg" as CFString, 1, nil) else { throw JournalError.storage }
-        CGImageDestinationAddImage(output, image, compact ? [kCGImageDestinationLossyCompressionQuality:0.65] as CFDictionary : nil)
+        CGImageDestinationAddImage(output, image, compact ? [kCGImageDestinationLossyCompressionQuality:0.56] as CFDictionary : nil)
         guard CGImageDestinationFinalize(output) else { throw JournalError.storage }
         return bytes.base64EncodedString()
     }
@@ -390,7 +390,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     func receivePush(background: Bool) async throws -> Bool {
         UserDefaults.standard.set(Int(Date().timeIntervalSince1970), forKey:"lastSilentReceipt")
         if active {
-            command("sync")
+            command("push")
             return false
         }
         if let job { await job.value }
@@ -504,7 +504,18 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         if active && phase != .active { healthOpen = false; healthPreview = nil; command("healthLock"); command("financeLock") }
         active = phase == .active
         if active { retryPushRegistration() }
+        #if os(iOS)
+        // The SwiftUI privacy cover already shields inactive scenes. Do not
+        // detach the WebKit surface for transient picker or Mirroring changes.
+        webView?.isHidden = phase == .background
+        if active {
+            webView?.isUserInteractionEnabled = true
+            webView?.setNeedsLayout()
+            webView?.setNeedsDisplay()
+        }
+        #else
         webView?.isHidden = !active && !(phase == .inactive && timelineVisible)
+        #endif
         if active { command("active") }
         #if os(iOS)
         if phase == .background {

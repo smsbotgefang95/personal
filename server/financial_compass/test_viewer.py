@@ -14,6 +14,11 @@ BANK = "ins_128026"
 
 class ViewerTests(unittest.TestCase):
     def setUp(self):
+        store = self.enterContext(patch.object(viewer.reviews, "ReviewStore"))
+        store.return_value.load.return_value = {
+            "format": "transaction-reviews-v1", "entries": {},
+            "catalog": {"categories": [{"id": "food", "name": "Food", "group": "Expenses",
+                                        "disabled": False}], "tags": []}}
         self.account = {"account_id": "private-account", "name": "Card", "mask": "3210",
                         "official_name": "Example Business Card", "type": "credit",
                         "balances": {"current": 51.23, "iso_currency_code": "USD"}}
@@ -56,11 +61,28 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual([bank["balance"], card["balance"], cash["balance"]], [-5123, -15432, 2345])
         self.assertTrue(cash["calculated"] and card["calculated"])
         apple, charge = result["transactions"]
+        self.assertTrue(result["reviewsAvailable"])
+        self.assertNotEqual(apple["id"], charge["id"])
+        self.assertEqual(charge.pop("id"), self.read()["transactions"][1]["id"])
+        self.assertTrue(charge.pop("revision"))
+        self.assertIsNone(charge.pop("review"))
+        self.assertFalse(charge.pop("reviewChanged"))
         self.assertEqual(apple["accountId"], cash["id"])
         self.assertEqual((apple["amount"], apple["pending"], apple["detail"]), (300, True, "Merchant unavailable"))
         self.assertEqual(charge, {"accountId": bank["id"], "name": "Coffee ••••",
                                   "date": "2026-03-01", "authorizedDate": "2026-02-28",
                                   "amount": -314, "pending": True, "detail": "Food and drink"})
+
+    def test_same_native_key_is_scoped_to_account_and_source(self):
+        self.data["transactions"] = {"private-receipt": self.row}
+        apple, bank = self.read()["transactions"]
+        self.assertNotEqual(apple["id"], bank["id"])
+        self.row.update(amount=5.48, pending=False)
+        posted = self.read()["transactions"][1]
+        self.assertEqual(posted["id"], bank["id"])
+        self.assertNotEqual(posted["revision"], bank["revision"])
+        self.account["account_id"] = self.row["account_id"] = "private-other"
+        self.assertNotEqual(self.read()["transactions"][1]["id"], bank["id"])
 
     def test_business_labels_are_explicit_and_independent_of_account_type(self):
         self.account.update(type="investment", name="Example, LLC", official_name=None)

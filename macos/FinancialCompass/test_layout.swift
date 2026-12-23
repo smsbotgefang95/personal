@@ -39,7 +39,13 @@ const transactions = [
 ].map(([offset,account,name,detail,amount,pending]) => ({
  accountId:String(account),date:'2026-12-'+(21-offset),name,detail,amount,pending
 }));
-window.receiveCompass({asOf, today:'2026-12-21', accounts,transactions,issues:[]});
+transactions.forEach((row,i) => Object.assign(row,{id:String(i),revision:'initial',review:null}));
+const catalog = {
+ categories:[{id:'a',name:'A long category name to fit in a narrow split transaction menu',group:'Personal',disabled:false},
+             {id:'b',name:'Books',group:'Home',disabled:false}],
+ tags:[{id:'trip',name:'Summer trip'},{id:'family',name:'Family'}]
+};
+window.receiveCompass({asOf, today:'2026-12-21', accounts,transactions,issues:[],catalog,reviewsAvailable:true});
 """
 
 let check = """
@@ -70,12 +76,35 @@ q('#range').value='30';
 q('#range').dispatchEvent(new Event('change'));
 check(q('.search').clientWidth >= 130,'search width');
 check([...document.querySelectorAll('.heading,.scope,.tools,.row,#ledger,#main')].every(fits),'main overflow');
-check(!outside(q('#pending')),'pending cutoff');
+check(!outside(q('#pending')) && !outside(q('#needsReview')),'filter cutoff');
 q('.all').click();
 q('[data-view="personal"]').click();
 q('#range').value='all';
 q('#range').dispatchEvent(new Event('change'));
 check([...document.querySelectorAll('.row')].every(fits),'list overflow');
+q('#needsReview').click();
+check(document.querySelectorAll('.row').length===7,'posted for review');
+q('.row').click();
+check(q('#editor') && q('#details').open,'open editor');
+check(q('#category').clientHeight>0 && !q('.part') && q('#tag').clientHeight>0,'visible controls');
+check(['#category','#tag'].every(k => getComputedStyle(q(k)).backgroundImage !== 'none'),'selection indicators');
+q('#category').value='a';
+q('#split').click();
+check(!q('#category').clientHeight && q('.part select').clientHeight>0 && q('.part textarea').clientHeight>0,'visible split fields');
+q('#tag').value='trip';
+q('#tag').dispatchEvent(new Event('change',{bubbles:true}));
+check([...document.querySelectorAll('#details,#editor,.part,.checks,.saveBar,.chips')].every(fits),'editor overflow');
+check(!outside(q('#saveReview')),'save cutoff');
+q('#closeDialog').click();
+q('#discard .drop').click();
+q('#needsReview').click();
+if ([1180,390].includes(innerWidth)) {
+  document.querySelectorAll('.row')[1].click();
+  q('#category').value='b';
+  q('#tag').value='trip';
+  q('#tag').dispatchEvent(new Event('change',{bubbles:true}));
+  q('#reviewed').click();
+}
 return String(innerWidth);
 """
 

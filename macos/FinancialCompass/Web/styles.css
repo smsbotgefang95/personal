@@ -10,7 +10,7 @@
 }
 [hidden] { display:none !important }
 html,body,#shell { height:100%; margin:0; overflow:hidden }
-button,input,select { font:inherit; color:inherit }
+button,input,select,textarea { font:inherit; color:inherit }
 button { cursor:pointer; background:none; padding:0; border:none; text-align:inherit }
 button:disabled { cursor:default }
 button:focus-visible, select:focus-visible, #ledger:focus-visible {
@@ -78,7 +78,7 @@ button, h1, .tools, .brand, .date, .scope { -webkit-user-select:none; user-selec
 #sync.warn #syncIcon { color:#f4c781 }
 #sync > span:last-child { margin-left:auto }
 .top { padding:32px var(--gutter) 15px }
-.heading,.scope,.tools,.search,.period,#pending,.dialogTop { display:flex; align-items:center; gap:10px }
+.heading,.scope,.tools,.search,.period,#pending,#needsReview,.dialogTop { display:flex; align-items:center; gap:10px }
 .heading { gap:5px }
 .heading .round { color:#44655a; border:1px solid var(--edge); margin-left:4px }
 h1,h2 { flex:1; margin:0; font:normal 38px/1.15 Georgia,serif; letter-spacing:-1.1px }
@@ -90,7 +90,7 @@ h1,h2 { flex:1; margin:0; font:normal 38px/1.15 Georgia,serif; letter-spacing:-1
 #balance { font-weight:600; color:var(--ink) }
 #balance::before, #count:not(:empty)::before { content:""; display:inline-block; background:#9dada4; width:3px; height:3px; border-radius:50%; margin:0 9px }
 .tools { gap:11px }
-.search,.period,#pending {
+.search,.period,#pending,#needsReview {
   background:#fff; height:40px; padding:0 13px; gap:9px; border-radius:10px; position:relative;
   border:1px solid #d6ded8; font-size:13px; font-weight:500; white-space:nowrap
 }
@@ -99,10 +99,10 @@ h1,h2 { flex:1; margin:0; font:normal 38px/1.15 Georgia,serif; letter-spacing:-1
 .search input::placeholder { color:#75827c }
 .period select { position:absolute; inset:0; height:100%; width:100%; cursor:pointer; opacity:0 }
 .search:focus-within,.period:focus-within { border-color:var(--green); box-shadow:0 0 0 2px #d4e9de }
-.period svg,#pending svg { width:17px; color:#536e62 }
+.period svg,#pending svg,#needsReview svg { width:17px; color:#536e62 }
 .period [data-icon=down] svg { width:14px }
-.period:hover,#pending:hover { background:#f5f8f4 }
-#pending[aria-pressed=true] { background:#dfefe4; color:#135542; border-color:#92baa8 }
+.period:hover,#pending:hover,#needsReview:hover { background:#f5f8f4 }
+.tools button[aria-pressed=true] { background:#dfefe4; color:#135542; border-color:#92baa8 }
 #notice { color:#855422; margin:12px 0 0; display:flex; align-items:center; gap:7px; font-size:13px }
 #notice:hover { text-decoration:underline }
 #ledger { padding:0 var(--gutter) 36px }
@@ -129,6 +129,10 @@ h1,h2 { flex:1; margin:0; font:normal 38px/1.15 Georgia,serif; letter-spacing:-1
   color:#865414; background:#faedcf; vertical-align:1px; margin-right:6px
 }
 .extra { display:none }
+.checked,.taxFlag { display:inline-flex; align-items:center; margin-right:5px; color:var(--green) }
+.checked svg { width:15px; height:15px; vertical-align:middle }
+.checked { vertical-align:-3px }
+.taxFlag { font-size:11px; font-weight:600; padding:0 5px; background:#e2f0e7; border-radius:4px }
 .empty { text-align:center; margin:10vh auto 0; color:#62746c; max-width:340px }
 .empty svg { margin:auto; width:28px; height:28px; color:#557c6e }
 .empty h2 { font-size:24px; letter-spacing:-.45px; margin:14px auto 8px; color:var(--ink) }
@@ -150,19 +154,69 @@ dt { color:var(--soft); flex:none }
 dd { margin:0; text-align:right; overflow-wrap:anywhere }
 dd small { display:block; color:#8a5617; margin-top:2px; font-size:12px }
 #detailBody .warning { color:#865414 }
+dialog:has(.editor) { width:470px }
+#detailBody .reviewSource { margin-top:3px }
+.editor { padding:0; margin:18px 0 0; border:0; min-width:0; font-size:13px }
+.editor .caption { display:block; font-weight:600 }
+.editor .gap { margin-top:13px }
+.editor :is(select,textarea,.splitAmount) {
+  display:block; width:100%; min-width:0; height:35px; padding:6px 10px; font-weight:400;
+  border:1px solid #cedbd2; border-radius:8px; background-color:white; margin-top:5px
+}
+.editor select[aria-label],.editor #tag {
+  cursor:pointer; appearance:none; padding-right:28px; text-overflow:ellipsis;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23456559' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' width='16' height='16'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") right 9px center no-repeat
+}
+.editor textarea { resize:vertical; height:56px; min-height:44px; max-height:200px }
+.editor .between,.chips,.checks,.checks label,.saveBar,.partFields,.chip {
+  display:flex; gap:8px; align-items:center
+}
+.editor .between { justify-content:space-between }
+.editor .link, .editor .drop { color:var(--green); font-weight:550; padding:2px 0 }
+.editor .drop { color:#9a432c }
+.editor .link:hover,.editor .drop:hover { text-decoration:underline }
+.part { margin:8px 0 }
+.partFields { gap:5px }
+.editor .part textarea { height:32px; min-height:32px; padding:5px 9px; font-size:12px }
+.part select, .part .splitAmount { margin:0 }
+.part .splitAmount { text-align:right; flex:0 0 94px }
+.removePart { color:#6a7972; padding:2px }
+.removePart:disabled { display:none }
+.remaining { color:#96551d }
+.balanced { color:var(--green) }
+.chips { flex-wrap:wrap; gap:5px }
+.chip { background:#dfefe4; color:#145643; padding:4px 8px; border-radius:7px; font-size:12px; overflow-wrap:anywhere; margin-top:5px }
+.chip svg { width:13px; height:13px }
+.checks { margin:15px 0; gap:22px }
+.checks label { gap:6px; cursor:pointer }
+.checks input { margin:0; accent-color:var(--green); width:15px; height:15px }
+.bankDetails { color:var(--soft); font-size:12.5px }
+.bankDetails summary { cursor:pointer; width:fit-content }
+.bankDetails dl { margin:8px 0; color:var(--ink) }
+.bankDetails dl > div { padding:7px 0 }
+#discard { margin:14px 0 0; background:#faf0e2; padding:10px; border-radius:8px }
+.saveBar { border-top:1px solid var(--edge); margin-top:16px; padding-top:14px; justify-content:flex-end }
+.saveBar button { text-align:center; min-width:82px; border-radius:9px; font-weight:550; padding:9px 15px }
+.saveBar .save { color:white; background:#15644f }
+.saveBar .save:hover { background:var(--pine) }
+.saveBar .cancel:hover { background:#e8efea }
+.editor:disabled { opacity:.72 }
 .narrow { display:none }
 @media(max-width:1050px) {
   :root { --gutter:24px }
   .row { gap:10px }
   .source { max-width:27%; font-size:12px }
   .row .money { min-width:87px }
+  .tools { gap:7px }
+  .period,#pending,#needsReview { gap:6px; padding:0 10px }
+  #needsReview [data-icon] { display:none }
 }
 @media(min-width:821px) and (max-width:930px), (max-width:635px) {
   .source,.category { display:none }
   .extra { display:inline }
   .tools { gap:7px }
   .search,.period,#pending { padding:0 10px; gap:6px }
-  .period [data-icon=calendar] { display:none }
+  .period [data-icon=calendar],#pending [data-icon] { display:none }
 }
 @media(max-width:820px) {
   #shell { grid-template-columns:100% }
@@ -179,8 +233,9 @@ dd small { display:block; color:#8a5617; margin-top:2px; font-size:12px }
   :root { --gutter:17px }
   .tools { flex-wrap:wrap; gap:9px }
   .search { flex-basis:100% }
-  .period,#pending { height:34px; padding:0 12px }
-  .period [data-icon=calendar] { display:inline }
+  .period,#pending,#needsReview { height:34px; padding:0 11px }
+  .period { margin-right:auto }
+  dialog:has(.editor) { padding:18px; max-height:94vh }
   .tile { width:31px; height:31px; border-radius:10px }
   .row .money { min-width:0; font-size:13.5px }
   .row .primary { font-size:14px }

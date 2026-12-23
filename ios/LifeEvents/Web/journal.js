@@ -401,20 +401,18 @@
   }
   function timelineTools(x) {
     const quick = (...args) => timelineShortcut(x, ...args)
-    const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
     const direct = !browser
     const formats = direct ? '<div class="le-format" role="group" aria-label="Formatting">' +
       timelineFormatButtons().map(([name,label,command]) =>
         btn('quick-style-'+command,'<span>'+label+'</span>','',x.id,'aria-label="'+name+'" title="'+name+'"')
       ).join('') + '</div>' : quick('format','Formatting','Aa')
-    const extra = option('edit','Edit entry') + option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
-      (direct ? '' : option('quick-date','Date and time')) +
-      option('quick-more','Additional details')
-    return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' +
-      quick('photo','Add photo') +
-      quick('place','Place') +
-      (direct ? quick('date','Date and time','Date') : '') +
-      formats + entryActions(x, extra) + '</div>'
+    return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' + formats + '</div>'
+  }
+  function timelineMenu(x) {
+    const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
+    return entryActions(x, option('quick-photo','Add photo') + option('quick-place','Location') +
+      option('quick-date','Date and time') + option('edit','Edit entry') +
+      option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') + option('quick-more','Additional details'))
   }
   function entryActions(x, extra = '') {
     return `<details class="le-entry-actions">
@@ -503,7 +501,7 @@
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -2866,6 +2864,21 @@
     return place + location + (items ? `<div class="le-media">${items}</div>` : '')
   }
 
+  async function loadThumbnail(button, attempt = 0) {
+    if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
+    try {
+      const image = button.querySelector('img')
+
+      image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
+      image.hidden = false
+    } catch (error) {
+      // The entry revision can arrive before its separate file upload.
+      // Retry only linked journal media, never missing imported originals.
+      if (button.hasAttribute('data-journal-file') && button.isConnected &&
+          String(error).includes('missing') && attempt < 8)
+        setTimeout(() => loadThumbnail(button, attempt + 1), 150 * 2 ** attempt)
+    }
+  }
   let mediaObserver
   function loadMedia(main) {
     mediaObserver?.disconnect()
@@ -2883,24 +2896,9 @@
         catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
       }
     }
-    async function preview(button, attempt = 0) {
-      if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
-      try {
-        const image = button.querySelector('img')
-
-        image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
-        image.hidden = false
-      } catch (error) {
-        // The entry revision can arrive before its separate file upload.
-        // Retry only linked journal media, never missing imported originals.
-        if (button.hasAttribute('data-journal-file') && button.isConnected &&
-            String(error).includes('missing') && attempt < 8)
-          setTimeout(() => preview(button, attempt + 1), 150 * 2 ** attempt)
-      }
-    }
     if (!buttons.length) return
     if (!window.IntersectionObserver) {
-      buttons.forEach(button => preview(button))
+      buttons.forEach(button => loadThumbnail(button))
       return
     }
     let queue = Promise.resolve()
@@ -2908,7 +2906,7 @@
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue
         observer.unobserve(target)
-        queue = queue.then(() => preview(target))
+        queue = queue.then(() => loadThumbnail(target))
       }
     }, { rootMargin: '400px 0px' })
     buttons.forEach(button => mediaObserver.observe(button))
@@ -3574,7 +3572,8 @@
   const browser = window.LifeJournalWeb
   // The authenticated watch already has the committed revision. Show its
   // attachment on the matching card while the local snapshot is persisted.
-  function showLivePhoto(previous,event) {
+  let liveCard
+  function showLivePhoto(previous,event,revision) {
     if (!window.lifeFastCache || editor || event.deletedAt || event.archived ||
         !Journal.equal({...previous,journalFiles:event.journalFiles},event)) return
     const body = Array.from(main.querySelectorAll('[data-timeline-body]'))
@@ -3600,6 +3599,7 @@
         }
       }
     } else grid?.remove()
+    liveCard = {body,revision,event,base:replica.cache}
     if (previous.journalFiles?.some(n => !event.journalFiles?.includes(n))) afterPhotoPaint(body,5)
   }
   function afterPhotoPaint(el,stage) {
@@ -3621,6 +3621,14 @@
       preparedPhoto = {name, result:native({op:'mediaPreview',name,compact:true}).catch(() => null)}
   }
   async function nativeExchange(input) {
+    if (input.op === 'pull' && window.lifeFastCache) {
+      // Keep the unchanged journal out of the WebKit reply on safety polls.
+      const local = replica.cache
+      const reply = await native({...input, knownRevision:local.revision})
+      if (reply?.unchanged && reply.revision === local.revision)
+        return {status:200,revision:local.revision,data:local.data}
+      return reply
+    }
     if (input.op === 'write' && window.lifeFastCache)
       return native({op:'write', serialized:JSON.stringify(input.cache)})
     // Use the compact protocol only for one replacement with an identical base.
@@ -4643,6 +4651,15 @@
   let snapshot
   if (!browser) replica.onVerified = async () => {
     snapshot = null
+    if (window.lifeFastCache && state.view === 'timeline') {
+      // A dashboard receipt must not keep the next live edit waiting.
+      const revision = replica.cache.revision
+      native({op:'dashboard'}).then(result => {
+        if (revision === replica.cache.revision && result?.status === 200 && result.value?.rows)
+          snapshot = {...result.value,fetched:Date.now()}
+      }).catch(() => {})
+      return
+    }
     try {
       const result = await native({ op: 'dashboard' })
       if (result?.status === 200 && result.value?.rows)
@@ -4820,6 +4837,21 @@
     if (!replica.ready) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
+    }
+    // Keep the newly decoded card, scroll position and controls intact on
+    // receipt. Only a single, exact, server-confirmed attachment change qualifies.
+    if (liveCard && replica.cache !== liveCard.base) {
+      const {body,revision,event,base} = liveCard
+      liveCard = null
+      if (body.isConnected && !editor && !saving && state.view === 'timeline' &&
+          renderedCache === base && replica.cache.revision === revision &&
+          !replica.cache.pending.length && replica.cache.data.events.includes(event) &&
+          updateAttachmentIndex(replica.view.data)) {
+        for (const button of body.parentElement.querySelectorAll('[data-journal-file]')) {
+          if (button.dataset.media === livePreview?.name) loadThumbnail(button)
+        }
+        return banner()
+      }
     }
     // Refresh the picker and captions without replacing the live draft or caret.
     if (renderedCache !== replica.cache)
@@ -5195,7 +5227,7 @@
     }
     const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
     if (editHere &&
-        Array.from(main.querySelectorAll('.le-timeline-tools [data-do=edit], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
+        Array.from(main.querySelectorAll('.le-story-heading [data-do=edit], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
       if (editor && !await leaveDraft(false)) return
       const offset = scroller.scrollTop
       if (!state.timelineEdit) change('timeline',value)
@@ -6077,7 +6109,8 @@
     if (e.detail === 'healthLock')return lockHealth()
     if (e.detail === 'financeLock')return lockFinance()
     if (e.detail === 'active') refreshDay()
-    if (!browser && e.detail === 'active') replica.resume()
+    if (!browser && (e.detail === 'active' || e.detail === 'push')) wakeTimeline()
+    else if (e.detail === 'push') replica.sync()
     else if (e.detail === 'active' || e.detail === 'sync') replica.sync()
     else if (e.detail === 'new') run('compose')
     else if (e.detail === 'search') run('search')
@@ -6096,21 +6129,48 @@
   window.addEventListener('online', () => replica.sync())
   // Hold one authenticated request while Timeline is visible. A save wakes it.
   // Keep the normal full exchange as fallback if receipts are unavailable.
-  let checkingTimeline = false, nextTimelineCheck = 0
+  let checkingTimeline = 0, nextTimelineCheck = 0, watchID = 0, lastWatch = 0
+  let waking
+  function wakeTimeline() {
+    if (document.hidden) return
+    if (!window.lifeFastCache || state.view !== 'timeline' || !replica.ready || !replica.paired)
+      return replica.resume()
+    if (waking) return waking
+    // Focus, visibility and silent notifications can arrive together. Adopt a
+    // background save first, otherwise keep the in-flight compact watch alive.
+    waking = native({op:'backgroundRevision'}).then(result => {
+      if (result.revision > replica.cache.revision || replica.cache.pending.length || !replica.lastSync)
+        return replica.resume()
+      nextTimelineCheck = 0
+      return checkTimelineRevision()
+    }).catch(() => replica.resume()).finally(() => { waking = null })
+    return waking
+  }
+  if (!browser && window.lifeFastCache) {
+    document.addEventListener('visibilitychange', wakeTimeline)
+    window.addEventListener('pageshow', e => { if (e.persisted) wakeTimeline() })
+  }
   function canCheckTimeline() {
     return state.view === 'timeline' && !document.hidden && navigator.onLine !== false &&
       replica.ready && replica.paired && !replica.busy && !replica.retryTimer &&
       !saving && replica.cache.revision > 0 && !replica.cache.pending.length
   }
-  if (!browser) setInterval(async function checkTimelineRevision() {
-    if (checkingTimeline || Date.now() < nextTimelineCheck || !canCheckTimeline()) return
-    checkingTimeline = true
+  async function checkTimelineRevision() {
+    const now = Date.now()
+    if (now < nextTimelineCheck || !canCheckTimeline()) return
+    // The server waits at most eight seconds. A suspended WebKit reply must
+    // never own the watch forever. Ignore replies from superseded requests.
+    if (checkingTimeline && now >= checkingTimeline && now - checkingTimeline < 12000) return
+    checkingTimeline = now
+    const id = ++watchID
     nextTimelineCheck = Date.now() + 4000
     try {
       const base = replica.cache.revision
       const result = await native({ op:'watch', revision:base })
+      if (id !== watchID) return
       const {server:revision, index, event, name, preview} = result?.value || {}
       if (result?.status !== 200 || !Number.isSafeInteger(revision)) return
+      lastWatch = Date.now()
       nextTimelineCheck = 0
       if (replica.cache.revision !== base || revision <= base || !canCheckTimeline()) return
       const data = replica.cache.data
@@ -6122,7 +6182,7 @@
           ? {name,preview} : null
         const removed = data.events[index].journalFiles?.find(n => !event.journalFiles?.includes(n))
         const wasVisible = removed && Array.from(main.querySelectorAll('[data-media]')).some(b => b.dataset.media === removed)
-        if (livePreview || removed) showLivePhoto(data.events[index],event)
+        if (livePreview || removed) showLivePhoto(data.events[index],event,revision)
         await replica.sync(false, {status:200,revision,data:{...data,events}})
         if (replica.cache.revision === base && !editor && state.view === 'timeline') render(scroller.scrollTop)
         if (wasVisible && replica.cache.revision === revision &&
@@ -6130,11 +6190,19 @@
           afterPhotoPaint(main,5)
       } else await replica.sync()
     } catch { /* The regular sync handles connectivity and retries. */ }
-    finally { checkingTimeline = false }
-  }, 200)
+    finally {
+      if (id === watchID) {
+        checkingTimeline = 0
+        if (window.lifeFastCache && !nextTimelineCheck && canCheckTimeline())
+          setTimeout(checkTimelineRevision, 0)
+      }
+    }
+  }
+  if (!browser) setInterval(checkTimelineRevision, 200)
   setInterval(
     () => {
       refreshDay()
+      if (!browser && canCheckTimeline() && Date.now() - lastWatch < 12000) return
       if (!document.hidden && replica.paired && !replica.busy) replica.sync()
     },
     browser ? 30000 : 60000,

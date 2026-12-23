@@ -101,7 +101,7 @@ async function screen(t, phone, drafts, tagCatalog) {
             return { ok: true }
           }
           if (msg.op === 'write') {
-            cache = msg.cache
+            cache = msg.serialized ? JSON.parse(msg.serialized) : msg.cache
             return { ok: true }
           }
           if (bridge.offline) return { status: 0 }
@@ -7681,12 +7681,19 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   const tools = select('.le-timeline-tools')
   assert.ok(tools,select('main').textContent.slice(0,450))
   assert.deepEqual([...tools.children].map(el=>el.dataset.do || el.tagName),
-    ['quick-photo','quick-place','quick-date','DIV','DETAILS'])
+    ['DIV'])
+  const heading = tools.closest('.le-story-heading')
+  const menu = heading.querySelector('h3 + details')
+  assert.ok(menu)
+  menu.querySelector('summary').click()
+  assert.ok(menu.open)
+  assert.deepEqual([...menu.querySelectorAll('button')].slice(0,3).map(b=>b.dataset.do),
+    ['quick-photo','quick-place','quick-date'])
   assert.equal(tools.closest('.le-item').querySelectorAll('.le-link-row > .le-icon').length,2)
-  assert.equal(tools.querySelector('details [data-do=quick-more]').textContent,'Additional details')
-  assert.ok(tools.querySelector('details [data-do=edit]'))
+  assert.equal(heading.querySelector('details [data-do=quick-more]').textContent,'Additional details')
+  assert.ok(heading.querySelector('details [data-do=edit]'))
   assert.equal(tools.querySelector('[data-do=quick-style-bold],[data-do=quick-style-italic]'),null)
-  assert.ok(tools.querySelector('details [data-do=bookmark]'))
+  assert.ok(heading.querySelector('details [data-do=bookmark]'))
   await click('quick-place','sample')
   assert.ok(select('dialog.le-place-only[open] [name=journalPlace]'))
   assert.equal(select('#le-editor'),null)
@@ -8252,4 +8259,54 @@ for (const phone of [false,true]) test('Untagged Review filters older memories a
   await click('tmUndo')
   await click('tmApply')
   assert.deepEqual(data(),original)
+})
+
+test('open Timeline recovers a suspended watch and ignores its late reply',async t=>{
+  const {bridge,select}=await screen(t,true)
+  const w=select('main').ownerDocument.defaultView
+  const api=w.webkit.messageHandlers.journal
+  const send=api.postMessage.bind(api)
+  let release, count=0, now=w.Date.now()
+  w.Date.now=()=>now
+  api.postMessage=async msg=>{
+    if(msg.op==='watch' && ++count===1) return new Promise(resolve=>{release=resolve})
+    return send(msg)
+  }
+  const stalled=bridge.tick()
+  await bridge.tick()
+  assert.equal(count,1)
+  now+=13000
+  bridge.publish(data=>{data.events[0].journalFiles=[photoFile]})
+  await bridge.tick()
+  assert.equal(count,2)
+  assert.ok(select('[data-media]'))
+  release({status:200,value:{server:1}})
+  await stalled
+  assert.ok(select('[data-media]'))
+})
+for (const phone of [true,false]) test('open Timeline updates a visible photo without replacing the card '+phone,async t=>{
+ const {bridge,remote,select,cache}=await screen(t,phone)
+ await remote(d=>Object.assign(d.events[0],{entryType:'journal',journalFiles:[]}))
+ const w=select('main').ownerDocument.defaultView
+ w.lifeFastCache=true
+ w.HTMLImageElement.prototype.decode=async()=>{}
+ const api=w.webkit.messageHandlers.journal, send=api.postMessage.bind(api)
+ let writes=0
+ api.postMessage=async msg=>{
+  if(msg.op==='mediaPreview')throw Error('missing')
+  if(msg.op==='write'){
+   assert.equal(typeof msg.serialized,'string')
+   assert.equal(!!select('[data-media]'),writes===0)
+   writes++
+  }
+  return send(msg)
+ }
+ for(const files of [[photoFile],[]]){
+  bridge.publish(d=>{d.events[0].journalFiles=files})
+  Object.assign(bridge.dashboard,{index:0,event:{...cache().data.events[0],journalFiles:files},name:photoFile,preview:'AQID'})
+  await bridge.tick()
+  assert.equal(!!select('[data-media]'),!!files.length)
+  assert.deepEqual(copy(cache().data.events[0].journalFiles),files)
+ }
+ assert.equal(writes,2)
 })

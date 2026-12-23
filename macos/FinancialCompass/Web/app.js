@@ -47,6 +47,9 @@
   const span = (classes, ...parts) => node('span', classes, ...parts);
   const ledger = byId('ledger'), nav = byId('accounts'), query = byId('query');
   const range = byId('range'), pending = byId('pending'), privacy = byId('privacy');
+  const needsReview = byId('needsReview');
+  const categories = new Map(), tagNames = new Map();
+  let saving = false, dirty = false;
   const scope = byId('scopeName'), dialog = byId('details'), sync = byId('sync');
   const compact = window.matchMedia('(max-width:820px)');
   const usd = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD' });
@@ -180,6 +183,11 @@
     }
     return t => first <= t.date && t.date <= end;
   }
+  function categoryLabel(review) {
+    if (!review) return '';
+    if (review.splits.length) return review.splits.map(s => categories.get(s.categoryId)).join(' · ');
+    return categories.get(review.categoryId) || '';
+  }
   function render(keepPosition = false) {
     if (!snapshot) return;
     const a = accounts.get(selected), scroll = ledger.scrollTop;
@@ -196,6 +204,7 @@
     if (issue) note.replaceChildren(icon('warning'), issue, icon('right'));
     const words = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const onlyPending = pending.getAttribute('aria-pressed') === 'true';
+    const onlyUnreviewed = needsReview.getAttribute('aria-pressed') === 'true';
     const inPeriod = matchesPeriod();
     byId('when').textContent = range.selectedOptions[0].textContent;
     const fragment = document.createDocumentFragment();
@@ -203,11 +212,15 @@
     const yesterday = shift(snapshot.today, -1);
     for (const t of snapshot.transactions) {
       if ((selected && t.accountId !== selected) || (onlyPending && !t.pending) || !inPeriod(t)) continue;
+      if (onlyUnreviewed && (t.pending || t.review?.reviewed)) continue;
       const account = accounts.get(t.accountId);
       if (!account) continue;
+      const category = categoryLabel(t.review);
       const source = shortName(account) + (account.business ? ' · Business' : '');
       if (words.length) {
-        const text = [t.name, t.detail, fullName(account), groups[account.kind],
+        const text = [t.name, t.detail, category, t.review?.note, t.review?.tax ? 'Tax-related' : '',
+          ...(t.review?.splits || []).map(part => part.note),
+          ...(t.review?.tagIds || []).map(id => tagNames.get(id)), fullName(account), groups[account.kind],
           account.business ? 'Business' : 'Personal', t.date].join(' ').toLowerCase();
         if (!words.every(word => text.includes(word))) continue;
       }
@@ -220,8 +233,17 @@
       }
       const line = span('secondary');
       if (t.pending) line.append(span('pill','Pending'));
-      line.append(span('category', t.detail || (account.kind === 'credit' ? 'Card activity' : 'Account activity')),
-        span('extra', source));
+      else if (t.reviewChanged) line.append(span('pill','Amount changed'));
+      else if (t.review?.reviewed) {
+        const check = span('checked', icon('good'));
+        check.setAttribute('role','img');
+        check.setAttribute('aria-label','Reviewed');
+        check.title = 'Reviewed';
+        line.append(check);
+      }
+      if (t.review?.tax) line.append(span('taxFlag','Tax'));
+      line.append(span('category', category || t.detail || (account.kind === 'credit' ? 'Card activity' : 'Account activity')),
+        span('extra', category ? category + ' · ' + source : source));
       const row = node('button', 'row', tile(t,account),
         span('copy', span('primary',t.name), line), span('source',source), money(t.amount,true));
       row.onclick = () => showTransaction(t,account);
@@ -233,7 +255,7 @@
       fragment.append(empty('No ' + views[view].toLowerCase(), 'Choose a different account view.',
         'Show all accounts', () => switchView('all')));
     } else if (!count) {
-      const filtered = words.length || range.value !== 'all' || onlyPending;
+      const filtered = words.length || range.value !== 'all' || onlyPending || onlyUnreviewed;
       const title = !accounts.size ? 'Accounts unavailable' : filtered ? 'No matching transactions' : 'No saved transactions';
       const message = !accounts.size ? 'Check sync status for details.' : filtered ?
         'Try a different search or date range.' : 'There’s no activity in the saved history for this selection.';
@@ -252,10 +274,12 @@
     query.value = '';
     range.value = 'all';
     pending.setAttribute('aria-pressed','false');
+    needsReview.setAttribute('aria-pressed','false');
     render();
   }
 
   function show(title, ...elements) {
+    dirty = false;
     byId('detailTitle').textContent = title;
     byId('detailBody').replaceChildren(...elements);
     dialog.showModal();
@@ -265,6 +289,7 @@
     return node('div','',node('dt','',label),node('dd','',...values));
   }
   function showTransaction(t,a) {
+    if (byId('reload').disabled) return;
     const fields = node('dl','',pair('Account', fullName(a) + (a.business ? ' · Business' : '')),
       pair('Status', t.pending ? 'Pending' : 'Posted'),
       pair(t.pending ? 'Date' : 'Posted',fullDate.format(dateOf(t.date))));
@@ -277,8 +302,221 @@
     if (a.warning) notes.push(node('p','warning',a.warning));
     if (a.calculated) notes.push(node('p','','Apple Wallet balances are calculated. This export has no merchant names.'));
     if (a.kind === 'investment') notes.push(node('p','','The amount shows cash moving into or out of the investment account’s cash balance.'));
-    show(t.name,money(t.amount,true),fields,...notes);
+    if (t.pending || !snapshot.reviewsAvailable || hidden) {
+      if (t.pending) notes.push(node('p','','You can review this transaction once it posts.'));
+      else if (hidden) notes.push(node('p','','Show amounts to edit this transaction.'));
+      show(t.name,money(t.amount,true),fields,...notes);
+      return;
+    }
+    const bank = node('details','bankDetails',node('summary','','Source details'),fields,...notes);
+    const subtitle = node('p','reviewSource',shortName(a) + ' · ' + fullDate.format(dateOf(t.date)));
+    show(t.name,money(t.amount,true),subtitle,editor(t,bank));
   }
+  function option(id, text) {
+    const item = node('option','',text);
+    item.value = id;
+    return item;
+  }
+  function categoryMenu(value, label) {
+    const select = node('select','',option('', 'Choose a category'));
+    select.setAttribute('aria-label',label);
+    const groups = new Map();
+    for (const c of snapshot.catalog.categories) {
+      if (c.disabled) continue;
+      if (!groups.has(c.group)) {
+        const group = node('optgroup','');
+        group.label = c.group;
+        groups.set(c.group,group);
+        select.append(group);
+      }
+      groups.get(c.group).append(option(c.id,categories.get(c.id)));
+    }
+    select.value = value;
+    return select;
+  }
+  function checkBox(id,value) {
+    const field = node('input','');
+    field.id = id;
+    field.type = 'checkbox';
+    field.checked = !!value;
+    return field;
+  }
+  function cents(text) {
+    if (!/^(?:\d{1,13}(?:\.\d{0,2})?|\.\d{1,2})$/.test(text.trim())) return 0;
+    const [whole, fraction = ''] = text.trim().split('.');
+    return Number(whole) * 100 + Number(fraction.padEnd(2,'0'));
+  }
+  function editor(t,bank) {
+    const saved = t.review, total = Math.abs(t.amount);
+    const panel = node('fieldset','editor');
+    panel.id = 'editor';
+    const alert = node('p','warning');
+    alert.id = 'reviewError';
+    alert.setAttribute('role','alert');
+    alert.hidden = true;
+    function changed() {
+      dirty = true;
+      alert.hidden = true;
+      discard.hidden = true;
+    }
+    panel.oninput = panel.onchange = changed;
+    if (t.reviewChanged) panel.append(node('p','warning','The posted amount changed. Check the details before saving.'));
+
+    const category = categoryMenu(saved?.categoryId || '', 'Category');
+    category.id = 'category';
+    const split = node('button','link','Split');
+    split.id = 'split';
+    const parts = node('div','parts');
+    const add = node('button','link','+ Add part'), remaining = span('remaining');
+    const allocations = node('div','allocations',parts,node('div','between',add,remaining));
+    const originals = t.previousSplits || saved?.splits || [];
+    let splitting = originals.length > 0;
+    const inputs = [];
+    function updateParts() {
+      category.hidden = splitting;
+      allocations.hidden = !splitting;
+      split.textContent = splitting ? 'Use one category' : 'Split';
+      split.hidden = total < 2 && !splitting;
+      add.hidden = inputs.length >= 20;
+      let left = total;
+      inputs.forEach(({menu,amount,remove,partNote}, i) => {
+        left -= cents(amount.value);
+        menu.setAttribute('aria-label','Part ' + (i+1) + ' category');
+        amount.setAttribute('aria-label','Part ' + (i+1) + ' amount in dollars');
+        partNote.setAttribute('aria-label','Part ' + (i+1) + ' note');
+        remove.setAttribute('aria-label','Remove part ' + (i+1));
+        remove.disabled = inputs.length === 2;
+      });
+      remaining.textContent = left === 0 ? 'Total matches' : left < 0 ?
+        'Over by ' + usd.format(-left / 100) : usd.format(left / 100) + ' left';
+      remaining.classList.toggle('balanced',left === 0);
+      return left;
+    }
+    function addPart(categoryId = '', value = 0, text = '') {
+      const menu = categoryMenu(categoryId,'Part category');
+      const amount = node('input','splitAmount');
+      amount.inputMode = 'decimal';
+      amount.placeholder = '0.00';
+      amount.autocomplete = 'off';
+      amount.value = value ? (Math.abs(value)/100).toFixed(2) : '';
+      amount.oninput = updateParts;
+      const remove = node('button','removePart',icon('x'));
+      const partNote = noteField('Part note (optional)',text,500);
+      partNote.rows = 1;
+      const row = node('div','part',node('div','partFields',menu,amount,remove),partNote);
+      const part = {menu,amount,remove,partNote};
+      remove.onclick = () => {
+        inputs.splice(inputs.indexOf(part),1);
+        row.remove();
+        updateParts();
+        changed();
+      };
+      inputs.push(part);
+      parts.append(row);
+    }
+    for (const part of originals) addPart(part.categoryId,part.amount,part.note);
+    split.onclick = () => {
+      splitting = !splitting;
+      if (splitting && !inputs.length) {
+        addPart(category.value);
+        addPart();
+      }
+      updateParts();
+      changed();
+    };
+    add.onclick = () => {
+      addPart('',Math.max(0,updateParts()));
+      updateParts();
+      changed();
+    };
+    updateParts();
+    panel.append(node('div','between',node('label','caption','Category'),split),category,allocations);
+    panel.querySelector('label').htmlFor = category.id;
+
+    const tags = new Set(saved?.tagIds || []);
+    const picker = node('select','',option('','Add a tag'));
+    picker.id = 'tag';
+    for (const [id,name] of tagNames) picker.append(option(id,name));
+    const chips = node('div','chips');
+    function drawTags() {
+      chips.replaceChildren();
+      for (const id of tags) {
+        const chip = node('button','chip',tagNames.get(id),icon('x'));
+        chip.setAttribute('aria-label','Remove ' + tagNames.get(id));
+        chip.onclick = () => { tags.delete(id); drawTags(); changed(); };
+        chips.append(chip);
+      }
+      for (const o of picker.options) o.disabled = tags.has(o.value);
+      picker.value = '';
+    }
+    picker.onchange = () => {
+      if (picker.value) tags.add(picker.value);
+      drawTags();
+    };
+    drawTags();
+    if (tagNames.size) panel.append(node('label','caption gap','Tags',picker),chips);
+    function noteField(placeholder,value,limit) {
+      const field = node('textarea','');
+      field.maxLength = limit;
+      field.placeholder = placeholder;
+      field.autocomplete = 'off';
+      field.spellcheck = false;
+      field.setAttribute('autocorrect','off');
+      field.value = value;
+      return field;
+    }
+    const note = noteField('Add a note',saved?.note || '',2000);
+    note.id = 'reviewNote';
+    note.rows = 2;
+    const reviewed = checkBox('reviewed',saved?.reviewed), tax = checkBox('tax',saved?.tax);
+    panel.append(node('label','caption gap','Notes',note),node('div','checks',
+      node('label','',reviewed,'Reviewed'),node('label','',tax,'Tax-related')),bank);
+
+    const save = node('button','save','Save');
+    save.id = 'saveReview';
+    const cancel = node('button','cancel','Cancel');
+    cancel.onclick = closeDetails;
+    const keep = node('button','link','Keep editing'), drop = node('button','drop','Discard changes');
+    const discard = node('div','between',keep,drop);
+    discard.id = 'discard';
+    discard.hidden = true;
+    keep.onclick = () => { discard.hidden = true; save.focus(); };
+    drop.onclick = () => dialog.close();
+    save.onclick = () => {
+      if (saving) return;
+      const splits = splitting ? inputs.map(({menu,amount,partNote}) => ({
+        categoryId:menu.value, amount:Math.sign(t.amount) * cents(amount.value),
+        ...(partNote.value ? {note:partNote.value} : {})
+      })) : [];
+      if (splitting && (updateParts() !== 0 || splits.some(p => !p.categoryId || !p.amount))) {
+        alert.textContent = 'Choose a category and enter a positive amount for each part. The parts must add up to the transaction.';
+        alert.hidden = false;
+        return;
+      }
+      const review = {categoryId:splitting ? '' : category.value, tagIds:[...tags], note:note.value,
+        reviewed:reviewed.checked, tax:tax.checked, splits};
+      saving = true;
+      discard.hidden = alert.hidden = true;
+      panel.disabled = byId('closeDialog').disabled = true;
+      save.textContent = 'Saving…';
+      try {
+        window.webkit.messageHandlers.compass.postMessage({action:'saveReview',id:t.id,revision:t.revision,review});
+      } catch { window.reviewFailed('unavailable'); }
+    };
+    panel.append(alert,discard,node('div','saveBar',cancel,save));
+    return panel;
+  }
+  window.reviewFailed = code => {
+    if (!saving) return;
+    saving = false;
+    byId('editor').disabled = byId('closeDialog').disabled = false;
+    byId('saveReview').textContent = 'Save';
+    const alert = byId('reviewError');
+    alert.textContent = code === 'stale' ? 'This transaction changed. Copy your edits, then close and reload before trying again.' :
+      code === 'invalid' ? 'Check the category, tags and amounts, then try again.' :
+      'Couldn’t confirm the save. Your edits are still here. Try again or reload to check.';
+    alert.hidden = false;
+  };
   function showSync() {
     const sources = new Map();
     for (const a of snapshot.accounts) {
@@ -315,8 +553,23 @@
   }
   for (const button of viewButtons) button.onclick = () => switchView(button.dataset.view);
   window.receiveCompass = data => {
+    saving = false;
+    byId('closeDialog').disabled = false;
     if (dialog.open) dialog.close();
     snapshot = data;
+    categories.clear();
+    tagNames.clear();
+    const names = new Set(), duplicates = new Set();
+    for (const c of data.catalog?.categories || []) {
+      if (names.has(c.name)) duplicates.add(c.name);
+      names.add(c.name);
+    }
+    for (const c of data.catalog?.categories || []) {
+      categories.set(c.id, duplicates.has(c.name) ? c.name + ' · ' + c.group : c.name);
+    }
+    for (const t of data.catalog?.tags || []) tagNames.set(t.id,t.name);
+    needsReview.hidden = !data.reviewsAvailable;
+    if (needsReview.hidden) needsReview.setAttribute('aria-pressed','false');
     failed = false;
     filterAccounts();
     drawAccounts();
@@ -336,7 +589,7 @@
     }
   };
   function reload() {
-    if (byId('reload').disabled) return;
+    if (byId('reload').disabled || dialog.open || saving) return;
     loading(true);
     if (!snapshot) ledger.replaceChildren(node('div','empty','Reading saved transactions…'));
     try { window.webkit.messageHandlers.compass.postMessage('refresh'); }
@@ -350,10 +603,20 @@
     privacy.replaceChildren(icon(hidden ? 'hidden' : 'eye'));
     if (snapshot) { drawAccounts(); render(true); }
   };
+  window.requestCompassRefresh = reload;
   byId('reload').onclick = reload;
-  byId('closeDialog').onclick = () => dialog.close();
+  function closeDetails() {
+    if (saving) return;
+    if (!dirty) { dialog.close(); return; }
+    const discard = byId('discard');
+    discard.hidden = false;
+    discard.querySelector('button').focus();
+  }
+  byId('closeDialog').onclick = closeDetails;
+  dialog.oncancel = e => { e.preventDefault(); closeDetails(); };
   dialog.onclose = () => {
     if (!dialog.open) {
+      dirty = false;
       byId('detailTitle').textContent = '';
       byId('detailBody').replaceChildren();
     }
@@ -361,11 +624,12 @@
   dialog.onclick = e => {
     if (e.target !== dialog) return;
     const box = dialog.getBoundingClientRect();
-    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) dialog.close();
+    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) closeDetails();
   };
   query.oninput = range.onchange = () => render();
-  pending.onclick = () => {
-    pending.setAttribute('aria-pressed', String(pending.getAttribute('aria-pressed') !== 'true'));
+  for (const button of [pending, needsReview]) button.onclick = () => {
+    const activate = button.getAttribute('aria-pressed') !== 'true';
+    for (const other of [pending, needsReview]) other.setAttribute('aria-pressed',String(activate && other === button));
     render();
   };
   sync.onclick = byId('notice').onclick = showSync;
