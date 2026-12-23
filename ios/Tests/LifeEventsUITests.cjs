@@ -1074,6 +1074,7 @@ for (const phone of [false, true]) test('Life Areas navigation placement phone='
   assert.ok(select('.le-stats'))
   if (phone) assert.ok(select('.le-headrow [data-do=tagManager]'))
   else {
+    assert.match(select('.le-tools [data-do=tagManager] svg path').getAttribute('d'), /^M[0-9]/)
     assert.ok(select('.le-tools [data-do=tagManager][aria-label="Tags"] + [data-do=areas]'))
     assert.equal(select('.le-headrow').querySelector('[data-do=tagManager]'), null)
   }

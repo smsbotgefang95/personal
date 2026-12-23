@@ -185,7 +185,7 @@
 #le-journal .le-tools > .le-icon {
   color: var(--ink);
 }
-#le-journal .le-tools [data-do=tagManager] .le-i { color:light-dark(#a54d00,#ffbd76) }
+#le-journal .le-tools [data-do=tagManager] svg { color:light-dark(#a54d00,#ffbd76) }
 #le-journal .le-tools [data-do=people] .le-i { color:light-dark(#b3245e,#ff95bf) }
 #le-journal .le-tools [data-do=sync] .le-i { color:light-dark(#007565,#6cdec1) }
 #le-journal .le-tools [data-do=marks] .le-i { color:light-dark(#ac5200,#ffbd76) }

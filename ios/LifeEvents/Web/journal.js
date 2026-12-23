@@ -3510,7 +3510,7 @@
         : child
           ? iconBtn('search', 'search', v==='people'?'Find a person':'Search journal', v==='people'?'person':'', 21)
           : (!browser && !narrow.matches ?
-            iconBtn('tagManager', 'tags', 'Tags', '', 20, 'le-icon', 'title="Tags"') +
+            btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') +
             iconBtn('areas', tabIcons.areas, primaryTabs.areas, '', 20, 'le-icon',
               'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) : '') +
             (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
