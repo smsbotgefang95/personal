@@ -43,6 +43,23 @@ class _Row:
     authorized: date | None
     amount: int
     labels: frozenset
+    merchant: str
+    descriptor: str
+    card_payment: bool
+
+
+def _normalize(text):
+    return "".join(c for c in (text or "").casefold() if c.isalnum())
+
+
+def _ach(text):
+    # Retain both the originator and the operation. The trace fields that
+    # follow may be hidden, reordered or replaced by the ACH entry class.
+    match = re.match(r"^(.{3,60}?)\s+DES:\s*(PAYROLL|PAYMENT)\s+"
+                     r"(?:(?:CO\s+)?ID:|PPD\b|WEB\b|CCD\b)", text.strip(), re.I)
+    if match and len(_normalize(match[1])) >= 6:
+        return _normalize(match[1]) + ":" + match[2].lower()
+    return ""
 
 
 def _labels(row, fields):
@@ -50,7 +67,7 @@ def _labels(row, fields):
     labels = set()
     for k in fields:
         raw = (row.get(k) or "").casefold()
-        labels.add("".join(c for c in raw if c.isalnum()))
+        labels.add(_normalize(raw))
         # The same ACH entry can have differently redacted trace numbers.
         # Require the same long, multiword bank description before the number.
         if k in ("name", "cleansed_description", "original_description"):
@@ -88,7 +105,16 @@ def _rows(data, plaid, start, today, account_id):
         names = ("merchant_name", "name", "original_description") if plaid else (
             "merchant", "cleansed_description")
         signed = _cents(row.get("amount")) * (-1 if plaid else 1)
-        buckets[pending][_Row(day, auth, signed, _labels(row, names))] += 1
+        text = row.get("name" if plaid else "cleansed_description") or ""
+        merchant = _normalize(row.get("merchant_name" if plaid else "merchant"))
+        if plaid:
+            card_payment = (not merchant and bool(re.match(r"^\s*AUTOPAY\b", text, re.I))
+                            and (row.get("personal_finance_category") or {}).get("detailed")
+                            == "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT")
+        else:
+            card_payment = _normalize(text) == "creditcardpayment"
+        buckets[pending][_Row(day, auth, signed, _labels(row, names), merchant,
+                              _ach(text), card_payment)] += 1
     return buckets[False], buckets[True]
 
 
@@ -100,7 +126,38 @@ def _evidence(a, b):
         for x in a.labels for y in b.labels)
 
 
-def _match(plaid, monarch, start, residuals=None):
+def _single_amounts(posted, pending):
+    counts = Counter()
+    for group in (posted, pending):
+        for row, n in group.items():
+            counts[row.amount] += n
+    return {amount for amount, n in counts.items() if amount and n == 1}
+
+
+def _same_merchant(a, b):
+    # A substring or a generic bank label is insufficient for an inferred match.
+    return (len(a.merchant) >= 5 and a.merchant == b.merchant
+            and a.merchant not in {"payment", "deposit", "transfer", "refund", "unknown",
+                                   "purchase", "creditcardpayment", "other", "autopay"})
+
+
+def _posted_reason(a, b, kind, start):
+    if min(a.day, b.day) < start:
+        return None
+    if a.day == b.day:
+        if (kind == "depository" and a.descriptor and a.descriptor == b.descriptor
+                and a.descriptor.endswith(":payroll" if a.amount > 0 else ":payment")):
+            return "ach_matches"
+        if kind == "credit" and a.amount > 0 and a.card_payment and b.card_payment:
+            return "card_payment_matches"
+    # Only infer a purchase date when the posting has no authorization date.
+    if (kind == "credit" and a.amount < 0 and a.authorized is None
+            and 1 <= (a.day - b.day).days <= 2 and _same_merchant(a, b)):
+        return "posting_date_matches"
+    return None
+
+
+def _match(plaid, monarch, start, residuals=None, *, singletons=frozenset(), kind=None):
     # Only equivalent rows can share a counter. Consume each occurrence once.
     # A competing authorization/posting date or merchant leaves a review item.
     left, right = plaid.copy(), monarch.copy()
@@ -108,6 +165,7 @@ def _match(plaid, monarch, start, residuals=None):
     for b in right:
         by_amount[b.amount].append(b)
     edges = []
+    result = Counter()
     for a in left:
         for b in by_amount[a.amount]:
             if max(a.day, b.day) < start:
@@ -116,12 +174,21 @@ def _match(plaid, monarch, start, residuals=None):
             if not exact and abs((a.day - b.day).days) > OVERLAP:
                 continue
             evidence = _evidence(a, b)
+            if a.amount in singletons and not (exact and evidence):
+                reason = _posted_reason(a, b, kind, start)
+                if reason:
+                    # Both occurrences are unique across posted, pending and
+                    # overlap rows, so no other edge can use either one.
+                    left[a] -= 1
+                    right[b] -= 1
+                    result[reason] += 1
+                    result["matched"] += 1
+                    continue
             if exact:
                 edges.append((a, b, 0 if evidence else 1 if evidence is None else 3))
             elif evidence:
                 edges.append((a, b, 2))
 
-    result = Counter()
     for rank in (0, 1, 2):
         while True:
             available = [(a, b, r) for a, b, r in edges if left[a] and right[b] and r <= rank]
@@ -151,13 +218,31 @@ def _match(plaid, monarch, start, residuals=None):
     return result
 
 
+def _posting_delay(p, m, pp, mp, start, delta, singletons):
+    # Diagnose a single pending-to-posted transition, without consuming any
+    # posted row or adjusting a balance. Retain all native counters.
+    if not delta:
+        return False
+    # Unpaired rows from the preceding week are outside the reporting period.
+    left = [row for row in p + pp if row.day >= start]
+    right = [row for row in m + mp if row.day >= start]
+    if len(left) != 1 or len(right) != 1:
+        return False
+    a, b = left[0], right[0]
+    return (a.amount == b.amount and a.amount in singletons
+            and b.day in (a.day, a.authorized) and _same_merchant(a, b)
+            and ((a in pp and b in m and delta == -a.amount)
+                 or (a in p and b in mp and delta == a.amount)))
+
+
 def compare(account, rows, reference, transactions, today):
     """Count each side on its own dates. The previous week supplies counterparts only."""
     start = today - timedelta(days=WINDOW - 1)
     plaid, pending_p = _rows(rows, True, start, today, account.get("account_id"))
     monarch, pending_m = _rows(transactions, False, start, today, reference.get("id"))
     residuals = []
-    matches = _match(plaid, monarch, start, residuals)
+    singletons = _single_amounts(plaid, pending_p) & _single_amounts(monarch, pending_m)
+    matches = _match(plaid, monarch, start, residuals, singletons=singletons, kind=account["type"])
     pending = _match(pending_p, pending_m, start, residuals)
     p, m, pp, mp = residuals
     age = _age(reference.get("last_synced_at"), today)
@@ -174,6 +259,8 @@ def compare(account, rows, reference, transactions, today):
     def total(items):
         return sum(r.amount * n for r, n in items.items() if r.day >= start)
 
+    plaid_only = count(plaid) - matches["matched"] + matches["edge_plaid"]
+    monarch_only = count(monarch) - matches["matched"] + matches["edge_monarch"]
     return {
         "balance_delta_cents": delta,
         "balance_unavailable": delta is None,
@@ -181,9 +268,13 @@ def compare(account, rows, reference, transactions, today):
         "posted_plaid_cents": total(plaid), "posted_monarch_cents": total(monarch),
         "matched": matches["matched"],
         "authorized_matches": matches["authorized_matches"],
+        "ach_matches": matches["ach_matches"],
+        "card_payment_matches": matches["card_payment_matches"],
+        "posting_date_matches": matches["posting_date_matches"],
         "edge_plaid": matches["edge_plaid"], "edge_monarch": matches["edge_monarch"],
-        "plaid_only": count(plaid) - matches["matched"] + matches["edge_plaid"],
-        "monarch_only": count(monarch) - matches["matched"] + matches["edge_monarch"],
+        "plaid_only": plaid_only, "monarch_only": monarch_only,
+        "posting_delay": (plaid_only + monarch_only == 1 and not pending["date_candidates"]
+                          and _posting_delay(p, m, pp, mp, start, delta, singletons)),
         "pending_plaid": count(pending_p), "pending_monarch": count(pending_m),
         "pending_matched": pending["matched"],
         "plaid_pending_monarch_posted": _match(pp, m, start)["matched"],

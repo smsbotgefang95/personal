@@ -292,6 +292,8 @@ struct LifeEventsBridgeTests {
         _ = try await bridge.handle("drafts", input: ["value": "{}"])
         let write = try await bridge.handle("write", input: ["cache": cache])
         precondition(write["ok"] as? Bool == true)
+        let encodedCache = String(decoding: try JSONSerialization.data(withJSONObject: cache), as: UTF8.self)
+        _ = try await bridge.handle("write", input: ["serialized":encodedCache])
         let read = try await bridge.handle("read", input: [:])
         let restored = read["cache"] as? NSDictionary
         precondition(restored?.isEqual(to: cache) == true)

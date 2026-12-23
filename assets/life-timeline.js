@@ -10882,6 +10882,14 @@ window.CompassFlow = (() => {
     return `<div class="le-note le-texttap le-rich" data-timeline-body="${esc(x.id)}"
       role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true,x.raw)}</div>`
   }
+  const titleSegments = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  const titleEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u
+  const storyTitle = title => {
+    if (!titleEmoji.test(title)) return esc(title)
+    return Array.from(titleSegments.segment(title), ({ segment }) =>
+      titleEmoji.test(segment) ? `<span class="le-title-emoji">${esc(segment)}</span>` : esc(segment)
+    ).join('')
+  }
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
       return `<article class="le-inline-story le-detail">
@@ -10896,7 +10904,7 @@ window.CompassFlow = (() => {
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(

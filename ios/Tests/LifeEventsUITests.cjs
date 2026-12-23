@@ -7688,8 +7688,8 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   assert.equal(tools.querySelector('[data-do=quick-style-bold],[data-do=quick-style-italic]'),null)
   assert.ok(tools.querySelector('details [data-do=bookmark]'))
   await click('quick-place','sample')
-  assert.equal(select('[name=title]').value,'Example')
-  assert.equal(select('[name=journalPlace]').closest('label').hidden,false)
+  assert.ok(select('dialog.le-place-only[open] [name=journalPlace]'))
+  assert.equal(select('#le-editor'),null)
 })
 for (const phone of [true,false]) test('Edit inside Memory without replacing the form phone='+phone,async t=>{
   const {click,select,remote,data,field}=await screen(t,phone)
@@ -7727,31 +7727,19 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     const toolbar = body.closest('.le-item').querySelector('.le-timeline-tools')
     const scroll = select('#le-scroll')
     scroll.scrollTop = 310
-    const item = body.closest('.le-item')
     if (!phone) {
-      const pointer = (target,type,relatedTarget) => target.dispatchEvent(Object.assign(
-        new doc.defaultView.MouseEvent(type,{bubbles:true,relatedTarget}),{pointerType:'mouse'}))
-      pointer(body,'pointerover',null)
-      assert.ok(item.classList.contains('le-text-hover'))
-      pointer(body,'pointerout',toolbar)
-      assert.ok(item.classList.contains('le-text-hover'))
-      pointer(toolbar,'pointerout',null)
-      assert.ok(!item.classList.contains('le-text-hover'))
-      body.focus()
-      pointer(body,'pointerover',null)
-      pointer(body,'pointerout',item.querySelector('.le-entry-links'))
-      await new Promise(resolve => setTimeout(resolve,260))
-      assert.ok(!item.classList.contains('le-text-hover'))
-      assert.equal(doc.activeElement,body)
-      pointer(body,'pointerover',null)
-      doc.defaultView.dispatchEvent(new doc.defaultView.Event('blur'))
-      assert.ok(!item.classList.contains('le-text-hover'))
+      body.dispatchEvent(Object.assign(new doc.defaultView.MouseEvent('pointerover',{bubbles:true}),{pointerType:'mouse'}))
+      assert.notEqual(doc.activeElement,body)
     }
     body.focus()
     assert.equal(doc.activeElement,body)
+    if (!phone) {
+      body.dispatchEvent(Object.assign(new doc.defaultView.MouseEvent('pointerout',{bubbles:true}),{pointerType:'mouse'}))
+      assert.equal(doc.activeElement,body)
+    }
     const range = doc.createRange()
     range.setStart(body.firstChild.firstChild,1)
-    range.setEnd(body.firstChild.firstChild,3)
+    range.setEnd(body.firstChild.firstChild,phone ? 3 : 1)
     doc.getSelection().removeAllRanges()
     doc.getSelection().addRange(range)
     if (phone) {
@@ -7775,7 +7763,8 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
       assert.deepEqual(calls,[command])
     } else await click('quick-style-'+command,'sample')
     assert.equal(select('[name=title]').value,'Example')
-    assert.equal(doc.getSelection().toString(),'ot')
+    assert.equal(doc.getSelection().toString(),phone ? 'ot' : '')
+    if (!phone) assert.equal(doc.getSelection().anchorOffset,1)
     assert.equal(select('[data-timeline-body="sample"]'),body)
     assert.equal(body.closest('.le-item').querySelector('.le-timeline-tools'),toolbar)
     assert.equal(scroll.scrollTop,310)
@@ -7850,7 +7839,100 @@ for (const phone of [false,true]) test('Timeline people picker only, phone='+pho
   for(const key of ['entryTags','area','title','notes','date']) assert.equal(after[key],before[key])
 })
 
-for (const tool of ['edit','quick-place','quick-photo','quick-date','quick-more']) {
+for (const phone of [false,true]) test('Timeline photo picker only, phone='+phone, async t=>{
+  const {select,click,remote,data,bridge}=await screen(t,phone)
+  const existing='A0000000-1111-4222-8333-444444444445.png'
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',people:'Alex',entryTags:'Walk',journalFiles:[existing]}))
+  const before=copy(data().events[0])
+  const w=select('main').ownerDocument.defaultView
+  w.lifeMacPicker=!phone
+  w.HTMLDialogElement.prototype.close=function(){
+    this.open=false
+    this.dispatchEvent(new w.Event('close'))
+  }
+  const api=w.webkit.messageHandlers.journal
+  const send=api.postMessage.bind(api)
+  api.postMessage=async msg=>{
+    if(msg.op==='pickAttachment') {
+      assert.equal(msg.audio,false)
+      return {name:photoFile}
+    }
+    if(msg.op==='journalAttachment') return photoFile
+    return send(msg)
+  }
+  await click('quick-photo','first')
+  const dialog=select('.page-capture[open]')
+  assert.ok(dialog)
+  assert.equal(select('#le-editor'),null)
+  assert.deepEqual([...dialog.querySelectorAll('button:not([hidden])')].map(b=>b.textContent),['Choose picture','Cancel'])
+  dialog.querySelector('.cancel').click()
+  assert.equal(select('.page-capture'),null)
+  assert.equal(bridge.pushes.length,0)
+  await click('quick-photo','first')
+  const input=select('.page-capture input')
+  assert.equal(input.accept,'image/*')
+  select('.page-capture .choose').click()
+  if(phone){
+    Object.defineProperty(input,'files',{value:[new w.File(['sample'],'sample.png',{type:'image/png'})]})
+    input.dispatchEvent(new w.Event('change'))
+  }
+  for(let i=0;i<30 && !bridge.pushes.length;i++) await new Promise(resolve=>setTimeout(resolve,5))
+  assert.equal(select('.page-capture'),null)
+  assert.deepEqual(data().events[0],{...before,journalFiles:[existing,photoFile]})
+})
+
+for (const phone of [false,true]) test('Timeline location picker only, phone='+phone, async t=>{
+  const {select,click,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',people:'Alex',entryTags:'Walk',journalPlace:'Home'}))
+  const before=copy(data().events[0])
+  bridge.places=[{placeName:'Seattle, WA',latitude:47.61,longitude:-122.33}]
+  const w=select('main').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.close=function(){
+    this.open=false
+    this.dispatchEvent(new w.Event('close'))
+  }
+  async function openPlace() {
+    await click('quick-place','first')
+    const dialog=select('dialog.le-place-only[open]')
+    assert.ok(dialog)
+    assert.equal(select('#le-editor'),null)
+    assert.equal(dialog.querySelectorAll('input').length,1)
+    return dialog
+  }
+  const change=(dialog,text)=>{
+    const input=dialog.querySelector('input')
+    input.value=text
+    input.dispatchEvent(new w.Event('input',{bubbles:true}))
+  }
+  const done=async dialog=>{
+    dialog.querySelector('.lp-top button:last-child').click()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(dialog.open,false)
+  }
+  let dialog=await openPlace()
+  assert.equal(dialog.querySelector('input').value,'Home')
+  change(dialog,'Temporary')
+  dialog.querySelector('button').click()
+  assert.equal(bridge.pushes.length,0)
+  dialog=await openPlace()
+  change(dialog,'Seattle')
+  await new Promise(resolve=>setTimeout(resolve,400))
+  dialog.querySelector('.le-place-results button').click()
+  assert.equal(bridge.map.pins[0].name,'Seattle, WA')
+  await done(dialog)
+  assert.deepEqual(data().events[0],{...before,journalPlace:'Seattle, WA',journalPin:bridge.places[0]})
+  dialog=await openPlace()
+  change(dialog,'')
+  await done(dialog)
+  assert.equal(data().events[0].journalPlace,'')
+  assert.ok(!data().events[0].journalPin)
+  dialog=await openPlace()
+  change(dialog,'New address')
+  await done(dialog)
+  assert.equal(data().events[0].journalPlace,'New address')
+})
+
+for (const tool of ['edit','quick-date','quick-more']) {
   test('Timeline inline control '+tool,async t=>{
     const {select,click,remote,data}=await screen(t,true)
     await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
@@ -7863,8 +7945,7 @@ for (const tool of ['edit','quick-place','quick-photo','quick-date','quick-more'
     assert.ok(form)
     assert.ok(select('.le-stream .le-filters'))
     assert.equal(select('dialog.lp-browser'),null)
-    if(tool==='quick-photo') assert.ok(form.querySelector('.page-capture[open]'))
-    else if (tool!=='edit') assert.equal(select('[data-page='+tool.slice(6)+']').getAttribute('aria-expanded'),'true')
+    if (tool!=='edit') assert.equal(select('[data-page='+tool.slice(6)+']').getAttribute('aria-expanded'),'true')
     const title=form.elements.title
     title.value='Temporary'
     title.dispatchEvent(new w.Event('input',{bubbles:true}))

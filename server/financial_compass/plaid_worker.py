@@ -46,13 +46,18 @@ class Direct(urllib.request.HTTPRedirectHandler):
 
 
 def client(config, item):
+    # Ordinary daily imports never gain access to on-demand refresh endpoints.
+    return _transport(config, item, READS)
+
+
+def _transport(config, item, paths):
     production = config["environments"]["production"]
     credentials = {"client_id": config["client_id"], "secret": production["secret"],
                    "access_token": item["access_token"]}
     opener = urllib.request.build_opener(Direct())
 
     def call(path, body):
-        if path not in READS or body.keys() & credentials.keys():
+        if path not in paths or body.keys() & credentials.keys():
             raise Error("unsupported-call")
         request = urllib.request.Request(
             "https://production.plaid.com" + path,
@@ -122,18 +127,59 @@ def label(i, account):
     return PROVIDERS[i][0] + " " + str(account.get("mask") or "unmasked")
 
 
+def configured_item(state, config, i):
+    items = [a for a in config["environments"]["production"]["items"]
+             if a.get("item_id") == state["ids"][i] and a.get("institution_id") == i]
+    if len(items) != 1:
+        raise Error("configured-item-changed")
+    return items[0]
+
+
 def due(state, i, now):
     if now.time() < START:
         return False
     attempt = state["attempts"].get(i)
     if not attempt or attempt["day"] != str(now.date()):
         return True
-    # Re-read only cached data for a delayed feed. Never order a paid refresh.
+    # One early read after an asynchronous refresh, still under the daily cap.
+    refresh = state.get("refreshes", {}).get(i)
+    if refresh and refresh["result"] in ("accepted", "uncertain"):
+        requested = datetime.fromisoformat(refresh["requested_at"])
+        if (attempt["tries"] < 4 and datetime.fromisoformat(attempt["at"]) < requested
+                and now.timestamp() - requested.timestamp() >= 60):
+            return True
     elapsed = now.timestamp() - datetime.fromisoformat(attempt["at"]).timestamp()
     if attempt.get("error"):
         return attempt["tries"] < 4 and elapsed >= 3600
     return (attempt["tries"] < 4 and elapsed >= 4 * 3600 and
             source_health(state["sources"][i], now) in ("failed-after-success", "over-48h"))
+
+
+def record_snapshot(state, i, data, now, scheduled, *, recovery=False):
+    if (data["item"]["item_id"] != state["ids"][i]
+            or data["item"]["institution_id"] != i):
+        raise Error("identity-changed")
+    health = source_health(data, now)
+    refresh = state.get("refreshes", {}).get(i)
+    if refresh and health == "ok":
+        updated = data["status"][PROVIDERS[i][1]]["last_successful_update"]
+        if datetime.fromisoformat(updated).timestamp() > datetime.fromisoformat(refresh["failure"]).timestamp():
+            refresh["result"] = "recovered"
+    day = str(now.date())
+    data["read_at"] = stamp(now)
+    receipt = {"read_at": stamp(now), "scheduled": scheduled,
+               "health": health, "transactions": len(data["transactions"]),
+               "balances": {a["account_id"]: a["balances"]["current"] for a in data["accounts"]}}
+    state["sources"][i] = data
+    # An extra recovery read cannot fill in a missed scheduled observation.
+    if recovery:
+        previous = state["daily"].get(day, {}).get(i)
+        if not previous:
+            return
+        receipt.update(scheduled=previous["scheduled"], recovery=True)
+    state["daily"].setdefault(day, {})[i] = receipt
+    for old in sorted(state["daily"])[:-400]:
+        del state["daily"][old]
 
 
 def import_data(store, state, config, now, scheduled, make_client=client):
@@ -146,22 +192,9 @@ def import_data(store, state, config, now, scheduled, make_client=client):
                    "tries": prior["tries"] + 1 if prior.get("day") == day else 1}
         previous = state["sources"].get(i)
         try:
-            items = [a for a in config["environments"]["production"]["items"]
-                     if a.get("item_id") == state["ids"][i] and a.get("institution_id") == i]
-            if len(items) != 1:
-                raise Error("configured-item-changed")
-            data = source.fetch(make_client(config, items[0]), previous, kind, now.date())
-            if (data["item"]["item_id"] != state["ids"][i]
-                    or data["item"]["institution_id"] != i):
-                raise Error("identity-changed")
-            data["read_at"] = stamp(now)
-            state["sources"][i] = data
-            receipt = {"read_at": stamp(now), "scheduled": scheduled,
-                       "health": source_health(data, now), "transactions": len(data["transactions"]),
-                       "balances": {a["account_id"]: a["balances"]["current"] for a in data["accounts"]}}
-            state["daily"].setdefault(day, {})[i] = receipt
-            for old in sorted(state["daily"])[:-400]:
-                del state["daily"][old]
+            item = configured_item(state, config, i)
+            data = source.fetch(make_client(config, item), previous, kind, now.date())
+            record_snapshot(state, i, data, now, scheduled)
         except Error as exc:
             attempt["error"] = str(exc)
         except Exception:
@@ -194,6 +227,7 @@ def status(state, now):
                      "health": source_health(data, now) if data else "unavailable",
                      "last_success": product.get("last_successful_update"),
                      "last_failure": product.get("last_failed_update"),
+                     "refresh": state.get("refreshes", {}).get(i),
                      "error": state["attempts"].get(i, {}).get("error")}
     return out
 
@@ -275,8 +309,12 @@ def reconcile(state, payload, now):
                        or result["balance_unavailable"] or result["source_health"] != "ok")
         different = (result["balance_delta_cents"] or result["plaid_only"] or result["monarch_only"]
                      or result["ambiguous"] or result["merchant_conflicts"])
-        result["result"] = ("different" if different else "check-source" if unavailable
-                            else "balance-only" if balance_only else "matched")
+        if (result["posting_delay"] and not unavailable and not result["merchant_conflicts"]
+                and not result["ambiguous"] and not result["date_candidates"]):
+            result["result"] = "posting-delay"
+        else:
+            result["result"] = ("different" if different else "check-source" if unavailable
+                                else "balance-only" if balance_only else "matched")
         report[name] = result
     if not new_links:
         raise Error("no-comparable-accounts")
@@ -312,8 +350,17 @@ def calendar(state, now):
             totals[row["result"]] += 1
             totals["ever_different_days"] += int(any(
                 c["accounts"].get(account, {}).get("result") == "different" for c in history))
+            totals["ever_posting_delay_days"] += int(any(
+                c["accounts"].get(account, {}).get("result") == "posting-delay" for c in history))
     return {"start": str(start), "end": str(end), "days": days, "by_account": counts,
             "latest": state["checks"][latest][-1] if latest else None}
+
+
+def reference_scope(state, now):
+    return {"end": str(now.date()),
+            "start": str(now.date() - timedelta(days=matcher.WINDOW + matcher.OVERLAP - 1)),
+            "targets": [[PROVIDERS[i][0], a.get("mask")] for i, a in roster(state)],
+            "aliases": ALIASES}
 
 
 def read_reference(state, now):
@@ -324,10 +371,7 @@ def read_reference(state, now):
     if old:
         tty.setraw(fd)
     try:
-        scope = {"end": str(now.date()),
-                 "start": str(now.date() - timedelta(days=matcher.WINDOW + matcher.OVERLAP - 1)),
-                 "targets": [[PROVIDERS[i][0], a.get("mask")] for i, a in roster(state)],
-                 "aliases": ALIASES}
+        scope = reference_scope(state, now)
         print(json.dumps(scope, separators=(",", ":")), flush=True)
         buf = bytearray()
         while len(buf) < 4 * 1024 * 1024 and select.select([fd], [], [], 180)[0]:
@@ -343,6 +387,27 @@ def read_reference(state, now):
             termios.tcsetattr(fd, termios.TCSANOW, old)
 
 
+def scheduled_run(store, state, now):
+    # Keep the existing launchd wakeup and lock. A health check can be due
+    # even before 06:15, when no ordinary import would run.
+    if __name__ == "__main__":
+        from financial_compass import plaid_recovery as recovery
+    else:
+        from . import plaid_recovery as recovery
+
+    importing = not state or any(due(state, i, now) for i in PROVIDERS)
+    if not importing and not recovery.local_due(state, now):
+        return 0
+    cfg = read_config()
+    if not state:
+        state = initialize(cfg, now.date())
+    if importing:
+        import_data(store, state, cfg, now, True)
+    report = recovery.run_local(store, state, cfg, now)
+    return int(any(a.get("error") for a in state["attempts"].values())
+               or bool(report and report["issues"]))
+
+
 def main():
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -351,6 +416,18 @@ def main():
     command = parser.parse_args().command
     store = storage.PlaidStore()
     now = datetime.now(EASTERN)
+    if command == "scheduled":
+        with store.locked():
+            code = scheduled_run(store, store.load(), now)
+        # Never hold the import lock across Monarch network requests.
+        if __name__ == "__main__":
+            from financial_compass import monarch_local
+        else:
+            from . import monarch_local
+        try:
+            return max(code, monarch_local.scheduled(store, datetime.now(EASTERN)))
+        except storage.Busy:
+            return code
     if command == "compare":
         with store.locked():
             state = store.load()
@@ -360,16 +437,11 @@ def main():
         now = datetime.now(EASTERN)
     with store.locked():
         state = store.load()
-        if command in ("scheduled", "sync"):
-            scheduled = command == "scheduled"
-            if scheduled and state and not any(due(state, i, now) for i in PROVIDERS):
-                return 0
+        if command == "sync":
             cfg = read_config()
             if not state:
                 state = initialize(cfg, now.date())
-            import_data(store, state, cfg, now, scheduled)
-            if scheduled:
-                return int(any(a.get("error") for a in state["attempts"].values()))
+            import_data(store, state, cfg, now, False)
         elif not state:
             raise Error("no-import-yet")
         if command == "compare":

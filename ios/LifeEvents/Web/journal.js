@@ -248,15 +248,14 @@
   async function saveTimelineSelection(dialog, raw, fields, warn) {
     dialog.inert = true
     try {
-      await replica.enqueue(Journal.patch(raw, fields))
+      await replica.enqueue(Journal.patch(raw, fields), !browser && !!fields.journalFiles)
     } catch {
       dialog.inert = false
       return warn('Couldn’t save changes. Please try again.')
     }
+    replica.sync(!browser)
     dialog.close()
-    rebuild()
-    render(scroller.scrollTop)
-    replica.sync()
+    if (browser || !fields.journalFiles) render(scroller.scrollTop)
   }
   function timelinePeople(item) {
     const raw = item.raw
@@ -482,6 +481,14 @@
     return `<div class="le-note le-texttap le-rich" data-timeline-body="${esc(x.id)}"
       role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true,x.raw)}</div>`
   }
+  const titleSegments = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  const titleEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u
+  const storyTitle = title => {
+    if (!titleEmoji.test(title)) return esc(title)
+    return Array.from(titleSegments.segment(title), ({ segment }) =>
+      titleEmoji.test(segment) ? `<span class="le-title-emoji">${esc(segment)}</span>` : esc(segment)
+    ).join('')
+  }
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
       return `<article class="le-inline-story le-detail">
@@ -496,7 +503,7 @@
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -2864,6 +2871,13 @@
     mediaObserver?.disconnect()
     const buttons = main.querySelectorAll('.le-media button[data-media]')
     for (const button of buttons) {
+      // Decode the arriving preview immediately, ahead of the lazy thumbnail queue.
+      if (livePreview?.name === button.dataset.media) {
+        const image = button.querySelector('img')
+        image.src = 'data:image/jpeg;base64,' + livePreview.preview
+        image.hidden = false
+        image.decode?.().then(() => afterPhotoPaint(button,4)).catch(() => {})
+      }
       button.onclick = async () => {
         try { await native({op:'mediaOpen', name:button.dataset.media}) }
         catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
@@ -2873,10 +2887,7 @@
       if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
-        if (livePreview && livePreview.name === button.dataset.media) {
-          image.src = 'data:image/jpeg;base64,' + livePreview.preview
-          image.hidden = false
-        }
+
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
         image.hidden = false
       } catch (error) {
@@ -3561,8 +3572,57 @@
     conflictSnapshot = []
   const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
   const browser = window.LifeJournalWeb
+  // The authenticated watch already has the committed revision. Show its
+  // attachment on the matching card while the local snapshot is persisted.
+  function showLivePhoto(previous,event) {
+    if (!window.lifeFastCache || editor || event.deletedAt || event.archived ||
+        !Journal.equal({...previous,journalFiles:event.journalFiles},event)) return
+    const body = Array.from(main.querySelectorAll('[data-timeline-body]'))
+      .find(node => node.dataset.timelineBody === event.id)
+    if (!body || !Journal.equal(get(event.id)?.raw,previous)) return
+    const grid = body.parentElement.querySelector(':scope > .le-media:not(.le-map)')
+    const template = document.createElement('template')
+    template.innerHTML = mediaGrid(event)
+    const next = template.content.querySelector('.le-media:not(.le-map)')
+    if (next) {
+      if (grid) grid.replaceWith(next)
+      else body.after(next)
+      for (const button of next.querySelectorAll('[data-media]')) {
+        const name = button.dataset.media
+        const old = grid && Array.from(grid.querySelectorAll('[data-media]')).find(b => b.dataset.media === name)
+        if (old) button.replaceWith(old)
+        else if (livePreview?.name === name) {
+          const image = button.querySelector('img')
+          image.src = 'data:image/jpeg;base64,' + livePreview.preview
+          image.hidden = false
+          image.decode().then(() => afterPhotoPaint(button,4)).catch(() => {})
+          button.onclick = () => native({op:'mediaOpen',name}).catch(() => notify('Photo is downloading.'))
+        }
+      }
+    } else grid?.remove()
+    if (previous.journalFiles?.some(n => !event.journalFiles?.includes(n))) afterPhotoPaint(body,5)
+  }
+  function afterPhotoPaint(el,stage) {
+    if (!window.lifeFastCache) return
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect()
+      if (el.isConnected && !document.hidden && rect.width && rect.bottom > 0 && rect.top < innerHeight)
+        photoTime(stage)
+    }))
+  }
   let livePreview
+  // 0/1 picker return or unlink, 2/3 request, 4/5 receiving paint.
+  function photoTime(stage, ms = Date.now()) {
+    if (window.lifeFastCache) native({op:'photoTime',stage,ms}).catch(() => {})
+  }
+  let preparedPhoto
+  function preparePhoto(name) {
+    if (!browser && state.view === 'timeline' && /[.](jpeg|png|gif|heic)$/i.test(name))
+      preparedPhoto = {name, result:native({op:'mediaPreview',name,compact:true}).catch(() => null)}
+  }
   async function nativeExchange(input) {
+    if (input.op === 'write' && window.lifeFastCache)
+      return native({op:'write', serialized:JSON.stringify(input.cache)})
     // Use the compact protocol only for one replacement with an identical base.
     // Never discard a metadata change or a second edit to fit this path.
     if (input.op !== 'push' || input.revision !== replica.cache.revision || state.view !== 'timeline')
@@ -3583,10 +3643,14 @@
       !before[index].journalFiles?.includes(n) && /[.](jpeg|png|gif|heic)$/i.test(n))
     if (name) {
       try {
-        const preview = await native({op:'mediaPreview',name,compact:true})
+        const preview = await (preparedPhoto?.name === name
+          ? preparedPhoto.result : native({op:'mediaPreview',name,compact:true}))
+        preparedPhoto = null
         if (preview?.length <= 131072) Object.assign(change,{name,preview})
       } catch { /* Original files still transfer independently. */ }
     }
+    if (name) photoTime(2)
+    else if (before[index].journalFiles?.some(n => !event.journalFiles?.includes(n))) photoTime(3)
     const answer = await native(change)
     if ([400,404,413].includes(answer?.status)) return native(input)
     if (answer?.status !== 200) return answer
@@ -3663,8 +3727,30 @@
       next: raw.action === 'Review and decide the next concrete action.' ? '' : raw.action || '',
     }
   }
+  // An attachment changes no sort keys, tag ancestry, or people indexes.
+  // Reuse those indexes only after proving every other field is unchanged.
+  function updateAttachmentIndex(data) {
+    if (!renderedCache || state.view !== 'timeline' || browser) return false
+    const {events:old, ...prior} = Journal.project(renderedCache).data
+    const {events, ...rest} = data
+    if (events.length !== old.length || !Journal.equal(prior,rest)) return false
+    let changed
+    for (let i=0; i<events.length; i++) {
+      if (events[i] === old[i]) continue
+      if (changed || !Journal.equal({...old[i], journalFiles:events[i].journalFiles},
+                                    {...events[i], journalFiles:events[i].journalFiles})) return false
+      changed = events[i]
+    }
+    if (!changed) return false
+    const item = stories.find(x => x.id === changed.id)
+    if (!item) return false
+    item.raw = changed
+    renderedCache = replica.cache
+    return true
+  }
   function rebuild() {
     const { data } = replica.view
+    if (renderedCache !== replica.cache && updateAttachmentIndex(data)) return
     suggestions = undefined
     reflections = data.reflections
     meta.clear()
@@ -3869,6 +3955,7 @@
         if (op) {
           await replica.enqueue(op)
           owner.accepted(op.fields)
+          replica.sync(!browser)
           rebuild()
         }
         // Keystrokes during the native write belong to the next save.
@@ -3881,7 +3968,6 @@
         }
         if (op) {
           if (!drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
-          replica.sync(!browser)
         }
       } catch {
         notify('Couldn’t save on this device. Use the checkmark to retry.')
@@ -3974,37 +4060,25 @@
     done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
     return pageIcon
   }
-  function mountWritingPage() {
-    const form = $('#le-editor'), options = $('.page-options')
-    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
-    const {date, entryTime, journalPlace} = form.elements
-    const files = editor.files
-    const areaPanel = form.querySelector('#le-choices')
-    const pageIcon = inlineMemory() ? mountMemoryToolbar() : mountWritingToolbar($('.le-header-save'), areaPanel)
-    const button = name => $('[data-page="'+name+'"]')
-    const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
-    const panel = document.createElement('div')
-    panel.className = 'page-panel'
-    form.prepend(panel)
-    panel.append(pair,place)
+  function mountPlaceSearch(panel, place, journalPlace, location) {
     const results = document.createElement('div')
     results.className = 'le-place-results'
     results.setAttribute('aria-live','polite')
     panel.append(results)
     let placeTimer, placeGeneration = 0
     function previewPlace() {
-      const pin = editor.location.pin
+      const pin = location.pin
       results.innerHTML = pin ? inlineMap({detail:true,raw:{journalPin:pin,journalPlace:journalPlace.value}}) : ''
       mountMap(results)
     }
     function lookupPlace(event) {
       clearTimeout(placeTimer)
       const current = ++placeGeneration
-      if (editor.location.pin?.placeName !== journalPlace.value) editor.location.pin = null
+      if (location.pin?.placeName !== journalPlace.value) location.pin = null
       previewPlace()
       const query = journalPlace.value.trim()
-      if (browser || event?.isComposing || editor.location.pin || [...query].length < 2 || query.length > 200) return
-      const valid = () => current === placeGeneration && form.isConnected && !place.hidden
+      if (browser || event?.isComposing || location.pin || [...query].length < 2 || query.length > 200) return
+      const valid = () => current === placeGeneration && panel.isConnected && !place.hidden
       results.textContent = 'Searching Apple Maps…'
       placeTimer = setTimeout(async () => {
         if (!valid()) return
@@ -4018,7 +4092,7 @@
             choice.className = 'le-ghost'
             choice.textContent = row.placeName
             choice.onclick = () => {
-              editor.location.pin = row
+              location.pin = row
               journalPlace.value = row.placeName
               journalPlace.dispatchEvent(new Event('input',{bubbles:true}))
             }
@@ -4031,6 +4105,72 @@
     }
     journalPlace.addEventListener('input',lookupPlace)
     journalPlace.addEventListener('compositionend',lookupPlace)
+    function resetPlace() {
+      ++placeGeneration
+      clearTimeout(placeTimer)
+      results.replaceChildren()
+    }
+    return {results, lookupPlace, resetPlace}
+  }
+
+  function timelinePlace(item) {
+    const raw = item.raw
+    const location = {pin: raw.journalPin ?? null}
+    const dialog = document.createElement('dialog')
+    dialog.className = 'lp-browser le-place-only'
+    dialog.setAttribute('aria-label','Location')
+    dialog.innerHTML = `<div class="lp-top">
+      <button type="button">Cancel</button><strong>Location</strong>
+      <button type="button">Done</button>
+    </div>
+    <label class="lp-tools"><input type="search" name="journalPlace" aria-label="Place or address"
+      placeholder="Place or address" autofocus></label>
+    <span role="alert" hidden></span>`
+    const [cancel, done] = dialog.querySelectorAll('button')
+    const input = dialog.querySelector('input')
+    input.value = raw.journalPlace ?? ''
+    const warning = dialog.querySelector('[role=alert]')
+    const warn = message => {
+      warning.textContent = message
+      warning.hidden = false
+    }
+    const {lookupPlace, resetPlace} = mountPlaceSearch(dialog, input.parentElement, input, location)
+    cancel.onclick = () => dialog.close()
+    dialog.onclose = () => {
+      resetPlace()
+      dialog.remove()
+      mountMap(main)
+    }
+    done.onclick = () => {
+      const journalPlace = input.value.trim()
+      const journalPin = location.pin?.placeName === journalPlace ? location.pin : null
+      if (journalPlace === (raw.journalPlace ?? '') && Journal.equal(journalPin, raw.journalPin ?? null))
+        return dialog.close()
+      const draft = drafts['edit:'+item.id]
+      if (draft?.fields?.journalPlace != null && (draft.fields.journalPlace !== (draft.base?.journalPlace ?? '') ||
+          !Journal.equal(draft.journalPin ?? null, draft.base?.journalPin ?? null)))
+        return warn('Finish the location draft in Edit entry before changing it here.')
+      return saveTimelineSelection(dialog, raw, {journalPlace, journalPin}, warn)
+    }
+    main.append(dialog)
+    dialog.showModal()
+    lookupPlace()
+  }
+
+  function mountWritingPage() {
+    const form = $('#le-editor'), options = $('.page-options')
+    const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
+    const {date, entryTime, journalPlace} = form.elements
+    const files = editor.files
+    const areaPanel = form.querySelector('#le-choices')
+    const pageIcon = inlineMemory() ? mountMemoryToolbar() : mountWritingToolbar($('.le-header-save'), areaPanel)
+    const button = name => $('[data-page="'+name+'"]')
+    const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
+    const panel = document.createElement('div')
+    panel.className = 'page-panel'
+    form.prepend(panel)
+    panel.append(pair,place)
+    const {results, lookupPlace, resetPlace} = mountPlaceSearch(panel, place, journalPlace, editor.location)
     const bar = form.querySelector('.le-format')
     const groups = {
       tags: form.elements.entryTags.parentElement,
@@ -4175,9 +4315,7 @@
         journalPlace.focus()
         lookupPlace()
       } else {
-        ++placeGeneration
-        clearTimeout(placeTimer)
-        results.replaceChildren()
+        resetPlace()
         const map = main.querySelector('.le-memory-map')
         if (map) {
           map.innerHTML = inlineMap({raw:{...editor.raw,journalPlace:journalPlace.value,journalPin:editor.location.pin}})
@@ -4248,6 +4386,7 @@
       loadMedia(previews)
       for (const remove of previews.querySelectorAll('.le-unlink')) {
         remove.onclick = () => {
+          photoTime(1)
           const index = Number(remove.dataset.index)
           if (index < imported.length) imported.splice(index,1)
           else files.splice(index - imported.length,1)
@@ -4259,10 +4398,37 @@
       extras.textContent = files.length ? 'Attachments sync after saving.' : ''
     }
     renderFiles()
+    button('photo').onclick = photoChooser(form, button('photo').title, dialog => {
+      if (inlineMemory()) {
+        show(null)
+        panel.after(dialog)
+        dialog.show()
+      } else dialog.showModal()
+    }, (name, dialog) => {
+      files.push(name)
+      attachmentChanged()
+      dialog.close()
+    })
+  }
+
+  function timelinePhoto(item) {
+    const raw = item.raw
+    const open = photoChooser(main, 'Add photo', dialog => {
+      dialog.setAttribute('aria-label','Add photo')
+      dialog.addEventListener('close', () => dialog.remove(), {once:true})
+      dialog.showModal()
+    }, (name, dialog, status) => {
+      const journalFiles = [...(raw.journalFiles ?? []), name]
+      return saveTimelineSelection(dialog, raw, {journalFiles}, message => { status.textContent = message })
+    })
+    open()
+  }
+
+  function photoChooser(host, title, present, accept) {
     const dialog = document.createElement('dialog')
     dialog.className = 'page-capture'
     dialog.innerHTML = '<strong></strong><p>Attachments sync after saving. Up to 12 MB each.</p><video muted playsinline autoplay hidden></video><p role="status"></p><button type="button" class="record" hidden></button><button type="button" class="choose">Choose file</button><button type="button" class="cancel">Cancel</button>'
-    form.append(dialog)
+    host.append(dialog)
     const video = dialog.querySelector('video'), status = dialog.querySelector('[role=status]')
     const record = dialog.querySelector('.record'), choose = dialog.querySelector('.choose')
     // Keep the input mounted while iOS Photos or Files covers the web view.
@@ -4284,10 +4450,9 @@
 
     dialog.querySelector('.cancel').onclick = () => dialog.close()
     function finishAttachment(name,token) {
-      if (!name || !dialog.open || token !== generation || !form.isConnected) return
-      files.push(name)
-      attachmentChanged()
-      dialog.close()
+      if (!name || !dialog.open || token !== generation || !dialog.isConnected) return
+      preparePhoto(name)
+      accept(name, dialog, status)
     }
     async function chooseMacFile(audio,token) {
       choose.disabled = record.disabled = true
@@ -4297,7 +4462,7 @@
         if (!dialog.open || token !== generation || result.cancelled) return
         if (result.error === 'size') status.textContent = 'Choose a nonempty file up to 12 MB.'
         else if (result.error === 'format') status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-        else if (result.name) finishAttachment(result.name,token)
+        else if (result.name) { if (!audio) photoTime(0,Number(result.selected)); finishAttachment(result.name,token) }
         else throw new Error('Missing attachment')
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
@@ -4307,6 +4472,7 @@
       if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
       try {
         choose.disabled = record.disabled = true
+        if (blob.type.startsWith('image/')) photoTime(0)
         status.textContent = 'Adding…'
         const data = await new Promise((resolve,reject) => {
           const reader = new FileReader()
@@ -4320,12 +4486,12 @@
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
-    button('photo').onclick = () => {
+    return () => {
       if (dialog.open) return dialog.close()
       const mode = 'photo'
       const audio = mode === 'audio'
       const token = ++generation
-      dialog.querySelector('strong').textContent = button(mode).title
+      dialog.querySelector('strong').textContent = title
       status.textContent = ''
       video.hidden = true
       record.hidden = mode === 'photo' || !navigator.mediaDevices?.getUserMedia
@@ -4393,11 +4559,7 @@
           status.textContent = 'Capture unavailable. Check permissions or choose a file.'
         } finally { record.disabled = false }
       }
-      if (inlineMemory()) {
-        show(null)
-        panel.after(dialog)
-        dialog.show()
-      } else dialog.showModal()
+      present(dialog)
     }
   }
 
@@ -4706,36 +4868,12 @@
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
   })
-  if (window.lifeMacPicker) main.classList.add('le-mac-timeline')
-  // On Mac, a caret can stay in the note long after the mouse has left.
-  // Allow a short crossing of the gap between the text and its controls.
-  let hoveredItem, hoverTimer
-  function hideFormats() {
-    clearTimeout(hoverTimer)
-    hoveredItem?.classList.remove('le-text-hover')
-    hoveredItem = null
+  if (window.lifeMacPicker) {
+    main.classList.add('le-mac-timeline')
+    // WebKit retains the caret while another window is active.
+    window.addEventListener('blur', () => main.classList.add('le-window-inactive'))
+    window.addEventListener('focus', () => main.classList.remove('le-window-inactive'))
   }
-  main.addEventListener('pointerover', event => {
-    if (event.pointerType !== 'mouse') return
-    const body = event.target.closest('[data-timeline-body]')
-    const item = event.target.closest('.le-item')
-    if (body && item) {
-      hideFormats()
-      hoveredItem = item
-      item.classList.add('le-text-hover')
-    } else if (hoveredItem && item === hoveredItem && event.target.closest('.le-timeline-tools')) {
-      clearTimeout(hoverTimer)
-    }
-  })
-  main.addEventListener('pointerout', event => {
-    if (!hoveredItem || event.pointerType !== 'mouse') return
-    const next = event.relatedTarget
-    if (!next || !hoveredItem.contains(next)) return hideFormats()
-    if (next.closest?.('[data-timeline-body], .le-timeline-tools')) return
-    clearTimeout(hoverTimer)
-    hoverTimer = setTimeout(hideFormats, 220)
-  })
-  window.addEventListener('blur', hideFormats)
   function prepareFormat(event) {
     const button = event.target.closest('[data-do^="quick-style-"]')
     const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')
@@ -4769,6 +4907,8 @@
     if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
     const hasData = !!replica.cache.revision
     const v = hasData ? state.view : 'sync'
+    if (window.lifeFastCache && window.lifeMacPicker)
+      native({op:'timelineVisible',visible:v === 'timeline'}).catch(() => {})
     if (v === 'person' && !byPerson(state.ref).length) {
       state.ref = PeopleMerge.resolve(replica.cache.data, state.ref)
       if (!byPerson(state.ref).length) {
@@ -5005,10 +5145,12 @@
     let offset = 0
     const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
     const targetEntry = inStream && value && get(value)
-    if (['quick-tags','quick-people'].includes(action) && targetEntry?.journal) {
+    if (['quick-tags','quick-people','quick-photo','quick-place'].includes(action) && targetEntry?.journal) {
       if (editor && !await leaveDraft(false)) return
       const item = get(value)
       if (!item) return
+      if (action === 'quick-place') return timelinePlace(item)
+      if (action === 'quick-photo') return timelinePhoto(item)
       return action === 'quick-people' ? timelinePeople(item) : timelineTags(item)
     }
     const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
@@ -5938,7 +6080,14 @@
         events[index] = event
         livePreview = name && event.journalFiles?.includes(name) && typeof preview === 'string'
           ? {name,preview} : null
+        const removed = data.events[index].journalFiles?.find(n => !event.journalFiles?.includes(n))
+        const wasVisible = removed && Array.from(main.querySelectorAll('[data-media]')).some(b => b.dataset.media === removed)
+        if (livePreview || removed) showLivePhoto(data.events[index],event)
         await replica.sync(false, {status:200,revision,data:{...data,events}})
+        if (replica.cache.revision === base && !editor && state.view === 'timeline') render(scroller.scrollTop)
+        if (wasVisible && replica.cache.revision === revision &&
+            !Array.from(main.querySelectorAll('[data-media]')).some(b => b.dataset.media === removed))
+          afterPhotoPaint(main,5)
       } else await replica.sync()
     } catch { /* The regular sync handles connectivity and retries. */ }
     finally { checkingTimeline = false }

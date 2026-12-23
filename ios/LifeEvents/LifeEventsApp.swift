@@ -266,7 +266,7 @@ private struct JournalWindow: View {
                     Button("Try Again") { host.load() }
                 }
             }
-            if phase != .active {
+            if phase != .active && !(phase == .inactive && host.timelineVisible) {
                 Rectangle().fill(.background).ignoresSafeArea()
             }
         }
@@ -498,12 +498,13 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             healthMessage = "Attachment saved on this device. Reveal your records again to see it."
         } catch { healthMessage = "Could not attach this file. Choose a readable photo or unlocked PDF up to 12 MB." }
     }
+    @Published var timelineVisible = false
     private var active = false
     func sceneChanged(_ phase: ScenePhase) {
         if active && phase != .active { healthOpen = false; healthPreview = nil; command("healthLock"); command("financeLock") }
         active = phase == .active
         if active { retryPushRegistration() }
-        webView?.isHidden = !active
+        webView?.isHidden = !active && !(phase == .inactive && timelineVisible)
         if active { command("active") }
         #if os(iOS)
         if phase == .background {
@@ -541,6 +542,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         panel.allowsMultipleSelection = false
         panel.beginSheetModal(for: window) { result in
             guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
+            let selected = String(Int(Date().timeIntervalSince1970 * 1000))
             let ext = url.pathExtension.lowercased()
             guard extensions.contains(ext) else { reply(["error":"format"], nil); return }
             Task {
@@ -553,7 +555,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                               (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
                         let data = try Data(contentsOf:url, options:.mappedIfSafe)
                         guard data.count == size else { throw JournalError.storage }
-                        return ["name":try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)]
+                        return ["selected":selected,"name":try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)]
                     }.value
                     reply(result, nil)
                 } catch { reply(nil, "Cannot read attachment") }
@@ -576,6 +578,8 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                     source: "window." + key + " = " + json, injectionTime: .atDocumentStart, forMainFrameOnly: true))
             }
         }
+        config.userContentController.addUserScript(WKUserScript(
+            source: "window.lifeFastCache = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "journal")
         let view = WKWebView(frame: .zero, configuration: config)
@@ -651,6 +655,14 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             replyHandler(nil, "invalid")
             return
         }
+        #if os(macOS)
+        if op == "timelineVisible" {
+            timelineVisible = input["visible"] as? Bool == true
+            if !active && !timelineVisible { webView?.isHidden = true }
+            replyHandler(true,nil)
+            return
+        }
+        #endif
         if op == "dailyLayout" || op == "homeLayout" {
             guard let layout = input["layout"] as? [String], layout.count <= 20,
                   layout.allSatisfy({ $0.count <= 32 }) else { replyHandler(nil, "invalid layout"); return }
