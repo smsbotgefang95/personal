@@ -7230,7 +7230,7 @@ test('Compass plan preserves the draft if another device edits the same plan', a
 
 for(const [kind,count,icon] of [['Weekly',8,'🧗'],['Monthly',3,'⚡'],['Yearly',3,'🤝']])
 for(const phone of [false,true]) test(kind+' Review formatting preserves the shared response '+phone,async t=>{
-  const {click,select,field,data}=await screen(t,phone)
+  const {click,select,field,data}=await screen(t,phone,undefined,[{name:kind+' Review',area:'Life Vision'},{name:'Reflection',area:'Health'}])
   await click('year')
   await click('guide',kind)
   assert.equal(select('.le-questions').querySelectorAll('.le-review-prompt').length,count)
@@ -7243,7 +7243,7 @@ for(const phone of [false,true]) test(kind+' Review formatting preserves the sha
   field('notes',answer)
   assert.equal(select('[name=entryTags]').value,kind+' Review')
   if(phone) {
-    await click('choose','Health')
+    chooseSavedTag(select,'Reflection','Reflection')
     field('entryTags','Reflection, '+kind.toLowerCase()+' review')
   }
   await click('save')
@@ -7272,7 +7272,7 @@ test('review defaults preserve the chosen draft area and leave saved classificat
   const period={kind:'Monthly',label:'April 2024',start:'2024-04-01',end:'2024-04-30'}
   const draft={id:'earlier-review',fields:{title:'April',notes:'My notes',entryTags:'Family'},
     areas:['Health'],originalAreas:[],reviewPeriod:period}
-  const {click,select,data,field}=await screen(t,true,JSON.stringify({'review:Monthly:2024-04-01':draft}))
+  const {click,select,data,field}=await screen(t,true,JSON.stringify({'review:Monthly:2024-04-01':draft}),[{name:'Family',area:'Health'}])
   await click('resumeReview','review:Monthly:2024-04-01')
   assert.equal(select('[name=entryTags]').value,'Monthly Review, Family')
   await click('save')
