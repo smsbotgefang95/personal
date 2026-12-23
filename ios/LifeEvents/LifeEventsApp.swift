@@ -73,6 +73,35 @@ import MapKit
 
 #if os(macOS)
 private typealias MapContainer = NSView
+
+private final class JournalWebView: WKWebView {
+    // WebKit opens its menu from an internal view. Observe only the next
+    // tracking notification after a Timeline context-click in this window.
+    var timelineContext = false {
+        didSet {
+            NotificationCenter.default.removeObserver(self, name: NSMenu.didBeginTrackingNotification, object: nil)
+            if timelineContext {
+                NotificationCenter.default.addObserver(self, selector: #selector(appendFormatting(_:)),
+                    name: NSMenu.didBeginTrackingNotification, object: nil)
+            }
+        }
+    }
+
+    @objc private func appendFormatting(_ notification: Notification) {
+        timelineContext = false
+        guard let menu = notification.object as? NSMenu, window?.isKeyWindow == true else { return }
+        menu.addItem(.separator())
+        for (index, title) in ["Heading", "Bulleted List", "Numbered List", "Paragraph Break"].enumerated() {
+            let item = menu.addItem(withTitle: title, action: #selector(formatTimeline(_:)), keyEquivalent: "")
+            item.tag = index
+            item.target = self
+        }
+    }
+
+    @objc private func formatTimeline(_ item: NSMenuItem) {
+        evaluateJavaScript("window.lifeTimelineFormat?.(\(item.tag))", completionHandler: nil)
+    }
+}
 #else
 private typealias MapContainer = UIView
 #endif
@@ -627,7 +656,11 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             source: "window.lifeFastCache = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "journal")
+        #if os(macOS)
+        let view = JournalWebView(frame: .zero, configuration: config)
+        #else
         let view = WKWebView(frame: .zero, configuration: config)
+        #endif
         view.navigationDelegate = self
         view.uiDelegate = self
         view.allowsLinkPreview = false
@@ -703,6 +736,13 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             replyHandler(nil, "invalid")
             return
         }
+        #if os(macOS)
+        if op == "timelineContext" {
+            (webView as? JournalWebView)?.timelineContext = input["editable"] as? Bool == true
+            replyHandler(true, nil)
+            return
+        }
+        #endif
         if op == "timelineVisible" {
             timelineVisible = input["visible"] as? Bool == true
             NearbyPhoto.shared.visible(timelineVisible)

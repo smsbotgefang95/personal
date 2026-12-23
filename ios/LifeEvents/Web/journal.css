@@ -3591,7 +3591,7 @@ body {
 #le-journal .le-timeline-tools.le-direct-tools {
   display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px;
 }
-#le-journal .le-mac-timeline.le-window-inactive .le-direct-tools .le-format,
+#le-journal .le-mac-timeline .le-story-heading .le-timeline-tools.le-direct-tools,
 #le-journal .le-item:has(> [data-timeline-body]):not(:has(> [data-timeline-body]:focus, .le-format:focus-within))
   .le-direct-tools:not(:has(.le-format-held)) {
   display:none;

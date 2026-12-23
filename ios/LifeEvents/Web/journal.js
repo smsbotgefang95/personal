@@ -4981,6 +4981,20 @@
   if (!browser) main.classList.add('le-native-timeline')
   if (window.lifeMacPicker) {
     main.classList.add('le-mac-timeline')
+    // Leave WebKit's standard editing and lookup menu intact.
+    let contextBox
+    document.addEventListener('contextmenu', event => {
+      contextBox = event.target.closest('[data-timeline-body][contenteditable="true"]')
+      if (contextBox && main.contains(contextBox) && !saving) {
+        contextBox.focus({preventScroll:true})
+      } else contextBox = null
+      native({op:'timelineContext', editable:!!contextBox}).catch(() => {})
+    }, true)
+    window.lifeTimelineFormat = index => {
+      if (contextBox?.isConnected && contextBox === textSurface?.box && !saving) {
+        textSurface.bar.children[index]?.click()
+      }
+    }
     // WebKit retains the caret while another window is active.
     window.addEventListener('blur', () => main.classList.add('le-window-inactive'))
     window.addEventListener('focus', () => main.classList.remove('le-window-inactive'))
