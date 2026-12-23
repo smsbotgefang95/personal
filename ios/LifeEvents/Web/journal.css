@@ -313,8 +313,9 @@
   position: relative;
 }
 #le-journal .le-story {
+  --date-width: 52px;
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-columns: var(--date-width) minmax(0, 1fr);
   gap: clamp(20px, 3.2cqw, 35px);
   position: relative;
 }
@@ -331,7 +332,7 @@
   text-align: center;
   font: 500 11px/1.25 var(--sans);
   letter-spacing: normal;
-  white-space: normal;
+  white-space: nowrap;
   overflow-wrap: normal;
   color: var(--sub);
 }
@@ -363,7 +364,7 @@
   content: '';
   top: 14px;
   bottom: -15px;
-  left: calc(46px + clamp(10px, 1.6cqw, 17.5px) - 3px);
+  left: calc(var(--date-width) + clamp(10px, 1.6cqw, 17.5px) - 3px);
   width: 1px;
   background: var(--edge);
 }
@@ -371,7 +372,7 @@
   position: absolute;
   content: '';
   top: 12px;
-  left: calc(46px + clamp(10px, 1.6cqw, 17.5px) - 7px);
+  left: calc(var(--date-width) + clamp(10px, 1.6cqw, 17.5px) - 7px);
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -889,14 +890,14 @@
     gap: 22px;
   }
   #le-journal .le-story {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: var(--date-width) minmax(0, 1fr);
     gap: 28px;
   }
   #le-journal .le-story:not(:last-child):before {
-    left: 46px;
+    left: calc(var(--date-width) + 10px);
   }
   #le-journal .le-story:after {
-    left: 42px;
+    left: calc(var(--date-width) + 6px);
   }
   #le-journal .le-caption,
   #le-journal .le-reflect {
@@ -990,17 +991,17 @@
     gap: 16px;
   }
   #le-journal .le-story {
-    grid-template-columns: 31px minmax(0, 1fr);
+    grid-template-columns: var(--date-width) minmax(0, 1fr);
     gap: 22px;
   }
   #le-journal .le-story .le-date {
     font-size: 23px;
   }
   #le-journal .le-story:not(:last-child):before {
-    left: 40px;
+    left: calc(var(--date-width) + 9px);
   }
   #le-journal .le-story:after {
-    left: 36px;
+    left: calc(var(--date-width) + 5px);
   }
   #le-journal .le-caption h3 {
     font-size: 21px;
@@ -1076,7 +1077,7 @@
     font-size: 11.7px;
   }
   #le-journal .le-story {
-    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-columns: var(--date-width) minmax(0, 1fr);
     gap: 10px;
   }
   #le-journal .le-story .le-date small {
@@ -1263,7 +1264,7 @@
   }
   #le-journal .le-stream .le-story {
     display: grid;
-    grid-template-columns: 34px 1fr;
+    grid-template-columns: var(--date-width) minmax(0, 1fr);
     gap: 23px;
   }
   #le-journal .le-story .le-date {
@@ -1277,13 +1278,13 @@
   }
   #le-journal .le-story:not(:last-child):before {
     display: block;
-    left: 45px;
+    left: calc(var(--date-width) + 11px);
     top: 21px;
     bottom: -22px;
   }
   #le-journal .le-story:after {
     display: block;
-    left: 41px;
+    left: calc(var(--date-width) + 7px);
     top: 17px;
   }
   #le-journal .le-item {
@@ -1661,16 +1662,16 @@
       font-size: 24px;
     }
     #le-journal .le-stream .le-story {
-      grid-template-columns: 30px 1fr;
+      grid-template-columns: var(--date-width) minmax(0, 1fr);
       gap: 17px;
     }
     #le-journal .le-story:after {
-      left: 34px;
+      left: calc(var(--date-width) + 4px);
       width: 7px;
       height: 7px;
     }
     #le-journal .le-story:not(:last-child):before {
-      left: 37px;
+      left: calc(var(--date-width) + 7px);
     }
     #le-journal .le-story .le-date small {
       letter-spacing: 0.3px;
