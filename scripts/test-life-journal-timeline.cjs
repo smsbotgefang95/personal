@@ -1243,8 +1243,16 @@ for (const phone of [false, true]) test('compact review link includes earlier ye
   const data = fixture()
   data.events[2].entryType = 'journal'
   const { get, click } = await screen(t, { phone, data })
-  assert.equal(get('.le-filters ~ .le-tag-review[data-do="untagged"]').textContent, 'Untagged (1) · All years')
+  assert.equal(get('.le-filters ~ .le-tag-review[data-do="untagged"]').textContent, 'Untagged (3) · All years')
   await click('untagged')
+  const filter = get('#le-review-area')
+  filter.value = 'Health'
+  filter.dispatchEvent(new filter.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  assert.equal(get('#le-review-area').value,'Health')
+  assert.equal(get('#le-review-area').ownerDocument.querySelectorAll('.le-missing-tag').length,2)
+  const next = get('#le-review-area')
+  next.value = 'Social'
+  next.dispatchEvent(new next.ownerDocument.defaultView.Event('change',{bubbles:true}))
   assert.equal(get('.le-block .le-missing-tag[data-value="older"]').textContent, 'Add tags')
   await click('edit', 'older')
   assert.ok(get('[name=entryTags]'))

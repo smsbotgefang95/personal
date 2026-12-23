@@ -2691,6 +2691,7 @@ for (const phone of [false, true]) test('compact Add tag opens the journal edito
 for (const phone of [true,false]) test('review untagged journals across years and suggest existing tags '+phone, async t => {
   const {remote,click,select,data,field,action} = await screen(t,phone)
   await remote(d => {
+    d.events[1].entryTags = "Travel"
     d.tagCatalog = [{name:'Humor',area:'Character'}]
     d.events[0].entryTags = 'Humor, 家庭'
     d.events[2].entryType = 'journal'
@@ -2711,7 +2712,7 @@ for (const phone of [true,false]) test('review untagged journals across years an
   chooseSavedTag(select,'Humor','hu')
   await click('save')
   assert.equal(data().events[2].entryTags,'Dinner, Humor')
-  assert.match(select('body').textContent,/All visible journal entries have tags/)
+  assert.match(select('body').textContent,/All visible memories have tags/)
 })
 
 for(const phone of [true,false]) test('Life story chapters, links, private letters and drafts '+phone,async t=>{
@@ -3368,6 +3369,7 @@ for (const phone of [false,true]) test('Tag Cleanup reviews spelling, duplicates
 for (const phone of [false,true]) test('Untagged Review stages multiple batches, previews and restores original fields '+phone,async t=>{
   const {remote,select,click,action,data,bridge}=await screen(t,phone)
   await remote(d=>{
+    d.events[1].entryTags = d.events[2].entryTags = "Travel"
     Object.assign(d.events[0],{entryType:'journal',entryTags:'Travel, Cooking'})
     d.events[3].entryType='journal'
     for (let i=1;i<=12;i++) d.events.push({id:'j'+i,entryType:'journal',area:'Health',
@@ -3442,6 +3444,7 @@ for (const phone of [false,true]) test('Untagged Review stages multiple batches,
 test('Last untagged entry keeps undo available and offline review cannot queue a write',async t=>{
   const {remote,select,click,action,data,bridge,cache}=await screen(t,true)
   await remote(d=>{
+    d.events[2].entryTags = "Travel"
     Object.assign(d.events[0],{entryType:'journal',title:'Travel',entryTags:''})
     d.events[1].entryTags='Travel'
   })
@@ -3460,7 +3463,7 @@ test('Last untagged entry keeps undo available and offline review cannot queue a
   bridge.offline=false
   await click('urPreview')
   await click('tmApply')
-  assert.match(select('body').textContent,/All visible journal entries have tags/)
+  assert.match(select('body').textContent,/All visible memories have tags/)
   assert.ok(action('tmUndo'))
   await click('tmUndo')
   await click('tmApply')
@@ -7734,6 +7737,15 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
       assert.ok(item.classList.contains('le-text-hover'))
       pointer(toolbar,'pointerout',null)
       assert.ok(!item.classList.contains('le-text-hover'))
+      body.focus()
+      pointer(body,'pointerover',null)
+      pointer(body,'pointerout',item.querySelector('.le-entry-links'))
+      await new Promise(resolve => setTimeout(resolve,260))
+      assert.ok(!item.classList.contains('le-text-hover'))
+      assert.equal(doc.activeElement,body)
+      pointer(body,'pointerover',null)
+      doc.defaultView.dispatchEvent(new doc.defaultView.Event('blur'))
+      assert.ok(!item.classList.contains('le-text-hover'))
     }
     body.focus()
     assert.equal(doc.activeElement,body)
@@ -7742,7 +7754,26 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     range.setEnd(body.firstChild.firstChild,3)
     doc.getSelection().removeAllRanges()
     doc.getSelection().addRange(range)
-    await click('quick-style-'+command,'sample')
+    if (phone) {
+      const win = doc.defaultView
+      const bar = toolbar.querySelector('.le-format')
+      const button = bar.querySelector('[data-do=quick-style-'+command+']')
+      doc.dispatchEvent(new win.Event('selectionchange'))
+      body.blur()
+      assert.ok(bar.classList.contains('le-format-held'))
+      doc.getSelection().collapse(body.firstChild.firstChild,0)
+      doc.dispatchEvent(new win.Event('selectionchange'))
+      for (const type of ['pointerdown','pointerup']) {
+        button.dispatchEvent(new win.MouseEvent(type,{bubbles:true,cancelable:true}))
+      }
+      doc.elementFromPoint = () => button
+      const end = Object.assign(new win.Event('touchend',{bubbles:true,cancelable:true}),
+        {touches:[],changedTouches:[{clientX:20,clientY:20}]})
+      button.dispatchEvent(end)
+      assert.ok(end.defaultPrevented)
+      assert.equal(doc.activeElement,body)
+      assert.deepEqual(calls,[command])
+    } else await click('quick-style-'+command,'sample')
     assert.equal(select('[name=title]').value,'Example')
     assert.equal(doc.getSelection().toString(),'ot')
     assert.equal(select('[data-timeline-body="sample"]'),body)
@@ -7753,7 +7784,73 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
   })
 }
 
-for (const tool of ['edit','quick-tags','quick-people','quick-place','quick-photo','quick-date','quick-more']) {
+for (const phone of [false,true]) test('Timeline tag picker only, phone='+phone, async t=>{
+  const {select,click,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Walk',area:'Health'},{name:'Run',area:'Health'}]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',people:'Alex'})
+  })
+  const before=copy(data().events[0])
+  await click('quick-tags','first')
+  const dialog=select('dialog.lp-browser[open]')
+  assert.ok(dialog)
+  assert.equal(select('#le-editor'),null)
+  assert.equal(dialog.querySelectorAll('input').length,1)
+  const run=[...dialog.querySelectorAll('.lp-groups button')].find(b=>b.textContent==='Run')
+  run.click()
+  dialog.querySelector('.lp-top button').click()
+  assert.equal(dialog.open,false)
+  assert.equal(bridge.pushes.length,0)
+  await click('quick-tags','first')
+  const next=select('dialog.lp-browser[open]')
+  const done=next.querySelector('.lp-top button:last-child')
+  next.querySelector('.lp-picked button').click()
+  done.click()
+  assert.equal(next.open,true)
+  assert.match(next.querySelector('[role=alert]').textContent,/at least one/)
+  ;[...next.querySelectorAll('.lp-groups button')].find(b=>b.textContent==='Run').click()
+  done.click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(next.open,false)
+  const after=data().events[0]
+  assert.equal(after.entryTags,'Run')
+  for(const key of ['title','notes','people','date']) assert.equal(after[key],before[key])
+})
+
+for (const phone of [false,true]) test('Timeline people picker only, phone='+phone, async t=>{
+  const {select,click,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',people:'Alex, Sam',entryTags:'Walk'}))
+  const before=copy(data().events[0])
+  await click('quick-people','first')
+  const dialog=select('dialog.lp-people-only[open]')
+  assert.ok(dialog)
+  assert.equal(select('#le-editor'),null)
+  assert.equal(dialog.querySelectorAll('input').length,1)
+  assert.ok(dialog.querySelector('#le-person-options [role=option]'))
+  const remove='#le-person-tags button[aria-label="Remove Alex"]'
+  dialog.querySelector(remove).click()
+  dialog.querySelector('.lp-top button').click()
+  assert.equal(dialog.open,false)
+  assert.equal(bridge.pushes.length,0)
+  await click('quick-people','first')
+  const next=select('dialog.lp-people-only[open]')
+  const done=next.querySelector('.lp-top button:last-child')
+  const query=next.querySelector('#le-person-query')
+  query.value='Unknown'
+  done.click()
+  assert.equal(next.open,true)
+  assert.equal(bridge.pushes.length,0)
+  query.value=''
+  next.querySelector(remove).click()
+  done.click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(next.open,false)
+  const after=data().events[0]
+  assert.equal(after.people,'Sam')
+  for(const key of ['entryTags','area','title','notes','date']) assert.equal(after[key],before[key])
+})
+
+for (const tool of ['edit','quick-place','quick-photo','quick-date','quick-more']) {
   test('Timeline inline control '+tool,async t=>{
     const {select,click,remote,data}=await screen(t,true)
     await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
@@ -7995,4 +8092,42 @@ test('open Timeline shows the received preview before the original without pulli
   assert.equal(requests.includes('pull'),false)
   assert.equal(select('[data-media] img').hidden,false)
   assert.match(select('[data-media] img').src,/AQID$/)
+})
+
+for (const phone of [false,true]) test('Untagged Review filters older memories and preserves choices across life areas '+phone,async t=>{
+  const {remote,select,click,action,data}=await screen(t,phone)
+  await remote(d=>{
+    d.events[0].areas=['Health','Social']
+    d.events[1].tags='google sheet, health'
+    d.events[2].entryType='journal'
+    d.events.push({...d.events[0],id:'archived',archived:true})
+  })
+  const original=copy(data())
+  await click('tagManager')
+  assert.match(action('untagged').textContent,/\(3\)/)
+  await click('untagged')
+  const filter=name=>{
+    const el=select('#le-review-area')
+    el.value=name
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  }
+  filter('Health')
+  assert.ok(action('read','first'))
+  assert.ok(!action('read','older'))
+  const row=action('read','sheet-import-3').closest('article')
+  const input=row.querySelector('[data-ur-input]')
+  input.value='Checkup'
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  filter('Social')
+  assert.ok(action('read','first'))
+  assert.ok(action('read','older'))
+  assert.ok(!action('read','sheet-import-3'))
+  await click('urPreview')
+  await click('tmApply')
+  const expected=copy(original)
+  expected.events[1].entryTags='Checkup'
+  assert.deepEqual(data(),expected)
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
 })

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Accounts &amp; Transactions · Financial Compass</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<div id="shell">
+  <aside id="sidebar" aria-label="Accounts">
+    <header class="brand">
+      <svg width="36" height="36" viewBox="-20 -20 40 40" aria-hidden="true">
+        <circle r="16.5" stroke="#b0d6c9" fill="none" stroke-width="1.4"/>
+        <path d="M0-19v5M0 14v5M-19 0h5M14 0h5" stroke="#dfefea" stroke-width="1.8"/>
+        <g transform="rotate(32)">
+          <path d="M0-14 5 0 0 3-5 0Z" fill="#f5cb7f"/>
+          <path d="M0 14 5 0 0-3-5 0Z" fill="#e8f6ef"/>
+          <circle r="1.9" fill="#153f37"/>
+        </g>
+      </svg>
+      Financial Compass
+      <button id="closeNav" class="round narrow" aria-label="Close accounts" data-icon="x"></button>
+    </header>
+    <nav id="accounts" aria-label="Select account"></nav>
+    <button id="sync" disabled><span id="syncIcon"></span><span id="syncText">Reading accounts…</span><span data-icon="right"></span></button>
+  </aside>
+  <div id="shade" hidden></div>
+  <main id="main">
+    <section class="top">
+      <div class="heading">
+        <button class="round narrow" id="openNav" data-icon="menu" aria-label="Show accounts" aria-controls="sidebar" aria-expanded="false"></button>
+        <h1>Transactions</h1>
+        <button class="round" id="privacy" aria-label="Hide amounts" title="Hide amounts" data-icon="eye"></button>
+        <button class="round" id="reload" aria-label="Reload saved transactions" title="Reload saved transactions" data-icon="refresh"></button>
+      </div>
+      <div class="scope">
+        <button id="scopeName" aria-label="Choose account">All accounts</button>
+        <span id="balance" hidden></span><span id="count" role="status"></span>
+      </div>
+      <div class="tools">
+        <label class="search">
+          <span data-icon="search"></span>
+          <input id="query" autocomplete="off" autocorrect="off" spellcheck="false" type="search" placeholder="Search transactions" aria-label="Search transactions">
+        </label>
+        <label class="period">
+          <span data-icon="calendar"></span>
+          <span id="when" aria-hidden="true">All dates</span>
+          <span data-icon="down"></span>
+          <select aria-label="Date range" id="range">
+            <option value="all">All dates</option><option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option><option value="month">This month</option>
+            <option value="previous">Last month</option>
+          </select>
+        </label>
+        <button id="pending" aria-pressed="false" title="Show only pending transactions"><span data-icon="clock"></span>Pending</button>
+      </div>
+      <button id="notice" hidden></button>
+    </section>
+    <section aria-label="Transactions by date" id="ledger" tabindex="0"></section>
+  </main>
+</div>
+<dialog id="details" aria-labelledby="detailTitle">
+  <div class="dialogTop"><h2 id="detailTitle"></h2>
+    <button class="round" id="closeDialog" data-icon="x" aria-label="Close"></button>
+  </div>
+  <div id="detailBody"></div>
+</dialog>
+</body>
+</html>

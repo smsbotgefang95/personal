@@ -51,7 +51,7 @@
   min-width: 0;
   padding-block: 6px;
 }
-:is(#le-journal, body) .lp-picker button {
+:is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)) {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -65,7 +65,7 @@
   border-radius: 50%;
   font: 400 21px/1 system-ui;
 }
-:is(#le-journal, body) .lp-picker button:hover {
+:is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)):hover {
   background: color-mix(in srgb, var(--lp-accent) 11%, transparent);
   color: var(--lp-accent);
 }
@@ -173,7 +173,7 @@
     font-size: 16px;
     min-height: 46px;
   }
-  :is(#le-journal, body) .lp-picker button {
+  :is(#le-journal, body) .lp-picker button:where(:not(.lp-inline button)) {
     width: 40px;
     height: 40px;
   }
@@ -207,3 +207,145 @@
   margin-inline-start: auto;
   font-weight: bold;
 }
+
+#le-tag-options .lp-tag-area {
+  margin-inline-start: auto;
+  max-width: 42%;
+  text-align: end;
+  font-size: .85em;
+  color: var(--muted, GrayText);
+}
+
+:is(#le-journal, body) .lp-picker button.lp-browse {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--lp-tint);
+  color: var(--lp-accent);
+  font: 600 15px system-ui;
+}
+body:has(.lp-browser[open]) { overflow: hidden }
+dialog.lp-browser {
+  --accent: light-dark(#116855,#9ae4cb);
+  --tint: light-dark(#e9f4ef,#243e39);
+  --line: light-dark(#dce6e0,#41514c);
+  color-scheme: light dark;
+  color: light-dark(#202f2c,#f4faf7);
+  background: light-dark(#fff,#17231f);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1120px,94vw);
+  height: 88dvh;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 20px;
+  border: none;
+  border-radius: 20px;
+  font: 15px/1.4 system-ui;
+  overflow: hidden;
+}
+.lp-browser[open] { display: grid; grid-template-rows: auto auto auto minmax(0,1fr); gap: 12px }
+.lp-browser::backdrop { background: #10292170 }
+.lp-browser :is(button,input,select) {
+  font: inherit;
+  color: inherit;
+  border-radius: 12px;
+  background: transparent;
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.lp-browser button:hover { background: var(--tint) }
+.lp-browser .lp-top, .lp-browser .lp-tools, .lp-browser .lp-picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lp-browser .lp-top { justify-content: space-between }
+.lp-browser strong { font-size: 21px }
+.lp-browser input { flex: 1; font-size: 16px; cursor: text }
+.lp-browser .lp-filter { display: none }
+.lp-browser .lp-picked { flex-wrap: wrap; max-height: 15dvh; overflow: auto; font-size: 14px; color: var(--accent) }
+.lp-browser .lp-picked button { background: var(--tint); padding-block: 5px }
+.lp-browser .lp-body { display: grid; grid-template-columns: 200px minmax(0,1fr); border-top: 1px solid var(--line); min-height: 0 }
+.lp-browser :is(nav,.lp-groups) { overflow: auto; overscroll-behavior: contain }
+.lp-browser nav { padding: 12px 8px 0 0; border-right: 1px solid var(--line) }
+.lp-browser nav button { display: block; width: 100%; text-align: left; border: none; padding: 9px; color: var(--accent) }
+.lp-browser .lp-groups { padding-inline: 18px 8px }
+.lp-browser section { column-width: 300px; column-gap: 20px; padding-bottom: 10px }
+.lp-browser h2 { column-span: all; color: var(--accent); font-size: 17px; margin: 0 0 8px; padding: 12px 0 5px }
+.lp-browser .lp-branch { break-inside: avoid; padding: 0 0 6px }
+.lp-browser .lp-branch > .lp-branch { margin-inline-start: 14px; padding-inline-start: 10px; border-inline-start: 2px solid #8ca99b55 }
+.lp-browser .lp-branch button { margin: 0 5px 6px 0 }
+.lp-browser small { display: block; opacity: .8; overflow-wrap: anywhere }
+.lp-browser button.lp-parent { display: block; font-weight: 700; border-color: transparent; padding-inline: 6px }
+.lp-browser :is(.lp-top button,button[aria-pressed=true]) { color: white; background: #116855; border-color: #116855 }
+.lp-browser button[aria-pressed=true]::before { content: '✓ ' }
+@media (max-width: 760px), (pointer: coarse) {
+  dialog.lp-browser {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+    gap: 8px;
+  }
+  .lp-browser nav { display: none }
+  .lp-browser button.lp-filter { display: flex; width: 50%; font-size: 14px }
+  .lp-browser .lp-body { grid-template-columns: minmax(0,1fr) }
+  .lp-browser .lp-groups { padding: 0 }
+  .lp-browser button { min-height: 42px }
+}
+.lp-browser nav button, .lp-browser h2, .lp-browser button.lp-filter {
+  align-items: center;
+  gap: 7px;
+  color: var(--area,var(--accent));
+}
+.lp-browser nav button, .lp-browser h2 { display: flex }
+.lp-browser .le-area-symbol { flex: none }
+.lp-browser nav button[aria-pressed=true] {
+  color: var(--area,var(--accent));
+  background: color-mix(in srgb,var(--area,var(--accent)) 14%,transparent);
+  font-weight: 650;
+}
+.lp-browser nav button[aria-pressed=true]::before { content: none }
+.lp-browser nav button[aria-pressed=true]::after { content: '✓'; margin-left: auto }
+.lp-browser .lp-filter::after { content: '⌄'; margin-left: auto }
+@media (max-width: 760px), (pointer: coarse) {
+  .lp-browser.lp-choosing nav { display: block; border: 0; padding: 6px 0 }
+  .lp-browser.lp-choosing .lp-groups { display: none }
+}
+dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-scheme: light dark }
+.lp-browser .lp-picked button.lp-idea { background: transparent; border-style: dashed }
+
+#le-journal dialog.lp-people-only[open] {
+  grid-template-rows: auto minmax(0,1fr);
+  max-width: 720px;
+}
+.lp-people-only #le-people { overflow: auto; min-height: 0 }
+.lp-people-only .lp-picker > label { display: none }
+.lp-people-only #le-person-tags { max-height: 20dvh; overflow: auto }
+.lp-people-only #le-person-options {
+  position: static;
+  margin-top: 10px;
+  max-height: none;
+  box-sizing: border-box;
+  box-shadow: none;
+}
+.lp-people-only .lp-find > svg { top: 22px }
+#le-journal .lp-people-only .lp-find .lp-clear { top: 22px }
+#le-journal .lp-people-only #le-person-query { height: 44px; font-size: 16px }
+#le-journal .lp-people-only .lp-top button { background: #116855; color: white }
+.lp-people-only #le-people .lp-picker,
+.lp-people-only #le-people .lp-find {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.lp-people-only #le-person-query, .lp-people-only #le-person-tags { flex: none }
+.lp-people-only #le-person-options { min-height: 0 }

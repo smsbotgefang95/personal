@@ -175,10 +175,8 @@
     const time = journalTime(x)
     return time ? 'Journal · ' + time : 'Journal'
   }
-  const untagged = () => ordered().filter(x => x.journal && !x.entryTags.length)
-  function mountTagSuggestions() {
-    const input = main.querySelector('input[name="entryTags"]')
-    if (!input) return
+  const untagged = () => ordered().filter(x => !x.entryTags.length)
+  function tagNames() {
     const counts = new Map()
     for (const {name} of replica.view.data.tagCatalog || []) {
       const key = name.toLowerCase()
@@ -190,11 +188,10 @@
       counts.get(key).count++
     }
     const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
-    const required = isJournalEditor() || state.view === 'fwEvening'
-    const container = document.createElement('div')
-    input.closest('label').replaceWith(container)
-    input.type = 'hidden'
-    const picker = window.JournalPeople.mount(container, {
+    return options.map(option => option.name)
+  }
+  function mountTags(container, value, required, names = tagNames()) {
+    return window.JournalPeople.mount(container, {
       tagMode: true, tagPaths: hierarchy.paths, tagAreas,
       paintFilter(el,name) {
         const id = areas.indexOf(name)
@@ -204,8 +201,104 @@
       },
       areaTitle: name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name,
       label: required ? 'Tags (required)' : 'Tags',
-      value: input.value, names: options.map(option => option.name),
+      value, names,
     })
+  }
+  function timelineTags(item) {
+    const raw = item.raw
+    const host = document.createElement('div')
+    host.hidden = true
+    main.append(host)
+    const picker = mountTags(host, raw.entryTags || '', true)
+    const dialog = picker.browseTags()
+    const done = dialog.querySelector('.lp-top button')
+    const cancel = document.createElement('button')
+    cancel.type = 'button'
+    cancel.textContent = 'Cancel'
+    cancel.onclick = () => dialog.close()
+    dialog.querySelector('.lp-top').prepend(cancel)
+    dialog.addEventListener('close', () => host.remove(), {once:true})
+    const warning = document.createElement('span')
+    warning.setAttribute('role','alert')
+    const tools = dialog.querySelector('.lp-tools')
+    const searchRow = document.createElement('div')
+    tools.replaceWith(searchRow)
+    searchRow.append(tools, warning)
+    host.addEventListener('input', () => { warning.hidden = true })
+    warning.hidden = true
+    function warn(message) {
+      warning.textContent = message
+      warning.hidden = false
+    }
+    done.onclick = async () => {
+      const entryTags = picker.value()
+      if (entryTags === (raw.entryTags || '')) return dialog.close()
+      const tags = Journal.entryTags(entryTags)
+      if (!tags.length) return warn('Add at least one tag before saving.')
+      const linked = [...new Set(tags.map(t => tagAreas.get(t.toLowerCase())).filter(Boolean))]
+      if (!linked.length) return warn('Choose a tag linked to a life area.')
+      const area = linked.includes(raw.area) ? raw.area : linked[0]
+      const fields = {entryTags, area, areas:[area,...linked.filter(a => a !== area)], areasFromTags:true}
+      if (Journal.hidden({...raw,...fields}, replica.view.data)) return warn('Choose a visible tag.')
+      if (drafts['edit:'+item.id]?.fields?.entryTags != null)
+        return warn('Finish the existing tag draft in Edit entry before changing tags here.')
+      return saveTimelineSelection(dialog, raw, fields, warn)
+    }
+  }
+  async function saveTimelineSelection(dialog, raw, fields, warn) {
+    dialog.inert = true
+    try {
+      await replica.enqueue(Journal.patch(raw, fields))
+    } catch {
+      dialog.inert = false
+      return warn('Couldn’t save changes. Please try again.')
+    }
+    dialog.close()
+    rebuild()
+    render(scroller.scrollTop)
+    replica.sync()
+  }
+  function timelinePeople(item) {
+    const raw = item.raw
+    const dialog = document.createElement('dialog')
+    dialog.className = 'lp-browser lp-people-only'
+    dialog.setAttribute('aria-label','Select people')
+    dialog.innerHTML = `<div class="lp-top">
+      <button type="button">Cancel</button><strong>Select people</strong>
+      <button type="button" autofocus>Done</button>
+    </div><div id="le-people"></div>`
+    const [cancel, done] = dialog.querySelectorAll('button')
+    const picker = window.JournalPeople.mount(dialog.querySelector('#le-people'), {
+      value: raw.people ?? '', names: personIndex, aliases: replica.cache.data.peopleAliases,
+      displayPerson: name => PeopleMerge.resolve(replica.cache.data, name),
+    })
+    const query = dialog.querySelector('#le-person-query')
+    query.placeholder = 'Search or add a person'
+    const warn = message => { dialog.querySelector('#le-person-hint').textContent = message }
+    cancel.onclick = () => dialog.close()
+    dialog.onclose = () => dialog.remove()
+    done.onclick = () => {
+      if (!picker.validate()) return
+      const people = picker.value()
+      if (people === (raw.people ?? '')) return dialog.close()
+      const draft = drafts['edit:'+item.id]
+      if (draft?.people != null && draft.people !== (draft.base?.people ?? ''))
+        return warn('Finish the existing people draft in Edit entry before changing people here.')
+      return saveTimelineSelection(dialog, raw, {people}, warn)
+    }
+    main.append(dialog)
+    dialog.showModal()
+    query.dispatchEvent(new Event('browsePeople'))
+  }
+  function mountTagSuggestions() {
+    const input = main.querySelector('input[name="entryTags"]')
+    if (!input) return
+    const required = isJournalEditor() || state.view === 'fwEvening'
+    const container = document.createElement('div')
+    input.closest('label').replaceWith(container)
+    input.type = 'hidden'
+    const names = tagNames()
+    const picker = mountTags(container, input.value, required, names)
     let catalogKey = JSON.stringify(replica.view.data.tagCatalog)
     container.addEventListener('journal-catalog', () => {
       const catalog = replica.view.data.tagCatalog
@@ -238,7 +331,6 @@
     panel.innerHTML = '<strong>Suggested Tags</strong><span class="le-mini">Tap to add</span><div></div>'
     container.append(panel)
     const buttons = panel.querySelector('div')
-    const names = options.map(t=>t.name)
     const editing = state.view === 'edit' ? state.ref : null
     const source = stories
     let matches = [], timer
@@ -3287,12 +3379,19 @@
     compare,
     person: filtered,
     untagged() {
-      if (!browser) return manager().review(stories,compact)
-      const list = untagged()
-      cover('Untagged journal entries', list.length + ' across all years')
-      return '<div class="le-length">' + (list.length ? list.map(x =>
+      const all = untagged()
+      const area = state.reviewArea || ''
+      const list = area ? all.filter(x => x.tags.includes(areas.indexOf(area))) : all
+      const counts = new Map()
+      for (const x of all) for (const i of x.tags) counts.set(areas[i], (counts.get(areas[i]) || 0) + 1)
+      const filter = '<label class="le-field">Life area' +
+        pick('review-area', ['', ...orderAreas(areas)], area, 'Filter by life area',
+          name => name ? name + ' (' + (counts.get(name) || 0) + ')' : 'All life areas (' + all.length + ')') + '</label>'
+      if (!browser) return manager().review(stories,compact,all,list,filter)
+      cover('Untagged Review', list.length + ' remaining · All years')
+      return '<div class="le-length">' + filter + (list.length ? list.map(x =>
         '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-missing-tag',x.id) + '</article>'
-      ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
+      ).join('') : '<p>No untagged memories in this selection.</p>') + '</div>'
     },
     entryTag() {
       const list = ordered().filter(x => x.filterTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
@@ -3652,7 +3751,7 @@
     const missing = untagged().length
     const reviewTags = missing && filter === 'journal'
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
-          `aria-label="Untagged (${missing}) · All years — Review journal entries"`) : ''
+          `aria-label="Untagged (${missing}) · All years — Review journal entries and older memories"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
       if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
       if (key==='lifePlan') return link(key,'Continue priority plan')
@@ -4607,15 +4706,36 @@
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
   })
-  // Keep the controls reachable while the pointer crosses the card to the toolbar.
+  if (window.lifeMacPicker) main.classList.add('le-mac-timeline')
+  // On Mac, a caret can stay in the note long after the mouse has left.
+  // Allow a short crossing of the gap between the text and its controls.
+  let hoveredItem, hoverTimer
+  function hideFormats() {
+    clearTimeout(hoverTimer)
+    hoveredItem?.classList.remove('le-text-hover')
+    hoveredItem = null
+  }
   main.addEventListener('pointerover', event => {
     if (event.pointerType !== 'mouse') return
-    event.target.closest('[data-timeline-body]')?.closest('.le-item')?.classList.add('le-text-hover')
+    const body = event.target.closest('[data-timeline-body]')
+    const item = event.target.closest('.le-item')
+    if (body && item) {
+      hideFormats()
+      hoveredItem = item
+      item.classList.add('le-text-hover')
+    } else if (hoveredItem && item === hoveredItem && event.target.closest('.le-timeline-tools')) {
+      clearTimeout(hoverTimer)
+    }
   })
   main.addEventListener('pointerout', event => {
-    const item = event.target.closest('.le-text-hover')
-    if (item && !item.contains(event.relatedTarget)) item.classList.remove('le-text-hover')
+    if (!hoveredItem || event.pointerType !== 'mouse') return
+    const next = event.relatedTarget
+    if (!next || !hoveredItem.contains(next)) return hideFormats()
+    if (next.closest?.('[data-timeline-body], .le-timeline-tools')) return
+    clearTimeout(hoverTimer)
+    hoverTimer = setTimeout(hideFormats, 220)
   })
+  window.addEventListener('blur', hideFormats)
   function prepareFormat(event) {
     const button = event.target.closest('[data-do^="quick-style-"]')
     const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')
@@ -4885,6 +5005,12 @@
     let offset = 0
     const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
     const targetEntry = inStream && value && get(value)
+    if (['quick-tags','quick-people'].includes(action) && targetEntry?.journal) {
+      if (editor && !await leaveDraft(false)) return
+      const item = get(value)
+      if (!item) return
+      return action === 'quick-people' ? timelinePeople(item) : timelineTags(item)
+    }
     const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
     if (editHere &&
         Array.from(main.querySelectorAll('.le-timeline-tools [data-do=edit], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
@@ -5701,6 +5827,11 @@
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    if (id === 'le-review-area') {
+      state.reviewArea = value
+      if (!browser) return manager().reviewAction('urArea')
+      return render()
+    }
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {

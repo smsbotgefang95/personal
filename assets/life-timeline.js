@@ -215,7 +215,7 @@ const Journal = (() => {
     'entryTime',
     'area',
     'areas', 'areasFromTags', 'noteFormat',
-    'linkedIds', 'appleResources', 'journalFiles', 'journalPlace',
+    'linkedIds', 'appleResources', 'journalFiles', 'journalPlace', 'journalPin',
     'sourceColumn', 'entryTags',
     'title',
     'notes',
@@ -795,11 +795,11 @@ const Journal = (() => {
         }
       }
     }
-    sync() {
+    sync(pushFirst = false, received = null) {
       if (!this.busy) {
         clearTimeout(this.retryTimer)
         this.retryTimer = null
-        this.busy = this.exchange()
+        this.busy = this.exchange(pushFirst, received)
           .then(() => {
             if (this.retryTimer === null) this.retryDelay = 2
           })
@@ -839,18 +839,24 @@ const Journal = (() => {
       else if (r.status === 422) this.mode = 'Sync paused to protect existing records'
       else this.mode = r.status === 0 ? 'Offline' : 'Sync unavailable'
     }
-    async exchange() {
+    async exchange(pushFirst, received) {
       if (!this.ready || !this.paired) await this.load()
       if (!this.paired) return
       this.mode = 'Syncing…'
-      const remote = await this.call({ op: 'pull' })
-      if (remote.status !== 200) return this.failed(remote)
-      if (remote.data === null) {
-        this.mode = 'Waiting for the first transfer'
-        return
+      // Fresh local edits can use the server's atomic revision check.
+      // A stale write returns the current snapshot for the same rebase below.
+      // Recovery and retry always pull first, including after a lost response.
+      if (!(pushFirst && this.cache.pending.length && this.cache.revision === this.serverRevision &&
+            this.lastSync && !this.view.conflicts.length)) {
+        const remote = received || await this.call({ op: 'pull' })
+        if (remote.status !== 200) return this.failed(remote)
+        if (remote.data === null) {
+          this.mode = 'Waiting for the first transfer'
+          return
+        }
+        this.serverRevision = remote.revision
+        await this.commit((c) => rebase(c, remote))
       }
-      this.serverRevision = remote.revision
-      await this.commit((c) => rebase(c, remote))
       for (let i = 0; i < 5; i++) {
         await this.tail
         const cache = this.cache
@@ -1374,10 +1380,10 @@ function paint(canvas, season = 'fall', small = false) {
 ;
 'use strict'
 window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, tagAreas, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
-  const raw = mode === 'new' ? null : draft?.base ?? story?.raw
+  let raw = mode === 'new' ? null : draft?.base ?? story?.raw
   // Display the single editable lesson separately from any journal prose.
   // Untouched legacy entries retain their exact original representation.
-  const dailyNotes = raw?.focusDate ? Journal.withoutDailyLesson(raw) : null
+  let dailyNotes = raw?.focusDate ? Journal.withoutDailyLesson(raw) : null
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
@@ -1475,6 +1481,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
   if (reviewTag && !selected.length && areas.includes('Life Vision')) selected.push(areas.indexOf('Life Vision'))
   const initial = {}
+  // A retry after an interrupted acknowledgement must refer to the same memory.
   const createdAt = draft?.createdAt ?? new Date().toISOString()
   let draftId = draft?.id
   function ensureId() {
@@ -1534,7 +1541,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         <div id="le-people"></div>
         <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
         <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
-        <div id="le-choices"></div>
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>` : ''}
@@ -1571,17 +1577,16 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
   <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}${journal && !guided ? '</section>' : ''}</form></div>`
   let picker, areaPicker
-  const linkedAreas = tags => journal
-    ? [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
-    : []
+  const linkedAreas = tags =>
+    [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
   let currentTags = ''
   function syncAreas(tags) {
     currentTags = tags
-    const linked = selected.length ? [] : linkedAreas(tags)
+    const linked = linkedAreas(tags)
     for (const name of linked) if (!areas.includes(name)) areas.push(name)
     areaPicker?.setLinkedAreas(linked)
     const warning = document.querySelector('#le-editor .le-error')
-    if (linked.length && warning?.textContent === 'Choose at least one life area.') warning.textContent = ''
+    if (linked.length && /life area|at least one tag/i.test(warning?.textContent)) warning.textContent = ''
   }
   const personWarning = 'Choose a person, add the name, or clear the search.'
   function needsFirstBullet(text) {
@@ -1716,7 +1721,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     return true
   }
   let noteFormat = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : raw?.noteFormat || '')
-  function mount(names, aliases, displayPerson) {
+  function mount(names, aliases, displayPerson, surface) {
     const container = document.getElementById('le-people')
     if (!container) return
     mountLinks()
@@ -1748,7 +1753,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     // Use the native input event so Return also works on the iPhone keyboard.
     if (journal || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
       const context = journal && {focusDate:raw?.focusDate, reviewPeriod:review}
-      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context})
+      mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context,surface})
     } else if (!mountNoteLines(notes)) {
       let empty = !notes.value.trim()
       notes.addEventListener('paste', (event) => {
@@ -1785,7 +1790,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       })
     }
     const areaContainer = document.getElementById('le-choices')
-    areaPicker = window.JournalPeople.mount(areaContainer, {
+    if (!journal) areaPicker = window.JournalPeople.mount(areaContainer, {
       decorateArea,
       label: 'Life areas',
       names: areas,
@@ -1803,11 +1808,13 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       if (warning.textContent === personWarning) warning.textContent = ''
     })
   }
+  const location = {pin: draft && "journalPin" in draft ? draft.journalPin : raw?.journalPin ?? null}
   const imported = [...(draft?.appleResources ?? raw?.appleResources ?? [])]
   const files = [...(draft?.journalFiles ?? raw?.journalFiles ?? [])]
   function snapshot() {
     const controls = document.getElementById('le-editor').elements
     return {
+      journalPin:location.pin,
       ...(!decision ? {noteFormat} : {}),
       ...(raw?.appleResources?.length ? {appleResources:imported.slice()} : {}),
       ...(files.length || raw?.journalFiles?.length ? {journalFiles:files.slice()} : {}),
@@ -1822,6 +1829,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   function save() {
     const controls = document.getElementById('le-editor').elements
     const fields = {}
+    if (!Journal.equal(location.pin,raw?.journalPin ?? null)) fields.journalPin = location.pin
     if (!Journal.equal(imported,raw?.appleResources ?? [])) fields.appleResources = imported.slice()
     if (!Journal.equal(files,raw?.journalFiles ?? [])) fields.journalFiles = files.slice()
     for (const [key, original] of Object.entries(initial)) {
@@ -1875,23 +1883,26 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
           throw new Error('The end date must be on or after the start date.')
         if (yearly && ('date' in fields || controls.namedItem('exactDate').checked)) fields.exactDate = true
       }
-      if (
-        !raw ||
-        (journal && raw.areasFromTags === true) ||
-        initialAreas.length !== selected.length ||
-        initialAreas.some((i) => !selected.includes(i))
-      ) {
-        // Use mapped areas only when the last manual selection is cleared.
-        const names = selected.length ? selected.map(i => areas[i]) : linkedAreas(values.entryTags)
+      let names
+      if (journal) {
+        if (!Journal.entryTags(values.entryTags).length) {
+          document.getElementById('le-tag-query').focus()
+          throw new Error('Add at least one tag before saving.')
+        }
+        names = linkedAreas(values.entryTags)
+        if (names.length) fields.areasFromTags = true
+        else if (raw && !('entryTags' in fields)) names = null
+        else if (reviewTag) names = ['Life Vision']
+        else throw new Error('Choose a tag linked to a life area or assign one in Manage Tags.')
+      } else if (!raw || 'entryTags' in fields || initialAreas.length !== selected.length ||
+                 initialAreas.some(i => !selected.includes(i)) || (!selected.length && linkedAreas(values.entryTags).length)) {
+        names = [...new Set([...selected.map(i => areas[i]), ...linkedAreas(values.entryTags)])]
+        if (!selected.length || raw?.areasFromTags) fields.areasFromTags = !selected.length
         if (!names.length) throw new Error('Choose at least one life area.')
-        if (journal && (!selected.length || raw?.areasFromTags === true))
-          fields.areasFromTags = !selected.length
-        fields.area = names.includes(raw?.area) ? raw.area : names[0]
-        fields.areas = [fields.area, ...names.filter((name) => name !== fields.area)]
       }
-      if (journal && !Journal.entryTags(values.entryTags).length) {
-        document.getElementById('le-tag-query').focus()
-        throw new Error('Add at least one tag before saving.')
+      if (names) {
+        fields.area = names.includes(raw?.area) ? raw.area : names[0]
+        fields.areas = [fields.area, ...names.filter(name => name !== fields.area)]
       }
       if (!raw) {
         fields.id = ensureId()
@@ -1903,7 +1914,15 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const op = Journal.patch(raw, fields)
     return Object.keys(op.fields).length ? op : null
   }
-  return { html, mount, save, snapshot, guided, raw, files, imported, syncAreas }
+  // Advance only fields written by this editor. Remote changes still need
+  // the original conflict checks. Do not remount or reset live controls.
+  function accepted(fields) {
+    raw = { ...raw, ...fields }
+    if (raw.focusDate) dailyNotes = Journal.withoutDailyLesson(raw)
+    for (const key of Object.keys(initial))
+      if (key in fields) initial[key] = key === 'notes' ? dailyNotes ?? fields.notes : fields[key]
+  }
+  return { html, mount, save, snapshot, accepted, guided, get raw() { return raw }, files, imported, location, syncAreas }
 }
 
 // Only interpret markup for entries that opted in through the toolbar.
@@ -1966,12 +1985,16 @@ function renderJournalText(text, format, esc, editing, context) {
       number = 0
       if (editing && list) html += '<'+list+'>'
     }
+    const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
     if (editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
-      html += '<'+tag+'>'+(body || '<br>')+'</'+tag+'>'
+      // Match spaceParagraphs before the first focus to avoid a layout shift.
+      const gap = tag === 'div' && !body.trim() && paragraphStart > 0 && i+1 < lines.length
+      const review = kind ? '' : row?.icon ? ' data-review-icon="'+row.icon+'"'
+        : row?.answer ? ' data-review-answer="'+row.answer+'"' : ''
+      html += '<'+tag+review+(gap ? ' class="le-blank-row"' : '')+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
       // Keep review styling when a manual edit adds bold, italics or a soft break.
-      const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
       if (row?.icon && !kind) body = '<span data-review-icon="'+row.icon+'">'+body+'</span>'
       if (row?.answer && !kind) body = '<span data-review-answer="'+row.answer+'">'+body+'</span>'
       if (paragraphStart) html += '\n'
@@ -2024,19 +2047,33 @@ function readJournalText(box) {
   return [lines.join('\n'), styled ? 'rich1:'+JSON.stringify(styles) : '']
 }
 
-function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) {
-  const bar = document.createElement('div')
+function journalFormatButtons() {
+  return [
+    ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
+    ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList'],
+    ['Paragraph break','¶ Paragraph','insertParagraph']
+  ]
+}
+
+function timelineFormatButtons() {
+  return journalFormatButtons().filter(([, ,command]) => command !== 'bold' && command !== 'italic')
+}
+
+function mountJournalTools(notes, esc, format, update, {eventBox,context,surface} = {}) {
+  const bar = surface?.bar || document.createElement('div')
+  const listen = (node, name, fn) => node.addEventListener(name,fn,surface ? {signal:surface.signal} : undefined)
   bar.className = 'le-format'
   bar.setAttribute('role','group')
   bar.setAttribute('aria-label',document.getElementById('le-body-label').textContent + ' formatting')
   // Keep event auto-bullets until the first formatting command. Reuse the
   // same editable DOM so WebKit retains the selection and undo history.
-  const box = eventBox || document.createElement('div')
+  const box = surface?.box || eventBox || document.createElement('div')
   function enableFormatting() {
     box.classList.add('le-rich')
     box.classList.remove('le-empty')
   }
-  if (eventBox) box.before(bar)
+  if (surface) notes.hidden = true
+  else if (eventBox) box.before(bar)
   else {
     box.className = 'le-note-editor le-rich'
     box.contentEditable = 'true'
@@ -2073,52 +2110,87 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     update(style)
     notes.dispatchEvent(new Event('input',{bubbles:true}))
   }
-  box.addEventListener('input', event => {
+  listen(box,'input', event => {
     if (!box.classList.contains('le-rich')) return
     event.stopPropagation()
     sync()
   })
-  box.addEventListener('paste', event => {
+  listen(box,'paste', event => {
     if (!box.classList.contains('le-rich')) return
     event.preventDefault()
     const text = event.clipboardData?.getData('text/plain')
     if (text) document.execCommand('insertText',false,text)
   })
-  box.addEventListener('drop', event => event.preventDefault())
-  const commands = [
-    ['Bold','B','bold'], ['Italic','I','italic'], ['Heading','Heading','formatBlock'],
-    ['Bullets','• List','insertUnorderedList'], ['Numbers','1. List','insertOrderedList']
-  ]
-  const buttons = [...commands, ['Line break','↵ Break','insertLineBreak']]
+  listen(box,'drop', event => event.preventDefault())
+  // iOS can blur the editable body before dispatching pointerdown to the
+  // toolbar. Keep its row in the hit-test layout until the tap finishes.
+  const phoneTimeline = surface && !window.lifeMacPicker
+  if (phoneTimeline) {
+    let hideTimer
+    const hold = () => {
+      clearTimeout(hideTimer)
+      bar.classList.add('le-format-held')
+    }
+    const release = () => {
+      clearTimeout(hideTimer)
+      hideTimer = setTimeout(() => {
+        if (document.activeElement !== box) bar.classList.remove('le-format-held')
+      }, 400)
+    }
+    listen(box,'focus',hold)
+    listen(box,'blur',release)
+    listen(bar,'pointerdown',hold)
+    listen(bar,'pointerup',release)
+    listen(bar,'pointercancel',release)
+    // Complete a tap before WebKit synthesizes a mouse click at the new
+    // layout position. Leave scroll gestures and multi-touch alone.
+    bar.addEventListener('touchend', event => {
+      const button = event.target.closest('button')
+      if (!button || !event.cancelable || event.touches.length || event.changedTouches.length !== 1) return
+      const {clientX, clientY} = event.changedTouches[0]
+      if (!button.contains(document.elementFromPoint(clientX, clientY))) return
+      event.preventDefault()
+      button.click()
+    }, {passive:false, signal:surface.signal})
+    surface.signal.addEventListener('abort', () => {
+      clearTimeout(hideTimer)
+      bar.classList.remove('le-format-held')
+    }, {once:true})
+    if (document.activeElement === box) hold()
+  }
+  const buttons = surface ? timelineFormatButtons() : journalFormatButtons()
+  const commands = buttons.slice(0,-1)
   let saved
   const active = command => command === 'formatBlock'
     ? document.queryCommandValue?.(command)?.toLowerCase() === 'h2'
     : document.queryCommandState?.(command) || false
   function refresh() {
+    if (phoneTimeline && document.activeElement !== box) return
     const selection = window.getSelection()
     if (!selection.rangeCount || !box.contains(selection.anchorNode) || !box.contains(selection.focusNode)) return
     saved = selection.getRangeAt(0).cloneRange()
     commands.forEach(([, ,command],i) => bar.children[i].setAttribute('aria-pressed',String(active(command))))
   }
-  for (const [name,label,command] of buttons) {
-    const button = document.createElement('button')
+  for (const [i,[name,label,command]] of buttons.entries()) {
+    const button = surface ? bar.children[i] : document.createElement('button')
     button.type = 'button'
-    button.textContent = label
+    if (!surface) button.textContent = label
     button.title = name
     button.setAttribute('aria-label',name)
     // iOS can move the caret to the first paragraph before click fires.
     // Capture the intended range before focus changes, even if a subsequent
     // selectionchange reports a different position inside the same editor.
     let pressed
-    button.addEventListener("pointerdown", event => {
+    listen(button,"pointerdown", event => {
       if (event.button !== 0) return
       event.preventDefault()
       refresh()
       pressed = saved
     })
-    button.onpointercancel = () => { pressed = null }
-    button.onmousedown = event => event.preventDefault()
-    button.onclick = () => {
+    listen(button,'pointercancel',() => { pressed = null })
+    listen(button,'mousedown',event => event.preventDefault())
+    listen(button,'click',event => {
+      if (surface) event.stopPropagation()
       if (!pressed && document.activeElement === box) refresh()
       const range = pressed || saved
       pressed = null
@@ -2135,18 +2207,32 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
       }
       const value = command === 'formatBlock' ? (active(command) ? 'div' : 'h2') : null
       enableFormatting()
-      document.execCommand(command,false,value)
+      if (command === 'insertParagraph') {
+        // Allow the toolbar's own paragraph event through.
+        insertingParagraph = true
+        try { document.execCommand(command,false,value) }
+        finally { insertingParagraph = false }
+      } else document.execCommand(command,false,value)
       refresh()
-    }
-    bar.append(button)
+    })
+    if (!surface) bar.append(button)
   }
-  box.addEventListener('keydown',event => {
-    if (event.key === 'Enter' && event.shiftKey && !event.isComposing &&
-        !event.metaKey && !event.ctrlKey && !event.altKey) {
-      enableFormatting()
-      if (document.execCommand?.('insertLineBreak')) event.preventDefault()
-      return
-    }
+  let insertingParagraph = false
+  function softBreak(event) {
+    if (event.isComposing || !event.cancelable) return
+    const node = window.getSelection()?.anchorNode
+    const element = node?.nodeType === 1 ? node : node?.parentElement
+    if (!event.shiftKey && element?.closest('li')) return
+    enableFormatting()
+    if (document.execCommand?.('insertLineBreak')) event.preventDefault()
+  }
+  // Software keyboards may send only beforeinput.
+  listen(box,'beforeinput', event => {
+    if (!insertingParagraph && event.inputType === 'insertParagraph') softBreak(event)
+  })
+  listen(box,'keydown',event => {
+    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey &&
+        event.keyCode !== 229) return softBreak(event)
     const command = {b:'bold',i:'italic'}[event.key.toLowerCase()]
     if (!command || !(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
     event.preventDefault()
@@ -2158,7 +2244,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     if (!box.isConnected) document.removeEventListener('selectionchange',selectionChanged)
     else refresh()
   }
-  document.addEventListener('selectionchange',selectionChanged)
+  listen(document,'selectionchange',selectionChanged)
 }
 
 ;
@@ -6456,8 +6542,8 @@ function resolveTagAreas(catalog = []) {
 // original field values for undo, never a second copy of journal text.
 function createTagManager({ areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
-  const visible = data => data.events.filter(e =>
-    e.entryType === 'journal' && !e.archived && !Journal.hidden(e, data))
+  const visible = (data,includeOlder=false) => data.events.filter(e =>
+    (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
   let sourceRevision, source = '', target = '', search = '', alpha = false, preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
@@ -6534,9 +6620,8 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   // publish a batch, and only entries with an explicit choice are included.
   const choices = new Map()
   let page = 0, size = 10, batchRows = [], clearing = false
-  function review(stories,compact) {
-    const missing = stories.filter(x=>x.journal && !x.entryTags.length)
-    const ids = new Set(missing.map(x=>x.id))
+  function review(stories,compact,all,missing,filter) {
+    const ids = new Set(all.map(x=>x.id))
     for (const id of choices.keys()) if (!ids.has(id)) choices.delete(id)
     if (preview?.batch) return show()
     const pages = Math.max(1,Math.ceil(missing.length/size))
@@ -6546,7 +6631,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     cover('Untagged Review',missing.length+' remaining · All years')
     const undo = last?.batch ? `<div class="le-block">Tagged ${last.rows.length} entries
       ${btn('tmUndo','Preview undo','le-ghost')}</div>` : ''
-    if (!missing.length) return '<div class="le-length tm">'+undo+'<p>All visible journal entries have tags.</p></div>'
+    if (!all.length) return '<div class="le-length tm">'+undo+'<p>All visible memories have tags.</p></div>'
     const directory = new Map()
     for (const x of stories) for (const name of x.entryTags)
       if (!directory.has(key(name))) directory.set(key(name),name)
@@ -6557,10 +6642,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       ${btn('urNext','Next','le-ghost','',page+1===pages?'disabled':'')}</div>
       <div class="le-row">${btn('urPreview','Preview choices ('+choices.size+')','le-go','',choices.size?'':'disabled')}
       ${btn('urClear',clearing?'Confirm clear all':'Clear choices','le-ghost','',choices.size?'':'disabled')}</div>`
-    return `<div class="le-length tm ur">${undo}
+    return `<div class="le-length tm ur">${undo}${filter}
+      ${missing.length ? '' : '<p>No untagged memories in this area.</p>'}
       <div class="le-row">Entries per batch
         ${[5,10,20].map(n=>btn('urSize',String(n),size===n?'le-go':'le-ghost',n,'aria-pressed="'+(size===n)+'"')).join('')}</div>
-      <p>Tap suggestions or enter tags separated by commas. Leave entries blank to skip. Preview includes your choices across batches on this device until reload.</p>
+      <p>Tap suggestions or enter tags separated by commas. Leave entries blank to skip. Preview includes your choices across batches and life areas on this device until reload.</p>
       ${controls}
       <datalist id="ur-names">${names.map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
       ${batchRows.map((x,i)=>{
@@ -6612,6 +6698,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     clearing = false
     if (action==='urPreview') return plan(false,true)
     if (action==='urClear') choices.clear()
+    if (action==='urArea') page = 0
     if (action==='urNext') page++
     if (action==='urPrev') page = Math.max(0,page-1)
     if (action==='urSize') {
@@ -6679,7 +6766,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   function show() {
     const {data} = replica.view
     const events = visible(data), list = index(events)
-    cover(preview?.batch ? 'Untagged Review' : 'Tag Manager', list.size + ' tags · ' + events.length + ' visible journals · All years')
+    cover(preview?.batch ? 'Untagged Review' : 'Tag Manager', preview?.batch ? 'All selected areas · All years' : list.size + ' tags · ' + events.length + ' visible journals · All years')
     const cancel = btn('tmCancel', preview?.batch && !preview.undo ? 'Edit choices' : 'Cancel', 'le-ghost')
     const wrap = html => '<div class="le-length tm">' + html + '</div>'
     if (preview) {
@@ -6711,7 +6798,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
     const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
       <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
-      <p class="le-mini">Applies only when no life area is selected manually.</p>`
+      <p class="le-mini">Journal entries use the Life Areas of their tags.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
       ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
     if (source) {
@@ -6772,7 +6859,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     return wrap(`${!group && last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
       ${group ? '' : `<div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
       ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
-      ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}
+      ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}
       <label>Filter by Life Area<select id="tm-area-filter">
         <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
@@ -6880,9 +6967,9 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   function plan(undo,batch = false,operation = '') {
     const {revision, pending, data} = replica.cache
     if (pending.length) return notify('Sync pending edits before previewing.')
-    const events = visible(data), list = index(events)
-    const rows = []
     if (undo) batch = last.batch
+    const events = visible(data,batch), list = index(events)
+    const rows = []
     const conversion = undo ? last.conversion : !batch && converting
     let label, catalog, assignmentChanges, mergeInfo, deletion
     const before = data.tagCatalog || []
@@ -7044,11 +7131,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
         + ' · ' + (existing?.count || 0) + ' current journals'
     } else if (batch) {
-      label = 'Add tags to selected journals'
+      label = 'Add tags to selected entries'
       const byId = new Map(events.map(e=>[e.id,e]))
       for (const [id,text] of choices) {
         const e = byId.get(id)
-        if (!e || tags(e).length) return notify('Journal changed. Review the remaining entries.')
+        if (!e || tags(e).length) return notify('Memory changed. Review the remaining entries.')
         const after = Journal.entryTags(text).join(', ')
         if (after) add(e,after)
       }
@@ -10569,14 +10656,18 @@ window.CompassFlow = (() => {
       'le-icon le-star',
       `aria-pressed="${x.fav}"`,
     )
-  const journalLabel = (x, timeOnly = false) => {
+  const journalTime = (x) => {
     if (!x.journal) return ''
     const t = x.raw.entryTime
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return timeOnly ? '' : 'Journal'
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return ''
     const hour = Number(t.slice(0, 2))
-    return (timeOnly ? '' : 'Journal · ') + (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
+    return (hour % 12 || 12) + t.slice(2) + (hour < 12 ? ' AM' : ' PM')
   }
-  const untagged = () => ordered().filter(x => x.journal && !x.entryTags.length)
+  const journalLabel = (x) => {
+    const time = journalTime(x)
+    return time ? 'Journal · ' + time : 'Journal'
+  }
+  const untagged = () => ordered().filter(x => !x.entryTags.length)
   function mountTagSuggestions() {
     const input = main.querySelector('input[name="entryTags"]')
     if (!input) return
@@ -10596,9 +10687,26 @@ window.CompassFlow = (() => {
     input.closest('label').replaceWith(container)
     input.type = 'hidden'
     const picker = window.JournalPeople.mount(container, {
-      tagMode: true, label: required ? 'Tags (required)' : 'Tags',
+      tagMode: true, tagPaths: hierarchy.paths, tagAreas,
+      paintFilter(el,name) {
+        const id = areas.indexOf(name)
+        const paint = areaArt.get(name) || areaPaint(id)
+        el.style.setProperty('--area', 'light-dark(' + paint[1] + ',' + paint[2] + ')')
+        el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
+      },
+      areaTitle: name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name,
+      label: required ? 'Tags (required)' : 'Tags',
       value: input.value, names: options.map(option => option.name),
     })
+    let catalogKey = JSON.stringify(replica.view.data.tagCatalog)
+    container.addEventListener('journal-catalog', () => {
+      const catalog = replica.view.data.tagCatalog
+      const next = JSON.stringify(catalog)
+      if (next === catalogKey) return
+      picker.refreshTags(resolveTagAreas(catalog).catalog, tagGraph(catalog).paths)
+      catalogKey = next
+    })
+    container.classList.add('le-tag-picker')
     container.append(input)
     const query = container.querySelector('input[role=combobox]')
     query.setAttribute('aria-required', String(required))
@@ -10607,7 +10715,7 @@ window.CompassFlow = (() => {
       if (event.target !== input)
         input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
     })
-    if (isJournalEditor() && editor?.syncAreas) {
+    if (editor?.syncAreas) {
       const sync = () => editor.syncAreas(input.value)
       container.addEventListener('input', sync)
       sync()
@@ -10676,18 +10784,64 @@ window.CompassFlow = (() => {
       ? paths.map(path => trail([tag(id), ...path], id)).join('')
       : tag(id)).join('') + loose.map(path => trail(path)).join('')
   }
-  function entryActions(x) {
+  const pagePaths = {
+    photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
+    place:'M3 11 21 3l-8 18-2-8z',
+    people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
+    areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
+    trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+    details:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    more:'M5 12h.5 M12 12h.5 M19 12h.5',
+    tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
+  }
+  function pageIcon(name, size) {
+    return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${pagePaths[name]}"/></svg>`
+  }
+  function timelineShortcut(x, name, label, icon = pageIcon(name, 19)) {
+    return btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
+  }
+  function timelineTools(x) {
+    const quick = (...args) => timelineShortcut(x, ...args)
+    const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
+    const direct = !browser
+    const formats = direct ? '<div class="le-format" role="group" aria-label="Formatting">' +
+      timelineFormatButtons().map(([name,label,command]) =>
+        btn('quick-style-'+command,'<span>'+label+'</span>','',x.id,'aria-label="'+name+'" title="'+name+'"')
+      ).join('') + '</div>' : quick('format','Formatting','Aa')
+    const extra = option('edit','Edit entry') + option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
+      (direct ? '' : option('quick-date','Date and time')) +
+      option('quick-more','Additional details')
+    return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' +
+      quick('photo','Add photo') +
+      quick('place','Place') +
+      (direct ? quick('date','Date and time','Date') : '') +
+      formats + entryActions(x, extra) + '</div>'
+  }
+  function entryActions(x, extra = '') {
     return `<details class="le-entry-actions">
       <summary aria-label="Entry actions">⋯</summary>
-      <div>${btn('entryHistory','Entry history','le-entry-option',x.id)}
+      <div>${extra}${btn('entryHistory','Entry history','le-entry-option',x.id)}
         ${btn('archive','Archive','le-entry-option',x.id)}
         ${btn('askDelete','Delete','le-entry-option le-delete',x.id)}</div>
     </details>`
   }
-  function tags(x, actions = false, timeline = false) {
+  function entryLinks(x, people) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal && !timeline ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}</div>${actions ? '<div class="le-entry-tools">'+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
+    return `${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${people}`
+  }
+  function entryFooter(x, shortcuts = false) {
+    if (shortcuts) {
+      return `<div class="le-cats le-entry-links">
+        <div class="le-link-row">${timelineShortcut(x,'tags','Tags')}<div class="le-link-values">${entryLinks(x,'')}</div></div>
+        <div class="le-link-row">${timelineShortcut(x,'people','People')}${peerRow(x,false)}</div>
+      </div>`
+    }
+    return `<div class="le-cats le-entry-links">${entryLinks(x, peerRow(x))}</div>`
+  }
+  function tags(x, actions = false, separateLinks = false) {
+    const time = journalTime(x)
+    return `<div class="le-meta"><div class="le-cats">${time ? label(time, true) : ''}${separateLinks ? '' : entryLinks(x, '')}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -10697,9 +10851,9 @@ window.CompassFlow = (() => {
     return label ? name + ' (' + label + ')' : name
   }
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
-  const peerRow = (x) =>
+  const peerRow = (x, showIcon = true) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
+      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
   const bulletNotes = Journal.bulletNotes
   const noteHTML = (text) =>
@@ -10719,10 +10873,30 @@ window.CompassFlow = (() => {
   const displayNote = x => x.raw.focusDate
     ? Journal.dailyText(x.raw,replica.view.data.focus?.['day:'+x.raw.focusDate]).body : x.note
   const excerpt = x => displayNote(x) || (x.raw.focusDate ? x.lesson : '')
+  // Use the same editable nodes before and after focus. WebKit owns hit
+  // testing, text selection, IME composition and the undo stack.
+  function timelineBody(x) {
+    const draft = drafts['edit:'+x.id]
+    const notes = draft?.fields.notes ?? (x.raw.focusDate ? Journal.withoutDailyLesson(x.raw) : x.raw.notes) ?? ''
+    const format = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : x.raw.noteFormat)
+    return `<div class="le-note le-texttap le-rich" data-timeline-body="${esc(x.id)}"
+      role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true,x.raw)}</div>`
+  }
   const entry = (x) => {
+    if (state.timelineEdit && state.ref === x.id) {
+      return `<article class="le-inline-story le-detail">
+        <div class="le-item">
+          <div class="le-split le-detail-header">${tags(x,true,true)}</div>
+          ${create()}<div class="le-memory-map"></div>
+          <details class="le-saved-links"><summary>Saved memory links</summary>${entryFooter(x)}
+            ${btn('memoryDetail','View memory','le-ghost',x.id)}
+          </details>
+        </div></article>`
+    }
+    const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
-    const time = journalLabel(x, true)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item">${tags(x, false, true)}<h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${peerRow(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    const time = journalTime(x)
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -13002,9 +13176,10 @@ window.CompassFlow = (() => {
   }
 
   function memoryPins(raw) {
-    if (!Array.isArray(raw.appleJournalLocations)) return []
+    const imported = Array.isArray(raw.appleJournalLocations) ? raw.appleJournalLocations : []
     const pins = new Map()
-    for (const p of raw.appleJournalLocations) {
+    const selected = raw.journalPin?.placeName === raw.journalPlace ? raw.journalPin : null
+    for (const p of [selected,...imported]) {
       const {latitude, longitude} = p || {}
       if (!Number.isFinite(latitude) || Math.abs(latitude)>90 ||
           !Number.isFinite(longitude) || Math.abs(longitude)>180) continue
@@ -13020,7 +13195,8 @@ window.CompassFlow = (() => {
     if (!pins.length || !window.webkit?.messageHandlers?.journal) return ''
     return (x.detail ? '' : '<p class="le-note">Location</p>') +
       `<div class="le-live-map" data-pins="${esc(JSON.stringify(pins))}"></div>
-       <button type="button" class="le-ghost le-open-map">Open in Apple Maps ↗</button>`
+       <button type="button" class="le-ghost le-open-map">Open in Apple Maps ↗</button>
+       <button type="button" class="le-ghost le-recenter">Recenter</button>`
   }
 
   let detachMap
@@ -13033,10 +13209,15 @@ window.CompassFlow = (() => {
     const send = args => native({op:'memoryMap', ...args}).catch(() => {})
     slot.nextElementSibling.onclick = () => send({open:true})
     let pending
+    const recenter = main.querySelector('.le-recenter')
+    if (recenter) recenter.onclick = () => positionMap(true)
     function layout() {
       pending = null
+      positionMap(false)
+    }
+    function positionMap(recenter) {
       const r = slot.getBoundingClientRect(), s = scroller.getBoundingClientRect()
-      send({pins, frame:[r.left,r.top,r.width,r.height,s.top,s.bottom]})
+      send({pins, recenter, frame:[r.left,r.top,r.width,r.height,s.top,s.bottom]})
     }
     function queue() {
       if (!pending) pending = requestAnimationFrame(layout)
@@ -13045,7 +13226,7 @@ window.CompassFlow = (() => {
     for (const el of [scroller,main,slot]) observer?.observe(el)
     scroller.addEventListener('scroll',queue)
     window.addEventListener('resize',queue)
-    layout()
+    positionMap(true)
     detachMap = clear => {
       observer?.disconnect?.()
       scroller.removeEventListener('scroll',queue)
@@ -13067,10 +13248,11 @@ window.CompassFlow = (() => {
       const match = /^\.\.\/Resources\/([a-f0-9-]{36}\.(jpeg|png|heic|gif|mov|mp4|m4a|mp3|wav))$/i.exec(path)
       if (!match) return ''
       const video = /^(mov|mp4)$/i.test(match[2])
-      const label = (/^(m4a|mp3|wav)$/i.test(match[2]) ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
-      const preview = `<button type="button" data-media="${match[1]}"><img hidden alt=""><span>${label}</span></button>`
+      const audio = /^(m4a|mp3|wav)$/i.test(match[2])
+      const label = (audio ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
+      const preview = `<button type="button" data-media="${match[1]}"${index >= (raw.appleResources?.length ?? 0) ? ' data-journal-file' : ''} aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
       const offset = raw.appleResources?.length ?? 0
-      if (!editing || (index < offset && (video || /^(m4a|mp3|wav)$/i.test(match[2])))) return preview
+      if (!editing || (index < offset && (video || audio))) return preview
       return `<div class="le-preview">${preview}<button type="button" class="le-unlink" data-index="${index}" aria-label="Remove ${label} from entry">×</button></div>`
     }).join('')
     const location = map && !memoryPins(raw).length ? `<div class="le-media le-map"><button type="button" data-media="${map.split('/').pop()}"><img hidden alt=""><span>Location map</span></button></div>` : ''
@@ -13087,17 +13269,27 @@ window.CompassFlow = (() => {
         catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
       }
     }
-    async function preview(button) {
+    async function preview(button, attempt = 0) {
       if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
+        if (livePreview && livePreview.name === button.dataset.media) {
+          image.src = 'data:image/jpeg;base64,' + livePreview.preview
+          image.hidden = false
+        }
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
         image.hidden = false
-      } catch { /* The original can still open if thumbnail generation fails. */ }
+      } catch (error) {
+        // The entry revision can arrive before its separate file upload.
+        // Retry only linked journal media, never missing imported originals.
+        if (button.hasAttribute('data-journal-file') && button.isConnected &&
+            String(error).includes('missing') && attempt < 8)
+          setTimeout(() => preview(button, attempt + 1), 150 * 2 ** attempt)
+      }
     }
     if (!buttons.length) return
     if (!window.IntersectionObserver) {
-      buttons.forEach(preview)
+      buttons.forEach(button => preview(button))
       return
     }
     let queue = Promise.resolve()
@@ -13111,7 +13303,13 @@ window.CompassFlow = (() => {
     buttons.forEach(button => mediaObserver.observe(button))
   }
 
+  function inlineMemory() {
+    if (browser || (!state.timelineEdit && state.view !== 'read')) return false
+    const x = get(state.ref)
+    return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
+  }
   function detail() {
+    const writing = inlineMemory() ? create() : ''
     const x = get(state.ref)
     const note = displayNote(x)
     cover(
@@ -13121,7 +13319,7 @@ window.CompassFlow = (() => {
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${writing ? `<div class="le-split le-detail-header">${tags(x,true,true)}</div>${writing}<div class="le-memory-map"></div>` : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}`}${entryFooter(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -13221,7 +13419,8 @@ window.CompassFlow = (() => {
         </div>
       </div>
       ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
-        <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>`}
+        <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>
+        <div><label class="le-inline"><input type="checkbox" id="le-untagged-only" ${untaggedOnly ? 'checked' : ''}>Untagged only</label></div>`}
       <div id="le-found" aria-live="polite"></div></div></div>`
   }
   function memoryResults() {
@@ -13261,16 +13460,21 @@ window.CompassFlow = (() => {
     // Related facets must not restrict suggestions to the already selected branch.
     const facets = new Map(other.map(f => [f.name, f]))
     const matches = entries.filter(x => {
+      if (untaggedOnly && x.entryTags.length) return false
       if (flagged && !x.fav) return false
-      if (exclusions.some(f => matchesFilter(x, f, null))) return false
+      const hidden = exclusions.some(f => matchesFilter(x, f, null))
+      // Overlapping exclusions should not hide other tags from the picker.
+      const pickingTag = excluding && scope === 'Tag'
+      if (hidden && !pickingTag) return false
       // Offer exact choices before the live query can hide its own matches.
       if (suggest && other.every(f => matchesFilter(x, f, facets))) {
         for (const value of searchValues(x, scope, excluding ? null : facets)) {
           if (value && (!current || matchesValue(value, current)) &&
+              !(pickingTag && exclusions.some(f => f.name === scope && f.exact && matchesValue(value, f))) &&
               !selected.some(item => matchesValue(value, item))) choices.add(value)
         }
       }
-      if (!other.every(f => matchesFilter(x, f))) return false
+      if (hidden || !other.every(f => matchesFilter(x, f))) return false
       if (!excluding && multiple(scope)) {
         const group = memoryFilters.get(scope)
         return !group || matchesFilter(x, group)
@@ -13281,7 +13485,7 @@ window.CompassFlow = (() => {
     })
     const scopedTags = !excluding && ((scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))) ||
       (scope === 'Parent Tag' && memoryFilters.has('Tag')))
-    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, scopedTags ? choices.size : 8)
+    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, (scopedTags || (excluding && scope === 'Tag' && current)) ? choices.size : 8)
     $('#le-suggestions').innerHTML = optionsForSearch
       .map(value => {
         const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
@@ -13292,10 +13496,10 @@ window.CompassFlow = (() => {
       }).join('')
     return matches
   }
-  function matchesValue(value, {term, exact, items}) {
+  function matchesValue(value, {term, exact, items, symptomAlias}) {
     if (items) return items.some(item => matchesValue(value, item))
     const text = (value || '').toLowerCase()
-    return exact ? text === term : text.includes(term)
+    return exact ? text === term : text.includes(term) || (symptomAlias === true && text === 'symptoms')
   }
   function matchesFilter(x, filter, filters = memoryFilters) {
     const values = searchValues(x, filter.name, filters)
@@ -13304,7 +13508,11 @@ window.CompassFlow = (() => {
   }
   function queryFilter(value, exact = false) {
     const text = ['Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
-    return text ? {name: scope, text, term: text.toLowerCase(), exact} : null
+    if (!text) return null
+    const term = text.toLowerCase()
+    const filter = {name: scope, text, term, exact}
+    if (excluding && scope === 'Tag' && !exact && term === 'sum') filter.symptomAlias = true
+    return filter
   }
   function setFilter(value, pinned = false) {
     // Pinned text terms still match phrases anywhere within a field.
@@ -13327,6 +13535,7 @@ window.CompassFlow = (() => {
     search = ''
   }
   function clearMemoryFilters() {
+    untaggedOnly = false
     memoryFilters.clear()
     exclusions.length = 0
     excluding = false
@@ -13570,12 +13779,19 @@ window.CompassFlow = (() => {
     compare,
     person: filtered,
     untagged() {
-      if (!browser) return manager().review(stories,compact)
-      const list = untagged()
-      cover('Untagged journal entries', list.length + ' across all years')
-      return '<div class="le-length">' + (list.length ? list.map(x =>
+      const all = untagged()
+      const area = state.reviewArea || ''
+      const list = area ? all.filter(x => x.tags.includes(areas.indexOf(area))) : all
+      const counts = new Map()
+      for (const x of all) for (const i of x.tags) counts.set(areas[i], (counts.get(areas[i]) || 0) + 1)
+      const filter = '<label class="le-field">Life area' +
+        pick('review-area', ['', ...orderAreas(areas)], area, 'Filter by life area',
+          name => name ? name + ' (' + (counts.get(name) || 0) + ')' : 'All life areas (' + all.length + ')') + '</label>'
+      if (!browser) return manager().review(stories,compact,all,list,filter)
+      cover('Untagged Review', list.length + ' remaining · All years')
+      return '<div class="le-length">' + filter + (list.length ? list.map(x =>
         '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-missing-tag',x.id) + '</article>'
-      ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
+      ).join('') : '<p>No untagged memories in this selection.</p>') + '</div>'
     },
     entryTag() {
       const list = ordered().filter(x => x.filterTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
@@ -13593,14 +13809,6 @@ window.CompassFlow = (() => {
     lesson: refForm,
     reflect: refForm,
     new: create,
-    compose: () => {
-      cover('New entry')
-      return `<div class="le-length le-form le-compose">
-        ${btn('write', I('pen', 22) + (drafts.new ? 'Continue journal draft' : 'Write in Journal'), 'le-ghost')}
-        ${Object.entries(drafts).filter(([k,d]) => k.startsWith('review:') && d.reviewPeriod)
-          .map(([k,d]) => btn('resumeReview', 'Continue ' + esc(d.reviewPeriod.kind.toLowerCase()) + ' review · ' + esc(d.reviewPeriod.label), 'le-ghost', k)).join('')}
-        ${btn('new', I('calendar', 22) + 'Add Life Event', 'le-ghost')}</div>`
-    },
     search: find,
   }
   let lastPaint = '',
@@ -13644,11 +13852,10 @@ window.CompassFlow = (() => {
       btn(k, I(tabIcons[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
     buttons.splice(2, 0, iconBtn('compose', 'plus', 'New entry', '', 28, 'le-add'))
-    $('nav').innerHTML = buttons.join('')
+    $('nav:not(.lp-body nav)').innerHTML = buttons.join('')
     const title = {
       lifeAssessment:'Life Assessment',lifePlan:'My priorities',
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
-      compose: 'New entry',
       merge: state.rename ? 'Edit Person' : 'Merge people',
       bkPrivacy:'Book privacy',bkLayout:'Print layouts',bkConfirm:state.archive?'Archive review':'PDF review',
       bkAnnual:'Annual yearbook',bkBuilder:'Book Builder',bkReader:'Reading Mode',
@@ -13738,6 +13945,7 @@ window.CompassFlow = (() => {
     selected = [],
     search = '',
     flagged = false,
+    untaggedOnly = false,
     stories = [],
     areas = defaultAreas.slice(),
     meta = new Set()
@@ -13753,7 +13961,39 @@ window.CompassFlow = (() => {
     conflictSnapshot = []
   const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
   const browser = window.LifeJournalWeb
-  const replica = browser ? browser.create(updated) : new Journal.Replica(native, updated)
+  let livePreview
+  async function nativeExchange(input) {
+    // Use the compact protocol only for one replacement with an identical base.
+    // Never discard a metadata change or a second edit to fit this path.
+    if (input.op !== 'push' || input.revision !== replica.cache.revision || state.view !== 'timeline')
+      return native(input)
+    const { events: before, ...prior } = replica.cache.data
+    const { events, ...rest } = input.data
+    if (events.length !== before.length || !Journal.equal(prior, rest)) return native(input)
+    let index = -1
+    for (let i = 0; i < events.length; i++) {
+      if (Journal.equal(events[i], before[i])) continue
+      if (index !== -1 || events[i].id !== before[i].id) return native(input)
+      index = i
+    }
+    if (index < 0) return native(input)
+    const event = events[index]
+    const change = { op:'event', revision:input.revision, index, event }
+    const name = Array.isArray(event.journalFiles) && event.journalFiles.find(n =>
+      !before[index].journalFiles?.includes(n) && /[.](jpeg|png|gif|heic)$/i.test(n))
+    if (name) {
+      try {
+        const preview = await native({op:'mediaPreview',name,compact:true})
+        if (preview?.length <= 131072) Object.assign(change,{name,preview})
+      } catch { /* Original files still transfer independently. */ }
+    }
+    const answer = await native(change)
+    if ([400,404,413].includes(answer?.status)) return native(input)
+    if (answer?.status !== 200) return answer
+    if (answer.value?.revision !== input.revision + 1) return {status:503}
+    return {status:200, revision:answer.value.revision, data:input.data}
+  }
+  const replica = browser ? browser.create(updated) : new Journal.Replica(nativeExchange, updated)
   const recovery = window.JournalRecovery({ app, replica, native, browser, esc, notify, render })
   function displayDate(x) {
     if (!x) return ''
@@ -13785,20 +14025,17 @@ window.CompassFlow = (() => {
     if (yearly) meta.add(id)
     const year = /^\d{4}/.test(date) ? date.slice(0, 4) : '0000'
     const period = yearly ? year + '-00' : date.slice(0, 7)
-    // For tag-only entries the stored areas are a compatibility snapshot.
-    // Rebuild from current links so edits and catalog changes cannot pin old areas.
-    const tags = raw.entryType === 'journal' && raw.areasFromTags === true ? [] : uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean)).map((name) => {
+    const entryTags = Journal.entryTags(raw.entryTags)
+    const mapped = raw.entryType === 'journal'
+      ? uniq(entryTags.map(name => tagAreas.get(name.toLowerCase())).filter(Boolean)) : []
+    // Preserve legacy classifications only when no tag resolves to an area.
+    const derived = mapped.length || (raw.entryType === 'journal' && raw.areasFromTags === true)
+    const names = derived ? mapped : uniq([area, ...(Array.isArray(raw.areas) ? raw.areas : [])].filter(Boolean))
+    const tags = names.map(name => {
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })
-    const manualTags = tags.slice()
-    const entryTags = Journal.entryTags(raw.entryTags)
-    if (raw.entryType === 'journal' && !manualTags.length) for (const name of entryTags) {
-      const mapped = tagAreas.get(name.toLowerCase())
-      if (!mapped) continue
-      if (!areas.includes(mapped)) areas.push(mapped)
-      if (!tags.includes(areas.indexOf(mapped))) tags.push(areas.indexOf(mapped))
-    }
+    const manualTags = derived || (raw.areasFromTags === true && entryTags.some(name => tagAreas.get(name.toLowerCase()))) ? [] : tags.slice()
     const people = uniq(PeopleMerge.split(PeopleMerge.normalize(replica.cache.data, raw.people)))
     const generated = [year, date].some((prefix) => raw.title === prefix + ' ' + area + ' - ' + topic)
     const line = note
@@ -13835,7 +14072,7 @@ window.CompassFlow = (() => {
     // expand includes the tag itself first. A parent does not belong to itself.
     tagAncestors = new Map((data.tagCatalog || []).map(t =>
       [t.name.toLowerCase(), hierarchy.expand([t.name]).slice(1)]))
-    parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents || []).map(name => name.toLowerCase()))
+    parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents?.length ? t.parents : t.area ? [t.name] : []).map(name => name.toLowerCase()))
     tagAreas = new Map(resolveTagAreas(data.tagCatalog).catalog.map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
@@ -13900,22 +14137,21 @@ window.CompassFlow = (() => {
       : link('read', 'Revisit memory', x.id)
     return `<section class="le-flash"><div class="le-split"><div class="le-row le-rhead">${I('clock', 17)}Looking back</div><div class="le-when">${controls}</div></div>${art}<div class="le-caption"><div class="le-kicker">${esc(displayDate(x))}</div>${title}${more}</div></section>`
   }
-  let filter = 'all'
-  const filters = { all: 'All', event: 'Life Events', journal: 'Journal', favorites: 'Favorites' }
+  let filter = 'journal'
+  const filters = { journal: 'Journal', favorites: 'Favorites' }
   let timelineDay
-  function timeline() {
+  function timeline(keepEditor = false) {
     timelineDay = today()
     const p = state.period,
-      list = byPeriod(p).filter((x) => filter === 'all' ||
-        (filter === 'favorites' ? x.fav : x.journal === (filter === 'journal')))
+      list = byPeriod(p).filter((x) => filter !== 'favorites' || x.fav || (state.timelineEdit && state.ref === x.id))
     const tabs = `<div class="le-filters" role="group" aria-label="Timeline entries">${Object.entries(filters)
       .map(([key, title]) => btn('filter', title, '', key, `aria-pressed="${key === filter}"`)).join('')}</div>`
-    const browseTags = explorer && ['all','journal'].includes(filter)
+    const browseTags = explorer && filter === 'journal'
       ? btn('tagExplorer','Tag Explorer' + I('right',14),'le-tag-review') : ''
     const missing = untagged().length
-    const reviewTags = missing && ['all','journal'].includes(filter)
+    const reviewTags = missing && filter === 'journal'
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
-          `aria-label="Untagged (${missing}) · All years — Review journal entries"`) : ''
+          `aria-label="Untagged (${missing}) · All years — Review journal entries and older memories"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
       if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
       if (key==='lifePlan') return link(key,'Continue priority plan')
@@ -13937,9 +14173,11 @@ window.CompassFlow = (() => {
       return ''
     }).filter(Boolean)
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
-    const show = list.map((x) => (meta.has(x.id) ? compact(x, true) : entry(x)))
+    const show = list.map(x => keepEditor && x.id === state.ref
+      ? '<template data-active-story></template>'
+      : meta.has(x.id) ? compact(x, true) : entry(x))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const tags=(['all','journal'].includes(filter)?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review'):'')+browseTags+reviewTags
+    const tags=(filter === 'journal'?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review'):'')+browseTags+reviewTags
     const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
       <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
     const utilities=browser?tags+resume.join(''):`<div class="lc-timeline-tools">
@@ -13952,7 +14190,7 @@ window.CompassFlow = (() => {
   let drafts = {}, draftKey, draftsReadable = true, pendingDraft = Promise.resolve(true)
   const draftLocation = browser ? 'in this tab' : 'on this device'
   const isJournalEditor = () => state.view === 'new' ? state.ref === 'journal'
-    : state.view === 'edit' && get(state.ref)?.journal
+    : inlineMemory() || state.view === 'edit' && get(state.ref)?.journal
   function loadDrafts() {
     try {
       const value = browser ? sessionStorage.getItem('life-journal-drafts') ?? '{}' : replica.drafts
@@ -13986,14 +14224,86 @@ window.CompassFlow = (() => {
     pendingDraft = browser ? store() : pendingDraft.then(store)
     return pendingDraft
   }
+  let editTimer, composing = false
+  const pendingEdits = new Map()
+  function cancelEditTimer() {
+    clearTimeout(editTimer)
+    editTimer = null
+  }
+  function scheduleEdit() {
+    cancelEditTimer()
+    if (!browser && !composing && draftKey?.startsWith('edit:') && editor?.raw?.entryType === 'journal')
+      editTimer = setTimeout(flushEdit, 900)
+  }
+  main.addEventListener('compositionstart', () => {
+    composing = true
+    cancelEditTimer()
+  }, true)
+  main.addEventListener('compositionend', () => {
+    composing = false
+    if (drafts[draftKey]) scheduleEdit()
+  }, true)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && editTimer) flushEdit()
+  })
+
+  async function flushEdit() {
+    cancelEditTimer()
+    const owner = editor, key = draftKey, draft = drafts[key]
+    if (!draft || !owner || composing || saving || browser || !key?.startsWith('edit:')) return
+    if (pendingEdits.has(key)) {
+      await pendingEdits.get(key)
+      if (owner === editor && drafts[key]) return flushEdit()
+      return
+    }
+    let op
+    try {
+      op = owner.save()
+      if (op && Journal.hidden({...owner.raw,...op.fields}, replica.view.data))
+        return notify('Choose a visible topic to save your changes.')
+    } catch (error) {
+      return notify(error.message)
+    }
+    const write = async () => {
+      try {
+        if (op) {
+          await replica.enqueue(op)
+          owner.accepted(op.fields)
+          rebuild()
+        }
+        // Keystrokes during the native write belong to the next save.
+        if (drafts[key] === draft) delete drafts[key]
+        else if (drafts[key]?.base === draft.base) drafts[key].base = owner.raw
+        const cleared = await persistDrafts()
+        if (owner === editor && !drafts[key]) {
+          const status = $('#le-draft-status')
+          if (status) status.textContent = cleared ? 'Saved on this device' : 'Couldn’t clear the local draft.'
+        }
+        if (op) {
+          if (!drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
+          replica.sync(!browser)
+        }
+      } catch {
+        notify('Couldn’t save on this device. Use the checkmark to retry.')
+      } finally {
+        pendingEdits.delete(key)
+      }
+    }
+    const pending = Promise.resolve().then(write)
+    pendingEdits.set(key, pending)
+    return pending
+  }
+
   function autosave() {
     if (!draftKey || saving) return
     drafts[draftKey] = editor.snapshot()
+    scheduleEdit()
     const status = $('#le-draft-status')
     status.textContent = 'Saving draft…'
     const write = persistDrafts()
+    const key = draftKey
     write.then((ok) => {
-      if (pendingDraft === write)
+      if (pendingDraft === write && drafts[key])
         status.textContent = ok ? 'Draft saved ' + draftLocation : 'Draft unavailable. Save before leaving.'
     })
   }
@@ -14006,6 +14316,9 @@ window.CompassFlow = (() => {
     return false
   }
   async function leaveDraft(discard) {
+    if (!discard && editTimer) await flushEdit()
+    cancelEditTimer()
+    if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
     saving = true
     const form = $('#le-editor')
     form.inert = true
@@ -14018,55 +14331,122 @@ window.CompassFlow = (() => {
       form.inert = false
     }
   }
+  function mountMemoryToolbar() {
+    const tools = $('.le-detail-header .le-entry-tools')
+    tools.insertAdjacentHTML('afterbegin', '<div class="le-memory-strip"></div>')
+    tools.insertAdjacentHTML('beforeend', '<div class="le-memory-actions">' +
+      btn('askDelete','', 'le-delete', '', 'aria-label="Delete entry" title="Delete entry"') +
+      btn(editor ? 'save' : 'back','Done','le-header-save') + '</div>')
+    const strip = tools.querySelector('.le-memory-strip')
+    const icon = mountWritingToolbar(tools.querySelector('.le-header-save'), false, strip)
+    tools.querySelector('.le-memory-actions .le-delete').innerHTML = icon('trash',19)
+    strip.after(tools.querySelector('[data-page=format]'))
+    strip.querySelector('[data-page=more]').innerHTML = icon('details',20)
+    if (editor) return icon
+    for (const control of app.querySelectorAll('.le-leading [data-page=date], .le-entry-tools [data-page]')) {
+      control.onclick = () => {
+        if (saving || state.view !== 'read') return
+        const name = control.dataset.page
+        change('edit', state.ref)
+        render()
+        const target = $('.le-top [data-page="'+name+'"]')
+        if (target && target.getAttribute('aria-expanded') !== 'true') target.click()
+        if (name === 'format') focusDirect({field:'notes'})
+      }
+    }
+  }
+  function mountWritingToolbar(done, areaPanel, strip = $('.le-navtitle')) {
+    const back = $('.le-leading [data-do=back]')
+    if (back) back.setAttribute('aria-label',back.textContent.trim())
+    if (back) back.innerHTML = I('left',21)
+    done.setAttribute('aria-label','Done')
+    done.innerHTML = I('check',19) || '✓'
+    function tool(name,label,text) {
+      return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || pageIcon(name, 21)}</button>`
+    }
+    strip.innerHTML = (browser ? '' : tool('photo','Add photo')) +
+      tool('place','Location') + tool('tags','Tags') + tool('people','People') + (areaPanel ? tool('areas','Life areas') : '') +
+      tool('more','Additional details')
+    if (state.timelineEdit) {
+      strip.insertAdjacentHTML('afterbegin',tool('date','Edit date and time','Date'))
+      done.parentElement.insertAdjacentHTML('afterbegin',btn('back','Close','le-ghost'))
+    } else $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
+    done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
+    return pageIcon
+  }
   function mountWritingPage() {
     const form = $('#le-editor'), options = $('.page-options')
     const box = form.querySelector('.le-note-editor, textarea[name=notes]:not([hidden])'), extras = $('.page-extras')
     const {date, entryTime, journalPlace} = form.elements
     const files = editor.files
-    const back = $('.le-leading [data-do=back]'), done = $('.le-header-save')
-    back.setAttribute('aria-label',back.textContent.trim())
-    back.innerHTML = I('left',21)
-    done.setAttribute('aria-label','Done')
-    done.innerHTML = I('check',19) || '✓'
-    const strip = $('.le-navtitle')
-    const paths = {
-      photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
-      camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
-      audio:'M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4',
-      place:'M3 11 21 3l-8 18-2-8z',
-      people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
-      areas:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
-      more:'M5 12h.5 M12 12h.5 M19 12h.5',
-      tags:'M3 3h9l10 10-9 9L3 12z M8 8h.1'
-    }
-    function pageIcon(name, size) {
-      return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
-    }
-    function tool(name,label,text) {
-      return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || pageIcon(name, 21)}</button>`
-    }
-    strip.innerHTML = (browser ? '' : tool('photo','Add photo') + tool('camera','Take photo') + tool('audio','Voice memo')) +
-      tool('place','Location') + tool('tags','Tags') + tool('people','People') + tool('areas','Life areas') +
-      tool('more','Additional details')
-    $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
-    done.insertAdjacentHTML('beforebegin',tool('format','Formatting','Aa'))
+    const areaPanel = form.querySelector('#le-choices')
+    const pageIcon = inlineMemory() ? mountMemoryToolbar() : mountWritingToolbar($('.le-header-save'), areaPanel)
     const button = name => $('[data-page="'+name+'"]')
     const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
     const panel = document.createElement('div')
     panel.className = 'page-panel'
     form.prepend(panel)
     panel.append(pair,place)
+    const results = document.createElement('div')
+    results.className = 'le-place-results'
+    results.setAttribute('aria-live','polite')
+    panel.append(results)
+    let placeTimer, placeGeneration = 0
+    function previewPlace() {
+      const pin = editor.location.pin
+      results.innerHTML = pin ? inlineMap({detail:true,raw:{journalPin:pin,journalPlace:journalPlace.value}}) : ''
+      mountMap(results)
+    }
+    function lookupPlace(event) {
+      clearTimeout(placeTimer)
+      const current = ++placeGeneration
+      if (editor.location.pin?.placeName !== journalPlace.value) editor.location.pin = null
+      previewPlace()
+      const query = journalPlace.value.trim()
+      if (browser || event?.isComposing || editor.location.pin || [...query].length < 2 || query.length > 200) return
+      const valid = () => current === placeGeneration && form.isConnected && !place.hidden
+      results.textContent = 'Searching Apple Maps…'
+      placeTimer = setTimeout(async () => {
+        if (!valid()) return
+        try {
+          const rows = await native({op:'searchPlace',query})
+          if (!valid()) return
+          results.textContent = rows.length ? '' : 'No matches. Try adding a city or save as text.'
+          for (const row of rows) {
+            const choice = document.createElement('button')
+            choice.type = 'button'
+            choice.className = 'le-ghost'
+            choice.textContent = row.placeName
+            choice.onclick = () => {
+              editor.location.pin = row
+              journalPlace.value = row.placeName
+              journalPlace.dispatchEvent(new Event('input',{bubbles:true}))
+            }
+            results.append(choice)
+          }
+        } catch {
+          if (valid()) results.textContent = 'Apple Maps is unavailable. You can still save as text.'
+        }
+      },320)
+    }
+    journalPlace.addEventListener('input',lookupPlace)
+    journalPlace.addEventListener('compositionend',lookupPlace)
     const bar = form.querySelector('.le-format')
     const groups = {
       tags: form.elements.entryTags.parentElement,
       people: form.querySelector('#le-people'),
-      areas: form.querySelector('#le-choices')
+      ...(areaPanel ? {areas: areaPanel} : {})
     }
     const draft = form.querySelector('#le-draft-status')?.parentElement
     if (draft) form.append(draft)
+    if (inlineMemory()) {
+      form.dataset.inline = ''
+      panel.after(options)
+    }
     const summary = document.createElement('div')
     summary.className = 'page-summary'
-    options.before(summary)
+    if (inlineMemory()) box.closest('.le-field').after(summary)
+    else options.before(summary)
     const sections = {...groups}
     const more = document.createElement('section')
     more.className = 'le-form'
@@ -14086,7 +14466,7 @@ window.CompassFlow = (() => {
           item.innerHTML = pageIcon(name, 16)
           item.append(value)
         } else item.textContent = label + ' · ' + value
-        item.onclick = () => show(name)
+        item.onclick = () => openTool(name)
         summary.append(item)
       }
       for (const [name,group] of Object.entries(groups)) {
@@ -14100,37 +14480,148 @@ window.CompassFlow = (() => {
     function refresh(event) {
       if (event?.target === form.elements.title) return
       const day = new Date(date.value+'T12:00')
-      button('date').textContent = isNaN(day) ? 'Set date' :
+      button('date').textContent = inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
+      if (state.timelineEdit) {
+        const time = journalTime({journal:true,raw:{entryTime:entryTime.value}})
+        $('.le-inline-story .le-cats').textContent = [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
+      }
       box.toggleAttribute('data-empty', !box.textContent.trim())
       if (event?.target !== box) refreshSummary()
     }
     form.addEventListener('input',refresh)
     refresh()
     const panels = {date:pair,place,...sections}
-    if (bar) panels.format = bar
+    if (!browser && bar) {
+      button('format').hidden = true
+      bar.hidden = false
+    } else if (bar) panels.format = bar
     else button('format').hidden = true
+    function finishPicker(dialog) {
+      // A delayed close event must never submit a replacement editor.
+      if (dialog.returnValue === 'done' && form.isConnected && state.view === 'edit' && isJournalEditor()) {
+        return save()
+      }
+    }
+    function openPicker(name) {
+      const content = sections[name]
+      const title = 'Select people'
+      const trigger = button(name)
+      const marker = document.createComment(name + ' picker')
+      const dialog = document.createElement('dialog')
+      dialog.className = 'lp-browser lp-' + name + '-only'
+      dialog.setAttribute('aria-label',title)
+      dialog.innerHTML = '<div class="lp-top"><strong>' + title + '</strong><button type="button" autofocus>Done</button></div>'
+      show(null)
+      content.replaceWith(marker)
+      content.hidden = false
+      dialog.append(content)
+      form.append(dialog)
+      const input = content.querySelector('#le-person-query')
+      if (input) input.placeholder = 'Search or add a person'
+      trigger.setAttribute('aria-expanded','true')
+      dialog.querySelector('button').onclick = () => {
+        if (input?.value.trim()) {
+          input.focus()
+          content.querySelector('#le-person-hint').textContent = 'Choose a person, add the name, or clear the search.'
+          return
+        }
+        dialog.close('done')
+      }
+      dialog.onclose = () => {
+        content.hidden = true
+        input?.removeAttribute('placeholder')
+        marker.replaceWith(content)
+        dialog.remove()
+        trigger.setAttribute('aria-expanded','false')
+        trigger.focus({preventScroll:true})
+        finishPicker(dialog)
+      }
+      dialog.showModal()
+      input?.dispatchEvent(new Event('browsePeople'))
+    }
+    function openTool(name) {
+      if (inlineMemory()) {
+        show(name)
+        if (name === 'tags' && !groups.tags.querySelector('.lp-inline')) groups.tags.querySelector('.lp-browse')?.click()
+        if (name === 'people') $('#le-person-query').dispatchEvent(new Event('browsePeople'))
+        return
+      }
+      if (name === 'people') return openPicker(name)
+      const browse = name === 'tags' && groups.tags.querySelector('.lp-browse')
+      if (!browse) return show(name)
+      const trigger = button('tags')
+      trigger.setAttribute('aria-expanded','true')
+      browse.click()
+      document.querySelector('dialog.lp-browser[open]')?.addEventListener('close', event => {
+        trigger.setAttribute('aria-expanded',String(!groups.tags.hidden))
+        finishPicker(event.currentTarget)
+      }, {once:true})
+    }
     function show(name) {
       for (const [key,element] of Object.entries(panels)) {
         element.hidden = key !== name
         button(key).setAttribute('aria-expanded',String(!element.hidden))
       }
       options.hidden = !Object.hasOwn(sections,name)
-      if (!options.hidden) options.scrollIntoView({block:'start'})
+      if (inlineMemory()) {
+        form.querySelector('.page-capture[open]')?.close()
+        if (name) $('.le-detail-header').scrollIntoView({block:'start'})
+      } else if (!options.hidden) options.scrollIntoView({block:'start'})
       else scroller.scrollTop = 0
-      if (name === 'place') journalPlace.focus()
+      results.hidden = name !== 'place'
+      if (name === 'place') {
+        main.querySelector('.le-memory-map')?.replaceChildren()
+        journalPlace.focus()
+        lookupPlace()
+      } else {
+        ++placeGeneration
+        clearTimeout(placeTimer)
+        results.replaceChildren()
+        const map = main.querySelector('.le-memory-map')
+        if (map) {
+          map.innerHTML = inlineMap({raw:{...editor.raw,journalPlace:journalPlace.value,journalPin:editor.location.pin}})
+        }
+        mountMap(map || results)
+      }
     }
-    show(!browser && bar ? 'format' : null)
+    show(!inlineMemory() && !browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
-      button(key).onclick = () => show(element.hidden ? key : null)
+      button(key).onclick = () => openTool((!inlineMemory() && ['tags','people'].includes(key)) || element.hidden ? key : null)
+    }
+    if (panels.format) {
+      // WebKit may blur the body before Aa receives even pointerdown.
+      // Track the last editing position while typing, then restore it
+      // after the toolbar has changed the layout.
+      const toggle = button('format')
+      let caret
+      function rememberCaret() {
+        const selection = window.getSelection()
+        if (!selection.rangeCount || !box.contains(selection.getRangeAt(0).commonAncestorContainer)) return
+        caret = selection.getRangeAt(0).cloneRange()
+      }
+      for (const name of ['input','keyup','pointerup','beforeinput']) box.addEventListener(name, rememberCaret)
+      toggle.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return
+        rememberCaret()
+        event.preventDefault()
+      })
+      toggle.addEventListener('click', () => {
+        const range = caret
+        if (!range || !box.contains(range.commonAncestorContainer)) return
+        box.focus({preventScroll:true})
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+      })
     }
     const reveal = message => {
       const warning = form.querySelector('.le-error')
       form.prepend(warning)
       if (/date|time/i.test(message)) return show('date')
       if (/life area|tag|person|people/i.test(message)) {
-        show(/person|people/i.test(message) ? 'people' : /life area/i.test(message) ? 'areas' : 'tags')
+        show(/person|people/i.test(message) ? 'people' : areaPanel && /life area/i.test(message) ? 'areas' : 'tags')
         options.prepend(warning)
         return
       }
@@ -14145,6 +14636,12 @@ window.CompassFlow = (() => {
     const previews = document.createElement('div')
     previews.className = 'page-previews'
     box.closest('.le-field').after(previews)
+    function attachmentChanged() {
+      renderFiles()
+      form.dispatchEvent(new Event('input',{bubbles:true}))
+      // A completed picker or unlink is a discrete edit, with no typing delay.
+      if (editTimer) flushEdit()
+    }
     function renderFiles() {
       const imported = editor.imported
       previews.innerHTML = mediaGrid({...editor.raw, journalPlace:'', appleResources:imported, journalFiles:files}, true)
@@ -14154,11 +14651,9 @@ window.CompassFlow = (() => {
           const index = Number(remove.dataset.index)
           if (index < imported.length) imported.splice(index,1)
           else files.splice(index - imported.length,1)
-          renderFiles()
-          form.dispatchEvent(new Event('input',{bubbles:true}))
+          attachmentChanged()
         }
       }
-      button('audio').classList.toggle('filled',files.some(name => /[.](wav|m4a|mp3)$/i.test(name)))
       button('photo').classList.toggle('filled',!!previews.querySelector('img') || files.some(name => /[.](png|jpe?g|heic|gif)$/i.test(name)))
       extras.hidden = !files.length
       extras.textContent = files.length ? 'Attachments sync after saving.' : ''
@@ -14191,8 +14686,7 @@ window.CompassFlow = (() => {
     function finishAttachment(name,token) {
       if (!name || !dialog.open || token !== generation || !form.isConnected) return
       files.push(name)
-      renderFiles()
-      form.dispatchEvent(new Event('input',{bubbles:true}))
+      attachmentChanged()
       dialog.close()
     }
     async function chooseMacFile(audio,token) {
@@ -14226,7 +14720,9 @@ window.CompassFlow = (() => {
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
-    for (const mode of ['photo','camera','audio']) button(mode).onclick = () => {
+    button('photo').onclick = () => {
+      if (dialog.open) return dialog.close()
+      const mode = 'photo'
       const audio = mode === 'audio'
       const token = ++generation
       dialog.querySelector('strong').textContent = button(mode).title
@@ -14297,12 +14793,16 @@ window.CompassFlow = (() => {
           status.textContent = 'Capture unavailable. Check permissions or choose a file.'
         } finally { record.disabled = false }
       }
-      dialog.showModal()
+      if (inlineMemory()) {
+        show(null)
+        panel.after(dialog)
+        dialog.show()
+      } else dialog.showModal()
     }
   }
 
   function create() {
-    const mode = state.view
+    const mode = inlineMemory() ? 'edit' : state.view
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
     const journal = isJournalEditor()
     if (journal) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
@@ -14321,7 +14821,7 @@ window.CompassFlow = (() => {
       },
       esc,
       btn,
-      cover,
+      cover: state.timelineEdit ? () => {} : cover,
       areas,
       selected,
       tagAreas,
@@ -14453,24 +14953,79 @@ window.CompassFlow = (() => {
       el.innerHTML = ''
       return
     }
+    // Timeline already confirms saves with a floating status message.
+    const timeline = !browser && state.view === 'timeline'
+    el.classList.toggle('le-floating-warning', timeline)
     const pending = replica.cache.pending.length
     const trouble = !['Up to date', 'Syncing…', 'Checking for changes'].includes(replica.mode)
     const message = replica.view.conflicts.length
       ? 'Review overlapping edits'
       : trouble
         ? replica.mode
-        : pending
+        : pending && !timeline
           ? 'Saved on this device'
           : ''
     el.innerHTML = message ? btn('sync', esc(message) + I('right', 14), 'le-link') : ''
   }
+  // A fixed scrollTop alone loses the reading position when a newer story
+  // changes height. Remember visible stories in order in case one is removed.
+  function timelinePosition() {
+    if (browser || state.view !== 'timeline' || scroller.scrollTop <= 0) return
+    const viewport = scroller.getBoundingClientRect()
+    const visible = new Map()
+    for (const title of main.querySelectorAll('.le-story .le-open')) {
+      const rect = title.closest('.le-story').getBoundingClientRect()
+      if (rect.top >= viewport.bottom) break
+      if (rect.bottom > viewport.top) visible.set(title.dataset.value, rect.top - viewport.top)
+    }
+    return visible
+  }
+
+  function restoreTimelinePosition(visible) {
+    if (!visible?.size || state.view !== 'timeline') return
+    const titles = new Map(Array.from(main.querySelectorAll('.le-story .le-open'), el => [el.dataset.value, el]))
+    for (const [id, top] of visible) {
+      const story = titles.get(id)?.closest('.le-story')
+      if (!story) continue
+      scroller.scrollTop += story.getBoundingClientRect().top - scroller.getBoundingClientRect().top - top
+      break
+    }
+  }
+
+  // Keep the editor attached so WebKit retains the caret, composition and
+  // undo history. Remote changes to other cards must still be visible.
+  function refreshAroundEditor() {
+    const stream = main.querySelector('.le-stream')
+    const active = textSurface?.box.closest('.le-story') || stream?.querySelector('.le-inline-story')
+    if (!active || active.parentNode !== stream) return
+    const position = timelinePosition()
+    const top = active.getBoundingClientRect().top
+    const offset = scroller.scrollTop
+    rebuild()
+    const next = document.createElement('template')
+    next.innerHTML = timeline(true)
+    const slot = next.content.querySelector('[data-active-story]')
+    // A remotely deleted or moved entry remains editable until resolved.
+    if (!slot) return
+    for (const child of [...stream.children]) if (child !== active) child.remove()
+    while (slot.previousElementSibling) stream.insertBefore(slot.parentNode.firstElementChild, active)
+    while (slot.nextElementSibling) stream.append(slot.nextElementSibling)
+    loadMedia(main)
+    if (position?.size) restoreTimelinePosition(position)
+    else if (offset > 0) scroller.scrollTop += active.getBoundingClientRect().top - top
+  }
+
   function updated() {
     if (!replica.ready) {
       main.innerHTML = `<div class="le-length"><h2>Couldn’t open your journal</h2><p>Unlock this device and try again. Your saved entries have not been changed.</p>${btn('retry', 'Try again', 'le-go')}</div>`
       return
     }
-    // Refresh only the captions during sync so the live draft and caret survive.
+    // Refresh the picker and captions without replacing the live draft or caret.
+    if (renderedCache !== replica.cache)
+      main.querySelector('.le-tag-picker')?.dispatchEvent(new Event('journal-catalog'))
     if (editor && renderedCache !== replica.cache) {
+      if (!saving && state.view === 'timeline' && state.timelineEdit &&
+          !replica.cache.pending.length && !pendingEdits.has(draftKey)) refreshAroundEditor()
       const data = replica.view.data
       explorerLabels = window.circleLabels(data)
       if (!browser) circleLabels = explorerLabels
@@ -14484,6 +15039,7 @@ window.CompassFlow = (() => {
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
       const before = scroller.scrollTop
+      const position = timelinePosition()
       const focused = $('#le-query') === document.activeElement
       const caret = focused ? $('#le-query').selectionStart : null
       rebuild()
@@ -14496,13 +15052,96 @@ window.CompassFlow = (() => {
         } else home('timeline')
       }
       render(before)
+      restoreTimelinePosition(position)
       if (focused && $('#le-query')) {
         $('#le-query').focus({ preventScroll: true })
         $('#le-query').setSelectionRange(caret, caret)
       }
     } else banner()
   }
+  let textSurface
+  function releaseTextSurface() {
+    if (!textSurface) return
+    const {controller,host,pencil,original,bar} = textSurface
+    controller.abort()
+    host.remove()
+    pencil.replaceWith(original)
+    for (const button of bar.children) button.removeAttribute('aria-pressed')
+    textSurface = null
+  }
+
+  function bindTimelineBody(box) {
+    if (textSurface?.box === box) return
+    const id = box.dataset.timelineBody
+    const item = box.closest('.le-item')
+    const bar = item.querySelector('.le-format')
+    const pencil = item.querySelector('[data-do=edit]')
+    if (!pencil || !get(id) || saving) return
+    if (textSurface) {
+      if (editTimer) flushEdit()
+      releaseTextSurface()
+      editor = null
+      draftKey = null
+      undo()
+    }
+    change('timeline',id)
+    state.timelineEdit = true
+    const host = document.createElement('div')
+    host.hidden = true
+    host.innerHTML = create()
+    main.append(host)
+    const controller = new AbortController()
+    const original = pencil.cloneNode(true)
+    textSurface = {box,bar,pencil,original,host,controller}
+    // Reuse the journal form's validation, rich text codec and conflict-aware
+    // draft/save paths without swapping the visible card for that form.
+    editor.mount(personIndex,replica.cache.data.peopleAliases,
+      name => PeopleMerge.resolve(replica.cache.data,name),{box,bar,signal:controller.signal})
+    host.querySelector('form').addEventListener('input', autosave)
+    pencil.innerHTML = I('check',19)
+    pencil.dataset.do = 'save'
+    pencil.title = 'Save text'
+    pencil.setAttribute('aria-label',pencil.title)
+  }
+  main.addEventListener('focusin', event => {
+    if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
+  })
+  // Keep the controls reachable while the pointer crosses the card to the toolbar.
+  main.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'mouse') return
+    event.target.closest('[data-timeline-body]')?.closest('.le-item')?.classList.add('le-text-hover')
+  })
+  main.addEventListener('pointerout', event => {
+    const item = event.target.closest('.le-text-hover')
+    if (item && !item.contains(event.relatedTarget)) item.classList.remove('le-text-hover')
+  })
+  function prepareFormat(event) {
+    const button = event.target.closest('[data-do^="quick-style-"]')
+    const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')
+    if (!box) return
+    if (saving) { event.preventDefault(); event.stopPropagation(); return }
+    if (event.type === 'pointerdown') {
+      if (event.button !== 0) return
+      event.preventDefault()
+    }
+    if (textSurface?.box !== box) {
+      const top = scroller.scrollTop
+      box.focus({preventScroll:true})
+      const selection = window.getSelection()
+      if (!box.contains(selection.anchorNode)) {
+        selection.selectAllChildren(box)
+        selection.collapseToEnd()
+      }
+      scroller.scrollTop = top
+    }
+  }
+  main.addEventListener('pointerdown',prepareFormat,true)
+  main.addEventListener('click',prepareFormat,true)
+
   function render(offset = 0) {
+    cancelEditTimer()
+    composing = false
+    releaseTextSurface()
     if (renderedCache !== replica.cache) rebuild()
     if (!months().includes(state.period))
       state.period = months().find((p) => p.startsWith(state.year)) || months()[0]
@@ -14520,12 +15159,19 @@ window.CompassFlow = (() => {
       home('timeline')
       return render()
     }
+    if (state.timelineEdit && !get(state.ref)) {
+      undo()
+      return render(state.offset)
+    }
     editor = null
     draftKey = null
     app.removeAttribute("data-page-editor")
     phoneChrome(v)
+    app.toggleAttribute('data-timeline-edit', !!state.timelineEdit)
+    const memoryTools = !!state.timelineEdit || v === 'read' && !!get(state.ref)?.journal
+    app.toggleAttribute('data-memory-tools', memoryTools)
     app.toggleAttribute('data-start', !hasData)
-    const nav = $('nav')
+    const nav = $('nav:not(.lp-body nav)')
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
     else {
       $('.le-top').insertBefore(nav, $('.le-tools'))
@@ -14539,6 +15185,7 @@ window.CompassFlow = (() => {
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
+    if (memoryTools && !editor) mountMemoryToolbar()
     if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
     mountMap(main)
     void loadMedia(main)
@@ -14548,7 +15195,7 @@ window.CompassFlow = (() => {
     editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()
     if (editor && $('.page-options')) {
-      if (!state.direct) $('#le-editor [name=title]').focus({preventScroll:true})
+      if (!memoryTools && !state.direct) $('#le-editor [name=title]').focus({preventScroll:true})
       app.setAttribute('data-page-editor','')
       mountWritingPage()
     }
@@ -14594,10 +15241,16 @@ window.CompassFlow = (() => {
 
   async function save() {
     if (!editor || saving) return
+    if (textSurface) history.at(-1).offset = scroller.scrollTop
     let op
+    if (inlineMemory() && !drafts[draftKey]) {
+      undo()
+      return render(state.offset)
+    }
     try {
       op = editor.save()
     } catch (error) {
+      if (textSurface) return notify(error.message)
       const warning = $('.le-error')
       warning.textContent = error.message
       $('#le-editor').revealInvalid?.(error.message)
@@ -14665,8 +15318,8 @@ window.CompassFlow = (() => {
 
   function askDelete() {
     const item = get(state.ref)
-    const reading = state.view === 'read'
-    if (!item || (reading ? item.raw.decision : state.view !== 'edit' || !item.journal || !editor)) return
+    const reading = state.view === 'read' && !editor
+    if (!item || (reading ? item.raw.decision : !inlineMemory() && state.view !== 'edit' || !item.journal || !editor)) return
     const message = (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.'
     confirmDeletion(item.raw.title || item.title, message, 'Delete entry', () => {
       const current = get(item.id)
@@ -14681,8 +15334,10 @@ window.CompassFlow = (() => {
   }
 
   async function commitEditor(op, deleting = false) {
+    cancelEditTimer()
     saving = true
     let cleared
+    if (textSurface) textSurface.box.contentEditable = 'false'
     const form = $('#le-editor')
     form.inert = true
     try {
@@ -14695,21 +15350,26 @@ window.CompassFlow = (() => {
     } finally {
       saving = false
       form.inert = false
+      if (textSurface) textSurface.box.contentEditable = 'true'
     }
+    const position = textSurface && timelinePosition()
     rebuild()
     if (deleting) home('timeline')
     else if (op.type === 'create' && get(op.id)) {
       home('timeline')
-      if (filter === 'favorites' || (filter !== 'all' && get(op.id).journal !== (filter === 'journal'))) filter = 'all'
+      filter = 'journal'
       jump('period', get(op.id).period)
       change('read', op.id)
     } else undo()
     render(state.offset)
+    restoreTimelinePosition(position)
     notify(deleting ? (cleared ? 'Moved to Recently deleted' : 'Entry deleted, but couldn’t clear the local draft.') : !cleared ? 'Saved, but couldn’t clear the local draft.' : browser ? 'Journal updated' : 'Saved on this device')
-    if (!browser) replica.sync()
+    if (!browser) replica.sync(true)
   }
   async function act(action, value = '') {
     if (saving) return
+    if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
+    if (['save','discard'].includes(action)) cancelEditTimer()
     if (action === 'retry') {
       notify('Checking for changes…')
       await replica.sync()
@@ -14722,8 +15382,82 @@ window.CompassFlow = (() => {
     }
     if (!replica.cache.revision) return
     let offset = 0
-    if (action === 'askDelete') return askDelete()
-    if (editor && !['back', 'save', 'discard'].includes(action)) return
+    const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
+    const targetEntry = inStream && value && get(value)
+    const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
+    if (editHere &&
+        Array.from(main.querySelectorAll('.le-timeline-tools [data-do=edit], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
+      if (editor && !await leaveDraft(false)) return
+      const offset = scroller.scrollTop
+      if (!state.timelineEdit) change('timeline',value)
+      state.timelineEdit = true
+      state.ref = value
+      render(offset)
+      $('.le-inline-story .le-detail-header').scrollIntoView({block:'start'})
+      if (action === 'inlineNotes') return focusDirect({field:'notes'})
+      if (!action.startsWith('quick-')) return $('#le-editor [name=title]').focus({preventScroll:true})
+      const name = action.slice(6)
+      if (name.startsWith('style-')) {
+        const index = journalFormatButtons().findIndex(([, ,command]) => command === name.slice(6))
+        focusDirect({field:'notes'})
+        return $('#le-editor .le-format')?.children[index]?.click()
+      }
+      $('[data-page="'+name+'"]')?.click()
+      if (name === 'format') focusDirect({field:'notes'})
+      return
+    }
+    if (action === 'askDelete') {
+      if (state.view === 'timeline' && get(value)?.journal && value !== state.ref) {
+        if (state.timelineEdit) {
+          if (!await leaveDraft(false)) return
+          undo()
+        }
+        change('read', value)
+        render()
+      }
+      return askDelete()
+    }
+    if (!editor && state.view === 'timeline' && action.startsWith('quick-') && get(value)?.journal) {
+      change('edit', value)
+      render()
+      const name = action.slice(6)
+      if (name.startsWith('style-')) {
+        const index = journalFormatButtons().findIndex(([, ,command]) => command === name.slice(6))
+        focusDirect({field:'notes'})
+        $('#le-editor .le-format')?.children[index]?.click()
+        return
+      }
+      const target = $('.le-top [data-page="'+name+'"]')
+      if (target && target.getAttribute('aria-expanded') !== 'true') target.click()
+      if (name === 'format') focusDirect({field:'notes'})
+      return
+    }
+    if (textSurface && action === 'bookmark') {
+      if (!await leaveDraft(false)) return
+      releaseTextSurface()
+      undo()
+      editor = null
+      draftKey = null
+    }
+    if (state.timelineEdit && editor && !['save','discard','back','bookmark'].includes(action)) {
+      if (!await leaveDraft(false)) return
+      undo()
+      editor = null
+    }
+    if (editor && !['back', 'save', 'discard'].includes(action)) {
+      if (!inlineMemory()) return
+      if (action === 'edit') return $('[data-page=tags]').click()
+      if (action === 'lesson') {
+        const more = $('[data-page=more]')
+        if (more.getAttribute('aria-expanded') !== 'true') more.click()
+        const lesson = $('#le-editor [name=lesson]')
+        lesson.closest('details').open = true
+        lesson.focus()
+        return
+      }
+      if (action !== 'bookmark' && drafts[draftKey] && !await leaveDraft(false)) return
+    }
+    if (action === 'memoryDetail') action = 'read'
     if (action === 'tagExplorer' && explorer) {
       change(action)
       state.explore = explorer.initial()
@@ -14765,9 +15499,6 @@ window.CompassFlow = (() => {
           break
         case 'filter':
           filter = value
-          break
-        case 'compose':
-          change('compose')
           break
         case 'growthOpen':
           if (!Object.hasOwn(PersonalGrowth.sections,value)) return
@@ -14911,8 +15642,8 @@ window.CompassFlow = (() => {
           autosave()
           return
         }
+        case 'compose':
         case 'write':
-          if (state.view === 'compose') undo()
           change('new', 'journal')
           break
         case 'discard':
@@ -15213,6 +15944,10 @@ window.CompassFlow = (() => {
           const x = get(value)
           if (!x) return
           await replica.enqueue(Journal.patch(x.raw, { bookmarked: !x.fav }))
+          if (inlineMemory()) {
+            rebuild()
+            if (value === state.ref) $('.le-detail-header .le-star').outerHTML = star(get(value))
+          }
           if(['lessons','fwPage','fwOrdinary'].includes(state.view)) render(scroller.scrollTop)
           notify(x.fav ? 'Bookmark removed' : 'Bookmarked')
           if (!browser) replica.sync()
@@ -15233,7 +15968,6 @@ window.CompassFlow = (() => {
           replica.sync()
           return
         case 'new':
-          if (state.view === 'compose') undo()
           change('new', state.view === 'area' ? state.ref : value)
           break
         case 'monthArea': {
@@ -15389,7 +16123,10 @@ window.CompassFlow = (() => {
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
       return manager().reviewAction(button.dataset.do,button.dataset.value,button)
-    if (button && !button.disabled) run(button.dataset.do, button.dataset.value)
+    if (button && !button.disabled) {
+      const note = button.matches('.le-story .le-texttap') && button.closest('.le-item').querySelector('.le-timeline-tools')
+      run(note && !reviewKinds.includes(get(button.dataset.value)?.raw.reviewPeriod?.kind) ? 'inlineNotes' : button.dataset.do, button.dataset.value)
+    }
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -15463,6 +16200,11 @@ window.CompassFlow = (() => {
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    if (id === 'le-review-area') {
+      state.reviewArea = value
+      if (!browser) return manager().reviewAction('urArea')
+      return render()
+    }
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {
@@ -15494,8 +16236,9 @@ window.CompassFlow = (() => {
       render()
       return
     }
-    if (id === 'le-only') {
-      flagged = checked
+    if (id === 'le-only' || id === 'le-untagged-only') {
+      if (id === 'le-only') flagged = checked
+      else untaggedOnly = checked
       results()
       return
     }
@@ -15542,6 +16285,37 @@ window.CompassFlow = (() => {
         && document.querySelector('.le-sync strong')?.textContent.includes('Fully synchronized')) updated()
   }, 1000)
   window.addEventListener('online', () => replica.sync())
+  // Hold one authenticated request while Timeline is visible. A save wakes it.
+  // Keep the normal full exchange as fallback if receipts are unavailable.
+  let checkingTimeline = false, nextTimelineCheck = 0
+  function canCheckTimeline() {
+    return state.view === 'timeline' && !document.hidden && navigator.onLine !== false &&
+      replica.ready && replica.paired && !replica.busy && !replica.retryTimer &&
+      !saving && replica.cache.revision > 0 && !replica.cache.pending.length
+  }
+  if (!browser) setInterval(async function checkTimelineRevision() {
+    if (checkingTimeline || Date.now() < nextTimelineCheck || !canCheckTimeline()) return
+    checkingTimeline = true
+    nextTimelineCheck = Date.now() + 4000
+    try {
+      const base = replica.cache.revision
+      const result = await native({ op:'watch', revision:base })
+      const {server:revision, index, event, name, preview} = result?.value || {}
+      if (result?.status !== 200 || !Number.isSafeInteger(revision)) return
+      nextTimelineCheck = 0
+      if (replica.cache.revision !== base || revision <= base || !canCheckTimeline()) return
+      const data = replica.cache.data
+      if (revision === base + 1 && Number.isInteger(index) && event?.id &&
+          data.events[index]?.id === event.id) {
+        const events = data.events.slice()
+        events[index] = event
+        livePreview = name && event.journalFiles?.includes(name) && typeof preview === 'string'
+          ? {name,preview} : null
+        await replica.sync(false, {status:200,revision,data:{...data,events}})
+      } else await replica.sync()
+    } catch { /* The regular sync handles connectivity and retries. */ }
+    finally { checkingTimeline = false }
+  }, 200)
   setInterval(
     () => {
       refreshDay()
