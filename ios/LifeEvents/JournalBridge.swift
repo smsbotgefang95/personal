@@ -224,20 +224,66 @@ import Network
 
 // The local socket carries only anonymous, sealed data. Its one-use key and
 // the destination filename arrive separately through the authenticated watch.
+struct PhotoParts {
+    struct Part {
+        let count:Int
+        let index:Int
+        let data:Data
+    }
+    let count:Int
+    private var chunks = [Int:Data]()
+    init(count:Int) { self.count = count }
+
+    static func split(_ frame:Data,count:Int) -> [Data] {
+        let payload = frame.count - 16
+        return (0..<count).map { i in
+            let lower = 16 + payload*i/count
+            let upper = 16 + payload*(i+1)/count
+            var length = UInt32(18 + upper - lower).bigEndian
+            var packet = withUnsafeBytes(of:&length) { Data($0) }
+            packet.append(frame.prefix(16))
+            packet.append(UInt8(count))
+            packet.append(UInt8(i))
+            packet.append(frame[lower..<upper])
+            return packet
+        }
+    }
+    static func parse(_ data:Data) -> Part? {
+        guard data.count > 18 else { return nil }
+        let n = Int(data[data.startIndex+16]), i = Int(data[data.startIndex+17])
+        guard (1...4).contains(n), i < n,
+              data.count-18 <= (JournalTransport.maxBytes+28+n-1)/n else { return nil }
+        return Part(count:n,index:i,data:Data(data.dropFirst(18)))
+    }
+    mutating func insert(_ part:Part) -> Data? {
+        guard part.count == count, chunks[part.index] == nil else { return nil }
+        chunks[part.index] = part.data
+        guard chunks.count == count else { return nil }
+        var result = Data()
+        for i in 0..<count {
+            guard let bytes = chunks[i] else { return nil }
+            result.append(bytes)
+        }
+        return result
+    }
+}
+
 final class NearbyPhoto {
     static let shared = NearbyPhoto()
     private let queue = DispatchQueue(label:"LifeEvents.photo",qos:.userInitiated)
     private var listener: NWListener?
     private var browser: NWBrowser?
-    private var connection: NWConnection?
-    private var online = false
+    private var links = [NWConnection]()
+    private var ready = [NWConnection]()
+    private var partial = [String:PhotoParts]()
+    private let lanes = 4
     private var enabled = false
     private let service = "_lc-photo._tcp"
     private var outbound = [String:String]()
     private var inbox = [String:Data]()
     private var waiting = [String:(String,SymmetricKey)]()
     private var receipts = [[String:Any]]()
-    private let maxFrame = JournalTransport.maxBytes + 44
+    private let maxFrame = JournalTransport.maxBytes + 46
 
     static func seal(_ data: Data, name: String) throws -> (String,Data) {
         let key = SymmetricKey(size:.bits256)
@@ -253,6 +299,7 @@ final class NearbyPhoto {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         let p = NWParameters(tls:nil,tcp:tcp)
+        p.serviceClass = .responsiveData
         p.includePeerToPeer = true
         p.prohibitedInterfaceTypes = [.cellular]
         return p
@@ -265,8 +312,8 @@ final class NearbyPhoto {
             else {
                 self.listener?.cancel(); self.listener = nil
                 self.browser?.cancel(); self.browser = nil
-                self.connection?.cancel(); self.connection = nil
-                self.online = false
+                self.links.forEach { $0.cancel() }
+                self.links.removeAll(); self.ready.removeAll(); self.partial.removeAll()
                 self.inbox.removeAll(); self.waiting.removeAll(); self.outbound.removeAll()
             }
         }
@@ -278,7 +325,7 @@ final class NearbyPhoto {
         listener = l
         l.service = .init(name:UUID().uuidString,type:service)
         l.newConnectionHandler = { [weak self] c in
-            guard let self, self.enabled, self.connection == nil else { c.cancel(); return }
+            guard let self, self.enabled, self.links.count < self.lanes else { c.cancel(); return }
             self.connect(c)
         }
         l.stateUpdateHandler = { [weak self,weak l] state in
@@ -294,8 +341,8 @@ final class NearbyPhoto {
         let b = NWBrowser(for:.bonjour(type:service,domain:nil),using:parameters())
         browser = b
         b.browseResultsChangedHandler = { [weak self] results,_ in
-            guard let self, self.enabled, self.connection == nil, let endpoint = results.first?.endpoint else { return }
-            self.connect(NWConnection(to:endpoint,using:self.parameters()))
+            guard let self, self.enabled, self.links.isEmpty, let endpoint = results.first?.endpoint else { return }
+            for _ in 0..<self.lanes { self.connect(NWConnection(to:endpoint,using:self.parameters())) }
         }
         b.stateUpdateHandler = { [weak self,weak b] state in
             guard let self, let b, self.browser === b else { return }
@@ -308,27 +355,32 @@ final class NearbyPhoto {
         #endif
     }
     private func connect(_ c:NWConnection) {
-        connection = c
+        links.append(c)
         c.stateUpdateHandler = { [weak self,weak c] state in
-            guard let self, let c, self.connection === c else { return }
+            guard let self, let c, self.links.contains(where:{ $0 === c }) else { return }
             switch state {
             case .ready:
-                self.online = true
+                guard !self.ready.contains(where:{ $0 === c }) else { return }
+                self.ready.append(c)
                 self.receive(c,4)
             case .failed, .cancelled:
-                self.online = false
-                self.connection = nil
+                self.links.removeAll { $0 === c }
+                self.ready.removeAll { $0 === c }
                 c.cancel()
+                guard self.links.isEmpty else { return }
                 self.browser?.cancel(); self.browser = nil
                 self.queue.asyncAfter(deadline:.now()+1) { self.start() }
             default: break
             }
         }
         c.start(queue:queue)
+        queue.asyncAfter(deadline:.now()+10) { [weak c] in
+            if let c, !self.ready.contains(where:{ $0 === c }) { c.cancel() }
+        }
     }
     private func receive(_ c:NWConnection,_ count:Int) {
         c.receive(minimumIncompleteLength:count,maximumLength:count) { [weak self,weak c] data,_,_,error in
-            guard let self, let c, self.connection === c else { return }
+            guard let self, let c, self.links.contains(where:{ $0 === c }) else { return }
             guard error == nil, let data, data.count == count else { c.cancel(); return }
             if count == 4 {
                 let size = data.reduce(0) { $0 * 256 + Int($1) }
@@ -337,7 +389,18 @@ final class NearbyPhoto {
             } else {
                 let id = data.prefix(16).map { String(format:"%02x",$0) }.joined()
                 if self.inbox.count >= 3 { self.inbox.removeAll() }
-                self.inbox[id] = Data(data.dropFirst(16))
+                guard let packet = PhotoParts.parse(data) else { c.cancel(); return }
+                if self.partial[id] == nil {
+                    guard self.partial.count < 3 else { return c.cancel() }
+                    self.partial[id] = PhotoParts(count:packet.count)
+                    self.queue.asyncAfter(deadline:.now()+15) { self.partial[id] = nil }
+                }
+                guard let combined = self.partial[id]?.insert(packet) else {
+                    self.receive(c,4)
+                    return
+                }
+                self.partial[id] = nil
+                self.inbox[id] = combined
                 self.finish(id)
                 self.queue.asyncAfter(deadline:.now()+15) { self.inbox[id] = nil }
                 self.receive(c,4)
@@ -346,14 +409,16 @@ final class NearbyPhoto {
     }
     func offer(_ bytes:Data,name:String) {
         queue.async {
-            guard self.online, let c = self.connection, self.outbound.count < 4,
+            guard !self.ready.isEmpty, self.outbound.count < 4,
                   let (ticket,frame) = try? Self.seal(bytes,name:name) else { return }
             self.outbound[name] = ticket
-            var size = UInt32(frame.count).bigEndian
-            let packet = withUnsafeBytes(of:&size) { Data($0) } + frame
-            c.send(content:packet,completion:.contentProcessed { [weak c] error in
-                if error != nil { c?.cancel() }
-            })
+            let count = frame.count > 512*1024 ? self.ready.count : 1
+            for (index,packet) in PhotoParts.split(frame,count:count).enumerated() {
+                let c = self.ready[index]
+                c.send(content:packet,completion:.contentProcessed { [weak c] error in
+                    if error != nil { c?.cancel() }
+                })
+            }
             self.queue.asyncAfter(deadline:.now()+15) { self.outbound[name] = nil }
         }
     }
@@ -847,8 +912,10 @@ actor JournalBridge {
                             data["events"] = events
                             let next: [String:Any] = ["revision":base + 1,"data":data,"status":200]
                             latest = next
-                            // Return the preview before scanning attachment links.
+                            // Give the local transfer priority over the server backup.
+                            let localSend = op == "event" && fields["photoTicket"] != nil
                             Task(priority:.utility) {
+                                if localSend { try? await Task.sleep(nanoseconds:900_000_000) }
                                 guard JournalTransport.revision(self.latest?["revision"]) == base + 1 else { return }
                                 self.scheduleFiles(next,key:credential)
                             }

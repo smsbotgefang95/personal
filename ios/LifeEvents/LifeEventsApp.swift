@@ -572,8 +572,12 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         if !audio { _ = JournalMedia.warmEncoder }
         attachmentPanel = panel
         panel.animationBehavior = .none
-        window.makeKeyAndOrderFront(nil)
-        panel.beginSheetModal(for:window) { [weak self] result in
+        // Let WebKit finish dispatching the click before AppKit starts its
+        // panel. Avoid holding the editor behind the sheet close animation.
+        NSApp.activate(ignoringOtherApps:true)
+        panel.begin { [weak self, weak window] result in
+            panel.orderOut(nil)
+            window?.makeKeyAndOrderFront(nil)
             if self?.attachmentPanel === panel { self?.attachmentPanel = nil }
             guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
             let selected = String(Int(Date().timeIntervalSince1970 * 1000))
@@ -814,7 +818,10 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         #if os(macOS)
         if op == "pickAttachment" {
             guard let audio = input["audio"] as? Bool else { replyHandler(nil,"invalid"); return }
-            pickAttachment(audio:audio, reply:replyHandler)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { replyHandler(nil,"Picker unavailable"); return }
+                self.pickAttachment(audio:audio,reply:replyHandler)
+            }
             return
         }
         #endif
