@@ -105,6 +105,14 @@ async function screen(t, phone, drafts, tagCatalog) {
             return { ok: true }
           }
           if (bridge.offline) return { status: 0 }
+          if (msg.op === 'watch') return {status:200,value:bridge.dashboard}
+          if (msg.op === 'event') {
+            bridge.change = copy(msg)
+            const next = copy(data)
+            next.events[msg.index] = msg.event
+            const answer = await w.webkit.messageHandlers.journal.postMessage({op:'push',revision:msg.revision,data:next})
+            return answer.status === 200 ? {status:200,value:{revision:answer.revision}} : answer
+          }
           if (msg.op === 'dashboard') return {status:200, value:bridge.dashboard}
           if (msg.op === 'push') {
             bridge.pushes.push(copy(msg))
@@ -164,7 +172,7 @@ async function screen(t, phone, drafts, tagCatalog) {
   bridge.publish = change => {
     change(data)
     revision++
-    bridge.dashboard = {server:revision,rows:{}}
+    bridge.dashboard = {server:revision,device:'mac',now:100,rows:{iphone:{checked:99}}}
   }
   const remote = async (change) => {
     bridge.publish(change)
@@ -7657,6 +7665,8 @@ for (const phone of [false,true]) test('Journal list and Memory place links belo
   assert.doesNotMatch(card.querySelector('.le-item').textContent,/8:38 PM/)
   assert.ok(card.querySelector('.le-story-heading [data-do=bookmark]'))
   check(card)
+  assert.ok(card.querySelector('[data-do=quick-tags] + .le-link-values .le-entry-tag'))
+  assert.ok(card.querySelector('[data-do=quick-people] + .le-peers .le-person'))
   await click('read','first')
   assert.ok(select('.le-inline-story .page-summary [data-summary=people]'))
 })
@@ -7668,7 +7678,8 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   const tools = select('.le-timeline-tools')
   assert.ok(tools,select('main').textContent.slice(0,450))
   assert.deepEqual([...tools.children].map(el=>el.dataset.do || el.tagName),
-    ['quick-tags','quick-people','quick-photo','quick-place','quick-date','DIV','DETAILS'])
+    ['quick-photo','quick-place','quick-date','DIV','DETAILS'])
+  assert.equal(tools.closest('.le-item').querySelectorAll('.le-link-row > .le-icon').length,2)
   assert.equal(tools.querySelector('details [data-do=quick-more]').textContent,'Additional details')
   assert.ok(tools.querySelector('details [data-do=edit]'))
   assert.equal(tools.querySelector('[data-do=quick-style-bold],[data-do=quick-style-italic]'),null)
@@ -7713,7 +7724,19 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
     const toolbar = body.closest('.le-item').querySelector('.le-timeline-tools')
     const scroll = select('#le-scroll')
     scroll.scrollTop = 310
+    const item = body.closest('.le-item')
+    if (!phone) {
+      const pointer = (target,type,relatedTarget) => target.dispatchEvent(Object.assign(
+        new doc.defaultView.MouseEvent(type,{bubbles:true,relatedTarget}),{pointerType:'mouse'}))
+      pointer(body,'pointerover',null)
+      assert.ok(item.classList.contains('le-text-hover'))
+      pointer(body,'pointerout',toolbar)
+      assert.ok(item.classList.contains('le-text-hover'))
+      pointer(toolbar,'pointerout',null)
+      assert.ok(!item.classList.contains('le-text-hover'))
+    }
     body.focus()
+    assert.equal(doc.activeElement,body)
     const range = doc.createRange()
     range.setStart(body.firstChild.firstChild,1)
     range.setEnd(body.firstChild.firstChild,3)
@@ -7797,7 +7820,7 @@ test('Timeline formatting from the toolbar works without a prior click in the bo
 
 for (const phone of [true,false]) test('open Timeline receives photo changes without resume and preserves typing '+phone,async t=>{
   const {bridge,select,cache}=await screen(t,phone)
-  assert.equal(bridge.interval,4000)
+  assert.equal(bridge.interval,200)
   bridge.publish(d=>Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'Walk',journalFiles:[photoFile]}))
   await bridge.tick()
   assert.ok(select('[data-media="'+photoFile+'"]'))
@@ -7829,7 +7852,7 @@ test('open Timeline skips hidden, unchanged and overlapping checks',async t=>{
   Object.defineProperty(doc,'hidden',{value:false})
   bridge.dashboard={server:cache().revision,rows:{}}
   await Promise.all([bridge.tick(),bridge.tick()])
-  assert.deepEqual(requests,['dashboard'])
+  assert.deepEqual(requests,['watch'])
 })
 for (const phone of [true,false]) test('Timeline autosaves repeated edits without leaving the card '+phone, async t=>{
   const {select,remote,data,bridge}=await screen(t,phone)
@@ -7910,7 +7933,7 @@ test('open Timeline retries a late photo without another revision',async t=>{
   await bridge.tick()
   const img=select('[data-media="'+photoFile+'"] img')
   assert.ok(img.hidden)
-  await new Promise(resolve=>setTimeout(resolve,1150))
+  await new Promise(resolve=>setTimeout(resolve,350))
   assert.equal(attempts,2)
   assert.equal(img.hidden,false)
 })
@@ -7933,4 +7956,43 @@ for (const phone of [true,false]) test('open Timeline updates neighboring photos
     assert.ok(select('[data-timeline-body="sheet-import-3"]'))
     assert.equal(doc.querySelectorAll('.le-stream').length,1)
   }
+})
+
+for (const phone of [true,false]) test('Timeline displays review formatting before focus '+phone, async t=>{
+  const {select,remote,data}=await screen(t,phone)
+  const notes='What went well today?\n完成intention\n\nWhat challenged me?\n下午工作'
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',focusDate:d.events[0].date,notes}))
+  const box=select('[data-timeline-body="first"]')
+  assert.deepEqual(Array.from(box.querySelectorAll('[data-review-icon]'),el=>el.dataset.reviewIcon),['🌟','🧗'])
+  assert.equal(box.querySelectorAll('[data-review-answer="bullet"]').length,2)
+  assert.equal(data().events[0].notes,notes)
+})
+
+test('open Timeline immediately saves a photo unlink without a typing pause',async t=>{
+  const {select,click,remote,data}=await screen(t,true)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20',journalFiles:[photoFile]}))
+  await click('edit','first')
+  select('.page-previews .le-unlink').click()
+  for(let i=0;i<25 && data().events[0].journalFiles?.length;i++)
+    await new Promise(resolve=>setTimeout(resolve,10))
+  assert.equal(data().events[0].journalFiles?.length || 0,0)
+  assert.ok(select('.le-stream #le-editor'))
+})
+
+test('open Timeline shows the received preview before the original without pulling the journal',async t=>{
+  const {bridge,select,cache}=await screen(t,false)
+  const api=select('main').ownerDocument.defaultView.webkit.messageHandlers.journal
+  const send=api.postMessage.bind(api)
+  const requests=[]
+  api.postMessage=async msg=>{
+    requests.push(msg.op)
+    if(msg.op==='mediaPreview')throw Error('missing')
+    return send(msg)
+  }
+  bridge.publish(d=>Object.assign(d.events[0],{entryType:'journal',journalFiles:[photoFile]}))
+  Object.assign(bridge.dashboard,{index:0,event:{...cache().data.events[0],entryType:'journal',journalFiles:[photoFile]},name:photoFile,preview:'AQID'})
+  await bridge.tick()
+  assert.equal(requests.includes('pull'),false)
+  assert.equal(select('[data-media] img').hidden,false)
+  assert.match(select('[data-media] img').src,/AQID$/)
 })

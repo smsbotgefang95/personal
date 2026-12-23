@@ -32,6 +32,12 @@ private final class JournalStub: URLProtocol {
         let body: String
         switch request.value(forHTTPHeaderField: "Authorization") {
         case "Bearer " + fixtureKey:
+            if request.value(forHTTPHeaderField:"X-Life-Action") == "changes" {
+                precondition(request.httpMethod == "POST")
+                status = 200
+                body = #"{"server":7}"#
+                break
+            }
             if request.value(forHTTPHeaderField:"X-Life-Action") == "media" {
                 var input = request.httpBody ?? Data()
                 if input.isEmpty, let stream = request.httpBodyStream {
@@ -197,6 +203,8 @@ struct LifeEventsBridgeTests {
     }
 
     private static func checkTransport(_ transport: JournalTransport) async throws {
+        let watch = try await transport.request(key:fixtureKey,action:["kind":"watch","revision":7])
+        precondition((watch["value"] as? [String:Any])?["server"] as? Int == 7)
         for report in ["joyActivities","businessTotals","healthActivities","shoppingPreferences"] {
             let result = try await transport.timeTotals(key:fixtureKey,report:report)
             let payload = result["value"] as! [String:Any]

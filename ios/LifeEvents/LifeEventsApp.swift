@@ -28,7 +28,7 @@ private enum JournalMedia {
         return url
     }
 
-    static func preview(_ url: URL) async throws -> String {
+    static func preview(_ url: URL, compact: Bool = false) async throws -> String {
         let image: CGImage
         if ["mov","mp4"].contains(url.pathExtension) {
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
@@ -40,13 +40,13 @@ private enum JournalMedia {
                   let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 720
+                    kCGImageSourceThumbnailMaxPixelSize: compact ? 320 : 720
                   ] as CFDictionary) else { throw JournalError.storage }
             image = thumb
         }
         let bytes = NSMutableData()
         guard let output = CGImageDestinationCreateWithData(bytes, "public.jpeg" as CFString, 1, nil) else { throw JournalError.storage }
-        CGImageDestinationAddImage(output, image, nil)
+        CGImageDestinationAddImage(output, image, compact ? [kCGImageDestinationLossyCompressionQuality:0.65] as CFDictionary : nil)
         guard CGImageDestinationFinalize(output) else { throw JournalError.storage }
         return bytes.base64EncodedString()
     }
@@ -784,7 +784,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                     if active { mediaURL = url }
                     replyHandler(true,nil)
                 } else {
-                    do { replyHandler(try await JournalMedia.preview(url), nil) }
+                    do { replyHandler(try await JournalMedia.preview(url, compact: input["compact"] as? Bool == true), nil) }
                     catch { replyHandler(nil, "preview") }
                 }
             }

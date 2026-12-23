@@ -305,9 +305,11 @@
   function pageIcon(name, size) {
     return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${pagePaths[name]}"/></svg>`
   }
+  function timelineShortcut(x, name, label, icon = pageIcon(name, 19)) {
+    return btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
+  }
   function timelineTools(x) {
-    const quick = (name, label, icon = pageIcon(name, 19)) =>
-      btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
+    const quick = (...args) => timelineShortcut(x, ...args)
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
     const direct = !browser
     const formats = direct ? '<div class="le-format" role="group" aria-label="Formatting">' +
@@ -318,7 +320,7 @@
       (direct ? '' : option('quick-date','Date and time')) +
       option('quick-more','Additional details')
     return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' +
-      quick('tags','Tags') + quick('people','People') + quick('photo','Add photo') +
+      quick('photo','Add photo') +
       quick('place','Place') +
       (direct ? quick('date','Date and time','Date') : '') +
       formats + entryActions(x, extra) + '</div>'
@@ -336,7 +338,13 @@
     const areaIds = sortedAreaIds(x.tags)
     return `${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${people}`
   }
-  function entryFooter(x) {
+  function entryFooter(x, shortcuts = false) {
+    if (shortcuts) {
+      return `<div class="le-cats le-entry-links">
+        <div class="le-link-row">${timelineShortcut(x,'tags','Tags')}<div class="le-link-values">${entryLinks(x,'')}</div></div>
+        <div class="le-link-row">${timelineShortcut(x,'people','People')}${peerRow(x,false)}</div>
+      </div>`
+    }
     return `<div class="le-cats le-entry-links">${entryLinks(x, peerRow(x))}</div>`
   }
   function tags(x, actions = false, separateLinks = false) {
@@ -351,9 +359,9 @@
     return label ? name + ' (' + label + ')' : name
   }
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
-  const peerRow = (x) =>
+  const peerRow = (x, showIcon = true) =>
     x.people.length
-      ? `<div class="le-peers">${I('people', 16)}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
+      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
   const bulletNotes = Journal.bulletNotes
   const noteHTML = (text) =>
@@ -380,7 +388,7 @@
     const notes = draft?.fields.notes ?? (x.raw.focusDate ? Journal.withoutDailyLesson(x.raw) : x.raw.notes) ?? ''
     const format = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : x.raw.noteFormat)
     return `<div class="le-note le-texttap le-rich" data-timeline-body="${esc(x.id)}"
-      role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true)}</div>`
+      role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true,x.raw)}</div>`
   }
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
@@ -396,7 +404,7 @@
     const quick = x.journal && !browser && state.view === 'timeline'
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
+    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', esc(x.title), 'le-open', x.id)}</h3>${quick ? timelineTools(x) : star(x)}</div>${quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}${x.lesson && !x.people.length ? btn('read', I('leaf', 15) + 'Read reflection', 'le-insight', x.id) : ''}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -2773,14 +2781,18 @@
       if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
+        if (livePreview && livePreview.name === button.dataset.media) {
+          image.src = 'data:image/jpeg;base64,' + livePreview.preview
+          image.hidden = false
+        }
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
         image.hidden = false
       } catch (error) {
         // The entry revision can arrive before its separate file upload.
         // Retry only linked journal media, never missing imported originals.
         if (button.hasAttribute('data-journal-file') && button.isConnected &&
-            String(error).includes('missing') && attempt < 5)
-          setTimeout(() => preview(button, attempt + 1), 1000 * 2 ** attempt)
+            String(error).includes('missing') && attempt < 8)
+          setTimeout(() => preview(button, attempt + 1), 150 * 2 ** attempt)
       }
     }
     if (!buttons.length) return
@@ -3450,7 +3462,39 @@
     conflictSnapshot = []
   const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
   const browser = window.LifeJournalWeb
-  const replica = browser ? browser.create(updated) : new Journal.Replica(native, updated)
+  let livePreview
+  async function nativeExchange(input) {
+    // Use the compact protocol only for one replacement with an identical base.
+    // Never discard a metadata change or a second edit to fit this path.
+    if (input.op !== 'push' || input.revision !== replica.cache.revision || state.view !== 'timeline')
+      return native(input)
+    const { events: before, ...prior } = replica.cache.data
+    const { events, ...rest } = input.data
+    if (events.length !== before.length || !Journal.equal(prior, rest)) return native(input)
+    let index = -1
+    for (let i = 0; i < events.length; i++) {
+      if (Journal.equal(events[i], before[i])) continue
+      if (index !== -1 || events[i].id !== before[i].id) return native(input)
+      index = i
+    }
+    if (index < 0) return native(input)
+    const event = events[index]
+    const change = { op:'event', revision:input.revision, index, event }
+    const name = Array.isArray(event.journalFiles) && event.journalFiles.find(n =>
+      !before[index].journalFiles?.includes(n) && /[.](jpeg|png|gif|heic)$/i.test(n))
+    if (name) {
+      try {
+        const preview = await native({op:'mediaPreview',name,compact:true})
+        if (preview?.length <= 131072) Object.assign(change,{name,preview})
+      } catch { /* Original files still transfer independently. */ }
+    }
+    const answer = await native(change)
+    if ([400,404,413].includes(answer?.status)) return native(input)
+    if (answer?.status !== 200) return answer
+    if (answer.value?.revision !== input.revision + 1) return {status:503}
+    return {status:200, revision:answer.value.revision, data:input.data}
+  }
+  const replica = browser ? browser.create(updated) : new Journal.Replica(nativeExchange, updated)
   const recovery = window.JournalRecovery({ app, replica, native, browser, esc, notify, render })
   function displayDate(x) {
     if (!x) return ''
@@ -3738,7 +3782,7 @@
         }
         if (op) {
           if (!drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
-          replica.sync()
+          replica.sync(!browser)
         }
       } catch {
         notify('Couldn’t save on this device. Use the checkmark to retry.')
@@ -4093,6 +4137,12 @@
     const previews = document.createElement('div')
     previews.className = 'page-previews'
     box.closest('.le-field').after(previews)
+    function attachmentChanged() {
+      renderFiles()
+      form.dispatchEvent(new Event('input',{bubbles:true}))
+      // A completed picker or unlink is a discrete edit, with no typing delay.
+      if (editTimer) flushEdit()
+    }
     function renderFiles() {
       const imported = editor.imported
       previews.innerHTML = mediaGrid({...editor.raw, journalPlace:'', appleResources:imported, journalFiles:files}, true)
@@ -4102,8 +4152,7 @@
           const index = Number(remove.dataset.index)
           if (index < imported.length) imported.splice(index,1)
           else files.splice(index - imported.length,1)
-          renderFiles()
-          form.dispatchEvent(new Event('input',{bubbles:true}))
+          attachmentChanged()
         }
       }
       button('photo').classList.toggle('filled',!!previews.querySelector('img') || files.some(name => /[.](png|jpe?g|heic|gif)$/i.test(name)))
@@ -4138,8 +4187,7 @@
     function finishAttachment(name,token) {
       if (!name || !dialog.open || token !== generation || !form.isConnected) return
       files.push(name)
-      renderFiles()
-      form.dispatchEvent(new Event('input',{bubbles:true}))
+      attachmentChanged()
       dialog.close()
     }
     async function chooseMacFile(audio,token) {
@@ -4559,6 +4607,15 @@
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
   })
+  // Keep the controls reachable while the pointer crosses the card to the toolbar.
+  main.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'mouse') return
+    event.target.closest('[data-timeline-body]')?.closest('.le-item')?.classList.add('le-text-hover')
+  })
+  main.addEventListener('pointerout', event => {
+    const item = event.target.closest('.le-text-hover')
+    if (item && !item.contains(event.relatedTarget)) item.classList.remove('le-text-hover')
+  })
   function prepareFormat(event) {
     const button = event.target.closest('[data-do^="quick-style-"]')
     const box = button?.closest('.le-item')?.querySelector('[data-timeline-body]')
@@ -4808,7 +4865,7 @@
     render(state.offset)
     restoreTimelinePosition(position)
     notify(deleting ? (cleared ? 'Moved to Recently deleted' : 'Entry deleted, but couldn’t clear the local draft.') : !cleared ? 'Saved, but couldn’t clear the local draft.' : browser ? 'Journal updated' : 'Saved on this device')
-    if (!browser) replica.sync()
+    if (!browser) replica.sync(true)
   }
   async function act(action, value = '') {
     if (saving) return
@@ -5724,25 +5781,37 @@
         && document.querySelector('.le-sync strong')?.textContent.includes('Fully synchronized')) updated()
   }, 1000)
   window.addEventListener('online', () => replica.sync())
-  // Ask for the small, verified sync receipt while Timeline stays visible.
+  // Hold one authenticated request while Timeline is visible. A save wakes it.
   // Keep the normal full exchange as fallback if receipts are unavailable.
-  let checkingTimeline = false
+  let checkingTimeline = false, nextTimelineCheck = 0
   function canCheckTimeline() {
     return state.view === 'timeline' && !document.hidden && navigator.onLine !== false &&
       replica.ready && replica.paired && !replica.busy && !replica.retryTimer &&
       !saving && replica.cache.revision > 0 && !replica.cache.pending.length
   }
   if (!browser) setInterval(async function checkTimelineRevision() {
-    if (checkingTimeline || !canCheckTimeline()) return
+    if (checkingTimeline || Date.now() < nextTimelineCheck || !canCheckTimeline()) return
     checkingTimeline = true
+    nextTimelineCheck = Date.now() + 4000
     try {
-      const result = await native({ op: 'dashboard' })
-      const revision = result?.value?.server
-      if (result?.status === 200 && Number.isSafeInteger(revision) &&
-          revision > replica.cache.revision && canCheckTimeline()) await replica.sync()
+      const base = replica.cache.revision
+      const result = await native({ op:'watch', revision:base })
+      const {server:revision, index, event, name, preview} = result?.value || {}
+      if (result?.status !== 200 || !Number.isSafeInteger(revision)) return
+      nextTimelineCheck = 0
+      if (replica.cache.revision !== base || revision <= base || !canCheckTimeline()) return
+      const data = replica.cache.data
+      if (revision === base + 1 && Number.isInteger(index) && event?.id &&
+          data.events[index]?.id === event.id) {
+        const events = data.events.slice()
+        events[index] = event
+        livePreview = name && event.journalFiles?.includes(name) && typeof preview === 'string'
+          ? {name,preview} : null
+        await replica.sync(false, {status:200,revision,data:{...data,events}})
+      } else await replica.sync()
     } catch { /* The regular sync handles connectivity and retries. */ }
     finally { checkingTimeline = false }
-  }, 4000)
+  }, 200)
   setInterval(
     () => {
       refreshDay()

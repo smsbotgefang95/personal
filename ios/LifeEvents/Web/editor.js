@@ -605,14 +605,16 @@ function renderJournalText(text, format, esc, editing, context) {
       number = 0
       if (editing && list) html += '<'+list+'>'
     }
+    const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
     if (editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
       // Match spaceParagraphs before the first focus to avoid a layout shift.
       const gap = tag === 'div' && !body.trim() && paragraphStart > 0 && i+1 < lines.length
-      html += '<'+tag+(gap ? ' class="le-blank-row"' : '')+'>'+(body || '<br>')+'</'+tag+'>'
+      const review = kind ? '' : row?.icon ? ' data-review-icon="'+row.icon+'"'
+        : row?.answer ? ' data-review-answer="'+row.answer+'"' : ''
+      html += '<'+tag+review+(gap ? ' class="le-blank-row"' : '')+'>'+(body || '<br>')+'</'+tag+'>'
     } else {
       // Keep review styling when a manual edit adds bold, italics or a soft break.
-      const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
       if (row?.icon && !kind) body = '<span data-review-icon="'+row.icon+'">'+body+'</span>'
       if (row?.answer && !kind) body = '<span data-review-answer="'+row.answer+'">'+body+'</span>'
       if (paragraphStart) html += '\n'
