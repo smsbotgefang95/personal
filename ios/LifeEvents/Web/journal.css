@@ -3278,7 +3278,7 @@ body {
 #le-journal[data-page-editor] #le-editor :is(.le-note-editor,textarea[name=notes]) {
   display:block; min-height:calc(100dvh - 195px); max-height:none; resize:none; overflow:visible; position:relative;
 }
-#le-journal[data-page-editor] :is(.le-note-editor,textarea[name=notes])[data-empty]::before {
+#le-journal[data-page-editor] :is(.le-note-editor,textarea[name=notes])[data-empty]:not(:has(ul, ol))::before {
   content:'Start writing…'; position:absolute; pointer-events:none; color:light-dark(#aaaab1,#909098);
 }
 #le-journal[data-page-editor] .le-format { margin:8px 0 0 }
