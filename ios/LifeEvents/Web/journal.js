@@ -2643,7 +2643,8 @@
     if (!pins.length || !window.webkit?.messageHandlers?.journal) return ''
     return (x.detail ? '' : '<p class="le-note">Location</p>') +
       `<div class="le-live-map" data-pins="${esc(JSON.stringify(pins))}"></div>
-       <button type="button" class="le-ghost le-open-map">Open in Apple Maps ↗</button>`
+       <button type="button" class="le-ghost le-open-map">Open in Apple Maps ↗</button>
+       <button type="button" class="le-ghost le-recenter">Recenter</button>`
   }
 
   let detachMap
@@ -2656,10 +2657,15 @@
     const send = args => native({op:'memoryMap', ...args}).catch(() => {})
     slot.nextElementSibling.onclick = () => send({open:true})
     let pending
+    const recenter = main.querySelector('.le-recenter')
+    if (recenter) recenter.onclick = () => positionMap(true)
     function layout() {
       pending = null
+      positionMap(false)
+    }
+    function positionMap(recenter) {
       const r = slot.getBoundingClientRect(), s = scroller.getBoundingClientRect()
-      send({pins, frame:[r.left,r.top,r.width,r.height,s.top,s.bottom]})
+      send({pins, recenter, frame:[r.left,r.top,r.width,r.height,s.top,s.bottom]})
     }
     function queue() {
       if (!pending) pending = requestAnimationFrame(layout)
@@ -2668,7 +2674,7 @@
     for (const el of [scroller,main,slot]) observer?.observe(el)
     scroller.addEventListener('scroll',queue)
     window.addEventListener('resize',queue)
-    layout()
+    positionMap(true)
     detachMap = clear => {
       observer?.disconnect?.()
       scroller.removeEventListener('scroll',queue)
