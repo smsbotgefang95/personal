@@ -7949,3 +7949,23 @@ for (const phone of [true,false]) test('Timeline pins the visible story when syn
   await remote(d=>{d.events[0].date="2024-03-30"})
   assert.equal(scroll.scrollTop,390)
 })
+
+test('open Timeline retries a late photo without another revision',async t=>{
+  const {bridge,select}=await screen(t,true)
+  const w=select('main').ownerDocument.defaultView
+  const api=w.webkit.messageHandlers.journal
+  const send=api.postMessage.bind(api)
+  let attempts=0
+  api.postMessage=async msg=>{
+    if(msg.op!=='mediaPreview')return send(msg)
+    if(!attempts++)throw Error('missing')
+    return 'AQID'
+  }
+  bridge.publish(d=>Object.assign(d.events[0],{entryType:'journal',journalFiles:[photoFile]}))
+  await bridge.tick()
+  const img=select('[data-media="'+photoFile+'"] img')
+  assert.ok(img.hidden)
+  await new Promise(resolve=>setTimeout(resolve,1150))
+  assert.equal(attempts,2)
+  assert.equal(img.hidden,false)
+})

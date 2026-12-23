@@ -2752,7 +2752,7 @@
       const video = /^(mov|mp4)$/i.test(match[2])
       const audio = /^(m4a|mp3|wav)$/i.test(match[2])
       const label = (audio ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
-      const preview = `<button type="button" data-media="${match[1]}" aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
+      const preview = `<button type="button" data-media="${match[1]}"${index >= (raw.appleResources?.length ?? 0) ? ' data-journal-file' : ''} aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
       const offset = raw.appleResources?.length ?? 0
       if (!editing || (index < offset && (video || audio))) return preview
       return `<div class="le-preview">${preview}<button type="button" class="le-unlink" data-index="${index}" aria-label="Remove ${label} from entry">×</button></div>`
@@ -2771,17 +2771,23 @@
         catch { button.querySelector('span').textContent = 'Not downloaded yet. Sync and try again.' }
       }
     }
-    async function preview(button) {
+    async function preview(button, attempt = 0) {
       if (!button.isConnected || /\.(m4a|mp3|wav)$/i.test(button.dataset.media)) return
       try {
         const image = button.querySelector('img')
         image.src = 'data:image/jpeg;base64,' + await native({op:'mediaPreview', name:button.dataset.media})
         image.hidden = false
-      } catch { /* The original can still open if thumbnail generation fails. */ }
+      } catch (error) {
+        // The entry revision can arrive before its separate file upload.
+        // Retry only linked journal media, never missing imported originals.
+        if (button.hasAttribute('data-journal-file') && button.isConnected &&
+            String(error).includes('missing') && attempt < 5)
+          setTimeout(() => preview(button, attempt + 1), 1000 * 2 ** attempt)
+      }
     }
     if (!buttons.length) return
     if (!window.IntersectionObserver) {
-      buttons.forEach(preview)
+      buttons.forEach(button => preview(button))
       return
     }
     let queue = Promise.resolve()
