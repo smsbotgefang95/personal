@@ -3491,6 +3491,9 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('time
     Object.assign(d.events[0],fields)
     d.relationships={ben:{id:'ben',kind:'circle',person:'Ben',group:'Friends',additionalGroups:['Business partners'],date:'2026-01-01',history:[],refs:[]}}
   })
+  const tabs = find('.le-stream .le-filters')
+  assert.deepEqual([...tabs.querySelectorAll('button')].map(b => b.textContent), ['Journal','Favorites'])
+  assert.equal(tabs.querySelector('[aria-pressed=true]').textContent, 'Journal')
   const original = data().events[0]
   const card = find('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   const labels = selector => [...card.querySelectorAll(selector)].map(el => el.textContent)
