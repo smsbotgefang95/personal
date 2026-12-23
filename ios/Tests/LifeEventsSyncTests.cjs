@@ -59,7 +59,7 @@ function journal(data = sample) {
       }
       if (!state.online) return { status: 0 }
       if (!state.paired) return { status: 401 }
-      if (req.op === 'pull') return snapshot(200)
+      if (req.op === 'pull') { state.pulls = (state.pulls || 0) + 1; return snapshot(200) }
       if (req.op !== 'push') throw Error('Unexpected bridge operation')
       server.attempts.push(req.revision)
       const before = state.beforePush
@@ -702,4 +702,19 @@ test('deployment retries back off, pull before uploading and reset after recover
   await r.sync()
   assert.equal(r.retryTimer,null)
   assert.equal(r.mode,'Reconnect this device')
+})
+
+test('fast Timeline sync skips a redundant pull and rebases a stale revision', async () => {
+  const { mac, phone, server } = journal()
+  const a = await mac.launch(), b = await phone.launch()
+  await a.enqueue(patch(imported, { notes: 'Edited on Mac' }))
+  await a.sync(true)
+  await b.enqueue(patch(imported, { action: 'Call Alex' }))
+  await b.sync(true)
+  assert.equal(mac.pulls, 1)
+  assert.equal(phone.pulls, 1)
+  assert.equal(server.conflicts, 1)
+  assert.equal(server.data.events[0].notes, 'Edited on Mac')
+  assert.equal(server.data.events[0].action, 'Call Alex')
+  assert.equal(b.cache.pending.length, 0)
 })

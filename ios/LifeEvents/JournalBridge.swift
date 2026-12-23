@@ -406,16 +406,32 @@ actor JournalBridge {
     private var nativeRevision = 0
     private var receiptURL: URL { directory.appending(path: "BackgroundSync.json") }
 
-    private var latest: [String: Any]?
+    // A frequent foreground receipt must still verify the actual disk bytes.
+    // Reuse the comparison only for an unchanged cache and the same response.
+    private var verifiedReceipt: (bytes: Data, revision: Int, clean: Bool)?
+    private var latest: [String: Any]? {
+        didSet { verifiedReceipt = nil }
+    }
     private func report(_ remote: [String: Any], key: String) async throws -> [String: Any] {
-        guard let disk = try read(includeDrafts: false)["cache"] as? [String: Any],
-              let revision = JournalTransport.revision(disk["revision"]),
-              revision == JournalTransport.revision(remote["revision"]),
-              let document = disk["data"] as? NSDictionary,
-              document.isEqual(remote["data"]),
-              let pending = disk["pending"] as? [Any] else { throw JournalError.storage }
+        guard let revision = JournalTransport.revision(remote["revision"]) else { throw JournalError.storage }
+        let info = try cache.resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey, .isRegularFileKey])
+        guard info.isRegularFile == true, info.isSymbolicLink == false,
+              let size = info.fileSize, size <= cacheLimit else { throw JournalError.storage }
+        let bytes = try Data(contentsOf: cache)
+        let clean: Bool
+        if let previous = verifiedReceipt, previous.revision == revision, previous.bytes == bytes {
+            clean = previous.clean
+        } else {
+            guard let disk = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                  revision == JournalTransport.revision(disk["revision"]),
+                  let document = disk["data"] as? NSDictionary,
+                  document.isEqual(remote["data"]),
+                  let pending = disk["pending"] as? [Any] else { throw JournalError.storage }
+            clean = pending.isEmpty
+            verifiedReceipt = (bytes, revision, clean)
+        }
         return try await transport.request(key: key, action: [
-            "kind":"dashboard", "revision":revision, "clean":pending.isEmpty,
+            "kind":"dashboard", "revision":revision, "clean":clean,
             "received":UserDefaults.standard.integer(forKey:"lastSilentReceipt")])
     }
 
@@ -456,6 +472,7 @@ actor JournalBridge {
             try write(["cache":next])
             nativeRevision = revision
         }
+        latest = confirmed
         scheduleFiles(confirmed,key:key)
         var receipt: [String: Any] = ["revision":revision,"from":prior,
             "trigger":trigger,"uploaded":uploaded,"clean":plan["clean"] as? Bool == true,

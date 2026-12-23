@@ -164,7 +164,7 @@ async function screen(t, phone, drafts, tagCatalog) {
   bridge.publish = change => {
     change(data)
     revision++
-    bridge.dashboard = {server:revision,rows:{}}
+    bridge.dashboard = {server:revision,device:'mac',now:100,rows:{iphone:{checked:99}}}
   }
   const remote = async (change) => {
     bridge.publish(change)
@@ -7809,7 +7809,7 @@ test('Timeline formatting from the toolbar works without a prior click in the bo
 
 for (const phone of [true,false]) test('open Timeline receives photo changes without resume and preserves typing '+phone,async t=>{
   const {bridge,select,cache}=await screen(t,phone)
-  assert.equal(bridge.interval,4000)
+  assert.equal(bridge.interval,500)
   bridge.publish(d=>Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',entryTags:'Walk',journalFiles:[photoFile]}))
   await bridge.tick()
   assert.ok(select('[data-media="'+photoFile+'"]'))
@@ -7841,6 +7841,7 @@ test('open Timeline skips hidden, unchanged and overlapping checks',async t=>{
   Object.defineProperty(doc,'hidden',{value:false})
   bridge.dashboard={server:cache().revision,rows:{}}
   await Promise.all([bridge.tick(),bridge.tick()])
+  await bridge.tick() // no recent peer, so throttle the next check
   assert.deepEqual(requests,['dashboard'])
 })
 for (const phone of [true,false]) test('Timeline autosaves repeated edits without leaving the card '+phone, async t=>{
@@ -7922,7 +7923,7 @@ test('open Timeline retries a late photo without another revision',async t=>{
   await bridge.tick()
   const img=select('[data-media="'+photoFile+'"] img')
   assert.ok(img.hidden)
-  await new Promise(resolve=>setTimeout(resolve,1150))
+  await new Promise(resolve=>setTimeout(resolve,350))
   assert.equal(attempts,2)
   assert.equal(img.hidden,false)
 })
@@ -7955,4 +7956,15 @@ for (const phone of [true,false]) test('Timeline displays review formatting befo
   assert.deepEqual(Array.from(box.querySelectorAll('[data-review-icon]'),el=>el.dataset.reviewIcon),['🌟','🧗'])
   assert.equal(box.querySelectorAll('[data-review-answer="bullet"]').length,2)
   assert.equal(data().events[0].notes,notes)
+})
+
+test('open Timeline immediately saves a photo unlink without a typing pause',async t=>{
+  const {select,click,remote,data}=await screen(t,true)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20',journalFiles:[photoFile]}))
+  await click('edit','first')
+  select('.page-previews .le-unlink').click()
+  for(let i=0;i<25 && data().events[0].journalFiles?.length;i++)
+    await new Promise(resolve=>setTimeout(resolve,10))
+  assert.equal(data().events[0].journalFiles?.length || 0,0)
+  assert.ok(select('.le-stream #le-editor'))
 })

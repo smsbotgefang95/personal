@@ -2779,8 +2779,8 @@
         // The entry revision can arrive before its separate file upload.
         // Retry only linked journal media, never missing imported originals.
         if (button.hasAttribute('data-journal-file') && button.isConnected &&
-            String(error).includes('missing') && attempt < 5)
-          setTimeout(() => preview(button, attempt + 1), 1000 * 2 ** attempt)
+            String(error).includes('missing') && attempt < 8)
+          setTimeout(() => preview(button, attempt + 1), 150 * 2 ** attempt)
       }
     }
     if (!buttons.length) return
@@ -3738,7 +3738,7 @@
         }
         if (op) {
           if (!drafts[key]) notify(cleared ? 'Saved on this device' : 'Saved, but couldn’t clear the local draft.')
-          replica.sync()
+          replica.sync(!browser)
         }
       } catch {
         notify('Couldn’t save on this device. Use the checkmark to retry.')
@@ -4093,6 +4093,12 @@
     const previews = document.createElement('div')
     previews.className = 'page-previews'
     box.closest('.le-field').after(previews)
+    function attachmentChanged() {
+      renderFiles()
+      form.dispatchEvent(new Event('input',{bubbles:true}))
+      // A completed picker or unlink is a discrete edit, with no typing delay.
+      if (editTimer) flushEdit()
+    }
     function renderFiles() {
       const imported = editor.imported
       previews.innerHTML = mediaGrid({...editor.raw, journalPlace:'', appleResources:imported, journalFiles:files}, true)
@@ -4102,8 +4108,7 @@
           const index = Number(remove.dataset.index)
           if (index < imported.length) imported.splice(index,1)
           else files.splice(index - imported.length,1)
-          renderFiles()
-          form.dispatchEvent(new Event('input',{bubbles:true}))
+          attachmentChanged()
         }
       }
       button('photo').classList.toggle('filled',!!previews.querySelector('img') || files.some(name => /[.](png|jpe?g|heic|gif)$/i.test(name)))
@@ -4138,8 +4143,7 @@
     function finishAttachment(name,token) {
       if (!name || !dialog.open || token !== generation || !form.isConnected) return
       files.push(name)
-      renderFiles()
-      form.dispatchEvent(new Event('input',{bubbles:true}))
+      attachmentChanged()
       dialog.close()
     }
     async function chooseMacFile(audio,token) {
@@ -4817,7 +4821,7 @@
     render(state.offset)
     restoreTimelinePosition(position)
     notify(deleting ? (cleared ? 'Moved to Recently deleted' : 'Entry deleted, but couldn’t clear the local draft.') : !cleared ? 'Saved, but couldn’t clear the local draft.' : browser ? 'Journal updated' : 'Saved on this device')
-    if (!browser) replica.sync()
+    if (!browser) replica.sync(true)
   }
   async function act(action, value = '') {
     if (saving) return
@@ -5735,23 +5739,28 @@
   window.addEventListener('online', () => replica.sync())
   // Ask for the small, verified sync receipt while Timeline stays visible.
   // Keep the normal full exchange as fallback if receipts are unavailable.
-  let checkingTimeline = false
+  let checkingTimeline = false, nextTimelineCheck = 0
   function canCheckTimeline() {
     return state.view === 'timeline' && !document.hidden && navigator.onLine !== false &&
       replica.ready && replica.paired && !replica.busy && !replica.retryTimer &&
       !saving && replica.cache.revision > 0 && !replica.cache.pending.length
   }
   if (!browser) setInterval(async function checkTimelineRevision() {
-    if (checkingTimeline || !canCheckTimeline()) return
+    if (checkingTimeline || Date.now() < nextTimelineCheck || !canCheckTimeline()) return
     checkingTimeline = true
+    nextTimelineCheck = Date.now() + 4000
     try {
       const result = await native({ op: 'dashboard' })
-      const revision = result?.value?.server
+      // Stay fast only with a recently connected peer. Back off on errors,
+      // single-device use or when the other app stops reporting.
+      const {server:revision, device, rows, now} = result?.value || {}
+      const peer = rows?.[device === 'iphone' ? 'mac' : 'iphone']
+      if (result?.status === 200 && now - peer?.checked <= 10) nextTimelineCheck = 0
       if (result?.status === 200 && Number.isSafeInteger(revision) &&
           revision > replica.cache.revision && canCheckTimeline()) await replica.sync()
     } catch { /* The regular sync handles connectivity and retries. */ }
     finally { checkingTimeline = false }
-  }, 4000)
+  }, 500)
   setInterval(
     () => {
       refreshDay()

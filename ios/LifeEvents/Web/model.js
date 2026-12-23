@@ -794,11 +794,11 @@ const Journal = (() => {
         }
       }
     }
-    sync() {
+    sync(pushFirst = false) {
       if (!this.busy) {
         clearTimeout(this.retryTimer)
         this.retryTimer = null
-        this.busy = this.exchange()
+        this.busy = this.exchange(pushFirst)
           .then(() => {
             if (this.retryTimer === null) this.retryDelay = 2
           })
@@ -838,18 +838,24 @@ const Journal = (() => {
       else if (r.status === 422) this.mode = 'Sync paused to protect existing records'
       else this.mode = r.status === 0 ? 'Offline' : 'Sync unavailable'
     }
-    async exchange() {
+    async exchange(pushFirst) {
       if (!this.ready || !this.paired) await this.load()
       if (!this.paired) return
       this.mode = 'Syncing…'
-      const remote = await this.call({ op: 'pull' })
-      if (remote.status !== 200) return this.failed(remote)
-      if (remote.data === null) {
-        this.mode = 'Waiting for the first transfer'
-        return
+      // Fresh local edits can use the server's atomic revision check.
+      // A stale write returns the current snapshot for the same rebase below.
+      // Recovery and retry always pull first, including after a lost response.
+      if (!(pushFirst && this.cache.pending.length && this.cache.revision === this.serverRevision &&
+            this.lastSync && !this.view.conflicts.length)) {
+        const remote = await this.call({ op: 'pull' })
+        if (remote.status !== 200) return this.failed(remote)
+        if (remote.data === null) {
+          this.mode = 'Waiting for the first transfer'
+          return
+        }
+        this.serverRevision = remote.revision
+        await this.commit((c) => rebase(c, remote))
       }
-      this.serverRevision = remote.revision
-      await this.commit((c) => rebase(c, remote))
       for (let i = 0; i < 5; i++) {
         await this.tail
         const cache = this.cache
