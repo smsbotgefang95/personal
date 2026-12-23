@@ -2701,8 +2701,9 @@ for (const phone of [true,false]) test('review untagged journals across years an
     d.events[2].notes = 'Family dinner'
     d.events[3].entryType = 'journal'
   })
-  assert.equal(action('untagged').textContent, 'Untagged (1) · All years')
-  assert.match(action('untagged').getAttribute('aria-label'), /Review journal entries/)
+  await click('areas')
+  await click('tagManager')
+  assert.equal(action('untagged').textContent, 'Untagged Review (1)')
   await click('untagged')
   assert.equal(select('.le-block .le-missing-tag[data-value="older"]').textContent, 'Open full editor')
   await click('edit','older')
@@ -3100,6 +3101,7 @@ for (const phone of [false,true]) test('Tag Manager preview, merge, undo and sta
     d.events[2].entryTags='Walk'
   })
   const original=copy(data())
+  await click('areas')
   await click('tagManager')
   assert.equal(select('.tm-item strong').textContent,'2 ›')
   await click('tmSelect','Walk')
@@ -3142,6 +3144,7 @@ for (const phone of [false,true]) test('Convert to People review and safe undo '
   })
   const original=copy(data())
   async function start(){
+    await click('areas')
     await click('tagManager')
     await click('tmSelect','alex')
     await click('tmConvert')
@@ -3316,6 +3319,7 @@ for (const phone of [false,true]) test('Tag Cleanup reviews spelling, duplicates
     el.value=val
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
+  await click('areas')
   await click('tagManager')
   await click('tmCleanup')
   assert.match(select('.tm').textContent,/Spelling issues · 1/)
@@ -3387,6 +3391,8 @@ for (const phone of [false,true]) test('Untagged Review stages multiple batches,
     el.value=v
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
+  await click('areas')
+  await click('tagManager')
   await click('untagged')
   assert.equal(count(),10)
   assert.equal(input().value,'')
@@ -3451,6 +3457,7 @@ test('Last untagged entry keeps undo available and offline review cannot queue a
     d.events[1].entryTags='Travel'
   })
   const original=copy(data())
+  await click('areas')
   await click('tagManager')
   await click('untagged')
   await click('urPick','Travel')
@@ -3546,6 +3553,8 @@ for (const phone of [false,true]) test('Tag Explorer filters visible journals ac
   })
   const original=copy(data())
   const ids=()=>[...select('.te').querySelectorAll('[data-do=read]')].map(el=>el.dataset.value)
+  await click('areas')
+  await click('tagManager')
   await click('tagExplorer')
   assert.deepEqual(ids(),['first','named','none','older'])
   assert.ok(!action('tePick','secret') && !action('tePick','archive'))
@@ -3595,6 +3604,7 @@ for (const phone of [false,true]) test('Tag Explorer filters visible journals ac
   await click('tePick','')
   assert.deepEqual(ids(),['none'])
   await click('back')
+  await click('areas')
   await click('tagManager')
   await click('tagExplorer')
   assert.equal(ids().length,4)
@@ -3609,6 +3619,8 @@ test('Tag Explorer pages through a long list and updates after sync',async t=>{
     for(let n=1;n<=24;n++) d.events.push({id:'j'+n,title:'Entry '+n,entryType:'journal',
       date:'2026-01-'+String(n).padStart(2,'0'),area:'Social',people:'Ben',entryTags:'Cooking, Travel'})
   })
+  await click('areas')
+  await click('tagManager')
   await click('tagExplorer')
   await click('tePick','travel')
   const results=()=>select('.te').querySelectorAll('[data-do=read]')
@@ -4064,6 +4076,8 @@ for (const phone of [false,true]) test('Journal names stay plain across relation
   assert.equal(data().events[0].people,original[0].people)
   assert.equal(data().events[0].entryTags,'Travel')
   await click('timeline')
+  await click('areas')
+  await click('tagManager')
   await click('tagExplorer')
   assert.equal(select('.te').querySelectorAll('[data-do="teGroup"]').length,4)
   assert.ok(select('.te article').textContent.includes('Pat'))
@@ -4166,6 +4180,8 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   await click('rcSave')
   await click('timeline')
   assert.equal(action('person','Pat').textContent,'Pat')
+  await click('areas')
+  await click('tagManager')
   await click('tagExplorer')
   const ids=()=>[...select('.te').querySelectorAll('[data-do=read]')].map(e=>e.dataset.value)
   await click('teGroup','3')
@@ -5018,6 +5034,7 @@ for (const phone of [false,true]) test('Tag catalog creation, area inheritance, 
     el.value=value
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
+  await click('areas')
   await click('tagManager')
   const checkAreaMenu = () => assert.deepEqual(Array.from(select('#tm-area').options, o=>o.textContent), ['Unassigned', ...lifeAreaOrder])
   await click('tmAdd')
@@ -5177,6 +5194,7 @@ for (const phone of [false,true]) test('Tag hierarchy preserves direct tags and 
     d.tagCatalog=[{name:'Friends',area:''},{name:'Employer',area:'Career',parents:['Work']},{name:'Work',area:''}]
   })
   const original=copy(data())
+  await click('areas')
   await click('tagManager')
   await click('tmSelect','Laurel')
   await click('tmParents')
@@ -5204,6 +5222,7 @@ test('Tag hierarchy bulk children, removal and undo preserve journal records',as
     d.tagCatalog=[{name:'A',area:'Social'}]
   })
   const original=copy(data())
+  await click('areas')
   await click('tagManager')
   for(const names of [['B','C'],['B']]){
     await click('tmSelect','A')
@@ -5232,6 +5251,7 @@ for (const phone of [true,false]) test('Filter tags and assign a Life Area in on
     el.value=value
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
+  await click('areas')
   await click('tagManager')
   input('area-filter','Career')
   assert.equal(action('tmSelect','Walk').hidden,true)
@@ -5275,6 +5295,7 @@ for (const phone of [true,false]) test('Direct parent filters, reviewed multi-pa
     el.value=value
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
+  await click('areas')
   await click('tagManager')
   input('parent-filter','p:work')
   assert.equal(action('tmSelect','Trail').hidden,false)
@@ -5334,6 +5355,7 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
     el.value=value
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
+  await click('areas')
   await click('tagManager')
   pick('area-filter','Career')
   await click('tmStart')
@@ -5453,6 +5475,7 @@ for (const phone of [false,true]) test('Bulk merge keeps external parents, child
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
   const toggle=n=>select('.tm-item[data-value="'+n+'"] input').click()
+  await click('areas')
   await click('tagManager')
   await click('tmStart')
   await click('tmMergeMode')
@@ -5500,6 +5523,7 @@ for (const phone of [false,true]) test('Individual tag deletion previews, cancel
       {name:'Keep',area:'Social',parents:['Unused','Other','Walk']},{name:'Other',area:''}]
   })
   const original=copy(data())
+  await click('areas')
   await click('tagManager')
   for (const name of ['Unused','Walk']) {
     await click('tmSelect',name)
@@ -5536,6 +5560,7 @@ for (const phone of [false,true]) test('Usage filters and reviewed tag deletion 
     el.value=value
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
+  await click('areas')
   await click('tagManager')
   input('usage','once')
   assert.equal(action('tmSelect','Walk').hidden,true)
@@ -5752,9 +5777,7 @@ for(const phone of [true,false]){
     const labels=()=>Array.from(root.querySelectorAll('.lc-directory-group summary strong'),n=>n.textContent)
     assert.equal(root.dataset.view,'timeline')
     assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','areas','year'])
-    assert.equal(select('details[data-group=tags]').open,false)
-    select('details[data-group=tags] summary').click()
-    assert.ok(action('tagManager')&&action('tagExplorer'))
+    assert.equal(select('details[data-group=tags], .le-tag-review'),null)
     await click('areas')
     assert.ok(action('allTools'))
     await click('area',select('.le-area-name').dataset.value)
@@ -6294,6 +6317,7 @@ for (const phone of [false,true]) test('Parent filter follows the parent life ar
     d.tagCatalog=[{name:'Work',area:'Career'},{name:'Friends',area:'Social'},{name:'Other',area:''},
       {name:'Child',area:'Career',parents:['Work','Friends','Other']}]
   })
+  await click('areas')
   await click('tagManager')
   const set=(id,value)=>{
     const el=select('#tm-'+id+'-filter')
@@ -6788,6 +6812,7 @@ for (const phone of [true,false]) test('Parent area cascades through descendants
       {name:'Other',area:'Social'},{name:'Shared',parents:['Root','Other'],area:'Health'}]
   })
   const original=copy(data())
+  await click('areas')
   await click('tagManager')
   await click('tmSelect','Child')
   assert.match(select('.tm').textContent,/Inherited from parent/)
@@ -8264,6 +8289,7 @@ for (const phone of [false,true]) test('Untagged Review filters older memories a
     d.events.push({...d.events[0],id:'archived',archived:true})
   })
   const original=copy(data())
+  await click('areas')
   await click('tagManager')
   assert.match(action('untagged').textContent,/\(3\)/)
   await click('untagged')
