@@ -2770,7 +2770,7 @@
   }
 
   function inlineMemory() {
-    if (!window.lifeMacPicker || state.view !== 'read') return false
+    if (browser || state.view !== 'read') return false
     const x = get(state.ref)
     return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
   }
@@ -3863,7 +3863,7 @@
     function refresh(event) {
       if (event?.target === form.elements.title) return
       const day = new Date(date.value+'T12:00')
-      button('date').textContent = isNaN(day) ? 'Set date' :
+      button('date').textContent = inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
       box.toggleAttribute('data-empty', !box.textContent.trim())
       if (event?.target !== box) refreshSummary()
