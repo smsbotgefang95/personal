@@ -4113,6 +4113,45 @@
     return {results, lookupPlace, resetPlace}
   }
 
+  function timelineDate(item) {
+    const raw = item.raw
+    const dialog = document.createElement('dialog')
+    dialog.className = 'lp-browser le-date-only'
+    dialog.setAttribute('aria-label','Date and time')
+    dialog.innerHTML = `<div class="lp-top">
+      <button type="button">Cancel</button><strong>Date and time</strong>
+      <button type="button">Done</button>
+    </div>
+    <label>Date<input name="date" type="date" required></label>
+    <label>Time<input name="entryTime" type="time" required></label>
+    <span role="alert" hidden></span>`
+    const [cancel, done] = dialog.querySelectorAll('button')
+    const [date, time] = dialog.querySelectorAll('input')
+    date.value = raw.date ?? ''
+    time.value = raw.entryTime ?? ''
+    const warning = dialog.querySelector('[role=alert]')
+    const warn = message => {
+      warning.textContent = message
+      warning.hidden = false
+    }
+    cancel.onclick = () => dialog.close()
+    dialog.onclose = () => dialog.remove()
+    done.onclick = () => {
+      const fields = {date:date.value, entryTime:time.value}
+      if (fields.date === raw.date && fields.entryTime === (raw.entryTime ?? '')) return dialog.close()
+      if (!Journal.validDate(fields.date)) return warn('Enter a valid date.')
+      if (!time.value || !time.validity.valid) return warn('Enter a valid time.')
+      if (raw.endDate && raw.endDate < fields.date) return warn('Choose a date on or before the end date.')
+      const draft = drafts['edit:'+item.id]
+      if (Object.keys(fields).some(key => draft?.fields?.[key] != null &&
+          draft.fields[key] !== (draft.base?.[key] ?? '')))
+        return warn('Finish the date or time draft in Edit entry before changing it here.')
+      return saveTimelineSelection(dialog, raw, fields, warn)
+    }
+    main.append(dialog)
+    dialog.showModal()
+  }
+
   function timelinePlace(item) {
     const raw = item.raw
     const location = {pin: raw.journalPin ?? null}
@@ -5145,10 +5184,11 @@
     let offset = 0
     const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
     const targetEntry = inStream && value && get(value)
-    if (['quick-tags','quick-people','quick-photo','quick-place'].includes(action) && targetEntry?.journal) {
+    if (['quick-tags','quick-people','quick-photo','quick-place','quick-date'].includes(action) && targetEntry?.journal) {
       if (editor && !await leaveDraft(false)) return
       const item = get(value)
       if (!item) return
+      if (action === 'quick-date') return timelineDate(item)
       if (action === 'quick-place') return timelinePlace(item)
       if (action === 'quick-photo') return timelinePhoto(item)
       return action === 'quick-people' ? timelinePeople(item) : timelineTags(item)

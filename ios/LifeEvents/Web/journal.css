@@ -3501,6 +3501,27 @@ body {
 #le-journal .le-entry-links .le-peers .le-person {
   white-space:normal; overflow-wrap:anywhere; text-align:start;
 }
+#le-journal dialog.le-date-only[open] {
+  width:min(420px, 94vw);
+  height:auto;
+  max-height:90dvh;
+  padding:16px;
+  border-radius:18px;
+  grid-template: auto / minmax(0,1fr);
+  overflow:auto;
+}
+#le-journal .le-date-only label {
+  display:grid;
+  grid-template-columns: 4em minmax(0,1fr);
+  align-items:center;
+}
+#le-journal .le-date-only input {
+  font-size:17px;
+  min-height:44px;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
 #le-journal dialog.le-place-only[open] {
   max-width: 640px;
   height: min(540px, 90dvh);

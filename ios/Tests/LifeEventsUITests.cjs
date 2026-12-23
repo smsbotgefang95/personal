@@ -7932,7 +7932,48 @@ for (const phone of [false,true]) test('Timeline location picker only, phone='+p
   assert.equal(data().events[0].journalPlace,'New address')
 })
 
-for (const tool of ['edit','quick-date','quick-more']) {
+for (const phone of [false,true]) test('Timeline date and time only, phone='+phone, async t=>{
+  const {select,click,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTime:'10:20',people:'Alex',entryTags:'Walk',journalPlace:'Home'}))
+  const before=copy(data().events[0])
+  const w=select('main').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.close=function(){
+    this.open=false
+    this.dispatchEvent(new w.Event('close'))
+  }
+  async function openDate(){
+    await click('quick-date','first')
+    const dialog=select('dialog.le-date-only[open]')
+    assert.ok(dialog)
+    assert.equal(select('#le-editor'),null)
+    assert.deepEqual([...dialog.querySelectorAll('input,button')].map(el=>el.name||el.textContent),
+      ['Cancel','Done','date','entryTime'])
+    const [date,time]=dialog.querySelectorAll('input')
+    assert.equal(date.value,before.date)
+    assert.equal(time.value,before.entryTime)
+    return {dialog,date,time,done:dialog.querySelector('.lp-top button:last-child')}
+  }
+  const first=await openDate()
+  first.time.value='12:30'
+  first.dialog.querySelector('button').click()
+  assert.equal(bridge.pushes.length,0)
+  const {dialog,date,time,done}=await openDate()
+  date.value=''
+  done.click()
+  assert.match(dialog.querySelector('[role=alert]').textContent,/valid date/)
+  date.value='2024-04-10'
+  time.value=''
+  done.click()
+  assert.match(dialog.querySelector('[role=alert]').textContent,/valid time/)
+  assert.equal(bridge.pushes.length,0)
+  time.value='16:45'
+  done.click()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(dialog.open,false)
+  assert.deepEqual(data().events[0],{...before,date:'2024-04-10',entryTime:'16:45'})
+})
+
+for (const tool of ['edit','quick-more']) {
   test('Timeline inline control '+tool,async t=>{
     const {select,click,remote,data}=await screen(t,true)
     await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
