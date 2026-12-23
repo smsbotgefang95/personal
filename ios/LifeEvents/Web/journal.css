@@ -3506,3 +3506,22 @@ body {
 #le-journal .le-timeline-tools.le-direct-tools summary { width:36px; height:36px }
 #le-journal .le-direct-tools [data-do=quick-date] { font-size:12px }
 #le-journal [data-page=format][hidden] { display:none !important }
+
+@media (max-width:759px) {
+  #le-journal .le-story-heading .le-timeline-tools.le-direct-tools {
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px;
+    width:100%; margin:4px 0;
+  }
+  #le-journal .le-direct-tools .le-format { display:contents }
+  #le-journal .le-timeline-tools.le-direct-tools > button.le-icon,
+  #le-journal .le-timeline-tools.le-direct-tools summary,
+  #le-journal .le-timeline-tools.le-direct-tools .le-format button {
+    width:100%; min-width:0; height:44px; padding:0;
+  }
+  #le-journal .le-direct-tools .le-format button { font-size:16px }
+  #le-journal .le-direct-tools .le-format button:nth-child(n+3) span { display:none }
+  #le-journal .le-direct-tools [data-do=quick-style-formatBlock]::before { content:"H2"; font-weight:700 }
+  #le-journal .le-direct-tools [data-do=quick-style-insertUnorderedList]::before { content:"\2022\2009\2261" }
+  #le-journal .le-direct-tools [data-do=quick-style-insertOrderedList]::before { content:"1\2009\2261" }
+  #le-journal .le-direct-tools [data-do=quick-style-insertParagraph]::before { content:"\00b6" }
+}

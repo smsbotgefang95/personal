@@ -310,10 +310,10 @@
     const quick = (name, label, icon = pageIcon(name, 19)) =>
       btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
-    const direct = window.lifeMacPicker
+    const direct = !browser
     const formats = direct ? '<div class="le-format" role="group" aria-label="Formatting">' +
       journalFormatButtons().map(([name,label,command]) =>
-        btn('quick-style-'+command,label,'',x.id,'aria-label="'+name+'" title="'+name+'"')
+        btn('quick-style-'+command,'<span>'+label+'</span>','',x.id,'aria-label="'+name+'" title="'+name+'"')
       ).join('') + '</div>' : quick('format','Formatting','Aa')
     const extra = option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
       (direct ? '' : option('quick-date','Date and time') + option('quick-mood','Mood and energy') +
@@ -3878,7 +3878,7 @@
     form.addEventListener('input',refresh)
     refresh()
     const panels = {date:pair,place,...sections}
-    if (window.lifeMacPicker && bar) {
+    if (!browser && bar) {
       button('format').hidden = true
       bar.hidden = false
     } else if (bar) panels.format = bar

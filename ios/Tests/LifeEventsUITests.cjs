@@ -177,17 +177,10 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(tool('camera'),null)
   assert.equal(tool('audio'),null)
   assert.ok(tool('photo'))
-  const checkFormat = visible => {
-    assert.equal(select('.le-format').hidden,!visible)
-    assert.equal(tool('format').getAttribute('aria-expanded'),String(visible))
-  }
-  checkFormat(true)
-  tool('format').click()
-  checkFormat(false)
-  tool('format').click()
-  checkFormat(true)
+  assert.equal(tool('format').hidden,true)
+  assert.equal(select('.le-format').hidden,false)
   tool('date').click()
-  checkFormat(false)
+  assert.equal(select('.le-format').hidden,false)
   assert.equal(select('[name=date]').closest('.le-pair').hidden,false)
   tool('place').click()
   field('journalPlace','Clarksburg')
@@ -7725,7 +7718,7 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   const tools = select('.le-timeline-tools')
   assert.ok(tools,select('main').textContent.slice(0,450))
   assert.deepEqual([...tools.children].map(el=>el.dataset.do || el.tagName),
-    ['quick-tags','quick-people','quick-photo','quick-place','edit','quick-format','DETAILS'])
+    ['quick-date','quick-mood','quick-more','quick-tags','quick-people','quick-photo','quick-place','edit','DIV','DETAILS'])
   assert.ok(tools.querySelector('details [data-do=bookmark]'))
   await click('quick-place','sample')
   assert.equal(select('[name=title]').value,'Example')
@@ -7754,10 +7747,10 @@ for (const phone of [true,false]) test('Edit inside Memory without replacing the
 })
 
 for (const command of ['bold','italic','formatBlock','insertUnorderedList','insertOrderedList','insertParagraph']) {
-  test('Mac direct Timeline formatting '+command, async t => {
-    const {remote,click,select} = await journalScreen(t,false)
+  for (const phone of [true,false]) test((phone ? 'iPhone' : 'Mac')+' direct Timeline formatting '+command, async t => {
+    const {remote,click,select} = await journalScreen(t,phone)
     const doc = select('main').ownerDocument
-    doc.defaultView.lifeMacPicker = true
+    doc.defaultView.lifeMacPicker = !phone
     const calls = []
     doc.execCommand = name => { calls.push(name); return true }
     await remote(d => d.events.push({id:'sample',entryType:'journal',title:'Example',notes:'Note',date:'2024-04-11',area:'Health'}))
