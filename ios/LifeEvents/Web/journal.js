@@ -145,6 +145,12 @@
   const mo = (p) => names[Number(p.slice(5, 7)) - 1] || 'Yearly notes'
   const monthLabel = (p) => mo(p) + ' ' + p.slice(0, 4)
   const longdate = (d) => mo(d) + ' ' + Number(d.slice(8)) + ', ' + d.slice(0, 4)
+  function reviewTitle(raw) {
+    const d = raw.focusDate
+    if (d && raw.title === '每日回顾 · ' + longdate(d))
+      return '每日回顾 · ' + d.slice(5, 7) + '/' + d.slice(8) + '/' + d.slice(0, 4)
+    return raw.title
+  }
   const day = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })
   const totals = (items) =>
     memories(items.length) + ' across ' + num(uniq(items.flatMap((e) => e.tags)).length, 'life area')
@@ -3716,7 +3722,7 @@
       .replace(/^[\s•*-]+/, '')
     const short = Array.from(line).slice(0, 56).join('')
     const title = (raw.entryType === 'journal' && !raw.title && line !== short && 'Journal entry') ||
-      (!generated && raw.title) || short + (line !== short ? '…' : '') || topic || area
+      (!generated && reviewTitle(raw)) || short + (line !== short ? '…' : '') || topic || area
     return {
       raw,
       detail: locationDetail(raw),
