@@ -6428,6 +6428,24 @@ for (const phone of [true,false]) test('linked life areas after saving and reope
   assert.deepEqual(saved().areas,['Intellectual'])
 })
 
+for (const phone of [true,false]) test('Review entries keep names without People icons '+phone, async t => {
+  const {remote,select,click} = await screen(t,phone)
+  for (const kind of ['Daily','Weekly','Monthly','Quarterly','Yearly']) {
+    await remote(d => {
+      const row = d.events[0]
+      delete row.focusDate
+      Object.assign(row,{entryType:'journal', people:'Sam'})
+      if (kind === 'Daily') row.focusDate = row.date
+      else row.reviewPeriod = {kind,start:row.date,end:row.date,label:kind}
+    })
+    const card = select('.le-story h3 [data-value="first"]').closest('.le-story')
+    assert.equal(card.querySelector('[data-do=quick-people], .le-peers svg'),null)
+    assert.equal(card.querySelector('.le-person').textContent,'Sam')
+  }
+  await click('read','first')
+  assert.equal(select('[data-page=people]').style.display,'none')
+})
+
 for (const phone of [true,false]) test('Daily review heading uses numeric date '+phone, async t => {
   const {remote,select,data} = await screen(t,phone)
   const title = '每日回顾 · December 22, 2026'
