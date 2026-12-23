@@ -120,6 +120,10 @@ Preserve the approved Soft Gold icon with an amber sun, deep green upper leaves,
 - Keep the newest app changes. Check both installed versions before assigning a higher build number and again before installing to avoid overwriting a concurrent update. Verify the candidate icon set again before installation.
 - After installation, inspect the actual Mac Dock tile and the iPhone icon returned by `xcrun devicectl device info appIcon` for com.homehomehooray.personal.LifeEvents. Version numbers alone cannot verify artwork.
 
+## Mac and iPhone update suggestions
+
+Never automatically suggest the next build number. Suggest an app update only after verifying that a newer build of that app is published on GitHub main and that the user's Mac or iPhone is running an older build. Recommend updating only the devices confirmed to be behind. If neither device is confirmed to be behind, omit the suggestion, including in follow-up prompts.
+
 ## All iPhone app updates
 
 Whenever updating any of the user's iPhone apps, including new apps, publish the complete matching source, Xcode project, bundled resources, shared dependencies, tests and supporting tools to the owning repository’s GitHub main branch in the same task. Build from the exact source being published. Check installed and upstream versions before starting and before installation. Preserve newer changes and release-specific safeguards, including Life Events icon checks. Exclude personal records, secrets, signing material and unrelated work.
