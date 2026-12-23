@@ -3392,7 +3392,6 @@ body {
 #le-journal .page-summary svg { flex:none; stroke-width:2 }
 #le-journal:is([data-page-editor],[data-memory-tools]) .le-leading [data-do=back] svg { color:light-dark(#4849b5,#b7baff) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=photo] svg { color:light-dark(#367027,#9adf79) }
-#le-journal :is(.le-navtitle,.le-memory-strip) [data-page=camera] svg { color:light-dark(#006b87,#68daf5) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=audio] svg { color:light-dark(#c02b25,#ff8981) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=place] svg { color:light-dark(#135fca,#80baff) }
 #le-journal :is(.le-navtitle,.le-memory-strip) [data-page=mood] svg { color:light-dark(#896000,#ffd34e) }

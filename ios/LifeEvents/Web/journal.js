@@ -3708,7 +3708,6 @@
     done.innerHTML = I('check',19) || '✓'
     const paths = {
       photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
-      camera:'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
       audio:'M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4',
       place:'M3 11 21 3l-8 18-2-8z',
       people:'M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a3 3 0 0 1 0 6 M17 14q5 1 5 6',
@@ -3725,8 +3724,7 @@
     function tool(name,label,text) {
       return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || pageIcon(name, 21)}</button>`
     }
-    const camera = strip.classList.contains('le-memory-strip') ? '' : tool('camera','Take photo')
-    strip.innerHTML = (browser ? '' : tool('photo','Add photo') + camera + tool('audio','Voice memo')) +
+    strip.innerHTML = (browser ? '' : tool('photo','Add photo') + tool('audio','Voice memo')) +
       tool('place','Location') + tool('tags','Tags') + tool('people','People') + (areaPanel ? tool('areas','Life areas') : '') +
       tool('mood','Mood and energy') + tool('more','Additional details')
     $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
@@ -4056,7 +4054,7 @@
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
-    for (const mode of ['photo','camera','audio']) button(mode).onclick = () => {
+    for (const mode of ['photo','audio']) button(mode).onclick = () => {
       const audio = mode === 'audio'
       const token = ++generation
       dialog.querySelector('strong').textContent = button(mode).title

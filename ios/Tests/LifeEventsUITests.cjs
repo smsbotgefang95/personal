@@ -154,7 +154,8 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   const tool = name => select('[data-page="'+name+'"]')
   assert.equal(select('[name=title]').ownerDocument.activeElement,select('[name=title]'))
   assert.ok(select('.page-options').hidden)
-  for (const name of ['photo','camera','audio']) assert.ok(tool(name))
+  assert.equal(tool('camera'),null)
+  for (const name of ['photo','audio']) assert.ok(tool(name))
   const checkFormat = visible => {
     assert.equal(select('.le-format').hidden,!visible)
     assert.equal(tool('format').getAttribute('aria-expanded'),String(visible))
@@ -258,8 +259,8 @@ function attachmentPreviews(select) {
 async function saveWithAttachments({select,click,field,data},kind,files) {
   field('title','Media')
   field('notes','Test')
-  if (kind==='write') chooseSavedTag(select,'Add “Custom”','Custom')
-  await click('choose','Health')
+  if (kind==='write') chooseSavedTag(select,'Custom','Custom')
+  else await click('choose','Health')
   await click('save')
   assert.deepEqual(data().events.at(-1).journalFiles,files)
 }
@@ -267,6 +268,7 @@ async function saveWithAttachments({select,click,field,data},kind,files) {
 for (const kind of ['write','new']) test('Mac attachment picker handles cancel, retry and save for '+kind, async t => {
   const ui = await screen(t,false)
   const {select,click} = ui
+  if (kind === "write") await ui.remote(d => { d.tagCatalog = [{name:"Custom",area:"Health"}] })
   const w = select('main').ownerDocument.defaultView
   w.lifeMacPicker = true
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
@@ -6787,6 +6789,7 @@ for (const mode of ['photo','audio'])
 for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted through cancel and retry for '+kind, async t => {
   const ui = await screen(t,true)
   const {select,click} = ui
+  if (kind === "write") await ui.remote(d => { d.tagCatalog = [{name:"Custom",area:"Health"}] })
   const w = select('main').ownerDocument.defaultView
   w.HTMLDialogElement.prototype.showModal = function () { this.open=true }
   w.HTMLDialogElement.prototype.close = function () { this.open=false; this.onclose?.() }
@@ -6795,7 +6798,8 @@ for (const kind of ['write','new']) test('iPhone keeps '+mode+' input mounted th
   const photo = mode === 'photo'
   const ext = photo ? 'png' : 'wav'
   const storedFile = photo ? photoFile : audioFile
-  select('[data-page=camera]').click()
+  assert.equal(select('[data-page=camera]'),null)
+  select(photo ? '[data-page=audio]' : '[data-page=photo]').click()
   select('.page-capture .cancel').click()
   select('[data-page='+mode+']').click()
   const dialog = select('.page-capture')
