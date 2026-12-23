@@ -9,7 +9,7 @@ window.JournalPeople = (() => {
       .split(/[,，\r\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
-  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, onAreasChange, decorateArea, displayPerson } = {}) {
+  function mount(container, { value = '', names = [], aliases = [], label = 'People', tagMode = false, tagPaths, tagAreas, paintFilter, areaTitle = name => name, onAreasChange, decorateArea, displayPerson } = {}) {
     const areaMode = Boolean(onAreasChange)
     const kind = areaMode ? 'area' : tagMode ? 'tag' : 'person'
     const parse = tagMode ? text => Journal.entryTags(split(text).join(',')) : split
@@ -32,6 +32,40 @@ window.JournalPeople = (() => {
     for (const name of original) if (!selected.has(identity(name))) selected.set(identity(name), name)
     for (const name of [...selected.values(), ...names.map(canonical)]) {
       if (key(name) && !directory.has(identity(name))) directory.set(identity(name), name)
+    }
+    const parents = new Set()
+    const paths = new Map()
+    const areaRanks = new Map()
+    let refreshBrowser
+    function indexTags() {
+      paths.clear()
+      parents.clear()
+      areaRanks.clear()
+      if (!tagPaths) return
+      for (const [id,name] of directory) {
+        const branches = tagPaths(name)
+        paths.set(id, branches)
+        for (const path of branches) {
+          // An area-assigned root remains a heading even before its first child.
+          if (path.length === 1 && tagAreas?.get(name.toLowerCase())) parents.add(id)
+          for (const ancestor of path.slice(0,-1)) parents.add(key(ancestor))
+        }
+      }
+      if (tagAreas) {
+        const areas = [...new Set(tagAreas.values())].filter(Boolean)
+        window.orderLifeAreas(areas).forEach((area, i) => areaRanks.set(area, i))
+      }
+    }
+    indexTags()
+    const branchRank = row => areaRanks.get(tagAreas?.get(row.path[0].toLowerCase())) ?? areaRanks.size
+    function compareBranches(a,b) {
+      const byArea = branchRank(a) - branchRank(b)
+      if (byArea) return byArea
+      for (let i = 0; i < Math.min(a.path.length,b.path.length); i++) {
+        const order = key(a.path[i]).localeCompare(key(b.path[i]))
+        if (order) return order
+      }
+      return a.path.length - b.path.length
     }
     const initial = [...selected.values()].join(', ')
     let active = -1,
@@ -95,12 +129,16 @@ window.JournalPeople = (() => {
       if (displayPerson) el.dataset.profileName = name
       el.textContent = displayPerson ? displayPerson(name) : name
     }
+    function tagCaption(name) {
+      const area = tagAreas?.get(name.toLowerCase())
+      return area && key(area) !== key(name) ? area + ' › ' + name : name
+    }
     function renderTags() {
       tags.replaceChildren()
       for (const [idx, {id, name}] of sortedSelection().entries()) {
         const tag = document.createElement('span')
         const caption = document.createElement('span')
-        captionFor(caption,name)
+        captionFor(caption,tagMode ? tagCaption(name) : name)
         if (decorateArea) tag.classList.add('le-tag')
         decorateArea?.(tag, caption, name)
         if (linked.has(id) && !selected.has(id)) {
@@ -117,6 +155,7 @@ window.JournalPeople = (() => {
           selected.delete(id)
           close()
           changed()
+          if (root.closest('.lp-people-only[open]')) suggest()
           hint.textContent = name + ' removed'
           setTimeout(() => {
             if (hint.textContent === name + ' removed') hint.textContent = ''
@@ -157,6 +196,202 @@ window.JournalPeople = (() => {
       if (result.checked) selected.delete(identity(result.name))
       add(result.checked ? [] : [result.name])
     }
+    function browseTags() {
+      const inline = root.closest('form[data-inline]')
+      const dialog = document.createElement(inline ? 'div' : 'dialog')
+      dialog.className = inline ? 'lp-browser lp-inline' : 'lp-browser'
+      dialog.setAttribute('aria-label', 'Select tags')
+      dialog.innerHTML = `<div class="lp-top"><strong>Select tags</strong><button type="button" autofocus>Done</button></div>
+        <div class="lp-tools"><input type="search" placeholder="Search all tags" aria-label="Search all tags">
+        <button type="button" class="lp-filter" aria-expanded="false"></button></div>
+        <div class="lp-picked" aria-live="polite"></div>
+        <div class="lp-body"><nav aria-label="Life Areas"></nav><div class="lp-groups"></div></div>`
+      const search = dialog.querySelector('input')
+      const jump = dialog.querySelector('.lp-filter')
+      const nav = dialog.querySelector('nav')
+      const groups = dialog.querySelector('.lp-groups')
+      const picked = dialog.querySelector('.lp-picked')
+      function element(host, type, text, cls) {
+        const el = document.createElement(type)
+        if (cls) el.className = cls
+        el.textContent = text
+        if (type === 'button') el.type = 'button'
+        host.append(el)
+        return el
+      }
+      const browserRows = () => [...directory].flatMap(([id,name]) =>
+        (paths.get(id) || [[name]]).map(path => ({name,path}))).sort(compareBranches)
+      let rows = browserRows()
+      const buttons = new Map()
+      function refresh() {
+        picked.replaceChildren()
+        element(picked,'span','Selected · ' + selected.size)
+        for (const {name,id} of sortedSelection()) {
+          const chip = element(picked,'button',tagCaption(name) + ' ×')
+          chip.setAttribute('aria-label','Remove ' + name)
+          chip.onclick = () => toggle(id)
+        }
+        if (!search.value && activeArea === null) {
+          for (const suggestion of container.querySelectorAll('.le-tag-ideas:not([hidden]) button')) {
+            const id = key(suggestion.textContent.slice(1))
+            if (!directory.has(id) || selected.has(id)) continue
+            const idea = element(picked,'button',suggestion.textContent,'lp-idea')
+            idea.setAttribute('aria-label',suggestion.getAttribute('aria-label'))
+            idea.onclick = () => toggle(id)
+          }
+        }
+        for (const [button,id] of buttons) button.setAttribute('aria-pressed',String(selected.has(id)))
+      }
+      function toggle(id) {
+        if (selected.has(id)) selected.delete(id)
+        else selected.set(id,directory.get(id))
+        changed()
+        refresh()
+      }
+      let filters
+      let activeArea = null
+      function filter(index) {
+        activeArea = filters[index]
+        jump.replaceChildren(...Array.from(nav.children[index].childNodes,n=>n.cloneNode(true)))
+        jump.style.cssText = nav.children[index].style.cssText
+        if (dialog.classList.contains('lp-choosing')) toggleMenu(false)
+        Array.from(nav.children).forEach((button,i) =>
+          button.setAttribute('aria-pressed',String(i === index)))
+        search.placeholder = activeArea === null ? 'Search all tags' : 'Search this area'
+        search.setAttribute('aria-label',search.placeholder)
+        draw()
+      }
+      refreshBrowser = () => {
+        const offset = groups.scrollTop
+        rows = browserRows()
+        nav.replaceChildren()
+        filters = [null,...window.orderLifeAreas([...new Set(rows.map(row =>
+          tagAreas.get(row.name.toLowerCase())).filter(Boolean))])]
+        if (rows.some(row => !tagAreas.get(row.name.toLowerCase()))) filters.push('')
+        filters.forEach((area,index) => {
+          const title = area === null ? 'All areas' : area ? areaTitle(area) : 'Unassigned'
+          const option = element(nav,'button',title)
+          if (area) paintFilter?.(option,area)
+          option.onclick = () => filter(index)
+        })
+        filter(Math.max(0, filters.indexOf(activeArea)))
+        groups.scrollTop = offset
+      }
+      function draw() {
+        const term = key(search.value)
+        groups.replaceChildren()
+        buttons.clear()
+        const sections = new Map()
+        const branches = new Map()
+        for (const {name,path} of rows) {
+          if (term && !path.some(part => key(part).includes(term))) continue
+          const own = tagAreas.get(name.toLowerCase()) || ''
+          if (activeArea !== null && own !== activeArea) continue
+          const area = activeArea ?? (tagAreas.get(path[0].toLowerCase()) || '')
+          let section = sections.get(area)
+          if (!section) {
+            const title = area ? areaTitle(area) : 'Unassigned'
+            section = element(groups,'section','')
+            sections.set(area,section)
+            const heading = element(section,'h2',title)
+            if (area) paintFilter?.(heading,area)
+          }
+          const parent = parents.has(key(name))
+          const lineage = path.slice(0,-1)
+          // Keep direct tags together even when a subtree sorts between them.
+          const branchKey = parts => JSON.stringify([area,...parts.map(key)])
+          const ancestor = branches.get(branchKey(lineage))
+          let branch = ancestor?.chips
+          if (parent || !branch) {
+            const host = element((lineage.length && ancestor?.host) || section,'div','','lp-branch')
+            if (!ancestor && lineage.length)
+              element(host,'small',lineage.join(' › '))
+            branch = element(host,'div','','lp-chips')
+            branches.set(branchKey(parent ? path : lineage),{host,chips:branch})
+          }
+          const id = key(name)
+          const button = element(branch,'button',name,parent ? 'lp-parent' : '')
+          button.title = path.join(' › ')
+          if (own && own !== area) element(button,'small',own)
+          buttons.set(button,id)
+          button.onclick = () => toggle(id)
+        }
+        if (!buttons.size) element(groups,'p','No matching tags')
+        const names = parse(search.value)
+        if (names.some(name => !directory.has(key(name)))) {
+          const create = element(groups,'button','Add “' + names.join(', ') + '”')
+          groups.prepend(create)
+          create.onclick = () => {
+            add(names,true)
+            for (const [id,name] of directory) {
+              if (!paths.has(id)) {
+                paths.set(id,[[name]])
+                rows.push({name,path:[name]})
+              }
+            }
+            rows.sort(compareBranches)
+            search.value = ''
+            filter(0)
+          }
+        }
+        groups.scrollTop = 0
+        refresh()
+      }
+      function toggleMenu(open) {
+        dialog.classList.toggle('lp-choosing',open)
+        jump.setAttribute('aria-expanded',String(open))
+        if (open) nav.querySelector('[aria-pressed=true]').focus()
+        else jump.focus()
+      }
+      jump.onclick = () => toggleMenu(!dialog.classList.contains('lp-choosing'))
+      search.onfocus = () => {
+        dialog.classList.remove('lp-choosing')
+        jump.setAttribute('aria-expanded','false')
+      }
+      search.oninput = draw
+      if (inline) {
+        dialog.querySelector('.lp-top').remove()
+        jump.hidden = true
+        root.append(dialog)
+        refreshBrowser()
+        return
+      }
+      dialog.querySelector('button').onclick = () => dialog.close('done')
+      const viewport = window.visualViewport
+      const resize = () => {
+        if (viewport && viewport.height < window.innerHeight - 80) {
+          dialog.style.height = viewport.height + 'px'
+          dialog.style.top = viewport.offsetTop + 'px'
+          dialog.style.marginBlock = '0'
+        } else dialog.removeAttribute('style')
+      }
+      viewport?.addEventListener('resize',resize)
+      // Dismiss private content if locking or navigation removes the editor.
+      const owner = new MutationObserver(() => {
+        if (!root.isConnected && dialog.open) dialog.close()
+      })
+      owner.observe(document.body,{childList:true,subtree:true})
+      dialog.onclose = () => {
+        refreshBrowser = undefined
+        owner.disconnect()
+        viewport?.removeEventListener('resize',resize)
+        dialog.remove()
+      }
+      document.body.append(dialog)
+      refreshBrowser()
+      dialog.showModal()
+    }
+    if (tagPaths && tagAreas) {
+      const browse = document.createElement('button')
+      browse.type = 'button'
+      browse.className = 'lp-browse'
+      browse.textContent = 'Browse all tags'
+      browse.setAttribute('aria-haspopup','dialog')
+      browse.onclick = browseTags
+      find('.lp-find').before(browse)
+      input.setAttribute('aria-label','Quick add tag')
+      input.placeholder = 'Quick add tag'
+    }
     function highlight(index) {
       active = index
       for (const [i, option] of Array.from(list.children).entries()) {
@@ -173,6 +408,7 @@ window.JournalPeople = (() => {
       const typed = typedValue(),
         term = key(typed)
       clear.hidden = !input.value
+      if (tagPaths && !term) return close()
       results = []
       const former = new Set()
       if (term) for (const [old, keep] of previous) if (key(old).includes(term)) former.add(key(keep))
@@ -187,6 +423,14 @@ window.JournalPeople = (() => {
       const checked = sortedSelection().filter(({id}) => matches(id))
         .map(({name}) => ({name, checked:true}))
       results = displayOrder(checked.concat(results))
+      if (tagPaths) {
+        results = results.flatMap(row => row.create ? row :
+          (paths.get(key(row.name)) || [[row.name]]).map(path => ({...row,path})))
+        const createIndex = results.findIndex(row => row.create)
+        const create = createIndex < 0 ? null : results.splice(createIndex, 1)[0]
+        results.sort(compareBranches)
+        if (create) results.splice(createIndex, 0, create)
+      }
       list.replaceChildren()
       for (const [i, result] of results.entries()) {
         const option = document.createElement('div')
@@ -205,6 +449,27 @@ window.JournalPeople = (() => {
           leading.textContent = ''
           decorateArea(option, leading, result.name)
         } else if (result.checked) leading.textContent = '✓'
+        if (result.path) {
+          const depth = result.path.length - 1
+          const parent = parents.has(key(result.name))
+          const full = result.path.join(' › ')
+          if (term) text.textContent = full
+          else if (depth) option.style.paddingInlineStart = (9 + Math.min(depth,5)*18) + 'px'
+          if (parent) {
+            text.style.fontWeight = '700'
+            text.prepend('📁 ')
+          }
+          if (!result.checked && depth && !term) leading.textContent = '↳'
+          const area = tagAreas?.get(result.name.toLowerCase())
+          const inherited = depth && area === tagAreas?.get(result.path[depth - 1].toLowerCase())
+          if (area && (term || !inherited)) {
+            const caption = document.createElement('span')
+            caption.className = 'lp-tag-area'
+            caption.textContent = area
+            option.append(caption)
+          }
+          option.setAttribute('aria-label', full + (parent ? ', parent tag' : '') + (area ? ', ' + area : ''))
+        }
         option.onclick = () => choose(result)
         list.append(option)
       }
@@ -241,6 +506,7 @@ window.JournalPeople = (() => {
       event.preventDefault()
       add(parse(input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd)))
     })
+    input.addEventListener('browsePeople', suggest)
     input.addEventListener('focus', suggest)
     input.addEventListener('click', () => {
       if (list.hidden) suggest()
@@ -287,7 +553,7 @@ window.JournalPeople = (() => {
         touchingList = false
       })
     input.addEventListener('blur', () => {
-      if (!touchingList) close()
+      if (!touchingList && !root.closest('.lp-people-only[open]')) close()
     })
     clear.onclick = () => {
       input.value = ''
@@ -297,6 +563,18 @@ window.JournalPeople = (() => {
     }
     renderTags()
     return {
+      refreshTags(catalog, pathsFor) {
+        tagPaths = pathsFor
+        tagAreas.clear()
+        for (const {name,area} of catalog) {
+          tagAreas.set(name.toLowerCase(),area)
+          directory.set(key(name),name)
+        }
+        indexTags()
+        renderTags()
+        if (!list.hidden) suggest()
+        refreshBrowser?.()
+      },
       setLinkedAreas(names) {
         if (!areaMode) return
         linked = new Map(names.map(name => [name, name]))

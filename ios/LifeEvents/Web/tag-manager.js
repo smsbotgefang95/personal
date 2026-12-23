@@ -54,8 +54,8 @@ function resolveTagAreas(catalog = []) {
 // original field values for undo, never a second copy of journal text.
 function createTagManager({ areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
-  const visible = data => data.events.filter(e =>
-    e.entryType === 'journal' && !e.archived && !Journal.hidden(e, data))
+  const visible = (data,includeOlder=false) => data.events.filter(e =>
+    (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
   let sourceRevision, source = '', target = '', search = '', alpha = false, preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
@@ -132,9 +132,8 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   // publish a batch, and only entries with an explicit choice are included.
   const choices = new Map()
   let page = 0, size = 10, batchRows = [], clearing = false
-  function review(stories,compact) {
-    const missing = stories.filter(x=>x.journal && !x.entryTags.length)
-    const ids = new Set(missing.map(x=>x.id))
+  function review(stories,compact,all,missing,filter) {
+    const ids = new Set(all.map(x=>x.id))
     for (const id of choices.keys()) if (!ids.has(id)) choices.delete(id)
     if (preview?.batch) return show()
     const pages = Math.max(1,Math.ceil(missing.length/size))
@@ -144,7 +143,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     cover('Untagged Review',missing.length+' remaining · All years')
     const undo = last?.batch ? `<div class="le-block">Tagged ${last.rows.length} entries
       ${btn('tmUndo','Preview undo','le-ghost')}</div>` : ''
-    if (!missing.length) return '<div class="le-length tm">'+undo+'<p>All visible journal entries have tags.</p></div>'
+    if (!all.length) return '<div class="le-length tm">'+undo+'<p>All visible memories have tags.</p></div>'
     const directory = new Map()
     for (const x of stories) for (const name of x.entryTags)
       if (!directory.has(key(name))) directory.set(key(name),name)
@@ -155,10 +154,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       ${btn('urNext','Next','le-ghost','',page+1===pages?'disabled':'')}</div>
       <div class="le-row">${btn('urPreview','Preview choices ('+choices.size+')','le-go','',choices.size?'':'disabled')}
       ${btn('urClear',clearing?'Confirm clear all':'Clear choices','le-ghost','',choices.size?'':'disabled')}</div>`
-    return `<div class="le-length tm ur">${undo}
+    return `<div class="le-length tm ur">${undo}${filter}
+      ${missing.length ? '' : '<p>No untagged memories in this area.</p>'}
       <div class="le-row">Entries per batch
         ${[5,10,20].map(n=>btn('urSize',String(n),size===n?'le-go':'le-ghost',n,'aria-pressed="'+(size===n)+'"')).join('')}</div>
-      <p>Tap suggestions or enter tags separated by commas. Leave entries blank to skip. Preview includes your choices across batches on this device until reload.</p>
+      <p>Tap suggestions or enter tags separated by commas. Leave entries blank to skip. Preview includes your choices across batches and life areas on this device until reload.</p>
       ${controls}
       <datalist id="ur-names">${names.map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
       ${batchRows.map((x,i)=>{
@@ -210,6 +210,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     clearing = false
     if (action==='urPreview') return plan(false,true)
     if (action==='urClear') choices.clear()
+    if (action==='urArea') page = 0
     if (action==='urNext') page++
     if (action==='urPrev') page = Math.max(0,page-1)
     if (action==='urSize') {
@@ -277,7 +278,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   function show() {
     const {data} = replica.view
     const events = visible(data), list = index(events)
-    cover(preview?.batch ? 'Untagged Review' : 'Tag Manager', list.size + ' tags · ' + events.length + ' visible journals · All years')
+    cover(preview?.batch ? 'Untagged Review' : 'Tag Manager', preview?.batch ? 'All selected areas · All years' : list.size + ' tags · ' + events.length + ' visible journals · All years')
     const cancel = btn('tmCancel', preview?.batch && !preview.undo ? 'Edit choices' : 'Cancel', 'le-ghost')
     const wrap = html => '<div class="le-length tm">' + html + '</div>'
     if (preview) {
@@ -370,7 +371,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     return wrap(`${!group && last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
       ${group ? '' : `<div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
       ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
-      ${btn('untagged','Untagged Review ('+events.filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}
+      ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}
       <label>Filter by Life Area<select id="tm-area-filter">
         <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
@@ -478,9 +479,9 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   function plan(undo,batch = false,operation = '') {
     const {revision, pending, data} = replica.cache
     if (pending.length) return notify('Sync pending edits before previewing.')
-    const events = visible(data), list = index(events)
-    const rows = []
     if (undo) batch = last.batch
+    const events = visible(data,batch), list = index(events)
+    const rows = []
     const conversion = undo ? last.conversion : !batch && converting
     let label, catalog, assignmentChanges, mergeInfo, deletion
     const before = data.tagCatalog || []
@@ -642,11 +643,11 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
       label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
         + ' · ' + (existing?.count || 0) + ' current journals'
     } else if (batch) {
-      label = 'Add tags to selected journals'
+      label = 'Add tags to selected entries'
       const byId = new Map(events.map(e=>[e.id,e]))
       for (const [id,text] of choices) {
         const e = byId.get(id)
-        if (!e || tags(e).length) return notify('Journal changed. Review the remaining entries.')
+        if (!e || tags(e).length) return notify('Memory changed. Review the remaining entries.')
         const after = Journal.entryTags(text).join(', ')
         if (after) add(e,after)
       }

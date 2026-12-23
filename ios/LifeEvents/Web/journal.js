@@ -175,7 +175,7 @@
     const time = journalTime(x)
     return time ? 'Journal · ' + time : 'Journal'
   }
-  const untagged = () => ordered().filter(x => x.journal && !x.entryTags.length)
+  const untagged = () => ordered().filter(x => !x.entryTags.length)
   function mountTagSuggestions() {
     const input = main.querySelector('input[name="entryTags"]')
     if (!input) return
@@ -3287,12 +3287,19 @@
     compare,
     person: filtered,
     untagged() {
-      if (!browser) return manager().review(stories,compact)
-      const list = untagged()
-      cover('Untagged journal entries', list.length + ' across all years')
-      return '<div class="le-length">' + (list.length ? list.map(x =>
+      const all = untagged()
+      const area = state.reviewArea || ''
+      const list = area ? all.filter(x => x.tags.includes(areas.indexOf(area))) : all
+      const counts = new Map()
+      for (const x of all) for (const i of x.tags) counts.set(areas[i], (counts.get(areas[i]) || 0) + 1)
+      const filter = '<label class="le-field">Life area' +
+        pick('review-area', ['', ...orderAreas(areas)], area, 'Filter by life area',
+          name => name ? name + ' (' + (counts.get(name) || 0) + ')' : 'All life areas (' + all.length + ')') + '</label>'
+      if (!browser) return manager().review(stories,compact,all,list,filter)
+      cover('Untagged Review', list.length + ' remaining · All years')
+      return '<div class="le-length">' + filter + (list.length ? list.map(x =>
         '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-missing-tag',x.id) + '</article>'
-      ).join('') : '<p>All visible journal entries have tags.</p>') + '</div>'
+      ).join('') : '<p>No untagged memories in this selection.</p>') + '</div>'
     },
     entryTag() {
       const list = ordered().filter(x => x.filterTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
@@ -3652,7 +3659,7 @@
     const missing = untagged().length
     const reviewTags = missing && filter === 'journal'
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
-          `aria-label="Untagged (${missing}) · All years — Review journal entries"`) : ''
+          `aria-label="Untagged (${missing}) · All years — Review journal entries and older memories"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
       if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
       if (key==='lifePlan') return link(key,'Continue priority plan')
@@ -5701,6 +5708,11 @@
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    if (id === 'le-review-area') {
+      state.reviewArea = value
+      if (!browser) return manager().reviewAction('urArea')
+      return render()
+    }
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {

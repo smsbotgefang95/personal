@@ -2691,6 +2691,7 @@ for (const phone of [false, true]) test('compact Add tag opens the journal edito
 for (const phone of [true,false]) test('review untagged journals across years and suggest existing tags '+phone, async t => {
   const {remote,click,select,data,field,action} = await screen(t,phone)
   await remote(d => {
+    d.events[1].entryTags = "Travel"
     d.tagCatalog = [{name:'Humor',area:'Character'}]
     d.events[0].entryTags = 'Humor, 家庭'
     d.events[2].entryType = 'journal'
@@ -2711,7 +2712,7 @@ for (const phone of [true,false]) test('review untagged journals across years an
   chooseSavedTag(select,'Humor','hu')
   await click('save')
   assert.equal(data().events[2].entryTags,'Dinner, Humor')
-  assert.match(select('body').textContent,/All visible journal entries have tags/)
+  assert.match(select('body').textContent,/All visible memories have tags/)
 })
 
 for(const phone of [true,false]) test('Life story chapters, links, private letters and drafts '+phone,async t=>{
@@ -3368,6 +3369,7 @@ for (const phone of [false,true]) test('Tag Cleanup reviews spelling, duplicates
 for (const phone of [false,true]) test('Untagged Review stages multiple batches, previews and restores original fields '+phone,async t=>{
   const {remote,select,click,action,data,bridge}=await screen(t,phone)
   await remote(d=>{
+    d.events[1].entryTags = d.events[2].entryTags = "Travel"
     Object.assign(d.events[0],{entryType:'journal',entryTags:'Travel, Cooking'})
     d.events[3].entryType='journal'
     for (let i=1;i<=12;i++) d.events.push({id:'j'+i,entryType:'journal',area:'Health',
@@ -3442,6 +3444,7 @@ for (const phone of [false,true]) test('Untagged Review stages multiple batches,
 test('Last untagged entry keeps undo available and offline review cannot queue a write',async t=>{
   const {remote,select,click,action,data,bridge,cache}=await screen(t,true)
   await remote(d=>{
+    d.events[2].entryTags = "Travel"
     Object.assign(d.events[0],{entryType:'journal',title:'Travel',entryTags:''})
     d.events[1].entryTags='Travel'
   })
@@ -3460,7 +3463,7 @@ test('Last untagged entry keeps undo available and offline review cannot queue a
   bridge.offline=false
   await click('urPreview')
   await click('tmApply')
-  assert.match(select('body').textContent,/All visible journal entries have tags/)
+  assert.match(select('body').textContent,/All visible memories have tags/)
   assert.ok(action('tmUndo'))
   await click('tmUndo')
   await click('tmApply')
@@ -8014,4 +8017,42 @@ test('open Timeline shows the received preview before the original without pulli
   assert.equal(requests.includes('pull'),false)
   assert.equal(select('[data-media] img').hidden,false)
   assert.match(select('[data-media] img').src,/AQID$/)
+})
+
+for (const phone of [false,true]) test('Untagged Review filters older memories and preserves choices across life areas '+phone,async t=>{
+  const {remote,select,click,action,data}=await screen(t,phone)
+  await remote(d=>{
+    d.events[0].areas=['Health','Social']
+    d.events[1].tags='google sheet, health'
+    d.events[2].entryType='journal'
+    d.events.push({...d.events[0],id:'archived',archived:true})
+  })
+  const original=copy(data())
+  await click('tagManager')
+  assert.match(action('untagged').textContent,/\(3\)/)
+  await click('untagged')
+  const filter=name=>{
+    const el=select('#le-review-area')
+    el.value=name
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  }
+  filter('Health')
+  assert.ok(action('read','first'))
+  assert.ok(!action('read','older'))
+  const row=action('read','sheet-import-3').closest('article')
+  const input=row.querySelector('[data-ur-input]')
+  input.value='Checkup'
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  filter('Social')
+  assert.ok(action('read','first'))
+  assert.ok(action('read','older'))
+  assert.ok(!action('read','sheet-import-3'))
+  await click('urPreview')
+  await click('tmApply')
+  const expected=copy(original)
+  expected.events[1].entryTags='Checkup'
+  assert.deepEqual(data(),expected)
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),original)
 })
