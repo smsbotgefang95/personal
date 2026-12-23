@@ -261,6 +261,23 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(self.push(2, expected)[0], 200)
         self.assertEqual(change("watch", SECOND), (200, {"server":3}))
 
+    def test_ephemeral_photo_ticket(self):
+        self.assertEqual(self.push()[0], 200)
+        def call(token, kind, **args):
+            return self.request("POST", token=token, extras=[("X-Life-Action", "changes")],
+                                data=dict(kind=kind, revision=1, **args))
+        name = "00000000-0000-4000-8000-000000000000.jpeg"
+        ticket = "a"*32 + ":" + "A"*43 + "="
+        event = dict(SOURCE["events"][0], journalFiles=[name])
+        self.assertEqual(call(TOKEN,"event",index=0,event=event,name=name,preview="AQID",
+                              photoTicket=ticket), (200, {"revision":2}))
+        self.assertEqual(call(SECOND,"watch")[1]["photoTicket"],ticket)
+        self.assertNotIn(ticket,str(call(TOKEN,"watch")))
+        self.assertNotIn(ticket,str(self.request()))
+        self.assertEqual(call(None,"watch")[0],401)
+        with patch.object(journal.time,"monotonic",return_value=10**15):
+            self.assertNotIn(ticket,str(call(SECOND,"watch")))
+
     def test_dashboard(self):
         self.assertEqual(self.push()[0], 200)
         def ack(token, **fields):
