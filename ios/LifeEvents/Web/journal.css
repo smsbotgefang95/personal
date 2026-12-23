@@ -146,7 +146,7 @@
 #le-journal nav :is([data-do=today],[data-do=dashboard]) .le-i { color:light-dark(#ac5200,#ffbd76) }
 #le-journal nav [data-do=timeline] .le-i { color:light-dark(#135fca,#80baff) }
 #le-journal nav [data-do=people] .le-i { color:light-dark(#b3245e,#ff95bf) }
-#le-journal nav [data-do=areas] .le-i { color:light-dark(#007565,#6cdec1) }
+#le-journal :is(nav, .le-tools) [data-do=areas] .le-i { color:light-dark(#007565,#6cdec1) }
 #le-journal nav [data-do=year] .le-i { color:light-dark(#8035b2,#dba5ff) }
 #le-journal .le-top nav button:not(.le-add) .le-i { display:none }
 @container (min-width:1060px) {
@@ -185,6 +185,7 @@
 #le-journal .le-tools > .le-icon {
   color: var(--ink);
 }
+#le-journal .le-tools [data-do=tagManager] .le-i { color:light-dark(#a54d00,#ffbd76) }
 #le-journal .le-tools [data-do=people] .le-i { color:light-dark(#b3245e,#ff95bf) }
 #le-journal .le-tools [data-do=sync] .le-i { color:light-dark(#007565,#6cdec1) }
 #le-journal .le-tools [data-do=marks] .le-i { color:light-dark(#ac5200,#ffbd76) }
@@ -3671,3 +3672,5 @@ body {
 }
 #le-journal .le-title-rename input { min-width: 0; flex: 0 0 100%; }
 #le-journal .le-title-rename button { min-height: 44px; font-size: 16px; }
+
+#le-journal .le-tools [data-do=areas][aria-current=page] { background: var(--shade) }

@@ -1063,6 +1063,26 @@ test('Life Areas sort filtered badges and imported names without rewriting the p
   assert.equal(data().events[0].area, 'Social')
 })
 
+for (const phone of [false, true]) test('Life Areas navigation placement phone='+phone, async t => {
+  const {select, click} = await screen(t, phone)
+  const location = phone ? 'nav' : '.le-tools'
+  assert.ok(select(location+' [data-do=areas]'))
+  assert.equal(select(phone ? '.le-tools' : 'nav').querySelector('[data-do=areas]'), null)
+  if (!phone) assert.ok(select('.le-tools [aria-label="Life Areas"] + [data-do=people]'))
+  await click('areas')
+  assert.ok(select(location+' [data-do=areas][aria-current=page]'))
+  assert.ok(select('.le-stats'))
+  if (phone) assert.ok(select('.le-headrow [data-do=tagManager]'))
+  else {
+    assert.ok(select('.le-tools [data-do=tagManager][aria-label="Tags"] + [data-do=areas]'))
+    assert.equal(select('.le-headrow').querySelector('[data-do=tagManager]'), null)
+  }
+  await click('tagManager')
+  assert.ok(select('[data-do=untagged]'))
+  await click('back')
+  assert.ok(select('.le-stats'))
+})
+
 test('Life areas keeps Character links after moving the row and hiding Apple Journal', async t => {
   const {remote, select, click, action} = await screen(t, false)
   await remote(d => { d.events[0].areas = ['Health', 'Apple Journal', 'Character', 'Life Vision'] })
