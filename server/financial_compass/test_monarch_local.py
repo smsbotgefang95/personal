@@ -1,4 +1,5 @@
 """Offline, private fixtures for Mac scheduling, consent and the end of the trial."""
+from collections import Counter
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import timedelta
@@ -153,6 +154,83 @@ class LocalTest(unittest.TestCase):
             auth = local.Grant(Path(root))
             self.assertEqual(local.scheduled(self.data, DAY, auth), 0)
             self.assertFalse(auth.root.exists())
+
+    def test_full_window_unpaired_rows_are_visible_but_do_not_veto_retirement(self):
+        for n in range(w.DAY_COUNT):
+            at = DAY + timedelta(days=n)
+            self.import_day(at)
+            if n == 5:
+                del self.data.value["daily"][str(at.date())]["ins_12"]
+            self.assertEqual(self.tick(at), 0)
+        summary = self.auth.value["summary"]
+        self.assertEqual(summary["recommendation"], "review-for-retirement")
+        self.assertEqual(summary["partial_days"], [str((DAY + timedelta(days=5)).date())])
+        self.assertEqual(summary["paired_accounts"], 1)
+        self.assertEqual(summary["account_days"], {"matched": 30, "unpaired": 180})
+        self.assertEqual(summary["last_day"], {"matched": 1, "unpaired": 6})
+        self.assertNotIn("refresh", self.auth.value)
+
+
+class RetirementTest(unittest.TestCase):
+    def setUp(self):
+        self.state = w.initialize(FAKE, NOW.date())
+        for i, kind in (("ins_128026", "credit"), ("ins_12", "investment"), ("ins_5", "credit")):
+            account = {"account_id": "key-" + i, "type": kind, "mask": "1234"}
+            self.state["sources"][i] = {"accounts": [account]}
+        self.state["links"] = {"key-ins_128026": "reference-a", "key-ins_12": "reference-b"}
+        self.grant = deepcopy(local.settings(self.state))
+        for i in range(w.DAY_COUNT):
+            at = DAY + timedelta(days=i)
+            self.state["checks"][str(at.date())] = [self.receipt()]
+        self.last = at
+        self.history = self.state["checks"][str(DAY.date())]
+
+    @staticmethod
+    def receipt(card="matched", investment="balance-only"):
+        rows = {"Fidelity 1234": investment, "Citi 1234": "unpaired"}
+        if card:
+            rows["Capital One 1234"] = card
+        return {"accounts": {name: {"result": result} for name, result in rows.items()},
+                "outcomes": dict(Counter(rows.values())),
+                "missing": []}
+
+    def summary(self):
+        grant = deepcopy(self.grant)
+        local.finish(grant, self.state, self.last)
+        return grant["summary"]
+
+    def test_rechecks_count_once_and_balance_only_is_separate(self):
+        self.history[:0] = [self.receipt("different"), self.receipt("posting-delay")]
+        summary = self.summary()
+        self.assertEqual(summary["recommendation"], "review-for-retirement")
+        self.assertEqual(summary["account_days"], {"matched": 30, "balance-only": 30, "unpaired": 30})
+        self.assertEqual(summary["ever_different_days"], 1)
+        self.assertEqual(summary["ever_posting_delay_days"], 1)
+
+    def test_day_must_cover_original_pairs_with_their_expected_comparison(self):
+        for result in (None, "unpaired", "balance-only", "review-link", "posting-delay",
+                       "different", "check-source", "missing-import"):
+            with self.subTest(result=result):
+                self.history[:] = [self.receipt(result)]
+                self.assertEqual(self.summary()["recommendation"], "keep-monarch-and-review")
+        self.history[:] = [self.receipt(investment="different")]
+        self.assertEqual(self.summary()["recommendation"], "keep-monarch-and-review")
+        self.history[:] = [self.receipt()]
+        self.history[0]["missing"] = ["Citi"]
+        self.assertEqual(self.summary()["recommendation"], "review-for-retirement")
+        self.history[0]["missing"] = ["Fidelity"]
+        self.assertEqual(self.summary()["recommendation"], "keep-monarch-and-review")
+
+    def test_no_transaction_coverage_or_missing_original_pair_never_passes(self):
+        self.state["links"]["key-ins_128026"] = "changed-reference"
+        self.assertEqual(self.summary()["recommendation"], "keep-monarch-and-review")
+        self.state["links"] = deepcopy(self.grant["links"])
+        for history in self.state["checks"].values():
+            history[:] = [self.receipt("unpaired")]
+        self.assertEqual(self.summary()["recommendation"], "keep-monarch-and-review")
+        del self.state["links"]["key-ins_128026"]
+        self.grant = local.settings(self.state)
+        self.assertEqual(self.summary()["recommendation"], "keep-monarch-and-review")
 
 
 class ConsentTest(unittest.TestCase):

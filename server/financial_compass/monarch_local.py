@@ -60,6 +60,33 @@ def due(grant, at):
             and at.timestamp() - datetime.fromisoformat(attempt["at"]).timestamp() >= 3600)
 
 
+def paired_providers(grant, state):
+    return {i for i, a in w.roster(state) if a["account_id"] in grant["links"]}
+
+
+def retirement_ready(grant, state, days):
+    # Use the enrolled links, independent of which accounts the app displays.
+    # Excluding unpaired rows must never shrink the set we expect to verify.
+    expected = {w.label(i, a): "balance-only" if a["type"] == "investment" else "matched"
+                for i, a in w.roster(state) if a["account_id"] in grant["links"]}
+    if (grant.get("issue") or state["links"] != grant["links"] or state["ids"] != grant["ids"]
+            or len(expected) != len(grant["links"]) or "matched" not in expected.values()
+            or len(days) != w.DAY_COUNT):
+        return False
+    # A stale unpaired feed still appears in the import report. It cannot
+    # invalidate an otherwise complete day for the enrolled accounts.
+    paired = paired_providers(grant, state)
+    independent = {name for i, (name, _) in w.PROVIDERS.items() if i not in paired}
+    for day, receipt in days.items():
+        if not isinstance(receipt, dict) or set(receipt["missing"]) - independent:
+            return False
+        latest = state["checks"][day][-1]["accounts"]
+        observed = {name: row["result"] for name, row in latest.items() if row["result"] != "unpaired"}
+        if observed != expected:
+            return False
+    return True
+
+
 def finish(grant, state, at):
     report = w.calendar(state, at)
     days = report["days"]
@@ -68,9 +95,7 @@ def finish(grant, state, at):
         if isinstance(d, dict):
             totals.update(d["outcomes"])
     final = state["checks"].get(grant["end"], [])
-    all_clear = (len(days) == w.DAY_COUNT and all(isinstance(day, dict) and not day["missing"]
-                 for day in days.values()) and set(totals) == {"matched"} and
-                 all(row["matched"] == w.DAY_COUNT for row in report["by_account"].values()))
+    all_clear = retirement_ready(grant, state, days)
     grant["summary"] = {
         "observed_days": sum(isinstance(d, dict) for d in days.values()),
         "missed_days": [d for d, v in days.items() if not isinstance(v, dict)],
@@ -79,6 +104,7 @@ def finish(grant, state, at):
                                    for d, v in days.items() if isinstance(v, dict)),
         "ever_posting_delay_days": sum(any(c["outcomes"].get("posting-delay") for c in state["checks"][d])
                                        for d, v in days.items() if isinstance(v, dict)),
+        "paired_accounts": len(grant["links"]),
         "account_days": dict(totals),
         "last_day": final[-1]["outcomes"] if final else None,
         "recommendation": "review-for-retirement" if all_clear else "keep-monarch-and-review",
@@ -95,8 +121,9 @@ def compare(auth, grant, store, at, *, trial=False):
     earliest = date.fromisoformat(state["opened"]) if trial else first
     if not earliest <= at.date() <= last:
         raise mcp.Error("outside-verification-window")
-    if not all(w.fresh(state, i, at) for i in w.PROVIDERS):
-        raise mcp.Error("waiting-for-seven-imports")
+    paired = paired_providers(grant, state)
+    if not paired or not all(w.fresh(state, i, at) for i in paired):
+        raise mcp.Error("waiting-for-paired-imports")
     token, replacement = mcp.exchange(grant["client_id"], refresh=grant["refresh"])
     grant["refresh"] = replacement
     auth.save(grant)  # Persist rotation before any account calls.
@@ -118,7 +145,7 @@ def compare(auth, grant, store, at, *, trial=False):
                 or scope != w.reference_scope(state, current)):
             raise mcp.Error("comparison-scope-changed")
         result = w.reconcile(state, payload, current)
-        if (result["missing"] or state["links"] != grant["links"]
+        if (any(not w.fresh(state, i, current) for i in paired) or state["links"] != grant["links"]
                 or result["outcomes"].get("review-link")
                 or sum("balance_only" in r for r in result["accounts"].values()) != len(grant["links"])):
             raise mcp.Error("review-account-links")

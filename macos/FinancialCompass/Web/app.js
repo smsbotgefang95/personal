@@ -57,9 +57,10 @@
   const dateOf = day => new Date(day + 'T00:00:00Z');
   const shift = (day, n) => new Date(+dateOf(day) + n * 86400000).toISOString().slice(0, 10);
   const lastUpdate = a => a.updatedAt ? timestamp.format(new Date(a.updatedAt)) : 'Time unavailable';
-  let snapshot, selected = '', hidden = false, failed = false;
+  let snapshot, selected = '', view = 'personal', hidden = false, failed = false;
   const accounts = new Map(), collapsed = new Set();
-  const groups = {cash:'Cash', credit:'Credit cards', investment:'Investments', business:'Business'};
+  const views = {personal:'Personal accounts', business:'Business accounts', all:'All accounts'};
+  const groups = {cash:'Cash', credit:'Credit cards', investment:'Investments', business:'Business', inactive:'Inactive'};
   const bankMarks = new Map([
     ['Bank of America',['BA','rose']], ['Chase',['Ch','blue']], ['Fidelity',['F','mint']],
     ['CIT Bank',['CT','lilac']], ['Citi',['Ci','blue']], ['Capital One',['C1','rose']],
@@ -69,7 +70,14 @@
   const shortName = a => primary(a) + (a.mask ? ' · ' + a.mask : '');
   const subtitle = a => a.calculated ? 'Calculated' : (a.mask ? a.mask + ' · ' : '') + a.name;
   const fullName = a => a.calculated ? a.name : shortName(a) + ' · ' + a.name;
-  const groupOf = a => a.business ? 'business' : a.kind;
+  const groupOf = a => a.inactive ? 'inactive' : a.business && view === 'all' ? 'business' : a.kind;
+  function filterAccounts() {
+    accounts.clear();
+    for (const a of snapshot.accounts) {
+      if (view === 'all' || (!a.inactive && (view === 'business') === a.business)) accounts.set(a.id, a);
+    }
+    if (!accounts.has(selected)) selected = '';
+  }
   const countLabel = n => n.toLocaleString('en-US') + (n === 1 ? ' transaction' : ' transactions');
 
   function money(value, activity = false) {
@@ -102,10 +110,11 @@
   }
   function drawAccounts() {
     const scroll = nav.scrollTop;
-    const all = accountButton('', 'all', icon('all'), 'All accounts', span('total', String(accounts.size)));
+    const total = accounts.size + (accounts.size === 1 ? ' account' : ' accounts');
+    const all = accountButton('', 'all', icon('all'), 'All transactions', span('total', total));
     nav.replaceChildren(all);
     for (const [key, label] of Object.entries(groups)) {
-      const items = snapshot.accounts.filter(a => groupOf(a) === key);
+      const items = [...accounts.values()].filter(a => groupOf(a) === key);
       if (!items.length) continue;
       const head = node('button', 'group', label, icon('down'));
       const list = node('div', 'accountList');
@@ -174,9 +183,9 @@
   function render(keepPosition = false) {
     if (!snapshot) return;
     const a = accounts.get(selected), scroll = ledger.scrollTop;
-    scope.textContent = a ? shortName(a) : 'All accounts';
+    scope.textContent = a ? shortName(a) : views[view];
     scope.disabled = !a && !compact.matches;
-    scope.title = compact.matches ? 'Choose account' : a ? 'Show all accounts' : '';
+    scope.title = compact.matches ? 'Choose account' : a ? 'Show ' + views[view].toLowerCase() : '';
     scope.setAttribute('aria-label', [scope.textContent,scope.title].filter(Boolean).join(', '));
     byId('balance').hidden = !a;
     byId('balance').replaceChildren(...(a ? [money(a.balance)] : []));
@@ -195,9 +204,11 @@
     for (const t of snapshot.transactions) {
       if ((selected && t.accountId !== selected) || (onlyPending && !t.pending) || !inPeriod(t)) continue;
       const account = accounts.get(t.accountId);
+      if (!account) continue;
       const source = shortName(account) + (account.business ? ' · Business' : '');
       if (words.length) {
-        const text = [t.name, t.detail, fullName(account), groups[groupOf(account)], t.date].join(' ').toLowerCase();
+        const text = [t.name, t.detail, fullName(account), groups[account.kind],
+          account.business ? 'Business' : 'Personal', t.date].join(' ').toLowerCase();
         if (!words.every(word => text.includes(word))) continue;
       }
       if (t.date !== previous) {
@@ -218,12 +229,15 @@
       count++;
     }
     byId('count').textContent = countLabel(count);
-    if (!count) {
+    if (!accounts.size && snapshot.accounts.length) {
+      fragment.append(empty('No ' + views[view].toLowerCase(), 'Choose a different account view.',
+        'Show all accounts', () => switchView('all')));
+    } else if (!count) {
       const filtered = words.length || range.value !== 'all' || onlyPending;
       const title = !accounts.size ? 'Accounts unavailable' : filtered ? 'No matching transactions' : 'No saved transactions';
       const message = !accounts.size ? 'Check sync status for details.' : filtered ?
         'Try a different search or date range.' : 'There’s no activity in the saved history for this selection.';
-      fragment.append(empty(title, message, filtered ? 'Clear filters' : !a ? 'Reload' : 'Show all accounts',
+      fragment.append(empty(title, message, filtered ? 'Clear filters' : !a ? 'Reload' : 'Show all transactions',
         filtered ? clearFilters : !a ? reload : () => choose('')));
     }
     ledger.replaceChildren(fragment);
@@ -267,7 +281,7 @@
   }
   function showSync() {
     const sources = new Map();
-    for (const a of accounts.values()) {
+    for (const a of snapshot.accounts) {
       if (!sources.has(a.institution) || a.warning) sources.set(a.institution,a);
     }
     const list = node('dl','');
@@ -278,7 +292,7 @@
     const issues = snapshot.issues.map(issue => node('p','warning',issue));
     if (failed) issues.unshift(node('p','warning','Reload failed. Showing earlier data.'));
     show('Sync status',
-      node('p','','Last successful source updates. Reload reads the saved data on this Mac.'),
+      node('p','','Last successful source updates across all accounts. Reload reads the saved data on this Mac.'),
       ...issues, list, node('p','','Last read ' + timestamp.format(new Date(snapshot.asOf)) + '. Apple balances are calculated from Wallet activity.'));
   }
 
@@ -286,13 +300,25 @@
     byId('reload').disabled = value;
     ledger.setAttribute('aria-busy',String(value));
   }
+  const viewButtons = document.querySelectorAll('#views button');
+  function switchView(next) {
+    view = next;
+    selected = '';
+    for (const button of viewButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.view === view));
+    }
+    if (!snapshot) return;
+    filterAccounts();
+    nav.scrollTop = 0;
+    drawAccounts();
+    render();
+  }
+  for (const button of viewButtons) button.onclick = () => switchView(button.dataset.view);
   window.receiveCompass = data => {
     if (dialog.open) dialog.close();
     snapshot = data;
     failed = false;
-    accounts.clear();
-    for (const a of data.accounts) accounts.set(a.id,a);
-    if (!accounts.has(selected)) selected = '';
+    filterAccounts();
     drawAccounts();
     render(true);
     loading(false);

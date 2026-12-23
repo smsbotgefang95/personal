@@ -56,10 +56,12 @@ def _time(value):
     return None
 
 
-def _business(account):
+def _business(source, account):
     # Use explicit account labels only. Never infer tax treatment from activity.
-    names = " ".join(account.get(k) or "" for k in ("name", "official_name"))
-    return bool(re.search(r"\b(?:business|llc|corporation|corp)\b", names, re.IGNORECASE))
+    labels = [account.get(k) or "" for k in ("name", "official_name")]
+    if source == "ins_115610" and any(name.strip().casefold() == "bia-edge" for name in labels):
+        return True
+    return bool(re.search(r"\b(?:business|llc|corporation|corp)\b", " ".join(labels), re.IGNORECASE))
 
 
 def _bank(source, data, attempt, now):
@@ -80,16 +82,23 @@ def _bank(source, data, attempt, now):
 
     institution = INSTITUTIONS.get(source, "Bank")
     accounts, transactions, currency, issues = {}, [], {}, []
+    active = {row["account_id"] for row in data["transactions"].values()}
+    active.update(row["account_id"] for row in data.get("holdings", []))
     for account in data["accounts"]:
         key = account["account_id"]
         balance = account["balances"]
         currency[key] = None if balance.get("unofficial_currency_code") else balance.get("iso_currency_code")
         kind = {"credit": "credit", "loan": "credit", "investment": "investment"}.get(account["type"], "cash")
         current = _usd(balance, "current", -1 if kind == "credit" else 1)
+        business = _business(source, account)
+        # Only an investment feed can confirm both holdings and activity.
+        inactive = (investing and kind == "investment" and not business and not warning
+                    and current == 0 and key not in active)
         accounts[key] = {
             "id": _id(source, key), "institution": institution,
             "name": _label(account.get("name") or account.get("official_name")) or "Account",
-            "mask": (account.get("mask") or "")[-4:], "kind": kind, "business": _business(account),
+            "mask": (account.get("mask") or "")[-4:], "kind": kind, "business": business,
+            "inactive": inactive,
             "balance": current, "calculated": False,
             "updatedAt": last.isoformat(timespec="seconds") if last else None,
             "warning": warning or ("USD balance unavailable" if current is None else ""),
@@ -130,7 +139,7 @@ def _wallet(state, now):
     for name in ("Apple Card", "Apple Cash"):
         accounts[name] = {
             "id": _id("wallet", name), "institution": "Apple Wallet", "name": name, "mask": "",
-            "kind": "credit" if name == "Apple Card" else "cash", "business": False,
+            "kind": "credit" if name == "Apple Card" else "cash", "business": False, "inactive": False,
             "balance": state["balances"][name], "calculated": True,
             "updatedAt": updated.isoformat(timespec="seconds"), "warning": warning,
         }
