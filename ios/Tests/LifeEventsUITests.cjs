@@ -6567,11 +6567,11 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
   assert.deepEqual(actual,[command,true,1,end])
 })
 
-test('First Paragraph tap after Aa restores the caret without a body tap', async t => {
+test('First Paragraph tap with visible toolbar preserves the caret without a body tap', async t => {
   const {click,select} = await screen(t,true)
   await click('compose')
   const toggle = select('[data-page=format]')
-  toggle.click()
+  assert.ok(toggle.hidden)
   const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
   box.tabIndex = 0
   box.innerHTML = '<div>First<br>Second</div>'
@@ -6580,10 +6580,7 @@ test('First Paragraph tap after Aa restores the caret without a body tap', async
   selection.collapse(text, 6)
   const down = el => el.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
   box.dispatchEvent(new w.KeyboardEvent('keyup',{key:'d'}))
-  toggle.focus()
-  selection.removeAllRanges()
-  assert.equal(down(toggle),false)
-  toggle.click()
+  assert.equal(select(".le-format").hidden,false)
   assert.equal(doc.activeElement,box)
   const commands = []
   doc.execCommand = cmd => commands.push([cmd,selection.anchorNode === text,selection.anchorOffset])
@@ -6807,7 +6804,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) {
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(data().events[0].notes,'Earlier text')
     await click('back')
-    assert.match(select('.le-detail').textContent,/Earlier text/)
+    assert.match(select(journal ? ".le-stream" : ".le-detail").textContent,/Earlier text/)
   })
 }
 
