@@ -278,7 +278,7 @@ window.JournalPeople = (() => {
         groups.scrollTop = offset
       }
       function draw() {
-        const term = key(search.value)
+        const term = key(search.value.trimStart().replace(/^[#＃]+/, ''))
         groups.replaceChildren()
         buttons.clear()
         const sections = new Map()
