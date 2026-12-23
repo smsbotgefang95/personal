@@ -2769,7 +2769,13 @@
     buttons.forEach(button => mediaObserver.observe(button))
   }
 
+  function inlineMemory() {
+    if (!window.lifeMacPicker || state.view !== 'read') return false
+    const x = get(state.ref)
+    return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
+  }
   function detail() {
+    const writing = inlineMemory() ? create() : ''
     const x = get(state.ref)
     const note = displayNote(x)
     cover(
@@ -2779,7 +2785,7 @@
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${entryFooter(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${writing ? `<div class="le-split le-detail-header">${tags(x,true,true)}</div>${writing}<div class="le-memory-map"></div>` : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}`}${entryFooter(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -3612,7 +3618,7 @@
   let drafts = {}, draftKey, draftsReadable = true, pendingDraft = Promise.resolve(true)
   const draftLocation = browser ? 'in this tab' : 'on this device'
   const isJournalEditor = () => state.view === 'new' ? state.ref === 'journal'
-    : state.view === 'edit' && get(state.ref)?.journal
+    : inlineMemory() || state.view === 'edit' && get(state.ref)?.journal
   function loadDrafts() {
     try {
       const value = browser ? sessionStorage.getItem('life-journal-drafts') ?? '{}' : replica.drafts
@@ -3717,12 +3723,13 @@
     tools.insertAdjacentHTML('afterbegin', '<div class="le-memory-strip"></div>')
     tools.insertAdjacentHTML('beforeend', '<div class="le-memory-actions">' +
       btn('askDelete','', 'le-delete', '', 'aria-label="Delete entry" title="Delete entry"') +
-      btn('back','Done','le-header-save') + '</div>')
+      btn(editor ? 'save' : 'back','Done','le-header-save') + '</div>')
     const strip = tools.querySelector('.le-memory-strip')
     const icon = mountWritingToolbar(tools.querySelector('.le-header-save'), false, strip)
     tools.querySelector('.le-memory-actions .le-delete').innerHTML = icon('trash',19)
     strip.after(tools.querySelector('[data-page=format]'))
     strip.querySelector('[data-page=more]').innerHTML = icon('details',20)
+    if (editor) return icon
     for (const control of app.querySelectorAll('.le-leading [data-page=date], .le-entry-tools [data-page]')) {
       control.onclick = () => {
         if (saving || state.view !== 'read') return
@@ -3758,7 +3765,7 @@
     const {date, entryTime, journalPlace} = form.elements
     const files = editor.files
     const areaPanel = form.querySelector('#le-choices')
-    const pageIcon = mountWritingToolbar($('.le-header-save'), areaPanel)
+    const pageIcon = inlineMemory() ? mountMemoryToolbar() : mountWritingToolbar($('.le-header-save'), areaPanel)
     const button = name => $('[data-page="'+name+'"]')
     const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
     const panel = document.createElement('div')
@@ -3934,16 +3941,21 @@
       else scroller.scrollTop = 0
       results.hidden = name !== 'place'
       if (name === 'place') {
+        main.querySelector('.le-memory-map')?.replaceChildren()
         journalPlace.focus()
         lookupPlace()
       } else {
         ++placeGeneration
         clearTimeout(placeTimer)
         results.replaceChildren()
-        mountMap(results)
+        const map = main.querySelector('.le-memory-map')
+        if (map) {
+          map.innerHTML = inlineMap({raw:{...editor.raw,journalPlace:journalPlace.value,journalPin:editor.location.pin}})
+        }
+        mountMap(map || results)
       }
     }
-    show(!browser && bar ? 'format' : null)
+    show(!inlineMemory() && !browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
       button(key).onclick = () => openTool(['tags','people','mood'].includes(key) || element.hidden ? key : null)
@@ -4151,7 +4163,7 @@
   }
 
   function create() {
-    const mode = state.view
+    const mode = inlineMemory() ? 'edit' : state.view
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
     const journal = isJournalEditor()
     if (journal) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
@@ -4392,7 +4404,7 @@
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
-    if (memoryTools) mountMemoryToolbar()
+    if (memoryTools && !editor) mountMemoryToolbar()
     if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
     mountMap(main)
     void loadMedia(main)
@@ -4402,7 +4414,7 @@
     editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()
     if (editor && $('.page-options')) {
-      if (!state.direct) $('#le-editor [name=title]').focus({preventScroll:true})
+      if (!memoryTools && !state.direct) $('#le-editor [name=title]').focus({preventScroll:true})
       app.setAttribute('data-page-editor','')
       mountWritingPage()
     }
@@ -4449,6 +4461,10 @@
   async function save() {
     if (!editor || saving) return
     let op
+    if (inlineMemory() && !drafts[draftKey]) {
+      undo()
+      return render(state.offset)
+    }
     try {
       op = editor.save()
     } catch (error) {
@@ -4519,8 +4535,8 @@
 
   function askDelete() {
     const item = get(state.ref)
-    const reading = state.view === 'read'
-    if (!item || (reading ? item.raw.decision : state.view !== 'edit' || !item.journal || !editor)) return
+    const reading = state.view === 'read' && !editor
+    if (!item || (reading ? item.raw.decision : !inlineMemory() && state.view !== 'edit' || !item.journal || !editor)) return
     const message = (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.'
     confirmDeletion(item.raw.title || item.title, message, 'Delete entry', () => {
       const current = get(item.id)
@@ -4592,7 +4608,19 @@
       if (name === 'format') focusDirect({field:'notes'})
       return
     }
-    if (editor && !['back', 'save', 'discard'].includes(action)) return
+    if (editor && !['back', 'save', 'discard'].includes(action)) {
+      if (!inlineMemory()) return
+      if (action === 'edit') return $('[data-page=tags]').click()
+      if (action === 'lesson') {
+        const more = $('[data-page=more]')
+        if (more.getAttribute('aria-expanded') !== 'true') more.click()
+        const lesson = $('#le-editor [name=lesson]')
+        lesson.closest('details').open = true
+        lesson.focus()
+        return
+      }
+      if (action !== 'bookmark' && drafts[draftKey] && !await leaveDraft(false)) return
+    }
     if (action === 'tagExplorer' && explorer) {
       change(action)
       state.explore = explorer.initial()
@@ -5079,6 +5107,10 @@
           const x = get(value)
           if (!x) return
           await replica.enqueue(Journal.patch(x.raw, { bookmarked: !x.fav }))
+          if (inlineMemory()) {
+            rebuild()
+            $('.le-entry-tools .le-star').outerHTML = star(get(value))
+          }
           if(['lessons','fwPage','fwOrdinary'].includes(state.view)) render(scroller.scrollTop)
           notify(x.fav ? 'Bookmark removed' : 'Bookmarked')
           if (!browser) replica.sync()

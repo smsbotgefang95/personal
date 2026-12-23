@@ -265,7 +265,7 @@ const photoFile = 'A0000000-1111-4222-8333-444444444444.png'
 const audioFile = 'B0000000-1111-4222-8333-444444444444.wav'
 function attachmentPreviews(select) {
   return Array.from(select('.page-previews').querySelectorAll('button[data-media]'),
-    button => [button.dataset.media,button.textContent])
+    button => [button.dataset.media,button.getAttribute("aria-label") ?? button.textContent])
 }
 async function saveWithAttachments({select,click,field,data},kind,files) {
   field('title','Media')
@@ -7717,4 +7717,25 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   await click('quick-place','sample')
   assert.equal(select('[name=title]').value,'Example')
   assert.equal(select('[name=journalPlace]').closest('label').hidden,false)
+})
+test('Mac edits inside Memory without replacing the form',async t=>{
+  const {click,select,remote,data,field}=await screen(t,false)
+  select('main').ownerDocument.defaultView.lifeMacPicker=true
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  await click('read','first')
+  const form=select('.le-detail #le-editor')
+  assert.ok(form)
+  field('title','New title')
+  field('notes','Updated 中文')
+  form.dispatchEvent(new form.ownerDocument.defaultView.Event("input",{bubbles:true}))
+  for(const name of ['date','place','more','format']){
+    select('[data-page='+name+']').click()
+    assert.equal(select('#le-editor'),form)
+  }
+  await click('bookmark','first')
+  assert.equal(select('#le-editor'),form)
+  await click('save')
+  assert.equal(data().events[0].title,'New title')
+  assert.equal(data().events[0].notes,'Updated 中文')
+  assert.ok(data().events[0].bookmarked)
 })
