@@ -7853,6 +7853,7 @@ for (const phone of [false,true]) test('Timeline photo picker only, phone='+phon
   const before=copy(data().events[0])
   const w=select('main').ownerDocument.defaultView
   w.lifeMacPicker=!phone
+  let compactRequests=0
   w.HTMLDialogElement.prototype.close=function(){
     this.open=false
     this.dispatchEvent(new w.Event('close'))
@@ -7862,8 +7863,9 @@ for (const phone of [false,true]) test('Timeline photo picker only, phone='+phon
   api.postMessage=async msg=>{
     if(msg.op==='pickAttachment') {
       assert.equal(msg.audio,false)
-      return {name:photoFile}
+      return {name:photoFile,preview:'YWJj'}
     }
+    if (!phone && msg.op==='mediaPreview' && msg.compact) compactRequests++
     if(msg.op==='journalAttachment') return photoFile
     return send(msg)
   }
@@ -7885,6 +7887,7 @@ for (const phone of [false,true]) test('Timeline photo picker only, phone='+phon
   }
   for(let i=0;i<30 && !bridge.pushes.length;i++) await new Promise(resolve=>setTimeout(resolve,5))
   assert.equal(select('.page-capture'),null)
+  assert.equal(compactRequests,0)
   assert.deepEqual(data().events[0],{...before,journalFiles:[existing,photoFile]})
 })
 

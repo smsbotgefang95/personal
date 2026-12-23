@@ -3616,9 +3616,9 @@
     if (window.lifeFastCache) native({op:'photoTime',stage,ms}).catch(() => {})
   }
   let preparedPhoto
-  function preparePhoto(name) {
+  function preparePhoto(name,preview) {
     if (!browser && state.view === 'timeline' && /[.](jpeg|png|gif|heic)$/i.test(name))
-      preparedPhoto = {name, result:native({op:'mediaPreview',name,compact:true}).catch(() => null)}
+      preparedPhoto = {name, result:preview ? Promise.resolve(preview) : native({op:'mediaPreview',name,compact:true}).catch(() => null)}
   }
   async function nativeExchange(input) {
     if (input.op === 'pull' && window.lifeFastCache) {
@@ -3961,7 +3961,7 @@
     const write = async () => {
       try {
         if (op) {
-          await replica.enqueue(op)
+          await replica.enqueue(op, !browser && !!op.fields.journalFiles)
           owner.accepted(op.fields)
           replica.sync(!browser)
           rebuild()
@@ -4422,10 +4422,13 @@
     previews.className = 'page-previews'
     box.closest('.le-field').after(previews)
     function attachmentChanged() {
-      renderFiles()
       form.dispatchEvent(new Event('input',{bubbles:true}))
       // A completed picker or unlink is a discrete edit, with no typing delay.
       if (editTimer) flushEdit()
+      // Queue the durable edit before requesting full-resolution thumbnails.
+      if (window.lifeMacPicker && inlineMemory()) {
+        requestAnimationFrame(() => { if (form.isConnected) renderFiles() })
+      } else renderFiles()
     }
     function renderFiles() {
       const imported = editor.imported
@@ -4496,9 +4499,9 @@
     dialog.onclose = stop
 
     dialog.querySelector('.cancel').onclick = () => dialog.close()
-    function finishAttachment(name,token) {
+    function finishAttachment(name,token,preview) {
       if (!name || !dialog.open || token !== generation || !dialog.isConnected) return
-      preparePhoto(name)
+      preparePhoto(name,preview)
       accept(name, dialog, status)
     }
     async function chooseMacFile(audio,token) {
@@ -4509,7 +4512,7 @@
         if (!dialog.open || token !== generation || result.cancelled) return
         if (result.error === 'size') status.textContent = 'Choose a nonempty file up to 12 MB.'
         else if (result.error === 'format') status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-        else if (result.name) { if (!audio) photoTime(0,Number(result.selected)); finishAttachment(result.name,token) }
+        else if (result.name) { if (!audio) photoTime(0,Number(result.selected)); finishAttachment(result.name,token,result.preview) }
         else throw new Error('Missing attachment')
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
@@ -4939,6 +4942,7 @@
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
   })
+  if (!browser) main.classList.add('le-native-timeline')
   if (window.lifeMacPicker) {
     main.classList.add('le-mac-timeline')
     // WebKit retains the caret while another window is active.

@@ -680,16 +680,17 @@ const Journal = (() => {
       throw new Error('Couldn’t confirm the update. Sync and check People before trying again.')
     await accept(answer)
   }
-  async function stats(cache) {
+  async function stats(cache, nativeReceipt = false) {
     const view = project(cache).data
-    const ids = view.events.map((e) => e.id).sort()
     const receipt = {
       revision: cache.revision,
-      events: ids.length,
+      events: view.events.length,
       pending: cache.pending.length,
       visible: view.events.filter((e) => !hidden(e, view) && !e.archived).length,
     }
-    if (globalThis.crypto?.subtle) {
+    // The native writer computes this digest from the actual persisted IDs.
+    if (!nativeReceipt && globalThis.crypto?.subtle) {
+      const ids = view.events.map((e) => e.id).sort()
       const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ids)))
       receipt.idsSha256 = Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')
     }
@@ -730,7 +731,7 @@ const Journal = (() => {
       const work = this.tail.then(async () => {
         const next = update(this.cache)
         if (!next || equal(next, this.cache)) return
-        const receipt = await stats(next)
+        const receipt = await stats(next, deferRender && globalThis.lifeFastCache === true)
         const saved = await this.call({ op: 'write', cache: { ...next, stats: receipt } })
         check(saved?.ok)
         this.cache = next
