@@ -3518,6 +3518,8 @@ body {
   /* Let each tag wrap with its own chevron, even across multiple paths. */
   #le-journal .le-entry-links .le-trail { display:contents }
   #le-journal .le-entry-links .le-peers { flex-basis:100% }
+  #le-journal .le-entry-links .le-names { flex-flow:row wrap; gap:2px 8px }
+  #le-journal .le-entry-links .le-person { flex:none; max-width:100%; box-sizing:border-box }
   #le-journal .le-story-heading .le-timeline-tools {
     display:grid;
     grid-template-columns:repeat(7,minmax(0,1fr));
