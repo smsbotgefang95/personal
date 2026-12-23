@@ -223,6 +223,13 @@ body [hidden],
   }
 }
 
+/* Match the Mac Timeline column while retaining the entries' natural alignment. */
+#le-journal[data-view='timeline'] :is(#le-heading, .le-stream) {
+  width: 100%;
+  max-width: 800px;
+  margin-inline: auto;
+}
+
 /* Match the native timeline's uniform-height numerals and first title line. */
 #le-journal[data-view='timeline'] .le-story .le-date {
   font-family: "Times New Roman", serif;
