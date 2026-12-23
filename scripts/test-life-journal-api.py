@@ -230,6 +230,35 @@ class JournalTests(unittest.TestCase):
             self.assertEqual(before,[f.read_bytes() for f in (food,tracker)])
             self.assertFalse(self.path.exists())
 
+    def test_foreground_changes(self):
+        import time
+        def change(kind, token=TOKEN, revision=1, **fields):
+            return self.request("POST", token=token, extras=[("X-Life-Action", "changes")],
+                                data=dict(kind=kind, revision=revision, **fields))
+        self.assertEqual(self.push()[0], 200)
+        self.assertEqual(change("watch", token=None)[0], 401)
+        name = "00000000-0000-4000-8000-000000000000.png"
+        event = dict(SOURCE["events"][0], journalFiles=[name])
+        self.assertEqual(change("event", index=1, event=event)[0], 400)
+        self.assertEqual(change("event", index=0, event={"id":event["id"],"date":"legacy"})[0], 422)
+        with ThreadPoolExecutor(1) as pool:
+            watching = pool.submit(change, "watch", SECOND)
+            for _ in range(100):
+                if "iphone" in journal._waiters:
+                    break
+                time.sleep(.01)
+            self.assertIn("iphone", journal._waiters)
+            self.assertEqual(change("watch", SECOND)[0], 429)
+            self.assertEqual(change("event", index=0, event=event, name=name, preview="AQID"),
+                             (200, {"revision":2}))
+            self.assertEqual(watching.result(timeout=2), (200, dict(server=2,index=0,event=event,name=name,preview="AQID")))
+        self.assertEqual(change("event", index=0, event=event)[0], 409)
+        expected = deepcopy(SOURCE)
+        expected["events"][0] = event
+        self.assertEqual(self.request()[1]["data"], expected)
+        self.assertEqual(self.push(2, expected)[0], 200)
+        self.assertEqual(change("watch", SECOND), (200, {"server":3}))
+
     def test_dashboard(self):
         self.assertEqual(self.push()[0], 200)
         def ack(token, **fields):

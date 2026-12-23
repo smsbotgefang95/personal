@@ -23,6 +23,7 @@ import re
 import secrets
 import stat
 import sys
+import threading
 import tempfile
 import time
 
@@ -608,6 +609,93 @@ def body(request, *, empty=False, action=False, media=False):
         return 400, {"error": "invalid_snapshot"}
 
 
+# The service is one threaded process. The disk snapshot remains authoritative.
+# Keep at most one ephemeral preview, never in journal history or public files.
+_changed = threading.Event()
+_recent = None
+_waiters = set()
+
+
+def published(root, label, result, change=None):
+    global _changed, _recent
+    if result[0] == 200:
+        revision = result[1]["revision"]
+        _recent = (root, revision, change)
+        previous, _changed = _changed, threading.Event()
+        previous.set()
+        try:
+            for recipient in push_devices(root):
+                if recipient != label:
+                    life_push.delivery.enqueue(recipient, revision, push_destination, push_result)
+        except Exception:
+            pass  # The write is already durable.
+    return result
+
+
+def changes(request, fields):
+    revision = fields.get("revision")
+    if type(revision) is not int or not 0 < revision < 2**53:
+        return 400, {"error": "invalid_revision"}
+    with locked() as root:
+        label = authorized(root, request.headers)
+        if label not in ("mac", "iphone"):
+            return 401, {"error": "device_required"}
+        current = load(root)
+        if fields.get("kind") == "event":
+            if revision != current["revision"]:
+                return 409, current
+            index, event = fields.get("index"), fields.get("event")
+            events = current["data"]["events"]
+            if (type(index) is not int or not 0 <= index < len(events)
+                    or not isinstance(event, dict) or event.get("id") != events[index]["id"]):
+                return 400, {"error": "invalid_event"}
+            change = {"index": index, "event": event}
+            name, preview = fields.get("name"), fields.get("preview")
+            if (isinstance(name, str) and MEDIA_NAME.fullmatch(name)
+                    and isinstance(event.get("journalFiles"), list) and name in event["journalFiles"]
+                    and not event.get("deletedAt") and isinstance(preview, str)
+                    and len(preview) <= 131072 and re.fullmatch(r"[A-Za-z0-9+/]+=*", preview)):
+                change.update(name=name, preview=preview)
+            events[index] = event
+            try:
+                validate(current["data"])
+            except ValueError:
+                return 400, {"error": "invalid_event"}
+            result = published(root, label, save(root, revision, current["data"]), change)
+            if result[0] != 200:
+                return result
+            return 200, {"revision": result[1]["revision"]}
+        if fields.get("kind") != "watch":
+            return 400, {"error": "invalid_action"}
+        signal = _changed
+        wait = current["revision"] == revision
+        if wait:
+            if label in _waiters:
+                return 429, {"error": "already_waiting"}
+            _waiters.add(label)
+    # Never hold the file lock while waiting. Reauthenticate before disclosing data.
+    try:
+        if wait:
+            signal.wait(8)
+    finally:
+        with locked() as root:
+            if wait:
+                _waiters.discard(label)
+    with locked() as root:
+        if authorized(root, request.headers) != label:
+            return 401, {"error": "device_required"}
+        latest = load(root)
+        version = latest["revision"]
+        reply = {"server": version}
+        if (_recent and _recent[:2] == (root, version) and _recent[2]
+                and version == revision + 1):
+            change = _recent[2]
+            events = latest["data"]["events"]
+            if change["index"] < len(events) and events[change["index"]] == change["event"]:
+                reply.update(change)
+        return 200, reply
+
+
 def process(request, time_totals=None, activities=None, shopping=None, business=None, joy=None):
     if request.command not in ("GET", "POST"):
         return 405, {"error": "method_not_allowed"}
@@ -644,6 +732,14 @@ def process(request, time_totals=None, activities=None, shopping=None, business=
             with locked() as root:
                 return manage_browser(root, headers, web[0])
     actions = headers.get_all("X-Life-Action", [])
+    if actions == ["changes"]:
+        if web or request.command != "POST":
+            return 403, {"error": "native_required"}
+        with locked() as root:
+            if authorized(root, headers) not in ("mac", "iphone"):
+                return 401, {"error": "device_required"}
+        code, fields = body(request, action=True, media=True)
+        return (code, fields) if code != 200 else changes(request, fields)
     if actions == ["media"]:
         if request.command != "POST" or web:
             return 403, {"error": "native_required"}
@@ -711,16 +807,7 @@ def process(request, time_totals=None, activities=None, shopping=None, business=
             return 401, {"error": "device_required"}
         if web and not remaining(browser_access(root, label, headers)[1]):
             return 423, {"error": "code_required"}
-        result = save(root, value["revision"], value["data"])
-        if result[0] == 200:
-            # The journal is already durable. Notification failures must never fail a save.
-            try:
-                for recipient in push_devices(root):
-                    if recipient != label:
-                        life_push.delivery.enqueue(recipient, result[1]["revision"], push_destination, push_result)
-            except Exception:
-                pass
-        return result
+        return published(root, label, save(root, value["revision"], value["data"]))
 
 
 def handle(request, time_totals=None, activities=None, shopping=None, business=None, joy=None):
