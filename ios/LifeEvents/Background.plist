@@ -3,4 +3,6 @@
 <plist version="1.0"><dict>
 <key>UIBackgroundModes</key><array><string>fetch</string><string>remote-notification</string></array>
 <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>$(PRODUCT_BUNDLE_IDENTIFIER).refresh</string></array>
+<key>NSLocalNetworkUsageDescription</key><string>Send encrypted full-size photos directly between your iPhone and Mac while Timeline is open.</string>
+<key>NSBonjourServices</key><array><string>_lc-photo._tcp</string></array>
 </dict></plist>
