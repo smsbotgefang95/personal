@@ -4243,7 +4243,7 @@
       panel.after(options)
     }
     const summary = document.createElement('div')
-    summary.className = 'page-summary'
+    summary.className = 'page-summary le-cats le-entry-links'
     if (inlineMemory()) box.closest('.le-field').after(summary)
     else options.before(summary)
     const sections = {...groups}
@@ -4270,7 +4270,31 @@
       }
       for (const [name,group] of Object.entries(groups)) {
         const labels = [...group.querySelectorAll('[role=group] > span > span:first-child')]
-        chip(name, button(name).title, labels.map(el => el.textContent).join(', '))
+        if (name === 'areas') {
+          chip(name, button(name).title, labels.map(el => el.textContent).join(', '))
+          continue
+        }
+        button(name).classList.toggle('filled', labels.length > 0)
+        if (!labels.length) continue
+        const row = document.createElement('div')
+        row.className = 'le-link-row'
+        row.innerHTML = timelineShortcut({id:''}, name, button(name).title)
+        if (name === 'tags') {
+          const entryTags = labels.map(el => el.dataset.tagName || el.textContent)
+          const ids = uniq(entryTags.map(t => areas.indexOf(tagAreas.get(t.toLowerCase()))).filter(id => id >= 0))
+          row.insertAdjacentHTML('beforeend', '<div class="le-link-values">' +
+            cardPaths({entryTags}, sortedAreaIds(ids)) + '</div>')
+        } else {
+          row.insertAdjacentHTML('beforeend', peerRow({people: labels.map(el => el.textContent)}, false))
+        }
+        // Timeline buttons edit the draft here instead of navigating to filters.
+        for (const item of row.querySelectorAll('button')) {
+          delete item.dataset.do
+          delete item.dataset.value
+          item.dataset.summary = name
+          item.onclick = () => openTool(name)
+        }
+        summary.append(row)
       }
       chip('place','Location',journalPlace.value.trim())
       button('more').classList.toggle('filled', Boolean(sections.more.querySelector('#le-picked > *') ||
@@ -4283,7 +4307,7 @@
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
       if (state.timelineEdit) {
         const time = journalTime({journal:true,raw:{entryTime:entryTime.value}})
-        $('.le-inline-story .le-cats').textContent = [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
+        $('.le-inline-story .le-cats:not(.page-summary)').textContent = [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
       }
       box.toggleAttribute('data-empty', !box.textContent.trim())
       if (event?.target !== box) refreshSummary()
