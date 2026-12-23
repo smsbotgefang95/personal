@@ -4259,10 +4259,37 @@
       extras.textContent = files.length ? 'Attachments sync after saving.' : ''
     }
     renderFiles()
+    button('photo').onclick = photoChooser(form, button('photo').title, dialog => {
+      if (inlineMemory()) {
+        show(null)
+        panel.after(dialog)
+        dialog.show()
+      } else dialog.showModal()
+    }, (name, dialog) => {
+      files.push(name)
+      attachmentChanged()
+      dialog.close()
+    })
+  }
+
+  function timelinePhoto(item) {
+    const raw = item.raw
+    const open = photoChooser(main, 'Add photo', dialog => {
+      dialog.setAttribute('aria-label','Add photo')
+      dialog.addEventListener('close', () => dialog.remove(), {once:true})
+      dialog.showModal()
+    }, (name, dialog, status) => {
+      const journalFiles = [...(raw.journalFiles ?? []), name]
+      return saveTimelineSelection(dialog, raw, {journalFiles}, message => { status.textContent = message })
+    })
+    open()
+  }
+
+  function photoChooser(host, title, present, accept) {
     const dialog = document.createElement('dialog')
     dialog.className = 'page-capture'
     dialog.innerHTML = '<strong></strong><p>Attachments sync after saving. Up to 12 MB each.</p><video muted playsinline autoplay hidden></video><p role="status"></p><button type="button" class="record" hidden></button><button type="button" class="choose">Choose file</button><button type="button" class="cancel">Cancel</button>'
-    form.append(dialog)
+    host.append(dialog)
     const video = dialog.querySelector('video'), status = dialog.querySelector('[role=status]')
     const record = dialog.querySelector('.record'), choose = dialog.querySelector('.choose')
     // Keep the input mounted while iOS Photos or Files covers the web view.
@@ -4284,10 +4311,8 @@
 
     dialog.querySelector('.cancel').onclick = () => dialog.close()
     function finishAttachment(name,token) {
-      if (!name || !dialog.open || token !== generation || !form.isConnected) return
-      files.push(name)
-      attachmentChanged()
-      dialog.close()
+      if (!name || !dialog.open || token !== generation || !dialog.isConnected) return
+      accept(name, dialog, status)
     }
     async function chooseMacFile(audio,token) {
       choose.disabled = record.disabled = true
@@ -4320,12 +4345,12 @@
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
-    button('photo').onclick = () => {
+    return () => {
       if (dialog.open) return dialog.close()
       const mode = 'photo'
       const audio = mode === 'audio'
       const token = ++generation
-      dialog.querySelector('strong').textContent = button(mode).title
+      dialog.querySelector('strong').textContent = title
       status.textContent = ''
       video.hidden = true
       record.hidden = mode === 'photo' || !navigator.mediaDevices?.getUserMedia
@@ -4393,11 +4418,7 @@
           status.textContent = 'Capture unavailable. Check permissions or choose a file.'
         } finally { record.disabled = false }
       }
-      if (inlineMemory()) {
-        show(null)
-        panel.after(dialog)
-        dialog.show()
-      } else dialog.showModal()
+      present(dialog)
     }
   }
 
@@ -5005,10 +5026,11 @@
     let offset = 0
     const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
     const targetEntry = inStream && value && get(value)
-    if (['quick-tags','quick-people'].includes(action) && targetEntry?.journal) {
+    if (['quick-tags','quick-people','quick-photo'].includes(action) && targetEntry?.journal) {
       if (editor && !await leaveDraft(false)) return
       const item = get(value)
       if (!item) return
+      if (action === 'quick-photo') return timelinePhoto(item)
       return action === 'quick-people' ? timelinePeople(item) : timelineTags(item)
     }
     const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
