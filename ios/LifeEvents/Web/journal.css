@@ -3653,3 +3653,28 @@ body {
   font-family: "Times New Roman", serif;
   margin-top: -2px;
 }
+
+/* Mac Timeline: balance the date rail with an equal gutter for actions. */
+#le-journal[data-view='timeline']:has(#le-content.le-mac-timeline) {
+  & #le-cover { justify-content:center }
+  & #le-cover::after {
+    background:linear-gradient(90deg, transparent, var(--sky) 42% 58%, transparent);
+  }
+  & #le-heading { max-width:100%; text-align:center }
+  & :is(.le-datebar, .lc-timeline-tools, .le-link-row) { justify-content:center }
+  & :is(.le-deck, .lc-timeline-tools summary) { margin-inline:auto }
+  & .le-stream .le-story {
+    grid-template-columns:var(--date-width) minmax(0,1fr) var(--date-width);
+  }
+  & .le-story-heading { justify-content:center; position:relative }
+  & .le-story-heading > .le-entry-actions {
+    position:absolute;
+    left:calc(100% + 6px);
+    top:0;
+  }
+  & .le-story-heading:has(> .le-entry-actions) h3 { max-width:100% }
+  & .le-item :is(h3, .le-open, .le-note, .le-texttap) { text-align:center }
+  & .le-item :is(ul, ol) { list-style-position:inside; padding-inline-start:0 }
+  & .le-item :is(.le-entry-links, .le-link-values) { align-items:center }
+  & .le-item .le-media button:only-child { justify-self:center }
+}
