@@ -248,14 +248,14 @@
   async function saveTimelineSelection(dialog, raw, fields, warn) {
     dialog.inert = true
     try {
-      await replica.enqueue(Journal.patch(raw, fields))
+      await replica.enqueue(Journal.patch(raw, fields), !browser && !!fields.journalFiles)
     } catch {
       dialog.inert = false
       return warn('Couldn’t save changes. Please try again.')
     }
     replica.sync(!browser)
     dialog.close()
-    if (renderedCache !== replica.cache) render(scroller.scrollTop)
+    if (browser || !fields.journalFiles) render(scroller.scrollTop)
   }
   function timelinePeople(item) {
     const raw = item.raw
@@ -3564,6 +3564,36 @@
     conflictSnapshot = []
   const native = (input) => window.webkit.messageHandlers.journal.postMessage(input)
   const browser = window.LifeJournalWeb
+  // The authenticated watch already has the committed revision. Show its
+  // attachment on the matching card while the local snapshot is persisted.
+  function showLivePhoto(previous,event) {
+    if (!window.lifeFastCache || editor || event.deletedAt || event.archived ||
+        !Journal.equal({...previous,journalFiles:event.journalFiles},event)) return
+    const body = Array.from(main.querySelectorAll('[data-timeline-body]'))
+      .find(node => node.dataset.timelineBody === event.id)
+    if (!body || !Journal.equal(get(event.id)?.raw,previous)) return
+    const grid = body.parentElement.querySelector(':scope > .le-media:not(.le-map)')
+    const template = document.createElement('template')
+    template.innerHTML = mediaGrid(event)
+    const next = template.content.querySelector('.le-media:not(.le-map)')
+    if (next) {
+      if (grid) grid.replaceWith(next)
+      else body.after(next)
+      for (const button of next.querySelectorAll('[data-media]')) {
+        const name = button.dataset.media
+        const old = grid && Array.from(grid.querySelectorAll('[data-media]')).find(b => b.dataset.media === name)
+        if (old) button.replaceWith(old)
+        else if (livePreview?.name === name) {
+          const image = button.querySelector('img')
+          image.src = 'data:image/jpeg;base64,' + livePreview.preview
+          image.hidden = false
+          image.decode().then(() => afterPhotoPaint(button,4)).catch(() => {})
+          button.onclick = () => native({op:'mediaOpen',name}).catch(() => notify('Photo is downloading.'))
+        }
+      }
+    } else grid?.remove()
+    if (previous.journalFiles?.some(n => !event.journalFiles?.includes(n))) afterPhotoPaint(body,5)
+  }
   function afterPhotoPaint(el,stage) {
     if (!window.lifeFastCache) return
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -3576,6 +3606,11 @@
   // 0/1 picker return or unlink, 2/3 request, 4/5 receiving paint.
   function photoTime(stage, ms = Date.now()) {
     if (window.lifeFastCache) native({op:'photoTime',stage,ms}).catch(() => {})
+  }
+  let preparedPhoto
+  function preparePhoto(name) {
+    if (!browser && state.view === 'timeline' && /[.](jpeg|png|gif|heic)$/i.test(name))
+      preparedPhoto = {name, result:native({op:'mediaPreview',name,compact:true}).catch(() => null)}
   }
   async function nativeExchange(input) {
     if (input.op === 'write' && window.lifeFastCache)
@@ -3600,7 +3635,9 @@
       !before[index].journalFiles?.includes(n) && /[.](jpeg|png|gif|heic)$/i.test(n))
     if (name) {
       try {
-        const preview = await native({op:'mediaPreview',name,compact:true})
+        const preview = await (preparedPhoto?.name === name
+          ? preparedPhoto.result : native({op:'mediaPreview',name,compact:true}))
+        preparedPhoto = null
         if (preview?.length <= 131072) Object.assign(change,{name,preview})
       } catch { /* Original files still transfer independently. */ }
     }
@@ -3682,8 +3719,30 @@
       next: raw.action === 'Review and decide the next concrete action.' ? '' : raw.action || '',
     }
   }
+  // An attachment changes no sort keys, tag ancestry, or people indexes.
+  // Reuse those indexes only after proving every other field is unchanged.
+  function updateAttachmentIndex(data) {
+    if (!renderedCache || state.view !== 'timeline' || browser) return false
+    const {events:old, ...prior} = Journal.project(renderedCache).data
+    const {events, ...rest} = data
+    if (events.length !== old.length || !Journal.equal(prior,rest)) return false
+    let changed
+    for (let i=0; i<events.length; i++) {
+      if (events[i] === old[i]) continue
+      if (changed || !Journal.equal({...old[i], journalFiles:events[i].journalFiles},
+                                    {...events[i], journalFiles:events[i].journalFiles})) return false
+      changed = events[i]
+    }
+    if (!changed) return false
+    const item = stories.find(x => x.id === changed.id)
+    if (!item) return false
+    item.raw = changed
+    renderedCache = replica.cache
+    return true
+  }
   function rebuild() {
     const { data } = replica.view
+    if (renderedCache !== replica.cache && updateAttachmentIndex(data)) return
     suggestions = undefined
     reflections = data.reflections
     meta.clear()
@@ -4384,6 +4443,7 @@
     dialog.querySelector('.cancel').onclick = () => dialog.close()
     function finishAttachment(name,token) {
       if (!name || !dialog.open || token !== generation || !dialog.isConnected) return
+      preparePhoto(name)
       accept(name, dialog, status)
     }
     async function chooseMacFile(audio,token) {
@@ -6014,7 +6074,9 @@
           ? {name,preview} : null
         const removed = data.events[index].journalFiles?.find(n => !event.journalFiles?.includes(n))
         const wasVisible = removed && Array.from(main.querySelectorAll('[data-media]')).some(b => b.dataset.media === removed)
+        if (livePreview || removed) showLivePhoto(data.events[index],event)
         await replica.sync(false, {status:200,revision,data:{...data,events}})
+        if (replica.cache.revision === base && !editor && state.view === 'timeline') render(scroller.scrollTop)
         if (wasVisible && replica.cache.revision === revision &&
             !Array.from(main.querySelectorAll('[data-media]')).some(b => b.dataset.media === removed))
           afterPhotoPaint(main,5)

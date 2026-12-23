@@ -726,7 +726,7 @@ const Journal = (() => {
       this.mode = this.paired ? 'Checking for changes' : 'Connect this device'
     }
     // Serialize local commits. No disk save waits for a network round trip.
-    commit(update) {
+    commit(update, deferRender = false) {
       const work = this.tail.then(async () => {
         const next = update(this.cache)
         if (!next || equal(next, this.cache)) return
@@ -734,7 +734,10 @@ const Journal = (() => {
         const saved = await this.call({ op: 'write', cache: { ...next, stats: receipt } })
         check(saved?.ok)
         this.cache = next
-        this.changed()
+        // Allow a discrete media edit to start its upload before laying out
+        // the month. The pending operation is already durable here.
+        if (deferRender) setTimeout(() => { if (this.cache === next) this.changed() },0)
+        else this.changed()
       })
       this.tail = work.catch(() => {})
       return work
@@ -755,9 +758,9 @@ const Journal = (() => {
       this.tail = task.catch(() => {})
       return this.tail.then(() => this.sync())
     }
-    enqueue(p) {
+    enqueue(p, deferRender = false) {
       check(this.ready && this.cache.revision > 0)
-      return this.commit((c) => ({ ...c, pending: [...c.pending, p] }))
+      return this.commit((c) => ({ ...c, pending: [...c.pending, p] }), deferRender)
     }
     choose(index, local) {
       return this.commit((c) => resolve(c, index, local))
