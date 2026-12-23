@@ -1065,19 +1065,14 @@ test('Life Areas sort filtered badges and imported names without rewriting the p
 
 for (const phone of [false, true]) test('Life Areas navigation placement phone='+phone, async t => {
   const {select, click} = await screen(t, phone)
-  const location = phone ? 'nav' : '.le-tools'
-  assert.ok(select(location+' [data-do=areas]'))
-  assert.equal(select(phone ? '.le-tools' : 'nav').querySelector('[data-do=areas]'), null)
-  if (!phone) assert.ok(select('.le-tools [aria-label="Life Areas"] + [data-do=people]'))
+  assert.equal(select('nav').querySelector('[data-do=areas]'), null)
+  assert.ok(select('.le-tools [aria-label="Life Areas"] + [data-do=people]'))
+  assert.match(select('.le-tools [data-do=tagManager] svg path').getAttribute('d'), /^M[0-9]/)
+  assert.ok(select('.le-tools [data-do=tagManager][aria-label="Tags"] + [data-do=areas]'))
   await click('areas')
-  assert.ok(select(location+' [data-do=areas][aria-current=page]'))
+  assert.ok(select('.le-tools [data-do=areas][aria-current=page]'))
   assert.ok(select('.le-stats'))
-  if (phone) assert.ok(select('.le-headrow [data-do=tagManager]'))
-  else {
-    assert.match(select('.le-tools [data-do=tagManager] svg path').getAttribute('d'), /^M[0-9]/)
-    assert.ok(select('.le-tools [data-do=tagManager][aria-label="Tags"] + [data-do=areas]'))
-    assert.equal(select('.le-headrow').querySelector('[data-do=tagManager]'), null)
-  }
+  assert.equal(select('.le-headrow').querySelector('[data-do=tagManager]'), null)
   await click('tagManager')
   assert.ok(select('[data-do=untagged]'))
   await click('back')
@@ -5797,7 +5792,7 @@ for(const phone of [true,false]){
     const root=select('#le-journal'), initial=copy(data())
     const labels=()=>Array.from(root.querySelectorAll('.lc-directory-group summary strong'),n=>n.textContent)
     assert.equal(root.dataset.view,'timeline')
-    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','areas','year'])
+    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','year'])
     assert.equal(select('details[data-group=tags], .le-tag-review'),null)
     await click('areas')
     assert.ok(action('allTools'))

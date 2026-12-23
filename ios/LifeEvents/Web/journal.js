@@ -116,8 +116,8 @@
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',timeline:'Timeline',areas:'Life Areas',year:'Review'}
-  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' } : {...primaryTabs,people:'People'}
+  const primaryTabs = {today:'Today',timeline:'Timeline',year:'Review'}
+  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' } : {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -674,7 +674,7 @@
     const period = state.year + '-' + month
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
     cover(browser?'Life areas':'Life Areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+toolsLink()+(narrow.matches ? btn('tagManager','Manage tags','le-ghost') : '')+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
+    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+toolsLink()+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
@@ -3509,9 +3509,9 @@
         ? ''
         : child
           ? iconBtn('search', 'search', v==='people'?'Find a person':'Search journal', v==='people'?'person':'', 21)
-          : (!browser && !narrow.matches ?
+          : (!browser ?
             btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') +
-            iconBtn('areas', tabIcons.areas, primaryTabs.areas, '', 20, 'le-icon',
+            iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
               'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) : '') +
             (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
@@ -5077,7 +5077,6 @@
     else {
       $('.le-top').insertBefore(nav, $('.le-tools'))
       const tabs = Object.entries(browser ? navs : primaryTabs)
-        .filter(([id]) => browser || id !== 'areas')
         .map(([id, name]) => btn(id, I(tabIcons[id], 18) + esc(name), '', '', state.tab === id ? 'aria-current="page"' : ''))
       if (!browser) tabs.splice(2, 0, iconBtn('compose','plus','New entry','',20,'le-add'))
       nav.innerHTML = tabs.join('')
