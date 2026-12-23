@@ -275,6 +275,9 @@ struct PhotoParts {
 // Acknowledgements only pace encrypted packets. They never confirm an
 // attachment, authorize a write, or affect the independent server backup.
 struct PhotoWindow {
+    // Budget roughly 4 MiB across the active lanes, so Wi-Fi round
+    // trips do not stall TCP after every 256 KiB of a large original.
+    static func depth(lanes:Int) -> Int { 32 / max(1,lanes) }
     let packets:[Data]
     private var next = 0
     private var outstanding = [Int:Int]()
@@ -325,12 +328,12 @@ final class NearbyPhoto {
         return (ticket,withUnsafeBytes(of:id.uuid) { Data($0) } + combined)
     }
 
-    private func parameters() -> NWParameters {
+    private func parameters(peer:Bool = true) -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         let p = NWParameters(tls:nil,tcp:tcp)
         p.serviceClass = .responsiveData
-        p.includePeerToPeer = true
+        p.includePeerToPeer = peer
         p.prohibitedInterfaceTypes = [.cellular]
         return p
     }
@@ -349,7 +352,7 @@ final class NearbyPhoto {
             }
         }
     }
-    private func start() {
+    private func start(peer:Bool = false) {
         guard enabled else { return }
         #if os(macOS)
         guard listener == nil, let l = try? NWListener(using:parameters()) else { return }
@@ -369,13 +372,13 @@ final class NearbyPhoto {
         l.start(queue:queue)
         #else
         guard browser == nil else { return }
-        let b = NWBrowser(for:.bonjour(type:service,domain:nil),using:parameters())
+        let b = NWBrowser(for:.bonjour(type:service,domain:nil),using:parameters(peer:peer))
         browser = b
-        b.browseResultsChangedHandler = { [weak self] results,_ in
-            guard let self, self.enabled, self.links.isEmpty, let result = results.first else { return }
+        b.browseResultsChangedHandler = { [weak self,weak b] results,_ in
+            guard let self, let b, self.browser === b, self.enabled, self.links.isEmpty, let result = results.first else { return }
             let paths = result.interfaces.filter { $0.type == .wifi }
             for i in 0..<self.lanes {
-                let options = self.parameters()
+                let options = self.parameters(peer:peer)
                 if paths.count > 1 { options.requiredInterface = paths[i % paths.count] }
                 self.connect(NWConnection(to:result.endpoint,using:options))
             }
@@ -388,6 +391,19 @@ final class NearbyPhoto {
             }
         }
         b.start(queue:queue)
+        // Prefer infrastructure Wi-Fi. Mirroring shares the peer radio and
+        // even one congested peer lane delays assembly of the whole file.
+        if !peer {
+            queue.asyncAfter(deadline:.now()+2) { [weak self,weak b] in
+                guard let self, let b, self.enabled, self.browser === b, self.ready.isEmpty else { return }
+                self.browser = nil
+                b.cancel()
+                self.links.forEach { $0.cancel() }
+                self.links.removeAll()
+                self.laneIDs.removeAll()
+                self.start(peer:true)
+            }
+        }
         #endif
     }
     private func connect(_ c:NWConnection) {
@@ -470,7 +486,7 @@ final class NearbyPhoto {
             self.sending[id] = PhotoWindow(frame:frame)
             // Keep a bounded window per connection. Each returned credit
             // goes back to the same connection, so fast paths do more work.
-            for _ in 0..<2 {
+            for _ in 0..<PhotoWindow.depth(lanes:self.ready.count) {
                 for c in self.ready { self.sendNext(id,on:c) }
             }
             self.queue.asyncAfter(deadline:.now()+15) {
