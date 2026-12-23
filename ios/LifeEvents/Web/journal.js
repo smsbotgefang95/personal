@@ -219,7 +219,7 @@
       if (event.target !== input)
         input.value = Journal.entryTags([picker.value(), query.value].join(',')).join(', ')
     })
-    if (isJournalEditor() && editor?.syncAreas) {
+    if (editor?.syncAreas) {
       const sync = () => editor.syncAreas(input.value)
       container.addEventListener('input', sync)
       sync()
@@ -3419,7 +3419,7 @@
       if (!areas.includes(name)) areas.push(name)
       return areas.indexOf(name)
     })
-    const manualTags = derived ? [] : tags.slice()
+    const manualTags = derived || (raw.areasFromTags === true && entryTags.some(name => tagAreas.get(name.toLowerCase()))) ? [] : tags.slice()
     const people = uniq(PeopleMerge.split(PeopleMerge.normalize(replica.cache.data, raw.people)))
     const generated = [year, date].some((prefix) => raw.title === prefix + ' ' + area + ' - ' + topic)
     const line = note

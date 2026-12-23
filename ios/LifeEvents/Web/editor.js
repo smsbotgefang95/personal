@@ -201,9 +201,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const html = `<div class="le-length"><form id="le-editor" class="le-form">
   <p class="le-error" role="alert"></p>${content()}${journal ? linkPicker() : ''}${journal && !guided ? '</section>' : ''}</form></div>`
   let picker, areaPicker
-  const linkedAreas = tags => journal
-    ? [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
-    : []
+  const linkedAreas = tags =>
+    [...new Set(Journal.entryTags(tags).map(name => tagAreas.get(name.toLowerCase())).filter(Boolean))]
   let currentTags = ''
   function syncAreas(tags) {
     currentTags = tags
@@ -519,8 +518,10 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         else if (raw && !('entryTags' in fields)) names = null
         else if (reviewTag) names = ['Life Vision']
         else throw new Error('Choose a tag linked to a life area or assign one in Manage Tags.')
-      } else if (!raw || initialAreas.length !== selected.length || initialAreas.some(i => !selected.includes(i))) {
-        names = selected.map(i => areas[i])
+      } else if (!raw || 'entryTags' in fields || initialAreas.length !== selected.length ||
+                 initialAreas.some(i => !selected.includes(i)) || (!selected.length && linkedAreas(values.entryTags).length)) {
+        names = [...new Set([...selected.map(i => areas[i]), ...linkedAreas(values.entryTags)])]
+        if (!selected.length || raw?.areasFromTags) fields.areasFromTags = !selected.length
         if (!names.length) throw new Error('Choose at least one life area.')
       }
       if (names) {
