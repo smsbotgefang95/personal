@@ -3417,7 +3417,7 @@ body {
 #le-journal[data-memory-tools] .le-entry-tools {
   flex:1 0 100%; min-width:0; box-sizing:border-box; padding:4px;
   background:var(--soft); border-radius:14px; margin-bottom:6px;
-  display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); align-items:center;
+  display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:center;
 }
 #le-journal :is(.le-memory-strip,.le-memory-actions) { display:contents }
 #le-journal[data-memory-tools] .le-entry-tools :is(button:not(.le-entry-option),summary) {
@@ -3431,12 +3431,6 @@ body {
 #le-journal[data-memory-tools] .le-entry-tools button[data-do=askDelete] { color:light-dark(#aa4540,#ff9994) }
 #le-journal[data-memory-tools] .le-entry-tools button.le-header-save[data-do=back] {
   color:white; background:#167344; width:34px; height:34px; justify-self:center; border-radius:50%;
-}
-@media (pointer:fine) {
-  #le-journal[data-memory-tools] .le-entry-tools .le-memory-strip button[data-page=camera] { display:none }
-}
-@media (pointer:fine) and (min-width:651px) {
-  #le-journal[data-memory-tools] .le-entry-tools { grid-template-columns:repeat(12,minmax(0,1fr)) }
 }
 @media(max-width:650px) {
   #le-journal[data-memory-tools] .le-entry-tools { grid-template-columns:repeat(8,minmax(0,1fr)) }

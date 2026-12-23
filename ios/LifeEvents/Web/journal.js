@@ -3724,7 +3724,8 @@
     function tool(name,label,text) {
       return `<button type="button" data-page="${name}" aria-label="${label}" title="${label}">${text || pageIcon(name, 21)}</button>`
     }
-    strip.innerHTML = (browser ? '' : tool('photo','Add photo') + tool('camera','Take photo') + tool('audio','Voice memo')) +
+    const camera = strip.classList.contains('le-memory-strip') ? '' : tool('camera','Take photo')
+    strip.innerHTML = (browser ? '' : tool('photo','Add photo') + camera + tool('audio','Voice memo')) +
       tool('place','Location') + tool('tags','Tags') + tool('people','People') + (areaPanel ? tool('areas','Life areas') : '') +
       tool('mood','Mood and energy') + tool('more','Additional details')
     $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
