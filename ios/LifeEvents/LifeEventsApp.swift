@@ -265,6 +265,11 @@ private final class PushDelegate: NSObject, UIApplicationDelegate {
 @MainActor
 private final class PushDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // The Dock can retain the previous release's artwork after an in-place update.
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let icon = NSImage(contentsOf: url) {
+            NSApplication.shared.applicationIconImage = icon
+        }
         NSApplication.shared.registerForRemoteNotifications()
     }
 
