@@ -296,10 +296,13 @@
         ${btn('askDelete','Delete','le-entry-option le-delete',x.id)}</div>
     </details>`
   }
-  function tags(x, actions = false, people = '') {
+  function entryLinks(x, people) {
     // Keep the primary area first in the model for the entry accent.
     const areaIds = sortedAreaIds(x.tags)
-    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${actions && x.journal ? peerRow(x) : people}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
+    return `${cardPaths(x, areaIds)}${x.journal && !x.entryTags.length ? btn('edit', '+ Add tag', 'le-missing-tag', x.id) : ''}${x.topic ? btn('topic', esc(x.topic), 'le-topic', x.topic) : ''}${people}`
+  }
+  function tags(x, actions = false, people = '') {
+    return `<div class="le-meta"><div class="le-cats">${x.journal ? label(journalLabel(x), true) : ''}${actions && x.journal ? '' : entryLinks(x, people)}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -2733,7 +2736,7 @@
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${x.journal ? '' : peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${x.journal ? `<div class="le-cats le-entry-links">${entryLinks(x, peerRow(x))}</div>` : peerRow(x)}${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
