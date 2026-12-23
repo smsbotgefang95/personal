@@ -7656,3 +7656,19 @@ for (const phone of [false,true]) test('Plus opens Journal directly and resumes 
   assert.equal(restarted.select('[name=notes]').value,'Unfinished thoughts')
   assert.equal(restarted.bridge.pushes.length,0)
 })
+
+for (const phone of [false,true]) test('Journal list and Memory place links below content, phone='+phone, async t => {
+  const {remote, select, click} = await screen(t, phone)
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTags:'Walk, Travel',people:'Alex, Ben'}))
+  const card = select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
+  function check(container) {
+    const links = container.querySelector('.le-entry-links')
+    assert.ok(container.querySelector('.le-note').compareDocumentPosition(links) & 4)
+    assert.equal(container.querySelector('.le-meta .le-tag, .le-meta .le-person'),null)
+    assert.equal(links.querySelectorAll('.le-entry-tag').length,2)
+    assert.equal(links.querySelectorAll('.le-person').length,2)
+  }
+  check(card)
+  await click('read','first')
+  check(select('.le-detail'))
+})
