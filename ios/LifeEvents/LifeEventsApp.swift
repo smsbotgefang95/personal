@@ -13,6 +13,7 @@ private enum JournalMedia {
         guard ["jpeg","png","heic","gif","m4a","wav","mp3"].contains(ext),
               !data.isEmpty, data.count <= 12 * 1024 * 1024 else { throw JournalError.storage }
         let name = UUID().uuidString + "." + ext
+        if ["jpeg","png","heic","gif"].contains(ext) { NearbyPhoto.shared.offer(data,name:name) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try data.write(to: folder.appendingPathComponent(name), options: [.atomic, .completeFileProtection])
         return name
@@ -518,6 +519,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     func sceneChanged(_ phase: ScenePhase) {
         if active && phase != .active { healthOpen = false; healthPreview = nil; command("healthLock"); command("financeLock") }
         active = phase == .active
+        NearbyPhoto.shared.visible(timelineVisible && phase != .background)
         if active { retryPushRegistration() }
         #if os(iOS)
         // The SwiftUI privacy cover already shields inactive scenes. Do not
@@ -554,10 +556,10 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     let bridge = JournalBridge()
 
     #if os(macOS)
-    private var pickingAttachment = false
+    private weak var attachmentPanel: NSOpenPanel?
     // Keep the selection in AppKit. Return an ID and optional small preview, never the source path.
     private func pickAttachment(audio: Bool, reply: @escaping (Any?, String?) -> Void) {
-        guard active, !pickingAttachment, let window = webView?.window, window.attachedSheet == nil else {
+        guard active || timelineVisible, attachmentPanel?.isVisible != true, let window = webView?.window, window.attachedSheet == nil else {
             reply(nil, "Picker unavailable")
             return
         }
@@ -568,12 +570,11 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         if !audio { _ = JournalMedia.warmEncoder }
-        // Avoid holding WebKit replies behind a document sheet dismissal.
-        // The asynchronous app-modal panel still prevents edits during selection.
+        attachmentPanel = panel
         panel.animationBehavior = .none
-        pickingAttachment = true
-        panel.begin { [weak self] result in
-            self?.pickingAttachment = false
+        window.makeKeyAndOrderFront(nil)
+        panel.beginSheetModal(for:window) { [weak self] result in
+            if self?.attachmentPanel === panel { self?.attachmentPanel = nil }
             guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
             let selected = String(Int(Date().timeIntervalSince1970 * 1000))
             let ext = url.pathExtension.lowercased()
@@ -586,7 +587,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                 let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
                 guard info.isRegularFile == true, let size = info.fileSize,
                       (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
-                let data = try Data(contentsOf:url, options:.mappedIfSafe)
+                let data = try Data(contentsOf:url)
                 guard data.count == size else { throw JournalError.storage }
                 let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
                 var response = ["selected":selected,"name":name]
@@ -640,6 +641,9 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     }
 
     func load() {
+        #if os(macOS)
+        attachmentPanel?.cancel(nil)
+        #endif
         memoryMap?.clip.removeFromSuperview()
         memoryMap = nil
         guard let entry else { loadFailed = true; return }
@@ -695,14 +699,15 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
             replyHandler(nil, "invalid")
             return
         }
-        #if os(macOS)
         if op == "timelineVisible" {
             timelineVisible = input["visible"] as? Bool == true
+            NearbyPhoto.shared.visible(timelineVisible)
+            #if os(macOS)
             if !active && !timelineVisible { webView?.isHidden = true }
+            #endif
             replyHandler(true,nil)
             return
         }
-        #endif
         if op == "dailyLayout" || op == "homeLayout" {
             guard let layout = input["layout"] as? [String], layout.count <= 20,
                   layout.allSatisfy({ $0.count <= 32 }) else { replyHandler(nil, "invalid layout"); return }

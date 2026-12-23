@@ -151,6 +151,25 @@ struct LifeEventsBridgeTests {
 
     static func main() async throws {
         do {
+            let photo = Data(repeating:37,count:5_741_729)
+            let name = UUID().uuidString + ".jpeg"
+            let (ticket,frame) = try NearbyPhoto.seal(photo,name:name)
+            let parts = ticket.components(separatedBy:":")
+            precondition(parts[0] == frame.prefix(16).map { String(format:"%02x",$0) }.joined())
+            let key = SymmetricKey(data:Data(base64Encoded:parts[1])!)
+            let box = try AES.GCM.SealedBox(combined:Data(frame.dropFirst(16)))
+            let result = try AES.GCM.open(box,using:key,authenticating:Data(name.utf8))
+            precondition(result == photo)
+            precondition((try? AES.GCM.open(box,using:key,authenticating:Data("wrong".utf8))) == nil)
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at:folder) }
+            let files = AttachmentStore(directory:folder)
+            try files.publish(result,name:name,source:"nearby")
+            try files.publish(Data([1]),name:name,source:"server")
+            let saved = try Data(contentsOf:folder.appendingPathComponent(name))
+            precondition(saved == photo)
+        }
+        do {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at:folder) }
             let vault = LocalHealthVault(root:folder,testKey:SymmetricKey(size:.bits256))

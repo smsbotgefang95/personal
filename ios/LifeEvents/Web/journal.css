@@ -3467,8 +3467,8 @@ body {
   #le-journal[data-memory-tools] .le-memory-actions button.le-header-save { flex:none }
 }
 #le-journal :is(.le-detail, .le-item) > .le-entry-links { margin:12px 0 }
-#le-journal .le-item > .le-entry-links:last-child:has(.le-person) { margin-bottom:0; padding-bottom:0 }
-#le-journal .le-item:has(> .le-entry-links:last-child .le-person) { padding-bottom:10px }
+#le-journal .le-item > .le-entry-links:last-child:has(.le-person, > .le-link-row:only-child) { margin-bottom:0; padding-bottom:0 }
+#le-journal .le-item:has(> .le-entry-links:last-child :is(.le-person, .le-link-row:only-child)) { padding-bottom:10px }
 #le-journal :is(.le-detail, .le-item) > .le-entry-links,
 #le-journal .le-entry-links .le-names {
   display:flex;

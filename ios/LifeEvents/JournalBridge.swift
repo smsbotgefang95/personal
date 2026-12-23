@@ -220,6 +220,174 @@ struct JournalTransport {
 }
 
 // Local reads and atomic commits are serialized outside the WebKit UI thread.
+import Network
+
+// The local socket carries only anonymous, sealed data. Its one-use key and
+// the destination filename arrive separately through the authenticated watch.
+final class NearbyPhoto {
+    static let shared = NearbyPhoto()
+    private let queue = DispatchQueue(label:"LifeEvents.photo",qos:.userInitiated)
+    private var listener: NWListener?
+    private var browser: NWBrowser?
+    private var connection: NWConnection?
+    private var online = false
+    private var enabled = false
+    private let service = "_lc-photo._tcp"
+    private var outbound = [String:String]()
+    private var inbox = [String:Data]()
+    private var waiting = [String:(String,SymmetricKey)]()
+    private var receipts = [[String:Any]]()
+    private let maxFrame = JournalTransport.maxBytes + 44
+
+    static func seal(_ data: Data, name: String) throws -> (String,Data) {
+        let key = SymmetricKey(size:.bits256)
+        let id = UUID()
+        let token = id.uuidString.replacingOccurrences(of:"-",with:"").lowercased()
+        let ticket = token + ":" + key.withUnsafeBytes { Data($0).base64EncodedString() }
+        let box = try AES.GCM.seal(data,using:key,authenticating:Data(name.utf8))
+        guard let combined = box.combined else { throw JournalError.invalid }
+        return (ticket,withUnsafeBytes(of:id.uuid) { Data($0) } + combined)
+    }
+
+    private func parameters() -> NWParameters {
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        let p = NWParameters(tls:nil,tcp:tcp)
+        p.includePeerToPeer = true
+        p.prohibitedInterfaceTypes = [.cellular]
+        return p
+    }
+    func visible(_ value:Bool) {
+        queue.async {
+            guard value != self.enabled else { return }
+            self.enabled = value
+            if value { self.start() }
+            else {
+                self.listener?.cancel(); self.listener = nil
+                self.browser?.cancel(); self.browser = nil
+                self.connection?.cancel(); self.connection = nil
+                self.online = false
+                self.inbox.removeAll(); self.waiting.removeAll(); self.outbound.removeAll()
+            }
+        }
+    }
+    private func start() {
+        guard enabled else { return }
+        #if os(macOS)
+        guard listener == nil, let l = try? NWListener(using:parameters()) else { return }
+        listener = l
+        l.service = .init(name:UUID().uuidString,type:service)
+        l.newConnectionHandler = { [weak self] c in
+            guard let self, self.enabled, self.connection == nil else { c.cancel(); return }
+            self.connect(c)
+        }
+        l.stateUpdateHandler = { [weak self,weak l] state in
+            guard let self, let l, self.listener === l else { return }
+            if case .failed = state {
+                l.cancel(); self.listener = nil
+                self.queue.asyncAfter(deadline:.now()+5) { self.start() }
+            }
+        }
+        l.start(queue:queue)
+        #else
+        guard browser == nil else { return }
+        let b = NWBrowser(for:.bonjour(type:service,domain:nil),using:parameters())
+        browser = b
+        b.browseResultsChangedHandler = { [weak self] results,_ in
+            guard let self, self.enabled, self.connection == nil, let endpoint = results.first?.endpoint else { return }
+            self.connect(NWConnection(to:endpoint,using:self.parameters()))
+        }
+        b.stateUpdateHandler = { [weak self,weak b] state in
+            guard let self, let b, self.browser === b else { return }
+            if case .failed = state {
+                b.cancel(); self.browser = nil
+                self.queue.asyncAfter(deadline:.now()+5) { self.start() }
+            }
+        }
+        b.start(queue:queue)
+        #endif
+    }
+    private func connect(_ c:NWConnection) {
+        connection = c
+        c.stateUpdateHandler = { [weak self,weak c] state in
+            guard let self, let c, self.connection === c else { return }
+            switch state {
+            case .ready:
+                self.online = true
+                self.receive(c,4)
+            case .failed, .cancelled:
+                self.online = false
+                self.connection = nil
+                c.cancel()
+                self.browser?.cancel(); self.browser = nil
+                self.queue.asyncAfter(deadline:.now()+1) { self.start() }
+            default: break
+            }
+        }
+        c.start(queue:queue)
+    }
+    private func receive(_ c:NWConnection,_ count:Int) {
+        c.receive(minimumIncompleteLength:count,maximumLength:count) { [weak self,weak c] data,_,_,error in
+            guard let self, let c, self.connection === c else { return }
+            guard error == nil, let data, data.count == count else { c.cancel(); return }
+            if count == 4 {
+                let size = data.reduce(0) { $0 * 256 + Int($1) }
+                guard size > 44, size <= self.maxFrame else { c.cancel(); return }
+                self.receive(c,size)
+            } else {
+                let id = data.prefix(16).map { String(format:"%02x",$0) }.joined()
+                if self.inbox.count >= 3 { self.inbox.removeAll() }
+                self.inbox[id] = Data(data.dropFirst(16))
+                self.finish(id)
+                self.queue.asyncAfter(deadline:.now()+15) { self.inbox[id] = nil }
+                self.receive(c,4)
+            }
+        }
+    }
+    func offer(_ bytes:Data,name:String) {
+        queue.async {
+            guard self.online, let c = self.connection, self.outbound.count < 4,
+                  let (ticket,frame) = try? Self.seal(bytes,name:name) else { return }
+            self.outbound[name] = ticket
+            var size = UInt32(frame.count).bigEndian
+            let packet = withUnsafeBytes(of:&size) { Data($0) } + frame
+            c.send(content:packet,completion:.contentProcessed { [weak c] error in
+                if error != nil { c?.cancel() }
+            })
+            self.queue.asyncAfter(deadline:.now()+15) { self.outbound[name] = nil }
+        }
+    }
+    func ticket(_ name:String) -> String? { queue.sync { outbound[name] } }
+    func authorize(_ ticket:String,name:String) {
+        let parts = ticket.split(separator:":")
+        guard AttachmentStore.valid(name), parts.count == 2, parts[0].count == 32,
+              let bytes = Data(base64Encoded:String(parts[1])), bytes.count == 32 else { return }
+        let id = String(parts[0])
+        queue.async {
+            guard self.enabled else { return }
+            self.waiting[id] = (name,SymmetricKey(data:bytes))
+            self.finish(id)
+            self.queue.asyncAfter(deadline:.now()+15) { self.waiting[id] = nil }
+        }
+    }
+    private func finish(_ id:String) {
+        guard let (name,key) = waiting[id], let encrypted = inbox.removeValue(forKey:id),
+              let box = try? AES.GCM.SealedBox(combined:encrypted),
+              let data = try? AES.GCM.open(box,using:key,authenticating:Data(name.utf8)) else { return }
+        waiting[id] = nil
+        try? AttachmentStore(directory:AttachmentStore.folder).publish(data,name:name,source:"nearby")
+    }
+    func record(_ bytes:Data,source:String,at:Int) {
+        queue.async {
+            self.receipts = Array(self.receipts.suffix(15)) + [["ms":at,"source":source,
+                "bytes":bytes.count,"sha256":AttachmentStore.digest(bytes)]]
+            let url = URL.applicationSupportDirectory.appendingPathComponent("LifeEvents/OriginalTiming.json")
+            try? JSONSerialization.data(withJSONObject:self.receipts).write(to:url,options:[.atomic,.completeFileProtection])
+        }
+    }
+}
+
+
 struct AttachmentStore {
     static var folder: URL {
         #if os(macOS)
@@ -274,11 +442,21 @@ struct AttachmentStore {
             data.append(chunk)
         } while length != data.count
         guard Self.digest(data) == expected else { throw JournalError.response }
+        try publish(data,name:name,source:"server")
+    }
+    func publish(_ data:Data,name:String,source:String) throws {
+        guard Self.valid(name), (1...JournalTransport.maxBytes).contains(data.count) else { throw JournalError.invalid }
+        let file = directory.appendingPathComponent(name)
+        let fm = FileManager.default
+        if fm.fileExists(atPath:file.path) { return }
         try fm.createDirectory(at:directory,withIntermediateDirectories:true)
         let temp = directory.appendingPathComponent(UUID().uuidString + ".part")
         defer { try? fm.removeItem(at:temp) }
         try data.write(to:temp,options:[.completeFileProtection,.withoutOverwriting])
         try fm.moveItem(at:temp,to:file)
+        if directory == Self.folder {
+            NearbyPhoto.shared.record(data,source:source,at:Int(Date().timeIntervalSince1970*1000))
+        }
     }
 }
 
@@ -325,6 +503,7 @@ actor JournalBridge {
 
     // Use only server-confirmed links. A failed transfer must never hold up
     // text reconciliation. The next refresh retries missing files.
+    private var receiving = Set<String>()
     private func scheduleFiles(_ snapshot:[String:Any], key:String) {
         guard let data = snapshot["data"] as? [String:Any], let events = data["events"] as? [[String:Any]] else { return }
         let imported = Set(events.flatMap { $0["appleResources"] as? [String] ?? [] }
@@ -343,6 +522,7 @@ actor JournalBridge {
                       let names = reply["ready"] as? [String] else { return }
                 let available = Set(names)
                 for name in linkedFiles.sorted() where linkedFiles.contains(name) {
+                    if receiving.contains(name) && !available.contains(name) { continue }
                     try? await attachments.transfer(name,available:available.contains(name),key:key,transport:transport)
                 }
             } while repeatFiles
@@ -633,8 +813,27 @@ actor JournalBridge {
                     var fields: [String: Any] = ["kind":op, "revision":base]
                     if op == "event" {
                         for key in ["index","event","name","preview"] { fields[key] = input[key] }
+                        if let name = fields["name"] as? String, fields["preview"] != nil {
+                            fields["photoTicket"] = NearbyPhoto.shared.ticket(name)
+                        }
                     }
-                    let result = try await transport.request(key:credential, action:fields)
+                    var result = try await transport.request(key:credential, action:fields)
+                    if op == "watch", var change = result["value"] as? [String:Any] {
+                        let ticket = change.removeValue(forKey:"photoTicket") as? String
+                        result["value"] = change
+                        if let ticket, let name = change["name"] as? String,
+                           let event = change["event"] as? [String:Any],
+                           (event["journalFiles"] as? [String])?.contains(name) == true,
+                           JournalTransport.revision(change["server"]) == base + 1,
+                           receiving.insert(name).inserted {
+                            NearbyPhoto.shared.authorize(ticket,name:name)
+                            Task {
+                                try? await Task.sleep(nanoseconds:30_000_000_000)
+                                receiving.remove(name)
+                                if let latest, linkedFiles.contains(name) { scheduleFiles(latest,key:credential) }
+                            }
+                        }
+                    }
                     if let reply = result["value"] as? [String:Any],
                        JournalTransport.revision(reply[op == "watch" ? "server" : "revision"]) == base + 1,
                        JournalTransport.revision(latest?["revision"]) == base,

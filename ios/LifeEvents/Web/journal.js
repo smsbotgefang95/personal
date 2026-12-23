@@ -4994,7 +4994,7 @@
     if (!years().includes(state.year)) state.year = state.period.slice(0, 4)
     const hasData = !!replica.cache.revision
     const v = hasData ? state.view : 'sync'
-    if (window.lifeFastCache && window.lifeMacPicker)
+    if (window.lifeFastCache)
       native({op:'timelineVisible',visible:v === 'timeline'}).catch(() => {})
     if (v === 'person' && !byPerson(state.ref).length) {
       state.ref = PeopleMerge.resolve(replica.cache.data, state.ref)
