@@ -10,6 +10,7 @@ from contextlib import contextmanager
 
 ROOT = Path.home() / "Library/Application Support/Financial Compass/QuickBooks Sandbox"
 PRODUCTION_ROOT = ROOT.with_name("QuickBooks Production")
+WALLET_ROOT = ROOT.with_name("Apple Wallet")
 MAX_RECORD = 32 * 1024 * 1024
 
 
@@ -51,10 +52,11 @@ class KeychainVault:
         return result.stdout
 
 
-class Store:
-    record_format = "qbo-sandbox-v1"
+class EncryptedStore:
+    """A locked, authenticated record. Each worker supplies its own format and root."""
+    record_format: str
 
-    def __init__(self, root=ROOT, vault=None):
+    def __init__(self, root, vault=None):
         self.root = root
         self.vault = vault or KeychainVault(root / "vault")
         self.path = root / "state.aesgcm"
@@ -94,24 +96,8 @@ class Store:
             state = json.loads(self.vault("open", data))
         except (ValueError, RecursionError):
             raise StorageError("Unreadable state") from None
-        if (not isinstance(state, dict) or state.get("format") != self.record_format
-                or not all(isinstance(state.get(k), str) and state[k]
-                           for k in ("realm", "client_id", "client_secret"))):
+        if not isinstance(state, dict) or state.get("format") != self.record_format:
             raise StorageError("Unexpected state format")
-        # Older connected records predate the connection flag. A missing or
-        # partial token pair must never implicitly enable or disable syncing.
-        connection = state.get("connection", "connected")
-        tokens = state.get("tokens")
-        if connection == "connected":
-            valid = (isinstance(tokens, dict) and tokens.get("access") and tokens.get("refresh")
-                     and all(type(tokens.get(k)) in (int, float)
-                             for k in ("access_until", "refresh_until")))
-        elif connection == "disconnect_pending":
-            valid = isinstance(tokens, dict) and set(tokens) == {"refresh"} and tokens["refresh"]
-        else:
-            valid = connection == "disconnected" and "tokens" not in state
-        if not valid:
-            raise StorageError("Unexpected connection state")
         return state
 
     def save(self, state):
@@ -136,6 +122,47 @@ class Store:
                 os.close(directory)
         finally:
             Path(tmp).unlink(missing_ok=True)
+
+
+class WalletStore(EncryptedStore):
+    record_format = "apple-wallet-v1"
+
+    def __init__(self, root=WALLET_ROOT, vault=None):
+        location = root.resolve()
+        if any(location.is_relative_to(qbo.resolve()) or qbo.resolve().is_relative_to(location)
+               for qbo in (ROOT, PRODUCTION_ROOT)):
+            raise StorageError("Separate Wallet storage is required")
+        super().__init__(root, vault)
+
+
+class Store(EncryptedStore):
+    record_format = "qbo-sandbox-v1"
+
+    def __init__(self, root=ROOT, vault=None):
+        super().__init__(root, vault)
+
+    def load(self):
+        state = super().load()
+        if state is None:
+            return None
+        if not all(isinstance(state.get(k), str) and state[k]
+                   for k in ("realm", "client_id", "client_secret")):
+            raise StorageError("Unexpected state format")
+        # Older connected records predate the connection flag. A missing or
+        # partial token pair must never implicitly enable or disable syncing.
+        connection = state.get("connection", "connected")
+        tokens = state.get("tokens")
+        if connection == "connected":
+            valid = (isinstance(tokens, dict) and tokens.get("access") and tokens.get("refresh")
+                     and all(type(tokens.get(k)) in (int, float)
+                             for k in ("access_until", "refresh_until")))
+        elif connection == "disconnect_pending":
+            valid = isinstance(tokens, dict) and set(tokens) == {"refresh"} and tokens["refresh"]
+        else:
+            valid = connection == "disconnected" and "tokens" not in state
+        if not valid:
+            raise StorageError("Unexpected connection state")
+        return state
 
 
 class ProductionStore(Store):
