@@ -312,17 +312,16 @@
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
     const direct = !browser
     const formats = direct ? '<div class="le-format" role="group" aria-label="Formatting">' +
-      journalFormatButtons().map(([name,label,command]) =>
+      timelineFormatButtons().map(([name,label,command]) =>
         btn('quick-style-'+command,'<span>'+label+'</span>','',x.id,'aria-label="'+name+'" title="'+name+'"')
       ).join('') + '</div>' : quick('format','Formatting','Aa')
-    const extra = option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
-      (direct ? '' : option('quick-date','Date and time') + option('quick-mood','Mood and energy') +
-      option('quick-more','Additional details'))
+    const extra = option('edit','Edit entry') + option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') +
+      (direct ? '' : option('quick-date','Date and time') + option('quick-mood','Mood and energy')) +
+      option('quick-more','Additional details')
     return '<div class="le-entry-tools le-timeline-tools'+(direct ? ' le-direct-tools' : '')+'">' +
-      (direct ? quick('date','Date and time','Date') + quick('mood','Mood and energy') +
-        quick('more','Additional details',pageIcon('details',19)) : '') +
       quick('tags','Tags') + quick('people','People') + quick('photo','Add photo') +
-      quick('place','Place') + iconBtn('edit','pen','Edit entry',x.id,19) +
+      quick('place','Place') +
+      (direct ? quick('date','Date and time','Date') + quick('mood','Mood and energy') : '') +
       formats + entryActions(x, extra) + '</div>'
   }
   function entryActions(x, extra = '') {

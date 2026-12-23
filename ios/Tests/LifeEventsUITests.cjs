@@ -7726,7 +7726,10 @@ for (const phone of [false,true]) test('Timeline journal shortcuts phone='+phone
   const tools = select('.le-timeline-tools')
   assert.ok(tools,select('main').textContent.slice(0,450))
   assert.deepEqual([...tools.children].map(el=>el.dataset.do || el.tagName),
-    ['quick-date','quick-mood','quick-more','quick-tags','quick-people','quick-photo','quick-place','edit','DIV','DETAILS'])
+    ['quick-tags','quick-people','quick-photo','quick-place','quick-date','quick-mood','DIV','DETAILS'])
+  assert.equal(tools.querySelector('details [data-do=quick-more]').textContent,'Additional details')
+  assert.ok(tools.querySelector('details [data-do=edit]'))
+  assert.equal(tools.querySelector('[data-do=quick-style-bold],[data-do=quick-style-italic]'),null)
   assert.ok(tools.querySelector('details [data-do=bookmark]'))
   await click('quick-place','sample')
   assert.equal(select('[name=title]').value,'Example')
@@ -7754,7 +7757,7 @@ for (const phone of [true,false]) test('Edit inside Memory without replacing the
   assert.ok(data().events[0].bookmarked)
 })
 
-for (const command of ['bold','italic','formatBlock','insertUnorderedList','insertOrderedList','insertParagraph']) {
+for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','insertParagraph']) {
   for (const phone of [true,false]) test((phone ? 'iPhone' : 'Mac')+' direct Timeline formatting '+command, async t => {
     const {remote,click,select} = await journalScreen(t,phone)
     const doc = select('main').ownerDocument
@@ -7842,8 +7845,8 @@ test('Timeline formatting from the toolbar works without a prior click in the bo
   const doc=box.ownerDocument
   const html=box.innerHTML
   let hits=0
-  doc.execCommand=name=>{ if(name==='bold') hits++; return true }
-  await click('quick-style-bold','first')
+  doc.execCommand=name=>{ if(name==='insertOrderedList') hits++; return true }
+  await click('quick-style-insertOrderedList','first')
   assert.equal(doc.activeElement,box)
   assert.equal(box.innerHTML,html)
   assert.equal(hits,1)

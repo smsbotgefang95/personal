@@ -677,6 +677,10 @@ function journalFormatButtons() {
   ]
 }
 
+function timelineFormatButtons() {
+  return journalFormatButtons().filter(([, ,command]) => command !== 'bold' && command !== 'italic')
+}
+
 function mountJournalTools(notes, esc, format, update, {eventBox,context,surface} = {}) {
   const bar = surface?.bar || document.createElement('div')
   const listen = (node, name, fn) => node.addEventListener(name,fn,surface ? {signal:surface.signal} : undefined)
@@ -740,7 +744,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context,surface
     if (text) document.execCommand('insertText',false,text)
   })
   listen(box,'drop', event => event.preventDefault())
-  const buttons = journalFormatButtons()
+  const buttons = surface ? timelineFormatButtons() : journalFormatButtons()
   const commands = buttons.slice(0,-1)
   let saved
   const active = command => command === 'formatBlock'
