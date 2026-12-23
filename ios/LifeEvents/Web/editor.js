@@ -101,16 +101,6 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   if (draft) selected.splice(0, selected.length, ...draft.areas.map((name) => areas.indexOf(name)))
   if (reviewTag && !selected.length && areas.includes('Life Vision')) selected.push(areas.indexOf('Life Vision'))
   const initial = {}
-  function rating(key, label, options) {
-    // An older energy effect must survive edits that leave the level untouched.
-    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
-    return `<div class="le-rating" role="group" aria-label="${label}">
-      <strong>${label}</strong> · Optional
-      <div>${[...options, ''].map((value,i)=>`<label>
-        <input type="radio" name="${key}" value="${value}" ${initial[key]===value?'checked':''}>
-        <span>${key==='mood' && value ? ['😄','🙂','😐','😔','😣'][i]+' ' : ''}${value || 'Clear'}</span>
-      </label>`).join('')}</div></div>`
-  }
   // A retry after an interrupted acknowledgement must refer to the same memory.
   const createdAt = draft?.createdAt ?? new Date().toISOString()
   let draftId = draft?.id
@@ -148,10 +138,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       field('action', 'What will I do next?', 'One small step…', 2)
     )
   }
-  function checkIn() {
-    return rating('mood','Mood',['Great','Good','Neutral','Low','Difficult']) +
-      rating('energy','Energy',['Very high','High','Normal','Low','Very low'])
-  }
+  const checkIn = () => window.JournalRatings(raw, initial)
   function content() {
     if (mode === 'lesson' || mode === 'reflect') {
       cover('Reflection')
@@ -817,4 +804,19 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context} = {}) 
     else refresh()
   }
   document.addEventListener('selectionchange',selectionChanged)
+}
+
+window.JournalRatings = function (raw, initial) {
+  function rating(key, label, options) {
+    // An older energy effect must survive edits that leave the level untouched.
+    initial[key] = options.includes(raw?.[key]) ? raw[key] : ''
+    return `<div class="le-rating" role="group" aria-label="${label}">
+      <strong>${label}</strong> · Optional
+      <div>${[...options, ''].map((value,i)=>`<label>
+        <input type="radio" name="${key}" value="${value}" ${initial[key]===value?'checked':''}>
+        <span>${key==='mood' && value ? ['😄','🙂','😐','😔','😣'][i]+' ' : ''}${value || 'Clear'}</span>
+      </label>`).join('')}</div></div>`
+  }
+  return rating('mood','Mood',['Great','Good','Neutral','Low','Difficult']) +
+      rating('energy','Energy',['Very high','High','Normal','Low','Very low'])
 }

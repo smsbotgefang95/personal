@@ -3641,6 +3641,40 @@
       form.inert = false
     }
   }
+  // Stay in Memory. Mounting the writing page first can summon the iOS keyboard.
+  function openMemoryRatings() {
+    const ref = state.ref
+    const raw = get(ref).raw
+    const initial = {}
+    const dialog = document.createElement('dialog')
+    dialog.className = 'lp-browser lp-mood-only'
+    dialog.setAttribute('aria-label','Mood and Energy')
+    dialog.innerHTML = '<div class="lp-top"><strong>Mood and Energy</strong><button type="button" autofocus>Done</button></div>' +
+      '<div class="le-form">' + window.JournalRatings(raw, initial) + '<small role="alert"></small></div>'
+    const done = dialog.querySelector('button')
+    dialog.onclose = () => dialog.remove()
+    dialog.oncancel = event => { if (done.disabled) event.preventDefault() }
+    done.onclick = async () => {
+      if (done.disabled || saving) return
+      const changes = {}
+      for (const input of dialog.querySelectorAll('input:checked')) {
+        if (input.value !== initial[input.name]) changes[input.name] = input.value
+      }
+      if (Object.keys(changes).length) {
+        done.disabled = true
+        if (!await savePlanEdit(Journal.patch(raw, changes))) {
+          done.disabled = false
+          dialog.querySelector('[role=alert]').textContent = 'Could not save. Please try again.'
+          return
+        }
+      }
+      dialog.close('done')
+      dialog.remove()
+      if (state.view === 'read' && state.ref === ref) render(scroller.scrollTop)
+    }
+    app.append(dialog)
+    dialog.showModal()
+  }
   function mountMemoryToolbar() {
     const tools = $('.le-detail-header .le-entry-tools')
     tools.insertAdjacentHTML('afterbegin', '<div class="le-memory-strip"></div>')
@@ -3656,6 +3690,7 @@
       control.onclick = () => {
         if (saving || state.view !== 'read') return
         const name = control.dataset.page
+        if (name === 'mood') return openMemoryRatings()
         change('edit', state.ref)
         render()
         const target = $('.le-top [data-page="'+name+'"]')

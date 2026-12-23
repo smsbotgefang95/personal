@@ -7563,6 +7563,8 @@ for (const phone of [true,false]) test('Mood Done saves both ratings once and re
   w.HTMLDialogElement.prototype.close=function(value){this.returnValue=value;this.open=false;this.dispatchEvent(new w.Event('close'))}
   const open=()=>{
     select('[data-page=mood]').click()
+    assert.ok(select('.le-detail'))
+    assert.ok(!select('#le-editor'))
     const dialog=select('dialog.lp-mood-only[open]')
     assert.equal(dialog.querySelectorAll('.le-rating').length,2)
     assert.ok(!dialog.querySelector('#le-people,[name=title],[name=notes],[name=entryTags]'))
