@@ -380,7 +380,7 @@
     const notes = draft?.fields.notes ?? (x.raw.focusDate ? Journal.withoutDailyLesson(x.raw) : x.raw.notes) ?? ''
     const format = draft?.noteFormat ?? (draft?.formatted ? 'markdown' : x.raw.noteFormat)
     return `<div class="le-note le-texttap le-rich" data-timeline-body="${esc(x.id)}"
-      role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true)}</div>`
+      role="textbox" aria-label="${esc(x.title)}" aria-multiline="true" contenteditable="true">${renderJournalText(notes.replace(/\r\n?/g,'\n'),format,esc,true,x.raw)}</div>`
   }
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {

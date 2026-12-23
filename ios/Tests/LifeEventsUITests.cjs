@@ -7946,3 +7946,13 @@ for (const phone of [true,false]) test('open Timeline updates neighboring photos
     assert.equal(doc.querySelectorAll('.le-stream').length,1)
   }
 })
+
+for (const phone of [true,false]) test('Timeline displays review formatting before focus '+phone, async t=>{
+  const {select,remote,data}=await screen(t,phone)
+  const notes='What went well today?\n完成intention\n\nWhat challenged me?\n下午工作'
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',focusDate:d.events[0].date,notes}))
+  const box=select('[data-timeline-body="first"]')
+  assert.deepEqual(Array.from(box.querySelectorAll('[data-review-icon]'),el=>el.dataset.reviewIcon),['🌟','🧗'])
+  assert.equal(box.querySelectorAll('[data-review-answer="bullet"]').length,2)
+  assert.equal(data().events[0].notes,notes)
+})
