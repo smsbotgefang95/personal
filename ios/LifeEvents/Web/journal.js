@@ -3883,8 +3883,9 @@
     const tags=btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+browseTags+reviewTags
     const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
       <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
-    const utilities=browser?tags+resume.join(''):`<div class="lc-timeline-tools">
-      ${tray('tags','Tags',tags)}${tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))}</div>`
+    const tools = (window.lifeMacPicker ? '' : tray('tags','Tags',tags)) +
+      tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))
+    const utilities = browser ? tags+resume.join('') : tools && `<div class="lc-timeline-tools">${tools}</div>`
     return `<section aria-label="Memories" class="le-stream">${utilities}${show.join('')}</section>`
   }
   // Only the completed entry enters the replica. Each edit retains the original

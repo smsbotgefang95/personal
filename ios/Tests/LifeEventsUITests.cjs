@@ -8350,3 +8350,9 @@ for (const phone of [true, false]) test('Timeline preserves the lesson without a
   assert.equal(card.querySelector('.le-insight'), null)
   assert.equal(data().events[0].lesson, 'Keep this reflection')
 })
+
+test('Mac Timeline omits the Tags menu and empty toolbar',async t=>{
+  const {select}=await screen(t,false,undefined,undefined,true)
+  assert.equal(select('#le-journal').dataset.view,'timeline')
+  assert.equal(select('details[data-group=tags], .lc-timeline-tools, .le-tag-review'),null)
+})
