@@ -46,13 +46,18 @@ class Direct(urllib.request.HTTPRedirectHandler):
 
 
 def client(config, item):
+    # Ordinary daily imports never gain access to on-demand refresh endpoints.
+    return _transport(config, item, READS)
+
+
+def _transport(config, item, paths):
     production = config["environments"]["production"]
     credentials = {"client_id": config["client_id"], "secret": production["secret"],
                    "access_token": item["access_token"]}
     opener = urllib.request.build_opener(Direct())
 
     def call(path, body):
-        if path not in READS or body.keys() & credentials.keys():
+        if path not in paths or body.keys() & credentials.keys():
             raise Error("unsupported-call")
         request = urllib.request.Request(
             "https://production.plaid.com" + path,
@@ -122,18 +127,59 @@ def label(i, account):
     return PROVIDERS[i][0] + " " + str(account.get("mask") or "unmasked")
 
 
+def configured_item(state, config, i):
+    items = [a for a in config["environments"]["production"]["items"]
+             if a.get("item_id") == state["ids"][i] and a.get("institution_id") == i]
+    if len(items) != 1:
+        raise Error("configured-item-changed")
+    return items[0]
+
+
 def due(state, i, now):
     if now.time() < START:
         return False
     attempt = state["attempts"].get(i)
     if not attempt or attempt["day"] != str(now.date()):
         return True
-    # Re-read only cached data for a delayed feed. Never order a paid refresh.
+    # One early read after an asynchronous refresh, still under the daily cap.
+    refresh = state.get("refreshes", {}).get(i)
+    if refresh and refresh["result"] in ("accepted", "uncertain"):
+        requested = datetime.fromisoformat(refresh["requested_at"])
+        if (attempt["tries"] < 4 and datetime.fromisoformat(attempt["at"]) < requested
+                and now.timestamp() - requested.timestamp() >= 60):
+            return True
     elapsed = now.timestamp() - datetime.fromisoformat(attempt["at"]).timestamp()
     if attempt.get("error"):
         return attempt["tries"] < 4 and elapsed >= 3600
     return (attempt["tries"] < 4 and elapsed >= 4 * 3600 and
             source_health(state["sources"][i], now) in ("failed-after-success", "over-48h"))
+
+
+def record_snapshot(state, i, data, now, scheduled, *, recovery=False):
+    if (data["item"]["item_id"] != state["ids"][i]
+            or data["item"]["institution_id"] != i):
+        raise Error("identity-changed")
+    health = source_health(data, now)
+    refresh = state.get("refreshes", {}).get(i)
+    if refresh and health == "ok":
+        updated = data["status"][PROVIDERS[i][1]]["last_successful_update"]
+        if datetime.fromisoformat(updated).timestamp() > datetime.fromisoformat(refresh["failure"]).timestamp():
+            refresh["result"] = "recovered"
+    day = str(now.date())
+    data["read_at"] = stamp(now)
+    receipt = {"read_at": stamp(now), "scheduled": scheduled,
+               "health": health, "transactions": len(data["transactions"]),
+               "balances": {a["account_id"]: a["balances"]["current"] for a in data["accounts"]}}
+    state["sources"][i] = data
+    # An extra recovery read cannot fill in a missed scheduled observation.
+    if recovery:
+        previous = state["daily"].get(day, {}).get(i)
+        if not previous:
+            return
+        receipt.update(scheduled=previous["scheduled"], recovery=True)
+    state["daily"].setdefault(day, {})[i] = receipt
+    for old in sorted(state["daily"])[:-400]:
+        del state["daily"][old]
 
 
 def import_data(store, state, config, now, scheduled, make_client=client):
@@ -146,22 +192,9 @@ def import_data(store, state, config, now, scheduled, make_client=client):
                    "tries": prior["tries"] + 1 if prior.get("day") == day else 1}
         previous = state["sources"].get(i)
         try:
-            items = [a for a in config["environments"]["production"]["items"]
-                     if a.get("item_id") == state["ids"][i] and a.get("institution_id") == i]
-            if len(items) != 1:
-                raise Error("configured-item-changed")
-            data = source.fetch(make_client(config, items[0]), previous, kind, now.date())
-            if (data["item"]["item_id"] != state["ids"][i]
-                    or data["item"]["institution_id"] != i):
-                raise Error("identity-changed")
-            data["read_at"] = stamp(now)
-            state["sources"][i] = data
-            receipt = {"read_at": stamp(now), "scheduled": scheduled,
-                       "health": source_health(data, now), "transactions": len(data["transactions"]),
-                       "balances": {a["account_id"]: a["balances"]["current"] for a in data["accounts"]}}
-            state["daily"].setdefault(day, {})[i] = receipt
-            for old in sorted(state["daily"])[:-400]:
-                del state["daily"][old]
+            item = configured_item(state, config, i)
+            data = source.fetch(make_client(config, item), previous, kind, now.date())
+            record_snapshot(state, i, data, now, scheduled)
         except Error as exc:
             attempt["error"] = str(exc)
         except Exception:
@@ -194,6 +227,7 @@ def status(state, now):
                      "health": source_health(data, now) if data else "unavailable",
                      "last_success": product.get("last_successful_update"),
                      "last_failure": product.get("last_failed_update"),
+                     "refresh": state.get("refreshes", {}).get(i),
                      "error": state["attempts"].get(i, {}).get("error")}
     return out
 

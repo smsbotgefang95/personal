@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 AGENTS = Path.home() / "Library/LaunchAgents"
 PYTHON = Path("/opt/homebrew/bin/python3")
 RUNTIME = ("__init__.py", "storage.py", "plaid_source.py", "plaid_compare.py",
-           "plaid_worker.py", "plaid_monarch.js")
+           "plaid_worker.py", "plaid_recovery.py", "plaid_monarch.js")
 
 
 def launch_config(python=PYTHON):
