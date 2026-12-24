@@ -7275,8 +7275,8 @@ for (const level of ['Full', 'Deep']) {
     const {press, set, select, data, bridge, click} = await startLifeAssessment(t, level === 'Full', level)
     await press('rate:9')
     await press('next')
-    const areas = ['health','intellectual','emotional','character','spiritual','love',
-      'caregiving','social','financial','career','quality','vision']
+    const areas = ['health','intellectual','emotional','spiritual','character','love',
+      'caregiving','social','career','financial','quality','vision']
     for (const id of areas) set('scores:' + id, id === 'career' ? '4' : '8')
     await press('next')
     for (const id of areas) {
