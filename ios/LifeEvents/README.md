@@ -8,15 +8,17 @@ Life Compass opens on Timeline. Open Tags in the toolbar to manage, explore or r
 
 Today places Follow-ups directly below the date, above your intentions, moments and evening reflection. In Evening alignment, choosing another day shows the dates for reflecting on that day and planning the following day. Expand the optional prompts to see the complete forms. Checking an intention changes its result only. Use Follow-through to confirm a linked commitment separately.
 
-Open **Dashboard** between **+** and **Review** to see your customizable overview and shortcuts. Choose **All Tools** just below the Dashboard header to browse tools by category. This link stays above your customizable cards. Choose Back from All Tools or a dashboard section to return to the overview.
+**Dashboard** keeps **All Tools** and **Vision & goals** at the top. The default cards show quarterly priorities and reminders. Expand **Progress** to see goals, commitments, balance, growth and upcoming reviews. **More cards** contains other cards in your saved order. Choose **Customize dashboard** to show, hide or reorder them on this device. The first visible card stays on top.
 
-Review groups My Reviews, Life Balance, Discoveries and My Life Story above the selected year’s highlights. For specialist tools, use **Dashboard → All Tools**. Life Areas also links to All Tools and offers shortcuts relevant to each area.
+**All Tools** opens with Vision & goals, Values, My priorities, Day & week, Commitments and Follow-ups. Choose **Day & week → Look back** for daily patterns or bookmarked days. **More tools** groups the other planning, personal, learning and journal tools.
+
+**Review** opens directly to Weekly, Monthly, Quarterly and Yearly. Select a period to write or resume a review. For monthly, quarterly and yearly reviews, open **Review by topic** for a specific subject. Expand **More from** the selected year to compare years, read earlier reflections and see the remaining bookmarks.
 
 ## Direction & Goals
 
-Open **Dashboard → All Tools → Direction & Goals**. Start with **Personal Values & Life Principles**, then **Life Vision & Goals**. Open any planning period from five years through three years, one year, quarter, month, week and day. For a personal reflection on how you spent your time, open **Review → My Reviews → Reflect on how I spent my time**.
+Choose **Dashboard → Vision & goals** to see your vision and goals for five years, three years, a year, a quarter, a month, a week or a day. **All Tools → Values** opens your personal values and principles. For a reflection on time, choose **Review → How I spent my time**.
 
-**Review → Alignment Review** appears only when an active goal has no active supporting commitment or is falling behind, or when a current commitment has no goal and hasn't been marked independent. Expand the row and select an item to open it. The row disappears when the last issue is resolved.
+**Review → Goals & commitments** appears only when an active goal has no active supporting commitment or is falling behind, or when a current commitment has no goal and hasn't been marked independent. Expand the row and select an item to open it. The row disappears when the last issue is resolved.
 
 Choose **Add supporting goal** to start the next period with a parent already selected. Change **Horizon** to skip periods. You can also open any period and choose **New goal**. Leave **Parent goal** on **Standalone goal** or choose your vision or a longer-term goal. Use **Link values & principles** on the saved goal to connect several values. Existing records remain independent until linked.
 
@@ -24,7 +26,7 @@ Choose **Add supporting goal** to start the next period with a parent already se
 
 ## Life Assessment and My priorities
 
-Start from **Today → Life Assessment** or **Review → Life Assessment**. Quick is suggested monthly, Full at the end of a quarter, and Deep in December. Choose any level at any time. Rate your overall satisfaction and the 12 areas first. Full and Deep then ask about six dimensions in each applicable area. A zero is a score. N/A leaves the answer out of averages. Unfinished drafts stay on the current device.
+Start from **Today → Life Assessment** or **All Tools → More tools → Life Assessment**. Quick is suggested monthly, Full at the end of a quarter, and Deep in December. Choose any level at any time. Rate your overall satisfaction and the 12 areas first. Full and Deep then ask about six dimensions in each applicable area. A zero is a score. N/A leaves the answer out of averages. Unfinished drafts stay on the current device.
 
 Full and Deep show **Assessment results** after the last area. Review the life wheel and open any area under **Dimension details**. On **A year ahead** and **Looking ahead**, expand **View assessment results** to consult those ratings while you write. The assessment stays a draft until you choose **Save assessment** on the final review.
 
@@ -46,7 +48,7 @@ Use **My Future Life → My Business Independence** for responsibilities and han
 
 ## Life Balance
 
-Open **Review → Life Balance**. The 30, 90 and 365 day windows end today and compare against the same number of calendar days immediately before them. Only visible, dated memories with at least one area count. Year-only notes and future dates are excluded.
+Open **Review → Life balance**. The 30, 90 and 365 day windows end today and compare against the same number of calendar days immediately before them. Only visible, dated memories with at least one area count. Year-only notes and future dates are excluded.
 
 A memory tagged with two areas contributes half its share to each. It appears in both entry lists and its ratings count once per area. Energy effects from older events are counted separately from energy levels. Select a donut slice or area card to inspect the two periods. **Few or none** shows areas with zero or one memory in the current period. Unrated entries have no effect on mood or energy averages.
 
@@ -55,7 +57,7 @@ A memory tagged with two areas contributes half its share to each. It appears in
 ## Reflection and rediscovery
 
 - Life areas counts each memory once per tagged area. Choose the month and year, then select a count for that period or an area name for its full year. Year-only notes count toward the year.
-- **Review → Guided reflection** offers Weekly, Monthly and Yearly reviews. Pick a date or use the arrows to move one period. Weeks run Monday through Sunday. Year-only memories appear in annual reviews. Hidden and archived entries and other journal reviews are excluded from prompt sources.
+- **Review** offers Weekly, Monthly, Quarterly and Yearly reviews. Pick a date or use the arrows to move one period. Weeks run Monday through Sunday. Year-only memories appear in annual reviews. Hidden and archived entries and other journal reviews are excluded from prompt sources.
 - Select a question to write. Switch questions without changing your text, or expand Revisit memories to see the entries behind them. Prompts are generated locally from visible titles, ratings, bookmarks, tags and lessons. They are never inserted into your journal. Each period has its own local draft. Resume from Timeline or return to that period.
 - A saved review is a journal entry dated when written, with the reviewed period stored separately. A title, text and a life area are required. A lesson and one next step are optional. Track that step in the Follow-up Center. Older monthly and yearly quick reflections still appear in the matching period.
 - **Compare periods** starts with the preceding week, month or year. Choose another date to compare against that period instead. Means on a 1–5 scale use only entries with a rating. The lowest values are Difficult and Very low. The highest are Great and Very high. Monthly reviews also break ratings down by week and life area. An entry can count for multiple areas.
@@ -190,7 +192,7 @@ The server coalesces bursts, limits each recipient to three attempts per rolling
 
 ### Financial Freedom & Life Planning
 
-Review opens nine native planning views. Use manual USD estimates only. Dated records are separate from events and are never selected as book or keepsake content. Revisions and copied scenarios create new records. Each snapshot captures the chosen recurring annual cost at save time. One-time expenses appear separately. Include the full property value once and the mortgage once. Do not add equity a second time or count withdrawals of principal as recurring income.
+**All Tools → More tools → Finances** opens the native financial planning views. Use manual USD estimates only. Dated records are separate from events and are never selected as book or keepsake content. Revisions and copied scenarios create new records. Each snapshot captures the chosen recurring annual cost at save time. One-time expenses appear separately. Include the full property value once and the mortgage once. Do not add equity a second time or count withdrawals of principal as recurring income.
 
 Saved records use the same journal sync, paired browser data, retained revisions and full backup path as other entries. The live journal is not end-to-end encrypted. Local drafts remain on the device. Device lock settings apply separately to each installation and require device-owner authentication to enable or disable. This protects screen access, not the underlying cache, server data or full backups. No bank login, account number, transaction import, financial export or family sharing is needed.
 
@@ -202,7 +204,7 @@ My Relationship With Money stores links to decisions, lessons and life stories o
 
 ### Health, Longevity & Healthy Aging
 
-Review opens three native views. My Vision of Healthy Aging keeps dated revisions for any chosen age and optional goal links. My Health & Longevity Dashboard groups manual readings by measurement and unit. Monthly and yearly arithmetic means include only recorded values. Existing Energy & Well-being check-ins remain in their original synced store. My Health Timeline & Medical History can reference a visible memory and store separate local photo and PDF copies (12 MB per file). Planned examinations appear on the dashboard.
+**All Tools → More tools → Health** opens the native health views. My Vision of Healthy Aging keeps dated revisions for any chosen age and optional goal links. My Health & Longevity Dashboard groups manual readings by measurement and unit. Monthly and yearly arithmetic means include only recorded values. Existing Energy & Well-being check-ins remain in their original synced store. My Health Timeline & Medical History can reference a visible memory and store separate local photo and PDF copies (12 MB per file). Planned examinations appear on the dashboard.
 
 The new records and drafts never enter the journal cache, sync payload, book or journal backup. The private Application Support folder LifeCompassPrivateHealth is marked excluded from OS backups. AES-256-GCM protects the records file and individual attachments with the filename as authenticated data. The random key lives in a separate non-synchronizing Keychain item. Optional per-installation device authentication controls screen access. Inactivity closes access. No Apple Health connection, medical advice, cross-device transfer or recovery service is included. Losing the local key or data can permanently lose these records. Keep originals separately. Removing an entry does not remove its linked source or the original imported file.
 
@@ -220,30 +222,30 @@ Healthy Aging & Life Experiences links a personally selected priority and timing
 
 ### My Future Life
 
-Open Review → My Future Life. Age visions keep dated revisions and allow custom ages. Lifestyle designs link to existing people, goals and weekly templates. Select the lifestyle in a financial scenario or fitness goal to keep that association in the source record. Private fitness data stays on that device. The web edition omits the native finance and fitness controls.
+Open **All Tools → More tools → Future plans**. Age visions keep dated revisions and allow custom ages. Lifestyle designs link to existing people, goals and weekly templates. Select the lifestyle in a financial scenario or fitness goal to keep that association in the source record. Private fitness data stays on that device. The web edition omits the native finance and fitness controls.
 
 My Future Self reuses the existing letters collection and adds dated replies. The revisit date is an in-app reminder, including when you select a birthday. Letters remain readable before that date. Nothing is sent. Saving a reply marks the letter revisited. These reflections, letters and versions follow normal journal sync and backup rules. Drafts stay local.
 
 ### Freedom readiness, business independence and transitions
 
-Open Review → My Future Life. Readiness links each question to an existing view. Private finance and health details require separate reveals. Plans and dated revisions follow journal sync and backup rules. Link sources includes experiments, goals, commitments and Weekly Focus.
+Open **All Tools → More tools → Future plans**. Readiness links each question to an existing view. Private finance and health details require separate reveals. Plans and dated revisions follow journal sync and backup rules. Link sources includes experiments, goals, commitments and Weekly Focus.
 
 My Business Independence requests a 28-calendar-day snapshot only on demand through the paired native GET business-totals report. Resolved tracker list IDs distinguish In Business and On Business. Personal includes Survival. Unknown lists and cross-group overlap are shown separately. The weekly figure divides recorded business time by four, including today so far. It can be compared with the latest dated desired hours. Disconnect or leave the page to clear the snapshot. No tracker edits, task names, notes or extra credentials.
 
 ### Living my future today
 
-Review → My Future Life offers small steps for postponed experiences, optional planning horizons and My Next Chapter Review. The calculator multiplies whole years by planned occasions per year. It uses no age or life expectancy information. Monthly, quarterly and yearly guided links keep the chosen period separate from the date written.
+**All Tools → More tools → Future plans** offers small steps for postponed experiences, optional planning horizons and My Next Chapter Review. The calculator multiplies whole years by planned occasions per year. It uses no age or life expectancy information. Monthly, quarterly and yearly guided links keep the chosen period separate from the date written.
 
-My Future Is Becoming My Present opens from Dashboard or My Future Life. A rotating prompt is public within the dashboard. Select Show on dashboard on individual records to include the latest active milestone, transition, freedom or smaller step and all chosen opportunities. Completed or paused transitions and enjoyed or set-aside steps are omitted. These records use ordinary journal sync and backups.
+My Future Is Becoming My Present opens from **Dashboard → More cards** or My Future Life. A rotating prompt is public within the dashboard. Select Show on dashboard on individual records to include the latest active milestone, transition, freedom or smaller step and all chosen opportunities. Completed or paused transitions and enjoyed or set-aside steps are omitted. These records use ordinary journal sync and backups.
 
 ### Joy & Happiness
 
-Review → Joy & Happiness opens My Sources of Joy, My Happiest Moments and What Makes a Good Day for Me? Choose one visible journal entry or memory for each happy moment. The collection resolves its current title, media, people and date through the original record. Use the optional age, place, activity and experience fields for additional filters. On This Day uses earlier years only.
+**All Tools → More tools → Joy** opens My Sources of Joy, My Happiest Moments and What Makes a Good Day for Me? Choose one visible journal entry or memory for each happy moment. The collection resolves its current title, media, people and date through the original record. Use the optional age, place, activity and experience fields for additional filters. On This Day uses earlier years only.
 
 A personal list of ingredients is reusable. Daily reflections preserve the ingredients selected at the time and allow one reflection per day. These records use journal sync and backup rules. No automatic mood classification, ratings or notifications are added.
 
 ### Making more room for joy
 
-Review → Joy & Happiness opens My Happiness & Time, My Energy Givers & Drainers and My Simple Pleasures & Hobbies. The hobby finder uses your own ideas and upper limits for minutes, cost and energy. Energy reflections can reference dated wellness check-ins, business independence plans and experiments.
+**All Tools → More tools → Joy** opens My Happiness & Time, My Energy Givers & Drainers and My Simple Pleasures & Hobbies. The hobby finder uses your own ideas and upper limits for minutes, cost and energy. Energy reflections can reference dated wellness check-ins, business independence plans and experiments.
 
 The optional native joy-activities GET report uses the current Life Compass pairing. It returns daily Eastern time by resolved activity name from January 1 two years ago through the current snapshot. Identical names share a total. Cross-activity overlaps are shown separately and excluded from the comparisons. The report clears on disconnect or navigation. Only activities you choose to save, their personal labels and optional full-period hour targets enter journal sync and backups. Reconnect after saving to compare the activity with recorded time. No Time Tracker records are changed.

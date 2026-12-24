@@ -1083,6 +1083,16 @@
       ${historyPanel}</div>`
   }
 
+  function topicReviews(period) {
+    const key=rhythmKey(period)
+    const time=link('rhReview','How I spent my time',key)
+    if(period.kind==='Weekly')return time
+    return disclosureRow('topics','Review by topic','<div class="lc-links">'+time+
+      link('lsStudyPeriod','Learning',key)+link('lsJoyPeriod','Joy',key)+link('lsPeriod','Future plans',key)+
+      (browser?'':link('haPeriod','Health',key)+link('fiPeriod','Finances',key))+
+      link('xpTransform','Personal growth','transformation-'+period.kind+'-'+period.start)+
+      link('pvPage','Values','integrity')+link('rcReview','Relationships',period.kind+' · '+period.start)+'</div>')
+  }
   function guide() {
     const period = reviewPeriod(state.ref, state.anchor)
     const summary = reviewSummary(period)
@@ -1099,28 +1109,23 @@
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
-      ${period.kind!=='Weekly'?link('lsStudyPeriod','My Lifelong Learning Review',rhythmKey(period))+link('lsJoyPeriod','My Joy & Happiness Review',rhythmKey(period))+link('lsPeriod','My Next Chapter Review',rhythmKey(period)):''}
-      ${!browser&&period.kind!=='Weekly'?link('haPeriod','Health & Longevity Review',rhythmKey(period)):''}
-      ${!browser&&period.kind!=='Weekly'?link('fiPeriod','Financial Freedom & Life Review',rhythmKey(period)):''}
-      ${link('rhReview','Life Alignment Review',rhythmKey(period))}
-      ${period.kind!=='Weekly'?link('xpTransform','Personal Transformation Review','transformation-'+period.kind+'-'+period.start)+link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
-      <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
+      <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${list.length?memories(list.length)+' · '+list.filter(x=>x.fav).length+' bookmarked':'No memories recorded for this period.'}</p>
         <div class="le-row">${btn('begin', title, 'le-go')}
         ${btn('compareReviews', state.comparing ? 'Close comparison' : 'Compare periods', 'le-ghost', '', `aria-expanded="${!!state.comparing}"`)}</div>
       </section>
       ${period.kind==='Weekly'&&!state.comparing?lifeFocus().review(period,list):''}
       ${state.comparing ? comparison(summary) : `
-        <section class="le-questions"><h3>Questions to explore</h3>
-          ${reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${Journal.periodPrompt(period.kind,label,q,esc)}</span>${I('pen')}`, 'le-question', String(i))).join('')}
-        </section>
-        ${list.length ? `<section class="le-recap"><h3>Recorded this period</h3>
+        ${disclosureRow('questions','Questions to explore','<div class="le-questions">'+
+          reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${Journal.periodPrompt(period.kind,label,q,esc)}</span>${I('pen')}`, 'le-question', String(i))).join('')+'</div>')}
+        ${list.length ? disclosureRow('recorded','Recorded this period',`<section class="le-recap">
           ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${esc(v)}</p>`).join('')}
           <p class="le-mini">Only recorded ratings count. Area and people counts use tagged entries.</p>
-          ${monthlyPatterns(period,list)}${reviewSources(list)}</section>` : '<p>No memories recorded yet. You can still write a reflection.</p>'}
+          ${monthlyPatterns(period,list)}${reviewSources(list)}</section>`) : ''}
         ${saved.length || summary.legacy ? '<h3>Saved reflections</h3>' + reviewNotes(summary) : ''}
       `}
-      ${link('follow', 'Open Follow-up Center')}`}
+      ${link('follow', 'Follow-ups')}`}
+      ${topicReviews(period)}
     </div>`
   }
   function connections(x) {
@@ -2600,47 +2605,31 @@
   }
   // The directory and area shortcuts open the original tools. They do not load
   // any private modules or copy personal records into the navigation.
-  const toolGroups = [
-    ['Direction & Goals','visionTarget','Values, planning and follow-up',
-      ['values','vision',...Journal.goalHorizons,'rhReview','commitments','fwWeek','fwHome','rhIdeal','rhWeek','follow']],
-    ['People & Relationships','people','People, connections and shared memories',['people','relationships']],
-    ['Dreams & Experiences','sun','Future plans, bucket list and adventures',['lsFuture','drHome','drAges','drTimeline']],
-    ['Health & Well-being','heart','Health, energy, happiness and time',['haHome','wbEnergy','lsJoy','wbMeaning','ttHome','balance']],
-    ['Learning & Growth','leaf','Lessons, experiments, decisions and patterns',
-      ['lsLearning','lessons','decisions','xpHome','growth','patterns','fwPatterns','insights']],
-    ['Financial Freedom','money','Finances, scenarios and business planning',['fiHome']],
-    ['My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf']],
-  ]
   const areaLinks = {
     Health:['haHome','wbEnergy'],Character:['values','growth'],Intellectual:['lsLearning','lessons'],
     Career:['vision','fiHome'],Financial:['fiHome'],Love:['relationships'],Parent:['relationships'],
     Social:['people','relationships'],Emotional:['lsJoy','wbEnergy'],Spiritual:['values','wbMeaning'],
     'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
   }
-  const dayTools = {fwHome:'My Daily Life Compass',fwWeek:'Weekly Focus',fwPatterns:'Daily Patterns & Discoveries',
-    fwOrdinary:'Ordinary Days Worth Remembering'}
   const toolsLink = () => link('allTools','All Tools')
   const pageShortcut = content => '<div class="lc-shortcut">'+content+'</div>'
-  function toolLink(key) {
-    if (Journal.goalHorizons.includes(key)) return link('vision',goalLabels[key],key)
-    if(Object.hasOwn(dayTools,key))return link('fwOpen',dayTools[key],key+':'+today())
-    return link(key,centers[key]||navs[key])
-  }
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
-    return '<div class="le-row lc-area-links">'+keys.map(toolLink).join('')+toolsLink()+'</div>'
+    return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+toolsLink()+'</div>'
   }
   function todayView() {
     state.asOf=today()
     cover('Today',longdate(state.asOf))
     return '<div class="le-length lc-page pg fw-page">'+pageShortcut(link('follow','Follow-ups'))+lifeFocus().today()+'</div>'
   }
-  function compassLinks() {
+  function priorityLabel() {
+    if(drafts.lifePlan)return 'Continue plan'
     const data=replica.view.data
-    const overdue=CompassFlow.active(data).some(p=>CompassFlow.status(data,p,today())==='Needs review')
-    return '<div class="le-row lc-tools-row lc-plan-links">'+
-      link('lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment',drafts.lifeAssessment?'draft':'')+
-      link('lifePlan',drafts.lifePlan?'Continue plan':overdue?'Review priorities':'My priorities')+'</div>'
+    return CompassFlow.active(data).some(p=>CompassFlow.status(data,p,today())==='Needs review')?'Review priorities':'My priorities'
+  }
+  const assessmentLink=()=>link('lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment',drafts.lifeAssessment?'draft':'')
+  function compassLinks() {
+    return '<div class="le-row lc-tools-row lc-plan-links">'+assessmentLink()+link('lifePlan',priorityLabel())+'</div>'
   }
   function compassPage() {
     cover(state.view==='lifePlan'?'My priorities':'Life Assessment','Direction & Goals')
@@ -2662,18 +2651,32 @@
     })
   }
   // Remember open groups only in the current navigation stack, including on Back.
-  function toolGroup(key,title,icon,hint,body) {
-    return `<details class="lc-directory-group" data-group="${key}" ${state.groups?.[key]?'open':''}>
-      <summary><span class="lc-token">${I(icon,20)}</span>
-        <span class="lc-copy"><strong>${esc(title)}</strong><small>${esc(hint)}</small></span>${I('down',16)}</summary>
-      <div class="lc-directory-items">${body}</div></details>`
+  function disclosureRow(key,title,body,hint='') {
+    return `<details class="lc-disclosure" data-group="${key}" ${state.groups?.[key]?'open':''}>
+      <summary><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${I('down',17)}</summary>
+      ${body}</details>`
   }
   function allTools() {
     state.asOf=today()
-    cover('All Tools','Life Compass')
-    return '<div class="le-length lc-directory">'+toolGroups.map(([title,icon,hint,keys],i)=>
-      toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
-      compassLinks()+'<div class="le-row lc-tools-row">'+link('year','Review')+'</div></div>'
+    cover('All Tools','')
+    // Goals, daily planning, life balance and dreams each list their own subpages.
+    const tools=[
+      ['vision','Vision & goals','visionTarget'],['values','Values','heart'],
+      ['lifePlan',priorityLabel(),'leaf'],['fwOpen','Day & week','sun','fwHome:'+state.asOf],
+      ['commitments','Commitments','check'],['follow','Follow-ups','clock']
+    ]
+    const group=(title,body)=>`<section><h3>${title}</h3><div class="lc-links">${body}</div></section>`
+    const more=group('Planning',assessmentLink()+link('rhWeek','Weekly activity')+
+      link('lsFuture','Future plans')+link('drHome','Bucket list'))+
+      group('Personal',link('relationships','Relationships')+link('lsJoy','Joy')+
+        (browser?'':link('haHome','Health')+link('fiHome','Finances')))+
+      group('Learning',link('lsLearning','Learning journal')+link('lessons','Lessons')+
+        link('decisions','Decisions')+link('xpHome','Experiments')+link('growth','Personal growth'))+
+      group('Journal',link('patterns','Patterns')+link('insights','Insights')+
+        link('legacy','My life story')+link('bookshelf','Bookshelf'))
+    return '<div class="le-length lc-directory">'+tools.map(([key,label,icon,value])=>
+      btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+
+      disclosureRow('moreTools','More tools','<div class="lc-topics">'+more+'</div>')+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
@@ -2703,17 +2706,23 @@
     }
     if (!items.length) return ''
     const hint = items.length===1?'1 item needs attention':items.length+' items need attention'
-    return toolGroup('alignment','Alignment Review','visionTarget',hint,items.join(''))
+    return disclosureRow('alignment','Goals & commitments','<div class="lc-links">'+items.join('')+'</div>',hint)
+  }
+  function reviewAnchor() {
+    const now=today()
+    return state.anchor || (state.year===now.slice(0,4)?now:
+      stories.find(x=>!meta.has(x.id)&&x.period.startsWith(state.year))?.date || state.year+'-01-01')
   }
   function reviewMenu() {
-    const group=(key,title,icon,hint,keys)=>toolGroup(key,title,icon,hint,keys.map(toolLink).join(''))
-    return '<div class="le-length lc-directory">'+compassLinks()+alignmentReview(state.asOf)+
-      toolGroup('periods','My Reviews','calendar','Weekly, monthly, quarterly and yearly',
-        reviewKinds.map(k=>link('guide',k,k)).join('')+link('rhReview','Reflect on how I spent my time'))+
-      group('balance','Life Balance','compare','Life areas, priorities and tracked time',['balance','ttHome','wbMeaning','wbEnergy'])+
-      group('discover','Discoveries','star','Patterns, insights and personal growth',['fwPatterns','patterns','insights','growth','lessons','decisions'])+
-      group('story','My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf'])+
-      '</div>'
+    const anchor=reviewAnchor()
+    const periods=reviewKinds.map(kind=>{
+      const period=reviewPeriod(kind,anchor)
+      const draft=drafts[reviewKey(period)]
+      return btn('guide','<strong>'+kind+'</strong><span>'+esc(period.label)+'</span>'+
+        (draft?'<small>Continue draft</small>':''),'lc-period',kind)
+    }).join('')
+    return '<div class="lc-directory"><div class="lc-periods" data-group="periods" role="group" aria-label="Review period">'+periods+'</div>'+
+      alignmentReview(state.asOf)+'<div class="lc-links">'+link('balance','Life balance')+link('rhReview','How I spent my time')+'</div></div>'
   }
   function review() {
     state.asOf=today()
@@ -2734,14 +2743,16 @@
       totals(list),
       true,
     )
-    const menu = browser ? `<section class="le-row le-centers">${btn('fwOpen','Today &amp; This Week','le-ghost','fwHome:'+today())}${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>` : reviewMenu()
-    return `${menu}
-    <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
- <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
- ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
- <aside class="le-rail"><div><div class="le-rhead le-split">Life areas ${link('areas', 'See all')}</div>${orderAreas(topAreas.slice(0, 4),([i])=>areas[i])
-   .map(([i]) => areaRow(i, true))
-   .join('')}</div>${reflect(state.year)}</aside></div>`
+    const highlights=featured.length?'<section class="lc-highlights"><h2>'+(favs.length?'Bookmarks':'Moments to revisit')+'</h2>'+
+      featured.slice(0,3).map(x=>compact(x)).join('')+'</section>':''
+    const details=link('compare','Compare years')+
+      (favs.length>3?'<h3>More bookmarks</h3>'+favs.slice(3).map(x=>compact(x)).join(''):'')+
+      (insights.length?'<h3>Decisions and lessons</h3>'+insights.map(x=>compact(x,true,true)).join(''):'')+
+      (monthly.length?'<h3>Monthly reflections</h3>'+monthly.map(m=>btn('reflect',esc(mo(m))+' · '+esc(reflections[m]),'le-compact',m)).join(''):'')+
+      '<div class="le-rhead le-split">Life areas '+link('areas','See all')+'</div>'+
+      orderAreas(topAreas.slice(0,4),([i])=>areas[i]).map(([i])=>areaRow(i,true)).join('')+reflect(state.year)
+    return '<div class="le-length le-review">'+reviewMenu()+highlights+
+      disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+'</div>')+'</div>'
   }
   function compare() {
     const axis = state.axis ?? 'all'
@@ -3346,15 +3357,15 @@
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)+workLinks(key)
   const valuesPage=()=>lifeValues().page()
   function lifeFocus() {
-    return window.LifeFocus({compassLinks,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    const shortcut = !browser && state.view==='dashboard' ? pageShortcut(toolsLink()) : ''
-    return shortcut+window.LifeCompassDashboard({healthCard:browser?null:health().dashboardCard,freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    const shortcut = state.view==='dashboard' ? pageShortcut(toolsLink()) : ''
+    return shortcut+window.LifeCompassDashboard({disclosureRow,healthCard:browser?null:health().dashboardCard,freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -3496,7 +3507,7 @@
       bkAnnual:'Annual yearbook',bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
-      fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
+      fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Day & week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
       allTools:'All Tools', people:'People', dashboard:'Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
@@ -5526,9 +5537,7 @@
           break
         }
         case 'guide': {
-          const now = today()
-          const anchor = state.anchor || (state.year === now.slice(0, 4) ? now :
-            (stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.date || state.year + '-01-01'))
+          const anchor = reviewAnchor()
           if (state.view !== 'guide') change('guide', value)
           delete state.otherDate
           state.ref = value

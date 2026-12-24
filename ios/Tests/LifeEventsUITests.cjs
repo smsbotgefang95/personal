@@ -161,6 +161,16 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
     }
     const el = a === 'entryText' ? select('.le-entry-text') : action(a, v)
     assert.ok(el, 'Missing button ' + a)
+    // jsdom will click buttons inside closed details. Use their visible summaries first.
+    const groups = []
+    for (let group = el.closest('details'); group; group = group.parentElement.closest('details')) {
+      if (!group.open && (group.matches('.lc-disclosure') || a === 'fwLayout')) groups.unshift(group)
+    }
+    for (const group of groups) {
+      group.querySelector('summary').click()
+      assert.ok(group.open)
+      await new Promise(resolve => w.setTimeout(resolve, 0))
+    }
     el.click()
     await settle()
   }
@@ -1204,7 +1214,7 @@ for (const phone of [true,false]) test('Phase 3A review workflow phone='+phone, 
     d.events[1].archived=true
     d.events[0].action='Plan walk'
   })
-  await click('year')
+  await openAllTools(click)
   await click('lessons')
   assert.match(select('#le-center-results').textContent,/2 occurrences/)
   await change('[data-filter=yearFilter]','2024')
@@ -1277,7 +1287,7 @@ for (const phone of [true,false]) test('historical ratings and visible insights 
   const x=data().events.find(e=>e.title==='Sunny morning')
   assert.ok(!x.mood && !x.energy)
   await remote(d=>Object.assign(d.events.find(e=>e.id===x.id),{mood:'Great',energy:'High'}))
-  await click('year')
+  await openAllTools(click)
   await click('insights')
   assert.match(select('.le-dashboard').textContent,/5.0\/5/)
   assert.ok(action('read',x.id))
@@ -1301,7 +1311,7 @@ test('Insights limits associations and decision rates to visible recorded eviden
     Object.assign(data.events[3],{mood:'Good',people:'Invisible',decision:true,again:'Yes'})
     data.events.push({...data.events[0],id:'archived',people:'Invisible',archived:true})
   })
-  await click('year')
+  await openAllTools(click)
   await click('insights')
   const result=select('.le-dashboard').textContent
   for(const value of ['50% Yes','rest · 2','walking · 2','Test person · 1','Worked · 1']) assert.ok(result.includes(value),value)
@@ -1549,7 +1559,7 @@ test('Patterns group evidence, dismiss locally and prepare a linked follow-up',a
  await remote(d=>{
    for(let i=1;i<=4;i++) d.events.push({id:'p'+i,date:'2025-0'+i+'-01',area:'Health',title:'Walk',people:'Alex',mood:i<3?'Good':'Low',energy:i<3?'Energizing':'High',decision:true,again:'Yes',lesson:'Rest',action:'Go outside'})
  })
- await click('year')
+ await openAllTools(click)
  await click('patterns')
  for(const label of ['Recurring challenge','Positive activity','Relationship','Energy effect','Energy level','Decision','Repeated lesson','Unfinished intention'])
    assert.ok(select('.le-length').textContent.includes(label),label)
@@ -1663,7 +1673,7 @@ for (const phone of [true,false]) {
   test('Commitment from a lesson supports changing links without editing the source, phone='+phone,async t=>{
     const {click,select,remote,field,data} = await screen(t,phone)
     await remote(d=>{d.events[0].lesson='Make time for walks'})
-    await click('year')
+    await openAllTools(click)
     await click('lessons')
     await click('lessonPlan','first')
     assert.equal(select('[name=purpose]').value,'Make time for walks')
@@ -1797,6 +1807,7 @@ for (const phone of [true,false]) {
       d.goals={'goal-a':{title:'Explore',status:'Active',horizon:'Five years',linkedIds:[],history:[]}}
     })
     await openAllTools(click)
+    await click('vision','')
     await click('vision','Monthly')
     await click('goalEdit','')
     assert.equal(select('[name=horizon]').value,'Monthly')
@@ -1827,7 +1838,7 @@ for (const phone of [true,false]) {
     const panel=()=>select('[data-group=alignment]')
     await click('year')
     assert.equal(panel(),null)
-    assert.doesNotMatch(select('.lc-directory').textContent,/Alignment Review/)
+    assert.doesNotMatch(select('.lc-directory').textContent,/Goals & commitments/)
     await click('rhReview')
     assert.equal(select('#le-journal').dataset.view,'rhReview')
     await click('back')
@@ -1838,7 +1849,7 @@ for (const phone of [true,false]) {
         target:1,status:'Active',linkedIds:[]}}}
     })
     assert.equal(panel().open,false)
-    assert.match(panel().querySelector('summary').textContent,/Alignment Review2 items need attention/)
+    assert.match(panel().querySelector('summary').textContent,/Goals & commitments2 items need attention/)
     panel().querySelector('summary').click()
     const rows=[...panel().querySelectorAll('button')]
     assert.deepEqual(rows.map(b=>b.dataset.value),['goal-a','plan-a'])
@@ -1851,7 +1862,7 @@ for (const phone of [true,false]) {
     await click('back')
     await openAllTools(click)
     await click('vision','')
-    assert.doesNotMatch(select('.le-plans').textContent,/Alignment Review|How Goal Health works|Without support/)
+    assert.doesNotMatch(select('.le-plans').textContent,/Goals & commitments|How Goal Health works|Without support/)
     await click('back')
     await click('back')
     await click('year')
@@ -2118,6 +2129,13 @@ for (const phone of [true,false]) {
     assert.equal(select('.lc-board').querySelectorAll('.lc-tile').length,7)
     assert.ok(action('people'))
     assert.match(select('.lc-vision').textContent,/Try hiking/)
+    assert.match(select('.lc-direction').textContent,/Be present · 1 active goal/)
+    await click('vision','')
+    assert.ok(action('values'))
+    assert.equal(select('.lc-horizons').children.length,7)
+    assert.match(select('.le-plans').textContent,/Be present/)
+    await click('back')
+    assert.equal(select('#le-journal').dataset.view,'dashboard')
     for (const key of ['vision','goals','commitments','balance','attention','growth','calendar']) {
       await click('dashOpen',key)
       const content=()=>select('.lc-page').textContent
@@ -2186,6 +2204,8 @@ for (const phone of [true,false]) {
   test('Dashboard handles empty goals and lets me date a milestone without completing it '+phone,async t=>{
     const {click,select,field,data}=await screen(t,phone)
     await click('dashboard')
+    assert.equal(select('.lc-actions'),null)
+    await click('dashOpen','goals')
     await click('goalEdit')
     field('title','Read a book')
     field('steps','Chapter one')
@@ -2195,6 +2215,9 @@ for (const phone of [true,false]) {
     const g=Object.values(data().goals)[0]
     assert.equal(g.milestoneDates[0].date,'2023-01-03')
     assert.deepEqual(g.completedSteps,[])
+    assert.equal(select('#le-journal').dataset.view,'dashSection')
+    await click('back')
+    assert.equal(select('[data-group=progress]').open,true)
     await click('dashOpen','goals')
     assert.match(select('.lc-page').textContent,/Overdue 1/)
   })
@@ -2217,7 +2240,7 @@ for(const phone of [true,false]) {
       d.balanceHistory=[{date:balanceDate(5),targets:{Health:55}}]
     })
     const before=copy(data())
-    await click('year')
+    await openAllTools(click)
     await click('growth')
     assert.equal(select('.pg-menu').querySelectorAll('button').length,6)
     const content=()=>select('.pg').textContent
@@ -2313,7 +2336,7 @@ for(const phone of [true,false]) {
     await click('save')
     assert.equal(data().events[0].outcomeMatch,'Partly met')
     assert.deepEqual(data().events[0].lessonApplication,a)
-    await click('year')
+    await openAllTools(click)
     await click('growth')
     await click('growthOpen','timeline')
     changeControl(select('[data-growth=category]'),'Milestones')
@@ -2339,10 +2362,19 @@ for(const phone of [false,true]){
     })
     await click('dashboard')
     assert.equal(select('.lc-board').querySelectorAll('.lc-tile').length,7)
-    assert.match(select('.fw-banner').textContent,/Today & This Week/)
+    assert.ok(select('[data-group=cards] .fw-banner'))
+    assert.equal(select('.fw-banner .fw-heading').textContent.trim(),'Day & week')
+    assert.deepEqual(Array.from(select('.fw-banner').querySelectorAll('button'),b=>b.dataset.value),
+      ['fwHome:'+today,'fwDay:'+today,'fwWeek:'+today])
+    assert.equal(select('.fw-banner .fw-columns'),null)
     await click('fwOpen','fwHome:'+today)
-    assert.match(select('.fw-page').textContent,/My Today Dashboard/)
+    assert.equal(select('[data-group=dayCards]').open,false)
+    assert.match(select('[data-group=dayCards] summary').textContent,/Daily overview/)
+    assert.equal(select('[data-group=dayHistory]').open,false)
+    assert.match(select('[data-group=dayCards] details summary').textContent,/Customize on this device/)
     await click('fwLayout','0:down')
+    assert.equal(select('[data-group=dayCards]').open,true)
+    assert.equal(select('[data-group=dayCards] details').open,true)
     await click('fwLayout','0:toggle')
     assert.equal(action('rhIdeal'),null)
     await click('fwLayout','0:toggle')
@@ -2439,6 +2471,7 @@ for(const phone of [false,true]){
     assert.equal(data().focus['day:'+tomorrow],undefined)
     await click('dashboard')
     assert.match(select('.fw-banner').textContent,/1 \/ 3 weekly/)
+    await click('fwOpen','fwHome:'+today)
     await click('dashReview','Weekly:'+today)
     assert.match(select('.fw-review').textContent,/Intentions · 1 of 2 completed/)
     assert.match(select('.fw-review').textContent,/Meaningful memories · 1/)
@@ -2570,7 +2603,7 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
   field('definition','Supporting family')
   await click('pvSave')
   assert.equal(library()[0].history.length,1)
-  await click('year')
+  await openAllTools(click)
   await click('lessons')
   await click('pvLesson','first')
   assert.equal(select('[name=title]').value,'Plan ahead')
@@ -2742,7 +2775,7 @@ for(const phone of [true,false]) test('Life story chapters, links, private lette
     d.valuesLibrary={v:{id:'v',kind:'value',title:'Trust'}}
   })
   const original=copy(data().events)
-  await click('year')
+  await openAllTools(click)
   await click('legacy')
   const kinds=['chapters','turns','achievements','challenges','wisdom','letters']
   for(const k of kinds){
@@ -2808,7 +2841,7 @@ test('Life story links completed goals without copying source records and permit
   assert.ok(!action('lsAchieve','goal:goal-walk'))
   await click('lsOpen')
   assert.ok(action('seeGoal','goal-walk'))
-  await click('year')
+  await openAllTools(click)
   await click('legacy')
   await click('lsPage','chapters')
   for(const title of ['Home','Work']){
@@ -2921,7 +2954,7 @@ for(const phone of [true,false]) test('Bookshelf private preview, drafts, captio
     d.lifeStory={a:{id:'a',title:'Letter',kind:'letters',body:'Hello',date:'2020-01-01',refs:[]}}
   })
   const original=copy(data())
-  await click('year')
+  await openAllTools(click)
   await click('bookshelf')
   await click('bkSample')
   await click('bkGo','gate')
@@ -3055,7 +3088,7 @@ for(const phone of [true,false]) test('Book PDF requires approval, enforces perm
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
   }
   const pick=i=>select('[name="pick-'+i+'"]')
-  await click('year')
+  await openAllTools(click)
   await click('bookshelf')
   await click('bpStart',id)
   assert.equal(pick(0).checked,false)
@@ -3094,7 +3127,7 @@ for(const phone of [true,false]) test('Book PDF requires approval, enforces perm
 
 test('Book PDF sample works without writes or journal content',async t=>{
   const {select,click,bridge}=await screen(t,true)
-  await click('year')
+  await openAllTools(click)
   await click('bookshelf')
   await click('bpStart','')
   select('[name=pick-0]').click()
@@ -3213,7 +3246,7 @@ for (const phone of [false,true]) test('Convert to People review and safe undo '
 for(const phone of [true,false]){
   test('Annual yearbook suggestions require explicit selection '+phone,async t=>{
     const {click,select,bridge,data}=await screen(t,phone)
-    await click('year')
+    await openAllTools(click)
     await click('bookshelf')
     await click('bkYear')
     assert.equal(select('#bk-annual').querySelectorAll('article').length,10)
@@ -3229,7 +3262,7 @@ for(const phone of [true,false]){
   })
   test('Digital archive sample requires approval '+phone,async t=>{
     const {click,select,bridge}=await screen(t,phone)
-    await click('year')
+    await openAllTools(click)
     await click('bookshelf')
     await click('bpArchive')
     await click('bpSample')
@@ -3654,6 +3687,7 @@ for(const phone of [true,false])test('Time Tracker is opt-in, read-only and outs
   bridge.totals={status:200,value:{kind:'timeTotals',from:'2024-01-01',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
     rows:[['2026-12-16','Study',5400000],['2026-12-16',null,1800000],['2026-12-01','Study',3600000],['2025-12-01','Study',7200000]]}}
   await click('year')
+  await click('balance')
   await click('ttHome')
   assert.equal(bridge.reads,undefined)
   await click('ttLoad')
@@ -5727,17 +5761,33 @@ for(const phone of [true,false])test('Life Compass Home, ordinary days and disti
     }
   })
   await click('dashboard')
+  assert.equal(select('[data-group=cards]').open,false)
+  assert.equal(select('.lc-board').closest('details'),null)
+  assert.ok(select('[data-group=cards] details [data-do=fwHomeLayout]'))
+  const before=copy(data())
   await click('fwHomeLayout','0:down')
-  assert.equal(bridge.homeLayout[1],'daily')
-  await click('fwHomeLayout','1:toggle')
+  assert.deepEqual(bridge.homeLayout.slice(0,3),['daily','overview','mind'])
+  assert.equal(select('.fw-banner').closest('details'),null)
+  assert.ok(select('[data-group=cards] .lc-board'))
+  await click('today')
+  await click('dashboard')
+  assert.equal(select('.fw-banner').closest('details'),null)
+  await click('fwHomeLayout','0:toggle')
+  assert.equal(bridge.homeLayout[0],'-daily')
+  assert.equal(select('.lc-board').closest('details'),null)
   assert.equal(select('.fw-banner'),null)
   await click('today')
   await click('dashboard')
   assert.equal(select('.fw-banner'),null)
   assert.ok(action('allTools'))
   await click('fwHomeLayout','reset')
-  assert.ok(select('.fw-banner'))
+  assert.deepEqual(bridge.homeLayout,[])
+  assert.ok(select('[data-group=cards] .fw-banner'))
+  assert.equal(select('.lc-board').closest('details'),null)
   assert.equal(bridge.dailyLayout,undefined)
+  assert.equal(bridge.pushes.length,0)
+  assert.deepEqual(data(),before)
+  await click('fwOpen','fwHome:'+today)
   await click('fwOpen','fwPage:'+today)
   assert.match(select('.fw-page').textContent,/Sam/)
   assert.doesNotMatch(select('.fw-page').textContent,/Excluded/)
@@ -5759,7 +5809,7 @@ for(const phone of [true,false]){
   test('Simplified tabs, Review, All Tools and Timeline utilities '+phone,async t=>{
     const {click,select,action,bridge,data}=await screen(t,phone)
     const root=select('#le-journal'), initial=copy(data())
-    const labels=()=>Array.from(root.querySelectorAll('.lc-directory-group summary strong'),n=>n.textContent)
+    const actions=selector=>Array.from(root.querySelectorAll(selector),b=>b.dataset.do)
     assert.equal(root.dataset.view,'timeline')
     assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','dashboard','year'])
     assert.equal(select('details[data-group=tags], .le-tag-review'),null)
@@ -5768,42 +5818,115 @@ for(const phone of [true,false]){
     await click('area',select('.le-area-name').dataset.value)
     assert.ok(action('haHome')&&action('allTools'))
     await click('year')
-    assert.deepEqual(labels(),['My Reviews','Life Balance','Discoveries','My Life Story'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-periods button'),b=>b.dataset.value),
+      ['Weekly','Monthly','Quarterly','Yearly'])
+    assert.deepEqual(actions('.le-review .lc-directory button'),['guide','guide','guide','guide','balance','rhReview'])
+    assert.equal(select('[data-group=yearDetails]').open,false)
     assert.equal(select('.le-centers'),null)
     assert.equal(action('allTools'),null)
+    await click('compare')
+    await click('back')
+    assert.equal(select('[data-group=yearDetails]').open,true)
+    await click('balance')
+    for(const name of ['ttHome','wbEnergy','wbMeaning']){
+      await click(name)
+      assert.equal(root.dataset.view,name)
+      await click('back')
+      assert.equal(root.dataset.view,'balance')
+    }
+    await click('back')
+    await click('guide','Weekly')
+    assert.equal(select('[data-group=topics]'),null)
+    assert.equal(action('rhReview').closest('details'),null)
+    await click('guide','Monthly')
+    assert.equal(select('[data-group=topics]').open,false)
+    assert.equal(select('[data-group=questions]').open,false)
+    assert.equal(action('begin','').closest('details'),null)
+    assert.deepEqual(actions('[data-group=topics] button'),
+      ['rhReview','lsStudyPeriod','lsJoyPeriod','lsPeriod','haPeriod','fiPeriod','xpTransform','pvPage','rcReview'])
+    await click('rhReview')
+    await click('back')
+    assert.equal(select('[data-group=topics]').open,true)
     await click('dashboard')
     const toolsButton=action('allTools')
     assert.equal(root.querySelectorAll('[data-do=allTools]').length,1)
     assert.equal(toolsButton.textContent.trim(),'All Tools')
     assert.equal(toolsButton.closest('details'),null)
-    const shortcuts=Array.from(root.querySelectorAll('#le-content [data-do]')).slice(0,4)
-    assert.deepEqual(shortcuts.map(b=>b.dataset.do==='fwOpen'?b.dataset.value.split(':')[0]:b.dataset.do),
-      ['allTools','fwPage','fwOrdinary','fwPatterns'])
+    assert.equal(select('#le-content [data-do]'),toolsButton)
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-board > .lc-tile'),b=>b.dataset.value),['vision','attention'])
+    assert.deepEqual(Array.from(root.querySelectorAll('[data-group=progress] .lc-tile'),b=>b.dataset.value),
+      ['goals','commitments','balance','growth','calendar'])
+    assert.equal(select('[data-group=progress]').open,false)
+    assert.equal(select('[data-group=cards]').open,false)
+    assert.equal(action('fwHomeLayout','reset').closest('details').dataset.group,'customize')
+    assert.equal(select('.lc-actions'),null)
     await click('allTools')
     assert.equal(root.dataset.view,'allTools')
     assert.equal(root.hasAttribute('data-child'),true)
     assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(select('.lc-directory [data-do=dashboard]'),null)
-    assert.deepEqual(labels(),['Direction & Goals','People & Relationships','Dreams & Experiences',
-      'Health & Well-being','Learning & Growth','Financial Freedom','My Life Story'])
-    const tools=Array.from(root.querySelectorAll('.lc-directory-items button'),b=>[b.dataset.do,b.dataset.value])
-    assert.equal(tools.length,40)
-    assert.deepEqual(tools.slice(0,10),[['values',''],['vision',''],
-      ...['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'].map(h=>['vision',h]),['rhReview','']])
+    assert.deepEqual(actions('.lc-directory > button'),['vision','values','lifePlan','fwOpen','commitments','follow'])
+    assert.equal(select('[data-group=moreTools]').open,false)
+    assert.deepEqual(actions('[data-group=moreTools] button'),[
+      'lifeAssessment','rhWeek','lsFuture','drHome','relationships','lsJoy','haHome','fiHome','lsLearning',
+      'lessons','decisions','xpHome','growth','patterns','insights','legacy','bookshelf'])
+    const tools=Array.from(root.querySelectorAll('.lc-directory button'),b=>[b.dataset.do,b.dataset.value])
+    const today=balanceDate(0)
+    const nested={
+      vision:['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'].map(h=>['vision',h]),
+      fwHome:['fwWeek','fwOrdinary','fwPatterns'].map(k=>['fwOpen',k+':'+today]),
+      rhWeek:[['rhIdeal','']],
+      drHome:[['drAges',''],['drTimeline','']]
+    }
     for(const [name,value] of tools){
-      const group=select('.lc-directory-items [data-do="'+name+'"][data-value="'+value+'"]').closest('details')
-      if(!group.open)group.querySelector('summary').click()
+      const more=action(name,value).closest('details')
       await click(name,value)
-      assert.equal(root.dataset.view,name==='fwOpen'?value.split(':')[0]:name)
+      const view=name==='fwOpen'?'fwHome':name
+      assert.equal(root.dataset.view,view)
+      for(const [child,ref] of nested[view]||[]){
+        await click(child,ref)
+        assert.equal(root.dataset.view,child==='fwOpen'?ref.split(':')[0]:child)
+        await click('back')
+        assert.equal(root.dataset.view,view)
+      }
       assert.ok(action('back'))
       await click('back')
       assert.equal(root.dataset.view,'allTools')
+      assert.equal(select('[data-group=moreTools]').open,Boolean(more))
     }
     await click('back')
     assert.equal(root.dataset.view,'dashboard')
     assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(action('back'),null)
     assert.equal(bridge.reads,undefined)
+    assert.equal(bridge.pushes.length,0)
+    assert.deepEqual(data(),initial)
+  })
+  test('Dashboard with all cards hidden and Review with no visible entries remain usable '+phone,async t=>{
+    const {click,select,action,remote,bridge,data}=await screen(t,phone)
+    // A synced journal must retain its source events even when all are archived.
+    await remote(db=>{for(const event of db.events)event.archived=true})
+    const initial=copy(data())
+    const w=select('#le-journal').ownerDocument.defaultView
+    w.homeLayout=['daily','mind','joy','future','freedom','health','rhythm','values','people',
+      'story','books','dreams','experiments','overview'].map(k=>'-'+k)
+    await click('dashboard')
+    assert.ok(action('allTools'))
+    assert.equal(action('vision','').closest('details'),null)
+    assert.equal(select('.lc-board, .fw-banner, [data-group=cards]'),null)
+    assert.ok(select('[data-group=customize] [data-do=fwHomeLayout][data-value=reset]'))
+    await click('fwHomeLayout','reset')
+    assert.deepEqual(bridge.homeLayout,[])
+    assert.ok(select('.lc-board .lc-vision'))
+    await click('year')
+    assert.equal(select('.lc-highlights, [data-group=alignment]'),null)
+    assert.ok(action('compare'))
+    assert.ok(action('reflect',balanceDate(0).slice(0,4)))
+    await click('guide','Monthly')
+    assert.equal(select('[data-group=recorded]'),null)
+    assert.ok(action('begin',''))
+    await click('back')
+    assert.equal(select('#le-journal').dataset.view,'year')
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
   })
@@ -5820,17 +5943,20 @@ for(const phone of [true,false]){
     assert.equal(action('back'),null)
     assert.equal(select('#le-cover h1').textContent,'Dashboard')
     assert.ok(select('.lc-board') && action('fwHomeLayout','reset'))
+    assert.equal(select('[data-group=progress]').open,false)
     await click('dashOpen','goals')
     assert.equal(root.dataset.view,'dashSection')
     await click('back')
     assert.equal(root.dataset.view,'dashboard')
     assert.deepEqual(current(),['dashboard'])
+    assert.equal(select('[data-group=progress]').open,true)
     await click('year')
     assert.deepEqual(current(),['year'])
     assert.ok(select('[data-group=periods]'))
     await click('guide','Weekly')
     assert.equal(action('allTools'),null)
     await click('dashboard')
+    assert.equal(select('[data-group=progress]').open,false)
     assert.deepEqual(current(),['dashboard'])
     assert.equal(action('back'),null)
     assert.equal(bridge.reads,undefined)

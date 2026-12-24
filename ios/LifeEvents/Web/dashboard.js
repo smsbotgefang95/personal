@@ -2,7 +2,7 @@
 window.LifeCompassDashboard = function lifeDashboard({
   healthCard,freedomCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
-  supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
+  supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,disclosureRow,
 }) {
   const q = reviewPeriod('Quarterly',now)
   const inDays = (date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10)
@@ -26,11 +26,11 @@ window.LifeCompassDashboard = function lifeDashboard({
   const latest = period=>btn('dashReview',esc('Plan from '+period.label),'le-ghost',period.kind+':'+period.start)
   const prev = reviewPeriod('Quarterly',adjacentReview(q,-1))
   const sections = {
-    vision:['Vision & priorities','sun'],
+    vision:['Quarterly priorities','sun'],
     goals:['Goal health','leaf'],
     commitments:['Commitment progress','check'],
     balance:['Life balance','compare'],
-    attention:['Needs my attention','clock'],
+    attention:['Reminders','clock'],
     growth:['Reflections & growth','book'],
     calendar:['Reviews & quick actions','calendar'],
   }
@@ -110,45 +110,53 @@ window.LifeCompassDashboard = function lifeDashboard({
     target==null?'':`<i style="left:${target}%"></i>`}</span>`
   const links = arr=>arr.map(x=>link('read',x.title,x.id)).join('')
   function overview() {
-    cover(window.LifeJournalWeb?'Life Compass Home':'Dashboard',q.label+' · '+num(days,'day')+' left')
-    const focusText = priorities.length?priorities.join(' · '):goals.vision?.title||'Set your priorities for '+q.label
+    cover('Dashboard',q.label+' · '+num(days,'day')+' left')
     const notice = active.filter(x=>['At risk','Needs attention','No supporting commitments'].includes(x.health)).length
     const counts = plans.filter(x=>x.met).length
     const next = calendar.find(x=>x.draft)||calendar.filter(x=>!x.saved && !x.legacy).sort((a,b)=>a.period.end.localeCompare(b.period.end))[0]
     const top = window.orderLifeAreas(ranked.filter(r=>r.share>0).slice(0,2),r=>r.name)
+    // The full goal hierarchy stays a single tap away even on a customized dashboard.
+    const direction=(window.homeLayout||[]).includes('-overview')?'':[
+      goals.vision?.title && short(goals.vision.title,120),
+      active.length && num(active.length,'active goal'),
+    ].filter(Boolean).join(' · ')
+    const goalsLink=btn('vision',`${I('visionTarget',22)}<span class="lc-copy"><strong>Vision &amp; goals</strong>
+      ${direction?'<span>'+esc(direction)+'</span>':''}</span>${I('right',17)}`,'lc-direction')
+    const reminders=visible.slice(0,2).map(r=>{
+      if(r.open==='dashReview')return r.reasons[0]
+      return (r.group==='Follow-ups'?'Follow up on ':r.group==='Overdue decisions'?'Review ':'')+r.name
+    })
+    if(visible.length>2)reminders.push('+'+(visible.length-2)+' more')
     const summary = {
-      vision:focusText,
+      vision:priorities.length?priorities:['Set priorities'],
       goals:active.length?`${active.length} active · ${notice} ${notice===1?'needs':'need'} attention`:'Start with a goal',
       commitments:plans.length?`${counts} of ${plans.length} targets met · ${plans.filter(r=>r.soon).length} due soon`:'Create a commitment',
       balance:top.length?top.slice(0,2).map(r=>r.name+' '+Number(r.share.toFixed(1))+'%').join(' · '):'No tagged memories in 30 days',
-      attention:visible.length?num(visible.length,'item')+' · '+visible[0].name:'No open reminders',
+      attention:reminders.length?reminders:[waiting.length?waiting.length+' deferred':'No open reminders'],
       growth:num(learned.length,'lesson')+' · '+num(bookmarked.length,'bookmark'),
       calendar:next?`${next.kind} · ${next.label}`:'All current reviews saved',
     }
     const extras = {
-      vision:goals.vision && priorities.length?short(goals.vision.title,70):source?'From '+source.raw.reviewPeriod.label:'Life Vision & Goals',
-      goals:num(active.filter(x=>x.health==='On track').length,'goal')+' on track · '+due.length+' milestones due',
-      commitments:plans[0]?short(plans[0].p.title,35)+' · '+plans[0].count+' / '+plans[0].p.target:'Track daily through yearly targets',
+      goals:active.length?num(active.filter(x=>x.health==='On track').length,'goal')+' on track · '+due.length+' milestones due':'',
+      commitments:plans[0]?short(plans[0].p.title,35)+' · '+plans[0].count+' / '+plans[0].p.target:'',
       balance:'Recorded activity · past 30 days',
-      attention:waiting.length?waiting.length+' deferred':'Review goals, decisions and next steps',
       growth:learned[0]?short(learned[0].lesson,70):num(decided.length,'decision'),
-      calendar:'Weekly · Monthly · Quarterly · Yearly',
     }
     const tile = key=>btn('dashOpen',`<span class="lc-token">${I(sections[key][1],20)}</span>
-      <span class="lc-copy"><strong>${esc(title(key))}</strong><span>${esc(summary[key])}</span>
-        <small>${esc(extras[key])}</small>
+      <span class="lc-copy"><strong>${esc(title(key))}</strong>
+        ${[].concat(summary[key]).map(line=>'<span>'+esc(line)+'</span>').join('')}
+        ${extras[key]?'<small>'+esc(extras[key])+'</small>':''}
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return lifeFocus().compassHome({
+    return goalsLink+lifeFocus().compassHome({
       daily:()=>lifeFocus().dashboard(), mind:()=>legacy?.().mindCard?.(), joy:()=>legacy?.().joyCard?.(),
       future:()=>legacy?.().presentCard?.(), freedom:freedomCard, health:healthCard, rhythm:rhythmDashboard,
       values:()=>lifeValues().dashboard(), people:()=>relationships?.().dashboard(),
       story:()=>legacy?.().dashboard(), books:()=>bookshelf?.().dashboard(),
       dreams:()=>dreams?.().dashboard(), experiments:()=>experiments?.().dashboard(),
-      overview:()=>`<div class="lc-board">${Object.keys(sections).map(tile).join('')}
-      <div class="lc-actions">${action('write',drafts.new?'Continue journal':'Write journal')}${action('new','Record event')}
-      ${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}${action('decide','Record decision')}
-      ${action('dashOpen','Start reflection','calendar')}${action('people','People')}</div></div>`
+      overview:()=>`<div class="lc-board">${tile('vision')}${tile('attention')}
+        ${disclosureRow('progress','Progress','<div class="lc-progress">'+
+          ['goals','commitments','balance','growth','calendar'].map(tile).join('')+'</div>')}</div>`
     })
   }
   function vision() {
