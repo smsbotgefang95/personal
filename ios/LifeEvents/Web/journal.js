@@ -416,7 +416,8 @@
   }
   function timelineMenu(x) {
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
-    return entryActions(x, option('quick-photo','Add photo') + option('quick-place','Location') +
+    const back = state.returnEntry === x.id ? option('back','Back to previous screen') : ''
+    return entryActions(x, back + option('quick-photo','Add photo') + option('quick-place','Location') +
       option('quick-date','Date and time') +
       option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') + option('quick-more','Additional details'))
   }
@@ -505,9 +506,9 @@
   }
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
-      return inlineStory(x, create(), btn('memoryDetail','View memory','le-ghost',x.id))
+      return inlineStory(x, create(), btn('memoryDetail','View memory','le-ghost',x.id) + memoryLinks(x, true))
     }
-    const quick = x.journal && !browser && (state.view === 'timeline' || memoryCard())
+    const quick = x.journal && !browser && state.view === 'timeline'
     const webText = browser && x.journal && state.view === 'timeline' &&
       !reviewKinds.includes(x.raw.reviewPeriod?.kind)
     const actions = webText ? entryActions(x,
@@ -2935,13 +2936,8 @@
     buttons.forEach(button => mediaObserver.observe(button))
   }
 
-  function memoryCard() {
-    if (browser || state.view !== 'read' || state.timelineEdit) return false
-    const x = get(state.ref)
-    return x?.journal && !x.raw.focusDate && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
-  }
   function inlineMemory() {
-    if (!state.timelineEdit && (browser || state.view !== 'read' || memoryCard())) return false
+    if (!state.timelineEdit && (browser || state.view !== 'read')) return false
     const x = get(state.ref)
     return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
   }
@@ -2955,9 +2951,14 @@
     )
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
+    const content = writing ? '' : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${entryFooter(x)}`
+    const links = memoryLinks(x, editable)
+    if (writing) return `<div class="le-length">${inlineStory(x, writing, links)}</div>`
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${content}${links}</div>`
+  }
+  function memoryLinks(x, editable) {
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    const content = writing || memoryCard() ? '' : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${entryFooter(x)}`
-    const links = `${decisionInfo(x)}${savedQuarter(x)}
+    return `${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -2978,13 +2979,6 @@
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}`
-    if (memoryCard()) {
-      cover(monthLabel(x.date.slice(0,7)))
-      return `<section aria-label="Memories" class="le-stream">${entry(x)}</section>
-        <details class="le-length le-saved-links"><summary>Reflection and related memories</summary>${links}</details>`
-    }
-    if (writing) return `<div class="le-length">${inlineStory(x, writing, links)}</div>`
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${content}${links}</div>`
   }
   const scopes = ['All', 'Content', 'Parent Tag', 'Tag', 'Life Areas', 'Person', 'Year']
   let scope = 'All'
@@ -3490,7 +3484,7 @@
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
     const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='allTools')
-    app.dataset.view = memoryCard() ? 'timeline' : v
+    app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
     const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' } : primaryTabs
@@ -3548,7 +3542,7 @@
               22,
             )
   }
-  function change(view, ref = '', tab = state.tab) {
+  function change(view, ref = '', tab = state.tab, {confirmDelete = false} = {}) {
     delete state.joyReport
     delete state.businessReport
     if(state.view==='haEditor')undo()
@@ -3557,6 +3551,12 @@
     if(state.view==='fiEditor')undo()
     if (history.length > 16) history.shift()
     history.push({ ...state, offset: scroller.scrollTop })
+    const item = !browser && !confirmDelete && view === 'read' && get(ref)
+    if (item?.journal && !item.raw.focusDate && !reviewKinds.includes(item.raw.reviewPeriod?.kind) && !meta.has(ref)) {
+      state = {view:'timeline', tab:'timeline', ref:'', period:item.period, year:item.period.slice(0,4),
+        flash:state.flash, revealEntry:ref, returnEntry:state.view === 'timeline' ? '' : ref}
+      return
+    }
     state = { view, ref, tab, period: state.period, year: state.year, flash: state.flash }
   }
   function undo() {
@@ -4982,7 +4982,7 @@
       draftKey = null
       undo()
     }
-    change(memoryCard() ? 'read' : 'timeline',id)
+    change('timeline',id)
     state.timelineEdit = true
     const host = document.createElement('div')
     host.hidden = true
@@ -5093,7 +5093,7 @@
     app.removeAttribute("data-page-editor")
     phoneChrome(v)
     app.toggleAttribute('data-timeline-edit', !!state.timelineEdit)
-    const memoryTools = !!state.timelineEdit || v === 'read' && !memoryCard() && !!get(state.ref)?.journal
+    const memoryTools = !!state.timelineEdit || v === 'read' && !!get(state.ref)?.journal
     app.toggleAttribute('data-memory-tools', memoryTools)
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav:not(.lp-body nav)')
@@ -5160,6 +5160,13 @@
     banner()
     if (v === 'search') results()
     scroller.scrollTop = offset
+    if (state.revealEntry) {
+      const target = Array.from(main.querySelectorAll('.le-story-heading .le-open'))
+        .find(button => button.dataset.value === state.revealEntry)
+      delete state.revealEntry
+      if (target && target.getBoundingClientRect().bottom > scroller.getBoundingClientRect().bottom)
+        target.closest('.le-story').scrollIntoView({block:'start'})
+    }
     if (editor && state.direct) focusDirect(state.direct)
     requestAnimationFrame(landscape)
   }
@@ -5306,7 +5313,7 @@
     }
     if (!replica.cache.revision) return
     let offset = 0
-    const inStream = !browser && (state.view === 'timeline' || memoryCard()) && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
+    const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
     const targetEntry = inStream && value && get(value)
     if (['quick-tags','quick-people','quick-photo','quick-place','quick-date'].includes(action) && targetEntry?.journal) {
       if (editor && !await leaveDraft(false)) return
@@ -5322,7 +5329,7 @@
         Array.from(main.querySelectorAll('.le-story-heading [data-do=quick-more], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
       if (editor && !await leaveDraft(false)) return
       const offset = scroller.scrollTop
-      if (!state.timelineEdit) change(memoryCard() ? 'read' : 'timeline',value)
+      if (!state.timelineEdit) change('timeline',value)
       state.timelineEdit = true
       state.ref = value
       render(offset)
@@ -5345,7 +5352,7 @@
           if (!await leaveDraft(false)) return
           undo()
         }
-        change('read', value)
+        change('read', value, state.tab, {confirmDelete:true})
         render()
       }
       return askDelete()
@@ -6101,7 +6108,7 @@
     const previous = pendingTitle
     pendingTitle = null
     const heading = event.target.closest('.le-story-heading .le-open')
-    if (heading && !browser && (state.view === 'timeline' || memoryCard()) && event.detail > 0) {
+    if (heading && !browser && state.view === 'timeline' && event.detail > 0) {
       if (editor || saving) return
       const item = get(heading.dataset.value)
       if (item?.journal && !reviewKinds.includes(item.raw.reviewPeriod?.kind)) {

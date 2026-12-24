@@ -1071,6 +1071,8 @@ for (const phone of [true,false]) test('On this day is absent and memory details
   await click('save')
   const reflection = data().events.at(-1)
   assert.deepEqual(reflection.linkedIds,['first'])
+  await click('quick-more',reflection.id)
+  select('.le-saved-links').open = true
   await click('read','first')
   assert.ok(action('read',reflection.id))
   await remote(d => { d.events.at(-1).archived = true })
@@ -8636,18 +8638,21 @@ test('Mac Timeline photo persists while its compact preview is still rendering',
   assert.equal(requests,1)
 })
 
-for (const phone of [true,false]) test('Memory matches the normal Timeline card, phone='+phone, async t => {
+for (const phone of [true,false]) test('Memory opens the full Timeline, phone='+phone, async t => {
   const {click,select,remote,data} = await screen(t,phone,undefined,undefined,!phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
   const card = () => select('[data-timeline-body="first"]').closest('.le-story')
-  const expected = card().outerHTML
+  const screenParts = () => ['.le-top','nav','#le-heading','.le-stream'].map(q => select(q).outerHTML)
+  const expected = screenParts()
   await click('read','first')
   select('.le-saved-links').open = true
   await click('memoryDetail','first')
-  assert.equal(card().outerHTML,expected)
+  assert.deepEqual(screenParts(),expected)
+  assert.equal(select('#le-journal').dataset.view,'timeline')
+  assert.equal(select('#le-journal').hasAttribute('data-child'),false)
   assert.equal(select('#le-editor,.le-inline-story,.le-memory-actions'),null)
-  assert.ok(select('.le-saved-links [data-do=growthMark]'))
   await click('quick-more','first')
+  assert.ok(select('.le-saved-links [data-do=growthMark]'))
   assert.ok(select('#le-editor'))
   await click('back')
   const box = select('[data-timeline-body="first"]')
@@ -8658,4 +8663,28 @@ for (const phone of [true,false]) test('Memory matches the normal Timeline card,
   assert.match(data().events[0].notes,/Edited in Memory/)
   assert.equal(select('#le-editor'),null)
   assert.equal(card().querySelector('[data-timeline-body]').textContent.trim(),'Edited in Memory')
+})
+
+for (const phone of [true,false]) test('Search opens the correct Timeline month and seasonal banner, phone='+phone,async t=>{
+  const {select,click,remote}=await screen(t,phone,undefined,undefined,!phone)
+  await remote(d=>{
+    Object.assign(d.events[2],{entryType:'journal',date:'2021-12-03'})
+    d.events.push({...d.events[2],id:'neighbor',title:'Another memory',date:'2021-12-04'})
+  })
+  const canvas=select('#le-cover canvas'), w=canvas.ownerDocument.defaultView
+  Object.defineProperty(canvas,'clientWidth',{value:390})
+  let season
+  w.paint=(_,value)=>{season=value}
+  await click('search')
+  const q=select('#le-query')
+  q.value='Dinner together'
+  q.dispatchEvent(new w.Event('input',{bubbles:true}))
+  await click('read','older')
+  await new Promise(resolve=>w.requestAnimationFrame(resolve))
+  assert.equal(season,'winter')
+  assert.equal(select('#le-period').value,'2021-12')
+  assert.ok(select('nav [data-do=timeline][aria-current=page]'))
+  assert.ok(select('[data-timeline-body=older]'))
+  assert.ok(select('[data-timeline-body=neighbor]'))
+  assert.equal(select('[data-timeline-body=first]'),null)
 })
