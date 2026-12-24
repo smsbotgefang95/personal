@@ -3852,6 +3852,22 @@ body {
   font-weight: 700;
 }
 
+#le-journal .tc-menu { max-width:770px; margin:20px auto }
+#le-journal .tc-menu h3 { color:#62746e; font-size:15px; font-weight:500; margin:28px 0 12px }
+#le-journal .tc-menu .tc-card {
+  display:flex; align-items:center; gap:clamp(10px,2vw,19px); width:100%; white-space:normal;
+  background:white; color:#20312d; text-align:left; padding:clamp(14px,2vw,23px);
+  border:1px solid #dce5df; border-radius:16px 16px 0 0; font-size:17px; line-height:1.35
+}
+#le-journal .tc-menu .tc-card + .tc-card { border-top:0; border-radius:0 }
+#le-journal .tc-menu .tc-card:not(:has(+ .tc-card)) { border-radius:0 0 16px 16px }
+#le-journal .tc-card svg { box-sizing:content-box; flex:none; width:24px; height:24px; padding:10px; border-radius:13px; background:#edf5f0; stroke:#146957; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+#le-journal .tc-card small { display:block; color:#61716b; font-size:15px; font-weight:400; margin-top:5px }
+#le-journal .tc-card::after { content:'›'; margin-left:auto; color:#75948a; font-size:24px }
+#le-journal .tc-card:hover { background:#f5faf8 }
+#le-journal .tc-menu p { text-align:center; margin-top:24px }
+#le-journal .tc-group .tc-tag { display:block; margin:8px 0; text-align:left; white-space:normal; overflow-wrap:anywhere; max-width:100% }
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;

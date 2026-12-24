@@ -7,7 +7,7 @@ window.LifeAssessment = (() => {
     question: 'How satisfied am I with ' + subject + '?',
     dims:items.map(item => item && ({ name:item[0], zh:item[1], question:'How satisfied am I with ' + item[2] + '?' }))
   })
-  const areas = [
+  const areas = window.orderLifeAreas([
     area('health', 'Health & Fitness', 'my health and fitness at this stage of my life', [
       ['Physical health','身体健康','my overall physical health'],
       null, // Retired slot preserves historical answer indexes.
@@ -104,7 +104,7 @@ window.LifeAssessment = (() => {
       ['Planning','规划','the practical plans and milestones I have established to achieve my vision'],
       ['Execution','执行力','how consistently I translate my plans into meaningful actions and progress']
     ])
-  ]
+  ], a => a.journal)
   const levels = {Quick:'Monthly', Full:'Quarterly', Deep:'Yearly'}
   const progress = ['Improving','Stable','Declining']
   const priorities = ['High','Medium','Low']

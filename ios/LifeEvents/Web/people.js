@@ -1,4 +1,20 @@
 'use strict'
+// Shared by the journal, assessment and table. Stored records use names or stable IDs.
+window.lifeAreaOrder = Object.freeze([
+  'Health', 'Intellectual', 'Emotional', 'Spiritual', 'Character', 'Love',
+  'Parent', 'Social', 'Career', 'Financial', 'Quality of Life', 'Life Vision'
+])
+;(() => {
+  const defaultAreas = window.lifeAreaOrder
+  const areaRank = new Map(defaultAreas.map((name, i) => [name, i]))
+  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
+    const rank = value => areaRank.get(value) ?? defaultAreas.length
+    return [...items].sort((a, b) => {
+      const left = name(a), right = name(b)
+      return rank(left) - rank(right) || String(left).localeCompare(String(right), 'en')
+    })
+  }
+})()
 // Shared picker for people, tags and life areas. Nothing is written to the journal until the form saves.
 window.JournalPeople = (() => {
   const clean = (name) => name.trim().replace(/\s+/g, ' ')
