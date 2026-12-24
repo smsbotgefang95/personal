@@ -52,7 +52,7 @@ function resolveTagAreas(catalog = []) {
 
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
-function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
+function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEntry, timelineTags, areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
   const visible = (data,includeOlder=false) => data.events.filter(e =>
     (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
@@ -358,9 +358,15 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     }
     if (links) return wrap(linkForm(list,cancel))
     if (cleanup && (!source || finding)) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events,list))
-    const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
-      <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
-      <p class="le-mini">Journal entries use the Life Areas of their tags.</p>`
+    const areaPicker = () => `<div>Life Area</div>
+      <div id="tm-area" class="le-search-row" role="group" aria-label="Life Area">
+        ${window.orderLifeAreas(areas).map(name=>{
+          const id = areas.indexOf(name)
+          return btn('tmChooseArea',areaIcon(id)+esc(name),'le-tag',name,
+            `style="${badgePaint(id)}" aria-pressed="${area===name}"`)
+        }).join('')}
+      </div>
+      <p class="le-mini">Select again to clear. Journal entries use the Life Areas of their tags.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
       ${areaPicker()}
       <label>Parent tag (optional)<select id="tm-new-parent" style="display:block;width:100%;font-size:16px;padding:10px">
@@ -512,14 +518,6 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         row.hidden = !key(row.dataset.value).includes(key(el.value.trim()))
     }
     if (el.id === 'tm-new-parent') newParent = el.value
-    if (el.id === 'tm-area') {
-      area = el.value
-      if (adding) {
-        const picker = main.querySelector('#tm-new-parent')
-        picker.innerHTML = newParentOptions(index(visible(replica.view.data)))
-        newParent = picker.value
-      }
-    }
     if (el.id === 'tm-name') target = el.value
     if (group && el.hasAttribute('data-tag-choice')) {
       const id = key(el.parentElement.dataset.value)
@@ -851,6 +849,17 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       selected = new Set(clear ? [] : ids)
     }
     if (action==='tmRevise') preview = null
+    if (action==='tmChooseArea') {
+      area = area===value ? '' : value
+      for (const chip of main.querySelectorAll('#tm-area button'))
+        chip.setAttribute('aria-pressed',String(chip.dataset.value===area))
+      if (adding) {
+        const picker = main.querySelector('#tm-new-parent')
+        picker.innerHTML = newParentOptions(index(visible(replica.view.data)))
+        newParent = picker.value
+      }
+      return
+    }
     if (action==='tmAdd') adding = true
     if (action==='tmSave' || action==='tmDelete') return plan(false,action)
     if (action==='tmSelect') {
