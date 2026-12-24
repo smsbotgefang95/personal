@@ -3441,11 +3441,7 @@
       const filter = '<label class="le-field">Life area' +
         pick('review-area', ['', ...orderAreas(areas)], area, 'Filter by life area',
           name => name ? name + ' (' + (counts.get(name) || 0) + ')' : 'All life areas (' + all.length + ')') + '</label>'
-      if (!browser) return manager().review(stories,all,list,filter)
-      cover('Untagged Review', list.length + ' remaining · All years')
-      return '<div class="le-length">' + filter + (list.length ? list.map(x =>
-        '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-missing-tag',x.id) + '</article>'
-      ).join('') : '<p>No untagged memories in this selection.</p>') + '</div>'
+      return manager().review(stories,all,list,filter)
     },
     entryTag() {
       const list = ordered().filter(x => x.filterTags.some(name => name.toLowerCase() === state.ref.toLowerCase()))
@@ -5480,7 +5476,7 @@
     }
     if (action==='back' && state.view==='untagged' && tagManager?.reviewing())
       return manager().act('tmCancel')
-    if (action==='untagged' && !browser) manager().reset()
+    if (action==='untagged') manager().reset()
     if (action.startsWith('tm') && ['tagManager','untagged'].includes(state.view)) return manager().act(action,value)
     if(!browser&&/^ha[A-Z]/.test(action))return health().act(action,value)
     if(!browser&&/^fi[A-Z]/.test(action))return freedom().act(action,value)
@@ -6294,8 +6290,7 @@
     const { id, value, checked } = event.target
     if (id === 'le-review-area') {
       state.reviewArea = value
-      if (!browser) return manager().reviewAction('urArea')
-      return render()
+      return manager().reviewAction('urArea')
     }
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
