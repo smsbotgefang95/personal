@@ -3021,8 +3021,23 @@ body {
   flex-wrap: wrap;
   gap: 6px;
 }
-#le-journal .le-search-group { flex: 0 0 100%; min-width: 0; }
-#le-journal .le-search-group h3 { margin: 8px 0 5px; overflow-wrap: anywhere; }
+#le-journal #le-suggestions ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+#le-journal #le-suggestions > ul { width: 100%; max-height: 36vh; overflow-y: auto; padding: 3px; }
+#le-journal #le-suggestions li { min-width: 0; overflow-wrap: anywhere; }
+#le-journal #le-suggestions li:has(> ul) { flex-basis: 100%; }
+#le-journal #le-suggestions li > ul {
+  margin: 6px 0 4px 12px;
+  padding-left: 12px;
+  border-left: 2px solid currentColor;
+}
 #le-journal .le-search-row:empty { display: none; }
 #le-journal .le-search-mode { margin: 0; padding: 3px; }
 #le-journal .le-search-mode button { padding: 6px 14px; }
