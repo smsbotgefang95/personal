@@ -6,15 +6,15 @@ Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or M
 
 Life Compass opens on Timeline. Open Tags in the toolbar to manage, explore or review tags. Back from Tag Explorer returns to Tag Manager. Continue Drafts appears when resumable drafts exist. The center + opens the journal and event choices. People is in the toolbar.
 
-Today places Follow-ups and All Tools directly below the date, above your intentions, moments and evening reflection. In Evening alignment, choosing another day shows the dates for reflecting on that day and planning the following day. Expand the optional prompts to see the complete forms. Checking an intention changes its result only. Use Follow-through to confirm a linked commitment separately.
+Today places Follow-ups directly below the date, above your intentions, moments and evening reflection. In Evening alignment, choosing another day shows the dates for reflecting on that day and planning the following day. Expand the optional prompts to see the complete forms. Checking an intention changes its result only. Use Follow-through to confirm a linked commitment separately.
 
-Open **Dashboard** between **+** and **Review** to see your customizable overview and shortcuts. Open a dashboard section and choose Back to return to the overview.
+Open **Dashboard** between **+** and **Review** to see your customizable overview and shortcuts. Choose **All Tools** just below the Dashboard header to browse tools by category. This link stays above your customizable cards. Choose Back from All Tools or a dashboard section to return to the overview.
 
-Review groups My Reviews, Life Balance, Discoveries and My Life Story above the selected year’s highlights. Older instructions that start at Review and name a specialist tool now start at All Tools, available from Today, Life Areas or Review. Open a life area for related tools without changing its existing memories or tags.
+Review groups My Reviews, Life Balance, Discoveries and My Life Story above the selected year’s highlights. For specialist tools, use **Dashboard → All Tools**. Life Areas also links to All Tools and offers shortcuts relevant to each area.
 
 ## Direction & Goals
 
-Open **Today → All Tools → Direction & Goals**. Start with **Personal Values & Life Principles**, then **Life Vision & Goals**. Open any planning period from five years through three years, one year, quarter, month, week and day. For a personal reflection on how you spent your time, open **Review → My Reviews → Reflect on how I spent my time**.
+Open **Dashboard → All Tools → Direction & Goals**. Start with **Personal Values & Life Principles**, then **Life Vision & Goals**. Open any planning period from five years through three years, one year, quarter, month, week and day. For a personal reflection on how you spent your time, open **Review → My Reviews → Reflect on how I spent my time**.
 
 **Review → Alignment Review** appears only when an active goal has no active supporting commitment or is falling behind, or when a current commitment has no goal and hasn't been marked independent. Expand the row and select an item to open it. The row disappears when the last issue is resolved.
 

@@ -184,6 +184,11 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
   return { select, click, field, action, remote, bridge, data: () => data, cache: () => cache }
 }
 
+async function openAllTools(click) {
+  await click('dashboard')
+  await click('allTools')
+}
+
 function displayedDetail(select) {
   const detail = select('.le-detail').cloneNode(true)
   detail.querySelectorAll('[hidden], textarea, input').forEach(node => node.remove())
@@ -1224,8 +1229,7 @@ for (const phone of [true,false]) test('Phase 3A review workflow phone='+phone, 
   const decision=()=>data().events.find(x=>x.decision)
   assert.equal(decision().reason,'Enjoy nature')
   await click('back')
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('follow')
   await change('[data-status=reviewStatus]','Deferred')
   assert.equal(decision().reviewStatus,'Deferred')
@@ -1564,8 +1568,7 @@ for (const phone of [true,false]) {
       for (let i=1;i<=2;i++) d.events.push({id:'trail'+i,area:'Health',title:'Trail walk',
         date:balanceDate(0),archived:i===2})
     })
-    await click('year')
-    await click('allTools')
+    await openAllTools(click)
     await click('commitments')
     await click('planNew')
     field('title','Walk')
@@ -1596,8 +1599,7 @@ for (const phone of [true,false]) {
         date:balanceDate(i),energy:'Energizing',archived:i===3})
     })
     const before = copy(data().events)
-    await click('year')
-    await click('allTools')
+    await openAllTools(click)
     await click('commitments')
     await click('planNew')
     await click('planSave')
@@ -1672,8 +1674,7 @@ for (const phone of [true,false]) {
 
 for (const phone of [true,false]) test('Vision history offline '+phone,async t=>{
   const {click,field,data,bridge,select}=await screen(t,phone)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('vision')
   bridge.offline=true
   await click('goalEdit','vision')
@@ -1719,8 +1720,7 @@ for (const phone of [true,false]) {
         return [id,{id,kind:'value',title,core:true,rank:i+1,refs:[],history:[]}]
       }))
     })
-    await click('today')
-    await click('allTools')
+    await openAllTools(click)
     await click('vision','')
     const periods=['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily']
     assert.deepEqual([...select('.lc-horizons').children].map(b=>b.dataset.value),periods)
@@ -1793,8 +1793,7 @@ for (const phone of [true,false]) {
     await remote(d=>{
       d.goals={'goal-a':{title:'Explore',status:'Active',horizon:'Five years',linkedIds:[],history:[]}}
     })
-    await click('today')
-    await click('allTools')
+    await openAllTools(click)
     await click('vision','Monthly')
     await click('goalEdit','')
     assert.equal(select('[name=horizon]').value,'Monthly')
@@ -1847,11 +1846,12 @@ for (const phone of [true,false]) {
     await click('seeGoal','goal-a')
     assert.ok(select('[data-do=attach]'))
     await click('back')
-    await click('allTools')
+    await openAllTools(click)
     await click('vision','')
     assert.doesNotMatch(select('.le-plans').textContent,/Alignment Review|How Goal Health works|Without support/)
     await click('back')
     await click('back')
+    await click('year')
     await click('seePlan','plan-a')
     await click('independent','plan-a')
     await click('back')
@@ -1916,8 +1916,7 @@ async function goalDeletionScreen(t,phone) {
       target:1,status:'Active',linkedIds:['first'],alignment:[{date:g.changed,ids:['goal-a','goal-b']}]},
       log:{'log-a':{date:balanceDate(1),note:'Trail'}}}}
   })
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('vision')
   return ui
 }
@@ -1949,8 +1948,7 @@ for(const phone of [true,false]) {
     assert.deepEqual(data().events,before.events)
     assert.deepEqual(data().commitments,before.commitments)
     assert.equal(action('askDeleteGoal','goal-a'),null)
-    await click('year')
-    await click('allTools')
+    await openAllTools(click)
     await click('commitments')
     assert.equal(action('seeGoal','goal-a'),null)
     assert.ok(action('seeGoal','goal-b'))
@@ -2541,8 +2539,7 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
     d.goals={'goal-a':{title:'Long walk',changed:'2024-01-01',status:'Active',history:[],linkedIds:[]}}
   })
   const original=copy(data().events)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('values')
   for(const name of ['core','rules','align','choices','living','integrity']){
     await click('pvPage',name)
@@ -2577,8 +2574,7 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
   select('[name=refs]').click()
   await click('pvSave')
   assert.equal(library().at(-1).origin,'entry:first')
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('values')
   await click('pvPage','align')
   await click('pvEdit','goal:goal-a')
@@ -2622,8 +2618,7 @@ test('All longer guided reviews open integrity and return to the selected period
 
 for(const phone of [true,false]) test('relationship circle, sources and one linked memory '+phone,async t=>{
   const {click,field,select,action,data,bridge,remote}=await screen(t,phone)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('relationships')
   const kinds=['circle','timeline','stay','thanks','shared','review']
   for(const k of kinds){
@@ -2802,8 +2797,7 @@ test('Life story links completed goals without copying source records and permit
   const {select,action,click,field,data,remote}=await screen(t,false)
   await remote(d=>{d.goals={'goal-walk':{title:'Walk every day',changed:'2024-01-01',status:'Completed',history:[],linkedIds:[]}}})
   const original=copy(data().goals)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('vision')
   await click('lsAchieve','goal:goal-walk')
   assert.equal(select('[name=title]').value,'Walk every day')
@@ -3830,8 +3824,7 @@ for(const phone of [true,false]){
   test('Dream library, age ranges and timeline keep source records intact '+phone,async t=>{
     const {select,click,field,data,bridge,action}=await screen(t,phone)
     const original=copy(data().events)
-    await click('year')
-    await click('allTools')
+    await openAllTools(click)
     await click('drHome')
     await click('drTimeline','sample')
     assert.match(select('main').textContent,/Iceland/)
@@ -3922,8 +3915,7 @@ for (const phone of [true, false]) test('Add Person from People without a memory
 for(const phone of [true,false]){
   test('Adventure map and shared family links use one dream '+phone,async t=>{
     const {select,click,field,data,bridge}=await screen(t,phone)
-    await click('year')
-    await click('allTools')
+    await openAllTools(click)
     await click('drHome')
     await click('drShared')
     await click('drFamily')
@@ -4107,8 +4099,7 @@ for(const phone of [true,false]){
     const events=copy(data().events)
     bridge.totals={status:200,value:{kind:'timeTotals',from:'2024-01-01',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
       rows:[['2026-12-17','Private category',18000000],['2026-12-16','Private category',5400000],['2026-12-15',null,1800000],['2026-12-13','Private category',3600000],['2026-12-12','Private category',7200000]]}}
-    await click('year')
-    await click('allTools')
+    await openAllTools(click)
     await click('xpHome')
     await click('xpNew')
     field('title','早晨 <b>Reading</b>')
@@ -4149,8 +4140,7 @@ for(const phone of [true,false]){
   })
   test('Life experiments offline draft and retry '+phone,async t=>{
     const {select,click,field,bridge,cache}=await screen(t,phone)
-    await click('year')
-    await click('allTools')
+    await openAllTools(click)
     await click('xpHome')
     bridge.offline=true
     await click('xpNew')
@@ -4174,8 +4164,7 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
     d.relationships={alex:{id:'alex',kind:'circle',person:'Alex',group:'Mentors',date:'2026-01-01',history:[],refs:[]}}
   })
   const original=copy(data().events)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('relationships')
   await click('rcPage','circle')
   await click('rcNew','circle')
@@ -4228,8 +4217,7 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   assert.deepEqual(ids(),[])
   assert.ok(action('tePick','邻居'))
   assert.equal(bridge.pushes.length,pushes)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('relationships')
   await click('rcPage','circle')
   await click('rcEdit',profile.id)
@@ -4244,8 +4232,7 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
 for(const phone of [true,false])test('Personal manual links discoveries, reviews and milestones without rewriting experiments '+phone,async t=>{
   const {select,click,field,data,bridge,action}=await screen(t,phone)
   const events=copy(data().events)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('xpHome')
   for(const view of ['xpWorks','xpHabits','xpPath']){
     await click(view)
@@ -4293,8 +4280,7 @@ for(const phone of [true,false])test('Personal manual links discoveries, reviews
   field('date','2025-01-01')
   field('different','Quiet start')
   await click('xpSave')
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('xpHome')
   await click('xpPath')
   assert.match(select('.dr-path').textContent,/2020-02-01.*2021-03-01.*晨读.*Pause.*Adjust.*Quiet start/s)
@@ -4323,8 +4309,7 @@ for(const phone of [true,false])test('Transformation reviews keep independent pe
   await click('year')
   await click('guide','Weekly')
   assert.ok(!action('xpTransform'))
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('xpHome')
   for(const featured of ['Yes','No']){
     await click('xpWorks')
@@ -4349,8 +4334,7 @@ for(const phone of [true,false])test('Transformation reviews keep independent pe
 for(const phone of [true,false])test('Financial Freedom private dated records, annualization, coverage and lock '+phone,async t=>{
   const {select,click,field,data,action,bridge}=await screen(t,phone)
   const events=copy(data().events)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('fiHome')
   const text=()=>select('main').textContent
   async function start(kind){
@@ -4422,8 +4406,7 @@ for(const phone of [true,false])test('Financial Freedom owner, scenarios and dre
   const {select,click,field,data,bridge}=await screen(t,phone)
   const text=()=>select('main').textContent
   const events=copy(data().events)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('fiHome')
   await click('fiSection','owner')
   assert.equal(bridge.reads,undefined)
@@ -4467,8 +4450,7 @@ for(const phone of [true,false])test('Financial Freedom private money reflection
   const {select,click,action,field,data,bridge}=await screen(t,phone)
   const text=()=>select('main').textContent
   const events=copy(data().events)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('fiHome')
   for(const kind of ['live','lifeReview','money']){
     await click('fiSection',kind)
@@ -4490,7 +4472,8 @@ for(const phone of [true,false])test('Financial Freedom private money reflection
   assert.equal(select('main b'),null)
   await click('back')
   await click('back')
-  await click('back') // All Tools to Review
+  await click('back') // All Tools to Dashboard
+  await click('year')
   await click('guide','Weekly')
   assert.equal(action('fiPeriod'),null)
   for(const period of ['Monthly','Quarterly','Yearly']){
@@ -4526,8 +4509,7 @@ for(const phone of [true,false])test('Financial Freedom private money reflection
 for(const phone of [true,false])test('Healthy aging local-only drafts, history, metrics and lock '+phone,async t=>{
   const {select,click,action,field,data,bridge}=await screen(t,phone)
   const before=copy(data()),text=()=>select('main').textContent
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('haHome')
   for(const kind of ['vision','metrics','history']){
     await click('haSection',kind)
@@ -4621,8 +4603,7 @@ for(const phone of [true,false])test('Healthy aging living, shopping and activit
   bridge.shoppingPreferences={status:200,value:{kind:'shoppingPreferences',items:{test:{name:'Synthetic lentils',category:'Beans',weeklyStaple:true}}}}
   bridge.healthActivities={status:200,value:{kind:'healthActivities',from:'2026-03-02',through:'2026-03-13',rows:[
     ['2026-03-04','Walk',3600000],['2026-03-11','Walk',5400000],['2026-03-10',null,60000],['2026-03-10','Unselected',3600000]]}}
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('haHome')
   for(const k of ['fitness','nutrition','habits']){
     await click('haSection',k)
@@ -4717,8 +4698,7 @@ for(const phone of [true,false]) test('Rename built-in and added relationship op
 for(const phone of [true,false])test('Healthy aging care, experiences, period reviews and private dashboard '+phone,async t=>{
   const {select,click,action,field,data,bridge}=await screen(t,phone)
   const initial=copy(data()),text=()=>select('main').textContent
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('haHome')
   for(const k of ['care','experience','longevity','enjoy']){
     await click('haSection',k)
@@ -4747,7 +4727,8 @@ for(const phone of [true,false])test('Healthy aging care, experiences, period re
     await click('back')
   }
   await click('back')
-  await click('back') // All Tools to Review
+  await click('back') // All Tools to Dashboard
+  await click('year')
   for(const period of ['Monthly','Quarterly','Yearly']){
     await click('guide',period)
     changeControl(select('#le-anchor'),'2024-11-12')
@@ -4786,8 +4767,7 @@ for(const phone of [true,false])test('Healthy aging care, experiences, period re
 
 for(const phone of [true,false]) test('Future life visions, lifestyle links and replies '+phone,async t=>{
   const {click,field,data,action,select,bridge}=await screen(t,phone)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsFuture')
   for(const kind of ['ageVision','idealLife','letters']){
     await click('lsFuturePage',kind)
@@ -4856,8 +4836,7 @@ for(const phone of [true,false])test('Freedom readiness, paired business totals 
     d.focus={'week:2026-12-14':{items:[{id:'w',title:'Meet Sam'}]}}
   })
   const original=copy(data())
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsFuture')
   for(const k of ['readiness','independence','transition']){
     await click('lsFuturePage',k)
@@ -4917,8 +4896,7 @@ for(const phone of [true,false])test('Freedom readiness, paired business totals 
 for(const phone of [true,false])test('Living my future today, private selections and review periods '+phone,async t=>{
   const {click,field,select,data,bridge,action}=await screen(t,phone)
   const text=()=>select('.ls-page').textContent
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsFuture')
   for(const k of ['waiting','opportunities','chapterReview','present']){
     await click('lsFuturePage',k)
@@ -4979,8 +4957,7 @@ for(const phone of [true,false])test('Joy collection, linked moments and evening
   })
   const original=copy(data().events)
   const text=()=>select('.ls-page').textContent
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsJoy')
   for(const k of ['joySource','joyMoment','joyDay']){
     await click('lsJoyPage',k)
@@ -5080,8 +5057,7 @@ for(const phone of [true,false])test('Joy time, energy links and hobby matching 
     d.experiments={e:{kind:'trial',id:'e',title:'Meeting free',updated:'2026-12-12',start:'2026-12-01'}}
   })
   const text=()=>select('.ls-page').textContent
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsJoy')
   for(const k of ['joyTime','joyEnergy','joyHobby']){
     await click('lsJoyPage',k)
@@ -5154,8 +5130,7 @@ for(const phone of [true,false])test('Joy time, energy links and hobby matching 
 
 for(const phone of [true,false])test('Living joy dashboard, memories, gratitude and guided reviews '+phone,async t=>{
   const {click,action,field,select,bridge,data}=await screen(t,phone)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsJoy')
   for(const k of ['joyPlan','joyThanks','joyReview','joyLiving']){
     await click('lsJoyPage',k)
@@ -5420,8 +5395,7 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
 for(const phone of [true,false])test('Learning journey links dated practice and preserves prior answers '+phone,async t=>{
   const {click,action,field,select,bridge,data,remote}=await screen(t,phone)
   await remote(d=>{d.lifeBooks={rome:{id:'rome',title:'Roman walks'}}})
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsLearning')
   for(const k of ['curiosity','skill','discovery']){
     await click('lsPage',k)
@@ -5448,8 +5422,7 @@ for(const phone of [true,false])test('Learning journey links dated practice and 
   field('phase','Exploring')
   await click('lsSave')
   assert.equal(find('curiosity').versions[0].phase,'Curious')
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsLearning')
   await click('lsPage','skill')
   await click('lsNew','skill')
@@ -5613,8 +5586,7 @@ for (const phone of [false,true]) test('Usage filters and reviewed tag deletion 
 for(const phone of [true,false])test('Learning in practice, linked actions and opt-in activity totals '+phone,async t=>{
   const {click,action,field,select,bridge,data}=await screen(t,phone)
   const text=()=>select('.ls-page').textContent
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsLearning')
   for(const k of ['knowledge','studyTime','applied']){
     await click('lsPage',k)
@@ -5650,8 +5622,7 @@ for(const phone of [true,false])test('Learning in practice, linked actions and o
   assert.deepEqual([...applied.refs],['story:'+idea.id])
   await click('lsOpen',applied.id)
   assert.ok(action('lsOpen',idea.id))
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsLearning')
   await click('lsPage','studyTime')
   bridge.joyActivities={status:200,value:{kind:'joyActivities',from:'2024-01-01',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
@@ -5681,8 +5652,7 @@ for(const phone of [true,false])test('Lifelong learning histories, teaching, gui
   const {click,action,field,select,bridge,data,remote}=await screen(t,phone)
   const text=()=>select('.ls-page').textContent
   await remote(d=>{d.valuesLibrary={kindness:{id:'kindness',kind:'value',title:'Kindness',refs:[]}}})
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsLearning')
   for(const k of ['belief','teaching','studyReview','mind']){
     await click('lsPage',k)
@@ -5761,6 +5731,7 @@ for(const phone of [true,false])test('Life Compass Home, ordinary days and disti
   await click('today')
   await click('dashboard')
   assert.equal(select('.fw-banner'),null)
+  assert.ok(action('allTools'))
   await click('fwHomeLayout','reset')
   assert.ok(select('.fw-banner'))
   assert.equal(bridge.dailyLayout,undefined)
@@ -5796,7 +5767,19 @@ for(const phone of [true,false]){
     await click('year')
     assert.deepEqual(labels(),['My Reviews','Life Balance','Discoveries','My Life Story'])
     assert.equal(select('.le-centers'),null)
+    assert.equal(action('allTools'),null)
+    await click('dashboard')
+    const toolsButton=action('allTools')
+    assert.equal(root.querySelectorAll('[data-do=allTools]').length,1)
+    assert.equal(toolsButton.textContent.trim(),'All Tools')
+    assert.equal(toolsButton.closest('details'),null)
+    const shortcuts=Array.from(root.querySelectorAll('#le-content [data-do]')).slice(0,4)
+    assert.deepEqual(shortcuts.map(b=>b.dataset.do==='fwOpen'?b.dataset.value.split(':')[0]:b.dataset.do),
+      ['allTools','fwPage','fwOrdinary','fwPatterns'])
     await click('allTools')
+    assert.equal(root.dataset.view,'allTools')
+    assert.equal(root.hasAttribute('data-child'),true)
+    assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(select('.lc-directory [data-do=dashboard]'),null)
     assert.deepEqual(labels(),['Direction & Goals','People & Relationships','Dreams & Experiences',
       'Health & Well-being','Learning & Growth','Financial Freedom','My Life Story'])
@@ -5813,6 +5796,10 @@ for(const phone of [true,false]){
       await click('back')
       assert.equal(root.dataset.view,'allTools')
     }
+    await click('back')
+    assert.equal(root.dataset.view,'dashboard')
+    assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
+    assert.equal(action('back'),null)
     assert.equal(bridge.reads,undefined)
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
@@ -5838,6 +5825,8 @@ for(const phone of [true,false]){
     await click('year')
     assert.deepEqual(current(),['year'])
     assert.ok(select('[data-group=periods]'))
+    await click('guide','Weekly')
+    assert.equal(action('allTools'),null)
     await click('dashboard')
     assert.deepEqual(current(),['dashboard'])
     assert.equal(action('back'),null)
@@ -5845,13 +5834,13 @@ for(const phone of [true,false]){
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
   })
-  test('Today shortcuts precede the plan and alignment names the selected dates '+phone,async t=>{
+  test('Today keeps Follow-ups before the plan and alignment names the selected dates '+phone,async t=>{
     const {click,select,action,bridge,data}=await screen(t,phone)
     const before=copy(data()), today=balanceDate(0)
     await click('today')
-    const shortcuts=select('.lc-today-tools')
-    assert.equal(shortcuts.nextElementSibling,select('.fw-today'))
-    assert.deepEqual([...shortcuts.querySelectorAll('button')].map(el=>el.dataset.do),['follow','allTools'])
+    assert.equal(action('allTools'),null)
+    assert.equal(select('#le-content [data-do]'),action('follow'))
+    assert.equal(action('follow').closest('.fw-today'),null)
     assert.equal(select('.fw-today details').open,false)
     await click('follow')
     assert.equal(select('#le-journal').dataset.view,'follow')
@@ -5895,7 +5884,7 @@ for(const phone of [true,false]){
       el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
     }
     await click('today')
-    assert.ok(select('.fw-today')&&action('allTools'))
+    assert.ok(select('.fw-today'))
     assert.equal(select('#le-content [data-do=dashboard]'),null)
     assert.equal(select('.lc-board'),null)
     assert.equal(bridge.reads,undefined)
@@ -5950,8 +5939,7 @@ for(const phone of [false,true])test('Business independence links privately with
     db.lifeStory={role:{kind:'independence',id:'role',title:'Team coverage',hours:'17.25',date:'2024-04-01',refs:[],delegate:'Share the approvals'}}
   })
   const before=copy(data())
-  await click('today')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsFuture')
   await click('lsFuturePage','independence')
   assert.match(text(),/In Business and On Business/)
@@ -6022,8 +6010,7 @@ for(const phone of [true,false])test('Reuse a single visible memory across an ou
     db.lifeStory={[joy]:{id:joy,kind:'joyPlan',date:'2024-04-12',title:'Finally went!',outcome:'Completed',refs:['shared:'+shared]}}
   })
   const events=copy(data().events)
-  await click('today')
-  await click('allTools')
+  await openAllTools(click)
   await click('drHome')
   await click('drDetail',dream)
   assert.ok(action('rcNotice',shared))
@@ -6040,8 +6027,7 @@ for(const phone of [true,false])test('Reuse a single visible memory across an ou
   assert.equal(data().relationships[shared].memory,'first')
   assert.equal(data().relationships[shared].history.length,1)
   assert.equal(action('rcMemory'),null)
-  await click('year')
-  await click('allTools')
+  await openAllTools(click)
   await click('lsJoy')
   await click('lsJoyPage','joyPlan')
   await click('lsOpen',joy)

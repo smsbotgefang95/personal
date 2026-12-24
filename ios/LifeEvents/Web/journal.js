@@ -2619,6 +2619,7 @@
   const dayTools = {fwHome:'My Daily Life Compass',fwWeek:'Weekly Focus',fwPatterns:'Daily Patterns & Discoveries',
     fwOrdinary:'Ordinary Days Worth Remembering'}
   const toolsLink = () => link('allTools','All Tools')
+  const pageShortcut = content => '<div class="lc-shortcut">'+content+'</div>'
   function toolLink(key) {
     if (Journal.goalHorizons.includes(key)) return link('vision',goalLabels[key],key)
     if(Object.hasOwn(dayTools,key))return link('fwOpen',dayTools[key],key+':'+today())
@@ -2631,9 +2632,7 @@
   function todayView() {
     state.asOf=today()
     cover('Today',longdate(state.asOf))
-    const shortcuts='<div class="lc-today-tools" role="group" aria-label="Today shortcuts">'+
-      btn('follow','Follow-ups','le-link')+btn('allTools','All Tools','le-link')+'</div>'
-    return '<div class="le-length lc-page pg fw-page">'+shortcuts+lifeFocus().today()+'</div>'
+    return '<div class="le-length lc-page pg fw-page">'+pageShortcut(link('follow','Follow-ups'))+lifeFocus().today()+'</div>'
   }
   function compassLinks() {
     const data=replica.view.data
@@ -2713,7 +2712,7 @@
       group('balance','Life Balance','compare','Life areas, priorities and tracked time',['balance','ttHome','wbMeaning','wbEnergy'])+
       group('discover','Discoveries','star','Patterns, insights and personal growth',['fwPatterns','patterns','insights','growth','lessons','decisions'])+
       group('story','My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf'])+
-      '<div class="le-row lc-tools-row">'+toolsLink()+'</div></div>'
+      '</div>'
   }
   function review() {
     state.asOf=today()
@@ -3340,7 +3339,8 @@
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({healthCard:browser?null:health().dashboardCard,freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    const shortcut = !browser && state.view==='dashboard' ? pageShortcut(toolsLink()) : ''
+    return shortcut+window.LifeCompassDashboard({healthCard:browser?null:health().dashboardCard,freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
