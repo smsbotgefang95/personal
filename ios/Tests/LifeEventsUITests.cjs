@@ -5308,6 +5308,7 @@ for (const phone of [true,false]) test('Filter tags and assign a Life Area in on
   await click('areas')
   await click('tagManager')
   await click('tmStart')
+  for (const button of ['tmList','tmAdd','tmCleanup','untagged']) assert.equal(action(button),null)
   assert.equal(select('[data-tag-choice]'),null)
   assert.equal(action('tmBulk').textContent,'Bulk Edit')
   input('area-filter','Career')

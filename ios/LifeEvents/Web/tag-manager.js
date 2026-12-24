@@ -392,7 +392,8 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     const options = value => window.orderLifeAreas([...new Set([...areas,...sorted.map(t=>t.area).filter(Boolean)])])
       .map(a=>'<option '+(a===value?'selected':'')+'>'+esc(a)+'</option>').join('')
     const names = sorted.map(t=>t.name).sort((a,b)=>a.localeCompare(b))
-    const toolbar = `${last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
+    const undo = last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''
+    const toolbar = `${undo}
       <div class="le-row">
       ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
       ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`
@@ -430,7 +431,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         <option value="" ${group.to===''?'selected':''}>Unassigned</option>${options(group.to)}</select></label>`}
       <div class="le-row">${btn('tmAssign',group.mode==='tmDeleteMode'?'Preview deletion':'Preview changes','le-go','',canPreview()?'':'disabled')}</div>`}</div>`
     return wrap(`
-      ${group ? '' : '<div class="le-row">'+btn('tmList','‹ Tag browser','le-ghost')+toolbar+'</div>'}
+      ${group ? '' : undo}
       <label>Filter by Life Area<select id="tm-area-filter">
         <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
