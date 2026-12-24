@@ -6512,7 +6512,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
   let sourceRevision, source = '', target = '', search = '', alpha = false, preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
-  let adding = false, area = ''
+  let adding = false, area = '', newParent = ''
   const usageOptions = [
     ['all','All usage',()=>true],['unused','Unused',n=>n===0],['used','Used',n=>n>0],
     ['once','Used once',n=>n===1],['few','2–5 entries',n=>n>=2 && n<=5],
@@ -6655,6 +6655,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     filterParent = ''
     links = null
     adding = false
+    newParent = ''
     area = ''
     cleanup = false
     finding = null
@@ -6769,7 +6770,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         <p>${preview.catalog && !rows.length ? 'Only the tag directory changes. Manual Life Areas stay in place.' : rows.length+(rows.length===1?' journal entry':' journal entries')+' will change.'} ${preview.conversion ? 'Check the name and tags on each entry.' : preview.catalog ? '' : 'Only tags will be updated.'}</p>
         <p class="le-mini">${undo ? 'Restores the original spelling and order.' : 'Undo is available on this device until the next tag operation or app reload.'}</p>
         ${stale ? '<p role="alert">Journal changed. Sync and preview again.</p>' : ''}
-        <div class="le-row">${cancel}${(preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : preview.deletion ? 'Confirm deletion' : 'Apply changes',
+        <div class="le-row">${cancel}${(adding || preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : preview.deletion ? 'Confirm deletion' : 'Apply changes',
           'le-go', '', stale || busy ? 'disabled' : '')}</div>
         ${(preview.assignmentChanges || []).map(c=>'<p>#'+esc(c.name)+' · '+esc(c.from || 'Unassigned')+' → '+esc(c.to || 'Unassigned')+'</p>').join('')}
         ${rows.map(r => `<article class="le-block"><small>${esc(r.date)}</small>
@@ -6784,6 +6785,9 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
       <p class="le-mini">Journal entries use the Life Areas of their tags.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
+      <label>Parent tag (optional)<select id="tm-new-parent" style="display:block;width:100%;font-size:16px;padding:10px">
+        <option value="">No parent</option>${parentOptions([...list.values()].map(t=>t.name).sort((a,b)=>a.localeCompare(b)),newParent)}</select></label>
+      <p class="le-mini">If the parent has a Life Area, the new tag inherits it.</p>
       ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
     if (source) {
       const entry = list.get(key(source))
@@ -6917,6 +6921,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       for (const row of main.querySelectorAll('[data-do="tmPerson"]'))
         row.hidden = !key(row.dataset.value).includes(key(el.value.trim()))
     }
+    if (el.id === 'tm-new-parent') newParent = el.value
     if (el.id === 'tm-area') area = el.value
     if (el.id === 'tm-name') target = el.value
     if (group && el.hasAttribute('data-tag-choice')) {
@@ -7116,8 +7121,16 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       if (adding && existing) return notify('That tag already exists.')
       if (!adding && !existing) return notify('Tag no longer available.')
       if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
-      catalog = [...without(name),{...before.find(t=>key(t.name)===key(name)),name,area}]
-      label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
+      const parent = adding && newParent && list.get(newParent.slice(2))
+      if (adding && newParent && !parent) return notify('Parent unavailable. Select again.')
+      const tag = {...before.find(t=>key(t.name)===key(name)),name,area}
+      if (parent) {
+        tag.parents = [parent.name]
+        tag.area = parent.area || area
+      }
+      catalog = [...without(name),tag]
+      label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (tag.area || 'Unassigned')
+        + (parent ? ' · Parent #' + parent.name : '')
         + ' · ' + (existing?.count || 0) + ' current journals'
     } else if (conversion) {
       if (list.get(key(source))?.parents?.length || children(list,source).length) return notify('Unlink this tag before converting it.')

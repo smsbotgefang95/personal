@@ -8,13 +8,30 @@ const data = {events:[],tagCatalog:[
   {name:'Fitness',area:'Health'}, {name:'Routine',area:'Health'},
   {name:'Cardio',parents:['Fitness','Routine']}, {name:'Humor',area:'Character'}, {name:'Other'}
 ]}
-const replica = {view:{data},cache:{revision:1,pending:[]}}
+const replica = {view:{data},cache:{data,revision:1,pending:[]}}
 const btn = (action,label,cls,value,attrs='') => `<button data-do="${action}" class="${cls}" ${attrs}>${label}</button>`
 const render = () => { main.innerHTML = manager.show(); manager.filterBrowser() }
-const manager = create({areas:['Health','Character'],replica,btn,esc:String,cover(){},render,main})
+const manager = create({areas:['Health','Character'],replica,btn,notify:message=>assert.equal(message,"Tags updated."),esc:String,cover(){},render,main})
 async function test() {
   render()
   assert.equal(main.querySelectorAll('section').length,3)
+  let saved
+  replica.applyReviewed = async (_,next) => { saved = next }
+  await manager.act('tmAdd')
+  assert.equal(main.querySelector('#tm-new-parent').value,'')
+  manager.input(Object.assign(main.querySelector('#tm-name'),{value:'Running'}))
+  manager.input(Object.assign(main.querySelector('#tm-new-parent'),{value:'p:cardio'}))
+  await manager.act('tmSave')
+  assert.match(main.querySelector('h2').textContent,/Running.*Health.*Parent #Cardio/)
+  assert.equal(saved,undefined)
+  await manager.act('tmRevise')
+  assert.equal(main.querySelector('#tm-new-parent').value,'p:cardio')
+  await manager.act('tmSave')
+  await manager.act('tmApply')
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.tagCatalog.at(-1))),{name:'Running',area:'Health',parents:['Cardio']})
+  await manager.act('tmAdd')
+  assert.equal(main.querySelector('#tm-new-parent').value,'')
+  await manager.act('tmCancel')
   await manager.act('tmArea','Health')
   assert.equal(main.querySelectorAll('section:not([hidden])').length,1)
   manager.input({id:'tm-query',value:'cardio'})
