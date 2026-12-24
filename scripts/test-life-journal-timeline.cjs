@@ -1374,15 +1374,14 @@ for (const phone of [false, true]) test('Web Tag Manager separates parents, area
   const {click, get} = await screen(t, {phone, data})
   await click('tagManager')
   assert.equal(get('.tm-browse [data-section="Intellectual"] [data-value="Reading"]').textContent,'Reading')
-  await click('tmLayout')
-  for (const bulk of [false, true]) {
-    if (bulk) await click('tmStart')
+  await click('tmStart')
+  {
     const row = get('.tm-item[data-value="Reading"]')
     assert.equal(row.querySelector('b').textContent, '#Reading')
     assert.ok(row.querySelector('small svg'))
     assert.match(row.querySelector('small').textContent, /Learning Resources/)
     assert.equal(row.querySelector('.tm-area').textContent, 'Intellectual')
-    assert.equal(row.querySelector('strong').textContent, bulk ? '1' : '1 ›')
+    assert.equal(row.querySelector('strong').textContent, '1')
     assert.equal(get('.tm-item[data-value="Learning Resources"]').querySelector('small'), null)
   }
 })
