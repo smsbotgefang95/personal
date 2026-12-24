@@ -1968,7 +1968,7 @@ body {
 }
 
 /* Keep a single inline flow so timeline previews still clamp at three lines. */
-#le-journal :is(.le-note, .le-quote):has(> .le-marker) {
+#le-journal :is(.le-note, .le-quote, .annual-text):has(> .le-marker) {
   padding-inline-start: 0.85em;
 }
 #le-journal .le-marker {
@@ -3715,7 +3715,7 @@ body {
 #le-journal .le-guide:has(.annual-review) { max-width: 1040px }
 #le-journal .annual-review { display:grid; grid-template-columns: minmax(165px,22%) minmax(0,1fr); gap:24px; margin:24px 0 }
 #le-journal .annual-areas { display:flex; flex-direction:column; gap:2px }
-#le-journal .annual-areas button { text-align:left; border-radius:10px; padding:8px; white-space:nowrap }
+#le-journal .annual-areas button { flex:none; justify-content:flex-start; text-align:left; border-radius:10px; padding:8px; white-space:nowrap }
 #le-journal .annual-areas small { margin-right:10px; opacity:.72 }
 #le-journal .annual-areas button[aria-pressed=true] { background:var(--shade); color:var(--pine); font-weight:700 }
 #le-journal .annual-stats { display:flex; background:var(--shade); border-radius:14px; margin:18px 0; padding:16px 0; font-size:13px }
@@ -3731,5 +3731,6 @@ body {
 @media(max-width:740px){
   #le-journal .annual-review { display:block }
   #le-journal .annual-areas { flex-direction:row; overflow-x:auto; margin-bottom:16px }
+  #le-journal .annual-areas button { min-width:max-content }
   #le-journal .annual-stats div { padding:0 2% }
 }
