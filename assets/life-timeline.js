@@ -13509,7 +13509,7 @@ window.CompassFlow = (() => {
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}`
   }
-  const scopes = ['All', 'Content', 'Parent Tag', 'Tag', 'Life Areas', 'Person', 'Year']
+  const scopes = ['All', 'Content', 'Life Areas', 'Parent Tag', 'Tag', 'Person', 'Year']
   let scope = 'All'
   let excluding = false
   const memoryFilters = new Map()
