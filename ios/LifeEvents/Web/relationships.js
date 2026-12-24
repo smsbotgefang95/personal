@@ -119,7 +119,8 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   const note=t=>'<p class="le-mini">'+esc(t)+'</p>'
   const row=h=>'<div class="le-row">'+h+'</div>'
   const box=(title,h)=>'<article class="lc-box"><h3>'+esc(title)+'</h3>'+h+'</article>'
-  const fold=(t,h)=>'<details class="pg-fold"><summary>'+esc(t)+'</summary>'+h+'</details>'
+  const fold=(t,h,option='')=>'<details class="pg-fold"><summary'+
+    (option?' data-rename-option="'+esc(option)+'" title="Double-click to rename"':'')+'>'+esc(t)+'</summary>'+h+'</details>'
   const button=(a,t,v='')=>btn(a,esc(t),'le-ghost',v)
   const option=(v,t,current)=>'<option value="'+esc(v)+'" '+(current===v?'selected':'')+'>'+esc(t)+'</option>'
   const picker=(id,current,empty)=>'<select class="le-select" '+id+' aria-label="Person">'+option('',empty,current)+
@@ -250,7 +251,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       for(const n of names){
         const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
         const memberships=profile?groupsFor(profile):[]
-        for (const group of memberships.length?memberships:['Other']) {
+        for (const group of memberships.length?memberships:[label('Other')]) {
           if(!groups.has(group)) groups.set(group,[])
           groups.get(group).push(n)
         }
@@ -260,7 +261,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
           const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
           return '<div class="le-split rc-member">'+link('person',n,n)+
             (profile?button('rcEdit','Edit profile',profile.id):button('person','View person',n))+'</div>'
-        }).join(''))).join('')
+        }).join(''),byName.has(optionId(group))?group:'')).join('')
   }
   function page(){
     const wrap=h=>'<div class="le-length pg pv-page rc-page le-form">'+h+'</div>'
@@ -268,7 +269,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       cover('Relationship options','People')
       const items=groupChoices('').filter(g=>g && g!=='Custom').map(g=>{
         const text=label(g)
-        return '<div class="le-split rc-option"><strong>'+esc(text)+'</strong>'+
+        return '<div class="le-split rc-option"><strong data-rename-option="'+esc(text)+'" title="Double-click to rename">'+esc(text)+'</strong>'+
           '<div class="rc-actions">'+btn('rcRenameOption','Rename','le-ghost',text,'aria-label="Rename '+esc(text)+'"')+
           btn('rcRemoveOption','Remove','le-ghost',text,'aria-label="Remove '+esc(text)+'"')+'</div></div>'
       })

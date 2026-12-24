@@ -5119,6 +5119,12 @@
     }
   }
   main.addEventListener('pointerdown',prepareFormat,true)
+  main.addEventListener('dblclick', event => {
+    const option = event.target.closest('.rc-page [data-rename-option]')
+    if (!option) return
+    event.preventDefault()
+    relationships().act('rcRenameOption', option.dataset.renameOption)
+  })
   main.addEventListener('click',prepareFormat,true)
 
   function render(offset = 0) {
