@@ -6500,7 +6500,7 @@ for (const phone of [false,true]) test('Tag suggestions respect area and ancestr
 for (const phone of [false,true]) test('Parent filter follows the parent life area '+phone,async t=>{
   const {remote,click,select}=await screen(t,phone)
   await remote(d=>{
-    d.tagCatalog=[{name:'Work',area:'Career'},{name:'Friends',area:'Social'},{name:'Other',area:''},
+    d.tagCatalog=[{name:'Solo',area:'Career'},{name:'Work',area:'Career'},{name:'Friends',area:'Social'},{name:'Other',area:''},
       {name:'Child',area:'Career',parents:['Work','Friends','Other']}]
   })
   await click('areas')
@@ -6517,6 +6517,12 @@ for (const phone of [false,true]) test('Parent filter follows the parent life ar
   set('area','Career')
   assert.deepEqual(parents(),['#Work'])
   assert.equal(select('#tm-parent-filter').value,'p:work')
+  assert.equal(select('.tm-item[data-value="Child"]').hidden,false)
+  set('parent','none')
+  assert.equal(select('.tm-item[data-value="Work"]').hidden,true)
+  assert.equal(select('.tm-item[data-value="Child"]').hidden,true)
+  assert.equal(select('.tm-item[data-value="Solo"]').hidden,false)
+  set('parent','p:work')
   set('area','Social')
   assert.deepEqual(parents(),['#Friends'])
   assert.equal(select('#tm-parent-filter').value,'')
