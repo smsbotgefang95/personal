@@ -26,23 +26,23 @@ function expectBlocked(local) {
 }
 
 test('Vision to daily goals, optional tiers and unlinked legacy goals',()=>{
-  assert.deepEqual(J.goalHorizons,['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'])
+  assert.deepEqual(J.goalHorizons,['Ten years','Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'])
   const path=['vision',...J.goalHorizons.map((_,i)=>'goal-'+i)]
   const ops=J.goalHorizons.map((h,i)=>edit(path[i+1],null,goal(h,path[i])))
   const goals={vision:{title:'Explore',history:[],linkedIds:[]},'goal-a':goal('Annual')}
   const local=cache(goals,...ops)
   const {data,conflicts}=J.project(local)
   assert.deepEqual(conflicts,[])
-  assert.deepEqual(J.goalPath(data.goals,'goal-6'),[...path].reverse())
+  assert.deepEqual(J.goalPath(data.goals,path.at(-1)),[...path].reverse())
   assert.deepEqual(J.goalPath(data.goals,'goal-a'),['goal-a'])
   assert.deepEqual(goals,local.data.goals)
   assert.deepEqual(Object.keys(goals),['vision','goal-a'])
   assert.deepEqual(rebase(local,data.goals).pending,[]) // Lost acknowledgement
-  const daily=data.goals['goal-6']
+  const daily=data.goals[path.at(-1)]
   for (const parent of ['goal-0','goal-2','vision','']) {
-    const view=J.project(cache(data.goals,edit('goal-6',daily,{...daily,parentGoal:parent})))
+    const view=J.project(cache(data.goals,edit(path.at(-1),daily,{...daily,parentGoal:parent})))
     assert.deepEqual(view.conflicts,[])
-    assert.deepEqual(J.goalPath(view.data.goals,'goal-6'),['goal-6',...J.goalPath(data.goals,parent)])
+    assert.deepEqual(J.goalPath(view.data.goals,path.at(-1)),[path.at(-1),...J.goalPath(data.goals,parent)])
   }
 })
 

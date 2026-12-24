@@ -75,9 +75,13 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     const value = 'p:'+key(n)
     return '<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>#'+esc(n)+'</option>'
   }).join('')
-  const matchesNewArea = tag => !area || tag.area === area
+  function eligibleNewParents(list) {
+    const tags = [...list.values()]
+    const parents = parentKeys(tags)
+    return tags.filter(t=>parents.has(key(t.name)) && (!area || t.area === area))
+  }
   function newParentOptions(list) {
-    const names = [...list.values()].filter(matchesNewArea).map(t=>t.name).sort((a,b)=>a.localeCompare(b))
+    const names = eligibleNewParents(list).map(t=>t.name).sort((a,b)=>a.localeCompare(b))
     return '<option value="">No parent</option>' + parentOptions(names,newParent)
   }
   // A designated parent stays available even when its last child is unlinked.
@@ -726,7 +730,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       if (!adding && !existing) return notify('Tag no longer available.')
       if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
       const parent = adding && newParent && list.get(newParent.slice(2))
-      if (adding && newParent && (!parent || !matchesNewArea(parent))) return notify('Parent unavailable. Select again.')
+      if (adding && newParent && !eligibleNewParents(list).includes(parent)) return notify('Parent unavailable. Select again.')
       const tag = {...before.find(t=>key(t.name)===key(name)),name,area}
       if (parent) {
         tag.parents = [parent.name]

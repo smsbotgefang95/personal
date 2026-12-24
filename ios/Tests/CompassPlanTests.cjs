@@ -9,7 +9,7 @@ const {JSDOM} = require('jsdom')
 function fixture(t) {
   const {window:w} = new JSDOM('<main></main>', {runScripts:'outside-only'})
   t.after(()=>w.close())
-  for (const file of ['assessment.js','compass-plan.js','compass.js'])
+  for (const file of ['people.js','assessment.js','compass-plan.js','compass.js'])
     w.eval(fs.readFileSync(path.join(__dirname,'../LifeEvents/Web',file),'utf8'))
   const areas = w.LifeAssessment.areas, root = w.document.querySelector('main')
   const find = s => root.querySelector(s)

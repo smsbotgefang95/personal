@@ -254,7 +254,7 @@ const Journal = (() => {
     check(validTargets(before) && validTargets(targets))
     return { type:'priorities', id:'Life Balance priorities', before, targets, ...(date?{date}:{}) }
   }
-  const goalHorizons = Object.freeze(['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'])
+  const goalHorizons = Object.freeze(['Ten years','Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'])
 
   // Only follow explicit links. Older goals remain independent and the reader
   // can still display the intact part of a path after a missing or cyclic link.

@@ -222,7 +222,7 @@ window.CompassPlan = (() => {
       return `<div class="cp-line"><h2>My priorities</h2><span class="cp-chip">${plans.length} of 3</span></div>
         ${options.onDirection ? `<div class="cp-review">
           <div class="cp-buttons">${button('direction','Life Vision & Goals','','le-link')}</div>
-          <p class="cp-muted">Review your values, vision and 5-year and 3-year goals. Then connect a yearly goal to this plan.</p></div>` : ''}
+          <p class="cp-muted">Review your values, mission and vision alongside your 10-, 5- and 3-year goals. Then connect an annual goal to this plan.</p></div>` : ''}
         ${record ? `<div class="cp-review">
           <strong>${esc(record.level)} assessment · ${showDate(record.date)}</strong>
           ${record.improve ? `<p>${esc(record.improve)}</p>` : ''}

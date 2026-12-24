@@ -53,11 +53,11 @@ test('Today follows a standalone daily intention through every linked goal, visi
   const {find,ids,render,data,writes,goalIds}=fixture(t)
   const focus=render('fwDay')
   find('[name=title0]').value='Read chapter one'
-  find('[name=goal0]').value='goal-6'
+  find('[name=goal0]').value='goal-7'
   await focus.act('fwSave')
   assert.equal(writes.length,1)
   assert.deepEqual(Object.keys(data.focus),[day])
-  assert.equal(data.focus[day].items[0].goal,'goal-6')
+  assert.equal(data.focus[day].items[0].goal,'goal-7')
   assert.equal(data.focus[day].items[0].priority,'')
   render('today')
   assert.match(find('.lc-plan-trace summary').textContent,/Why this matters/)
@@ -71,19 +71,19 @@ test('Today follows a standalone daily intention through every linked goal, visi
 test('Rescheduled days resolve the original week by ID and can also link a direct goal', t=>{
   const {data,ids,trace,flow}=fixture(t)
   const x={id:'moved',priority:'w',plan:'p'}
-  const priority={id:'w',title:'Review notes',goal:'goal-5'}
+  const priority={id:'w',title:'Review notes',goal:'goal-6'}
   data.focus['week:2028-01-31']={items:[priority]}
   data.commitments={p:{plan:{alignment:[{ids:['goal-3']},{independent:true,ids:[]}]}}}
   const priorities=flow.priorityIndex(data)
-  assert.equal(flow.goalForItem(data,x),'goal-5')
-  x.goal='goal-5'
-  assert.deepEqual([...flow.goalIdsForItem(data,x,priorities)],['goal-5'])
-  x.goal='goal-6'
   assert.equal(flow.goalForItem(data,x),'goal-6')
-  assert.deepEqual([...flow.goalIdsForItem(data,x,priorities)],['goal-6','goal-5'])
+  x.goal='goal-6'
+  assert.deepEqual([...flow.goalIdsForItem(data,x,priorities)],['goal-6'])
+  x.goal='goal-7'
+  assert.equal(flow.goalForItem(data,x),'goal-7')
+  assert.deepEqual([...flow.goalIdsForItem(data,x,priorities)],['goal-7','goal-6'])
   trace(x)
   assert.deepEqual(ids('fwOpen'),['fwWeek:2028-01-31'])
-  assert.equal(ids('seeGoal').length,8)
+  assert.equal(ids('seeGoal').length,9)
   delete x.goal
   priority.goal='missing'
   assert.equal(flow.goalForItem(data,x),'')
@@ -96,13 +96,13 @@ test('Rescheduled days resolve the original week by ID and can also link a direc
 
 test('Today shows a linked weekly priority once, including before the first daily intention', t=>{
   const {data,ids,render,root}=fixture(t)
-  data.focus[week]={items:[{id:'w',title:'Make space',goal:'goal-5'}]}
+  data.focus[week]={items:[{id:'w',title:'Make space',goal:'goal-6'}]}
   render('today')
-  assert.equal(ids('seeGoal')[0],'goal-5')
+  assert.equal(ids('seeGoal')[0],'goal-6')
   assert.match(root.textContent,/Linked priorities this week/)
   data.focus[day]={items:[{id:'d',title:'Work on slides',priority:'w',status:'Unfinished'}]}
   render('today')
-  assert.equal(ids('seeGoal').filter(id=>id==='goal-5').length,1)
+  assert.equal(ids('seeGoal').filter(id=>id==='goal-6').length,1)
   assert.doesNotMatch(root.textContent,/Linked priorities this week/)
 })
 
@@ -126,7 +126,7 @@ test('Compass plan links and reasons follow the original action snapshot', t=>{
   assert.equal(root.innerHTML,'')
 })
 
-for(const [view,key,id] of [['fwWeek',week,'goal-5'],['fwDay',day,'goal-6']])
+for(const [view,key,id] of [['fwWeek',week,'goal-6'],['fwDay',day,'goal-7']])
   test(view+' uses the first empty slot, preserves drafts and never silently creates an item', async t=>{
     const {data,drafts,render,writes,find,ids}=fixture(t)
     const first={id:'first',title:'Existing',status:'Unfinished',plan:'',priority:''}

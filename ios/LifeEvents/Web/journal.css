@@ -3193,6 +3193,20 @@ body {
 #le-journal .lc-tool, #le-journal .lc-links > .le-link { border-bottom:1px solid var(--edge) }
 #le-journal .lc-tool { font-size:17px; min-height:58px; color:var(--ink) }
 #le-journal .lc-tool span { flex:1 }
+#le-journal .lc-plan-heading { font:600 21px/1.3 var(--book); color:var(--pine); margin:24px 0 4px }
+#le-journal .lc-plan-group:first-child .lc-plan-heading { margin-top:0 }
+#le-journal .lc-plan-group .lc-tool { min-height:50px }
+#le-journal .lc-plan-group small { font-size:13px; color:var(--sub); font-weight:400 }
+#le-journal .lc-strategy { white-space:pre-wrap; overflow-wrap:anywhere }
+#le-journal .lc-cadence { display:grid; grid-template-columns:auto 1fr; gap:10px 20px; margin:14px 2px 20px; font-size:15px }
+#le-journal .lc-cadence dt { color:var(--pine); font-weight:600 }
+#le-journal .lc-cadence dd { margin:0 }
+@container (max-width:400px) {
+  #le-journal .lc-plan-group .lc-tool:has(small) { display:grid; grid-template-columns:auto 1fr auto; row-gap:2px }
+  #le-journal .lc-plan-group small { grid-column:2 }
+  #le-journal .lc-plan-group .lc-tool:has(small) svg { grid-row:1 / 3 }
+  #le-journal .lc-plan-group .lc-tool:has(small) svg:last-child { grid-column:3 }
+}
 #le-journal .lc-tool .le-i:first-child { color:var(--pine) }
 #le-journal .lc-tool .le-i:last-child { color:var(--sub) }
 #le-journal .lc-tool:hover, #le-journal .lc-disclosure > summary:hover { background:var(--shade); color:var(--pine) }
