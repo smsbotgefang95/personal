@@ -3553,7 +3553,7 @@
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory', entryHistory: 'Entry history',
-      tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
+      tagManager: tagManager?.cleaning() ? 'Tag Cleanup' : 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -5498,6 +5498,8 @@
       change(action)
       return render()
     }
+    if (action==='back' && state.view==='tagManager' && tagManager?.cleaning())
+      return tagManager.act(tagManager.cleanupBack())
     if (action==='back' && state.view==='untagged' && tagManager?.reviewing())
       return manager().act('tmCancel')
     if (action==='untagged') manager().reset()

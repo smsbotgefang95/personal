@@ -113,7 +113,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>
       <span><strong>${title}</strong><small>${description}</small></span>`,'tc-card',id)
     const section = sections.find(([id])=>id===cleanup)
-    if (!section) return `${btn('tmList','All tags','le-ghost')}
+    if (!section) return `
       <div class="tc-menu"><h3>Review suggestions</h3>${sections.slice(0,3).map(card).join('')}
       <h3>Review tag organization</h3>${sections.slice(3).map(card).join('')}
       <p class="le-mini">You can preview changes before confirming them.</p></div>`
@@ -132,7 +132,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         <p class="le-mini">${item.reason}</p>
         ${btn('tmReview','Review','le-ghost',String(id),'aria-label="Review #'+esc(item.from.name)+'"')}</article>`)
     }
-    return `${btn('tmCleanup','‹ Tag Cleanup','le-ghost')}<section class="tc-group">
+    return `<section class="tc-group">
       <h3>${title} · ${rows.length}</h3><p>${description}</p>
       ${rows.join('') || '<p>No matches found.</p>'}</section>`
   }
@@ -866,7 +866,11 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     }
     render()
   }
-  return {show, filterBrowser, act, input, reset, review, reviewAction, reviewing:()=>!!preview?.batch}
+  function cleanupBack() {
+    if (source || preview) return 'tmCancel'
+    return cleanup===true ? 'tmList' : 'tmCleanup'
+  }
+  return {show, cleaning:()=>!!cleanup, cleanupBack, filterBrowser, act, input, reset, review, reviewAction, reviewing:()=>!!preview?.batch}
 }
 
 // Findings are hints for review, never edits. Preserve the original spellings

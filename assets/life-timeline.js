@@ -6554,22 +6554,40 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     return map
   }
   let cleanup = false, finding = null, selected = new Set(), findings = []
-  function cleanupList(events) {
-    const groups = journalTagFindings(events)
-    findings = []
-    const sections = [['spelling','Spelling issues'],['duplicates','Possible duplicates'],['vague','Vague tags']]
-    const tag = t => '#' + esc(t.name) + ' (' + t.count + ')'
-    return `<div class="le-row">${btn('tmList','All tags','le-ghost')}</div>
-      <h2>Tag Cleanup</h2>
-      <p>Review one suggestion at a time. Counts show visible journal entries. Nothing changes until you confirm a preview.</p>
-      ${sections.map(([kind,title])=>`<section class="tc-group">
-        <h3>${title} · ${groups[kind].length}</h3>
-        ${groups[kind].map(item=>{
-          const id = findings.push({...item,kind})-1
-          return `<article class="le-block"><strong>${tag(item.from)}${item.other ? ' + '+tag(item.other) : item.to ? ' → #'+esc(item.to) : ''}</strong>
-            <p class="le-mini">${item.reason}</p>
-            ${btn('tmReview','Review','le-ghost',String(id),'aria-label="Review #'+esc(item.from.name)+'"')}</article>`
-        }).join('') || '<p class="le-mini">No matches found.</p>'}</section>`).join('')}`
+  const sections = [
+    ['spelling','Spelling issues','Check suggested corrections for misspelled tags.','M2 16 8 3l6 13M5 11h6M12 19l3 3 7-8'],
+    ['duplicates','Possible duplicates','Compare similar tags and decide which name to keep.','M8 8h13v13H8z M5 16H2V2h14v3'],
+    ['vague','Vague tags','Find broad tags that could be more specific.','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 17v.2'],
+    ['unused','Unused tags','Review tags with no direct uses in visible entries. Some may still have child tags.','M3 3h9l10 10-9 9L3 12Z M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0'],
+    ['roots','Tags without parents','Choose a parent tag or keep the tag at the top level.','M2 15h7v6H2z M15 15h7v6h-7z M5.5 15v-5h13v5M12 10V7M9 1h6v6H9z']
+  ]
+  function cleanupList(events,list) {
+    const card = ([id,title,description,path]) => btn('tmSection',
+      `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>
+      <span><strong>${title}</strong><small>${description}</small></span>`,'tc-card',id)
+    const section = sections.find(([id])=>id===cleanup)
+    if (!section) return `
+      <div class="tc-menu"><h3>Review suggestions</h3>${sections.slice(0,3).map(card).join('')}
+      <h3>Review tag organization</h3>${sections.slice(3).map(card).join('')}
+      <p class="le-mini">You can preview changes before confirming them.</p></div>`
+    const [kind,title,description] = section
+    let rows
+    if (kind==='unused' || kind==='roots') {
+      const parents = new Set([...list.values()].flatMap(t=>t.parents || []).map(key))
+      rows = [...list.values()].filter(t=>kind==='unused' ? !t.count : !t.parents?.length)
+        .sort((a,b)=>a.name.localeCompare(b.name)).map(t=>btn('tmSelect',
+          '<strong>#'+esc(t.name)+'</strong> · '+t.count+' direct uses'+(parents.has(key(t.name))?' · Has children':''),
+          'le-ghost tc-tag',t.name))
+    } else {
+      findings = journalTagFindings(events)[kind].map(item=>({...item,kind}))
+      const tag = t => '#' + esc(t.name) + ' (' + t.count + ')'
+      rows = findings.map((item,id)=>`<article class="le-block"><strong>${tag(item.from)}${item.other ? ' + '+tag(item.other) : item.to ? ' → #'+esc(item.to) : ''}</strong>
+        <p class="le-mini">${item.reason}</p>
+        ${btn('tmReview','Review','le-ghost',String(id),'aria-label="Review #'+esc(item.from.name)+'"')}</article>`)
+    }
+    return `<section class="tc-group">
+      <h3>${title} · ${rows.length}</h3><p>${description}</p>
+      ${rows.join('') || '<p>No matches found.</p>'}</section>`
   }
   function cleanupReview(events,cancel) {
     const rows = events.filter(e=>tags(e).includes(source))
@@ -6698,7 +6716,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
   function peopleText(value) {
     return esc(PeopleMerge.split(value).join(', ') || 'None')
   }
-  let listMode = false, browseArea = '*', query = ''
+  let browseArea = '*', query = ''
   function browse(list,toolbar) {
     const tags = [...list.values()].sort((a,b)=>a.name.localeCompare(b.name))
     const graph = tagGraph(tags)
@@ -6734,7 +6752,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     }
     const choices = ['*',...order]
     return `<div class="tm-browse">
-      <div class="le-row">${toolbar}${btn('tmLayout','List & filters','le-ghost')}${btn('tmStart','Select multiple tags','le-ghost')}</div>
+      <div class="le-row">${toolbar}${btn('tmStart','Select','le-ghost')}</div>
       <div class="lp-browser">
         <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+title(a)+'</option>').join('')}</select>
         <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
@@ -6756,7 +6774,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
   function show() {
     const {data} = replica.view
     const events = visible(data), list = index(events)
-    cover(preview?.batch ? 'Untagged Review' : 'Tag Manager', preview?.batch ? 'All selected areas · All years' : list.size + ' tags · ' + events.length + ' visible journals · All years')
+    cover(preview?.batch ? 'Untagged Review' : cleanup ? 'Tag Cleanup' : 'Tag Manager', preview?.batch ? 'All selected areas · All years' : list.size + ' tags · ' + events.length + ' visible journals · All years')
     const cancel = btn('tmCancel', preview?.batch && !preview.undo ? 'Edit choices' : 'Cancel', 'le-ghost')
     const wrap = html => '<div class="le-length tm">' + html + '</div>'
     if (preview) {
@@ -6785,7 +6803,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
           <strong>People after · ${peopleText(r.peopleAfter)}</strong>` : ''}</article>`).join('')}`)
     }
     if (links) return wrap(linkForm(list,cancel))
-    if (cleanup) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events))
+    if (cleanup && (!source || finding)) return wrap(finding ? cleanupReview(events,cancel) : cleanupList(events,list))
     const areaPicker = () => `<label>Life Area<select id="tm-area" style="display:block;width:100%;font-size:16px;padding:10px">
       <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
       <p class="le-mini">Journal entries use the Life Areas of their tags.</p>`
@@ -6822,10 +6840,15 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     const options = value => window.orderLifeAreas([...new Set([...areas,...sorted.map(t=>t.area).filter(Boolean)])])
       .map(a=>'<option '+(a===value?'selected':'')+'>'+esc(a)+'</option>').join('')
     const names = sorted.map(t=>t.name).sort((a,b)=>a.localeCompare(b))
+    const toolbar = `${last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
+      <div class="le-row">
+      ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
+      ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`
+    if (!group) return browse(list,toolbar)
     const used = new Set(sorted.flatMap(t=>t.parents || []).map(key))
     const filterOptions = parentFilterOptions(list)
     const shown = sorted.filter(t=>matches(t.name,t.area,t.parents,t.count))
-    const controls = group ? `<div class="le-block">
+    const controls = `<div class="le-block">
       <div class="le-row"><strong id="tm-count">${group.ids.size} selected</strong>
       ${btn('tmShown','Select all shown','le-ghost')}${btn('tmClear','Clear selection','le-ghost')}</div>
       <div class="le-row">${Object.entries(modes).map(([action,title])=>
@@ -6849,14 +6872,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         <option value="*" disabled ${group.to==='*'?'selected':''}>Choose Life Area</option>
         <option value="" ${group.to===''?'selected':''}>Unassigned</option>${options(group.to)}</select></label>`}
       <div class="le-row">${btn('tmEnd','Cancel','le-ghost')}${btn('tmAssign',group.mode==='tmDeleteMode'?'Preview deletion':'Preview changes','le-go','',canPreview()?'':'disabled')}</div></div>`
-      : btn('tmStart','Select multiple tags','le-go')
-    const toolbar = `${!group && last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
-      ${group ? '' : `<div class="le-row">
-      ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
-      ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}`
-    if (!group && !listMode) return browse(list,toolbar)
-    return wrap(`${toolbar}
-      ${group ? '' : btn('tmLayout','Browse by area','le-ghost')}
+    return wrap(`
       <label>Filter by Life Area<select id="tm-area-filter">
         <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
@@ -6878,7 +6894,6 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
           </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
         const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${parents}</span>
           <span class="tm-area">${esc(t.area || 'Unassigned')}</span>`
-        if (!group) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
       }).join('')}</div>`)
   }
@@ -7207,7 +7222,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
   }
   async function act(action,value) {
     if (busy) return
-    if (action==='tmLayout') listMode = !listMode
+    if (action==='tmSection') cleanup = value
     if (action==='tmArea') browseArea = value
     if (action==='tmStart') group = {ids:new Set(),mode:'tmAreaMode',destination:'',mergeArea:'',from:'*',to:'*',revision:replica.cache.revision}
     if (Object.hasOwn(modes,action) && group.mode!==action) {
@@ -7232,7 +7247,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     if (action==='tmCleanup') cleanup = true
     if (action==='tmList') reset()
     if (action==='tmCancel') {
-      const backToCleanup = !!finding
+      const backToCleanup = cleanup
       reset()
       cleanup = backToCleanup
     }
@@ -7304,7 +7319,11 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     }
     render()
   }
-  return {show, filterBrowser, act, input, reset, review, reviewAction, reviewing:()=>!!preview?.batch}
+  function cleanupBack() {
+    if (source || preview) return 'tmCancel'
+    return cleanup===true ? 'tmList' : 'tmCleanup'
+  }
+  return {show, cleaning:()=>!!cleanup, cleanupBack, filterBrowser, act, input, reset, review, reviewAction, reviewing:()=>!!preview?.batch}
 }
 
 // Findings are hints for review, never edits. Preserve the original spellings
@@ -14091,7 +14110,7 @@ window.CompassFlow = (() => {
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory', entryHistory: 'Entry history',
-      tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
+      tagManager: tagManager?.cleaning() ? 'Tag Cleanup' : 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -16036,6 +16055,8 @@ window.CompassFlow = (() => {
       change(action)
       return render()
     }
+    if (action==='back' && state.view==='tagManager' && tagManager?.cleaning())
+      return tagManager.act(tagManager.cleanupBack())
     if (action==='back' && state.view==='untagged' && tagManager?.reviewing())
       return manager().act('tmCancel')
     if (action==='untagged') manager().reset()
