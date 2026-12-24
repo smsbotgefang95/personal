@@ -43,15 +43,15 @@ function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover,
   const pressed = value=>'aria-pressed="'+value+'"'
   const ordered = (i, rows, name) => i === 1 ? window.orderLifeAreas(rows, name) : rows
   // Keep a separate branch for each parent, with one shared filter ID.
-  function tagRows() {
+  function tagRows(counts) {
     const roots = new Map()
     for (const [id,label] of labels[0]) {
-      if (!id) continue
+      if (!id || !counts.has(id)) continue
       for (const path of tagPaths(label.slice(1))) {
         let children = roots
         for (const name of path) {
           const key = fold(name)
-          if (!labels[0].has(key)) continue
+          if (!counts.has(key)) continue
           if (!children.has(key)) children.set(key,new Map())
           children = children.get(key)
         }
@@ -73,12 +73,12 @@ function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover,
       return names
     }
     visit(roots)
-    if (labels[0].has('')) result.push(['',groups[0].empty])
+    if (counts.has('')) result.push(['',groups[0].empty])
     return result
   }
   function panel(view,counts) {
     const i = view.active
-    const options = i===0 ? tagRows() : ordered(i, [...labels[i]].sort(([a,x],[b,y])=>
+    const options = i===0 ? tagRows(counts) : ordered(i, [...labels[i]].sort(([a,x],[b,y])=>
       Number(view.selected[i].has(b))-Number(view.selected[i].has(a)) ||
       x.localeCompare(y)), ([id])=>id)
     const term = fold(view.query.trim())
