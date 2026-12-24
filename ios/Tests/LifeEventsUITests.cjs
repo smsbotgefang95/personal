@@ -217,7 +217,9 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.ok(tool('photo'))
   assert.ok(select('.le-stream .le-new-note .le-story-heading input[name=title]'))
   assert.ok(select('.le-new-note time').dateTime)
-  assert.ok(select('.le-entry-actions [data-page=format]'))
+  assert.equal(select('[data-page=format]'),null)
+  assert.deepEqual(Array.from(select('.le-new-note .le-entry-actions').querySelectorAll('button'), el => el.textContent),
+    ['Add photo','Location','Additional details'])
   assert.ok(select('.page-summary [data-summary=tags]'))
   assert.ok(select('.page-summary [data-summary=people]'))
   assert.equal(select('.le-format').hidden,true)
@@ -6797,10 +6799,9 @@ for (const end of [1,4]) test('Journal toolbar restores '+(phone ? 'iPhone' : 'M
 })
 
 test('First Paragraph tap with visible toolbar preserves the caret without a body tap', async t => {
-  const {click,select} = await screen(t,true)
-  await click('compose')
-  const toggle = select('[data-page=format]')
-  assert.ok(!toggle.hidden)
+  const {click,select,remote} = await screen(t,true)
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTime:'10:20',entryTags:'Walk'}))
+  await click('read','first')
   const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
   box.tabIndex = 0
   box.innerHTML = '<div>First<br>Second</div>'
@@ -6809,8 +6810,6 @@ test('First Paragraph tap with visible toolbar preserves the caret without a bod
   selection.collapse(text, 6)
   const down = el => el.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
   box.dispatchEvent(new w.KeyboardEvent('keyup',{key:'d'}))
-  down(toggle)
-  toggle.click()
   assert.equal(select(".le-format").hidden,false)
   assert.equal(doc.activeElement,box)
   const commands = []

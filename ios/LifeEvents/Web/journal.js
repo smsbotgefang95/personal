@@ -4264,7 +4264,7 @@
       title.insertAdjacentHTML('beforebegin', '<div class="le-story-heading"><h3></h3><details class="le-entry-actions"><summary aria-label="Entry actions">⋯</summary><div></div></details></div>')
       newRow.querySelector('h3').append(title)
       const menu = newRow.querySelector('.le-entry-actions')
-      for (const name of ['photo','place','format','more']) {
+      for (const name of ['photo','place','more']) {
         const control = button(name)
         control.classList.add('le-entry-option')
         control.textContent = control.title
@@ -4374,7 +4374,10 @@
     form.addEventListener('input',refresh)
     refresh()
     const panels = {date:pair,place,...sections}
-    if (!browser && bar && !newRow) {
+    if (newRow) {
+      button('format').remove()
+      if (bar) bar.hidden = true
+    } else if (!browser && bar) {
       button('format').hidden = true
       bar.hidden = false
     } else if (bar) panels.format = bar
