@@ -1612,7 +1612,7 @@ test('Timeline keeps matching memories without an On This Day card', async (t) =
   assert.match(get("#le-journal").textContent, /Walk/)
 })
 
-for (const phone of [false,true]) test('Tag Explorer sorts selected and remaining choices regardless of counts, phone='+phone, async t => {
+for (const phone of [false,true]) test('Tag Explorer limits tags to matching entries and preserves group ordering, phone='+phone, async t => {
   const data = fixture()
   const groups = [
     ['Art','Books','Music','Travel'],
@@ -1633,7 +1633,7 @@ for (const phone of [false,true]) test('Tag Explorer sorts selected and remainin
     assert.deepEqual(names(),group)
     await pick(d)
     await pick(b)
-    assert.deepEqual(names(),i===1?group:[b,d,a,c])
+    assert.deepEqual(names(),i<2?group:[b,d,a,c])
     const chips = () => [...get('.te-summary').querySelectorAll('[data-do="teRemove"]')]
       .filter(el=>JSON.parse(el.dataset.value)[0]===i)
     const labels = () => chips().map(el=>el.getAttribute('aria-label').replace(/^Remove #?/, ''))
@@ -1641,11 +1641,18 @@ for (const phone of [false,true]) test('Tag Explorer sorts selected and remainin
     chips()[0].click()
     assert.deepEqual(labels(),[d])
     assert.equal(get('.te-head strong').textContent,'1 entry')
-    assert.deepEqual(names(),i===1?group:[d,a,b,c])
+    assert.deepEqual(names(),i<2?group:[d,a,b,c])
   }
   await click('teGroup','0')
-  assert.deepEqual(names(),['Travel','Art','Books','Music'])
+  assert.deepEqual(names(),['Travel'])
   await pick('Travel')
+  assert.deepEqual(names(),['Travel'])
+  await click('teReset')
+  await click('teGroup','1')
+  await pick('Health')
+  await click('teGroup','0')
+  assert.deepEqual(names(),['Art'])
+  get('.te-summary [data-do=teRemove]').click()
   assert.deepEqual(names(),groups[0])
 })
 
