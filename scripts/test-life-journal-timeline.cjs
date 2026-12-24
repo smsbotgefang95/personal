@@ -1352,6 +1352,8 @@ for (const phone of [false, true]) test('Web Tag Manager separates parents, area
   data.tagCatalog = [{name:'Reading', area:'Intellectual', parents:['Learning Resources']}, {name:'Learning Resources'}]
   const {click, get} = await screen(t, {phone, data})
   await click('tagManager')
+  assert.equal(get('.tm-browse [data-section="Intellectual"] [data-value="Reading"]').textContent,'Reading')
+  await click('tmLayout')
   for (const bulk of [false, true]) {
     if (bulk) await click('tmStart')
     const row = get('.tm-item[data-value="Reading"]')

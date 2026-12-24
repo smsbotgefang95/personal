@@ -68,30 +68,40 @@ struct JournalTypography {
                     editor.innerHTML = '<div>First</div>'
                     editor.focus()
                     getSelection().collapse(editor.firstChild.firstChild, 5)
-                    document.execCommand('insertParagraph')
-                    document.execCommand('insertText', false, 'Second')
-                    function top(node) {
-                      const range = document.createRange()
-                      range.selectNodeContents(node)
-                      return range.getBoundingClientRect().top
+                    function enter(shiftKey, text) {
+                      const event = new KeyboardEvent('keydown', {key:'Enter',shiftKey,cancelable:true})
+                      editor.dispatchEvent(event)
+                      document.execCommand('insertText', false, text)
+                      return event.defaultPrevented
                     }
-                    const step = top(editor.lastChild.firstChild) - top(editor.firstChild.firstChild)
-                    result.push(Number(step === result[1] && step >= parseFloat(getComputedStyle(editor).lineHeight) + 8))
-                    const shortcut = new KeyboardEvent('keydown', {key:'Enter',shiftKey:true,cancelable:true})
-                    editor.dispatchEvent(shortcut)
-                    document.execCommand('insertText', false, 'Third')
-                    const range = document.createRange()
-                    range.selectNodeContents(editor.lastChild)
-                    const rects = Array.from(range.getClientRects()).filter(r => r.width > 0)
-                    const saved = renderJournalText(notes.value, format, s => s, false)
-                    result.push(Number(shortcut.defaultPrevented && saved === 'First\\nSecond<br>Third' &&
-                      rects.length === 2 && Math.abs(rects[1].top - rects[0].top - (step - 9)) < 1))
-                    const button = document.querySelector('.le-format [title="Line break"]')
+                    function top(text) {
+                      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT)
+                      while (walker.nextNode()) {
+                        const node = walker.currentNode
+                        const start = node.data.indexOf(text)
+                        if (start < 0) continue
+                        const range = document.createRange()
+                        range.setStart(node,start)
+                        range.setEnd(node,start+text.length)
+                        return range.getBoundingClientRect().top
+                      }
+                      throw new Error('Missing editor text: '+text)
+                    }
+                    const saved = () => renderJournalText(notes.value, format, s => s, false)
+                    const line = parseFloat(getComputedStyle(editor).lineHeight)
+                    const ordinary = enter(false,'Second')
+                    result.push(Number(ordinary && saved() === 'First<br>Second' &&
+                      Math.abs(top('Second') - top('First') - line) < 1))
+                    const shifted = enter(true,'Third')
+                    result.push(Number(shifted && saved() === 'First<br>Second<br>Third' &&
+                      Math.abs(top('Third') - top('Second') - line) < 1))
+                    const button = document.querySelector('.le-format [title="Paragraph break"]')
                     button.click()
                     document.execCommand('insertText', false, 'Fourth')
-                    result.push(Number(renderJournalText(notes.value, format, s => s, false) ===
-                      'First\\nSecond<br>Third<br>Fourth' && !button.hasAttribute('aria-pressed') &&
-                      button.getBoundingClientRect().right <= innerWidth))
+                    const step = top('Fourth') - top('Third')
+                    result.push(Number(saved() === 'First<br>Second<br>Third\\nFourth' &&
+                      Math.abs(step - result[1]) < 1 && step >= line + 8 &&
+                      !button.hasAttribute('aria-pressed') && button.getBoundingClientRect().right <= innerWidth))
                     const sample = '周末的计划是去公园散步，然后回家读书。 A walk in the park, then a good book. '.repeat(34)
                     reader.textContent = sample
                     editor.innerHTML = '<div></div>'
