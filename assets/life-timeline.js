@@ -6519,7 +6519,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     ['many','6–10 entries',n=>n>=6 && n<=10],['frequent','11+ entries',n=>n>10],
   ]
   let usage = usageOptions[0]
-  let filterArea = '*', filterParent = '', group = null
+  let filterArea = '*', filterParent = '', filtered = false, group = null
   const matches = (name,assigned,parents=[],count,isParent) => usage[2](count) &&
     (!filterParent || (filterParent==='none' ? !parents.length && !isParent : parents.some(n=>'p:'+key(n)===filterParent))) &&
     (filterArea==='*' || filterArea===(assigned || '')) &&
@@ -6533,8 +6533,10 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     const names = [...list.values()].filter(matchesNewArea).map(t=>t.name).sort((a,b)=>a.localeCompare(b))
     return '<option value="">No parent</option>' + parentOptions(names,newParent)
   }
+  // A designated parent stays available even when its last child is unlinked.
+  const parentKeys = tags => new Set(tags.flatMap(t=>t.isParent ? [t.name,...(t.parents || [])] : t.parents || []).map(key))
   function parentFilterOptions(list) {
-    const used = new Set([...list.values()].flatMap(t=>t.parents || []).map(key))
+    const used = parentKeys([...list.values()])
     const eligible = [...list.values()].filter(t=>used.has(key(t.name)) &&
       (filterArea==='*' || filterArea===(t.area || ''))).map(t=>t.name).sort((a,b)=>a.localeCompare(b))
     if (filterParent.startsWith('p:') && !eligible.some(n=>'p:'+key(n)===filterParent)) filterParent = ''
@@ -6672,6 +6674,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       <div class="tm-options">${names.map(n=>`<label class="tc-entry" data-related="${esc(n)}"><input type="checkbox" ${links.selected.has(key(n))?'checked':''}>#${esc(n)}</label>`).join('')}</div>`
   }
   function reset() {
+    filtered = false
     group = null
     filterArea = '*'
     usage = usageOptions[0]
@@ -6752,7 +6755,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     }
     const choices = ['*',...order]
     return `<div class="tm-browse">
-      <div class="le-row">${toolbar}${btn('tmStart','Select','le-ghost')}</div>
+      <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
       <div class="lp-browser">
         <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+title(a)+'</option>').join('')}</select>
         <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
@@ -6820,6 +6823,8 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       return wrap(`<h2>#${esc(source)}</h2><p>Used in ${entry.count} journal entries.</p>
         ${btn('tmDelete','Delete Tag','le-ghost')}
         <section class="le-block"><h3>Tag hierarchy</h3>
+          <p class="le-mini">Tags with children are parents automatically. Mark this tag to keep it as a parent even without children.</p>
+          ${btn('tmDesignation',entry.isParent?'Remove parent designation':'Mark as parent tag','le-ghost')}
           <p>Parents · ${(entry.parents||[]).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <p>Children · ${children(list,source).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <div class="le-row">${btn('tmParents','Edit parents','le-ghost')}${btn('tmChildren','Edit children','le-ghost')}</div></section>
@@ -6844,15 +6849,20 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       <div class="le-row">
       ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
       ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`
-    if (!group) return browse(list,toolbar)
-    const used = new Set(sorted.flatMap(t=>t.parents || []).map(key))
+    if (!filtered) return browse(list,toolbar)
+    const used = parentKeys(sorted)
     const filterOptions = parentFilterOptions(list)
     const shown = sorted.filter(t=>matches(t.name,t.area,t.parents,t.count,used.has(key(t.name))))
-    const controls = `<div class="le-block">
-      <div class="le-row"><strong id="tm-count">${group.ids.size} selected</strong>
-      ${btn('tmShown','Select all shown','le-ghost')}${btn('tmClear','Clear selection','le-ghost')}</div>
-      <div class="le-row">${Object.entries(modes).map(([action,title])=>
-        btn(action,title,group.mode===action?'le-go':'le-ghost','','aria-pressed="'+(group.mode===action)+'"')).join('')}</div>
+    const controls = !group ? '' : `<div class="le-block">
+      <div class="le-row"><strong id="tm-count" aria-live="polite">${group.ids.size} selected</strong>
+      ${btn('tmShown','Select all shown','le-ghost')}
+      ${btn('tmClear','Clear selection','le-ghost','',group.ids.size?'':'hidden')}</div>
+      <select id="tm-action" aria-label="Bulk action" ${group.ids.size?'':'hidden'}>
+        <option value="" disabled ${group.mode?'':'selected'}>Choose action…</option>
+        ${Object.entries(modes).map(([action,title])=>
+          '<option value="'+action+'" '+(group.mode===action?'selected':'')+'>'+title+'</option>').join('')}
+      </select>
+      ${!group.mode ? '' : `
       ${editingLink() ? `<label>Current parent<select id="tm-parent-source">
         <option value="*" disabled ${group.from==='*'?'selected':''}>Choose current parent</option>
         ${parentOptions(names.filter(n=>used.has(key(n))),group.from)}</select></label>
@@ -6871,8 +6881,9 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         : `<label>Assign selected tags to<select id="tm-destination">
         <option value="*" disabled ${group.to==='*'?'selected':''}>Choose Life Area</option>
         <option value="" ${group.to===''?'selected':''}>Unassigned</option>${options(group.to)}</select></label>`}
-      <div class="le-row">${btn('tmEnd','Cancel','le-ghost')}${btn('tmAssign',group.mode==='tmDeleteMode'?'Preview deletion':'Preview changes','le-go','',canPreview()?'':'disabled')}</div></div>`
+      <div class="le-row">${btn('tmAssign',group.mode==='tmDeleteMode'?'Preview deletion':'Preview changes','le-go','',canPreview()?'':'disabled')}</div>`}</div>`
     return wrap(`
+      ${group ? '' : '<div class="le-row">'+btn('tmList','‹ Tag browser','le-ghost')+toolbar+'</div>'}
       <label>Filter by Life Area<select id="tm-area-filter">
         <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
@@ -6881,7 +6892,8 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         ${usageOptions.map(([value,title])=>'<option value="'+value+'" '+(usage[0]===value?'selected':'')+'>'+title+'</option>').join('')}</select></label>
       <p class="le-mini">Counts direct tags on visible journal entries across all years. An unused tag can still have children.</p>
       <input type="search" id="tm-search" aria-label="Search tags" placeholder="Search tags" value="${esc(search)}">
-      <div class="le-row"><span id="tm-shown">${shown.length} shown</span>${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}</div>
+      <div class="le-row"><span id="tm-shown">${shown.length} shown</span>${btn('tmSort',alpha?'Sort by usage':'Sort A–Z','le-ghost')}
+        ${group ? btn('tmEnd','Done','le-go') : btn('tmBulk','Bulk Edit','le-go')}</div>
       ${controls}
       <p id="tm-empty" ${shown.length?'hidden':''}>No matching tags</p>
       <div class="tm-list">
@@ -6892,8 +6904,9 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
           <svg aria-hidden="true" width="17" height="16" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M2 5V4Q2 2 4 2H8L10 4H16Q18 4 18 6V14Q18 16 16 16H4Q2 16 2 14Z M2 7H18"/>
           </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
-        const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${parents}</span>
+        const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${t.isParent?'<small>Parent tag</small>':''}${parents}</span>
           <span class="tm-area">${esc(t.area || 'Unassigned')}</span>`
+        if (!group) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
       }).join('')}</div>`)
   }
@@ -6906,9 +6919,13 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     (group.mode!=='tmReplaceParent' || group.from!==group.to)
   function updateSelection() {
     main.querySelector('#tm-count').textContent = group.ids.size+' selected'
-    main.querySelector('[data-do="tmAssign"]').disabled = !canPreview()
+    main.querySelector('#tm-action').hidden = !group.ids.size
+    main.querySelector('[data-do="tmClear"]').hidden = !group.ids.size
+    const submit = main.querySelector('[data-do="tmAssign"]')
+    if (submit) submit.disabled = !canPreview()
   }
   function input(el) {
+    if (el.id==='tm-action') return act(el.value)
     if (el.id==='tm-query') { query = el.value; return filterBrowser() }
     if (el.id==='tm-jump') return act('tmArea',el.value)
     if (el.id==='tm-filter') {
@@ -6956,6 +6973,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       const id = key(el.parentElement.dataset.value)
       if (el.checked) group.ids.add(id)
       else group.ids.delete(id)
+      if (!group.ids.size && group.mode) return act('tmClear')
       return updateSelection()
     }
     if (el.id==='tm-merge-name') {
@@ -7014,6 +7032,15 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       mergeInfo = last.mergeInfo
       label = 'Undo · ' + last.label
       assignmentChanges = last.assignmentChanges?.map(c=>({name:c.name,from:c.to,to:c.from}))
+    } else if (operation==='tmDesignation') {
+      if (sourceRevision!==revision || !list.has(key(source))) return notify('Tags changed. Select the tag again.')
+      const index = before.findIndex(t=>key(t.name)===key(source))
+      const tag = index<0 ? {name:source,area:''} : {...before[index]}
+      label = tag.isParent ? 'Remove parent designation from #'+source : 'Mark #'+source+' as a parent tag'
+      if (tag.isParent) delete tag.isParent
+      else tag.isParent = true
+      catalog = before.slice()
+      catalog[index<0 ? catalog.length : index] = tag
     } else if (operation==='tmDelete') {
       const ids = group ? group.ids : new Set([key(source)])
       if (!ids.size || (group ? group.revision : sourceRevision)!==revision || [...ids].some(id=>!list.has(id)))
@@ -7063,6 +7090,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         return {...t,parents:unique(t.parents.map(redirect))}
       })
       const merged = {...before.find(t=>key(t.name)===destId),name:dest,area:mapped}
+      if (members.some(t=>t.isParent)) merged.isParent = true
       if (parents.length) merged.parents = parents
       else delete merged.parents
       catalog.push(merged)
@@ -7195,7 +7223,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         catalog = catalog.map(t=>t.parents ? {...t,parents:update(t.parents)} : t)
         const parents = update([...(list.get(key(source))?.parents||[]),...(list.get(key(dest))?.parents||[])])
           .filter(n=>key(n)!==key(dest))
-        catalog.push({name:dest,area:mapped,...(parents.length?{parents}:{})})
+        catalog.push({name:dest,area:mapped,...(list.get(key(source))?.isParent || list.get(key(dest))?.isParent ? {isParent:true} : {}),...(parents.length?{parents}:{})})
       }
       label = (merge ? 'Merge' : 'Rename') + ' #' + source + ' → #' + dest + (catalog ? ' · '+(catalog.at(-1).area || 'Unassigned') : '')
       for (const e of events) {
@@ -7207,7 +7235,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       }
     }
     if (catalog && !undo && tagGraph(catalog).cyclic()) return notify('A tag cannot be its own ancestor. Remove the circular link.')
-    if (catalog && !undo) {
+    if (catalog && !undo && operation!=='tmDesignation') {
       const resolved = resolveTagAreas(catalog).catalog
       resolved.forEach((tag,i)=>{
         if (tag.area === catalog[i].area) return
@@ -7224,7 +7252,8 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     if (busy) return
     if (action==='tmSection') cleanup = value
     if (action==='tmArea') browseArea = value
-    if (action==='tmStart') group = {ids:new Set(),mode:'tmAreaMode',destination:'',mergeArea:'',from:'*',to:'*',revision:replica.cache.revision}
+    if (action==='tmStart') filtered = true
+    if (action==='tmBulk' || action==='tmClear') group = {ids:new Set(),mode:'',destination:'',mergeArea:'',from:'*',to:'*',revision:replica.cache.revision}
     if (Object.hasOwn(modes,action) && group.mode!==action) {
       if (!editingLink()) group.from = filterParent.startsWith('p:') ? filterParent : '*'
       group.mode = action
@@ -7234,7 +7263,6 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     if (action==='tmShown') {
       for (const row of main.querySelectorAll('.tm-item:not([hidden])')) group.ids.add(key(row.dataset.value))
     }
-    if (action==='tmClear') group.ids.clear()
     if (action==='tmAssign') return plan(false,group.mode==='tmDeleteMode'?'tmDelete':group.mode==='tmMergeMode'?'tmMerge':action)
     if (action==='tmCancel' && (group || (source && preview?.deletion && !preview.undo))) { preview = null; return render() }
     if (action==='tmParents' || action==='tmChildren') {
@@ -7243,12 +7271,17 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       const original = new Set((childMode ? children(list,source) : list.get(key(source))?.parents || []).map(key))
       links = {original,selected:new Set(original),children:childMode,revision:replica.cache.revision}
     }
-    if (action==='tmLinksPreview') return plan(false,action)
+    if (action==='tmLinksPreview' || action==='tmDesignation') return plan(false,action)
     if (action==='tmCleanup') cleanup = true
     if (action==='tmList') reset()
     if (action==='tmCancel') {
       const backToCleanup = cleanup
+      const keep = filtered && {filterArea,filterParent,search,usage}
       reset()
+      if (keep) {
+        filtered = true
+        ;({filterArea,filterParent,search,usage} = keep)
+      }
       cleanup = backToCleanup
     }
     if (action==='tmReview' || action==='tmSwap' || action==='tmAll') {

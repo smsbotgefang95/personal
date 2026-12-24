@@ -8861,3 +8861,38 @@ for (const phone of [false, true]) test('toolbar search stays universal on Timel
   assert.ok(!action('search','person'))
   assert.ok(select('#le-people-filter'))
 })
+
+for (const phone of [false,true]) test('Explicit parent without children '+phone,async t=>{
+  const {remote,click,select,data}=await screen(t,phone)
+  const name='Health Knowledge'
+  await remote(d=>{d.tagCatalog=[{name,area:'Health'},{name:'Solo',area:'Health'}]})
+  const before=copy(data())
+  await click('areas')
+  await click('tagManager')
+  await click('tmSelect',name)
+  await click('tmDesignation')
+  assert.deepEqual(data(),before)
+  await click('tmApply')
+  const after=copy(before)
+  after.tagCatalog[0].isParent=true
+  assert.deepEqual(data(),after)
+  await click('tmStart')
+  const set=(id,value)=>{
+    const el=select('#tm-'+id+'-filter')
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  set('area','Health')
+  assert.ok(select('#tm-parent-filter option[value="p:health knowledge"]'))
+  set('parent','none')
+  assert.equal(select('.tm-item[data-value="Health Knowledge"]').hidden,true)
+  assert.equal(select('.tm-item[data-value="Solo"]').hidden,false)
+  set('parent','')
+  await click('tmSelect',name)
+  await click('tmDesignation')
+  await click('tmApply')
+  assert.deepEqual(data(),before)
+  await click('tmUndo')
+  await click('tmApply')
+  assert.deepEqual(data(),after)
+})
