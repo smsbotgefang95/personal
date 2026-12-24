@@ -2917,7 +2917,7 @@ body {
 #le-journal .te-meta {display:grid; grid-template-columns:72px 1fr; align-items:baseline; margin:4px 0; color:var(--body)}
 #le-journal .te-areas {display:flex; flex-wrap:wrap; gap:5px; min-width:0}
 #le-journal .te-areas strong .le-tag {font-weight:700; box-shadow:inset 0 0 0 1px currentColor}
-#le-journal .te-meta small {color:var(--sub)}
+#le-journal .te-meta > small {display:inline-flex; align-items:center; gap:4px; color:var(--sub)}
 #le-journal .te-meta strong {color:var(--pine)}
 #le-journal .tt-line { margin-block:16px }
 #le-journal .tt-line strong { white-space:nowrap }
@@ -3021,6 +3021,8 @@ body {
   flex-wrap: wrap;
   gap: 6px;
 }
+#le-journal .le-search-group { flex: 0 0 100%; min-width: 0; }
+#le-journal .le-search-group h3 { margin: 8px 0 5px; overflow-wrap: anywhere; }
 #le-journal .le-search-row:empty { display: none; }
 #le-journal .le-search-mode { margin: 0; padding: 3px; }
 #le-journal .le-search-mode button { padding: 6px 14px; }

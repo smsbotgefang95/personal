@@ -7359,7 +7359,7 @@ function journalTagFindings(events) {
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover, resultPeople, resultPaths, areaBadge, relationshipsFor = ()=>[]}) {
+function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover, pageIcon, resultPeople, resultPaths, areaBadge, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -7491,9 +7491,9 @@ function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover,
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          <div class="te-meta"><small>Tags</small><div class="le-cats le-link-values te-areas">${resultPaths(x,view.selected)}
+          <div class="te-meta"><small>${pageIcon("tags",14)}Tags</small><div class="le-cats le-link-values te-areas">${resultPaths(x,view.selected)}
             ${[0,1].filter(i=>values[i].has('')).map(i=>marked(i,'')).join(' ')}</div></div>
-          <div class="te-meta"><small>People</small><div class="le-entry-links">${resultPeople(x,view.selected[2]) || marked(2,'')}</div></div></article>`).join('')
+          <div class="te-meta"><small>${pageIcon("people",14)}People</small><div class="le-entry-links">${resultPeople(x,view.selected[2]) || marked(2,'')}</div></div></article>`).join('')
         : '<p>No journal entries match. Remove a filter or choose Any within a group.</p>'}
       ${total>view.count?btn('teMore','Show '+Math.min(limit,total-view.count)+' more','le-go'):''}
     </div>`
@@ -13655,14 +13655,33 @@ window.CompassFlow = (() => {
     const scopedTags = !excluding && ((scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))) ||
       (scope === 'Parent Tag' && memoryFilters.has('Tag')))
     const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, (scopedTags || (excluding && scope === 'Tag' && current)) ? choices.size : 8)
-    $('#le-suggestions').innerHTML = optionsForSearch
-      .map(value => {
-        const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
-        const name = esc(value)
-        if (scope !== 'Life Areas') return btn('searchExact', name, 'le-ghost', value, label)
-        const id = areas.indexOf(value)
-        return btn('searchExact', areaIcon(id) + name, 'le-tag', value, `${label} style="${badgePaint(id)}"`)
-      }).join('')
+    function suggestion(value) {
+      const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
+      const name = esc(value)
+      if (scope !== 'Life Areas') return btn('searchExact', name, 'le-ghost', value, label)
+      const id = areas.indexOf(value)
+      return btn('searchExact', areaIcon(id) + name, 'le-tag', value, `${label} style="${badgePaint(id)}"`)
+    }
+    const container = $('#le-suggestions')
+    if (scope !== 'Tag') {
+      container.innerHTML = optionsForSearch.map(suggestion).join('')
+      return matches
+    }
+    const groups = new Map()
+    const parent = !excluding && memoryFilters.get('Parent Tag')
+    for (const value of optionsForSearch) {
+      const paths = hierarchy.paths(value).filter(path =>
+        !parent || path.slice(0, -1).some(name => matchesValue(name, parent)))
+      const parents = new Set(paths.map(path => path.at(-2)))
+      if (!parents.size) parents.add(undefined)
+      for (const name of parents) {
+        if (!groups.has(name)) groups.set(name, [])
+        groups.get(name).push(value)
+      }
+    }
+    container.innerHTML = [...groups].sort(([a], [b]) => (a || '').localeCompare(b || ''))
+      .map(([name, values]) => `<section class="le-search-group"><h3 class="le-mini">${esc(name || 'Top-level tags')}</h3>
+        <div class="le-search-row">${values.map(suggestion).join('')}</div></section>`).join('')
     return matches
   }
   function matchesValue(value, {term, exact, items, symptomAlias}) {
@@ -13909,7 +13928,7 @@ window.CompassFlow = (() => {
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
     tagPaths: name => hierarchy.paths(name),
-    btn, esc, compact, cover,
+    btn, esc, compact, cover, pageIcon,
     resultPeople: (x, selected) => peerRow(x, false, selected),
     resultPaths: (x, selected) => cardPaths(x, sortedAreaIds(x.tags), selected),
     relationshipsFor: name => explorerLabels.get(name) || [],

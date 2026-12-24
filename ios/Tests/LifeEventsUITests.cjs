@@ -6433,11 +6433,14 @@ for (const phone of [false,true]) test('Tag suggestions respect area and ancestr
       {name:'Fitness',area:'Health'},{name:'Friends',area:'Social'},{name:'Sleep',area:'Health'}]
     Object.assign(d.events[0],{entryType:'journal',areasFromTags:true,entryTags:'Run, Friends, Sleep'})
   })
-  const choices=()=>Array.from(select('#le-suggestions').children,b=>b.textContent)
+  const choices=()=>Array.from(select('#le-suggestions').querySelectorAll('button'),b=>b.textContent).sort()
   await click('search')
   await click('searchScope','Life Areas')
   await click('searchExact','Health')
   await click('searchScope','Tag')
+  assert.deepEqual(Array.from(select('#le-suggestions').querySelectorAll('section'), section =>
+    [section.querySelector('h3').textContent, ...Array.from(section.querySelectorAll('button'), b=>b.textContent)]),
+    [['Top-level tags','Fitness','Sleep'],['Fitness','Sport'],['Sport','Run']])
   assert.deepEqual(choices(),['Fitness','Run','Sleep','Sport'])
   await click('searchScope','Parent Tag')
   await click('searchExact','Fitness')
