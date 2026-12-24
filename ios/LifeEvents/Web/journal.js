@@ -3513,9 +3513,9 @@
         : child
           ? iconBtn('search', 'search', v==='people'?'Find a person':'Search journal', v==='people'?'person':'', 21)
           : (!browser ?
-            btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') +
             iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
-              'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) : '') +
+              'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) +
+            btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
             (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +

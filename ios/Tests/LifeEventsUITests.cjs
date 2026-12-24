@@ -1080,9 +1080,8 @@ test('Life Areas sort filtered badges and imported names without rewriting the p
 for (const phone of [false, true]) test('Life Areas navigation placement phone='+phone, async t => {
   const {select, click} = await screen(t, phone)
   assert.equal(select('nav').querySelector('[data-do=areas]'), null)
-  assert.ok(select('.le-tools [aria-label="Life Areas"] + [data-do=people]'))
+  assert.ok(select('.le-tools [data-do=areas][aria-label="Life Areas"] + [data-do=tagManager][aria-label="Tags"] + [data-do=people]'))
   assert.match(select('.le-tools [data-do=tagManager] svg path').getAttribute('d'), /^M[0-9]/)
-  assert.ok(select('.le-tools [data-do=tagManager][aria-label="Tags"] + [data-do=areas]'))
   await click('areas')
   assert.ok(select('.le-tools [data-do=areas][aria-current=page]'))
   assert.ok(select('.le-stats'))
