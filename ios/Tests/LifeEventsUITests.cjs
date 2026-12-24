@@ -206,7 +206,7 @@ function displayedDetail(select) {
 }
 
 for (const phone of [true,false]) test('Writing page keeps tools accessible and reveals required details, phone='+phone, async t => {
-  const {select,click,field,data,remote} = await screen(t,phone)
+  const {select,click,field,data,remote} = await screen(t,phone,undefined,undefined,!phone)
   await remote(d => { d.tagCatalog = [{name:'Health Issues',area:'Health'}] })
   await click('compose')
   const tool = name => select('[data-page="'+name+'"]')
@@ -215,10 +215,14 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(tool('camera'),null)
   assert.equal(tool('audio'),null)
   assert.ok(tool('photo'))
-  assert.equal(tool('format').hidden,true)
-  assert.equal(select('.le-format').hidden,false)
+  assert.ok(select('.le-stream .le-new-note .le-story-heading input[name=title]'))
+  assert.ok(select('.le-new-note time').dateTime)
+  assert.ok(select('.le-entry-actions [data-page=format]'))
+  assert.ok(select('.page-summary [data-summary=tags]'))
+  assert.ok(select('.page-summary [data-summary=people]'))
+  assert.equal(select('.le-format').hidden,true)
   tool('date').click()
-  assert.equal(select('.le-format').hidden,false)
+  assert.equal(select('.le-format').hidden,true)
   assert.equal(select('[name=date]').closest('.le-pair').hidden,false)
   tool('place').click()
   field('journalPlace','Clarksburg')
@@ -247,10 +251,10 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
     tool(name).click()
     assert.ok(select('.page-options').hidden)
   }
-  tool('tags').click()
+  select('.page-summary [data-summary=tags]').click()
   finish('tags')
   chooseSavedTag(select,'Health Issues','Health Issues')
-  tool('people').click()
+  select('.page-summary [data-summary=people]').click()
   assert.ok(select('dialog #le-person-options [role=option]'))
   const picker = peoplePicker(select)
   picker.search('Test person')
@@ -6790,7 +6794,7 @@ test('First Paragraph tap with visible toolbar preserves the caret without a bod
   const {click,select} = await screen(t,true)
   await click('compose')
   const toggle = select('[data-page=format]')
-  assert.ok(toggle.hidden)
+  assert.ok(!toggle.hidden)
   const box = select('.le-rich'), doc = box.ownerDocument, w = doc.defaultView
   box.tabIndex = 0
   box.innerHTML = '<div>First<br>Second</div>'
@@ -6799,6 +6803,8 @@ test('First Paragraph tap with visible toolbar preserves the caret without a bod
   selection.collapse(text, 6)
   const down = el => el.dispatchEvent(new w.MouseEvent('pointerdown',{cancelable:true}))
   box.dispatchEvent(new w.KeyboardEvent('keyup',{key:'d'}))
+  down(toggle)
+  toggle.click()
   assert.equal(select(".le-format").hidden,false)
   assert.equal(doc.activeElement,box)
   const commands = []
@@ -7880,7 +7886,7 @@ for (const phone of [false,true]) test('Plus opens Journal directly and resumes 
   assert.ok(first.bridge.drafts)
   const restarted = await screen(t,phone,first.bridge.drafts)
   await restarted.click('compose')
-  assert.equal(restarted.select('[name=notes]').value,'Unfinished thoughts')
+  assert.equal(restarted.select('.le-new-note [name=notes]').value,'Unfinished thoughts')
   assert.equal(restarted.bridge.pushes.length,0)
 })
 

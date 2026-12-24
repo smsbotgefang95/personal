@@ -504,6 +504,9 @@
         <details class="le-saved-links"><summary>Saved memory links</summary>${entryFooter(x)}${links}</details>
       </div></article>`
   }
+  const timelineStamp = (date, time) => date
+    ? `${Number(date.slice(8))}<small>${day(date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}`
+    : ''
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
       return inlineStory(x, create(), btn('memoryDetail','View memory','le-ghost',x.id) + memoryLinks(x, true))
@@ -518,7 +521,7 @@
     const time = journalTime(x)
     const stamp = meta.has(x.id)
       ? `<time class="le-date" datetime="${esc(x.period.slice(0,4))}"><small>${esc(x.period.slice(0,4))}</small></time>`
-      : `<time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time>`
+      : `<time class="le-date" datetime="${x.date}">${timelineStamp(x.date, time)}</time>`
     return `<article class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
@@ -4255,6 +4258,22 @@
     const areaPanel = form.querySelector('#le-choices')
     const pageIcon = inlineMemory() ? mountMemoryToolbar() : mountWritingToolbar($('.le-header-save'), areaPanel)
     const button = name => $('[data-page="'+name+'"]')
+    const newRow = form.closest('.le-new-note')
+    if (newRow) {
+      const title = form.elements.title.closest('.le-field')
+      title.insertAdjacentHTML('beforebegin', '<div class="le-story-heading"><h3></h3><details class="le-entry-actions"><summary aria-label="Entry actions">⋯</summary><div></div></details></div>')
+      newRow.querySelector('h3').append(title)
+      const menu = newRow.querySelector('.le-entry-actions')
+      for (const name of ['photo','place','format','more']) {
+        const control = button(name)
+        control.classList.add('le-entry-option')
+        control.textContent = control.title
+        menu.querySelector('div').append(control)
+      }
+      box.classList.add('le-note','le-texttap')
+      button('tags').hidden = button('people').hidden = true
+      form.elements.title.focus({preventScroll:true})
+    }
     const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
     const panel = document.createElement('div')
     panel.className = 'page-panel'
@@ -4275,7 +4294,7 @@
     }
     const summary = document.createElement('div')
     summary.className = 'page-summary le-cats le-entry-links'
-    if (inlineMemory()) box.closest('.le-field').after(summary)
+    if (newRow || inlineMemory()) box.closest('.le-field').after(summary)
     else options.before(summary)
     const sections = {...groups}
     const more = document.createElement('section')
@@ -4306,16 +4325,18 @@
           continue
         }
         button(name).classList.toggle('filled', labels.length > 0)
-        if (!labels.length) continue
+        if (newRow && name === 'tags' && !labels.length) newRow.style.cssText = ac(0)
+        if (!labels.length && !newRow) continue
         const row = document.createElement('div')
         row.className = 'le-link-row'
         row.innerHTML = timelineShortcut({id:''}, name, button(name).title)
-        if (name === 'tags') {
+        if (labels.length && name === 'tags') {
           const entryTags = labels.map(el => el.dataset.tagName || el.textContent)
           const ids = uniq(entryTags.map(t => areas.indexOf(tagAreas.get(t.toLowerCase()))).filter(id => id >= 0))
+          if (newRow) newRow.style.cssText = ac(ids[0] ?? 0)
           row.insertAdjacentHTML('beforeend', '<div class="le-link-values">' +
             cardPaths({entryTags}, sortedAreaIds(ids)) + '</div>')
-        } else {
+        } else if (labels.length) {
           row.insertAdjacentHTML('beforeend', peerRow({people: labels.map(el => el.textContent)}, false))
         }
         // Timeline buttons edit the draft here instead of navigating to filters.
@@ -4338,6 +4359,11 @@
         Journal.isYearly(editor.raw) && date.value === editor.raw.date
       button('date').textContent = yearOnly ? date.value.slice(0,4) : inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
+      if (newRow) {
+        const stamp = newRow.querySelector('time')
+        stamp.dateTime = date.value
+        stamp.innerHTML = timelineStamp(date.value, journalTime({journal:true, raw:{entryTime:entryTime.value}}))
+      }
       if (form.closest('.le-inline-story')) {
         const time = journalTime({journal:true,raw:{entryTime:entryTime.value}})
         $('.le-inline-story .le-cats:not(.page-summary)').textContent = yearOnly ? 'Yearly note' : [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
@@ -4348,7 +4374,7 @@
     form.addEventListener('input',refresh)
     refresh()
     const panels = {date:pair,place,...sections}
-    if (!browser && bar) {
+    if (!browser && bar && !newRow) {
       button('format').hidden = true
       bar.hidden = false
     } else if (bar) panels.format = bar
@@ -4439,7 +4465,7 @@
         mountMap(map || results)
       }
     }
-    show(!inlineMemory() && !browser && bar ? 'format' : null)
+    show(!newRow && !inlineMemory() && !browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
       button(key).onclick = () => openTool((!inlineMemory() && ['tags','people'].includes(key)) || element.hidden ? key : null)
@@ -4715,6 +4741,11 @@
       reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot,
       mode,
     })
+    if (!browser && mode === 'new' && journal && !state.seed?.reviewPeriod && !draft?.reviewPeriod) {
+      app.dataset.view = 'timeline'
+      return `<section class="le-stream"><article class="le-story le-prose le-new-note" style="${ac(0)}">
+        <time class="le-date"></time><div class="le-item">${editor.html}</div></article></section>`
+    }
     return editor.html
   }
   function refForm() {
