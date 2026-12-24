@@ -990,8 +990,8 @@ for (const phone of [false,true]) test('guided web reflection compares prior not
   assert.match(get('.le-history').textContent, /初春/)
   assert.equal(server.revision, 7)
   await click('compareReviews')
-  await click('begin','2')
-  assert.equal(get('[data-question="2"]').getAttribute('aria-pressed'), 'true')
+  await click('begin','0')
+  assert.equal(get('[data-question="0"]').getAttribute('aria-pressed'), 'true')
   assert.equal(get('[name=notes]').value, '')
   field('notes', 'More time outdoors')
   toggleTag(get,'Add “Reflection”','Reflection')
@@ -1032,12 +1032,13 @@ for (const phone of [false,true]) test('Patterns web evidence and local dismissa
   const data = fixture()
   for (const n of [1,2,3]) data.events.push({
     id:'walk'+n, date:'2024-0'+n+'-05', title:'Trail walk', area:'Health',
-    energy:'Energizing', archived:n===3
+    energy:'Energizing', mood:'Great', lesson:'Take a walk', archived:n===3
   })
   const {click,get,server} = await screen(t,{phone,data})
-  await click('year')
+  await click('dashboard'); await click('allTools')
   await click('patterns')
-  assert.match(get('.le-length').textContent,/Energizing · 2 matches/)
+  assert.doesNotMatch(get('.le-length').textContent,/Energizing|Mood|Energy/i)
+  assert.match(get('.le-length').textContent,/Repeated lesson · 2 matches/)
   get('.le-block details summary').click()
   assert.equal(get('.le-block details').open,true)
   await click('patternHide')
@@ -1045,17 +1046,18 @@ for (const phone of [false,true]) test('Patterns web evidence and local dismissa
   await click('patternHide')
   await click('patternToggle')
   await click('read','walk2')
+  assert.doesNotMatch(get('.le-length').textContent,/Energizing|Mood|Energy/i)
   assert.equal(server.revision,7)
 })
 
 for (const phone of [false,true]) test('Personal Commitments web save, completion and pause, phone='+phone, async t => {
   const data = fixture()
   for (const n of [1,2]) data.events.push({
-    id:'trail'+n, date:'2024-0'+n+'-05', title:'Trail walk', area:'Health', energy:'Energizing'
+    id:'trail'+n, date:'2024-0'+n+'-05', title:'Trail walk', area:'Health', energy:'Energizing', mood:'Great', lesson:'Take a walk'
   })
   const {click,get,server} = await screen(t,{phone,data})
   const events = JSON.stringify(server.data.events)
-  await click('year')
+  await click('dashboard'); await click('allTools')
   await click('commitments')
   await click('planNew')
   await click('back')
@@ -1795,4 +1797,24 @@ for (const phone of [false,true]) test('Timeline selection formats only the acti
   assert.equal(server.data.events[0].notes,'Updated\nTesting')
   assert.deepEqual(server.data.events[0].extra,{keep:['原文',42]})
   assert.equal(select('[data-web-format]'),null)
+})
+
+for (const phone of [false,true]) test('Retired ratings stay out of Insights and well-being, phone='+phone, async t => {
+  const data=fixture()
+  Object.assign(data.events[0],{energy:'Draining',mood:'Great'})
+  const {click,get,server}=await screen(t,{phone,data})
+  await click('dashboard')
+  await click('allTools')
+  await click('insights')
+  assert.match(get('.le-dashboard').textContent,/Most frequent lessons/)
+  assert.doesNotMatch(get('.le-dashboard').textContent,/mood|energy|draining/i)
+  await click('year')
+  await click('balance')
+  assert.doesNotMatch(get('.le-balance').textContent,/mood|energy|draining/i)
+  await click('wbWellbeing')
+  await click('wbDaily')
+  const form=get('#wb-fields')
+  assert.doesNotMatch(form.textContent,/mood|energy|draining/i)
+  assert.deepEqual([...form.querySelectorAll('select')].map(x=>x.name),['answer2','answer3','answer4','answer5'])
+  assert.equal(server.revision,7)
 })

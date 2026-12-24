@@ -58,12 +58,13 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     if (!guided) return ''
     const list = reviewEntries(review)
     const questions = reflectionQuestions(review, list)
+    if (!questions[promptIndex]) promptIndex = 0
     return `<section class="le-look le-writing"><h3>${esc(review.kind)} review · ${esc(review.label)}</h3>
       <div class="le-row">${questions.map(([label],i) => `<button type="button" class="le-ghost" data-question="${i}" aria-pressed="${i===promptIndex}">${label}</button>`).join('')}</div>
       ${questions.map(([label,q],i) => `<p data-prompt="${i}" ${i===promptIndex?'':'hidden'}>${Journal.periodPrompt(review.kind,label,q,esc)}</p>`).join('')}
       <p class="le-mini">${quarterly?'Switch questions as you write. Save keeps a dated copy of your review and plan.':'Switch questions as you write. Only your words are saved.'}</p>
       <details><summary>Revisit memories (${list.length})</summary><div class="le-sources">
-      ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.raw.mood && 'Mood · '+x.raw.mood, x.raw.energy && 'Energy · '+x.raw.energy, x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
+      ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
       </div></details></section>`
   }
   function linkPicker() {
@@ -458,7 +459,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       const input = controls.namedItem(key).value
       const value = key === 'entryTags' ? tagsForSave(input) : input
       if (key === 'entryTags' && value === original) continue
-      if (value !== original || (mode === "new" && !["mood","energy","outcomeMatch"].includes(key))) fields[key] = value
+      if (value !== original || (mode === "new" && !["outcomeMatch"].includes(key))) fields[key] = value
     }
     if (mode === 'reflect') {
       if (!('reflection' in fields)) return null

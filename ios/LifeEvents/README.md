@@ -50,7 +50,7 @@ Use **My Future Life → My Business Independence** for responsibilities and han
 
 Open **Review → Life balance**. The 30, 90 and 365 day windows end today and compare against the same number of calendar days immediately before them. Only visible, dated memories with at least one area count. Year-only notes and future dates are excluded.
 
-A memory tagged with two areas contributes half its share to each. It appears in both entry lists and its ratings count once per area. Energy effects from older events are counted separately from energy levels. Select a donut slice or area card to inspect the two periods. **Few or none** shows areas with zero or one memory in the current period. Unrated entries have no effect on mood or energy averages.
+A memory tagged with two areas contributes half its share to each. It appears in both entry lists. Select a donut slice or area card to inspect the two periods. **Few or none** shows areas with zero or one memory in the current period.
 
 **Set priorities** accepts optional whole percentages totaling 100. Blank areas have no target. Use **Clear all** and **Save priorities** to remove targets. The saved allocation syncs with the journal as a single setting. If two offline edits conflict, choose one allocation in Journal sync. No memories or ratings are added by this setting.
 
@@ -204,7 +204,7 @@ My Relationship With Money stores links to decisions, lessons and life stories o
 
 ### Health, Longevity & Healthy Aging
 
-**All Tools → More tools → Health** opens the native health views. My Vision of Healthy Aging keeps dated revisions for any chosen age and optional goal links. My Health & Longevity Dashboard groups manual readings by measurement and unit. Monthly and yearly arithmetic means include only recorded values. Existing Energy & Well-being check-ins remain in their original synced store. My Health Timeline & Medical History can reference a visible memory and store separate local photo and PDF copies (12 MB per file). Planned examinations appear on the dashboard.
+**All Tools → More tools → Health** opens the native health views. My Vision of Healthy Aging keeps dated revisions for any chosen age and optional goal links. My Health & Longevity Dashboard groups manual readings by measurement and unit. Monthly and yearly arithmetic means include only recorded values. Existing Well-being check-ins remain in their original synced store. My Health Timeline & Medical History can reference a visible memory and store separate local photo and PDF copies (12 MB per file). Planned examinations appear on the dashboard.
 
 The new records and drafts never enter the journal cache, sync payload, book or journal backup. The private Application Support folder LifeCompassPrivateHealth is marked excluded from OS backups. AES-256-GCM protects the records file and individual attachments with the filename as authenticated data. The random key lives in a separate non-synchronizing Keychain item. Optional per-installation device authentication controls screen access. Inactivity closes access. No Apple Health connection, medical advice, cross-device transfer or recovery service is included. Losing the local key or data can permanently lose these records. Keep originals separately. Removing an entry does not remove its linked source or the original imported file.
 
@@ -242,10 +242,10 @@ My Future Is Becoming My Present opens from **Dashboard → More cards** or My F
 
 **All Tools → More tools → Joy** opens My Sources of Joy, My Happiest Moments and What Makes a Good Day for Me? Choose one visible journal entry or memory for each happy moment. The collection resolves its current title, media, people and date through the original record. Use the optional age, place, activity and experience fields for additional filters. On This Day uses earlier years only.
 
-A personal list of ingredients is reusable. Daily reflections preserve the ingredients selected at the time and allow one reflection per day. These records use journal sync and backup rules. No automatic mood classification, ratings or notifications are added.
+A personal list of ingredients is reusable. Daily reflections preserve the ingredients selected at the time and allow one reflection per day. These records use journal sync and backup rules.
 
 ### Making more room for joy
 
-**All Tools → More tools → Joy** opens My Happiness & Time, My Energy Givers & Drainers and My Simple Pleasures & Hobbies. The hobby finder uses your own ideas and upper limits for minutes, cost and energy. Energy reflections can reference dated wellness check-ins, business independence plans and experiments.
+**All Tools → More tools → Joy** opens My Happiness & Time and My Simple Pleasures & Hobbies. The hobby finder uses your own ideas and upper limits for minutes, cost and effort.
 
 The optional native joy-activities GET report uses the current Life Compass pairing. It returns daily Eastern time by resolved activity name from January 1 two years ago through the current snapshot. Identical names share a total. Cross-activity overlaps are shown separately and excluded from the comparisons. The report clears on disconnect or navigation. Only activities you choose to save, their personal labels and optional full-period hour targets enter journal sync and backups. Reconnect after saving to compare the activity with recorded time. No Time Tracker records are changed.

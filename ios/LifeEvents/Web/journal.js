@@ -734,10 +734,6 @@
       ? period.kind === 'Yearly' && x.period.startsWith(period.start.slice(0, 4))
       : x.date >= period.start && x.date <= end))
   }
-  const ratingScales = {
-    mood: ['Difficult', 'Low', 'Neutral', 'Good', 'Great'],
-    energy: ['Very low', 'Low', 'Normal', 'High', 'Very high'],
-  }
   function adjacentReview(period, direction) {
     const date = new Date((direction < 0 ? period.start : period.end) + 'T00:00:00Z')
     date.setUTCDate(date.getUTCDate() + direction)
@@ -753,8 +749,7 @@
     return [...counts].sort((a,b) => b[1] - a[1])
   }
   function reflectionQuestions(period, list) {
-    const highlight = list.find(x => x.fav) || list.find(x => ['Great','Good'].includes(x.raw.mood)) || list[0]
-    const hard = list.find(x => ['Low','Difficult'].includes(x.raw.mood))
+    const highlight = list.find(x => x.fav) || list[0]
     const lesson = list.find(x => x.lesson.trim())
     const person = mentions(list, x => x.people)[0]?.[0]
     const area = mentions(list, x => x.tags.map(i => areas[i]))[0]?.[0]
@@ -763,14 +758,12 @@
       Quarterly: quarterQuestions,
       Weekly: [
         ['Highlight', highlight ? `What stands out when you revisit ${moment(highlight)}?` : 'Which moment would you like to remember?'],
-        ['Challenge', hard ? `What helped or would have helped during ${moment(hard)}?` : 'What felt hard this week, and what helped?'],
+        ['Challenge', 'What felt hard this week, and what helped?'],
         ['Lesson', lesson ? `How could you apply the lesson from ${moment(lesson)} next week?` : 'What did you learn that you could try next week?'],
         ['Continue','What should I continue?'],['Change','What should I change?'],['Stop','What should I stop doing?'],
         ['Attention','What deserves more attention?'],['Focus','What are my three priorities for next week?'],
       ],
       Monthly: [
-        ['Mood', hard ? `What was happening around ${moment(hard)} that you want to understand better?` : 'When did you feel most at ease this month?'],
-        ['Energy', list.some(x => x.raw.energy && x.raw.mood) ? 'Looking at entries with both ratings, when did your mood and energy differ?' : 'What gave you energy, and what drained it?'],
         ['Life areas', area ? `What did you make time for in ${area}? What would you change next month?` : 'Which part of life deserves more time next month?'],
       ],
       Yearly: [
@@ -781,10 +774,6 @@
     }
     return questions[period.kind]
   }
-  function ratingAverage(list, key) {
-    const scores = list.map(x => ratingScales[key].indexOf(x.raw[key]) + 1).filter(Boolean)
-    return scores.length ? (scores.reduce((a,b) => a+b, 0) / scores.length).toFixed(1) + '/5 · ' + num(scores.length,'rating') : 'Unrated'
-  }
   function monthlyPatterns(period, list) {
     if (period.kind !== 'Monthly' || !list.length) return ''
     const weeks = new Map()
@@ -793,11 +782,11 @@
       if (!weeks.has(start)) weeks.set(start,[])
       weeks.get(start).push(x)
     }
-    const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Mood</th><th scope="col">Energy</th></tr></thead>
+    const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Memories</th></tr></thead>
       <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${esc(key)}</th>
-        <td>${ratingAverage(items,'mood')}</td><td>${ratingAverage(items,'energy')}</td></tr>`).join('')}</tbody></table>`
+        <td>${items.length}</td></tr>`).join('')}</tbody></table>`
     const byArea = orderAreas(mentions(list,x=>x.tags), ([i])=>areas[i]).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
-    return `<details class="le-revisit le-history"><summary>Ratings by week and life area</summary>
+    return `<details class="le-revisit le-history"><summary>Memories by week and life area</summary>
       <p class="le-mini">Weeks start Monday. Only dates in this month count. An entry can have several areas.</p>
       ${table('Week of',[...weeks].reverse().map(([start,entries])=>[mo(start).slice(0,3)+' '+Number(start.slice(8)),entries]))}
       ${byArea.length ? table('Area',byArea) : ''}
@@ -815,8 +804,6 @@
     }
     const stats = {
       Memories: String(list.length),
-      Mood: ratingAverage(list,'mood'),
-      Energy: ratingAverage(list,'energy'),
       'Top areas': ranked(x => x.tags.map(i => areas[i]), true),
       People: ranked(x => x.people),
     }
@@ -842,7 +829,7 @@
       ${same ? '<p>Choose a different period.</p>' : `
         <table><thead><tr><th scope="col">Recorded</th>${pairs.map(s => `<th scope="col">${esc(s.period.label)}</th>`).join('')}</tr></thead>
         <tbody>${Object.keys(current.stats).map(key => `<tr><th scope="row">${key}</th>${pairs.map(s => `<td>${esc(s.stats[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>
-        <p class="le-mini">Averages use recorded ratings only. Counts show entries per tag. Periods may be incomplete.</p>
+        <p class="le-mini">Counts show entries per tag. Periods may be incomplete.</p>
         <h3>Reflections over time</h3>
         <div class="le-review-pair">${pairs.map(s => `<section><strong>${esc(s.period.label)}</strong>
           ${reviewNotes(s) || '<p>No saved reflection.</p>'}
@@ -854,7 +841,7 @@
   function reviewSources(list) {
     if (!list.length) return ''
     return `<details class="le-revisit"><summary>Revisit ${memories(list.length)}</summary>
-      ${list.map(x => ratings(x) + compact(x, !!displayNote(x)) + (x.lesson ? '<p>Lesson · ' + esc(x.lesson) + '</p>' : '')).join('')}
+      ${list.map(x => compact(x, !!displayNote(x)) + (x.lesson ? '<p>Lesson · ' + esc(x.lesson) + '</p>' : '')).join('')}
       </details>`
   }
   function reviewKey(period) {
@@ -1121,7 +1108,7 @@
           reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${Journal.periodPrompt(period.kind,label,q,esc)}</span>${I('pen')}`, 'le-question', String(i))).join('')+'</div>')}
         ${list.length ? disclosureRow('recorded','Recorded this period',`<section class="le-recap">
           ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${esc(v)}</p>`).join('')}
-          <p class="le-mini">Only recorded ratings count. Area and people counts use tagged entries.</p>
+          <p class="le-mini">Area and people counts use tagged entries.</p>
           ${monthlyPatterns(period,list)}${reviewSources(list)}</section>`) : ''}
         ${saved.length || summary.legacy ? '<h3>Saved reflections</h3>' + reviewNotes(summary) : ''}
       `}
@@ -1135,22 +1122,6 @@
       ${related.map(y => compact(y)).join('')}
       <p class="le-mini">Use Edit to link a memory. To remove a link, edit the entry that added it.</p></section>`
   }
-  // The earlier event form recorded effect, not the writer's energy level.
-  const energyEffects = ['Energizing','Neutral','Draining']
-  function effectSummary(items) {
-    const parts = energyEffects.flatMap(label => {
-      const n = items.filter(x=>x.raw.energy === label).length
-      return n ? [n + ' ' + label.toLowerCase()] : []
-    })
-    return parts.length ? '<span class="le-effects">Energy effect · ' + parts.join(' · ') + '</span>' : ''
-  }
-  function ratings(x) {
-    const values = ['mood','energy'].filter(k=>x.raw[k]).map(k=>{
-      const label = k==='mood' ? 'Mood' : energyEffects.includes(x.raw.energy) ? 'Energy effect' : 'Energy level'
-      return label+' · '+esc(x.raw[k])
-    })
-    return values.length ? '<p class="le-mini">'+values.join('　')+'</p>' : ''
-  }
   function insightsView() {
     cover('Insights','Across all years')
     const section=(title,body)=>`<section class="le-block"><h3>${title}</h3>${body || 'No matching entries yet.'}</section>`
@@ -1162,19 +1133,12 @@
       }
       return [...groups]
     }
-    const detail=(name,list)=>`<details><summary>${name} · ${list.length}</summary>${list.map(x=>ratings(x)+compact(x)).join('')}</details>`
+    const detail=(name,list)=>`<details><summary>${name} · ${list.length}</summary>${list.map(x=>compact(x)).join('')}</details>`
     const rank=(list,keys,min=1)=>{
       const rows=group(list,keys).filter(([,a])=>a.length>=min)
       .sort((a,b)=>b[1].length-a[1].length)
       return (keys===areaNames ? orderAreas(rows,([name])=>name) : rows).map(([k,a])=>detail(esc(k),a)).join('')
     }
-    const trend=(key,scale)=>group(stories.filter(x=>scale.includes(x.raw[key])&&!meta.has(x.id)),x=>[x.period])
-      .map(([month,list])=>{
-        const avg=list.reduce((s,x)=>s+1+scale.indexOf(x.raw[key]),0)/list.length
-        return detail(`${month}<meter min="1" max="5" value="${avg}"></meter>${avg.toFixed(1)}/5`,list)
-      }).join('')
-    const positive=stories.filter(x=>['Great','Good'].includes(x.raw.mood))
-    const difficult=stories.filter(x=>['Low','Difficult'].includes(x.raw.mood))
     const areaNames=x=>x.tags.map(i=>areas[i])
     const normalize=s=>s.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!。]+$/,'')
     const decisions=stories.filter(x=>x.raw.decision)
@@ -1199,15 +1163,7 @@
       ${section('Activity',years.length?heat(years)+'<h4>'+year+' · By month</h4>'+heat(months)+
         '<p>Tap a year or month. Darker cells have more entries within each grid. Year-only memories count only toward years.</p>'+
         (selected?detail(selected[0],selected[1]).replace("<details>","<details open>"):''):'')}
-      <p>Monthly averages use recorded ratings only. Counts follow each score. Missing months are skipped.</p>
-      ${section('Mood · Difficult (1) to Great (5)',trend('mood',ratingScales.mood))}
-      ${section('Energy · Very low (1) to Very high (5)',trend('energy',ratingScales.energy))}
-      <p>Positive means Great or Good. Difficult includes Low. Areas and people are tags on those entries, without inferring causes.</p>
-      ${section('Life areas · Positive',rank(positive,areaNames))}
-      ${section('Life areas · Difficult',rank(difficult,areaNames))}
-      ${section('People in positive memories',rank(positive,x=>x.people))}
       ${section('Most frequent lessons',rank(stories,x=>[normalize(x.lesson)]))}
-      ${section('Recurring challenges · Topics on at least two Low or Difficult entries',rank(difficult,x=>[normalize(x.topic)],2))}
       ${section('Decision outcomes',rank(decisions,x=>[x.raw.actual?.trim() || 'No recorded outcome']))}
       ${section('Would I do it again?',(answered.length?detail('Satisfaction · '+Math.round(100*yes.length/answered.length)+'% Yes ('+yes.length+'/'+answered.length+' answered)',answered):'')+
         rank(decisions,x=>[x.raw.again || 'Unanswered']))}
@@ -1281,8 +1237,8 @@
       </svg><div><strong>${count}</strong>${count===1?'memory':'memories'}</div></div>`
   }
   // Keep daily observations and personal interpretations separate from source records.
-  const wellLabels = ['Physical energy','Mental energy','Emotional well-being','Stress','Rest and recovery','Sense of purpose']
-  const timeQuestions = ['Was it meaningful?','Did I enjoy it?','Was I fully present?','Did it bring me closer to someone?','Would I do it again?','Was it worth my time and energy?']
+  const wellLabels = [null,null,'Emotional well-being','Stress','Rest and recovery','Sense of purpose']
+  const timeQuestions = ['Was it meaningful?','Did I enjoy it?','Was I fully present?','Did it bring me closer to someone?','Would I do it again?','Was it worth my time?']
   const timeLists = ['Moments to repeat','Things that brought me peace','Experiences that made me feel alive','Time well spent','Things to do less often']
   const wellness = () => replica.view.data.wellness || {}
   const wellBtn = (a,t,v='',on=false) => btn(a,esc(t),on?'le-go':'le-ghost',v)
@@ -1291,7 +1247,7 @@
   const wellDate = () => '<label class="le-field">Choose date<input type="date" id="wb-date" max="'+today()+'" value="'+today()+'"></label>'
   const wellFields = kind => kind==='daily'?wellLabels:kind==='moment'?timeQuestions:['How satisfied am I with this area?']
   function wellSummary(x){
-    return wellFields(x.kind).map((label,i)=>x.answers[i]?esc(label)+' · '+esc(x.answers[i]):'').filter(Boolean)
+    return wellFields(x.kind).map((label,i)=>label&&x.answers[i]?esc(label)+' · '+esc(x.answers[i]):'').filter(Boolean)
       .concat((x.lists||[]).map(esc),x.note?[esc(x.note)]:[]).join('<br>')
   }
   function satisfaction(name){
@@ -1299,25 +1255,20 @@
     return '<section class="lc-box"><h3>Personal satisfaction</h3>'+wellDate()+wellBtn('wbArea','Reflect on this area',name)+
       history.map(([id,x])=>'<p>'+wellSummary(x)+'</p>'+wellBtn('wbEdit',x.date,id)).join('')+'</section>'
   }
-  function energyView(){
-    cover('My Energy & Well-being','Optional daily observations')
+  function wellbeingView(){
+    cover('My Well-being','Optional daily observations')
     const end=today(), start=new Date(end+'T00:00:00Z')
     start.setUTCDate(start.getUTCDate()-29)
     const since=start.toISOString().slice(0,10)
     const records=Object.entries(wellness()).filter(([,x])=>x.kind==='daily').sort((a,b)=>b[1].date.localeCompare(a[1].date))
     const recent=records.map(([,x])=>x).filter(x=>x.date>=since&&x.date<=end)
-    const rated=stories.filter(x=>!meta.has(x.id)&&x.date>=since&&x.date<=end&&(x.raw.mood||x.raw.energy))
-    const byArea=orderAreas(uniq(rated.flatMap(x=>x.tags)),i=>areas[i]).map(i=>{
-      const entries=rated.filter(x=>x.tags.includes(i))
-      return '<details><summary>'+esc(areas[i])+' · '+entries.length+'</summary><p>Mood · '+ratingAverage(entries,'mood')+'<br>Energy level · '+ratingAverage(entries,'energy')+'</p>'+effectSummary(entries)+entries.map(compactEntry=>compact(compactEntry)).join('')+'</details>'
-    }).join('')
     return wellBox(wellDate()+wellRow(wellBtn('wbDaily','Daily check-in','',true)+wellBtn('wbMeaning','Meaningful Time'))+
       '<article class="lc-box"><h3>Last 30 days</h3><p>Each observation stands alone. Blank days are skipped.</p>'+
       wellLabels.map((label,i)=>{
+        if(!label)return ''
         const values=recent.map(x=>x.answers[i]).filter(Boolean)
         return '<p>'+label+' · '+(values.length?uniq(values).map(v=>esc(v)+' × '+values.filter(a=>a===v).length).join(' · '):'No observations')+'</p>'
-      }).join('')+'</article><article class="lc-box"><h3>Recorded mood and energy</h3><p>Mood · '+ratingAverage(rated,'mood')+'<br>Energy level · '+ratingAverage(rated,'energy')+'</p>'+
-      effectSummary(rated)+byArea+'<details><summary>Explore activities and ratings ('+rated.length+')</summary>'+rated.map(x=>ratings(x)+compact(x)).join('')+'</details></article>'+
+      }).join('')+'</article>'+
       '<h3>My check-ins</h3>'+records.map(([id,x])=>'<article class="lc-box">'+wellBtn('wbEdit',x.date,id)+'<p>'+wellSummary(x)+'</p></article>').join(''))
   }
   function momentRows(query=''){
@@ -1344,24 +1295,24 @@
     const item=moment&&stories.find(s=>s.id===x.source)
     if(moment&&!item){cover('Memory unavailable','');return wellBox('Return to Meaningful Time.')}
     cover(moment?'Meaningful Time':x.kind==='area'?'Personal satisfaction':'Daily check-in',item?item.title:x.area||x.date)
-    const options=moment?['Yes','Somewhat','No','Unsure']:x.kind==='area'?['Very dissatisfied','Dissatisfied','Mixed','Satisfied','Very satisfied']:ratingScales.energy
+    const options=moment?['Yes','Somewhat','No','Unsure']:x.kind==='area'?['Very dissatisfied','Dissatisfied','Mixed','Satisfied','Very satisfied']:['Very low','Low','Normal','High','Very high']
     return wellBox('<div id="wb-fields" class="le-form"><p>'+esc(x.date)+' · Every question is optional.</p>'+
-      wellFields(x.kind).map((label,i)=>'<label class="le-field">'+label+'<select name="answer'+i+'"><option value="">Unanswered</option>'+
+      wellFields(x.kind).map((label,i)=>!label?'':'<label class="le-field">'+label+'<select name="answer'+i+'"><option value="">Unanswered</option>'+
         options.map(v=>'<option '+(x.answers[i]===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+
       (moment?'<h3>My collections</h3>'+timeLists.map(t=>'<label class="fw-choice"><input type="checkbox" name="lists" value="'+t+'" '+(x.lists.includes(t)?'checked':'')+'>'+t+'</label>').join(''):'')+
-      '<label class="le-field">'+(x.kind==='daily'?'What energized me, felt demanding or helped me recover?':'What would I like to remember?')+'<textarea rows="4" name="note">'+esc(x.note)+'</textarea></label>'+
+      '<label class="le-field">'+(x.kind==='daily'?'What helped me recover?':'What would I like to remember?')+'<textarea rows="4" name="note">'+esc(x.note)+'</textarea></label>'+
       wellRow(wellBtn('wbSave','Save reflection','',true)+wellBtn('wbDiscard','Discard draft'))+'</div>')
   }
   function wellDraft(){
     const x=state.fields, root=$('#wb-fields')
-    x.answers=wellFields(x.kind).map((_,i)=>root.querySelector('[name=answer'+i+']').value)
+    x.answers=wellFields(x.kind).map((label,i)=>label?root.querySelector('[name=answer'+i+']').value:(x.answers[i]||''))
     x.lists=Array.from(root.querySelectorAll('input:checked'),el=>el.value)
     x.note=root.querySelector('textarea').value
     drafts['wb:'+state.ref]={id:state.ref,areas:[],originalAreas:[],fields:x,base:state.base}
     return persistDrafts()
   }
   async function wellAction(action,value){
-    if(action==='wbEnergy'||action==='wbMeaning') change(action)
+    if(action==='wbWellbeing'||action==='wbMeaning') change(action)
     else if(action==='wbCollection'){state.collection=value;state.limit=20}
     else if(action==='wbMore'){state.limit=(state.limit||20)+20;return render(scroller.scrollTop)}
     else if(action==='wbSave'||action==='wbDiscard'){
@@ -1529,7 +1480,7 @@
   }
   const rhythms=['Ordinary week','Vacation','Busy season','Retirement','Custom']
   const rhythmFields=['My intention','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday','Flexible time and rest']
-  const alignmentFields=['What brought me the most joy?','What took the most energy?','Did I spend enough time with the people I love?',
+  const alignmentFields=['What brought me the most joy?','What felt most demanding?','Did I spend enough time with the people I love?',
     'Which areas received too little attention?','How did my actions reflect my values?','What deserves more of my time?',
     'What can I simplify?','What could I stop doing?','What would make next week more fulfilling?',
     'What might I regret neglecting if I lived this way for five more years?']
@@ -1555,17 +1506,15 @@
     const periodEnd=p.end<today()?p.end:today()
     const entries=stories.filter(x=>!meta.has(x.id)&&x.date>=p.start&&x.date<=periodEnd)
     const meaningful=entries.filter(x=>wellness()['moment:'+x.id]?.answers[0]==='Yes')
-    const energizing=entries.filter(x=>x.raw.energy==='Energizing')
     const time=timeSnapshot&&timeSnapshot.through>=p.start&&timeSnapshot.from<=p.end?timeStats(p):null
     const top=time&&[...time.byCategory].filter(([name])=>name!==null).sort((a,b)=>b[1]-a[1])[0]
     const intentions=replica.view.data.focus?.['week:'+p.start]?.items.filter(x=>x.status!=='Released')||[]
     const assigned=rhythmData()['use:'+p.start]
     const facts=[['Tracked time',time?duration(time.total):'No snapshot'],['Most tracked',top?top[0]:'No category'],
       ['Family time',time?.byFocus.has('Family')?duration(time.byFocus.get('Family')):'No mapped time'],
-      ['Marked meaningful',meaningful.length?String(meaningful.length):'None marked'],
-      ['Marked energizing',energizing[0]?.title||'None marked']]
+      ['Marked meaningful',meaningful.length?String(meaningful.length):'None marked']]
     if(p.kind==='Weekly')facts.push(['Intention',assigned?.answers[0]||intentions[0]?.title||'Not set'])
-    return {facts,meaningful,energizing,intentions,assigned,time}
+    return {facts,meaningful,intentions,assigned,time}
   }
   function rhythmFacts(x){
     return '<div class="rh-facts">'+x.facts.map(([label,value])=>'<div><span class="le-mini">'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+
@@ -1585,9 +1534,8 @@
     return wellBox(rhythmFacts(x)+wellRow(wellBtn('rhIdeal','My Ideal Week')+wellBtn('rhReview','Life Alignment Review',rhythmKey(p),true))+
       (x.assigned?rhythmCard(x.assigned,rhythmFields):rhythmNote('No rhythm selected for this week.'))+
       '<h3>Weekly focus</h3>'+x.intentions.map(i=>rhythmNote(i.title)).join('')+link('fwOpen','Review weekly priorities','fwWeek:'+p.start)+
-      collection('Marked meaningful',x.meaningful)+collection('Marked energizing',x.energizing)+
-      wellRow(link('balance','Life Balance')+link('wbEnergy','My Energy & Well-being')+link('wbMeaning','Meaningful Time')+(browser?'':link('ttHome','Where My Time Goes')))+
-      rhythmNote('Moments use your own answers and energy labels. The most recent energizing activity appears above.'))
+      collection('Marked meaningful',x.meaningful)+
+      wellRow(link('balance','Life Balance')+link('wbWellbeing','My Well-being')+link('wbMeaning','Meaningful Time')+(browser?'':link('ttHome','Where My Time Goes'))))
   }
   function rhythmCard(record,labels){
     const sources=Object.values(rhythmSources()).flat()
@@ -1722,13 +1670,11 @@
         <b>${percentage(r.share)}</b>${I('right',15)}</span>
         <span class="le-track"><span style="width:${r.share || 0}%"></span>
         ${r.target === null ? '' : `<i style="left:${r.target}%"></i>`}</span>
-        <span class="le-balance-line">${memories(r.now.length)} · Previous ${percentage(r.before)} ${target}</span>
-        <span class="le-emotions"><span>Mood · ${ratingAverage(r.now,'mood')}</span>
-        <span>Energy level · ${ratingAverage(r.now,'energy')}</span>${effectSummary(r.now)}</span>`,
+        <span class="le-balance-line">${memories(r.now.length)} · Previous ${percentage(r.before)} ${target}</span>`,
         'le-balance-card',r.name,`style="${ac(r.index)}"`)
     }
     return `<div class="le-length le-balance">
-      ${wellRow((browser?'':wellBtn('ttHome','Where My Time Goes'))+wellBtn('wbEnergy','My Energy & Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
+      ${wellRow((browser?'':wellBtn('ttHome','Where My Time Goes'))+wellBtn('wbWellbeing','My Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
       ${wellRow(reviewKinds.map(k=>wellBtn('balanceUnit',k,k,k===days)).join(''))}
       ${reviewKinds.includes(days)?wellRow(wellBtn('balanceShift','Earlier','-1')+(report.end<today()?wellBtn('balanceShift','Later','1'):'')+'<span>'+range+'</span>'):''}
       <div class="le-filters" role="group" aria-label="Period ending today">
@@ -1742,11 +1688,11 @@
         ${btn('balanceGaps',`Few or none (${gaps.length})`,'le-ghost','',`aria-pressed="${!!state.gaps}"`)}</div>
       <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(orderAreas(Object.entries(h.targets), ([name])=>name).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
       <h3>${state.gaps?'One or no memories':'All life areas'}</h3>
-      <p>Choose a slice or area to see the entries. Averages use recorded ratings only.</p>
+      <p>Choose a slice or area to see the entries.</p>
       <div class="le-balance-cards">${orderAreas(state.gaps ? gaps : ranked,r=>r.name).map(card).join('') || 'Every area has at least two memories.'}</div>
       <details class="le-revisit"><summary>How Life Balance works</summary>
       <p>${reviewKinds.includes(days)?'Current periods run through today and compare with the preceding full period.':'The last '+days+' days include today.'} Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
-      <p>Each recorded rating counts once in each tagged area. Mood runs from Difficult (1) to Great (5). Energy levels run from Very low (1) to Very high (5). Older event effects are counted separately. A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
+      <p>A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
     </div>`
   }
   function balanceAreaView() {
@@ -1758,9 +1704,7 @@
     const period = (label,range,items,share) => `<section class="le-block">
       <h3>${label} · ${percentage(share)}</h3>
       <p>${range} · ${memories(items.length)}</p>
-      <p>Mood · ${ratingAverage(items,'mood')}<br>Energy level · ${ratingAverage(items,'energy')}</p>
-      ${effectSummary(items)}
-      ${items.map(x=>ratings(x)+compact(x)).join('')}</section>`
+      ${items.map(x=>compact(x)).join('')}</section>`
     return `<div class="le-length le-balance">
       ${row.target===null ? '' : '<p>Personal target · '+esc(row.target)+'%</p>'}
       ${satisfaction(row.name)}
@@ -1808,16 +1752,6 @@
     }
     for(const x of stories){
       const r=x.raw, topic=x.topic.trim() || r.title?.trim() || ''
-      const good=['Good','Great'].includes(r.mood)
-      if(ratingScales.mood.includes(r.mood)){
-        add('Recurring challenge',topic,x,r.mood,['Difficult','Low'].includes(r.mood))
-        add('Positive activity',topic,x,r.mood,good)
-        for(const person of x.people) add('Relationship',person,x,r.mood,good)
-      }
-      if(energyEffects.includes(r.energy) && r.energy!=='Neutral')
-        add('Energy effect · '+r.energy,topic,x,r.energy)
-      if(['High','Very high','Low','Very low'].includes(r.energy))
-        add('Energy level · '+(r.energy.includes('high')||r.energy==='High'?'High':'Low'),topic,x,r.energy)
       add('Repeated lesson',x.lesson,x,x.lesson)
       if(r.decision && ['Yes','No','With changes'].includes(r.again))
         add('Decision',x.topic.trim() || r.area || topic,x,'Would choose again · Yes',r.again==='Yes')
@@ -1825,8 +1759,6 @@
     }
     return [...groups.values()].filter(g=>{
       if(g.hits.size<2 || (g.kind==='Decision' && g.hits.size!==g.total.size)) return false
-      if(g.kind==='Recurring challenge')
-        return new Set([...g.hits.values()].map(({x})=>x.period).filter(p=>!p.endsWith('-00'))).size>=2
       return true
     }).sort((a,b)=>b.hits.size-a.hits.size)
   }
@@ -1844,8 +1776,8 @@
         <div class="le-row le-plan-actions">${state.showHidden?'':btn('patternStep','Create follow-up','le-go',i)+btn('patternPlan','Make commitment','le-ghost',i)}
         ${btn('patternHide',state.showHidden?'Restore':'Dismiss','le-ghost',i)}</div></article>`
     }).join('')
-    return `<div class="le-length"><p>Two or more entries with the same topic or, if missing, title. Challenges require low moods across different months. Positive activities and people use Good or Great moods. Decisions require unanimous Yes by topic or area. Lessons and open steps match wording.</p>
-      <p class="le-mini">Energy effects and levels are separate. Matches show associations only. Dismissals stay ${browser?"in this tab until sign-out or close":"on this device"}.</p>
+    return `<div class="le-length"><p>Patterns require at least two matching entries. Decisions require unanimous Yes by topic or area. Lessons and open steps match wording.</p>
+      <p class="le-mini">Matches show associations only. Dismissals stay ${browser?"in this tab until sign-out or close":"on this device"}.</p>
       ${hidden||state.showHidden?btn('patternToggle',state.showHidden?'Back to patterns':'Dismissed · '+hidden,'le-ghost'):''}
       ${cards||'<p>No matching patterns yet.</p>'}</div>`
   }
@@ -2470,7 +2402,7 @@
     }
     render()
   }
-  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbWellbeing:'My Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -2607,9 +2539,9 @@
   // The directory and area shortcuts open the original tools. They do not load
   // any private modules or copy personal records into the navigation.
   const areaLinks = {
-    Health:['haHome','wbEnergy'],Character:['values','growth'],Intellectual:['lsLearning','lessons'],
+    Health:['haHome','wbWellbeing'],Character:['values','growth'],Intellectual:['lsLearning','lessons'],
     Career:['vision','fiHome'],Financial:['fiHome'],Love:['relationships'],Parent:['relationships'],
-    Social:['people','relationships'],Emotional:['lsJoy','wbEnergy'],Spiritual:['values','wbMeaning'],
+    Social:['people','relationships'],Emotional:['lsJoy','wbWellbeing'],Spiritual:['values','wbMeaning'],
     'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
   }
   const toolsLink = () => link('allTools','All Tools')
@@ -2955,7 +2887,7 @@
     )
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
-    const content = writing ? '' : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${entryFooter(x)}`
+    const content = writing ? '' : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${entryFooter(x)}`
     const links = memoryLinks(x, editable)
     if (writing) return `<div class="le-length">${inlineStory(x, writing, links)}</div>`
     return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${content}${links}</div>`
@@ -3416,7 +3348,7 @@
     people: directory,
     merge: mergePeople,
     vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
-    patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbEnergy:energyView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
+    patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbWellbeing:wellbeingView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:followUps,
     year: review,
     guide,

@@ -7,8 +7,8 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
   const stages=['Idea','Preparing','Experimenting','Reviewing','Adopted','Adjusted','Released']
   const prompts={why:'Why do I want to try this?',hope:'What do I hope will happen?',change:'What will I do differently?',watch:'What will I observe?',obstacles:'What could get in the way?'}
   const questions={happened:'What happened?',worked:'What worked well?',hard:'What was difficult?',surprise:'What surprised me?',feeling:'How did I feel?',adjust:'What could I adjust?',learned:'What did I learn about myself?'}
-  const dimensions=['Energy and health','Happiness and peace of mind','Productivity','Relationships','Financial impact','Freedom and flexibility','Time for meaningful activities']
-  const sample={id:'sample',title:'A meeting-free Wednesday',stage:'Experimenting',area:'Career',why:'Make space for focused work.',watch:'Energy and time with family.',refs:[]}
+  const dimensions=['Health','Happiness and peace of mind','Productivity','Relationships','Financial impact','Freedom and flexibility','Time for meaningful activities']
+  const sample={id:'sample',title:'A meeting-free Wednesday',stage:'Experimenting',area:'Career',why:'Make space for focused work.',watch:'Health and time with family.',refs:[]}
   const sampleNote={date:'2026-01-14',happened:'A quiet morning for reading.',worked:'I left my calendar open.',adjust:'Move calls to Thursday.',refs:[]}
   const trials=Object.values(db).filter(x=>x.kind==='trial').sort((a,b)=>b.updated.localeCompare(a.updated))
   const trial=id==='sample'?sample:db[id]
@@ -30,7 +30,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
   const groups=['What works for me','What does not work for me','Continue','Stop','Try again','Conditions that help']
   const decisions=['Keep','Adjust','Pause','Release']
   const fields={
-    discovery:{context:'When does this work best?',energy:'What gives me energy or drains it?',meaning:'What led me to this discovery?'},
+    discovery:{context:'When does this work best?',meaning:'What led me to this discovery?'},
     practice:{routine:'When and how will I practice?',reason:'Why is this worth keeping?',context:'What makes it easier?'},
     milestone:{previous:'How things used to be',different:'What is different now?',meaning:'Why does it matter?'},
     checkin:{meaning:'Does this still serve me?',next:'What will I change or keep?'}
@@ -40,7 +40,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
   const historyFor=k=>records.filter(x=>x.kind==='checkin'&&x.parent===k).sort(ordered)
   const decision=x=>historyFor(x.id).at(-1)?.decision||'Keeping'
   const examples={
-    discovery:{title:'Quiet mornings help me think',group:groups[0],context:'Before opening email, in a quiet room.',energy:'Reading gives me energy.',meaning:'I noticed this during my meeting-free mornings.'},
+    discovery:{title:'Quiet mornings help me think',group:groups[0],context:'Before opening email, in a quiet room.',meaning:'I noticed this during my meeting-free mornings.'},
     practice:{title:'Morning reading',routine:'Read for 30 minutes after breakfast.',reason:'I carry the ideas into my day.',context:'Leave a book by the breakfast table.'},
     milestone:{title:'A different working week',previous:'Meetings filled every weekday.',different:'Wednesdays are open for learning and family.',meaning:'I can choose how to spend a full day.'}
   }
@@ -234,7 +234,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
       trials.map(x=>link(state.view,x.title,x.id)).join('')+(compare?tracker(null):note('Choose an experiment to record a dated observation or link an existing entry.')))
     const fictional=id==='sample'
     if(compare){
-      const x=fictional?{before0:'Tired by lunch',after0:'Steadier energy',before2:'Frequent interruptions',after2:'One quiet morning'}:db['compare-'+id]||{}
+      const x=fictional?{before0:'Tired by lunch',after0:'More rested',before2:'Frequent interruptions',after2:'One quiet morning'}:db['compare-'+id]||{}
       return wrap((fictional?demo():button('xpEdit','Write comparison','compare-'+id,true))+
         dimensions.map((t,i)=>box(t,'<div class="xp-pair"><div>Before'+note(x['before'+i]||'—')+'</div><div>After'+note(x['after'+i]||'—')+'</div></div>')).join('')+
         (fictional?'':tracker(trial)))

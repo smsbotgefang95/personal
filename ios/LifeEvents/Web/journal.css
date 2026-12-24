@@ -2326,7 +2326,7 @@ body {
   font-size: 13px;
 }
 #le-journal .le-balance-card:hover { outline: 1px solid var(--tint) }
-#le-journal .le-balance-line, #le-journal .le-emotions {
+#le-journal .le-balance-line {
   display: flex;
   width: 100%;
   justify-content: space-between;
@@ -2346,7 +2346,6 @@ body {
 }
 #le-journal .le-track span { display: block; background: var(--dot); height: 100%; border-radius: 7px }
 #le-journal .le-track i { position: absolute; width: 2px; height: 13px; top: -3px; margin-left: -1px; background: var(--ink) }
-#le-journal .le-emotions { border-top: 1px solid var(--edge); padding-top: 8px }
 #le-journal .le-target-total {
   position: sticky;
   top: 0;
@@ -2378,7 +2377,6 @@ body {
   #le-journal .le-overview { gap: 10px; padding: 12px }
   #le-journal .le-baseline { font-size: 13px }
 }
-#le-journal .le-effects { display: block; flex-basis: 100%; text-align: left; color: var(--pine); line-height: 1.5 }
 
 /* Personal commitments */
 #le-journal .le-plans { overflow-wrap: anywhere }

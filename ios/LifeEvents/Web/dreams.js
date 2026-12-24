@@ -119,7 +119,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const active=x=>!complete(x)&&x.stage!=='No longer interested'
   const tasks=['Research','Financial','Physical','Scheduling','Family','Logistics','Learning','Other']
   const beforeTrip=['What am I looking forward to?','Why have I always wanted to do this?','What do I hope to discover?']
-  const afterTrip=['How did it compare with my expectations?','What was the most unforgettable moment?','Who made it special?','What surprised me?','What did I learn about myself?','Was it worth the time, money and energy?','Would I do it again?','What new dreams did it inspire?']
+  const afterTrip=['How did it compare with my expectations?','What was the most unforgettable moment?','Who made it special?','What surprised me?','What did I learn about myself?','Was it worth the time and money?','Would I do it again?','What new dreams did it inspire?']
   const prepTitle='Dream Planning & Preparation', reviewTitle='Dreams Fulfilled & Experience Reflection'
   const demoPlan={...demo,checklist:[{kind:'Research',text:'Choose a season for Rome',done:true},{kind:'Family',text:'Compare everyone’s dates'},{kind:'Learning',text:'Practice basic Italian'}]}
   const demoReview={...sample,stage:'Reflected upon',experienced:'2026-03-14',before0:'Seeing the sky change color.',after1:'The first green ribbon over the water.',after4:'I enjoy the quiet wait as much as the view.'}
