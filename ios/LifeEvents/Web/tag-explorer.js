@@ -2,7 +2,7 @@
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover, pageIcon, resultPeople, resultPaths, areaBadge, relationshipsFor = ()=>[]}) {
+function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, pageIcon, resultPeople, resultPaths, areaBadge, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -114,7 +114,6 @@ function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover,
       return view.selected[i].has(id) ? '<strong>'+name+'</strong>' : name
     }
     const total = results.length
-    cover('Tag Explorer',total+' of '+rows.length+' journal entries · All years')
     const summary = groups.map((g,i)=>{
       const choices = [...view.selected[i]]
       if (!choices.length) return ''
@@ -124,10 +123,10 @@ function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover,
           'aria-label="Remove '+esc(name)+'"')).join('')}</div>`
     }).join('')
     return `<div class="le-length te">
-      <p class="le-mini">Each entry must match every group you use.</p>
+      <p class="le-mini">Browsing journals only. Each entry must match every selected group.</p>
       <div class="te-line">${groups.map((g,i)=>btn('teGroup',g.title+(view.selected[i].size?' ('+view.selected[i].size+')':''),
         'le-ghost',i,'aria-expanded="'+(i===view.active)+'"')).join('')}</div>
-      ${summary ? '<section class="te-summary">'+summary+btn('teReset','Clear all filters','le-ghost')+'</section>' : ''}
+      ${summary ? '<section class="te-summary">'+summary+btn('teReset','Clear browsing filters','le-ghost')+'</section>' : ''}
       ${view.active===-1?'':panel(view,counts)}
       <div class="te-line te-head"><strong role="status">${total} ${total===1?'entry':'entries'}</strong>
         ${btn('teOrder',view.oldest?'Oldest first':'Newest first','le-ghost')}</div>
