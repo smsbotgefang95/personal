@@ -7,7 +7,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
-  const guided = journal && reviewKinds.includes(review?.kind)
+  const guided = journal && !inline && reviewKinds.includes(review?.kind)
   const reviewTag = guided && mode==='new' && !raw ? review.kind+' Review' : ''
   const tagsForSave = input => Journal.entryTags(reviewTag ? reviewTag+', '+input : input).join(', ')
   const quarterly = review?.kind==='Quarterly' && journal

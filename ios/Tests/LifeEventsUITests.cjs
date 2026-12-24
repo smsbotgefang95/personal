@@ -714,9 +714,9 @@ for (const phone of [false, true]) {
     await remote((d) => { d.events[0].notes = source })
     const doc = select('.le-story').ownerDocument
     doc.queryCommandSupported = (name) => name === 'insertText'
-    const markers = doc.querySelectorAll('.le-story .le-note .le-marker')
-    assert.equal(markers.length, 3)
-    assert.equal(markers[1].previousSibling.textContent.endsWith('\n'), true)
+    const rows = doc.querySelectorAll('[data-timeline-body="first"] > div')
+    assert.deepEqual(Array.from(rows, row => row.textContent), source.split('\n'))
+    assert.equal(rows[2].classList.contains('le-blank-row'), true)
     await click('read', 'first')
     await click('entryText')
     const box = select('.le-note-editor')
@@ -763,8 +763,9 @@ for (const phone of [false, true]) {
     assert.equal(select('#le-period').value, '2024-04')
     assert.equal(cache().stats.visible, 3)
     assert.equal(select('.le-story b'), null)
-    assert.equal(select('.le-story .le-note').textContent, '• 中文\n• Testing')
-    assert.equal(select('.le-story .le-note').querySelectorAll('.le-marker').length, 2)
+    const body = select('[data-timeline-body="first"]')
+    assert.equal(body.getAttribute('contenteditable'), 'true')
+    assert.deepEqual(Array.from(body.children, row => row.textContent), ['中文', 'Testing'])
     assert.equal(data().events[0].notes, '中文\nTesting')
     assert.equal(select('nav').parentElement.matches('.le-top'), !phone)
     await click('bookmark', 'first')
@@ -787,7 +788,8 @@ for (const phone of [false, true]) {
     await click('people')
     await click('person', 'Test person')
     await click('read', 'older')
-    await click('area', select('.le-detail [data-do="area"]').dataset.value)
+    const row = select('[data-timeline-body="older"]').closest('article')
+    await click('area', row.querySelector('[data-do="area"]').dataset.value)
     assert.ok(action('read', 'older'), 'Open the life area in the year of the selected memory')
     await click('back')
     await click('back')
@@ -1074,8 +1076,14 @@ for (const phone of [true,false]) test('On this day is absent and memory details
   await click('quick-more',reflection.id)
   select('.le-saved-links').open = true
   await click('read','first')
+  assert.ok(select('[data-timeline-body=first]'))
+  await click('quick-more','first')
+  select('.le-saved-links').open = true
   assert.ok(action('read',reflection.id))
+  await click('back')
   await remote(d => { d.events.at(-1).archived = true })
+  await click('quick-more','first')
+  select('.le-saved-links').open = true
   assert.equal(action('read',reflection.id),null)
 })
 
@@ -2723,9 +2731,11 @@ for (const phone of [false, true]) {
     assert.match(select("body").textContent, /Walk/)
     assert.doesNotMatch(select("body").textContent, /Dinner together/)
     await click('read', 'first')
-    await click('entryText')
-    assert.equal(select('[name=entryTags]').value, 'Weekend, 家庭, Family time')
-    field('entryTags', '')
+    await click('quick-tags','first')
+    const tags=select('[name=entryTags]')
+    assert.equal(tags.value, 'Weekend, 家庭, Family time')
+    tags.value=''
+    tags.dispatchEvent(new tags.ownerDocument.defaultView.Event('input',{bubbles:true}))
     await click('save')
     assert.equal(data().events[0].entryTags, '')
   })
@@ -7477,9 +7487,10 @@ for(const phone of [false,true]) test(kind+' Review formatting preserves the sha
   assert.equal(recap.querySelectorAll('.le-review-answer').length,3)
   assert.match(recap.textContent,/Read <more>/)
   await click('read',saved.id)
-  assert.equal(select('.le-detail').querySelectorAll('.le-review-answer').length,3)
-  await click('entryText')
-  assert.deepEqual(Array.from(select('.le-rich').querySelectorAll('[data-review-answer]'),
+  const body=select('[data-timeline-body="'+saved.id+'"]')
+  assert.equal(body.querySelectorAll('[data-review-answer]').length,3)
+  body.focus()
+  assert.deepEqual(Array.from(body.querySelectorAll('[data-review-answer]'),
     row => row.dataset.reviewAnswer),['bullet','marked','bullet'])
   assert.equal(select('[name=notes]').value,answer)
 })
@@ -8689,21 +8700,37 @@ for (const phone of [true,false]) test('Search opens the correct Timeline month 
   assert.equal(select('[data-timeline-body=first]'),null)
 })
 
-for (const phone of [false,true]) test('Imported Memory from search edits inline '+phone, async t=>{
-  const {click,select,data}=await screen(t,phone,undefined,undefined,!phone)
-  const id='sheet-import-3'
-  const original=copy(data().events.find(x=>x.id===id))
-  await click('search')
-  await click('read',id)
-  const box=select('.le-inline-story .le-note-editor')
-  assert.ok(box)
-  assert.ok(select('.le-memory-strip [data-page=areas]'))
-  assert.ok(select('[name=exactDate]'))
-  assert.equal(select('.le-memory-strip [data-page=date]').textContent,'2020')
-  box.textContent='Updated walk'
-  box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
-  await click('save')
-  assert.deepEqual(copy(data().events.find(x=>x.id===id)),{...original,notes:'Updated walk'})
-  await click('read',id)
-  assert.equal(select('.le-inline-story .le-note-editor').textContent,'Updated walk')
-})
+for (const phone of [false,true]) for (const kind of ['year','event','daily','monthly']) {
+  test('Search edits existing Timeline row '+kind+' phone='+phone, async t=>{
+    const {click,select,data,remote}=await screen(t,phone,undefined,undefined,!phone)
+    const id=kind==='year'?'sheet-import-3':'first'
+    if (kind==='daily'||kind==='monthly') await remote(d=>{
+      const e=d.events[0]
+      Object.assign(e,{entryType:'journal',entryTime:'11:10',entryTags:'Walk'},
+        kind==='daily'?{focusDate:e.date}:{reviewPeriod:{kind:'Monthly',label:'April',start:'2024-04-01',end:'2024-04-30'}})
+    })
+    const current=()=>copy(data().events.find(x=>x.id===id))
+    const original=current()
+    await click('search')
+    await click('read',id)
+    const body=()=>select('[data-timeline-body="'+id+'"]')
+    const box=body()
+    assert.ok(box)
+    if(kind==='year') assert.equal(box.closest('article').querySelector('time').textContent,'2020')
+    box.focus()
+    assert.equal(body(),box)
+    assert.equal(select('.le-inline-story'),null)
+    box.textContent='Updated walk'
+    box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    await click('save')
+    assert.equal(current().notes,'Updated walk')
+    if(kind==='year'||kind==='event') assert.deepEqual(current(),{...original,notes:'Updated walk'})
+    assert.equal(body().textContent,'Updated walk')
+    if(kind==='year'){
+      await click('quick-date',id)
+      assert.ok(select('[name=exactDate]'))
+      assert.equal(select('.le-memory-strip [data-page=date]').textContent,'2020')
+      assert.ok(select('.le-memory-strip [data-page=areas]'))
+    }
+  })
+}

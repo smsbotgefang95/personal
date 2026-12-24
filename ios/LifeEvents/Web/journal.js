@@ -171,7 +171,7 @@
       `aria-pressed="${x.fav}"`,
     )
   const journalTime = (x) => {
-    if (!x.journal) return ''
+    if (!x.journal && browser) return ''
     const t = x.raw.entryTime
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return ''
     const hour = Number(t.slice(0, 2))
@@ -508,7 +508,7 @@
     if (state.timelineEdit && state.ref === x.id) {
       return inlineStory(x, create(), btn('memoryDetail','View memory','le-ghost',x.id) + memoryLinks(x, true))
     }
-    const quick = x.journal && !browser && state.view === 'timeline'
+    const quick = timelineNote(x) && !browser && state.view === 'timeline'
     const webText = browser && x.journal && state.view === 'timeline' &&
       !reviewKinds.includes(x.raw.reviewPeriod?.kind)
     const actions = webText ? entryActions(x,
@@ -516,7 +516,10 @@
       btn('bookmark',x.fav ? 'Remove bookmark' : 'Bookmark','le-entry-option',x.id)) : star(x)
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}</div></article>`
+    const stamp = meta.has(x.id)
+      ? `<time class="le-date" datetime="${esc(x.period.slice(0,4))}"><small>${esc(x.period.slice(0,4))}</small></time>`
+      : `<time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time>`
+    return `<article class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -2868,14 +2871,15 @@
     buttons.forEach(button => mediaObserver.observe(button))
   }
 
-  // Imported notes share the writing surface but retain event fields and validation.
-  function importedNote(x) {
-    return !browser && x && !x.journal && !x.raw.decision && /^sheet-import-\d+$/.test(x.id)
+  // Saved notes share the Timeline surface. Decisions have a structured form.
+  function timelineNote(x) {
+    return !!x && !x.raw.decision
   }
   function inlineMemory() {
-    if (!state.timelineEdit && (browser || state.view !== 'read')) return false
+    if (state.timelineEdit) return timelineNote(get(state.ref))
+    if (browser || state.view !== 'read') return false
     const x = get(state.ref)
-    return (x?.journal || importedNote(x)) && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
+    return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
   }
   function detail() {
     const writing = inlineMemory() ? create() : ''
@@ -3478,7 +3482,7 @@
               22,
             )
   }
-  function change(view, ref = '', tab = state.tab, {confirmDelete = false} = {}) {
+  function change(view, ref = '', tab = state.tab, {confirmDelete = false, reveal = false} = {}) {
     delete state.joyReport
     delete state.businessReport
     if(state.view==='haEditor')undo()
@@ -3488,7 +3492,10 @@
     if (history.length > 16) history.shift()
     history.push({ ...state, offset: scroller.scrollTop })
     const item = !browser && !confirmDelete && view === 'read' && get(ref)
-    if (item?.journal && !item.raw.focusDate && !reviewKinds.includes(item.raw.reviewPeriod?.kind) && !meta.has(ref)) {
+    // Keep structured review and event details available from their own workflows.
+    // Search results always reveal the editable row, including year-only imports.
+    if (timelineNote(item) && (reveal || state.view === 'search' || /^sheet-import-\d+$/.test(ref) ||
+        item.journal && !item.raw.focusDate && !reviewKinds.includes(item.raw.reviewPeriod?.kind) && !meta.has(ref))) {
       state = {view:'timeline', tab:'timeline', ref:'', period:item.period, year:item.period.slice(0,4),
         flash:state.flash, revealEntry:ref, returnEntry:state.view === 'timeline' ? '' : ref}
       return
@@ -3836,14 +3843,14 @@
       if (key.startsWith('review:') && draft.reviewPeriod)
         return link('resumeReview', 'Continue ' + draft.reviewPeriod.kind.toLowerCase() + ' review · ' + draft.reviewPeriod.label, key)
       if (key === 'new') return link('write', 'Continue journal draft')
-      if (importedNote(get(draft.id))) return link('read', 'Continue edit · ' + displayDate(get(draft.id)), draft.id)
+      if (!browser && timelineNote(get(draft.id))) return link('revealTimeline', 'Continue edit · ' + displayDate(get(draft.id)), draft.id)
       if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
       return ''
     }).filter(Boolean)
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
     const show = list.map(x => keepEditor && x.id === state.ref
       ? '<template data-active-story></template>'
-      : meta.has(x.id) ? compact(x, true) : entry(x))
+      : meta.has(x.id) && (browser || !timelineNote(x)) ? compact(x, true) : entry(x))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
     const tags=btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+browseTags+reviewTags
     const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
@@ -3899,7 +3906,7 @@
   }
   function scheduleEdit() {
     cancelEditTimer()
-    if (!browser && !composing && draftKey?.startsWith('edit:') && (editor?.raw?.entryType === 'journal' || importedNote(get(state.ref))))
+    if (!browser && !composing && draftKey?.startsWith('edit:') && (editor?.raw?.entryType === 'journal' || timelineNote(get(state.ref))))
       editTimer = setTimeout(flushEdit, 900)
   }
   main.addEventListener('compositionstart', () => {
@@ -5190,7 +5197,7 @@
   function askDelete() {
     const item = get(state.ref)
     const reading = state.view === 'read' && !editor
-    if (!item || (reading ? item.raw.decision : !inlineMemory() && state.view !== 'edit' || (!item.journal && !importedNote(item)) || !editor)) return
+    if (!item || (reading ? item.raw.decision : !inlineMemory() && state.view !== 'edit' || !timelineNote(item) || !editor)) return
     const message = (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.'
     confirmDeletion(item.raw.title || item.title, message, 'Delete entry', () => {
       const current = get(item.id)
@@ -5199,7 +5206,7 @@
         if (state.view === 'read') run('trash', item.id)
         return
       }
-      if (!editor || (!current.journal && !importedNote(current))) return
+      if (!editor || !timelineNote(current)) return
       return commitEditor(Journal.patch(current.raw, { archived: true, deletedAt: new Date().toISOString() }), true)
     })
   }
@@ -5254,7 +5261,7 @@
     let offset = 0
     const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
     const targetEntry = inStream && value && get(value)
-    if (['quick-tags','quick-people','quick-photo','quick-place','quick-date'].includes(action) && targetEntry?.journal) {
+    if (['quick-tags','quick-people','quick-photo','quick-place','quick-date'].includes(action) && timelineNote(targetEntry) && (targetEntry.journal || !['quick-date','quick-tags'].includes(action))) {
       if (editor && !await leaveDraft(false)) return
       const item = get(value)
       if (!item) return
@@ -5263,7 +5270,8 @@
       if (action === 'quick-photo') return timelinePhoto(item)
       return action === 'quick-people' ? timelinePeople(item) : timelineTags(item)
     }
-    const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
+    const editHere = timelineNote(targetEntry) && (action !== 'read' ||
+      targetEntry.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind))
     if (editHere &&
         Array.from(main.querySelectorAll('.le-story-heading [data-do=quick-more], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
       if (editor && !await leaveDraft(false)) return
@@ -5286,7 +5294,7 @@
       return
     }
     if (action === 'askDelete') {
-      if (state.view === 'timeline' && get(value)?.journal && value !== state.ref) {
+      if (state.view === 'timeline' && timelineNote(get(value)) && value !== state.ref) {
         if (state.timelineEdit) {
           if (!await leaveDraft(false)) return
           undo()
@@ -5335,6 +5343,10 @@
         return
       }
       if (action !== 'bookmark' && drafts[draftKey] && !await leaveDraft(false)) return
+    }
+    if (action === 'revealTimeline') {
+      change('read', value, state.tab, {reveal:true})
+      return render()
     }
     if (action === 'memoryDetail') action = 'read'
     if (action === 'tagExplorer' && explorer) {
@@ -6050,7 +6062,7 @@
     if (heading && !browser && state.view === 'timeline' && event.detail > 0) {
       if (editor || saving) return
       const item = get(heading.dataset.value)
-      if (item?.journal && !reviewKinds.includes(item.raw.reviewPeriod?.kind)) {
+      if (timelineNote(item)) {
         // A single pointer activation never navigates. iOS may send detail 1 for both taps.
         const interval = window.lifeDoubleClickMs || (window.lifeMacPicker ? 450 : 350)
         if (previous?.heading === heading && event.timeStamp - previous.time <= interval)
@@ -6067,6 +6079,8 @@
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
       return manager().reviewAction(button.dataset.do,button.dataset.value,button)
     if (button && !button.disabled) {
+      if (!browser && button.matches('.le-compact[data-do=read]') && timelineNote(get(button.dataset.value)))
+        return run('revealTimeline', button.dataset.value)
       const note = button.matches('.le-story .le-texttap') && button.closest('.le-item').querySelector('.le-timeline-tools')
       run(note && !reviewKinds.includes(get(button.dataset.value)?.raw.reviewPeriod?.kind) ? 'inlineNotes' : button.dataset.do, button.dataset.value)
     }
