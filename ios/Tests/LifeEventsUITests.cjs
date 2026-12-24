@@ -268,7 +268,8 @@ for (const phone of [true,false]) test('Writing page keeps tools accessible and 
   assert.equal(saved.journalPlace,'Clarksburg')
   assert.equal(saved.entryTags,'Health Issues')
   assert.equal(saved.people,'Test person')
-  assert.ok(select('.le-detail #le-editor'))
+  assert.ok(select('[data-timeline-body="'+saved.id+'"]'))
+  assert.equal(select('#le-editor'),null)
 })
 
 for (const phone of [true,false]) test('Life event writing page preserves dates and optional tags '+phone, async t => {
@@ -1282,9 +1283,12 @@ for (const phone of [true,false]) test('historical ratings and visible insights 
   assert.ok(action('read',x.id))
   assert.ok(!action('read','hidden'))
   await click('read',x.id)
-  assert.ok(select('.le-detail #le-editor'))
-  field('notes','Outside again')
+  const box = select('[data-timeline-body="'+x.id+'"]')
+  box.focus()
+  box.textContent = 'Outside again'
+  box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
   await click('save')
+  assert.match(data().events.find(e=>e.id===x.id).notes,/Outside again/)
   assert.equal(data().events.find(e=>e.id===x.id).mood,'Great')
 })
 
@@ -8506,22 +8510,26 @@ test('Mac Timeline photo persists while its compact preview is still rendering',
   assert.equal(requests,1)
 })
 
-for (const phone of [true,false]) test('Memory matches Timeline editor, phone='+phone, async t => {
-  const {click,select,remote,field,data} = await screen(t,phone)
+for (const phone of [true,false]) test('Memory matches the normal Timeline card, phone='+phone, async t => {
+  const {click,select,remote,data} = await screen(t,phone,undefined,undefined,!phone)
   await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  const card = () => select('[data-timeline-body="first"]').closest('.le-story')
+  const expected = card().outerHTML
   await click('read','first')
-  const toolbar = () => select('.le-inline-story .le-entry-tools').innerHTML
-  const expected = toolbar()
   select('.le-saved-links').open = true
   await click('memoryDetail','first')
-  assert.equal(select('.le-stream'),null)
-  assert.equal(toolbar(),expected)
-  assert.equal(select('.le-saved-links').open,false)
+  assert.equal(card().outerHTML,expected)
+  assert.equal(select('#le-editor,.le-inline-story,.le-memory-actions'),null)
   assert.ok(select('.le-saved-links [data-do=growthMark]'))
-  assert.match(select('.page-summary').textContent,/Test person/)
-  field('title','Edited in Memory')
-  const title = select('#le-editor [name=title]')
-  title.dispatchEvent(new title.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('quick-more','first')
+  assert.ok(select('#le-editor'))
+  await click('back')
+  const box = select('[data-timeline-body="first"]')
+  box.focus()
+  box.textContent='Edited in Memory'
+  box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
   await click('save')
-  assert.equal(data().events[0].title,'Edited in Memory')
+  assert.match(data().events[0].notes,/Edited in Memory/)
+  assert.equal(select('#le-editor'),null)
+  assert.equal(card().querySelector('[data-timeline-body]').textContent.trim(),'Edited in Memory')
 })
