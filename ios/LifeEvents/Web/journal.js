@@ -3396,7 +3396,7 @@
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
     tagPaths: name => hierarchy.paths(name),
-    btn, esc, compact, cover,
+    btn, esc, compact, cover, pageIcon,
     resultPeople: (x, selected) => peerRow(x, false, selected),
     resultPaths: (x, selected) => cardPaths(x, sortedAreaIds(x.tags), selected),
     relationshipsFor: name => explorerLabels.get(name) || [],

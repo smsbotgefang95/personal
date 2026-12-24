@@ -7359,7 +7359,7 @@ function journalTagFindings(events) {
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover, resultPeople, resultPaths, areaBadge, relationshipsFor = ()=>[]}) {
+function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover, pageIcon, resultPeople, resultPaths, areaBadge, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -7491,9 +7491,9 @@ function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover,
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          <div class="te-meta"><small>Tags</small><div class="le-cats le-link-values te-areas">${resultPaths(x,view.selected)}
+          <div class="te-meta"><small>${pageIcon("tags",14)}Tags</small><div class="le-cats le-link-values te-areas">${resultPaths(x,view.selected)}
             ${[0,1].filter(i=>values[i].has('')).map(i=>marked(i,'')).join(' ')}</div></div>
-          <div class="te-meta"><small>People</small><div class="le-entry-links">${resultPeople(x,view.selected[2]) || marked(2,'')}</div></div></article>`).join('')
+          <div class="te-meta"><small>${pageIcon("people",14)}People</small><div class="le-entry-links">${resultPeople(x,view.selected[2]) || marked(2,'')}</div></div></article>`).join('')
         : '<p>No journal entries match. Remove a filter or choose Any within a group.</p>'}
       ${total>view.count?btn('teMore','Show '+Math.min(limit,total-view.count)+' more','le-go'):''}
     </div>`
@@ -13909,7 +13909,7 @@ window.CompassFlow = (() => {
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
     tagPaths: name => hierarchy.paths(name),
-    btn, esc, compact, cover,
+    btn, esc, compact, cover, pageIcon,
     resultPeople: (x, selected) => peerRow(x, false, selected),
     resultPaths: (x, selected) => cardPaths(x, sortedAreaIds(x.tags), selected),
     relationshipsFor: name => explorerLabels.get(name) || [],
