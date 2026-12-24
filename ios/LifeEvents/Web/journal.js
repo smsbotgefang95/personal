@@ -588,6 +588,15 @@
   }
   const personNameOrder = new Intl.Collator(undefined, { sensitivity: 'base' })
   const personRows = names => [...names].sort(personNameOrder.compare).map(personRow).join('')
+  function directoryResults() {
+    const query = (state.peopleFilter || '').trim().toLowerCase()
+    const names = people()
+    const list = query ? names.filter(name =>
+      [name, ...formerNames(name)].some(value => value.toLowerCase().includes(query))) : names
+    const count = query ? list.length + ' of ' + names.length + ' people' : num(names.length, 'person', 'people')
+    return `<div class="le-mini" role="status">${query && !list.length ? 'No matching names' : count}</div>
+      <div class="le-entries">${personRows(list)}</div>`
+  }
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
     const count = matches().active.length
@@ -598,7 +607,10 @@
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}<div class="le-entries">${personRows(people())}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}
+      <div class="le-field"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Filter people by name"
+        placeholder="Filter people by name" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}"></div>
+      <div id="le-directory">${directoryResults()}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
   // about an unordered pair and follows either person's subsequent rename.
@@ -3055,8 +3067,7 @@
     }
   }
   function find() {
-    const only = state.ref === 'person'
-    cover(only ? 'Find a person' : 'Search memories', '')
+    cover('Search memories', '')
     const categories = scopes.map(name => btn('searchScope', name,
       scope === name ? 'le-go' : 'le-ghost', name, `aria-pressed="${scope === name}"`)).join('')
     const mode = `<div class="le-filters le-search-mode" role="group" aria-label="Filter mode">
@@ -3064,22 +3075,22 @@
       ${btn('searchMode', 'Exclude', '', 'exclude', `aria-pressed="${excluding}"`)}
     </div>`
     return `<div class="le-length"><div class="le-form">
-      ${only ? '' : `<div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
-        <div class="le-search-row" id="le-filters"></div>`}
-      ${!only && explorer && (scope === 'Tag' || state.explore) ?
+      <div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
+        <div class="le-search-row" id="le-filters"></div>
+      ${explorer && (scope === 'Tag' || state.explore) ?
         btn('browseTags', state.explore ? 'Exit journal browsing' : 'Browse tag hierarchy', 'le-ghost', '',
           `aria-expanded="${!!state.explore}" aria-controls="le-found"`) : ''}
       ${state.explore && scope === 'Tag' ? '' : `<div class="le-field">
-        <div class="le-split"><label for="le-query">${only ? 'Name' : scope === 'All' ? 'All fields' : scope}</label>${only ? '' : mode}</div>
+        <div class="le-split"><label for="le-query">${scope === 'All' ? 'All fields' : scope}</label>${mode}</div>
         <div class="le-search-input">
-          <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : textScope(scope) ? 'Keyword or phrase' : 'Search in English or Chinese'}" value="${esc(search)}">
-          ${excluding && !only ? btn('addExclusion', 'Add', 'le-ghost', '', 'aria-label="Add exclusion"') :
-            textScope(scope) && !only ? btn('addContent', 'Add', 'le-ghost', '', 'aria-label="Add keyword or phrase"') : ''}
+          <input type="search" id="le-query" autocomplete="off" placeholder="${scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : textScope(scope) ? 'Keyword or phrase' : 'Search in English or Chinese'}" value="${esc(search)}">
+          ${excluding ? btn('addExclusion', 'Add', 'le-ghost', '', 'aria-label="Add exclusion"') :
+            textScope(scope) ? btn('addContent', 'Add', 'le-ghost', '', 'aria-label="Add keyword or phrase"') : ''}
         </div>
       </div>`}
-      ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
+      <div class="le-search-row" id="le-suggestions"></div>
         <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>
-        <div><label class="le-inline"><input type="checkbox" id="le-untagged-only" ${untaggedOnly ? 'checked' : ''}>Untagged only</label></div>`}
+        <div><label class="le-inline"><input type="checkbox" id="le-untagged-only" ${untaggedOnly ? 'checked' : ''}>Untagged only</label></div>
       <div id="le-found" aria-live="polite"></div></div></div>`
   }
   function memoryResults() {
@@ -3278,24 +3289,15 @@
     if (['searchScope', 'searchMode', 'addExclusion', 'addContent'].includes(action)) $('#le-query')?.select()
   }
   function results() {
-    const q = search.trim().toLowerCase()
-    const person = state.ref === 'person'
-    const list = person
-      ? people().filter((p) => [p, ...formerNames(p)].some((name) => name.toLowerCase().includes(q)))
-      : memoryResults()
+    const list = memoryResults()
     if (state.explore) {
       $('#le-found').innerHTML = explorer.show(state.explore, list, areas)
       return
     }
     $('#le-found').innerHTML =
-      label(person ? num(list.length, 'person', 'people') : memories(list.length), true) +
-      (person
-        ? `<div class="le-entries">${personRows(list)}</div>`
-        : list
-            .slice(0, state.limit || 5)
-            .map((x) => compact(x))
-            .join('') +
-          (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : ''))
+      label(memories(list.length), true) +
+      list.slice(0, state.limit || 5).map(x => compact(x)).join('') +
+      (list.length > (state.limit || 5) ? `<div class="le-more">${link('more', 'Show more')}</div>` : '')
   }
   const healthSession={generation:0,records:null,work:null,busy:false,clear(){
     const wasOpen=this.records!==null
@@ -3568,7 +3570,7 @@
       compare: 'Year in review',
       goalEditor:'Life Vision & Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
       ...centers, haHome:'Healthy aging',haEditor:'Private entry',haSection:'Healthy aging',haExample:'Example',haSecurity:'Health lock', fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
-      search: state.ref === 'person' ? 'Find a person' : flagged ? 'Bookmarks' : 'Search',
+      search: flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = v==='vision' && Object.hasOwn(goalLabels,state.ref) ? goalLabels[state.ref] : title[v] || ''
     $('.le-leading').innerHTML = child
@@ -5029,8 +5031,9 @@
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
       const before = scroller.scrollTop
       const position = timelinePosition()
-      const focused = $('#le-query') === document.activeElement
-      const caret = focused ? $('#le-query').selectionStart : null
+      const inputSelector = state.view === 'people' ? '#le-people-filter' : '#le-query'
+      const focused = $(inputSelector) === document.activeElement
+      const caret = focused ? $(inputSelector).selectionStart : null
       rebuild()
       if (firstLoad && replica.cache.revision) {
         firstLoad = false
@@ -5042,9 +5045,9 @@
       }
       render(before)
       restoreTimelinePosition(position)
-      if (focused && $('#le-query')) {
-        $('#le-query').focus({ preventScroll: true })
-        $('#le-query').setSelectionRange(caret, caret)
+      if (focused && $(inputSelector)) {
+        $(inputSelector).focus({ preventScroll: true })
+        $(inputSelector).setSelectionRange(caret, caret)
       }
     } else banner()
   }
@@ -6141,7 +6144,7 @@
     if (menu && (!menu.contains(event.target) || event.target.closest('button'))) menu.open = false
   }, true)
   app.addEventListener('keydown', event => {
-    if (event.target.id === 'le-query' && state.ref !== 'person' && (excluding || textScope(scope)) && event.key === 'Enter' && !event.isComposing) {
+    if (event.target.id === 'le-query' && (excluding || textScope(scope)) && event.key === 'Enter' && !event.isComposing) {
       event.preventDefault()
       if (queryFilter(search)) run(excluding ? 'addExclusion' : 'addContent')
       return
@@ -6316,9 +6319,14 @@
       $('#le-center-results').replaceWith(temp.querySelector('#le-center-results'))
       return
     }
+    if (event.target.id === 'le-people-filter') {
+      state.peopleFilter = event.target.value
+      $('#le-directory').innerHTML = directoryResults()
+      return
+    }
     if (event.target.id === 'le-query') {
       search = event.target.value
-      if (state.ref !== 'person' && !excluding) setFilter(search)
+      if (!excluding) setFilter(search)
       state.limit = 5
       results()
     }

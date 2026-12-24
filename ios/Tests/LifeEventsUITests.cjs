@@ -4074,6 +4074,20 @@ for (const phone of [true, false]) test('People row Edit with and without memori
   field('group', 'In-law')
   await click('rcSave')
   const events = copy(data().events)
+  const filter = select('#le-people-filter')
+  const typeName = value => {
+    filter.value = value
+    filter.dispatchEvent(new filter.ownerDocument.defaultView.Event('input', {bubbles:true}))
+  }
+  typeName('  aLeX ')
+  assert.ok(action('rename','Alex Example'))
+  assert.ok(!action('rename','小林'))
+  typeName('林')
+  assert.ok(action('rename','小林'))
+  assert.ok(!action('rename','Alex Example'))
+  typeName('no such name')
+  assert.match(select('#le-directory').textContent, /No matching names/)
+  typeName('')
   for (const [from, to] of [['Alex Example', 'Alex New'], ['小林', 'Lin Chen']]) {
     assert.equal(action('rename', from).textContent, 'Edit')
     await click('rename', from)
@@ -8803,7 +8817,6 @@ for (const phone of [false, true]) test('toolbar search stays universal on Timel
     assert.ok(select('.te-tree'))
     await click('back')
   }
-  await click('search','person')
-  assert.equal(select('.le-navtitle').textContent, 'Find a person')
-  assert.ok(!action('searchScope'))
+  assert.ok(!action('search','person'))
+  assert.ok(select('#le-people-filter'))
 })
