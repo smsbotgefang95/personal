@@ -52,7 +52,7 @@ function resolveTagAreas(catalog = []) {
 
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
-function createTagManager({ areas, replica, btn, esc, cover, render, notify, main }) {
+function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
   const visible = (data,includeOlder=false) => data.events.filter(e =>
     (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
@@ -275,6 +275,61 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   function peopleText(value) {
     return esc(PeopleMerge.split(value).join(', ') || 'None')
   }
+  let listMode = false, browseArea = '*', query = ''
+  function browse(list,toolbar) {
+    const tags = [...list.values()].sort((a,b)=>a.name.localeCompare(b.name))
+    const graph = tagGraph(tags)
+    const sections = new Map()
+    for (const tag of tags) {
+      const area = tag.area || ''
+      if (!sections.has(area)) sections.set(area,new Map())
+      for (const path of graph.paths(tag.name)) {
+        let level = sections.get(area)
+        for (const name of path) {
+          const id = key(name)
+          if (!level.has(id)) level.set(id,{name,children:new Map()})
+          const node = level.get(id)
+          if (id === key(tag.name)) node.tag = tag
+          level = node.children
+        }
+      }
+    }
+    const order = window.orderLifeAreas([...sections.keys()].filter(Boolean))
+    if (sections.has('')) order.push('')
+    if (!sections.has(browseArea)) browseArea = '*'
+    const title = a => esc(a==='*' ? 'All areas' : a ? areaTitle(a) : 'Unassigned')
+    const art = a => a && a!=='*' ? 'data-tm-art="'+esc(a)+'"' : ''
+    function branch(nodes,path=[]) {
+      return [...nodes.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(({name,tag,children})=>{
+        const route = [...path,name]
+        const label = route.join(' › ')
+        const chip = tag ? btn('tmSelect',esc(tag.name),children.size || !path.length ? 'lp-parent' : '',tag.name,
+          'data-path="'+esc(key(label))+'" title="'+esc(label)+' · '+tag.count+' direct uses"') : '<small>'+esc(name)+'</small>'
+        if (!children.size && path.length) return chip
+        return '<div class="lp-branch">'+chip+branch(children,route)+'</div>'
+      }).join('')
+    }
+    const choices = ['*',...order]
+    return `<div class="tm-browse">
+      <div class="le-row">${toolbar}${btn('tmLayout','List & filters','le-ghost')}${btn('tmStart','Select multiple tags','le-ghost')}</div>
+      <div class="lp-browser">
+        <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+title(a)+'</option>').join('')}</select>
+        <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
+        <div class="lp-body"><nav aria-label="Life Areas">${choices.map(a=>btn('tmArea',title(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</nav>
+        <div class="lp-groups">${order.map(a=>`<section data-section="${esc(a)}"><h2 ${art(a)}>${title(a)}</h2>${branch(sections.get(a))}</section>`).join('')}
+        <p id="tm-none" hidden>No matching tags</p></div></div>
+      </div></div>`
+  }
+  function filterBrowser() {
+    const pane = main.querySelector('.tm-browse .lp-groups')
+    if (!pane) return
+    const term = key(query.trim().replace(/^[#＃]+/,''))
+    for (const button of pane.querySelectorAll('[data-path]')) button.hidden = !button.dataset.path.includes(term)
+    for (const section of pane.querySelectorAll('section'))
+      section.hidden = (browseArea!=='*' && section.dataset.section!==browseArea) || !section.querySelector('[data-path]:not([hidden])')
+    pane.querySelector('#tm-none').hidden = !!pane.querySelector('section:not([hidden])')
+    pane.scrollTop = 0
+  }
   function show() {
     const {data} = replica.view
     const events = visible(data), list = index(events)
@@ -368,10 +423,13 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
         <option value="" ${group.to===''?'selected':''}>Unassigned</option>${options(group.to)}</select></label>`}
       <div class="le-row">${btn('tmEnd','Cancel','le-ghost')}${btn('tmAssign',group.mode==='tmDeleteMode'?'Preview deletion':'Preview changes','le-go','',canPreview()?'':'disabled')}</div></div>`
       : btn('tmStart','Select multiple tags','le-go')
-    return wrap(`${!group && last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
+    const toolbar = `${!group && last ? '<div class="le-block">'+esc(last.label)+' '+btn('tmUndo','Preview undo','le-ghost')+'</div>' : ''}
       ${group ? '' : `<div class="le-row">${typeof createTagExplorer==='function' ? btn('tagExplorer','Tag Explorer','le-go') : ''}
       ${btn('tmAdd','+ Add tag','le-go')}${btn('tmCleanup','Tag Cleanup','le-ghost')}
-      ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}
+      ${btn('untagged','Untagged Review ('+visible(data,true).filter(e=>!tags(e).length).length+')','le-ghost')}</div>`}`
+    if (!group && !listMode) return browse(list,toolbar)
+    return wrap(`${toolbar}
+      ${group ? '' : btn('tmLayout','Browse by area','le-ghost')}
       <label>Filter by Life Area<select id="tm-area-filter">
         <option value="*">All Life Areas</option><option value="" ${filterArea===''?'selected':''}>Unassigned</option>${options(filterArea)}</select></label>
       <label>Filter by parent tag<select id="tm-parent-filter">
@@ -409,6 +467,8 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     main.querySelector('[data-do="tmAssign"]').disabled = !canPreview()
   }
   function input(el) {
+    if (el.id==='tm-query') { query = el.value; return filterBrowser() }
+    if (el.id==='tm-jump') return act('tmArea',el.value)
     if (el.id==='tm-filter') {
       for (const row of main.querySelectorAll('[data-related]'))
         row.hidden = !key(row.dataset.related).includes(key(el.value.trim()))
@@ -713,6 +773,8 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
   }
   async function act(action,value) {
     if (busy) return
+    if (action==='tmLayout') listMode = !listMode
+    if (action==='tmArea') browseArea = value
     if (action==='tmStart') group = {ids:new Set(),mode:'tmAreaMode',destination:'',mergeArea:'',from:'*',to:'*',revision:replica.cache.revision}
     if (Object.hasOwn(modes,action) && group.mode!==action) {
       if (!editingLink()) group.from = filterParent.startsWith('p:') ? filterParent : '*'
@@ -809,7 +871,7 @@ function createTagManager({ areas, replica, btn, esc, cover, render, notify, mai
     }
     render()
   }
-  return {show, act, input, reset, review, reviewAction, stage, reviewing:()=>!!preview?.batch}
+  return {show, filterBrowser, act, input, reset, review, reviewAction, stage, reviewing:()=>!!preview?.batch}
 }
 
 // Findings are hints for review, never edits. Preserve the original spellings

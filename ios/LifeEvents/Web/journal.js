@@ -196,16 +196,17 @@
     const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
     return options.map(option => option.name)
   }
+  function paintTagArea(el,name) {
+    const id = areas.indexOf(name)
+    const paint = areaArt.get(name) || areaPaint(id)
+    el.style.setProperty('--area', 'light-dark(' + paint[1] + ',' + paint[2] + ')')
+    el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
+  }
+  const tagAreaTitle = name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name
   function mountTags(container, value, required, names = tagNames()) {
     return window.JournalPeople.mount(container, {
       tagMode: true, tagPaths: hierarchy.paths, tagAreas,
-      paintFilter(el,name) {
-        const id = areas.indexOf(name)
-        const paint = areaArt.get(name) || areaPaint(id)
-        el.style.setProperty('--area', 'light-dark(' + paint[1] + ',' + paint[2] + ')')
-        el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
-      },
-      areaTitle: name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name,
+      paintFilter: paintTagArea, areaTitle: tagAreaTitle,
       label: required ? 'Tags (required)' : 'Tags',
       value, names,
     })
@@ -3382,7 +3383,7 @@
     }
   })
   let tagManager
-  const manager = () => tagManager ??= createTagManager({areas,replica,btn,esc,cover,render,notify,main})
+  const manager = () => tagManager ??= createTagManager({areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagExplorer: () => explorer.show(state.explore,stories,areas),
@@ -5149,6 +5150,10 @@
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
+    if (v === 'tagManager') {
+      manager().filterBrowser()
+      for (const el of main.querySelectorAll('[data-tm-art]')) paintTagArea(el,el.dataset.tmArt)
+    }
     if (memoryTools && !editor) mountMemoryToolbar()
     if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
     mountMap(main)

@@ -3168,6 +3168,7 @@ for (const phone of [false,true]) test('Tag Manager preview, merge, undo and sta
   const original=copy(data())
   await click('areas')
   await click('tagManager')
+  await click('tmLayout')
   assert.equal(select('.tm-item strong').textContent,'2 ›')
   await click('tmSelect','Walk')
   await click('tmPick','趣事')
@@ -5298,6 +5299,7 @@ for (const phone of [true,false]) test('Filter tags and assign a Life Area in on
   }
   await click('areas')
   await click('tagManager')
+  await click('tmLayout')
   input('area-filter','Career')
   assert.equal(action('tmSelect','Walk').hidden,true)
   assert.equal(action('tmSelect','Work').hidden,false)
@@ -5342,6 +5344,7 @@ for (const phone of [true,false]) test('Direct parent filters, reviewed multi-pa
   }
   await click('areas')
   await click('tagManager')
+  await click('tmLayout')
   input('parent-filter','p:work')
   assert.equal(action('tmSelect','Trail').hidden,false)
   assert.equal(action('tmSelect','Run').hidden,true)
@@ -5402,6 +5405,7 @@ for (const phone of [false,true]) test('Remove or replace only one direct parent
   }
   await click('areas')
   await click('tagManager')
+  await click('tmLayout')
   pick('area-filter','Career')
   await click('tmStart')
   await click('tmShown')
@@ -5605,6 +5609,7 @@ for (const phone of [false,true]) test('Usage filters and reviewed tag deletion 
   }
   await click('areas')
   await click('tagManager')
+  await click('tmLayout')
   input('usage','once')
   assert.equal(action('tmSelect','Walk').hidden,true)
   assert.equal(action('tmSelect','Keep').hidden,false)
@@ -6499,6 +6504,7 @@ for (const phone of [false,true]) test('Parent filter follows the parent life ar
   })
   await click('areas')
   await click('tagManager')
+  await click('tmLayout')
   const set=(id,value)=>{
     const el=select('#tm-'+id+'-filter')
     el.value=value
