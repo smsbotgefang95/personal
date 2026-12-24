@@ -8688,3 +8688,22 @@ for (const phone of [true,false]) test('Search opens the correct Timeline month 
   assert.ok(select('[data-timeline-body=neighbor]'))
   assert.equal(select('[data-timeline-body=first]'),null)
 })
+
+for (const phone of [false,true]) test('Imported Memory from search edits inline '+phone, async t=>{
+  const {click,select,data}=await screen(t,phone,undefined,undefined,!phone)
+  const id='sheet-import-3'
+  const original=copy(data().events.find(x=>x.id===id))
+  await click('search')
+  await click('read',id)
+  const box=select('.le-inline-story .le-note-editor')
+  assert.ok(box)
+  assert.ok(select('.le-memory-strip [data-page=areas]'))
+  assert.ok(select('[name=exactDate]'))
+  assert.equal(select('.le-memory-strip [data-page=date]').textContent,'2020')
+  box.textContent='Updated walk'
+  box.dispatchEvent(new box.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('save')
+  assert.deepEqual(copy(data().events.find(x=>x.id===id)),{...original,notes:'Updated walk'})
+  await click('read',id)
+  assert.equal(select('.le-inline-story .le-note-editor').textContent,'Updated walk')
+})

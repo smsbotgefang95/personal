@@ -1,5 +1,5 @@
 'use strict'
-window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, tagAreas, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, tagAreas, story, period, text, today, mode, journal, inline, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   let raw = mode === 'new' ? null : draft?.base ?? story?.raw
   // Display the single editable lesson separately from any journal prose.
   // Untouched legacy entries retain their exact original representation.
@@ -52,6 +52,8 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   }
 
   let promptIndex = seed?.promptIndex ?? draft?.promptIndex ?? 0
+  const draftStatus = () => `<div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
+        <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>`
   function guidance() {
     if (!guided) return ''
     const list = reviewEntries(review)
@@ -159,8 +161,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         ${guided ? '' : field('journalPlace','Location','Place or address')}
         ${field('entryTags', 'Tags (required)')}
         <div id="le-people"></div>
-        <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
-        <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
+        ${draftStatus()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>` : ''}
@@ -178,6 +179,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const notes = field('notes', decision ? 'Notes' : 'Event', decision ? 'What stood out?' : '', decision ? 5 : 10)
     const people = '<div id="le-people"></div>'
     return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'Title')}
+   ${inline ? draftStatus() : ''}
    ${decision ? dates + people : notes + '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>' + field('journalPlace','Location','Place or address')}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
@@ -371,7 +373,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       })
     }
     // Use the native input event so Return also works on the iPhone keyboard.
-    if (journal || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
+    if (journal || inline || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
       const context = journal && {focusDate:raw?.focusDate, reviewPeriod:review}
       mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context,surface})
     } else if (!mountNoteLines(notes)) {

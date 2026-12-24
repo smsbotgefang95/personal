@@ -447,7 +447,7 @@
   }
   function tags(x, actions = false, separateLinks = false) {
     const time = journalTime(x)
-    return `<div class="le-meta"><div class="le-cats">${time ? label(time, true) : ''}${separateLinks ? '' : entryLinks(x, '')}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${time ? label(time, true) : ''}${separateLinks ? '' : entryLinks(x, '')}</div>${actions ? '<div class="le-entry-tools">'+(x.journal || inlineMemory() ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -2936,10 +2936,14 @@
     buttons.forEach(button => mediaObserver.observe(button))
   }
 
+  // Imported notes share the writing surface but retain event fields and validation.
+  function importedNote(x) {
+    return !browser && x && !x.journal && !x.raw.decision && /^sheet-import-\d+$/.test(x.id)
+  }
   function inlineMemory() {
     if (!state.timelineEdit && (browser || state.view !== 'read')) return false
     const x = get(state.ref)
-    return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
+    return (x?.journal || importedNote(x)) && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
   }
   function detail() {
     const writing = inlineMemory() ? create() : ''
@@ -3900,6 +3904,7 @@
       if (key.startsWith('review:') && draft.reviewPeriod)
         return link('resumeReview', 'Continue ' + draft.reviewPeriod.kind.toLowerCase() + ' review · ' + draft.reviewPeriod.label, key)
       if (key === 'new') return link('write', 'Continue journal draft')
+      if (importedNote(get(draft.id))) return link('read', 'Continue edit · ' + displayDate(get(draft.id)), draft.id)
       if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
       return ''
     }).filter(Boolean)
@@ -3920,7 +3925,7 @@
   let drafts = {}, draftKey, draftsReadable = true, pendingDraft = Promise.resolve(true)
   const draftLocation = browser ? 'in this tab' : 'on this device'
   const isJournalEditor = () => state.view === 'new' ? state.ref === 'journal'
-    : inlineMemory() || state.view === 'edit' && get(state.ref)?.journal
+    : (inlineMemory() || state.view === 'edit') && get(state.ref)?.journal
   function loadDrafts() {
     try {
       const value = browser ? sessionStorage.getItem('life-journal-drafts') ?? '{}' : replica.drafts
@@ -3962,7 +3967,7 @@
   }
   function scheduleEdit() {
     cancelEditTimer()
-    if (!browser && !composing && draftKey?.startsWith('edit:') && editor?.raw?.entryType === 'journal')
+    if (!browser && !composing && draftKey?.startsWith('edit:') && (editor?.raw?.entryType === 'journal' || importedNote(get(state.ref))))
       editTimer = setTimeout(flushEdit, 900)
   }
   main.addEventListener('compositionstart', () => {
@@ -4068,7 +4073,7 @@
       btn('askDelete','', 'le-delete', '', 'aria-label="Delete entry" title="Delete entry"') +
       btn(editor ? 'save' : 'back','Done','le-header-save') + '</div>')
     const strip = tools.querySelector('.le-memory-strip')
-    const icon = mountWritingToolbar(tools.querySelector('.le-header-save'), false, strip)
+    const icon = mountWritingToolbar(tools.querySelector('.le-header-save'), $('#le-choices'), strip)
     tools.querySelector('.le-memory-actions .le-delete').innerHTML = icon('trash',19)
     strip.after(tools.querySelector('[data-page=format]'))
     strip.querySelector('[data-page=more]').innerHTML = icon('details',20)
@@ -4331,11 +4336,13 @@
     function refresh(event) {
       if (event?.target === form.elements.title) return
       const day = new Date(date.value+'T12:00')
-      button('date').textContent = inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
+      const yearOnly = form.elements.exactDate && !form.elements.exactDate.checked &&
+        Journal.isYearly(editor.raw) && date.value === editor.raw.date
+      button('date').textContent = yearOnly ? date.value.slice(0,4) : inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
       if (form.closest('.le-inline-story')) {
         const time = journalTime({journal:true,raw:{entryTime:entryTime.value}})
-        $('.le-inline-story .le-cats:not(.page-summary)').textContent = [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
+        $('.le-inline-story .le-cats:not(.page-summary)').textContent = yearOnly ? 'Yearly note' : [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
       }
       box.toggleAttribute('data-empty', !box.textContent.trim())
       if (event?.target !== box) refreshSummary()
@@ -4475,7 +4482,7 @@
         return
       }
       if (!form.elements.title.value.trim()) return form.elements.title.focus()
-      if (!date.value || (draftKey && !entryTime.value)) return show('date')
+      if (!date.value || (isJournalEditor() && !entryTime.value)) return show('date')
       if ($('#le-person-query[aria-invalid=true]')) show('people')
       else if (!form.elements.entryTags.value.trim()) show('tags')
     }
@@ -4681,7 +4688,7 @@
     const mode = inlineMemory() ? 'edit' : state.view
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
     const journal = isJournalEditor()
-    if (journal) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
+    if (journal || inlineMemory()) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
     const draft = draftKey && drafts[draftKey]
     if (draft) {
       for (const name of [...draft.originalAreas, ...draft.areas])
@@ -4705,7 +4712,7 @@
       period,
       text: reflections[period],
       today: today(),
-      journal, draft, draftLocation, seed: state.seed,
+      journal, inline: inlineMemory(), draft, draftLocation, seed: state.seed,
       candidates: stories.filter(x => x !== item),
       reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot,
       mode,
@@ -5093,7 +5100,7 @@
     app.removeAttribute("data-page-editor")
     phoneChrome(v)
     app.toggleAttribute('data-timeline-edit', !!state.timelineEdit)
-    const memoryTools = !!state.timelineEdit || v === 'read' && !!get(state.ref)?.journal
+    const memoryTools = inlineMemory() || v === 'read' && !!get(state.ref)?.journal
     app.toggleAttribute('data-memory-tools', memoryTools)
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav:not(.lp-body nav)')
@@ -5251,7 +5258,7 @@
   function askDelete() {
     const item = get(state.ref)
     const reading = state.view === 'read' && !editor
-    if (!item || (reading ? item.raw.decision : !inlineMemory() && state.view !== 'edit' || !item.journal || !editor)) return
+    if (!item || (reading ? item.raw.decision : !inlineMemory() && state.view !== 'edit' || (!item.journal && !importedNote(item)) || !editor)) return
     const message = (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.'
     confirmDeletion(item.raw.title || item.title, message, 'Delete entry', () => {
       const current = get(item.id)
@@ -5260,7 +5267,7 @@
         if (state.view === 'read') run('trash', item.id)
         return
       }
-      if (!editor || !current.journal) return
+      if (!editor || (!current.journal && !importedNote(current))) return
       return commitEditor(Journal.patch(current.raw, { archived: true, deletedAt: new Date().toISOString() }), true)
     })
   }
