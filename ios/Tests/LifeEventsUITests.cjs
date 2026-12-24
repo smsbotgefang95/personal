@@ -8784,3 +8784,22 @@ for (const phone of [false,true]) test('Tag Explorer keeps shared children under
   await click('tePick','books')
   assert.equal(select('.te-tree').querySelectorAll('[aria-pressed=true]').length,2)
 })
+
+for (const phone of [false, true]) test('toolbar search stays universal on Timeline and People '+phone, async t => {
+  const {click, select, action} = await screen(t, phone)
+  for (const page of ['timeline', 'people']) {
+    await click(page)
+    const button = select('.le-tools [data-do="search"]')
+    assert.equal(button.getAttribute('aria-label'), 'Search journal')
+    button.click()
+    assert.equal(action('searchScope','All').getAttribute('aria-pressed'), 'true')
+    for (const name of ['Content','Parent Tag','Tag','Life Areas','Person','Year']) assert.ok(action('searchScope',name))
+    await click('searchScope','Tag')
+    await click('browseTags')
+    assert.ok(select('.te-tree'))
+    await click('back')
+  }
+  await click('search','person')
+  assert.equal(select('.le-navtitle').textContent, 'Find a person')
+  assert.ok(!action('searchScope'))
+})

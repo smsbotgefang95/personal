@@ -598,7 +598,7 @@
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', I('search', 15) + 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}<div class="le-entries">${personRows(people())}</div>`
+    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('search', 'Find a person', 'le-ghost', 'person')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}<div class="le-entries">${personRows(people())}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
   // about an unordered pair and follows either person's subsequent rename.
@@ -3580,7 +3580,7 @@
       : v === 'search' || v === 'sync' || v === 'merge'
         ? ''
         : child
-          ? iconBtn('search', 'search', v==='people'?'Find a person':'Search journal', v==='people'?'person':'', 21)
+          ? iconBtn('search', 'search', 'Search journal', '', 21)
           : (!browser ?
             iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
               'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) +
@@ -3588,13 +3588,7 @@
             (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
-            iconBtn(
-              'search',
-              'search',
-              v === 'people' ? 'Find a person' : 'Search journal',
-              v === 'people' ? 'person' : '',
-              22,
-            )
+            iconBtn('search', 'search', 'Search journal', '', 22)
   }
   function change(view, ref = '', tab = state.tab, {confirmDelete = false, reveal = false} = {}) {
     delete state.joyReport
