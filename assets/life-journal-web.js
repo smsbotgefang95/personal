@@ -20,21 +20,7 @@
     `<svg class="le-i le-area-symbol" style="--isz:${size}px" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" aria-hidden="true"><path ${strokeWidth ? `fill="none" stroke="${color}" stroke-width="${strokeWidth}"` : 'fill-rule="evenodd"'} d="${path}"/></svg>`
   // End Life Area artwork
   const GENERIC_NEXT_ACTION = "Review and decide the next concrete action.";
-  const AREAS = [
-    "Health",
-    "Intellectual",
-    "Career",
-    "Financial",
-    "Family",
-    "Love",
-    "Parent",
-    "Social",
-    "Emotional",
-    "Character",
-    "Spiritual",
-    "Quality of Life",
-    "Life Vision",
-  ];
+  const AREAS = [...window.lifeAreaOrder, "Family"];
   const HIDDEN_SOURCE_COLUMNS = {
     Parent: new Set(["视频", "妈妈"]),
   };

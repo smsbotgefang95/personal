@@ -1469,7 +1469,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
     assert.equal(saved().areasFromTags,true)
     assert.equal(saved().area,'Social')
     assert.deepEqual(saved().areas,['Social','Career'])
-    assert.deepEqual(areas('.le-detail'),['Career','Social'])
+    assert.deepEqual(areas('.le-detail'),['Social','Career'])
     assert.equal(saved().people,'Pat')
     await click('entryText')
     assert.equal(select('#le-area-query'),null)
@@ -1497,7 +1497,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
     query().dispatchEvent(new (query().ownerDocument.defaultView.Event)('input',{bubbles:true}))
   }
   search('')
-  const lifeAreaOrder = ['Health','Character','Intellectual','Career','Financial','Love','Parent','Social','Emotional','Spiritual','Quality of Life','Life Vision']
+  const lifeAreaOrder = ['Health','Intellectual','Emotional','Spiritual','Character','Love','Parent','Social','Career','Financial','Quality of Life','Life Vision']
+  assert.deepEqual(Array.from(query().ownerDocument.defaultView.LifeAssessment.areas, a => a.journal), lifeAreaOrder)
   const artwork = el => [el.getAttribute('style'), el.querySelector('svg').outerHTML]
   const chips = () => [...find('#le-area-tags').children]
   const checkOrder = selected => {
@@ -1524,7 +1525,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
   choices()[0].click()
   checkOrder(['Social'])
   await click('choose','Career')
-  checkOrder(['Career','Social'])
+  checkOrder(['Social','Career'])
   await click('choose','Career')
   checkOrder(['Social'])
   await click('choose','Career')
@@ -1546,7 +1547,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
   finishPicker(find)
   showDetails(find,find('#le-area-query'))
   search('')
-  checkOrder(['Career','Social'])
+  checkOrder(['Social','Career'])
   assert.deepEqual(chips().map(artwork),created)
   find('#le-area-tags button[aria-label="Remove Career"]').click()
   search('')
@@ -1614,7 +1615,7 @@ for (const phone of [false,true]) test('Tag Explorer limits tags to matching ent
   const data = fixture()
   const groups = [
     ['Art','Books','Music','Travel'],
-    ['Health','Career','Social','Travel'],
+    ['Health','Social','Career','Travel'],
     ['Amy','Ben','Lin','Zoe']
   ]
   data.events = groups[0].map((entryTags,i) => ({

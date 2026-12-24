@@ -9299,7 +9299,7 @@ window.LifeAssessment = (() => {
     question: 'How satisfied am I with ' + subject + '?',
     dims:items.map(item => item && ({ name:item[0], zh:item[1], question:'How satisfied am I with ' + item[2] + '?' }))
   })
-  const areas = [
+  const areas = window.orderLifeAreas([
     area('health', 'Health & Fitness', 'my health and fitness at this stage of my life', [
       ['Physical health','身体健康','my overall physical health'],
       null, // Retired slot preserves historical answer indexes.
@@ -9396,7 +9396,7 @@ window.LifeAssessment = (() => {
       ['Planning','规划','the practical plans and milestones I have established to achieve my vision'],
       ['Execution','执行力','how consistently I translate my plans into meaningful actions and progress']
     ])
-  ]
+  ], a => a.journal)
   const levels = {Quick:'Monthly', Full:'Quarterly', Deep:'Yearly'}
   const progress = ['Improving','Stable','Declining']
   const priorities = ['High','Medium','Low']
@@ -10620,28 +10620,9 @@ window.CompassFlow = (() => {
   const iconBtn = (act, ico, label, val = '', size = 18, cls = 'le-icon', attr = '') =>
     btn(act, I(ico, size), cls, val, `aria-label="${esc(label)}" ${attr}`)
   // Reorder display copies only, including older snapshots and filtered lists.
-  const defaultAreas = [
-    'Health',
-    'Character',
-    'Intellectual',
-    'Career',
-    'Financial',
-    'Love',
-    'Parent',
-    'Social',
-    'Emotional',
-    'Spiritual',
-    'Quality of Life',
-    'Life Vision',
-  ]
+  const defaultAreas = window.lifeAreaOrder
+  const orderAreas = window.orderLifeAreas
   const areaRank = new Map(defaultAreas.map((name, i) => [name, i]))
-  const orderAreas = window.orderLifeAreas = (items, name = x => x) => {
-    const rank = value => areaRank.get(value) ?? defaultAreas.length
-    return [...items].sort((a, b) => {
-      const left = name(a), right = name(b)
-      return rank(left) - rank(right) || String(left).localeCompare(String(right), 'en')
-    })
-  }
   // Life Area artwork. Each symbol uses a single compound path on a 24-unit grid.
   const areaArt = new Map([
     ['Health', ['#00ad88','#006953','#64dfbf','M12 6C12 3 14 1 18 1Q17 6 12 6ZM12 7.7C3 3-1 13 5 21Q8 24 12 21Q16 24 19 21C25 13 21 3 12 7.7ZM8 14a1.2 2.6 0 1 0 2.4 0a1.2 2.6 0 1 0-2.4 0M13.6 14a1.2 2.6 0 1 0 2.4 0a1.2 2.6 0 1 0-2.4 0']],
