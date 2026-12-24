@@ -3124,7 +3124,7 @@ body {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-#le-journal .tm [data-related][hidden] { display:none }
+#le-journal .tm :is([data-related],#tm-action,[data-do="tmClear"])[hidden] { display:none }
 
 #le-journal .tm select { display:block; width:100%; font-size:16px; padding:10px; margin:6px 0 12px }
 #le-journal .tm input[data-tag-choice] { width:21px; height:21px; flex:none; margin:0; accent-color:var(--pine) }
