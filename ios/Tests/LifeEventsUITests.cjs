@@ -8506,3 +8506,23 @@ test('Mac Timeline photo persists while its compact preview is still rendering',
   assert.equal(bridge.change?.preview,'YWJj')
   assert.equal(requests,1)
 })
+
+for (const phone of [true,false]) test('Memory matches Timeline editor, phone='+phone, async t => {
+  const {click,select,remote,field,data} = await screen(t,phone)
+  await remote(d => Object.assign(d.events[0], {entryType:'journal',entryTags:'Walk',entryTime:'10:20'}))
+  await click('read','first')
+  const toolbar = () => select('.le-inline-story .le-entry-tools').innerHTML
+  const expected = toolbar()
+  select('.le-saved-links').open = true
+  await click('memoryDetail','first')
+  assert.equal(select('.le-stream'),null)
+  assert.equal(toolbar(),expected)
+  assert.equal(select('.le-saved-links').open,false)
+  assert.ok(select('.le-saved-links [data-do=growthMark]'))
+  assert.match(select('.page-summary').textContent,/Test person/)
+  field('title','Edited in Memory')
+  const title = select('#le-editor [name=title]')
+  title.dispatchEvent(new title.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('save')
+  assert.equal(data().events[0].title,'Edited in Memory')
+})

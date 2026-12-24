@@ -3590,14 +3590,14 @@ body {
 #le-journal .le-inline-story { display:block; min-width:0; scroll-margin-top:80px }
 #le-journal .le-inline-story::before, #le-journal .le-inline-story::after { display:none }
 #le-journal .le-inline-story .le-detail-header { scroll-margin-top:82px }
-#le-journal[data-timeline-edit] .le-detail-header .le-entry-tools {
+#le-journal[data-memory-tools] .le-inline-story .le-detail-header .le-entry-tools {
   grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px;
 }
-#le-journal[data-timeline-edit] .le-detail-header .le-memory-actions { display:contents }
-#le-journal[data-timeline-edit] .le-memory-actions [data-do=back] { grid-column:span 2; font-size:14px }
-#le-journal[data-timeline-edit] .le-memory-actions [data-do=save] { grid-column:7 }
-#le-journal[data-timeline-edit] .le-detail-header [data-page=date] { font-size:14px }
-#le-journal[data-timeline-edit] #le-editor .le-note-editor { min-height:5em }
+#le-journal[data-memory-tools] .le-inline-story .le-detail-header .le-memory-actions { display:contents }
+#le-journal[data-memory-tools] .le-inline-story .le-memory-actions [data-do=back] { grid-column:span 2; font-size:14px }
+#le-journal[data-memory-tools] .le-inline-story .le-memory-actions [data-do=save] { grid-column:7 }
+#le-journal[data-memory-tools] .le-inline-story .le-detail-header [data-page=date] { font-size:14px }
+#le-journal[data-memory-tools] .le-inline-story #le-editor .le-note-editor { min-height:5em }
 #le-journal #le-editor[data-inline] .page-options { padding:8px 0; min-width:0 }
 #le-journal #le-editor[data-inline] .lp-browse { display:none }
 #le-journal .lp-inline { display:grid; gap:6px; min-width:0; --tint:var(--soft); --line:var(--edge) }
@@ -3609,11 +3609,11 @@ body {
 #le-journal #le-editor[data-inline] #le-person-options { position:static; max-height:26dvh; box-shadow:none; box-sizing:border-box }
 #le-journal #le-editor[data-inline] #le-people .lp-find > svg { top:22px }
 #le-journal #le-editor[data-inline] #le-people .lp-clear { top:22px }
-#le-journal[data-timeline-edit] .le-detail-header .le-entry-tools [aria-expanded=true] { background:var(--paper); color:var(--accent) }
+#le-journal[data-memory-tools] .le-inline-story .le-detail-header .le-entry-tools [aria-expanded=true] { background:var(--paper); color:var(--accent) }
 #le-journal[data-timeline-edit] .le-top .le-leading:empty { display:none }
 #le-journal[data-timeline-edit] .le-stream > .le-inline-story { width:100%; box-sizing:border-box }
-#le-journal[data-timeline-edit] .le-inline-story .le-item { min-width:0 }
-#le-journal[data-timeline-edit] .le-detail-header .le-entry-tools .le-memory-actions { display:contents }
+#le-journal[data-memory-tools] .le-inline-story .le-item { min-width:0 }
+#le-journal[data-memory-tools] .le-inline-story .le-detail-header .le-entry-tools .le-memory-actions { display:contents }
 /* Inline tag labels need room for their names and selection marks. */
 #le-journal .lp-inline .lp-chips { display:flex; flex-wrap:wrap; gap:6px }
 #le-journal .lp-inline :is(.lp-chips,.lp-picked) button {

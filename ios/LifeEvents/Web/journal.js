@@ -495,16 +495,17 @@
       titleEmoji.test(segment) ? `<span class="le-title-emoji">${esc(segment)}</span>` : esc(segment)
     ).join('')
   }
+  function inlineStory(x, writing, links) {
+    return `<article class="le-inline-story le-detail">
+      <div class="le-item">
+        <div class="le-split le-detail-header">${tags(x,true,true)}</div>
+        ${writing}<div class="le-memory-map"></div>
+        <details class="le-saved-links"><summary>Saved memory links</summary>${entryFooter(x)}${links}</details>
+      </div></article>`
+  }
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
-      return `<article class="le-inline-story le-detail">
-        <div class="le-item">
-          <div class="le-split le-detail-header">${tags(x,true,true)}</div>
-          ${create()}<div class="le-memory-map"></div>
-          <details class="le-saved-links"><summary>Saved memory links</summary>${entryFooter(x)}
-            ${btn('memoryDetail','View memory','le-ghost',x.id)}
-          </details>
-        </div></article>`
+      return inlineStory(x, create(), btn('memoryDetail','View memory','le-ghost',x.id))
     }
     const quick = x.journal && !browser && state.view === 'timeline'
     const webText = browser && x.journal && state.view === 'timeline' &&
@@ -2939,7 +2940,8 @@
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${writing ? `<div class="le-split le-detail-header">${tags(x,true,true)}</div>${writing}<div class="le-memory-map"></div>` : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}`}${entryFooter(x)}${decisionInfo(x)}${savedQuarter(x)}
+    const content = writing ? '' : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${entryFooter(x)}`
+    const links = `${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -2959,7 +2961,9 @@
  ${editable ? '' : `<details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
- <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}</div>`
+ <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}`
+    if (writing) return `<div class="le-length">${inlineStory(x, writing, links)}</div>`
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${content}${links}</div>`
   }
   const scopes = ['All', 'Content', 'Parent Tag', 'Tag', 'Life Areas', 'Person', 'Year']
   let scope = 'All'
@@ -4076,7 +4080,7 @@
     if (isReviewEntry(editor?.raw ?? get(state.ref)?.raw) ||
         (state.view === 'new' && (state.seed?.reviewPeriod || drafts[draftKey]?.reviewPeriod)))
       strip.querySelector('[data-page=people]').style.display = 'none'
-    if (state.timelineEdit) {
+    if (strip.closest('.le-inline-story')) {
       strip.insertAdjacentHTML('afterbegin',tool('date','Edit date and time','Date'))
       done.parentElement.insertAdjacentHTML('afterbegin',btn('back','Close','le-ghost'))
     } else $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
@@ -4308,7 +4312,7 @@
       const day = new Date(date.value+'T12:00')
       button('date').textContent = inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
-      if (state.timelineEdit) {
+      if (form.closest('.le-inline-story')) {
         const time = journalTime({journal:true,raw:{entryTime:entryTime.value}})
         $('.le-inline-story .le-cats:not(.page-summary)').textContent = [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
       }
