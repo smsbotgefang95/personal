@@ -3711,3 +3711,25 @@ body {
     font-size:0; letter-spacing:0; gap:0; width:44px; justify-content:center;
   }
 }
+
+#le-journal .le-guide:has(.annual-review) { max-width: 1040px }
+#le-journal .annual-review { display:grid; grid-template-columns: minmax(165px,22%) minmax(0,1fr); gap:24px; margin:24px 0 }
+#le-journal .annual-areas { display:flex; flex-direction:column; gap:2px }
+#le-journal .annual-areas button { text-align:left; border-radius:10px; padding:8px; white-space:nowrap }
+#le-journal .annual-areas small { margin-right:10px; opacity:.72 }
+#le-journal .annual-areas button[aria-pressed=true] { background:var(--shade); color:var(--pine); font-weight:700 }
+#le-journal .annual-stats { display:flex; background:var(--shade); border-radius:14px; margin:18px 0; padding:16px 0; font-size:13px }
+#le-journal .annual-stats div { flex:1; padding:0 4% }
+#le-journal .annual-stats div + div { border-left:1px solid var(--edge) }
+#le-journal .annual-stats strong { display:block; font:clamp(22px,3vw,32px) var(--book); color:var(--pine) }
+#le-journal .annual-review details { border-bottom:1px solid var(--edge) }
+#le-journal .annual-review summary { cursor:pointer; padding:14px 0; list-style:none }
+#le-journal .annual-review summary::-webkit-details-marker { display:none }
+#le-journal .annual-review summary::before { content:'+'; float:right; color:var(--pine) }
+#le-journal .annual-review details[open] summary::before { content:'−' }
+#le-journal .annual-text { white-space:pre-wrap; line-height:1.55 }
+@media(max-width:740px){
+  #le-journal .annual-review { display:block }
+  #le-journal .annual-areas { flex-direction:row; overflow-x:auto; margin-bottom:16px }
+  #le-journal .annual-stats div { padding:0 2% }
+}

@@ -1084,6 +1084,58 @@
       link('xpTransform','Personal growth','transformation-'+period.kind+'-'+period.start)+
       link('pvPage','Values','integrity')+link('rcReview','Relationships',period.kind+' · '+period.start)+'</div>')
   }
+  function annualCard(year, notes) {
+    const names = orderAreas(uniq(notes.flatMap(x => x.tags.map(i => areas[i]))))
+    return btn('annual', `<span><span class="le-name">${esc(year)} Annual Review</span>
+      <span class="le-mini">${notes.length} yearly note${notes.length===1?'':'s'} · ${names.map(esc).join(' · ')}</span>
+      </span>${I('right',16)}`, 'le-compact', year)
+  }
+
+  // Only summarize explicit measures in the selected notes. Keep the source text intact.
+  function annualStats(notes) {
+    const measures = [
+      ['Average sleep score', /睡眠平均分[：:]\s*(\d+(?:\.\d+)?)/],
+      ['Asleep before 9 pm', /9点之前睡觉[：:]\s*(\d+(?:\.\d+)?%)/],
+      ['Exercise tracking', /锻炼追踪[：:\s•-]*(\d+(?:\.\d+)?%)/],
+    ]
+    const stats = measures.map(([label, pattern]) => {
+      const values = notes.map(x => x.note.match(pattern)?.[1]).filter(Boolean)
+      return values.length===1 ? `<div><strong>${values[0]}</strong>${label}</div>` : ''
+    }).join('')
+    return stats ? '<div class="annual-stats">'+stats+'</div>' : ''
+  }
+
+  function annualReview(year) {
+    const notes = byPeriod(year+'-00')
+    const grouped = new Map(defaultAreas.map(name => [name, []]))
+    for (const x of notes) {
+      const names = x.tags.map(i => areas[i]).filter(name => grouped.has(name))
+      for (const name of names.length ? names : ['Unassigned']) {
+        if (!grouped.has(name)) grouped.set(name, [])
+        grouped.get(name).push(x)
+      }
+    }
+    const selected = grouped.has(state.annualArea) ? state.annualArea :
+      [...grouped].find(([,items]) => items.length)?.[0] || defaultAreas[0]
+    const list = grouped.get(selected)
+    const menu = [...grouped.keys()].map((name,i) => btn('annualArea',
+      '<small>'+String(i+1).padStart(2,'0')+'</small>'+esc(name),'',name,
+      'aria-pressed="'+(selected===name)+'"')).join('')
+    const rows = list.map((x,i) => {
+      const key = 'annual-'+x.id
+      const open = state.groups?.[key] ?? (i===0)
+      return `<details data-group="${esc(key)}" ${open?'open':''}>
+        <summary><strong>${esc(x.topic || x.title)}</strong> <span class="le-mini">${x.entryTags.map(esc).join(' · ')}</span></summary>
+        <div class="annual-text">${prose(x,x.note)}</div>${link('read','Open note',x.id)}
+      </details>`
+    }).join('')
+    return `<section class="annual-review"><div class="annual-areas" role="group" aria-label="Life areas">${menu}</div>
+      <div><h2>${esc(year)} Annual Review</h2>${annualStats(list)}
+      <div class="le-split"><h3>${esc(selected)} · ${list.length}</h3>
+      ${list.length>1?btn('annualToggle','Expand all','le-ghost'):''}</div>
+      ${rows || '<p class="le-mini">No yearly notes in this area.</p>'}</div></section>`
+  }
+
   function guide() {
     const period = reviewPeriod(state.ref, state.anchor)
     const summary = reviewSummary(period)
@@ -1100,6 +1152,7 @@
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
+      ${period.kind==='Yearly' && !state.comparing ? annualReview(period.label) : ''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
       <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${list.length?memories(list.length)+' · '+list.filter(x=>x.fav).length+' bookmarked':'No memories recorded for this period.'}</p>
         <div class="le-row">${btn('begin', title, 'le-go')}
@@ -3524,6 +3577,7 @@
     state = { view: tab, ref: '', tab, period: state.period, year: state.year, flash: state.flash }
   }
   function jump(type, p) {
+    if (type === 'period') delete state.returnEntry
     state[type] = p
     if (type === 'period') state.year = p.slice(0, 4)
   }
@@ -3848,7 +3902,12 @@
       return ''
     }).filter(Boolean)
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
-    const show = list.map(x => keepEditor && x.id === state.ref
+    // Search and Open note target a single editable source, even after revealEntry clears.
+    const focused = list.find(x => x.id === (state.timelineEdit ? state.ref : state.returnEntry))
+    const annual = /^[1-9]\d{3}-00$/.test(p) && list.length
+    const show = annual && !focused
+      ? [annualCard(p.slice(0,4), list)]
+      : (annual ? [focused] : list).map(x => keepEditor && x.id === state.ref
       ? '<template data-active-story></template>'
       : meta.has(x.id) && (browser || !timelineNote(x)) ? compact(x, true) : entry(x))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
@@ -5494,6 +5553,23 @@
           offset = scroller.scrollTop
           break
         }
+        case 'annual':
+          change('guide','Yearly','year')
+          state.anchor = value+'-01-01'
+          state.year = value
+          break
+        case 'annualArea':
+          state.annualArea = value
+          render(scroller.scrollTop)
+          main.querySelector('.annual-areas [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+          return
+        case 'annualToggle': {
+          const rows = [...main.querySelectorAll('.annual-review details')]
+          const expand = rows.some(row => !row.open)
+          for (const row of rows) row.open = expand
+          main.querySelector('[data-do=annualToggle]').textContent = expand ? 'Collapse all' : 'Expand all'
+          return
+        }
         case 'guide': {
           const anchor = reviewAnchor()
           if (state.view !== 'guide') change('guide', value)
@@ -5900,6 +5976,9 @@
     const el=event.target
     if(el.matches('details[data-group]') && main.contains(el)){
       state.groups={...state.groups,[el.dataset.group]:el.open}
+      const annual = el.closest('.annual-review')
+      const toggle = annual?.querySelector('[data-do=annualToggle]')
+      if (toggle) toggle.textContent = annual.querySelector('details:not([open])') ? 'Expand all' : 'Collapse all'
     }
   },true)
   // List labels and paragraph gaps in the reader aren't editable characters.

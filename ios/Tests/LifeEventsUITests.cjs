@@ -8734,3 +8734,33 @@ for (const phone of [false,true]) for (const kind of ['year','event','daily','mo
     }
   })
 }
+
+for (const phone of [false,true]) test('Annual review grouping and original tags '+phone, async t=>{
+  const {bridge,select,click,data}=await screen(t,phone,undefined,undefined,!phone)
+  bridge.publish(d=>{
+    d.events.push({id:'sheet-import-99',area:'Health',areas:['Social'],date:'2020-12-31',
+      sourceColumn:'Sleep',entryTags:'Sleep, Habit',notes:'睡眠平均分：80'})
+    d.events.push({id:'sheet-import-98',area:'Career',date:'2019-12-31',notes:'Previous year'})
+  })
+  await bridge.tick()
+  const original=copy(data().events)
+  for(const year of ['2019','2020']){
+    changeControl(select('#le-period'),year+'-00')
+    assert.equal(select('.le-stream').querySelectorAll('[data-do=annual]').length,1)
+    assert.equal(select('.le-stream [data-do=read]'),null)
+    assert.match(select('.le-stream').textContent,new RegExp(year+' Annual Review'))
+  }
+  await click('annual','2020')
+  assert.deepEqual([...select('.annual-areas').children].map(b=>b.dataset.value),lifeAreaOrder)
+  assert.equal(select('.annual-review').querySelectorAll('details').length,2)
+  assert.match(select('.annual-review').textContent,/Sleep · Habit/)
+  assert.equal(select('.annual-stats strong').textContent,'80')
+  await click('annualToggle')
+  assert.equal(select('.annual-review').querySelectorAll('details[open]').length,2)
+  await click('annualArea','Social')
+  assert.equal(select('.annual-review').querySelectorAll('details').length,1)
+  assert.deepEqual(copy(data().events),original)
+  await click('read','sheet-import-99')
+  assert.ok(select('[data-timeline-body="sheet-import-99"]'))
+  assert.equal(select('[data-timeline-body="sheet-import-3"]'),null)
+})
