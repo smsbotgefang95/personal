@@ -6528,6 +6528,11 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     const value = 'p:'+key(n)
     return '<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>#'+esc(n)+'</option>'
   }).join('')
+  const matchesNewArea = tag => !area || tag.area === area
+  function newParentOptions(list) {
+    const names = [...list.values()].filter(matchesNewArea).map(t=>t.name).sort((a,b)=>a.localeCompare(b))
+    return '<option value="">No parent</option>' + parentOptions(names,newParent)
+  }
   function parentFilterOptions(list) {
     const used = new Set([...list.values()].flatMap(t=>t.parents || []).map(key))
     const eligible = [...list.values()].filter(t=>used.has(key(t.name)) &&
@@ -6785,10 +6790,11 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
       <p class="le-mini">Journal entries use the Life Areas of their tags.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
+      ${areaPicker()}
       <label>Parent tag (optional)<select id="tm-new-parent" style="display:block;width:100%;font-size:16px;padding:10px">
-        <option value="">No parent</option>${parentOptions([...list.values()].map(t=>t.name).sort((a,b)=>a.localeCompare(b)),newParent)}</select></label>
+        ${newParentOptions(list)}</select></label>
       <p class="le-mini">If the parent has a Life Area, the new tag inherits it.</p>
-      ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
+      <div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
     if (source) {
       const entry = list.get(key(source))
       if (!entry) return wrap('<p>Tag no longer available.</p>' + cancel)
@@ -6922,7 +6928,14 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         row.hidden = !key(row.dataset.value).includes(key(el.value.trim()))
     }
     if (el.id === 'tm-new-parent') newParent = el.value
-    if (el.id === 'tm-area') area = el.value
+    if (el.id === 'tm-area') {
+      area = el.value
+      if (adding) {
+        const picker = main.querySelector('#tm-new-parent')
+        picker.innerHTML = newParentOptions(index(visible(replica.view.data)))
+        newParent = picker.value
+      }
+    }
     if (el.id === 'tm-name') target = el.value
     if (group && el.hasAttribute('data-tag-choice')) {
       const id = key(el.parentElement.dataset.value)
@@ -7122,7 +7135,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       if (!adding && !existing) return notify('Tag no longer available.')
       if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
       const parent = adding && newParent && list.get(newParent.slice(2))
-      if (adding && newParent && !parent) return notify('Parent unavailable. Select again.')
+      if (adding && newParent && (!parent || !matchesNewArea(parent))) return notify('Parent unavailable. Select again.')
       const tag = {...before.find(t=>key(t.name)===key(name)),name,area}
       if (parent) {
         tag.parents = [parent.name]
