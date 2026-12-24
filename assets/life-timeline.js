@@ -6512,7 +6512,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
   let sourceRevision, source = '', target = '', search = '', alpha = false, preview, last, busy = false
   let converting = false, person = '', replacement = '', allowEmpty = false
   const tags = e => Journal.entryTags(e.entryTags)
-  let adding = false, area = ''
+  let adding = false, area = '', newParent = ''
   const usageOptions = [
     ['all','All usage',()=>true],['unused','Unused',n=>n===0],['used','Used',n=>n>0],
     ['once','Used once',n=>n===1],['few','2–5 entries',n=>n>=2 && n<=5],
@@ -6655,6 +6655,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     filterParent = ''
     links = null
     adding = false
+    newParent = ''
     area = ''
     cleanup = false
     finding = null
@@ -6769,7 +6770,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
         <p>${preview.catalog && !rows.length ? 'Only the tag directory changes. Manual Life Areas stay in place.' : rows.length+(rows.length===1?' journal entry':' journal entries')+' will change.'} ${preview.conversion ? 'Check the name and tags on each entry.' : preview.catalog ? '' : 'Only tags will be updated.'}</p>
         <p class="le-mini">${undo ? 'Restores the original spelling and order.' : 'Undo is available on this device until the next tag operation or app reload.'}</p>
         ${stale ? '<p role="alert">Journal changed. Sync and preview again.</p>' : ''}
-        <div class="le-row">${cancel}${(preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : preview.deletion ? 'Confirm deletion' : 'Apply changes',
+        <div class="le-row">${cancel}${(adding || preview.conversion || finding) && !undo ? btn('tmRevise','Edit choices','le-ghost') : ''}${btn('tmApply', busy ? 'Saving…' : undo ? 'Confirm undo' : preview.deletion ? 'Confirm deletion' : 'Apply changes',
           'le-go', '', stale || busy ? 'disabled' : '')}</div>
         ${(preview.assignmentChanges || []).map(c=>'<p>#'+esc(c.name)+' · '+esc(c.from || 'Unassigned')+' → '+esc(c.to || 'Unassigned')+'</p>').join('')}
         ${rows.map(r => `<article class="le-block"><small>${esc(r.date)}</small>
@@ -6784,6 +6785,9 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       <option value="">Unassigned</option>${window.orderLifeAreas(areas).map(a=>'<option '+(area===a?'selected':'')+'>'+esc(a)+'</option>').join('')}</select></label>
       <p class="le-mini">Journal entries use the Life Areas of their tags.</p>`
     if (adding) return wrap(`<h2>Add tag</h2><label>Tag name<input id="tm-name" maxlength="100" value="${esc(target)}"></label>
+      <label>Parent tag (optional)<select id="tm-new-parent" style="display:block;width:100%;font-size:16px;padding:10px">
+        <option value="">No parent</option>${parentOptions([...list.values()].map(t=>t.name).sort((a,b)=>a.localeCompare(b)),newParent)}</select></label>
+      <p class="le-mini">If the parent has a Life Area, the new tag inherits it.</p>
       ${areaPicker()}<div class="le-row">${cancel}${btn('tmSave','Preview new tag','le-go')}</div>`)
     if (source) {
       const entry = list.get(key(source))
@@ -6917,6 +6921,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       for (const row of main.querySelectorAll('[data-do="tmPerson"]'))
         row.hidden = !key(row.dataset.value).includes(key(el.value.trim()))
     }
+    if (el.id === 'tm-new-parent') newParent = el.value
     if (el.id === 'tm-area') area = el.value
     if (el.id === 'tm-name') target = el.value
     if (group && el.hasAttribute('data-tag-choice')) {
@@ -7116,8 +7121,16 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       if (adding && existing) return notify('That tag already exists.')
       if (!adding && !existing) return notify('Tag no longer available.')
       if (!adding && (existing.area || '')===area) return notify('Choose a different Life Area.')
-      catalog = [...without(name),{...before.find(t=>key(t.name)===key(name)),name,area}]
-      label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
+      const parent = adding && newParent && list.get(newParent.slice(2))
+      if (adding && newParent && !parent) return notify('Parent unavailable. Select again.')
+      const tag = {...before.find(t=>key(t.name)===key(name)),name,area}
+      if (parent) {
+        tag.parents = [parent.name]
+        tag.area = parent.area || area
+      }
+      catalog = [...without(name),tag]
+      label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (tag.area || 'Unassigned')
+        + (parent ? ' · Parent #' + parent.name : '')
         + ' · ' + (existing?.count || 0) + ' current journals'
     } else if (conversion) {
       if (list.get(key(source))?.parents?.length || children(list,source).length) return notify('Unlink this tag before converting it.')
@@ -13521,12 +13534,12 @@ window.CompassFlow = (() => {
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
  <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}`
   }
-  const scopes = ['All', 'Content', 'Life Areas', 'Parent Tag', 'Tag', 'Person', 'Year']
+  const scopes = ['All', 'Content', 'Life Areas', 'Tag', 'Person', 'Year']
   let scope = 'All'
   let excluding = false
   const memoryFilters = new Map()
   const exclusions = []
-  const groupLabels = {All: 'terms', Content: 'terms', Tag: 'tags', Person: 'people', 'Parent Tag': 'parent tags', 'Life Areas': 'life areas', Year: 'years'}
+  const groupLabels = {All: 'terms', Content: 'terms', Tag: 'tags', Person: 'people', 'Life Areas': 'life areas', Year: 'years'}
   const textScope = name => name === 'All' || name === 'Content'
   const multiple = name => Object.hasOwn(groupLabels, name)
   function pinnedIncludes(name) {
@@ -13535,41 +13548,20 @@ window.CompassFlow = (() => {
   function searchValues(x, field, filters = memoryFilters) {
     // An exclusion checks the whole memory, even tags outside the included branch.
     const tag = filters?.get('Tag')
-    const parent = filters?.get('Parent Tag')
     const manual = x.journal && x.manualTags.length > 0
     // Manual areas apply to the entire journal, across all tag branches.
     if (manual && field === 'Life Areas') return x.manualTags.map(i => areas[i])
     const area = manual ? null : filters?.get('Life Areas')
-    if (field === 'Life Areas' && parent) {
-      // A memory may span several areas. Resolve the selected parent's own assignment.
-      return searchValues(x, 'Parent Tag', filters)
-        .filter(name => matchesValue(name, parent))
-        .map(name => tagAreas.get(name.toLowerCase()))
-        .filter(Boolean)
-    }
-    if (tag && (field === 'Parent Tag' || field === 'Life Areas')) {
+    if (tag && field === 'Life Areas') {
       // Resolve these facets from matching tags, never from unrelated tags on the memory.
       const keys = searchValues(x, 'Tag', filters).filter(name => matchesValue(name, tag))
         .map(name => name.toLowerCase())
-      if (field === 'Life Areas') return keys.map(key => tagAreas.get(key)).filter(Boolean)
-      return keys.flatMap(key => tagAncestors.get(key) || [])
-        .filter(name => !area || matchesValue(tagAreas.get(name.toLowerCase()), area))
+      return keys.map(key => tagAreas.get(key)).filter(Boolean)
     }
     switch (field) {
       case 'Content': return [x.title, x.note, x.detail, x.lesson, x.next]
-      case 'Tag':
-      case 'Parent Tag': {
-        if (field === 'Tag' && !area && !parent) return x.filterTags
-        return x.filterTags.filter(name => {
-          const key = name.toLowerCase()
-          if (field === 'Parent Tag' && !parentTags.has(key)) return false
-          // A memory can span several areas and unrelated tag branches.
-          if (area && !matchesValue(tagAreas.get(key), area)) return false
-          if (field === 'Parent Tag' || !parent) return true
-          return tagAncestors.get(key)?.some(ancestor => matchesValue(ancestor, parent) &&
-            (!area || matchesValue(tagAreas.get(ancestor.toLowerCase()), area)))
-        })
-      }
+      case 'Tag': return area ? x.filterTags.filter(name =>
+        matchesValue(tagAreas.get(name.toLowerCase()), area)) : x.filterTags
       case 'Life Areas': return x.tags.map(i => areas[i])
       case 'Person': return x.people
       case 'Year': return [x.date.slice(0, 4)]
@@ -13666,9 +13658,6 @@ window.CompassFlow = (() => {
       const matched = matchesFilter(x, current, excluding ? null : memoryFilters)
       return excluding ? !matched : matched
     })
-    const scopedTags = !excluding && ((scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))) ||
-      (scope === 'Parent Tag' && memoryFilters.has('Tag')))
-    const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, (scopedTags || (excluding && scope === 'Tag' && current)) ? choices.size : 8)
     function suggestion(value) {
       const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
       const name = esc(value)
@@ -13679,24 +13668,33 @@ window.CompassFlow = (() => {
     const container = $('#le-suggestions')
     if (browsingTags) return matches
     if (scope !== 'Tag') {
-      container.innerHTML = optionsForSearch.map(suggestion).join('')
+      const options = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, 8)
+      container.innerHTML = options.map(suggestion).join('')
       return matches
     }
-    const groups = new Map()
-    const parent = !excluding && memoryFilters.get('Parent Tag')
-    for (const value of optionsForSearch) {
-      const paths = hierarchy.paths(value).filter(path =>
-        !parent || path.slice(0, -1).some(name => matchesValue(name, parent)))
-      const parents = new Set(paths.map(path => path.at(-2)))
-      if (!parents.size) parents.add(undefined)
-      for (const name of parents) {
-        if (!groups.has(name)) groups.set(name, [])
-        groups.get(name).push(value)
+    // Keep every path for shared children. Ancestors outside the current
+    // choices provide context without reintroducing filtered-out buttons.
+    const roots = new Map()
+    for (const value of choices) {
+      for (const path of hierarchy.paths(value)) {
+        let branch = roots
+        for (const name of path) {
+          const key = name.toLowerCase()
+          if (!branch.has(key)) branch.set(key, {name, children: new Map()})
+          const node = branch.get(key)
+          if (name === value) node.value = value
+          branch = node.children
+        }
       }
     }
-    container.innerHTML = [...groups].sort(([a], [b]) => (a || '').localeCompare(b || ''))
-      .map(([name, values]) => `<section class="le-search-group"><h3 class="le-mini">${esc(name || 'Top-level tags')}</h3>
-        <div class="le-search-row">${values.map(suggestion).join('')}</div></section>`).join('')
+    function tagList(branch) {
+      if (!branch.size) return ''
+      const nodes = [...branch.values()].sort((a,b) => a.name.localeCompare(b.name))
+      return '<ul>' + nodes.map(({name, value, children}) =>
+        `<li>${value ? suggestion(value) : '<span class="le-mini">' + esc(name) + '</span>'}${tagList(children)}</li>`
+      ).join('') + '</ul>'
+    }
+    container.innerHTML = tagList(roots)
     return matches
   }
   function matchesValue(value, {term, exact, items, symptomAlias}) {
@@ -13710,7 +13708,7 @@ window.CompassFlow = (() => {
     return values.some(value => matchesValue(value, filter))
   }
   function queryFilter(value, exact = false) {
-    const text = ['All', 'Tag', 'Parent Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
+    const text = ['All', 'Tag'].includes(scope) ? value.trim().replace(/^[#＃]+/, '').trim() : value.trim()
     if (!text) return null
     const term = text.toLowerCase()
     const filter = {name: scope, text, term, exact}
@@ -14294,7 +14292,7 @@ window.CompassFlow = (() => {
     return lines.join('\n')
   }
 
-  let hierarchy, parentTags, tagAncestors
+  let hierarchy
   let tagAreas = new Map()
   function story(raw) {
     const { id, date, area } = raw
@@ -14370,10 +14368,6 @@ window.CompassFlow = (() => {
     reflections = data.reflections
     meta.clear()
     hierarchy = tagGraph(data.tagCatalog)
-    // expand includes the tag itself first. A parent does not belong to itself.
-    tagAncestors = new Map((data.tagCatalog || []).map(t =>
-      [t.name.toLowerCase(), hierarchy.expand([t.name]).slice(1)]))
-    parentTags = new Set((data.tagCatalog || []).flatMap(t => t.parents?.length ? t.parents : t.area ? [t.name] : []).map(name => name.toLowerCase()))
     tagAreas = new Map(resolveTagAreas(data.tagCatalog).catalog.map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))

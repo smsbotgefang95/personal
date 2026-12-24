@@ -1861,3 +1861,20 @@ for (const phone of [false,true]) test('Retired ratings stay out of Insights and
   assert.deepEqual([...form.querySelectorAll('select')].map(x=>x.name),['answer2','answer3','answer4','answer5'])
   assert.equal(server.revision,7)
 })
+
+for (const phone of [false,true]) test('Search nests children in one Tag scope, phone='+phone, async t => {
+  const data = fixture()
+  data.tagCatalog = [{name:'Fitness'}, {name:'Running', parents:['Fitness']}]
+  Object.assign(data.events[0], {entryType:'journal', entryTags:'Running'})
+  const {click,get} = await screen(t,{phone,data})
+  await click('search')
+  const scopes = [...get('#le-journal').querySelectorAll('[data-do="searchScope"]')]
+  assert.deepEqual(scopes.filter(b => b.textContent.includes('Tag')).map(b => b.textContent), ['Tag'])
+  await click('searchScope','Tag')
+  const child = get('#le-suggestions li li button[data-value="Running"]')
+  assert.equal(child.closest('ul').parentElement.firstElementChild.textContent,'Fitness')
+  await click('searchExact','Fitness')
+  assert.match(get('#le-found').textContent, /^1 memory/)
+  await click('searchExact','Running')
+  assert.match(get('#le-found').textContent, /^1 memory/)
+})
