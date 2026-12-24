@@ -112,6 +112,12 @@ If deploy prompts for a sudo password, the server-side sudoers rule is missing o
 
 When adding or replacing food pictures in Smart Shopping, use a square (1:1) image with a genuinely transparent background (alpha channel), no background color, and no colored tile behind the picture. Apply this default without asking the operator to repeat it.
 
+## Life Compass server-side sync
+
+- For every authorized server-side change to shared Life Compass data, including tags, imports and repairs, use the running journal service’s normal save and notification flow. Each successful save must call `life_journal.published(...)` in the running service to wake active clients and queue silent sync notifications for all registered devices, including the Mac and iPhone.
+- Never write `journal.json` directly, call `life_journal.save(...)` alone or rely on a short-lived script’s notification queue. If the normal flow is unavailable, report the blocker before writing.
+- Verify the saved revision and check each device’s sync confirmation separately. Report any pending or unverified device. A queued or accepted notification alone does not confirm sync.
+
 ## Life Events updates
 
 Preserve the approved Soft Gold icon with an amber sun, deep green upper leaves, sage lower leaves and warm ivory background on both Mac and iPhone. The original Personal workspace contains the approved assets and checksum manifest.
