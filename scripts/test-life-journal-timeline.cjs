@@ -1283,6 +1283,32 @@ for (const phone of [false, true]) test('compact Add tag opens the journal edito
   assert.ok(get('[name=entryTags]'))
 })
 
+for (const phone of [false, true]) test('Web Untagged Review stages Timeline tags before applying, phone=' + phone, async t => {
+  const data = fixture()
+  data.tagCatalog = [{name:'Exercise',area:'Health'}, {name:'Walk',parents:['Exercise'],area:'Health'}]
+  const { get, click, server } = await screen(t, {phone,data})
+  await click('untagged')
+  const row = get('.le-stream .le-story [data-do=urTags][data-value=first]').closest('article')
+  assert.ok(row.querySelector('.le-date'))
+  assert.match(row.querySelector('.le-note').textContent,/中文/)
+  for (const cancel of [true,false]) {
+    await click('urTags','first')
+    const dialog = get('dialog.lp-browser[open]')
+    const walk = [...dialog.querySelectorAll('.lp-groups button')].find(b=>b.textContent==='Walk')
+    walk.click()
+    dialog.querySelector(cancel ? '.lp-top button' : '.lp-top button:last-child').click()
+    assert.equal(get('[data-do=urPreview]').disabled,cancel)
+  }
+  assert.match(row.querySelector('.le-link-values').textContent,/Health.*#Exercise.*#Walk/)
+  await click('urPreview')
+  assert.equal(server.data.events[0].entryTags,undefined)
+  await click('tmApply')
+  assert.equal(server.data.events[0].entryTags,'Walk')
+  await click('tmUndo')
+  await click('tmApply')
+  assert.equal(server.data.events[0].entryTags,undefined)
+})
+
 for (const phone of [false, true]) test('compact review link includes earlier years, phone=' + phone, async t => {
   const data = fixture()
   data.events[2].entryType = 'journal'
@@ -1297,7 +1323,7 @@ for (const phone of [false, true]) test('compact review link includes earlier ye
   const next = get('#le-review-area')
   next.value = 'Social'
   next.dispatchEvent(new next.ownerDocument.defaultView.Event('change',{bubbles:true}))
-  assert.equal(get('.le-block .le-missing-tag[data-value="older"]').textContent, 'Add tags')
+  assert.equal(get('.le-story .le-missing-tag[data-value="older"]').textContent, 'Open full editor')
   await click('edit', 'older')
   assert.ok(get('[name=entryTags]'))
 })
