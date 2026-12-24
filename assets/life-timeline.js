@@ -13655,14 +13655,33 @@ window.CompassFlow = (() => {
     const scopedTags = !excluding && ((scope === 'Tag' && (memoryFilters.has('Life Areas') || memoryFilters.has('Parent Tag'))) ||
       (scope === 'Parent Tag' && memoryFilters.has('Tag')))
     const optionsForSearch = scope === 'Life Areas' ? orderAreas(choices) : [...choices].sort().slice(0, (scopedTags || (excluding && scope === 'Tag' && current)) ? choices.size : 8)
-    $('#le-suggestions').innerHTML = optionsForSearch
-      .map(value => {
-        const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
-        const name = esc(value)
-        if (scope !== 'Life Areas') return btn('searchExact', name, 'le-ghost', value, label)
-        const id = areas.indexOf(value)
-        return btn('searchExact', areaIcon(id) + name, 'le-tag', value, `${label} style="${badgePaint(id)}"`)
-      }).join('')
+    function suggestion(value) {
+      const label = excluding ? `aria-label="Exclude ${esc(value)}"` : ''
+      const name = esc(value)
+      if (scope !== 'Life Areas') return btn('searchExact', name, 'le-ghost', value, label)
+      const id = areas.indexOf(value)
+      return btn('searchExact', areaIcon(id) + name, 'le-tag', value, `${label} style="${badgePaint(id)}"`)
+    }
+    const container = $('#le-suggestions')
+    if (scope !== 'Tag') {
+      container.innerHTML = optionsForSearch.map(suggestion).join('')
+      return matches
+    }
+    const groups = new Map()
+    const parent = !excluding && memoryFilters.get('Parent Tag')
+    for (const value of optionsForSearch) {
+      const paths = hierarchy.paths(value).filter(path =>
+        !parent || path.slice(0, -1).some(name => matchesValue(name, parent)))
+      const parents = new Set(paths.map(path => path.at(-2)))
+      if (!parents.size) parents.add(undefined)
+      for (const name of parents) {
+        if (!groups.has(name)) groups.set(name, [])
+        groups.get(name).push(value)
+      }
+    }
+    container.innerHTML = [...groups].sort(([a], [b]) => (a || '').localeCompare(b || ''))
+      .map(([name, values]) => `<section class="le-search-group"><h3 class="le-mini">${esc(name || 'Top-level tags')}</h3>
+        <div class="le-search-row">${values.map(suggestion).join('')}</div></section>`).join('')
     return matches
   }
   function matchesValue(value, {term, exact, items, symptomAlias}) {
