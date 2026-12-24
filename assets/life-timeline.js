@@ -6505,7 +6505,7 @@ function resolveTagAreas(catalog = []) {
 
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
-function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
+function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
   const visible = (data,includeOlder=false) => data.events.filter(e =>
     (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
@@ -6581,20 +6581,15 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
         <span><small>${esc(e.date || '')}</small><br><strong>${esc(e.title || 'Journal entry')}</strong>
         <br>${esc((e.notes||'').slice(0,120))}<br><small>${esc(e.entryTags)}</small></span></label>`).join('')}`
   }
-  // Review choices stay in memory. Only the shared reviewed transaction can
-  // publish a batch, and only entries with an explicit choice are included.
-  const choices = new Map()
-  let page = 0, size = 10, batchRows = [], clearing = false
+  let page = 0, size = 10, batchRows = []
   function review(stories,all,missing,filter) {
-    const ids = new Set(all.map(x=>x.id))
-    for (const id of choices.keys()) if (!ids.has(id)) choices.delete(id)
     if (preview?.batch) return show()
     const pages = Math.max(1,Math.ceil(missing.length/size))
     page = Math.min(page,pages-1)
     const start = page*size
     batchRows = missing.slice(start,start+size)
     cover('Untagged Review',missing.length+' remaining · All years')
-    const undo = last?.batch ? `<div class="le-block">Tagged ${last.rows.length} entries
+    const undo = last?.batch ? `<div class="le-block">Tagged 1 entry
       ${btn('tmUndo','Preview undo','le-ghost')}</div>` : ''
     if (!all.length) return '<div class="le-length tm">'+undo+'<p>All visible memories have tags.</p></div>'
     const directory = new Map()
@@ -6604,68 +6599,35 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
     const controls = `<div class="le-row ur-controls">
       ${btn('urPrev','Previous','le-ghost','',page===0?'disabled':'')}
       <span>Batch ${page+1} of ${pages}</span>
-      ${btn('urNext','Next','le-ghost','',page+1===pages?'disabled':'')}</div>
-      <div class="le-row">${btn('urPreview','Preview choices ('+choices.size+')','le-go','',choices.size?'':'disabled')}
-      ${btn('urClear',clearing?'Confirm clear all':'Clear choices','le-ghost','',choices.size?'':'disabled')}</div>`
+      ${btn('urNext','Next','le-ghost','',page+1===pages?'disabled':'')}</div>`
     return `<div class="le-length tm ur">${undo}${filter}
       ${missing.length ? '' : '<p>No untagged memories in this area.</p>'}
       <div class="le-row">Entries per batch
         ${[5,10,20].map(n=>btn('urSize',String(n),size===n?'le-go':'le-ghost',n,'aria-pressed="'+(size===n)+'"')).join('')}</div>
-      <p>Tap the tag icon or a suggestion to choose tags. Leave entries blank to skip. Preview includes your choices across batches and life areas on this device until reload.</p>
+      <p>Tap the tag icon or a suggestion. Tap Done to save that entry and remove it from this list.</p>
       ${controls}
       <div class="le-stream">
       ${batchRows.map((x,i)=>{
-        const value = choices.get(x.id)||''
-        const active = Journal.entryTags(value).map(key)
         const ideas = JournalTagSuggestions.find(stories,names,x.id,[x.raw.title,x.note].join(' ')).slice(0,4)
         const suggestions = ideas.length ? '<div class="le-mini">Suggested Tags</div><div class="tm-options">'+ideas.map(n=>
-            btn('urPick','#'+esc(n),'le-ghost',n,'data-row="'+i+'" aria-pressed="'+active.includes(key(n))+'"')).join('')+'</div>'
+            btn('urPick','#'+esc(n),'le-ghost',n)).join('')+'</div>'
             : ''
-        return reviewEntry(x,i,value,suggestions)
+        return reviewEntry(x,i,suggestions)
       }).join('')}</div>
       ${batchRows.length>1 ? controls : ''}</div>`
   }
-  function stage(el) {
-    clearing = false
-    const x = batchRows[Number(el.dataset.urInput)]
-    const active = Journal.entryTags(el.value).map(key)
-    if (active.length) choices.set(x.id,el.value)
-    else choices.delete(x.id)
-    el.closest('.le-link-row').querySelector('.le-link-values').innerHTML = reviewPaths(el.value)
-    for (const b of el.closest('article').querySelectorAll('[data-do="urPick"]'))
-      b.setAttribute('aria-pressed',String(active.includes(key(b.dataset.value))))
-    for (const b of main.querySelectorAll('[data-do="urPreview"],[data-do="urClear"]')) {
-      b.disabled = !choices.size
-      if (b.dataset.do==='urClear') b.textContent = 'Clear choices'
-      if (b.dataset.do==='urPreview') b.textContent = 'Preview choices ('+choices.size+')'
-    }
-  }
   function reviewAction(action,value,button) {
     if (busy) return
-    if (action==='urTags') {
-      const el = button.closest('article').querySelector('[data-ur-input]')
-      return timelineTags({raw:{entryTags:el.value}}, tags => {
-        if (!el.isConnected) return
-        el.value = tags
-        stage(el)
+    if (action==='urTags' || action==='urPick') {
+      const item = batchRows[Number(button.closest('article').dataset.urRow)]
+      if (!item) return
+      return timelineTags(item, {
+        suggestion: action==='urPick' ? value : '',
+        onSave(after) {
+          last = {batch:true, label:'Tag entry', rows:[{id:item.id,before:item.raw.entryTags,after}]}
+        }
       })
     }
-    if (action==='urPick') {
-      const el = main.querySelector('[data-ur-input="'+Number(button.dataset.row)+'"]')
-      const current = Journal.entryTags(el.value)
-      const rest = current.filter(n=>key(n)!==key(value))
-      if (rest.length===current.length) rest.push(value)
-      el.value = rest.join(', ')
-      return stage(el)
-    }
-    if (action==='urClear' && !clearing) {
-      clearing = true
-      for (const b of main.querySelectorAll('[data-do="urClear"]')) b.textContent = 'Confirm clear all'
-      return
-    }
-    clearing = false
-    if (action==='urPreview') return plan(false,true)
-    if (action==='urClear') choices.clear()
     if (action==='urArea') page = 0
     if (action==='urNext') page++
     if (action==='urPrev') page = Math.max(0,page-1)
@@ -6694,7 +6656,6 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
     links = null
     adding = false
     area = ''
-    clearing = false
     cleanup = false
     finding = null
     selected.clear()
@@ -6992,10 +6953,10 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
     main.querySelector('#tm-shown').textContent = count+' shown'
     main.querySelector('#tm-empty').hidden = count > 0
   }
-  function plan(undo,batch = false,operation = '') {
+  function plan(undo,operation = '') {
     const {revision, pending, data} = replica.cache
     if (pending.length) return notify('Sync pending edits before previewing.')
-    if (undo) batch = last.batch
+    const batch = undo && last.batch
     const events = visible(data,batch), list = index(events)
     const rows = []
     const conversion = undo ? last.conversion : !batch && converting
@@ -7158,15 +7119,6 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
       catalog = [...without(name),{...before.find(t=>key(t.name)===key(name)),name,area}]
       label = (adding?'Add #':'#') + name + ' · ' + (existing?.area ? existing.area+' → ' : '') + (area || 'Unassigned')
         + ' · ' + (existing?.count || 0) + ' current journals'
-    } else if (batch) {
-      label = 'Add tags to selected entries'
-      const byId = new Map(events.map(e=>[e.id,e]))
-      for (const [id,text] of choices) {
-        const e = byId.get(id)
-        if (!e || tags(e).length) return notify('Memory changed. Review the remaining entries.')
-        const after = Journal.entryTags(text).join(', ')
-        if (after) add(e,after)
-      }
     } else if (conversion) {
       if (list.get(key(source))?.parents?.length || children(list,source).length) return notify('Unlink this tag before converting it.')
       if (without(source).length!==before.length) catalog = without(source)
@@ -7242,7 +7194,7 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
       for (const row of main.querySelectorAll('.tm-item:not([hidden])')) group.ids.add(key(row.dataset.value))
     }
     if (action==='tmClear') group.ids.clear()
-    if (action==='tmAssign') return plan(false,false,group.mode==='tmDeleteMode'?'tmDelete':group.mode==='tmMergeMode'?'tmMerge':action)
+    if (action==='tmAssign') return plan(false,group.mode==='tmDeleteMode'?'tmDelete':group.mode==='tmMergeMode'?'tmMerge':action)
     if (action==='tmCancel' && (group || (source && preview?.deletion && !preview.undo))) { preview = null; return render() }
     if (action==='tmParents' || action==='tmChildren') {
       const list = index(visible(replica.view.data))
@@ -7250,7 +7202,7 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
       const original = new Set((childMode ? children(list,source) : list.get(key(source))?.parents || []).map(key))
       links = {original,selected:new Set(original),children:childMode,revision:replica.cache.revision}
     }
-    if (action==='tmLinksPreview') return plan(false,false,action)
+    if (action==='tmLinksPreview') return plan(false,action)
     if (action==='tmCleanup') cleanup = true
     if (action==='tmList') reset()
     if (action==='tmCancel') {
@@ -7274,7 +7226,7 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
     }
     if (action==='tmRevise') preview = null
     if (action==='tmAdd') adding = true
-    if (action==='tmSave' || action==='tmDelete') return plan(false,false,action)
+    if (action==='tmSave' || action==='tmDelete') return plan(false,action)
     if (action==='tmSelect') {
       source = value
       sourceRevision = replica.cache.revision
@@ -7313,7 +7265,6 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
       render()
       try {
         await replica.applyReviewed(revision,{...data,events,...(p.catalog ? {tagCatalog:p.catalog} : {})})
-        if (p.batch && !p.undo) choices.clear()
         last = p.undo ? null : {deletion:p.deletion,mergeInfo:p.mergeInfo,assignmentChanges:p.assignmentChanges,catalog:p.catalog,before:p.before,batch:p.batch,label:p.label, conversion:p.conversion, rows:p.rows.map(({title,date,...fields})=>fields)}
         const keep = {filterArea,filterParent,search,usage}
         if (p.deletion?.names.some(n=>'p:'+key(n)===filterParent)) keep.filterParent = ''
@@ -7327,7 +7278,7 @@ function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = 
     }
     render()
   }
-  return {show, filterBrowser, act, input, reset, review, reviewAction, stage, reviewing:()=>!!preview?.batch}
+  return {show, filterBrowser, act, input, reset, review, reviewAction, reviewing:()=>!!preview?.batch}
 }
 
 // Findings are hints for review, never edits. Preserve the original spellings
@@ -10773,12 +10724,12 @@ window.CompassFlow = (() => {
       value, names,
     })
   }
-  function timelineTags(item, stage) {
+  function timelineTags(item, {suggestion = '', onSave} = {}) {
     const raw = item.raw
     const host = document.createElement('div')
     host.hidden = true
     main.append(host)
-    const picker = mountTags(host, raw.entryTags || '', !stage)
+    const picker = mountTags(host, suggestion || raw.entryTags || '', true)
     const dialog = picker.browseTags()
     const done = dialog.querySelector('.lp-top button')
     const cancel = document.createElement('button')
@@ -10801,24 +10752,29 @@ window.CompassFlow = (() => {
     }
     done.onclick = async () => {
       const entryTags = picker.value()
-      if (stage) {
-        stage(entryTags)
-        return dialog.close()
-      }
       if (entryTags === (raw.entryTags || '')) return dialog.close()
       const tags = Journal.entryTags(entryTags)
       if (!tags.length) return warn('Add at least one tag before saving.')
+      if (drafts['edit:'+item.id]?.fields?.entryTags != null)
+        return warn('Finish the existing tag draft in Edit entry before changing tags here.')
+      if (onSave) {
+        // Review includes imported memories. Keep their original life areas intact.
+        const current = replica.view.data.events.find(e => e.id === raw.id)
+        if (!current || current.archived || current.entryTags !== raw.entryTags || Journal.hidden(current, replica.view.data))
+          return warn('Memory changed. Cancel and reopen the entry.')
+        if (Journal.hidden({...current,entryTags}, replica.view.data)) return warn('Choose a visible tag.')
+        return saveTimelineSelection(dialog, raw, {entryTags}, warn, onSave)
+      }
       const linked = [...new Set(tags.map(t => tagAreas.get(t.toLowerCase())).filter(Boolean))]
       if (!linked.length) return warn('Choose a tag linked to a life area.')
       const area = linked.includes(raw.area) ? raw.area : linked[0]
       const fields = {entryTags, area, areas:[area,...linked.filter(a => a !== area)], areasFromTags:true}
       if (Journal.hidden({...raw,...fields}, replica.view.data)) return warn('Choose a visible tag.')
-      if (drafts['edit:'+item.id]?.fields?.entryTags != null)
-        return warn('Finish the existing tag draft in Edit entry before changing tags here.')
       return saveTimelineSelection(dialog, raw, fields, warn)
     }
   }
-  async function saveTimelineSelection(dialog, raw, fields, warn) {
+  async function saveTimelineSelection(dialog, raw, fields, warn, onSave) {
+    if (dialog.inert) return
     dialog.inert = true
     try {
       await replica.enqueue(Journal.patch(raw, fields), !browser && !!fields.journalFiles)
@@ -10826,6 +10782,7 @@ window.CompassFlow = (() => {
       dialog.inert = false
       return warn('Couldn’t save changes. Please try again.')
     }
+    onSave?.(fields.entryTags)
     replica.sync(!browser)
     dialog.close()
     if (browser || !fields.journalFiles) render(scroller.scrollTop)
@@ -11077,16 +11034,10 @@ window.CompassFlow = (() => {
   const timelineStamp = (date, time) => date
     ? `${Number(date.slice(8))}<small>${day(date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}`
     : ''
-  function reviewPaths(value) {
-    const entryTags = Journal.entryTags(value)
-    const ids = uniq(entryTags.map(t => areas.indexOf(tagAreas.get(t.toLowerCase()))).filter(id => id >= 0))
-    return cardPaths({entryTags}, sortedAreaIds(ids))
-  }
-  function reviewEntry(x, i, value, suggestions) {
+  function reviewEntry(x, i, suggestions) {
     const footer = `<div class="le-cats le-entry-links"><div class="le-link-row">
       ${timelineShortcut(x,'tags','Tags',undefined,'urTags')}
-      <div class="le-link-values">${reviewPaths(value)}</div>
-      <input type="hidden" data-ur-input="${i}" value="${esc(value)}">
+
     </div></div>${suggestions}${btn('edit','Open full editor','le-missing-tag',x.id)}`
     return entry(x, {i, footer})
   }
@@ -13968,7 +13919,7 @@ window.CompassFlow = (() => {
     }
   })
   let tagManager
-  const manager = () => tagManager ??= createTagManager({reviewEntry,reviewPaths,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
+  const manager = () => tagManager ??= createTagManager({reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagExplorer: () => explorer.show(state.explore,stories,areas),
@@ -16798,7 +16749,6 @@ window.CompassFlow = (() => {
   })
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
-    if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
     if(['ha-food-search','ha-weekly','ha-category'].includes(event.target.id))return health().filter()
     if(event.target.closest('#ha-fields'))return health().input()
     if(event.target.closest('#fi-fields'))return freedom().input()

@@ -1283,10 +1283,10 @@ for (const phone of [false, true]) test('compact Add tag opens the journal edito
   assert.ok(get('[name=entryTags]'))
 })
 
-for (const phone of [false, true]) test('Web Untagged Review stages Timeline tags before applying, phone=' + phone, async t => {
+for (const phone of [false, true]) test('Web Untagged Review saves tags immediately on Done, phone=' + phone, async t => {
   const data = fixture()
   data.tagCatalog = [{name:'Exercise',area:'Health'}, {name:'Walk',parents:['Exercise'],area:'Health'}]
-  const { get, click, server } = await screen(t, {phone,data})
+  const { get, click, server, wait } = await screen(t, {phone,data})
   await click('untagged')
   const row = get('.le-stream .le-story [data-do=urTags][data-value=first]').closest('article')
   assert.ok(row.querySelector('.le-date'))
@@ -1297,12 +1297,11 @@ for (const phone of [false, true]) test('Web Untagged Review stages Timeline tag
     const walk = [...dialog.querySelectorAll('.lp-groups button')].find(b=>b.textContent==='Walk')
     walk.click()
     dialog.querySelector(cancel ? '.lp-top button' : '.lp-top button:last-child').click()
-    assert.equal(get('[data-do=urPreview]').disabled,cancel)
+    assert.ok(!row.ownerDocument.querySelector('[data-do=urPreview]'))
+    if (cancel) assert.equal(server.data.events[0].entryTags,undefined)
   }
-  assert.match(row.querySelector('.le-link-values').textContent,/Health.*#Exercise.*#Walk/)
-  await click('urPreview')
-  assert.equal(server.data.events[0].entryTags,undefined)
-  await click('tmApply')
+  await wait(()=>server.data.events[0].entryTags==='Walk','immediate review save')
+  assert.ok(!row.ownerDocument.querySelector('[data-do=urTags][data-value=first]'))
   assert.equal(server.data.events[0].entryTags,'Walk')
   await click('tmUndo')
   await click('tmApply')
