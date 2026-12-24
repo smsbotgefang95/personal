@@ -2901,6 +2901,10 @@ body {
 #le-journal .te-panel .te-line {margin-top:0}
 #le-journal .te-panel [data-do=teClose] {margin-left:auto}
 #le-journal .te-panel input {width:100%; padding:10px; border:1px solid var(--edge); border-radius:12px; background:var(--paper); color:var(--ink); font-size:16px}
+#le-journal .te-list.te-tree {grid-template-columns:minmax(0,1fr); max-height:min(42vh,420px); gap:0}
+#le-journal .te-tree .te-option:not([hidden]) {padding-inline-start:calc(10px + min(var(--depth) * 20px, 30%)); overflow-wrap:anywhere}
+#le-journal .te-tree [data-parent] > span {font-weight:650; color:var(--pine)}
+#le-journal .te-tree b {opacity:.65}
 #le-journal .te-list {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:4px; max-height:210px; overflow:auto; margin:8px 0}
 #le-journal .te .le-tag {display:inline-flex; align-items:center}
 #le-journal .te .le-tag svg {flex:none}

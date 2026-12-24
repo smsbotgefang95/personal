@@ -7408,7 +7408,7 @@ function journalTagFindings(events) {
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFor = ()=>[]}) {
+function createTagExplorer({tagPaths = name=>[[name]], btn, esc, compact, cover, resultPeople, resultPaths, areaBadge, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -7448,9 +7448,43 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFo
   }
   const pressed = value=>'aria-pressed="'+value+'"'
   const ordered = (i, rows, name) => i === 1 ? window.orderLifeAreas(rows, name) : rows
+  // Keep a separate branch for each parent, with one shared filter ID.
+  function tagRows() {
+    const roots = new Map()
+    for (const [id,label] of labels[0]) {
+      if (!id) continue
+      for (const path of tagPaths(label.slice(1))) {
+        let children = roots
+        for (const name of path) {
+          const key = fold(name)
+          if (!labels[0].has(key)) continue
+          if (!children.has(key)) children.set(key,new Map())
+          children = children.get(key)
+        }
+      }
+    }
+    const result = []
+    function visit(nodes, ancestors=[]) {
+      const ids = [...nodes.keys()].sort((a,b)=>labels[0].get(a).localeCompare(labels[0].get(b)))
+      const names = []
+      for (const id of ids) {
+        const name = labels[0].get(id)
+        const path = [...ancestors,name]
+        const row = [id,name,path.join(' › '),ancestors.length,nodes.get(id).size]
+        result.push(row)
+        const descendants = visit(nodes.get(id),path)
+        names.push(name,...descendants)
+        row[2] += descendants.map(n=>' › '+n).join('')
+      }
+      return names
+    }
+    visit(roots)
+    if (labels[0].has('')) result.push(['',groups[0].empty])
+    return result
+  }
   function panel(view,counts) {
     const i = view.active
-    const options = ordered(i, [...labels[i]].sort(([a,x],[b,y])=>
+    const options = i===0 ? tagRows() : ordered(i, [...labels[i]].sort(([a,x],[b,y])=>
       Number(view.selected[i].has(b))-Number(view.selected[i].has(a)) ||
       x.localeCompare(y)), ([id])=>id)
     const term = fold(view.query.trim())
@@ -7461,10 +7495,11 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFo
         ${btn('teClose','Done','le-ghost')}</div>
       ${i===3?'<p class="le-mini">Matches current profile labels across everyone in the entry. All can include roles held by different people.</p>':''}
       <input type="search" id="te-search" autocomplete="off" placeholder="Find ${groups[i].title.toLowerCase()}" aria-label="Find ${groups[i].title.toLowerCase()}" value="${esc(view.query)}">
-      <div class="te-list">${options.map(([id,name])=>btn('tePick',
-        (i===1 && id ? areaBadge(name) : '<span>'+esc(name)+'</span>')+'<small>'+(counts.get(id)||0)+'</small>','te-option',id,
-        pressed(view.selected[i].has(id))+' data-name="'+esc(name)+'"'+(fold(name).includes(term)?'':' hidden'))).join('')}</div>
-      <p class="le-mini" id="te-empty" ${options.some(([,name])=>fold(name).includes(term))?'hidden':''}>No matching choices</p>
+      <div class="te-list${i===0?' te-tree':''}">${options.map(([id,name,search=name,depth=0,parent])=>btn('tePick',
+        (i===1 && id ? areaBadge(name) : '<span>'+(depth?'<b aria-hidden="true">↳ </b>':'')+esc(name)+'</span>')+'<small>'+(counts.get(id)||0)+'</small>','te-option',id,
+        pressed(view.selected[i].has(id))+' data-name="'+esc(search)+'"'+
+        (i===0?' style="--depth:'+depth+'"'+(parent?' data-parent="true"':''):'')+(fold(search).includes(term)?'':' hidden'))).join('')}</div>
+      <p class="le-mini" id="te-empty" ${options.some(([,name,search=name])=>fold(search).includes(term))?'hidden':''}>No matching choices</p>
       <p class="le-mini">Counts reflect the other groups. Tap a selected item to remove it.</p>
     </section>`
   }
@@ -7480,6 +7515,10 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFo
       results.push(row)
     }
     if (view.oldest) results.reverse()
+    function marked(i,id) {
+      const name = esc(labels[i].get(id))
+      return view.selected[i].has(id) ? '<strong>'+name+'</strong>' : name
+    }
     const total = results.length
     cover('Tag Explorer',total+' of '+rows.length+' journal entries · All years')
     const summary = groups.map((g,i)=>{
@@ -7501,10 +7540,9 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFo
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${ordered(i,[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b)))).map(id=>{
-            const name=i===1 && id ? areaBadge(id) : esc(labels[i].get(id))
-            return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
-          }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
+          <div class="te-meta"><small>Tags</small><div class="le-cats le-link-values te-areas">${resultPaths(x,view.selected)}
+            ${[0,1].filter(i=>values[i].has('')).map(i=>marked(i,'')).join(' ')}</div></div>
+          <div class="te-meta"><small>People</small><div class="le-entry-links">${resultPeople(x,view.selected[2]) || marked(2,'')}</div></div></article>`).join('')
         : '<p>No journal entries match. Remove a filter or choose Any within a group.</p>'}
       ${total>view.count?btn('teMore','Show '+Math.min(limit,total-view.count)+' more','le-go'):''}
     </div>`
@@ -10902,10 +10940,13 @@ window.CompassFlow = (() => {
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
   const sortedAreaIds = ids => orderAreas(ids, i => areas[i])
-  function cardPaths(x, areaIds) {
+  function cardPaths(x, areaIds, selected) {
+    const highlight = (html, active) => active ? '<strong>' + html + '</strong>' : html
     const groups = new Map(areaIds.map(id => [id, []]))
     const loose = []
-    const chip = name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)
+    const chip = name => highlight(btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name),
+      selected?.[0].has(name.normalize('NFC').toLowerCase()))
+    const area = id => highlight(tag(id), selected?.[1].has(areas[id]))
     for (const name of sortedLabels(hierarchy.specific(x.entryTags))) {
       const id = areas.indexOf(tagAreas.get(name.toLowerCase()))
       const group = groups.get(id) || loose
@@ -10915,8 +10956,8 @@ window.CompassFlow = (() => {
       i ? '<span class="le-step"><span aria-hidden="true">›</span>' + part + '</span>' : part
     ).join('') + '</span>'
     return [...groups].map(([id, paths]) => paths.length
-      ? paths.map(path => trail([tag(id), ...path], id)).join('')
-      : tag(id)).join('') + loose.map(path => trail(path)).join('')
+      ? paths.map(path => trail([area(id), ...path], id)).join('')
+      : area(id)).join('') + loose.map(path => trail(path)).join('')
   }
   const pagePaths = {
     photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
@@ -10986,9 +11027,9 @@ window.CompassFlow = (() => {
     return label ? name + ' (' + label + ')' : name
   }
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
-  const peerRow = (x, showIcon = true) =>
+  const peerRow = (x, showIcon = true, selected) =>
     x.people.length
-      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
+      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', selected?.has(p) ? '<strong>'+esc(p)+'</strong>' : esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
   const bulletNotes = Journal.bulletNotes
   const noteHTML = (text) =>
@@ -13916,7 +13957,10 @@ window.CompassFlow = (() => {
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
+    tagPaths: name => hierarchy.paths(name),
     btn, esc, compact, cover,
+    resultPeople: (x, selected) => peerRow(x, false, selected),
+    resultPaths: (x, selected) => cardPaths(x, sortedAreaIds(x.tags), selected),
     relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)
