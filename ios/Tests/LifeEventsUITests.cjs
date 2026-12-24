@@ -8921,3 +8921,23 @@ for (const phone of [false,true]) test('Explicit parent without children '+phone
   await click('tmApply')
   assert.deepEqual(data(),after)
 })
+
+for(const phone of [true,false]) test('Social Circles in Relationships '+phone,async t=>{
+  const {remote,click,select,action}=await screen(t,phone,undefined,undefined,!phone)
+  await remote(d=>{
+    d.tagCatalog=['BFSU','HOA'].map(name=>({name,area:'Social',parents:['Social Circles']}))
+    d.tagCatalog.push({name:'Social Circles',area:'Social'},{name:'Reunion',area:'Social',parents:['BFSU']})
+    d.events[2].entryTags='Reunion, BFSU'
+    d.events[3].entryTags='HOA'
+  })
+  await click('people')
+  await click('rcOptions')
+  const circles=select('.rc-circles')
+  assert.match(circles.textContent,/BFSU · 1 memory/)
+  assert.match(circles.textContent,/HOA · 0 memories/)
+  assert.match(circles.textContent,/Test person/)
+  assert.equal(circles.querySelector('[data-rename-option]'),null)
+  assert.ok(action('rcRenameOption','Student'))
+  await click('read','older')
+  assert.ok(select('main').textContent.includes('Dinner together'))
+})

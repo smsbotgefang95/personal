@@ -246,6 +246,24 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       (current?.history.length?fold('Profile history',current.history.map(h=>box(h.updated,details(h))).join('')):'')+
       (other.length?fold('Saved records',other.map(card).join('')):'')+'</section>'
   }
+  function socialCircles(){
+    const circles=(data.tagCatalog||[]).filter(tag=>
+      tag.parents?.some(parent=>parent.toLowerCase()==='social circles'))
+      .sort((a,b)=>alphabetical(a.name,b.name))
+    if(!circles.length) return ''
+    const entries=new Map(circles.map(tag=>[tag.name.toLowerCase(),[]]))
+    for(const story of stories){
+      for(const tag of story.filterTags) entries.get(tag.toLowerCase())?.push(story)
+    }
+    return '<section class="rc-circles"><h2>Social Circles</h2>'+circles.map(tag=>{
+      const items=entries.get(tag.name.toLowerCase())
+      const mentioned=[...new Set(items.flatMap(item=>item.people))].sort(alphabetical)
+      const links=mentioned.map(n=>link('person',n,n)).join('')
+      return fold(tag.name+' · '+items.length+(items.length===1?' memory':' memories'),
+        (links?note('People mentioned')+row(links):'')+
+        (items.length?items.map(item=>row(memory(item))).join(''):note('No tagged memories yet.')))
+    }).join('')+'</section><h2>Relationship types</h2>'
+  }
   function groupDirectory(){
       const groups=new Map([...active.values()].map(g=>[label(g),[]]))
       for(const n of names){
@@ -256,7 +274,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
           groups.get(group).push(n)
         }
       }
-      return [...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>{
+      return socialCircles()+[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>{
         const editable=byName.has(optionId(group))
         if(editable && state.renameOption===group){
           return '<div class="rc-add" data-editing-option="'+esc(group)+'">'+
