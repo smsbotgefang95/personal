@@ -8791,3 +8791,21 @@ for (const phone of [false,true]) test('Annual review grouping and original tags
   assert.ok(select('[data-timeline-body="sheet-import-99"]'))
   assert.equal(select('[data-timeline-body="sheet-import-3"]'),null)
 })
+
+for (const phone of [false,true]) test('Tag Explorer keeps shared children under each parent '+phone,async t=>{
+  const {click,select,remote}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Work'},{name:'Study'},{name:'Books',parents:['Study','Work']}]
+    Object.assign(d.events[0],{entryType:'journal',entryTags:'Books'})
+  })
+  await click('areas')
+  await click('tagManager')
+  await click('tagExplorer')
+  const search=select('#te-search')
+  search.value='books'
+  search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  const visible=[...select('.te-tree').querySelectorAll('.te-option:not([hidden])')]
+  assert.deepEqual(visible.map(el=>el.dataset.value),['study','books','work','books'])
+  await click('tePick','books')
+  assert.equal(select('.te-tree').querySelectorAll('[aria-pressed=true]').length,2)
+})

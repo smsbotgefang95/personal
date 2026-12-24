@@ -3395,6 +3395,7 @@
     return {status:values.get('status'),theme:values.get('theme'),note:values.get('note'),evidence:[...values.getAll('evidence'),...retained]}
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
+    tagPaths: name => hierarchy.paths(name),
     btn, esc, compact, cover,
     resultPeople: (x, selected) => peerRow(x, false, selected),
     resultPaths: (x, selected) => cardPaths(x, sortedAreaIds(x.tags), selected),
