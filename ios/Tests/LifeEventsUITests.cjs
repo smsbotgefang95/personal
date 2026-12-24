@@ -5844,7 +5844,8 @@ for(const phone of [true,false]){
     await click('back')
     assert.equal(select('[data-group=yearDetails]').open,true)
     await click('balance')
-    for(const name of ['ttHome','wbEnergy','wbMeaning']){
+    assert.equal(action('wbEnergy'),null)
+    for(const name of ['ttHome','wbWellbeing','wbMeaning']){
       await click(name)
       assert.equal(root.dataset.view,name)
       await click('back')
