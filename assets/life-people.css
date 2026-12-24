@@ -349,3 +349,21 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 }
 .lp-people-only #le-person-query, .lp-people-only #le-person-tags { flex: none }
 .lp-people-only #le-person-options { min-height: 0 }
+
+#le-journal:has(.tm-browse) #le-cover { display: none }
+#le-journal:has(.tm-browse) #le-content { padding: 14px 24px }
+.tm-browse > .le-row, .tm-browse > .le-row > .le-row { display: flex; flex-wrap: wrap; gap: 8px }
+.tm-browse .lp-browser {
+  --accent: light-dark(#116855,#9ae4cb);
+  --tint: light-dark(#e9f4ef,#243e39);
+  --line: light-dark(#dce6e0,#41514c);
+  font: 15px/1.4 system-ui;
+}
+.tm-browse .lp-tools { margin-block: 12px }
+.tm-browse .lp-body { height: max(320px,calc(100dvh - 225px)) }
+.tm-browse .lp-browser [hidden], .tm-browse .lp-branch:not(:has([data-path]:not([hidden]))) { display: none }
+.tm-browse #tm-jump { display: none }
+@media (max-width: 760px), (pointer: coarse) {
+  .tm-browse #tm-jump { display: block; max-width: 48% }
+  #le-journal:has(.tm-browse) #le-content { padding-inline: 12px }
+}
