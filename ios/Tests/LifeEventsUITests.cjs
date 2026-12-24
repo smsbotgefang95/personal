@@ -147,6 +147,16 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
   const action = (a, v) => select(`[data-do="${a}"]${v === undefined ? '' : '[data-value="' + v + '"]'}`)
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
+    // Exercise saved legacy relationship sections without restoring the old menu.
+    if (a === 'legacyRelationshipSection') {
+      const button = w.document.createElement('button')
+      button.dataset.do = 'rcPage'
+      button.dataset.value = v
+      select('main').append(button)
+      button.click()
+      button.remove()
+      return settle()
+    }
     // Exercise the legacy memory editor independently of the Journal shortcut.
     if (a === 'legacyNew') {
       const button = w.document.createElement('button')
@@ -2684,13 +2694,13 @@ for(const phone of [true,false]) test('relationship circle, sources and one link
   await click('relationships')
   const kinds=['circle','timeline','stay','thanks','shared','review']
   for(const k of kinds){
-    await click('rcPage',k)
+    await click('legacyRelationshipSection',k)
     if(k==='timeline') assert.ok(action('read','first'))
     await click('back')
   }
   assert.equal(bridge.pushes.length,0)
   for(const k of kinds){
-    await click('rcPage',k)
+    await click('legacyRelationshipSection',k)
     await click('rcNew',k)
     field('person','Test person')
     if(k==='shared'||k==='timeline') field('title','Walk')
@@ -2708,7 +2718,7 @@ for(const phone of [true,false]) test('relationship circle, sources and one link
   }
   assert.equal(Object.keys(data().relationships).length,6)
   await remote(d=>{d.peopleAliases=[['Test person','New name']]})
-  await click('rcPage','circle')
+  await click('rcOptions')
   await click('rcEdit')
   assert.equal(select('[name=person]').value,'New name')
   field('group','Family')
@@ -3966,7 +3976,8 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   const names = Array.from(select('.le-entries').querySelectorAll('.le-name'), el => el.textContent)
   assert.ok(names.includes('Alex Example') && names.includes('Test person'))
   assert.deepEqual(names, [...names].sort(new Intl.Collator(undefined, { sensitivity: 'base' }).compare))
-  assert.match(action('rcEdit').textContent, /Alex Example/)
+  assert.ok(select('#le-people-group'))
+  await click('person','Alex Example')
   await click('rcEdit')
   assert.equal(select('[name=group]').value, group)
   for (const choice of ["Dad's friend", 'In-law', 'Student', 'Mentee']) {
@@ -4123,6 +4134,7 @@ for (const phone of [true, false]) test('People row Edit with and without memori
     if (from === 'Alex Example') assert.deepEqual(data().events, events)
   }
   assert.equal(data().events[1].people, 'Lin Chen')
+  await click('person','Alex New')
   await click('rcEdit')
   assert.equal(select('[name=person]').value, 'Alex New')
   assert.equal(select('[name=group]').value, 'In-law')
@@ -4246,7 +4258,6 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   const original=copy(data().events)
   await openAllTools(click)
   await click('relationships')
-  await click('rcPage','circle')
   await click('rcNew','circle')
   field('person','Pat')
   field('group','Friends')
@@ -4257,7 +4268,8 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   await click('rcSave')
   const profile=Object.values(data().relationships).find(p=>p.person==='Pat')
   assert.deepEqual(profile.additionalGroups,['Business partners'])
-  assert.equal(select('main').querySelectorAll('[data-do=rcPerson][data-value=Pat]').length,3)
+  await click('rcOptions')
+  assert.equal(select('main').querySelectorAll('[data-do=person][data-value=Pat]').length,3)
   await click('rcEdit',profile.id)
   assert.ok(partner().checked)
   field('additionalCustom','同学')
@@ -4300,7 +4312,7 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   assert.equal(bridge.pushes.length,pushes)
   await openAllTools(click)
   await click('relationships')
-  await click('rcPage','circle')
+  await click('rcOptions')
   await click('rcEdit',profile.id)
   partner().click()
   field('additionalCustom','')
@@ -4673,6 +4685,7 @@ for(const phone of [true,false]) test('People relationship options '+phone,async
   field('relationshipOption','Teacher')
   await click('rcAddOption')
   await click('back')
+  await click('person','Alex Example')
   await click('rcEdit')
   assert.equal(select('[name=custom]').value,'Teammate')
   assert.ok(select('[name=group] option[value=Teacher]'))
@@ -4771,6 +4784,7 @@ for(const phone of [true,false]) test('Rename built-in and added relationship op
   field('relationshipOption','Team member')
   await click('rcAddOption')
   await click('back')
+  await click('person','Alex Example')
   await click('rcEdit')
   assert.equal(select('[name=group] option:checked').textContent,'Instructor')
   assert.equal(select('[name=additionalGroups]:checked').parentElement.textContent,'Team member')

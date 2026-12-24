@@ -555,14 +555,11 @@
   }
   function personRow(person, index) {
     const entries = byPerson(person)
-    const profile = !entries.length && Object.values(replica.view.data.relationships || {}).find(
-      x => x.kind === 'circle' && PeopleMerge.normalize(replica.view.data, x.person) === person,
-    )
     const open = btn(
-      profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || explorerLabels.get(person)?.join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      'person',
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(explorerLabels.get(person)?.join(' · ') || entries[0]?.title || 'No relationship selected')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
-      profile ? profile.id : person,
+      person,
     )
     const edit = btn('rename', 'Edit', 'le-link le-person-edit', person, 'aria-label="Edit ' + esc(person) + '"')
     return `<div class="le-person-row">${open}${edit}</div>`
@@ -572,14 +569,17 @@
   function directoryResults() {
     const query = (state.peopleFilter || '').trim().toLowerCase()
     const names = people()
-    const list = query ? names.filter(name =>
-      [name, ...formerNames(name)].some(value => value.toLowerCase().includes(query))) : names
-    const count = query ? list.length + ' of ' + names.length + ' people' : num(names.length, 'person', 'people')
-    return `<div class="le-mini" role="status">${query && !list.length ? 'No matching names' : count}</div>
+    const matching = names.filter(name => !state.peopleGroup || (explorerLabels.get(name) || []).includes(state.peopleGroup))
+    const list = query ? matching.filter(name =>
+      [name, ...formerNames(name)].some(value => value.toLowerCase().includes(query))) : matching
+    const count = query || state.peopleGroup ? list.length + ' of ' + names.length + ' people' : num(names.length, 'person', 'people')
+    return `<div class="le-mini" role="status">${!list.length ? 'No matching names' : count}</div>
       <div class="le-entries">${personRows(list)}</div>`
   }
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
+    const groups = uniq(people().flatMap(name => explorerLabels.get(name) || [])).sort(personNameOrder.compare)
+    if (!groups.includes(state.peopleGroup)) state.peopleGroup = ''
     const count = matches().active.length
     const suggestion = count
       ? btn(
@@ -588,9 +588,11 @@
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}
-      <div class="le-field"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Filter people by name"
-        placeholder="Filter people by name" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}"></div>
+    return `<div class="le-split le-headrow"><h2>All people</h2><div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}
+      ${relationships().draftLinks()}
+      <div class="le-field people-filters"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Filter people by name"
+        placeholder="Filter people by name" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}">
+        ${pick('people-group', ['', ...groups], state.peopleGroup, 'Filter by relationship', g => g || 'All relationships')}</div>
       <div id="le-directory">${directoryResults()}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
@@ -726,7 +728,7 @@
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + (state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year))
     cover(head, sub)
-    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${mode?'<div class="le-row lc-area-links">'+workLinks('person:'+ref)+'</div>':!browser && view==='area'?areaTools(head):''}${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+    return `<div class="le-length">${mode ? relationships().profile(ref) : ''}<div class="le-split le-headrow"><h2>${mode ? 'Shared memories' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit name', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${mode?'<div class="le-row lc-area-links">'+workLinks('person:'+ref)+'</div>':!browser && view==='area'?areaTools(head):''}${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
   // UTC here represents calendar dates only. Daylight saving must not shorten a week.
@@ -3418,7 +3420,7 @@
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bkAnnual:bookPage,bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     lsLearning:legacyPage,lsJoy:legacyPage,lsFuture:legacyPage,lsExample:legacyPage,legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
-    relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
+    relationships:directory,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwPage:focusPage,fwOrdinary:focusPage,fwPatterns:focusPage,fwAlign:focusPage,fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
@@ -5131,7 +5133,7 @@
     const v = hasData ? state.view : 'sync'
     if (window.lifeFastCache)
       native({op:'timelineVisible',visible:v === 'timeline'}).catch(() => {})
-    if (v === 'person' && !byPerson(state.ref).length) {
+    if (v === 'person' && !personMap.has(state.ref)) {
       state.ref = PeopleMerge.resolve(replica.cache.data, state.ref)
       if (!byPerson(state.ref).length) {
         home('people')
@@ -5935,7 +5937,6 @@
         case 'allTools':
         case 'bookshelf':
         case 'legacy':
-        case 'relationships':
         case 'values':
         case 'growth':
         case 'vision':
@@ -6002,6 +6003,9 @@
           if (source) state.year = source.period.slice(0, 4)
           break
         }
+        case 'relationships':
+          change('people', '', 'people')
+          break
         case 'person':
           change(action, value, 'people')
           break
@@ -6301,6 +6305,11 @@
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    if (id === 'le-people-group') {
+      state.peopleGroup = value
+      $('#le-directory').innerHTML = directoryResults()
+      return
+    }
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {
