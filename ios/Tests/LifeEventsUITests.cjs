@@ -8,7 +8,7 @@ const vm = require('node:vm')
 const { JSDOM } = require('jsdom')
 const copy = (x) => JSON.parse(JSON.stringify(x))
 const read = (file) => fs.readFileSync(path.join(__dirname, '../LifeEvents/Web', file), 'utf8')
-const lifeAreaOrder = ['Health','Character','Intellectual','Career','Financial','Love','Parent','Social','Emotional','Spiritual','Quality of Life','Life Vision']
+const lifeAreaOrder = ['Health','Intellectual','Emotional','Spiritual','Character','Love','Parent','Social','Career','Financial','Quality of Life','Life Vision']
 const fixtures = [
   {
     id: 'first',
@@ -1100,7 +1100,7 @@ test('Life Areas sort filtered badges and imported names without rewriting the p
   await remote(d => Object.assign(d.events[0], {area:'Social', areas:original}))
   const card = select('.le-story [data-do="read"][data-value="first"]').closest('.le-story')
   assert.deepEqual(Array.from(card.querySelectorAll('[data-do="area"]'), el=>el.textContent),
-    ['Character','Intellectual','Career','Social','Emotional','Life Vision','Family','Zoo'])
+    ['Intellectual','Emotional','Character','Social','Career','Life Vision','Family','Zoo'])
   assert.deepEqual([...data().events[0].areas], original)
   assert.equal(data().events[0].area, 'Social')
 })
@@ -3791,7 +3791,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
   choices()[0].click()
   checkOrder(['Social'])
   await click('choose','Career')
-  checkOrder(['Career','Social'])
+  checkOrder(['Social','Career'])
   await click('choose','Career')
   checkOrder(['Social'])
   await click('choose','Career')
@@ -3803,7 +3803,7 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
   assert.deepEqual([...saved().areas],['Social','Career'])
   await click('entryText')
   search('')
-  checkOrder(['Career','Social'])
+  checkOrder(['Social','Career'])
   assert.deepEqual(chips().map(artwork),created)
   find('#le-area-tags button[aria-label="Remove Career"]').click()
   search('')
