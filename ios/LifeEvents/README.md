@@ -4,7 +4,7 @@ Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or M
 
 ## Native navigation
 
-Life Compass opens on Timeline. Open Tags in the toolbar to manage, explore or review tags. Back from Tag Explorer returns to Tag Manager. Continue Drafts appears when resumable drafts exist. The center + opens the journal and event choices. People is in the toolbar.
+Life Compass opens on Timeline. Open Tags in the toolbar to manage or review tags. In Search, select Tag → Browse tag hierarchy to explore journals within your current filters. Exit journal browsing to return to regular search. Continue Drafts appears when resumable drafts exist. The center + opens the journal and event choices. People is in the toolbar.
 
 Today places Follow-ups directly below the date, above your intentions, moments and evening reflection. In Evening alignment, choosing another day shows the dates for reflecting on that day and planning the following day. Expand the optional prompts to see the complete forms. Checking an intention changes its result only. Use Follow-through to confirm a linked commitment separately.
 

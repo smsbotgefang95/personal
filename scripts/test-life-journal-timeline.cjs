@@ -1571,12 +1571,14 @@ for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone
   Object.assign(data.events[0], {entryType:'journal', area:'Social', areas:['Social','Health'],
     entryTags:'Zoo, art', people:'Zoe, Adam'})
   const {click,get} = await screen(t,{phone,data})
-  await click('tagExplorer')
+  await click('search')
+  await click('searchScope','Tag')
+  await click('browseTags')
   const checkOrder = () => {
-    const rows = get('.te article').querySelectorAll('.te-meta > span')
-    assert.equal(rows[0].textContent,'#art · #Zoo')
-    assert.deepEqual([...rows[1].querySelectorAll('.le-tag')].map(el=>el.textContent),['Health','Social'])
-    assert.equal(rows[2].textContent,'Adam · Zoe')
+    const labels = action => [...get('.te article').querySelectorAll(`.te-meta [data-do="${action}"]`)].map(el=>el.textContent)
+    assert.deepEqual(labels('entryTag'),['#art','#Zoo'])
+    assert.deepEqual(labels('area'),['Health','Social'])
+    assert.deepEqual(labels('person'),['Adam','Zoe'])
   }
   checkOrder()
   await click('teGroup','1')
@@ -1585,11 +1587,12 @@ for (const phone of [false,true]) test('Timeline Life Area filter artwork, phone
   const initial = badge().outerHTML
   assert.ok(badge().querySelector('svg'))
   assert.match(initial,/--dot:.*--tint:/)
-  assert.ok([...get('.te').querySelectorAll('.te-meta .le-tag')].some(el => el.outerHTML === initial))
+  const sameBadge = el => el.innerHTML === badge().innerHTML && el.style.cssText === badge().style.cssText
+  assert.ok([...get('.te').querySelectorAll('.te-meta [data-do=area]')].some(sameBadge))
   await click('tePick','Social')
   assert.equal(badge().outerHTML,initial)
   checkOrder()
-  assert.equal(get('.te-meta strong .le-tag').outerHTML, initial)
+  assert.ok(sameBadge(get('.te-meta strong [data-do=area]')))
   assert.equal(get('[data-do="teRemove"] .le-tag').outerHTML,initial)
   await click('tePick','Social')
   assert.equal(badge().outerHTML,initial)
@@ -1624,7 +1627,9 @@ for (const phone of [false,true]) test('Tag Explorer limits tags to matching ent
     area:groups[1][i], people:groups[2][i], title:entryTags
   }))
   const {click,get} = await screen(t,{phone,data})
-  await click('tagExplorer')
+  await click('search')
+  await click('searchScope','Tag')
+  await click('browseTags')
   const names = () => [...get('.te-list').children].map(el=>el.dataset.name.replace(/^#/, ''))
   const pick = name => click('tePick',[...get('.te-list').children].find(el=>el.dataset.name.replace(/^#/, '')===name).dataset.value)
   for (const [i,group] of groups.entries()) {
@@ -1661,11 +1666,13 @@ for(const phone of [false,true]) test('Relationship chips sorting and removal '+
  Object.assign(data.events[0],{entryType:'journal',people:'Pat'})
  data.relationships={pat:{id:'pat',kind:'circle',person:'Pat',group:'Friends',additionalGroups:['Business partners'],date:'2026-01-01',history:[],refs:[]}}
  const {click,get}=await screen(t,{phone,data})
- await click('tagExplorer')
+ await click('search')
+  await click('searchScope','Tag')
+  await click('browseTags')
  await click('teGroup','3')
  await click('tePick','friend')
  await click('tePick','business partner')
- assert.equal(get('.te article .te-meta:last-child > span').textContent,'Pat')
+ assert.equal(get('.te article .te-meta [data-do=person]').textContent,'Pat')
  const chips=()=>[...get('.te-summary').querySelectorAll('[data-do=teRemove]')]
  const labels=()=>chips().map(el=>el.getAttribute('aria-label'))
  assert.deepEqual(labels(),['Remove Business partner','Remove Friend'])

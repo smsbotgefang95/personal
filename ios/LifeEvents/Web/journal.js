@@ -3066,14 +3066,17 @@
     return `<div class="le-length"><div class="le-form">
       ${only ? '' : `<div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
         <div class="le-search-row" id="le-filters"></div>`}
-      <div class="le-field">
+      ${!only && explorer && (scope === 'Tag' || state.explore) ?
+        btn('browseTags', state.explore ? 'Exit journal browsing' : 'Browse tag hierarchy', 'le-ghost', '',
+          `aria-expanded="${!!state.explore}" aria-controls="le-found"`) : ''}
+      ${state.explore && scope === 'Tag' ? '' : `<div class="le-field">
         <div class="le-split"><label for="le-query">${only ? 'Name' : scope === 'All' ? 'All fields' : scope}</label>${only ? '' : mode}</div>
         <div class="le-search-input">
           <input type="search" id="le-query" autocomplete="off" placeholder="${only ? 'Name' : scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : textScope(scope) ? 'Keyword or phrase' : 'Search in English or Chinese'}" value="${esc(search)}">
           ${excluding && !only ? btn('addExclusion', 'Add', 'le-ghost', '', 'aria-label="Add exclusion"') :
             textScope(scope) && !only ? btn('addContent', 'Add', 'le-ghost', '', 'aria-label="Add keyword or phrase"') : ''}
         </div>
-      </div>
+      </div>`}
       ${only ? '' : `<div class="le-search-row" id="le-suggestions"></div>
         <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>
         <div><label class="le-inline"><input type="checkbox" id="le-untagged-only" ${untaggedOnly ? 'checked' : ''}>Untagged only</label></div>`}
@@ -3086,7 +3089,8 @@
     const current = excluding || multiple(scope) ? queryFilter(search) : memoryFilters.get(scope)
     const other = excluding ? active : active.filter(f => f.name !== scope)
     const negatives = excluding && current ? [...exclusions, current] : exclusions
-    if (excluding) $('[data-do="addExclusion"]').disabled = !current
+    const browsingTags = state.explore && scope === 'Tag'
+    if (excluding && !browsingTags) $('[data-do="addExclusion"]').disabled = !current
     const includes = active.flatMap(group => group.items || [group])
     if (!excluding && textScope(scope)) $('[data-do="addContent"]').disabled = !current
     $('#le-filters').innerHTML = active.map(group => {
@@ -3112,7 +3116,7 @@
       }).join('') +
       (includes.length + negatives.length > 1 ? btn('clearFilters', 'Clear filters', 'le-ghost') : '')
     const choices = new Set()
-    const suggest = !textScope(scope) && !current?.exact
+    const suggest = !browsingTags && !textScope(scope) && !current?.exact
     // Related facets must not restrict suggestions to the already selected branch.
     const facets = new Map(other.map(f => [f.name, f]))
     const matches = entries.filter(x => {
@@ -3150,6 +3154,7 @@
       return btn('searchExact', areaIcon(id) + name, 'le-tag', value, `${label} style="${badgePaint(id)}"`)
     }
     const container = $('#le-suggestions')
+    if (browsingTags) return matches
     if (scope !== 'Tag') {
       container.innerHTML = optionsForSearch.map(suggestion).join('')
       return matches
@@ -3220,6 +3225,10 @@
     switch (action) {
       case 'searchScope':
         if (excluding && scope !== value) addExclusion(search)
+        if (state.explore && scope !== value) {
+          state.explore.active = value === 'Tag' ? 0 : -1
+          state.explore.query = ''
+        }
         scope = value
         break
       case 'searchMode':
@@ -3256,6 +3265,7 @@
         break
       }
       case 'clearFilters':
+        state.explore = null
         clearMemoryFilters()
         break
     }
@@ -3265,7 +3275,7 @@
     }
     state.limit = 5
     render()
-    if (['searchScope', 'searchMode', 'addExclusion', 'addContent'].includes(action)) $('#le-query').select()
+    if (['searchScope', 'searchMode', 'addExclusion', 'addContent'].includes(action)) $('#le-query')?.select()
   }
   function results() {
     const q = search.trim().toLowerCase()
@@ -3273,6 +3283,10 @@
     const list = person
       ? people().filter((p) => [p, ...formerNames(p)].some((name) => name.toLowerCase().includes(q)))
       : memoryResults()
+    if (state.explore) {
+      $('#le-found').innerHTML = explorer.show(state.explore, list, areas)
+      return
+    }
     $('#le-found').innerHTML =
       label(person ? num(list.length, 'person', 'people') : memories(list.length), true) +
       (person
@@ -3415,7 +3429,7 @@
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
     tagPaths: name => hierarchy.paths(name),
-    btn, esc, compact, cover, pageIcon,
+    btn, esc, compact, pageIcon,
     resultPeople: (x, selected) => peerRow(x, false, selected),
     resultPaths: (x, selected) => cardPaths(x, sortedAreaIds(x.tags), selected),
     relationshipsFor: name => explorerLabels.get(name) || [],
@@ -3428,7 +3442,6 @@
   const manager = () => tagManager ??= createTagManager({reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     lifeAssessment:compassPage,lifePlan:compassPage,
-    tagExplorer: () => explorer.show(state.explore,stories,areas),
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bkAnnual:bookPage,bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
@@ -3543,7 +3556,7 @@
       reflect: 'Reflection',
       person: 'People',
       read: 'Memory', entryHistory: 'Entry history',
-      tagExplorer: 'Tag Explorer', tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
+      tagManager: 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
       compare: 'Year in review',
@@ -3916,8 +3929,6 @@
     timelineDay = today()
     const p = state.period,
       list = byPeriod(p)
-    const browseTags = explorer
-      ? btn('tagExplorer','Tag Explorer' + I('right',14),'le-tag-review') : ''
     const missing = untagged().length
     const reviewTags = missing
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
@@ -3953,7 +3964,7 @@
       ? '<template data-active-story></template>'
       : meta.has(x.id) && (browser || !timelineNote(x)) ? compact(x, true) : entry(x))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const tags=btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+browseTags+reviewTags
+    const tags=btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+reviewTags
     const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
       <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
     const tools = tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))
@@ -5485,12 +5496,12 @@
       return render()
     }
     if (action === 'memoryDetail') action = 'read'
-    if (action === 'tagExplorer' && explorer) {
-      change(action)
-      state.explore = explorer.initial()
+    if (state.view === 'search' && action === 'browseTags') {
+      if (!state.explore && excluding) addExclusion(search)
+      state.explore = state.explore ? null : explorer.initial()
       return render()
     }
-    if (state.view==='tagExplorer' && action.startsWith('te')) {
+    if (state.view === 'search' && state.explore && action.startsWith('te')) {
       explorer.act(state.explore,action,value)
       return render(action==='teMore'?scroller.scrollTop:0)
     }
@@ -6254,7 +6265,7 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
-    if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
+    if (state.view==='search' && state.explore && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if(['ha-food-search','ha-weekly','ha-category'].includes(event.target.id))return health().filter()
     if(event.target.closest('#ha-fields'))return health().input()
     if(event.target.closest('#fi-fields'))return freedom().input()
