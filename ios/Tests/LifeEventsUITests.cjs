@@ -1305,7 +1305,9 @@ for (const phone of [true,false]) test('historical ratings and visible insights 
   await remote(d=>Object.assign(d.events.find(e=>e.id===x.id),{mood:'Great',energy:'High'}))
   await openAllTools(click)
   await click('insights')
-  assert.match(select('.le-dashboard').textContent,/5.0\/5/)
+  assert.doesNotMatch(select('.le-dashboard').textContent,/Mood|Energy|5\.0\/5/i)
+  await click('heat',x.date.slice(0,4))
+  await click('heat',x.date.slice(0,7))
   assert.ok(action('read',x.id))
   assert.ok(!action('read','hidden'))
   await click('read',x.id)
@@ -1316,9 +1318,10 @@ for (const phone of [true,false]) test('historical ratings and visible insights 
   await click('save')
   assert.match(data().events.find(e=>e.id===x.id).notes,/Outside again/)
   assert.equal(data().events.find(e=>e.id===x.id).mood,'Great')
+  assert.equal(data().events.find(e=>e.id===x.id).energy,'High')
 })
 
-test('Insights limits associations and decision rates to visible recorded evidence',async t=>{
+test('Insights limits lessons and decision rates to visible recorded evidence',async t=>{
   const {remote,click,select,action}=await screen(t,true)
   await remote(data=>{
     Object.assign(data.events[0],{mood:'Good',energy:'Normal',lesson:'Rest.',decision:true,again:'Yes',actual:'Worked'})
@@ -1330,7 +1333,7 @@ test('Insights limits associations and decision rates to visible recorded eviden
   await openAllTools(click)
   await click('insights')
   const result=select('.le-dashboard').textContent
-  for(const value of ['50% Yes','rest · 2','walking · 2','Test person · 1','Worked · 1']) assert.ok(result.includes(value),value)
+  for(const value of ['50% Yes','rest · 2','With changes · 1','No recorded outcome · 2','Worked · 1']) assert.ok(result.includes(value),value)
   assert.ok(!result.includes('Invisible'))
   await click('heat','2024')
   await click('heat','2024-04')
@@ -1356,8 +1359,7 @@ for (const phone of [true,false]) {
     changeControl(select('#le-anchor'),'2024-04-11')
     const text=()=>select('.le-guide').textContent
     assert.match(text(),/2 memories/)
-    assert.match(text(),/Mood · 3.0\/5 · 2 ratings/)
-    assert.match(text(),/Energy · 3.5\/5/)
+    assert.doesNotMatch(text(),/Mood ·|Energy ·|ratings/)
     assert.match(text(),/Apr 8/)
     assert.match(text(),/Apr 29/)
     assert.match(text(),/Social \(2\)/)
@@ -1483,8 +1485,7 @@ for (const phone of [true,false]) {
     assert.equal(select('.le-ring strong').textContent,'2')
     assert.match(card('Health').textContent,/25%/)
     assert.match(card('Social').textContent,/75%/)
-    assert.match(card('Social').textContent,/4.0\/5 · 1 rating/)
-    assert.match(card('Social').textContent,/3.0\/5 · 1 rating/)
+    assert.doesNotMatch(card('Social').textContent,/Mood|Energy|rating/i)
     assert.match(card('Career').textContent,/Previous 100%/)
     await click('balanceGaps')
     assert.ok(card('Health'))
@@ -1555,7 +1556,7 @@ test('Life Balance shows no fabricated shares in an empty period',async t=>{
   assert.doesNotMatch(select('.le-balance').textContent,/NaN|Infinity|undefined/)
 })
 
-test('Life Balance separates legacy energy effects from recorded energy levels', async t=>{
+test('Life Balance omits retired ratings while retaining the memories', async t=>{
   const {click,select,remote}=await screen(t,true)
   await remote(d=>{
     for (const energy of ['Neutral','Draining','Energizing','High'])
@@ -1564,11 +1565,12 @@ test('Life Balance separates legacy energy effects from recorded energy levels',
   await click('year')
   await click('balance')
   const card=select('.le-balance-card[data-value="Health"]')
-  assert.match(card.textContent,/Energy level · 4.0\/5 · 1 rating/)
-  assert.match(card.textContent,/1 energizing · 1 neutral · 1 draining/)
+  assert.doesNotMatch(card.textContent,/Energy|energizing|draining|rating/i)
   card.click()
-  assert.match(select('.le-balance').textContent,/Energy effect · Neutral/)
-  assert.match(select('.le-balance').textContent,/Energy level · High/)
+  const detail=select('.le-balance')
+  assert.doesNotMatch(detail.textContent,/Energy effect|Energy level|Mood/)
+  for(const id of ['Neutral','Draining','Energizing','High'])
+    assert.ok(detail.querySelector('[data-do="read"][data-value="'+id+'"]'))
 })
 test('Patterns group evidence, dismiss locally and prepare a linked follow-up',async t=>{
  const {click,select,remote,data}=await screen(t,true)
@@ -1577,7 +1579,8 @@ test('Patterns group evidence, dismiss locally and prepare a linked follow-up',a
  })
  await openAllTools(click)
  await click('patterns')
- for(const label of ['Recurring challenge','Positive activity','Relationship','Energy effect','Energy level','Decision','Repeated lesson','Unfinished intention'])
+ assert.doesNotMatch(select('.le-length').textContent,/Energy effect|Energy level|Mood/)
+ for(const label of ['Decision','Repeated lesson','Unfinished intention'])
    assert.ok(select('.le-length').textContent.includes(label),label)
  await click('patternHide')
  await click('patternToggle')
@@ -1625,7 +1628,7 @@ for (const phone of [true,false]) {
     const {click,select,action,remote,field,data,cache,bridge} = await screen(t,phone)
     await remote(d=>{
       for (let i=1;i<=3;i++) d.events.push({id:'trail'+i,area:'Health',title:'Trail walk',
-        date:balanceDate(i),energy:'Energizing',archived:i===3})
+        date:balanceDate(i),lesson:'Trail walk',archived:i===3})
     })
     const before = copy(data().events)
     await openAllTools(click)
@@ -5110,20 +5113,20 @@ for (const phone of [false,true]) test('Tag catalog creation, area inheritance, 
   assert.equal(data().events[0].entryTags,'Walk')
 })
 
-for(const phone of [true,false])test('Joy time, energy links and hobby matching '+phone,async t=>{
+for(const phone of [true,false])test('Joy time and hobby matching without retired energy links '+phone,async t=>{
   const {click,action,field,select,bridge,data,remote}=await screen(t,phone)
   await remote(d=>{
     d.wellness={day:{kind:'daily',date:'2026-12-12',answers:['Good','Rested']}}
-    d.lifeStory={role:{kind:'independence',date:'2026-11-01',title:'Delegate',refs:[],id:'role'}}
-    d.experiments={e:{kind:'trial',id:'e',title:'Meeting free',updated:'2026-12-12',start:'2026-12-01'}}
   })
   const text=()=>select('.ls-page').textContent
   await openAllTools(click)
   await click('lsJoy')
-  for(const k of ['joyTime','joyEnergy','joyHobby']){
+  assert.equal(action('lsJoyPage','joyEnergy'),null)
+  assert.doesNotMatch(text(),/Rested/)
+  for(const k of ['joyTime','joyHobby']){
     await click('lsJoyPage',k)
     await click('lsSample')
-    assert.match(text(),/Walking together|meetings|Sketch a leaf/)
+    assert.match(text(),/Walking together|Sketch a leaf/)
     await click('back')
     await click('back')
   }
@@ -5153,20 +5156,6 @@ for(const phone of [true,false])test('Joy time, energy links and hobby matching 
   await click('lsJoyClear')
   assert.doesNotMatch(text(),/Connected/)
   assert.doesNotMatch(JSON.stringify(data()),/Not saved|joyActivities/)
-  await click('back')
-  await click('lsJoyPage','joyEnergy')
-  await click('lsFutureNew','joyEnergy')
-  field('title','Planning calls')
-  field('effect','Mixed')
-  field('changePlan','Delegate')
-  for(const k of ['energy:day','story:role','trial:e'])await click('lsAdd',k)
-  await click('lsSave')
-  const obs=Object.values(data().lifeStory).find(x=>x.kind==='joyEnergy')
-  await click('lsOpen',obs.id)
-  assert.ok(action('xpDetail','e'))
-  assert.ok(action('lsOpen','role'))
-  assert.match(text(),/Rested/)
-  await click('back')
   await click('back')
   await click('lsJoyPage','joyHobby')
   await click('lsFutureNew','joyHobby')
@@ -7282,7 +7271,10 @@ for (const level of ['Full', 'Deep']) {
     for (const id of areas) set('scores:' + id, id === 'career' ? '4' : '8')
     await press('next')
     for (const id of areas) {
-      for (let i = 0; i < 6; i++) set('dimensions:' + id + ':' + i, id === 'career' && i === 1 ? '0' : '7')
+      for (let i = 0; i < 6; i++) {
+        if (id === 'health' && i === 1) assert.equal(select('[name="dimensions:health:1"]'),null)
+        else set('dimensions:' + id + ':' + i, id === 'career' && i === 1 ? '0' : '7')
+      }
       set('alignment:' + id, '6')
       set('progress:' + id, 'Stable')
       set('priority:' + id, id === 'career' ? 'High' : 'Low')
@@ -7302,7 +7294,7 @@ for (const level of ['Full', 'Deep']) {
       const rows = Array.from(select('.la-wheel').querySelectorAll('.la-result'))
       assert.equal(rows.length, 12)
       assert.equal(rows.find(row => row.textContent.includes('Career')).querySelector('b').textContent, '4')
-      assert.equal(select('main').querySelectorAll('.la-line').length, 72)
+      assert.equal(select('main').querySelectorAll('.la-line').length, 71)
       assert.equal(select('.la-review textarea, [name=priorities], [data-la=save]'), null)
       assert.equal(data().lifeAssessments, undefined)
       assert.equal(bridge.pushes.length, 0)
@@ -7314,7 +7306,7 @@ for (const level of ['Full', 'Deep']) {
       if (!reference.open) toggle.click()
       assert.ok(reference.open)
       assert.equal(reference.querySelectorAll('.la-wheel .la-result').length, 12)
-      assert.equal(reference.querySelectorAll('.la-line').length, 72)
+      assert.equal(reference.querySelectorAll('.la-line').length, 71)
       toggle.click()
       assert.equal(reference.open, false)
       assert.equal(bridge.pushes.length, 0)
@@ -7359,7 +7351,7 @@ for (const level of ['Full', 'Deep']) {
     await press('next')
     assert.equal(select('.la-metrics b').textContent, '9 / 10')
     assert.equal(select('.la-wheel').querySelectorAll('.la-result').length, 12)
-    assert.equal(select('main').querySelectorAll('.la-line').length, 72)
+    assert.equal(select('main').querySelectorAll('.la-line').length, 71)
     assert.equal(bridge.pushes.length, 0)
     await press('save')
     const [record] = Object.values(data().lifeAssessments)
@@ -7383,7 +7375,7 @@ for (const level of ['Full', 'Deep']) {
       await press('home')
       await press('open:' + record.id)
       assert.match(select('main').textContent, /Quiet mornings/)
-      assert.equal(select('main').querySelectorAll('.la-line').length, 72)
+      assert.equal(select('main').querySelectorAll('.la-line').length, 71)
     }
     assert.equal(data().focus, undefined)
     assert.equal(data().compassPlans, undefined)
@@ -7471,17 +7463,18 @@ test('Compass plan preserves the draft if another device edits the same plan', a
   assert.equal(bridge.pushes.length, 1)
 })
 
-for(const [kind,count,icon] of [['Weekly',8,'🧗'],['Monthly',3,'⚡'],['Yearly',3,'🤝']])
+for(const [kind,count,icon] of [['Weekly',8,'🧗'],['Monthly',1,'🧭'],['Yearly',3,'🤝']])
 for(const phone of [false,true]) test(kind+' Review formatting preserves the shared response '+phone,async t=>{
   const {click,select,field,data}=await screen(t,phone,undefined,[{name:kind+' Review',area:'Life Vision'},{name:'Reflection',area:'Health'}])
   await click('year')
   await click('guide',kind)
   assert.equal(select('.le-questions').querySelectorAll('.le-review-prompt').length,count)
-  await click('begin','1')
+  const index=count===1?'0':'1'
+  await click('begin',index)
   assert.equal(select('.le-writing').querySelectorAll('em.le-review-prompt').length,count)
-  assert.ok(select('[data-prompt="1"]').textContent.includes(icon))
-  select('[data-question="2"]').click()
-  assert.equal(select('[data-prompt="2"]').hidden,false)
+  assert.ok(select('[data-prompt="'+index+'"]').textContent.includes(icon))
+  if(count>1) select('[data-question="2"]').click()
+  assert.equal(select('[data-prompt="'+(count>1?'2':'0')+'"]').hidden,false)
   const answer='Walk outside\n• Call a friend\n\nRead <more>'
   field('notes',answer)
   assert.equal(select('[name=entryTags]').value,kind+' Review')
