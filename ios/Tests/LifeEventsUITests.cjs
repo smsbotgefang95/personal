@@ -8796,7 +8796,8 @@ for (const phone of [false, true]) test('toolbar search stays universal on Timel
     assert.equal(button.getAttribute('aria-label'), 'Search journal')
     button.click()
     assert.equal(action('searchScope','All').getAttribute('aria-pressed'), 'true')
-    for (const name of ['Content','Parent Tag','Tag','Life Areas','Person','Year']) assert.ok(action('searchScope',name))
+    assert.deepEqual(Array.from(button.ownerDocument.querySelectorAll('[data-do="searchScope"]'), el => el.textContent.trim()),
+      ['All', 'Content', 'Life Areas', 'Parent Tag', 'Tag', 'Person', 'Year'])
     await click('searchScope','Tag')
     await click('browseTags')
     assert.ok(select('.te-tree'))
