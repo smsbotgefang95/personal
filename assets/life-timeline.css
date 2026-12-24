@@ -3762,6 +3762,15 @@ body {
   #le-journal .annual-stats div { padding:0 2% }
 }
 
+#le-journal #le-review-area .le-tag {
+  min-height: 36px;
+  font-size: 13px;
+}
+#le-journal #le-review-area [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
+  font-weight: 700;
+}
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;

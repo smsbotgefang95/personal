@@ -1314,14 +1314,10 @@ for (const phone of [false, true]) test('compact review link includes earlier ye
   const { get, click } = await screen(t, { phone, data })
   assert.equal(get('.le-stream .le-tag-review[data-do="untagged"]').textContent, 'Untagged (3) · All years')
   await click('untagged')
-  const filter = get('#le-review-area')
-  filter.value = 'Health'
-  filter.dispatchEvent(new filter.ownerDocument.defaultView.Event('change',{bubbles:true}))
-  assert.equal(get('#le-review-area').value,'Health')
+  await click('urArea','Health')
+  assert.equal(get('#le-review-area [aria-pressed="true"]').dataset.value,'Health')
   assert.equal(get('#le-review-area').ownerDocument.querySelectorAll('.le-missing-tag').length,2)
-  const next = get('#le-review-area')
-  next.value = 'Social'
-  next.dispatchEvent(new next.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  await click('urArea','Social')
   assert.equal(get('.le-story .le-missing-tag[data-value="older"]').textContent, 'Open full editor')
   await click('edit', 'older')
   assert.ok(get('[name=entryTags]'))
