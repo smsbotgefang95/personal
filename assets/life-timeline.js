@@ -10711,7 +10711,7 @@ window.CompassFlow = (() => {
   function paintTagArea(el,name) {
     const id = areas.indexOf(name)
     const paint = areaArt.get(name) || areaPaint(id)
-    el.style.setProperty('--area', 'light-dark(' + paint[1] + ',' + paint[2] + ')')
+    el.style.setProperty('--area', paint[0])
     el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
   }
   const tagAreaTitle = name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name
