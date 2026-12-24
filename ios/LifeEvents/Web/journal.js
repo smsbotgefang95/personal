@@ -6301,6 +6301,23 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if(event.target.id==='rc-career-search'){
+      const section=event.target.closest('.rc-career'), q=event.target.value.trim().toLowerCase()
+      for(const group of section.querySelectorAll('details')){
+        if(q && !group.hasAttribute('data-was-open')) group.dataset.wasOpen=String(group.open)
+        const labels=group.querySelectorAll('summary,[data-tag],.rc-career-person')
+        group.hidden=!!q&&![...labels].some(el=>el.textContent.toLowerCase().includes(q))
+        if(q){
+          if(group.querySelector('.le-ghost[data-tag=""]')) group.querySelector('[data-tag=""]').click()
+          group.open=!group.hidden
+        }else if(group.hasAttribute('data-was-open')){
+          group.open=group.dataset.wasOpen==='true'
+          delete group.dataset.wasOpen
+        }
+      }
+      section.querySelector('.rc-none').hidden=!!section.querySelector('details:not([hidden])')
+      return
+    }
     if (state.view==='search' && state.explore && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if(['ha-food-search','ha-weekly','ha-category'].includes(event.target.id))return health().filter()
     if(event.target.closest('#ha-fields'))return health().input()

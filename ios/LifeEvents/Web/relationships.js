@@ -262,7 +262,45 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       return fold(tag.name+' · '+items.length+(items.length===1?' memory':' memories'),
         (links?note('People mentioned')+row(links):'')+
         (items.length?items.map(item=>row(memory(item))).join(''):note('No tagged memories yet.')))
-    }).join('')+'</section><h2>Relationship types</h2>'
+    }).join('')+'</section>'
+  }
+  function careerCircles(){
+    const catalog=resolveTagAreas(data.tagCatalog).catalog
+    const children=new Map()
+    for(const tag of catalog) for(const parent of tag.parents||[]){
+      const id=parent.toLowerCase()
+      if(!children.has(id)) children.set(id,[])
+      children.get(id).push(tag.name)
+    }
+    const groups=catalog.filter(t=>t.area==='Career' && !t.parents?.length && (t.isParent||children.has(t.name.toLowerCase())))
+      .sort((a,b)=>alphabetical(a.name,b.name))
+    if(!groups.length) return ''
+    const entries=new Map(groups.map(g=>[g.name.toLowerCase(),[]]))
+    for(const story of stories) for(const tag of story.filterTags)
+      entries.get(tag.toLowerCase())?.push(story)
+    return '<section class="rc-career"><h2>Career Circles</h2>'+
+      '<input type="search" id="rc-career-search" aria-label="Search Career Circles" placeholder="Search career circles, tags or people">'+
+      groups.map(({name:group},i)=>{
+        const id=group.toLowerCase(), items=entries.get(id)
+        const tags=(children.get(id)||[]).sort(alphabetical)
+        const people=new Map()
+        for(const item of items) for(const n of item.people){
+          if(!people.has(n)) people.set(n,new Set())
+          for(const tag of item.filterTags) people.get(n).add(tag.toLowerCase())
+        }
+        const filters=['',...tags].map((tag,j)=>btn('rcCareerFilter',esc(tag||'All'),j?'le-ghost':'le-go',
+          i+':'+j,'aria-pressed="'+(!j)+'" data-tag="'+esc(tag.toLowerCase())+'"')).join('')
+        const members=[...people.keys()].sort(alphabetical).map(n=>{
+          const labels=tags.filter(t=>people.get(n).has(t.toLowerCase()))
+          return '<div class="rc-career-person" data-tags="'+esc(JSON.stringify(labels.map(t=>t.toLowerCase())))+'">'+
+            link('person',n,n)+(labels.length?note(labels.join(' · ')):'')+'</div>'
+        }).join('')
+        const memories=items.map(item=>'<div data-tags="'+esc(JSON.stringify(item.filterTags.map(t=>t.toLowerCase())))+'">'+row(memory(item))+'</div>').join('')
+        return '<details class="pg-fold" id="rc-career-'+i+'"><summary>'+esc(group)+' · '+people.size+
+          (people.size===1?' person':' people')+'</summary>'+(tags.length?row(filters):'')+
+          '<p class="le-mini rc-caption">'+(people.size?'People mentioned':'No people mentioned')+' · '+items.length+
+          (items.length===1?' memory':' memories')+'</p>'+members+'<div class="rc-memories">'+memories+'</div></details>'
+      }).join('')+'<p class="le-mini rc-none" hidden>No matching career circles.</p></section>'
   }
   function groupDirectory(){
       const groups=new Map([...active.values()].map(g=>[label(g),[]]))
@@ -274,7 +312,8 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
           groups.get(group).push(n)
         }
       }
-      return socialCircles()+[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>{
+      const circles=socialCircles()+careerCircles()
+      return (circles?circles+'<h2>Relationship types</h2>':'')+[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>{
         const editable=byName.has(optionId(group))
         if(editable && state.renameOption===group){
           return '<div class="rc-add" data-editing-option="'+esc(group)+'">'+
@@ -350,6 +389,24 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       (notices.length>4?fold('More connections',row(notices.slice(4).join(''))):'')+'</section>'
   }
   async function act(a,v){
+    if(a==='rcCareerFilter'){
+      const group=document.getElementById('rc-career-'+v.split(':')[0])
+      const buttons=group.querySelectorAll('[data-tag]')
+      const tag=[...buttons].find(b=>b.dataset.value===v).dataset.tag
+      for(const b of buttons){
+        const on=b.dataset.tag===tag
+        b.setAttribute('aria-pressed',String(on))
+        b.classList.toggle('le-go',on)
+        b.classList.toggle('le-ghost',!on)
+      }
+      for(const el of group.querySelectorAll('[data-tags]'))
+        el.hidden=!!tag&&!JSON.parse(el.dataset.tags).includes(tag)
+      const count=group.querySelectorAll('.rc-memories > div:not([hidden])').length
+      const n=group.querySelectorAll('.rc-career-person:not([hidden])').length
+      group.querySelector('.rc-caption').textContent=(n?n+(n===1?' person mentioned':' people mentioned'):'No people mentioned')+
+        ' · '+count+(count===1?' memory':' memories')
+      return
+    }
     if(a==='rcOptions') change('rcSection','options')
     else if(a==='rcRenameOption'||a==='rcCancelOption'){
       state.renameOption=a==='rcRenameOption'?v:''

@@ -3880,3 +3880,10 @@ body {
 #le-journal .tc-card:hover { background:#f5faf8 }
 #le-journal .tc-menu p { text-align:center; margin-top:24px }
 #le-journal .tc-group .tc-tag { display:block; margin:8px 0; text-align:left; white-space:normal; overflow-wrap:anywhere; max-width:100% }
+
+#le-journal .rc-career-person {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 16px;
+  padding:8px 0; border-bottom:1px solid var(--edge);
+}
+#le-journal .rc-career-person p { margin:0 }
+#le-journal .rc-career [hidden] { display:none !important }
