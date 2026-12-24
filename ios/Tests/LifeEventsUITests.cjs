@@ -8468,12 +8468,16 @@ for (const phone of [false,true]) test('Untagged Review filters older memories a
   await click('tagManager')
   assert.match(action('untagged').textContent,/\(3\)/)
   await click('untagged')
-  const filter=name=>{
-    const el=select('#le-review-area')
-    el.value=name
-    el.dispatchEvent(new el.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  for (const name of lifeAreaOrder) {
+    const button=action('urArea',name)
+    assert.ok(button.querySelector('.le-area-symbol'))
+    assert.ok(button.textContent.includes(name))
   }
-  filter('Health')
+  await click('urArea','Career')
+  assert.ok(!action('read','first'))
+  await click('urArea','')
+  assert.ok(action('read','older'))
+  await click('urArea','Health')
   assert.ok(action('read','first'))
   assert.ok(!action('read','older'))
   await click('urTags','sheet-import-3')
@@ -8481,7 +8485,7 @@ for (const phone of [false,true]) test('Untagged Review filters older memories a
   Array.from(dialog.querySelectorAll('.lp-groups button')).find(b=>b.textContent==='Checkup').click()
   await dialog.querySelector('.lp-top button:last-child').onclick()
   await new Promise(resolve=>setImmediate(resolve))
-  filter('Social')
+  await click('urArea','Social')
   assert.ok(action('read','first'))
   assert.ok(action('read','older'))
   assert.ok(!action('read','sheet-import-3'))

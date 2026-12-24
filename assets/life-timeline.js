@@ -13988,9 +13988,15 @@ window.CompassFlow = (() => {
       const list = area ? all.filter(x => x.tags.includes(areas.indexOf(area))) : all
       const counts = new Map()
       for (const x of all) for (const i of x.tags) counts.set(areas[i], (counts.get(areas[i]) || 0) + 1)
-      const filter = '<label class="le-field">Life area' +
-        pick('review-area', ['', ...orderAreas(areas)], area, 'Filter by life area',
-          name => name ? name + ' (' + (counts.get(name) || 0) + ')' : 'All life areas (' + all.length + ')') + '</label>'
+      const filter = `<div class="le-field" role="group" aria-label="Life area">Life area
+        <div class="le-cats" id="le-review-area">
+          ${btn('urArea', 'All life areas (' + all.length + ')', 'le-tag', '', `aria-pressed="${!area}"`)}
+          ${orderAreas(areas).map(name => {
+            const id = areas.indexOf(name)
+            return btn('urArea', areaIcon(id) + esc(name) + ' (' + (counts.get(name) || 0) + ')',
+              'le-tag', name, `aria-pressed="${area === name}" style="${badgePaint(id)}"`)
+          }).join('')}
+        </div></div>`
       return manager().review(stories,all,list,filter)
     },
     entryTag() {
@@ -16755,8 +16761,10 @@ window.CompassFlow = (() => {
       return openEntryText(event.target.closest('[data-direct]'), event)
     }
     const button = event.target.closest('button[data-do], .le-ring path[data-do]')
-    if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
+    if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur')) {
+      if (button.dataset.do === 'urArea') state.reviewArea = button.dataset.value
       return manager().reviewAction(button.dataset.do,button.dataset.value,button)
+    }
     if (button && !button.disabled) {
       if (!browser && button.matches('.le-compact[data-do=read]') && timelineNote(get(button.dataset.value)))
         return run('revealTimeline', button.dataset.value)
@@ -16835,10 +16843,6 @@ window.CompassFlow = (() => {
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
-    if (id === 'le-review-area') {
-      state.reviewArea = value
-      return manager().reviewAction('urArea')
-    }
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {
