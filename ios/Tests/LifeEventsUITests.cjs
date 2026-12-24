@@ -103,6 +103,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
             return { ok: true }
           }
           if (msg.op === 'write') {
+            if (bridge.failWrite) throw Error('storage unavailable')
             cache = msg.serialized ? JSON.parse(msg.serialized) : msg.cache
             return { ok: true }
           }
@@ -2775,7 +2776,7 @@ for (const phone of [true,false]) test('review untagged journals across years an
   await click('tagManager')
   assert.equal(action('untagged').textContent, 'Untagged Review (1)')
   await click('untagged')
-  assert.equal(select('.le-block .le-missing-tag[data-value="older"]').textContent, 'Open full editor')
+  assert.equal(select('.le-story .le-missing-tag[data-value="older"]').textContent, 'Open full editor')
   await click('edit','older')
   field('entryTags',' # ,， ')
   await click('save')
@@ -3441,7 +3442,7 @@ for (const phone of [false,true]) test('Tag Cleanup reviews spelling, duplicates
   assert.ok(!action('tmUndo'))
 })
 
-for (const phone of [false,true]) test('Untagged Review stages multiple batches, previews and restores original fields '+phone,async t=>{
+for (const phone of [false,true]) test('Untagged Review saves only one entry on Done and supports retry and undo '+phone,async t=>{
   const {remote,select,click,action,data,bridge}=await screen(t,phone)
   await remote(d=>{
     d.events[1].entryTags = d.events[2].entryTags = "Travel"
@@ -3453,89 +3454,44 @@ for (const phone of [false,true]) test('Untagged Review stages multiple batches,
     d.events.push({...d.events.at(-1),id:'archived',archived:true})
   })
   const original=copy(data())
-  const input=()=>select('[data-ur-input="0"]')
-  const count=()=>select('.ur').querySelectorAll('[data-ur-input]').length
-  const type=v=>{
-    const el=input()
-    el.value=v
-    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
-  }
   await click('areas')
   await click('tagManager')
   await click('untagged')
-  assert.equal(count(),10)
-  assert.equal(input().value,'')
-  assert.ok(action('urPreview').disabled)
-  assert.ok(select('.ur .le-story .le-date'))
-  assert.ok(!select('.ur .le-note b'))
-  for (const cancel of [true,false]) {
-    await click('urTags','j12')
-    const dialog=select('dialog.lp-browser[open]')
-    const travel=[...dialog.querySelectorAll('.lp-groups button')].find(b=>b.textContent==='Travel')
-    travel.click()
-    dialog.querySelector(cancel ? '.lp-top button' : '.lp-top button:last-child').click()
-    assert.equal(input().value,cancel ? '' : 'Travel')
-    assert.equal(bridge.pushes.length,0)
-  }
-  assert.equal(select('.ur .le-link-values .le-entry-tag').textContent,'#Travel')
-  await click('urTags','j12')
-  const picker=select('dialog.lp-browser[open]')
-  picker.querySelector('.lp-picked button').click()
-  picker.querySelector('.lp-top button:last-child').click()
-  assert.equal(input().value,'')
-  assert.ok(action('urPreview').disabled)
+  assert.ok(!action('urPreview') && !action('urClear'))
   await click('urSize','5')
-  assert.equal(count(),5)
-  await click('urPick','Travel')
-  assert.equal(input().value,'Travel')
-  await click('urPick','Travel')
-  assert.equal(input().value,'')
-  await click('urPick','Cooking')
+  assert.equal(select('.ur').querySelectorAll('[data-ur-row]').length,5)
   await click('urNext')
-  assert.equal(input().value,'')
-  type('家庭，Travel, travel')
-  await click('urNext')
-  assert.equal(count(),2)
-  assert.ok(action('urNext').disabled)
-  await click('urSize','20')
-  assert.equal(count(),12)
-  assert.equal(input().value,'Cooking')
-  await click('read','j12')
-  await click('back')
-  assert.equal(input().value,'Cooking')
-  await click('urPreview')
-  assert.equal(select('.tm').querySelectorAll('article').length,2)
-  assert.match(select('.tm').textContent,/家庭, Travel/)
-  await click('tmCancel')
-  assert.equal(bridge.pushes.length,0)
+  assert.ok(!action('urTags','j12'))
+  await click('urPrev')
+  await click('urPick','Travel')
+  const picker=()=>select('dialog.lp-browser[open]')
+  assert.match(picker().querySelector('.lp-picked').textContent,/Travel/)
+  picker().querySelector('.lp-top button').click()
   assert.deepEqual(data(),original)
-  await click('urPreview')
-  await click('tmApply')
+  await click('urTags','j12')
+  for (const name of ['Travel','Cooking'])
+    Array.from(picker().querySelectorAll('.lp-groups button')).find(b=>b.textContent===name).click()
+  const done=picker().querySelector('.lp-top button:last-child')
+  bridge.failWrite=true
+  await done.onclick()
+  assert.ok(picker())
+  assert.match(picker().querySelector('[role=alert]').textContent,/try again/)
+  assert.deepEqual(data(),original)
+  bridge.failWrite=false
+  await done.onclick()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(!action('urTags','j12'))
   const expected=copy(original)
-  expected.events.find(e=>e.id==='j12').entryTags='Cooking'
-  expected.events.find(e=>e.id==='j7').entryTags='家庭, Travel'
+  const saved=data().events.find(e=>e.id==='j12').entryTags
+  assert.deepEqual(saved.split(', ').sort(),['Cooking','Travel'])
+  expected.events.find(e=>e.id==='j12').entryTags=saved
   assert.deepEqual(data(),expected)
-  assert.equal(count(),10)
   await click('tmUndo')
-  assert.equal(bridge.pushes.length,1)
   await click('tmApply')
   assert.deepEqual(data(),original)
-  assert.equal(count(),12)
-  assert.ok(action('urPreview').disabled)
-  type('Custom')
-  await click('urClear')
-  assert.equal(input().value,'Custom')
-  await click('urClear')
-  assert.equal(input().value,'')
-  await click('urPick','Travel')
-  await click('urPreview')
-  bridge.beforePush=d=>{d.events.find(e=>e.id==='j12').entryTags='Edited elsewhere'}
-  await click('tmApply')
-  assert.equal(data().events.find(e=>e.id==='j12').entryTags,'Edited elsewhere')
-  assert.ok(!action('tmUndo'))
 })
 
-test('Last untagged entry keeps undo available and offline review cannot queue a write',async t=>{
+test('Last untagged entry keeps undo available after Done',async t=>{
   const {remote,select,click,action,data,bridge,cache}=await screen(t,true)
   await remote(d=>{
     d.events[2].entryTags = "Travel"
@@ -3547,17 +3503,8 @@ test('Last untagged entry keeps undo available and offline review cannot queue a
   await click('tagManager')
   await click('untagged')
   await click('urPick','Travel')
-  await click('urPreview')
-  await click('back')
-  assert.equal(select('[data-ur-input]').value,'Travel')
-  await click('urPreview')
-  bridge.offline=true
-  await click('tmApply')
-  assert.deepEqual(data(),original)
-  assert.equal(cache().pending.length,0)
-  bridge.offline=false
-  await click('urPreview')
-  await click('tmApply')
+  await select('dialog.lp-browser[open] .lp-top button:last-child').onclick()
+  await new Promise(resolve=>setImmediate(resolve))
   assert.match(select('body').textContent,/All visible memories have tags/)
   assert.ok(action('tmUndo'))
   await click('tmUndo')
@@ -8486,9 +8433,10 @@ test('open Timeline shows the received preview before the original without pulli
   assert.match(select('[data-media] img').src,/AQID$/)
 })
 
-for (const phone of [false,true]) test('Untagged Review filters older memories and preserves choices across life areas '+phone,async t=>{
+for (const phone of [false,true]) test('Untagged Review filters older memories and preserves manual life areas '+phone,async t=>{
   const {remote,select,click,action,data}=await screen(t,phone)
   await remote(d=>{
+    d.tagCatalog=[{name:'Checkup',area:'Health'}]
     d.events[0].areas=['Health','Social']
     d.events[1].tags='google sheet, health'
     d.events[2].entryType='journal'
@@ -8507,16 +8455,15 @@ for (const phone of [false,true]) test('Untagged Review filters older memories a
   filter('Health')
   assert.ok(action('read','first'))
   assert.ok(!action('read','older'))
-  const row=action('read','sheet-import-3').closest('article')
-  const input=row.querySelector('[data-ur-input]')
-  input.value='Checkup'
-  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('urTags','sheet-import-3')
+  const dialog=select('dialog.lp-browser[open]')
+  Array.from(dialog.querySelectorAll('.lp-groups button')).find(b=>b.textContent==='Checkup').click()
+  await dialog.querySelector('.lp-top button:last-child').onclick()
+  await new Promise(resolve=>setImmediate(resolve))
   filter('Social')
   assert.ok(action('read','first'))
   assert.ok(action('read','older'))
   assert.ok(!action('read','sheet-import-3'))
-  await click('urPreview')
-  await click('tmApply')
   const expected=copy(original)
   expected.events[1].entryTags='Checkup'
   assert.deepEqual(data(),expected)

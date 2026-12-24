@@ -211,12 +211,12 @@
       value, names,
     })
   }
-  function timelineTags(item, stage) {
+  function timelineTags(item, {suggestion = '', onSave} = {}) {
     const raw = item.raw
     const host = document.createElement('div')
     host.hidden = true
     main.append(host)
-    const picker = mountTags(host, raw.entryTags || '', !stage)
+    const picker = mountTags(host, suggestion || raw.entryTags || '', true)
     const dialog = picker.browseTags()
     const done = dialog.querySelector('.lp-top button')
     const cancel = document.createElement('button')
@@ -239,24 +239,29 @@
     }
     done.onclick = async () => {
       const entryTags = picker.value()
-      if (stage) {
-        stage(entryTags)
-        return dialog.close()
-      }
       if (entryTags === (raw.entryTags || '')) return dialog.close()
       const tags = Journal.entryTags(entryTags)
       if (!tags.length) return warn('Add at least one tag before saving.')
+      if (drafts['edit:'+item.id]?.fields?.entryTags != null)
+        return warn('Finish the existing tag draft in Edit entry before changing tags here.')
+      if (onSave) {
+        // Review includes imported memories. Keep their original life areas intact.
+        const current = replica.view.data.events.find(e => e.id === raw.id)
+        if (!current || current.archived || current.entryTags !== raw.entryTags || Journal.hidden(current, replica.view.data))
+          return warn('Memory changed. Cancel and reopen the entry.')
+        if (Journal.hidden({...current,entryTags}, replica.view.data)) return warn('Choose a visible tag.')
+        return saveTimelineSelection(dialog, raw, {entryTags}, warn, onSave)
+      }
       const linked = [...new Set(tags.map(t => tagAreas.get(t.toLowerCase())).filter(Boolean))]
       if (!linked.length) return warn('Choose a tag linked to a life area.')
       const area = linked.includes(raw.area) ? raw.area : linked[0]
       const fields = {entryTags, area, areas:[area,...linked.filter(a => a !== area)], areasFromTags:true}
       if (Journal.hidden({...raw,...fields}, replica.view.data)) return warn('Choose a visible tag.')
-      if (drafts['edit:'+item.id]?.fields?.entryTags != null)
-        return warn('Finish the existing tag draft in Edit entry before changing tags here.')
       return saveTimelineSelection(dialog, raw, fields, warn)
     }
   }
-  async function saveTimelineSelection(dialog, raw, fields, warn) {
+  async function saveTimelineSelection(dialog, raw, fields, warn, onSave) {
+    if (dialog.inert) return
     dialog.inert = true
     try {
       await replica.enqueue(Journal.patch(raw, fields), !browser && !!fields.journalFiles)
@@ -264,6 +269,7 @@
       dialog.inert = false
       return warn('Couldn’t save changes. Please try again.')
     }
+    onSave?.(fields.entryTags)
     replica.sync(!browser)
     dialog.close()
     if (browser || !fields.journalFiles) render(scroller.scrollTop)
@@ -515,16 +521,10 @@
   const timelineStamp = (date, time) => date
     ? `${Number(date.slice(8))}<small>${day(date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}`
     : ''
-  function reviewPaths(value) {
-    const entryTags = Journal.entryTags(value)
-    const ids = uniq(entryTags.map(t => areas.indexOf(tagAreas.get(t.toLowerCase()))).filter(id => id >= 0))
-    return cardPaths({entryTags}, sortedAreaIds(ids))
-  }
-  function reviewEntry(x, i, value, suggestions) {
+  function reviewEntry(x, i, suggestions) {
     const footer = `<div class="le-cats le-entry-links"><div class="le-link-row">
       ${timelineShortcut(x,'tags','Tags',undefined,'urTags')}
-      <div class="le-link-values">${reviewPaths(value)}</div>
-      <input type="hidden" data-ur-input="${i}" value="${esc(value)}">
+
     </div></div>${suggestions}${btn('edit','Open full editor','le-missing-tag',x.id)}`
     return entry(x, {i, footer})
   }
@@ -3406,7 +3406,7 @@
     }
   })
   let tagManager
-  const manager = () => tagManager ??= createTagManager({reviewEntry,reviewPaths,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
+  const manager = () => tagManager ??= createTagManager({reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagExplorer: () => explorer.show(state.explore,stories,areas),
@@ -6236,7 +6236,6 @@
   })
   app.addEventListener('input', (event) => {
     if (state.view==='tagExplorer' && event.target.id==='te-search') return explorer.search(state.explore,event.target)
-    if (state.view==='untagged' && event.target.hasAttribute('data-ur-input')) return manager().stage(event.target)
     if(['ha-food-search','ha-weekly','ha-category'].includes(event.target.id))return health().filter()
     if(event.target.closest('#ha-fields'))return health().input()
     if(event.target.closest('#fi-fields'))return freedom().input()
