@@ -51,7 +51,7 @@ async function test() {
   assert.ok(main.querySelector('#tm-name') && main.textContent.includes('Cardio'))
   await manager.act('tmCancel')
   assert.equal(main.querySelector('#tm-query').value,'cardio')
-  assert.equal(main.querySelector('[data-do="tmStart"]').textContent,'Select')
+  assert.equal(main.querySelector('[data-do="tmStart"]').textContent,'Filter tags')
   assert.doesNotMatch(main.textContent,/List & filters/)
   await manager.act('tmCleanup')
   assert.equal(main.querySelectorAll('.tc-card').length,5)
@@ -68,6 +68,8 @@ async function test() {
   assert.match(main.textContent,/Tags without parents/)
   await manager.act('tmList')
   await manager.act('tmStart')
+  assert.equal(main.querySelectorAll('[data-tag-choice]').length,0)
+  await manager.act('tmBulk')
   assert.equal(main.querySelectorAll('[data-tag-choice]').length,5)
 }
 test().catch(error=>{console.error(error);process.exitCode=1})
