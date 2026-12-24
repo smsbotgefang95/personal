@@ -116,8 +116,8 @@
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',timeline:'Timeline',areas:'Life Areas',year:'Review'}
-  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' } : {...primaryTabs,people:'People'}
+  const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard',year:'Review'}
+  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' } : {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -171,7 +171,7 @@
       `aria-pressed="${x.fav}"`,
     )
   const journalTime = (x) => {
-    if (!x.journal) return ''
+    if (!x.journal && browser) return ''
     const t = x.raw.entryTime
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return ''
     const hour = Number(t.slice(0, 2))
@@ -196,16 +196,17 @@
     const options = [...counts.values()].sort((a,b) => b.count-a.count || a.key.localeCompare(b.key))
     return options.map(option => option.name)
   }
+  function paintTagArea(el,name) {
+    const id = areas.indexOf(name)
+    const paint = areaArt.get(name) || areaPaint(id)
+    el.style.setProperty('--area', 'light-dark(' + paint[1] + ',' + paint[2] + ')')
+    el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
+  }
+  const tagAreaTitle = name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name
   function mountTags(container, value, required, names = tagNames()) {
     return window.JournalPeople.mount(container, {
       tagMode: true, tagPaths: hierarchy.paths, tagAreas,
-      paintFilter(el,name) {
-        const id = areas.indexOf(name)
-        const paint = areaArt.get(name) || areaPaint(id)
-        el.style.setProperty('--area', 'light-dark(' + paint[1] + ',' + paint[2] + ')')
-        el.insertAdjacentHTML('afterbegin',areaSymbol(paint,19))
-      },
-      areaTitle: name => areaRank.has(name) ? String(areaRank.get(name)+1).padStart(2,'0') + ' · ' + name : name,
+      paintFilter: paintTagArea, areaTitle: tagAreaTitle,
       label: required ? 'Tags (required)' : 'Tags',
       value, names,
     })
@@ -416,8 +417,9 @@
   }
   function timelineMenu(x) {
     const option = (action, label) => btn(action, label, 'le-entry-option', x.id)
-    return entryActions(x, option('quick-photo','Add photo') + option('quick-place','Location') +
-      option('quick-date','Date and time') + option('edit','Edit entry') +
+    const back = state.returnEntry === x.id ? option('back','Back to previous screen') : ''
+    return entryActions(x, back + option('quick-photo','Add photo') + option('quick-place','Location') +
+      option('quick-date','Date and time') +
       option('bookmark', x.fav ? 'Remove bookmark' : 'Bookmark') + option('quick-more','Additional details'))
   }
   function entryActions(x, extra = '') {
@@ -446,7 +448,7 @@
   }
   function tags(x, actions = false, separateLinks = false) {
     const time = journalTime(x)
-    return `<div class="le-meta"><div class="le-cats">${time ? label(time, true) : ''}${separateLinks ? '' : entryLinks(x, '')}</div>${actions ? '<div class="le-entry-tools">'+(x.journal ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
+    return `<div class="le-meta"><div class="le-cats">${time ? label(time, true) : ''}${separateLinks ? '' : entryLinks(x, '')}</div>${actions ? '<div class="le-entry-tools">'+(x.journal || inlineMemory() ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id))+star(x)+entryActions(x)+'</div>' : star(x)}</div>`
   }
   // Labels are display text only. Navigation, aliases and saved fields use raw names.
   let circleLabels = new Map(), explorerLabels = new Map()
@@ -495,18 +497,22 @@
       titleEmoji.test(segment) ? `<span class="le-title-emoji">${esc(segment)}</span>` : esc(segment)
     ).join('')
   }
+  function inlineStory(x, writing, links) {
+    return `<article class="le-inline-story le-detail">
+      <div class="le-item">
+        <div class="le-split le-detail-header">${tags(x,true,true)}</div>
+        ${writing}<div class="le-memory-map"></div>
+        <details class="le-saved-links"><summary>Saved memory links</summary>${entryFooter(x)}${links}</details>
+      </div></article>`
+  }
+  const timelineStamp = (date, time) => date
+    ? `${Number(date.slice(8))}<small>${day(date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}`
+    : ''
   const entry = (x) => {
     if (state.timelineEdit && state.ref === x.id) {
-      return `<article class="le-inline-story le-detail">
-        <div class="le-item">
-          <div class="le-split le-detail-header">${tags(x,true,true)}</div>
-          ${create()}<div class="le-memory-map"></div>
-          <details class="le-saved-links"><summary>Saved memory links</summary>${entryFooter(x)}
-            ${btn('memoryDetail','View memory','le-ghost',x.id)}
-          </details>
-        </div></article>`
+      return inlineStory(x, create(), btn('memoryDetail','View memory','le-ghost',x.id) + memoryLinks(x, true))
     }
-    const quick = x.journal && !browser && state.view === 'timeline'
+    const quick = timelineNote(x) && !browser && state.view === 'timeline'
     const webText = browser && x.journal && state.view === 'timeline' &&
       !reviewKinds.includes(x.raw.reviewPeriod?.kind)
     const actions = webText ? entryActions(x,
@@ -514,7 +520,10 @@
       btn('bookmark',x.fav ? 'Remove bookmark' : 'Bookmark','le-entry-option',x.id)) : star(x)
     const text = excerpt(x)
     const time = journalTime(x)
-    return `<article class="le-story${x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}"><time class="le-date" datetime="${x.date}">${Number(x.date.slice(8))}<small>${day(x.date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}</time><div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) && !reviewKinds.includes(x.raw.reviewPeriod?.kind) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}</div></article>`
+    const stamp = meta.has(x.id)
+      ? `<time class="le-date" datetime="${esc(x.period.slice(0,4))}"><small>${esc(x.period.slice(0,4))}</small></time>`
+      : `<time class="le-date" datetime="${x.date}">${timelineStamp(x.date, time)}</time>`
+    return `<article class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -674,7 +683,7 @@
     const period = state.year + '-' + month
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
     cover(browser?'Life areas':'Life Areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+toolsLink()+btn('tagManager','Manage tags','le-ghost')+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
+    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+toolsLink()+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
@@ -732,10 +741,6 @@
       ? period.kind === 'Yearly' && x.period.startsWith(period.start.slice(0, 4))
       : x.date >= period.start && x.date <= end))
   }
-  const ratingScales = {
-    mood: ['Difficult', 'Low', 'Neutral', 'Good', 'Great'],
-    energy: ['Very low', 'Low', 'Normal', 'High', 'Very high'],
-  }
   function adjacentReview(period, direction) {
     const date = new Date((direction < 0 ? period.start : period.end) + 'T00:00:00Z')
     date.setUTCDate(date.getUTCDate() + direction)
@@ -751,8 +756,7 @@
     return [...counts].sort((a,b) => b[1] - a[1])
   }
   function reflectionQuestions(period, list) {
-    const highlight = list.find(x => x.fav) || list.find(x => ['Great','Good'].includes(x.raw.mood)) || list[0]
-    const hard = list.find(x => ['Low','Difficult'].includes(x.raw.mood))
+    const highlight = list.find(x => x.fav) || list[0]
     const lesson = list.find(x => x.lesson.trim())
     const person = mentions(list, x => x.people)[0]?.[0]
     const area = mentions(list, x => x.tags.map(i => areas[i]))[0]?.[0]
@@ -761,14 +765,12 @@
       Quarterly: quarterQuestions,
       Weekly: [
         ['Highlight', highlight ? `What stands out when you revisit ${moment(highlight)}?` : 'Which moment would you like to remember?'],
-        ['Challenge', hard ? `What helped or would have helped during ${moment(hard)}?` : 'What felt hard this week, and what helped?'],
+        ['Challenge', 'What felt hard this week, and what helped?'],
         ['Lesson', lesson ? `How could you apply the lesson from ${moment(lesson)} next week?` : 'What did you learn that you could try next week?'],
         ['Continue','What should I continue?'],['Change','What should I change?'],['Stop','What should I stop doing?'],
         ['Attention','What deserves more attention?'],['Focus','What are my three priorities for next week?'],
       ],
       Monthly: [
-        ['Mood', hard ? `What was happening around ${moment(hard)} that you want to understand better?` : 'When did you feel most at ease this month?'],
-        ['Energy', list.some(x => x.raw.energy && x.raw.mood) ? 'Looking at entries with both ratings, when did your mood and energy differ?' : 'What gave you energy, and what drained it?'],
         ['Life areas', area ? `What did you make time for in ${area}? What would you change next month?` : 'Which part of life deserves more time next month?'],
       ],
       Yearly: [
@@ -779,10 +781,6 @@
     }
     return questions[period.kind]
   }
-  function ratingAverage(list, key) {
-    const scores = list.map(x => ratingScales[key].indexOf(x.raw[key]) + 1).filter(Boolean)
-    return scores.length ? (scores.reduce((a,b) => a+b, 0) / scores.length).toFixed(1) + '/5 · ' + num(scores.length,'rating') : 'Unrated'
-  }
   function monthlyPatterns(period, list) {
     if (period.kind !== 'Monthly' || !list.length) return ''
     const weeks = new Map()
@@ -791,11 +789,11 @@
       if (!weeks.has(start)) weeks.set(start,[])
       weeks.get(start).push(x)
     }
-    const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Mood</th><th scope="col">Energy</th></tr></thead>
+    const table = (label,rows) => `<table><thead><tr><th scope="col">${label}</th><th scope="col">Memories</th></tr></thead>
       <tbody>${rows.map(([key,items]) => `<tr><th scope="row">${esc(key)}</th>
-        <td>${ratingAverage(items,'mood')}</td><td>${ratingAverage(items,'energy')}</td></tr>`).join('')}</tbody></table>`
+        <td>${items.length}</td></tr>`).join('')}</tbody></table>`
     const byArea = orderAreas(mentions(list,x=>x.tags), ([i])=>areas[i]).map(([i])=>[areas[i],list.filter(x=>x.tags.includes(i))])
-    return `<details class="le-revisit le-history"><summary>Ratings by week and life area</summary>
+    return `<details class="le-revisit le-history"><summary>Memories by week and life area</summary>
       <p class="le-mini">Weeks start Monday. Only dates in this month count. An entry can have several areas.</p>
       ${table('Week of',[...weeks].reverse().map(([start,entries])=>[mo(start).slice(0,3)+' '+Number(start.slice(8)),entries]))}
       ${byArea.length ? table('Area',byArea) : ''}
@@ -813,8 +811,6 @@
     }
     const stats = {
       Memories: String(list.length),
-      Mood: ratingAverage(list,'mood'),
-      Energy: ratingAverage(list,'energy'),
       'Top areas': ranked(x => x.tags.map(i => areas[i]), true),
       People: ranked(x => x.people),
     }
@@ -840,7 +836,7 @@
       ${same ? '<p>Choose a different period.</p>' : `
         <table><thead><tr><th scope="col">Recorded</th>${pairs.map(s => `<th scope="col">${esc(s.period.label)}</th>`).join('')}</tr></thead>
         <tbody>${Object.keys(current.stats).map(key => `<tr><th scope="row">${key}</th>${pairs.map(s => `<td>${esc(s.stats[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>
-        <p class="le-mini">Averages use recorded ratings only. Counts show entries per tag. Periods may be incomplete.</p>
+        <p class="le-mini">Counts show entries per tag. Periods may be incomplete.</p>
         <h3>Reflections over time</h3>
         <div class="le-review-pair">${pairs.map(s => `<section><strong>${esc(s.period.label)}</strong>
           ${reviewNotes(s) || '<p>No saved reflection.</p>'}
@@ -852,7 +848,7 @@
   function reviewSources(list) {
     if (!list.length) return ''
     return `<details class="le-revisit"><summary>Revisit ${memories(list.length)}</summary>
-      ${list.map(x => ratings(x) + compact(x, !!displayNote(x)) + (x.lesson ? '<p>Lesson · ' + esc(x.lesson) + '</p>' : '')).join('')}
+      ${list.map(x => compact(x, !!displayNote(x)) + (x.lesson ? '<p>Lesson · ' + esc(x.lesson) + '</p>' : '')).join('')}
       </details>`
   }
   function reviewKey(period) {
@@ -1082,6 +1078,68 @@
       ${historyPanel}</div>`
   }
 
+  function topicReviews(period) {
+    const key=rhythmKey(period)
+    const time=link('rhReview','How I spent my time',key)
+    if(period.kind==='Weekly')return time
+    return disclosureRow('topics','Review by topic','<div class="lc-links">'+time+
+      link('lsStudyPeriod','Learning',key)+link('lsJoyPeriod','Joy',key)+link('lsPeriod','Future plans',key)+
+      (browser?'':link('haPeriod','Health',key)+link('fiPeriod','Finances',key))+
+      link('xpTransform','Personal growth','transformation-'+period.kind+'-'+period.start)+
+      link('pvPage','Values','integrity')+link('rcReview','Relationships',period.kind+' · '+period.start)+'</div>')
+  }
+  function annualCard(year, notes) {
+    const names = orderAreas(uniq(notes.flatMap(x => x.tags.map(i => areas[i]))))
+    return btn('annual', `<span><span class="le-name">${esc(year)} Annual Review</span>
+      <span class="le-mini">${notes.length} yearly note${notes.length===1?'':'s'} · ${names.map(esc).join(' · ')}</span>
+      </span>${I('right',16)}`, 'le-compact', year)
+  }
+
+  // Only summarize explicit measures in the selected notes. Keep the source text intact.
+  function annualStats(notes) {
+    const measures = [
+      ['Average sleep score', /睡眠平均分[：:]\s*(\d+(?:\.\d+)?)/],
+      ['Asleep before 9 pm', /9点之前睡觉[：:]\s*(\d+(?:\.\d+)?%)/],
+      ['Exercise tracking', /锻炼追踪[：:\s•-]*(\d+(?:\.\d+)?%)/],
+    ]
+    const stats = measures.map(([label, pattern]) => {
+      const values = notes.map(x => x.note.match(pattern)?.[1]).filter(Boolean)
+      return values.length===1 ? `<div><strong>${values[0]}</strong>${label}</div>` : ''
+    }).join('')
+    return stats ? '<div class="annual-stats">'+stats+'</div>' : ''
+  }
+
+  function annualReview(year) {
+    const notes = byPeriod(year+'-00')
+    const grouped = new Map(defaultAreas.map(name => [name, []]))
+    for (const x of notes) {
+      const names = x.tags.map(i => areas[i]).filter(name => grouped.has(name))
+      for (const name of names.length ? names : ['Unassigned']) {
+        if (!grouped.has(name)) grouped.set(name, [])
+        grouped.get(name).push(x)
+      }
+    }
+    const selected = grouped.has(state.annualArea) ? state.annualArea :
+      [...grouped].find(([,items]) => items.length)?.[0] || defaultAreas[0]
+    const list = grouped.get(selected)
+    const menu = [...grouped.keys()].map((name,i) => btn('annualArea',
+      '<small>'+String(i+1).padStart(2,'0')+'</small>'+esc(name),'',name,
+      'aria-pressed="'+(selected===name)+'"')).join('')
+    const rows = list.map((x,i) => {
+      const key = 'annual-'+x.id
+      const open = state.groups?.[key] ?? (i===0)
+      return `<details data-group="${esc(key)}" ${open?'open':''}>
+        <summary><strong>${esc(x.topic || x.title)}</strong> <span class="le-mini">${x.entryTags.map(esc).join(' · ')}</span></summary>
+        <div class="annual-text">${prose(x,x.note)}</div>${link('read','Open note',x.id)}
+      </details>`
+    }).join('')
+    return `<section class="annual-review"><div class="annual-areas" role="group" aria-label="Life areas">${menu}</div>
+      <div><h2>${esc(year)} Annual Review</h2>${annualStats(list)}
+      <div class="le-split"><h3>${esc(selected)} · ${list.length}</h3>
+      ${list.length>1?btn('annualToggle','Expand all','le-ghost'):''}</div>
+      ${rows || '<p class="le-mini">No yearly notes in this area.</p>'}</div></section>`
+  }
+
   function guide() {
     const period = reviewPeriod(state.ref, state.anchor)
     const summary = reviewSummary(period)
@@ -1098,28 +1156,24 @@
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
-      ${period.kind!=='Weekly'?link('lsStudyPeriod','My Lifelong Learning Review',rhythmKey(period))+link('lsJoyPeriod','My Joy & Happiness Review',rhythmKey(period))+link('lsPeriod','My Next Chapter Review',rhythmKey(period)):''}
-      ${!browser&&period.kind!=='Weekly'?link('haPeriod','Health & Longevity Review',rhythmKey(period)):''}
-      ${!browser&&period.kind!=='Weekly'?link('fiPeriod','Financial Freedom & Life Review',rhythmKey(period)):''}
-      ${link('rhReview','Life Alignment Review',rhythmKey(period))}
-      ${period.kind!=='Weekly'?link('xpTransform','Personal Transformation Review','transformation-'+period.kind+'-'+period.start)+link('pvPage','Values Review & Personal Integrity','integrity')+link('rcReview','Relationship Review',period.kind+' · '+period.start):''}
+      ${period.kind==='Yearly' && !state.comparing ? annualReview(period.label) : ''}
       ${quarterly?quarterlyGuide(period,resume,saved):`
-      <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${memories(list.length)} · ${list.filter(x => x.fav).length} bookmarked</p>
+      <section class="le-look"><h3>${esc(period.label)}</h3><p class="le-mini">${list.length?memories(list.length)+' · '+list.filter(x=>x.fav).length+' bookmarked':'No memories recorded for this period.'}</p>
         <div class="le-row">${btn('begin', title, 'le-go')}
         ${btn('compareReviews', state.comparing ? 'Close comparison' : 'Compare periods', 'le-ghost', '', `aria-expanded="${!!state.comparing}"`)}</div>
       </section>
       ${period.kind==='Weekly'&&!state.comparing?lifeFocus().review(period,list):''}
       ${state.comparing ? comparison(summary) : `
-        <section class="le-questions"><h3>Questions to explore</h3>
-          ${reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${Journal.periodPrompt(period.kind,label,q,esc)}</span>${I('pen')}`, 'le-question', String(i))).join('')}
-        </section>
-        ${list.length ? `<section class="le-recap"><h3>Recorded this period</h3>
+        ${disclosureRow('questions','Questions to explore','<div class="le-questions">'+
+          reflectionQuestions(period,list).map(([label,q],i) => btn('begin', `<span><strong>${label}</strong>${Journal.periodPrompt(period.kind,label,q,esc)}</span>${I('pen')}`, 'le-question', String(i))).join('')+'</div>')}
+        ${list.length ? disclosureRow('recorded','Recorded this period',`<section class="le-recap">
           ${Object.entries(stats).slice(1).map(([key,v]) => `<p><strong>${key}</strong> · ${esc(v)}</p>`).join('')}
-          <p class="le-mini">Only recorded ratings count. Area and people counts use tagged entries.</p>
-          ${monthlyPatterns(period,list)}${reviewSources(list)}</section>` : '<p>No memories recorded yet. You can still write a reflection.</p>'}
+          <p class="le-mini">Area and people counts use tagged entries.</p>
+          ${monthlyPatterns(period,list)}${reviewSources(list)}</section>`) : ''}
         ${saved.length || summary.legacy ? '<h3>Saved reflections</h3>' + reviewNotes(summary) : ''}
       `}
-      ${link('follow', 'Open Follow-up Center')}`}
+      ${link('follow', 'Follow-ups')}`}
+      ${topicReviews(period)}
     </div>`
   }
   function connections(x) {
@@ -1127,22 +1181,6 @@
     return `<section class="le-cue"><div class="le-split"><h3>Linked memories</h3>${link('respond', 'Write a reflection', x.id)}</div>
       ${related.map(y => compact(y)).join('')}
       <p class="le-mini">Use Edit to link a memory. To remove a link, edit the entry that added it.</p></section>`
-  }
-  // The earlier event form recorded effect, not the writer's energy level.
-  const energyEffects = ['Energizing','Neutral','Draining']
-  function effectSummary(items) {
-    const parts = energyEffects.flatMap(label => {
-      const n = items.filter(x=>x.raw.energy === label).length
-      return n ? [n + ' ' + label.toLowerCase()] : []
-    })
-    return parts.length ? '<span class="le-effects">Energy effect · ' + parts.join(' · ') + '</span>' : ''
-  }
-  function ratings(x) {
-    const values = ['mood','energy'].filter(k=>x.raw[k]).map(k=>{
-      const label = k==='mood' ? 'Mood' : energyEffects.includes(x.raw.energy) ? 'Energy effect' : 'Energy level'
-      return label+' · '+esc(x.raw[k])
-    })
-    return values.length ? '<p class="le-mini">'+values.join('　')+'</p>' : ''
   }
   function insightsView() {
     cover('Insights','Across all years')
@@ -1155,19 +1193,12 @@
       }
       return [...groups]
     }
-    const detail=(name,list)=>`<details><summary>${name} · ${list.length}</summary>${list.map(x=>ratings(x)+compact(x)).join('')}</details>`
+    const detail=(name,list)=>`<details><summary>${name} · ${list.length}</summary>${list.map(x=>compact(x)).join('')}</details>`
     const rank=(list,keys,min=1)=>{
       const rows=group(list,keys).filter(([,a])=>a.length>=min)
       .sort((a,b)=>b[1].length-a[1].length)
       return (keys===areaNames ? orderAreas(rows,([name])=>name) : rows).map(([k,a])=>detail(esc(k),a)).join('')
     }
-    const trend=(key,scale)=>group(stories.filter(x=>scale.includes(x.raw[key])&&!meta.has(x.id)),x=>[x.period])
-      .map(([month,list])=>{
-        const avg=list.reduce((s,x)=>s+1+scale.indexOf(x.raw[key]),0)/list.length
-        return detail(`${month}<meter min="1" max="5" value="${avg}"></meter>${avg.toFixed(1)}/5`,list)
-      }).join('')
-    const positive=stories.filter(x=>['Great','Good'].includes(x.raw.mood))
-    const difficult=stories.filter(x=>['Low','Difficult'].includes(x.raw.mood))
     const areaNames=x=>x.tags.map(i=>areas[i])
     const normalize=s=>s.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!。]+$/,'')
     const decisions=stories.filter(x=>x.raw.decision)
@@ -1192,15 +1223,7 @@
       ${section('Activity',years.length?heat(years)+'<h4>'+year+' · By month</h4>'+heat(months)+
         '<p>Tap a year or month. Darker cells have more entries within each grid. Year-only memories count only toward years.</p>'+
         (selected?detail(selected[0],selected[1]).replace("<details>","<details open>"):''):'')}
-      <p>Monthly averages use recorded ratings only. Counts follow each score. Missing months are skipped.</p>
-      ${section('Mood · Difficult (1) to Great (5)',trend('mood',ratingScales.mood))}
-      ${section('Energy · Very low (1) to Very high (5)',trend('energy',ratingScales.energy))}
-      <p>Positive means Great or Good. Difficult includes Low. Areas and people are tags on those entries, without inferring causes.</p>
-      ${section('Life areas · Positive',rank(positive,areaNames))}
-      ${section('Life areas · Difficult',rank(difficult,areaNames))}
-      ${section('People in positive memories',rank(positive,x=>x.people))}
       ${section('Most frequent lessons',rank(stories,x=>[normalize(x.lesson)]))}
-      ${section('Recurring challenges · Topics on at least two Low or Difficult entries',rank(difficult,x=>[normalize(x.topic)],2))}
       ${section('Decision outcomes',rank(decisions,x=>[x.raw.actual?.trim() || 'No recorded outcome']))}
       ${section('Would I do it again?',(answered.length?detail('Satisfaction · '+Math.round(100*yes.length/answered.length)+'% Yes ('+yes.length+'/'+answered.length+' answered)',answered):'')+
         rank(decisions,x=>[x.raw.again || 'Unanswered']))}
@@ -1274,8 +1297,8 @@
       </svg><div><strong>${count}</strong>${count===1?'memory':'memories'}</div></div>`
   }
   // Keep daily observations and personal interpretations separate from source records.
-  const wellLabels = ['Physical energy','Mental energy','Emotional well-being','Stress','Rest and recovery','Sense of purpose']
-  const timeQuestions = ['Was it meaningful?','Did I enjoy it?','Was I fully present?','Did it bring me closer to someone?','Would I do it again?','Was it worth my time and energy?']
+  const wellLabels = [null,null,'Emotional well-being','Stress','Rest and recovery','Sense of purpose']
+  const timeQuestions = ['Was it meaningful?','Did I enjoy it?','Was I fully present?','Did it bring me closer to someone?','Would I do it again?','Was it worth my time?']
   const timeLists = ['Moments to repeat','Things that brought me peace','Experiences that made me feel alive','Time well spent','Things to do less often']
   const wellness = () => replica.view.data.wellness || {}
   const wellBtn = (a,t,v='',on=false) => btn(a,esc(t),on?'le-go':'le-ghost',v)
@@ -1284,7 +1307,7 @@
   const wellDate = () => '<label class="le-field">Choose date<input type="date" id="wb-date" max="'+today()+'" value="'+today()+'"></label>'
   const wellFields = kind => kind==='daily'?wellLabels:kind==='moment'?timeQuestions:['How satisfied am I with this area?']
   function wellSummary(x){
-    return wellFields(x.kind).map((label,i)=>x.answers[i]?esc(label)+' · '+esc(x.answers[i]):'').filter(Boolean)
+    return wellFields(x.kind).map((label,i)=>label&&x.answers[i]?esc(label)+' · '+esc(x.answers[i]):'').filter(Boolean)
       .concat((x.lists||[]).map(esc),x.note?[esc(x.note)]:[]).join('<br>')
   }
   function satisfaction(name){
@@ -1292,25 +1315,20 @@
     return '<section class="lc-box"><h3>Personal satisfaction</h3>'+wellDate()+wellBtn('wbArea','Reflect on this area',name)+
       history.map(([id,x])=>'<p>'+wellSummary(x)+'</p>'+wellBtn('wbEdit',x.date,id)).join('')+'</section>'
   }
-  function energyView(){
-    cover('My Energy & Well-being','Optional daily observations')
+  function wellbeingView(){
+    cover('My Well-being','Optional daily observations')
     const end=today(), start=new Date(end+'T00:00:00Z')
     start.setUTCDate(start.getUTCDate()-29)
     const since=start.toISOString().slice(0,10)
     const records=Object.entries(wellness()).filter(([,x])=>x.kind==='daily').sort((a,b)=>b[1].date.localeCompare(a[1].date))
     const recent=records.map(([,x])=>x).filter(x=>x.date>=since&&x.date<=end)
-    const rated=stories.filter(x=>!meta.has(x.id)&&x.date>=since&&x.date<=end&&(x.raw.mood||x.raw.energy))
-    const byArea=orderAreas(uniq(rated.flatMap(x=>x.tags)),i=>areas[i]).map(i=>{
-      const entries=rated.filter(x=>x.tags.includes(i))
-      return '<details><summary>'+esc(areas[i])+' · '+entries.length+'</summary><p>Mood · '+ratingAverage(entries,'mood')+'<br>Energy level · '+ratingAverage(entries,'energy')+'</p>'+effectSummary(entries)+entries.map(compactEntry=>compact(compactEntry)).join('')+'</details>'
-    }).join('')
     return wellBox(wellDate()+wellRow(wellBtn('wbDaily','Daily check-in','',true)+wellBtn('wbMeaning','Meaningful Time'))+
       '<article class="lc-box"><h3>Last 30 days</h3><p>Each observation stands alone. Blank days are skipped.</p>'+
       wellLabels.map((label,i)=>{
+        if(!label)return ''
         const values=recent.map(x=>x.answers[i]).filter(Boolean)
         return '<p>'+label+' · '+(values.length?uniq(values).map(v=>esc(v)+' × '+values.filter(a=>a===v).length).join(' · '):'No observations')+'</p>'
-      }).join('')+'</article><article class="lc-box"><h3>Recorded mood and energy</h3><p>Mood · '+ratingAverage(rated,'mood')+'<br>Energy level · '+ratingAverage(rated,'energy')+'</p>'+
-      effectSummary(rated)+byArea+'<details><summary>Explore activities and ratings ('+rated.length+')</summary>'+rated.map(x=>ratings(x)+compact(x)).join('')+'</details></article>'+
+      }).join('')+'</article>'+
       '<h3>My check-ins</h3>'+records.map(([id,x])=>'<article class="lc-box">'+wellBtn('wbEdit',x.date,id)+'<p>'+wellSummary(x)+'</p></article>').join(''))
   }
   function momentRows(query=''){
@@ -1337,24 +1355,24 @@
     const item=moment&&stories.find(s=>s.id===x.source)
     if(moment&&!item){cover('Memory unavailable','');return wellBox('Return to Meaningful Time.')}
     cover(moment?'Meaningful Time':x.kind==='area'?'Personal satisfaction':'Daily check-in',item?item.title:x.area||x.date)
-    const options=moment?['Yes','Somewhat','No','Unsure']:x.kind==='area'?['Very dissatisfied','Dissatisfied','Mixed','Satisfied','Very satisfied']:ratingScales.energy
+    const options=moment?['Yes','Somewhat','No','Unsure']:x.kind==='area'?['Very dissatisfied','Dissatisfied','Mixed','Satisfied','Very satisfied']:['Very low','Low','Normal','High','Very high']
     return wellBox('<div id="wb-fields" class="le-form"><p>'+esc(x.date)+' · Every question is optional.</p>'+
-      wellFields(x.kind).map((label,i)=>'<label class="le-field">'+label+'<select name="answer'+i+'"><option value="">Unanswered</option>'+
+      wellFields(x.kind).map((label,i)=>!label?'':'<label class="le-field">'+label+'<select name="answer'+i+'"><option value="">Unanswered</option>'+
         options.map(v=>'<option '+(x.answers[i]===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+
       (moment?'<h3>My collections</h3>'+timeLists.map(t=>'<label class="fw-choice"><input type="checkbox" name="lists" value="'+t+'" '+(x.lists.includes(t)?'checked':'')+'>'+t+'</label>').join(''):'')+
-      '<label class="le-field">'+(x.kind==='daily'?'What energized me, felt demanding or helped me recover?':'What would I like to remember?')+'<textarea rows="4" name="note">'+esc(x.note)+'</textarea></label>'+
+      '<label class="le-field">'+(x.kind==='daily'?'What helped me recover?':'What would I like to remember?')+'<textarea rows="4" name="note">'+esc(x.note)+'</textarea></label>'+
       wellRow(wellBtn('wbSave','Save reflection','',true)+wellBtn('wbDiscard','Discard draft'))+'</div>')
   }
   function wellDraft(){
     const x=state.fields, root=$('#wb-fields')
-    x.answers=wellFields(x.kind).map((_,i)=>root.querySelector('[name=answer'+i+']').value)
+    x.answers=wellFields(x.kind).map((label,i)=>label?root.querySelector('[name=answer'+i+']').value:(x.answers[i]||''))
     x.lists=Array.from(root.querySelectorAll('input:checked'),el=>el.value)
     x.note=root.querySelector('textarea').value
     drafts['wb:'+state.ref]={id:state.ref,areas:[],originalAreas:[],fields:x,base:state.base}
     return persistDrafts()
   }
   async function wellAction(action,value){
-    if(action==='wbEnergy'||action==='wbMeaning') change(action)
+    if(action==='wbWellbeing'||action==='wbMeaning') change(action)
     else if(action==='wbCollection'){state.collection=value;state.limit=20}
     else if(action==='wbMore'){state.limit=(state.limit||20)+20;return render(scroller.scrollTop)}
     else if(action==='wbSave'||action==='wbDiscard'){
@@ -1522,7 +1540,7 @@
   }
   const rhythms=['Ordinary week','Vacation','Busy season','Retirement','Custom']
   const rhythmFields=['My intention','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday','Flexible time and rest']
-  const alignmentFields=['What brought me the most joy?','What took the most energy?','Did I spend enough time with the people I love?',
+  const alignmentFields=['What brought me the most joy?','What felt most demanding?','Did I spend enough time with the people I love?',
     'Which areas received too little attention?','How did my actions reflect my values?','What deserves more of my time?',
     'What can I simplify?','What could I stop doing?','What would make next week more fulfilling?',
     'What might I regret neglecting if I lived this way for five more years?']
@@ -1548,17 +1566,15 @@
     const periodEnd=p.end<today()?p.end:today()
     const entries=stories.filter(x=>!meta.has(x.id)&&x.date>=p.start&&x.date<=periodEnd)
     const meaningful=entries.filter(x=>wellness()['moment:'+x.id]?.answers[0]==='Yes')
-    const energizing=entries.filter(x=>x.raw.energy==='Energizing')
     const time=timeSnapshot&&timeSnapshot.through>=p.start&&timeSnapshot.from<=p.end?timeStats(p):null
     const top=time&&[...time.byCategory].filter(([name])=>name!==null).sort((a,b)=>b[1]-a[1])[0]
     const intentions=replica.view.data.focus?.['week:'+p.start]?.items.filter(x=>x.status!=='Released')||[]
     const assigned=rhythmData()['use:'+p.start]
     const facts=[['Tracked time',time?duration(time.total):'No snapshot'],['Most tracked',top?top[0]:'No category'],
       ['Family time',time?.byFocus.has('Family')?duration(time.byFocus.get('Family')):'No mapped time'],
-      ['Marked meaningful',meaningful.length?String(meaningful.length):'None marked'],
-      ['Marked energizing',energizing[0]?.title||'None marked']]
+      ['Marked meaningful',meaningful.length?String(meaningful.length):'None marked']]
     if(p.kind==='Weekly')facts.push(['Intention',assigned?.answers[0]||intentions[0]?.title||'Not set'])
-    return {facts,meaningful,energizing,intentions,assigned,time}
+    return {facts,meaningful,intentions,assigned,time}
   }
   function rhythmFacts(x){
     return '<div class="rh-facts">'+x.facts.map(([label,value])=>'<div><span class="le-mini">'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+
@@ -1578,9 +1594,8 @@
     return wellBox(rhythmFacts(x)+wellRow(wellBtn('rhIdeal','My Ideal Week')+wellBtn('rhReview','Life Alignment Review',rhythmKey(p),true))+
       (x.assigned?rhythmCard(x.assigned,rhythmFields):rhythmNote('No rhythm selected for this week.'))+
       '<h3>Weekly focus</h3>'+x.intentions.map(i=>rhythmNote(i.title)).join('')+link('fwOpen','Review weekly priorities','fwWeek:'+p.start)+
-      collection('Marked meaningful',x.meaningful)+collection('Marked energizing',x.energizing)+
-      wellRow(link('balance','Life Balance')+link('wbEnergy','My Energy & Well-being')+link('wbMeaning','Meaningful Time')+(browser?'':link('ttHome','Where My Time Goes')))+
-      rhythmNote('Moments use your own answers and energy labels. The most recent energizing activity appears above.'))
+      collection('Marked meaningful',x.meaningful)+
+      wellRow(link('balance','Life Balance')+link('wbWellbeing','My Well-being')+link('wbMeaning','Meaningful Time')+(browser?'':link('ttHome','Where My Time Goes'))))
   }
   function rhythmCard(record,labels){
     const sources=Object.values(rhythmSources()).flat()
@@ -1715,13 +1730,11 @@
         <b>${percentage(r.share)}</b>${I('right',15)}</span>
         <span class="le-track"><span style="width:${r.share || 0}%"></span>
         ${r.target === null ? '' : `<i style="left:${r.target}%"></i>`}</span>
-        <span class="le-balance-line">${memories(r.now.length)} · Previous ${percentage(r.before)} ${target}</span>
-        <span class="le-emotions"><span>Mood · ${ratingAverage(r.now,'mood')}</span>
-        <span>Energy level · ${ratingAverage(r.now,'energy')}</span>${effectSummary(r.now)}</span>`,
+        <span class="le-balance-line">${memories(r.now.length)} · Previous ${percentage(r.before)} ${target}</span>`,
         'le-balance-card',r.name,`style="${ac(r.index)}"`)
     }
     return `<div class="le-length le-balance">
-      ${wellRow((browser?'':wellBtn('ttHome','Where My Time Goes'))+wellBtn('wbEnergy','My Energy & Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
+      ${wellRow((browser?'':wellBtn('ttHome','Where My Time Goes'))+wellBtn('wbWellbeing','My Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
       ${wellRow(reviewKinds.map(k=>wellBtn('balanceUnit',k,k,k===days)).join(''))}
       ${reviewKinds.includes(days)?wellRow(wellBtn('balanceShift','Earlier','-1')+(report.end<today()?wellBtn('balanceShift','Later','1'):'')+'<span>'+range+'</span>'):''}
       <div class="le-filters" role="group" aria-label="Period ending today">
@@ -1735,11 +1748,11 @@
         ${btn('balanceGaps',`Few or none (${gaps.length})`,'le-ghost','',`aria-pressed="${!!state.gaps}"`)}</div>
       <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(orderAreas(Object.entries(h.targets), ([name])=>name).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
       <h3>${state.gaps?'One or no memories':'All life areas'}</h3>
-      <p>Choose a slice or area to see the entries. Averages use recorded ratings only.</p>
+      <p>Choose a slice or area to see the entries.</p>
       <div class="le-balance-cards">${orderAreas(state.gaps ? gaps : ranked,r=>r.name).map(card).join('') || 'Every area has at least two memories.'}</div>
       <details class="le-revisit"><summary>How Life Balance works</summary>
       <p>${reviewKinds.includes(days)?'Current periods run through today and compare with the preceding full period.':'The last '+days+' days include today.'} Only visible memories with an exact start date and a life area count. A memory tagged twice contributes half to each share and appears in both lists.</p>
-      <p>Each recorded rating counts once in each tagged area. Mood runs from Difficult (1) to Great (5). Energy levels run from Very low (1) to Very high (5). Older event effects are counted separately. A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
+      <p>A dash means no tagged memories in the period. Share totals may differ slightly from 100% after rounding.</p></details>
     </div>`
   }
   function balanceAreaView() {
@@ -1751,9 +1764,7 @@
     const period = (label,range,items,share) => `<section class="le-block">
       <h3>${label} · ${percentage(share)}</h3>
       <p>${range} · ${memories(items.length)}</p>
-      <p>Mood · ${ratingAverage(items,'mood')}<br>Energy level · ${ratingAverage(items,'energy')}</p>
-      ${effectSummary(items)}
-      ${items.map(x=>ratings(x)+compact(x)).join('')}</section>`
+      ${items.map(x=>compact(x)).join('')}</section>`
     return `<div class="le-length le-balance">
       ${row.target===null ? '' : '<p>Personal target · '+esc(row.target)+'%</p>'}
       ${satisfaction(row.name)}
@@ -1801,16 +1812,6 @@
     }
     for(const x of stories){
       const r=x.raw, topic=x.topic.trim() || r.title?.trim() || ''
-      const good=['Good','Great'].includes(r.mood)
-      if(ratingScales.mood.includes(r.mood)){
-        add('Recurring challenge',topic,x,r.mood,['Difficult','Low'].includes(r.mood))
-        add('Positive activity',topic,x,r.mood,good)
-        for(const person of x.people) add('Relationship',person,x,r.mood,good)
-      }
-      if(energyEffects.includes(r.energy) && r.energy!=='Neutral')
-        add('Energy effect · '+r.energy,topic,x,r.energy)
-      if(['High','Very high','Low','Very low'].includes(r.energy))
-        add('Energy level · '+(r.energy.includes('high')||r.energy==='High'?'High':'Low'),topic,x,r.energy)
       add('Repeated lesson',x.lesson,x,x.lesson)
       if(r.decision && ['Yes','No','With changes'].includes(r.again))
         add('Decision',x.topic.trim() || r.area || topic,x,'Would choose again · Yes',r.again==='Yes')
@@ -1818,8 +1819,6 @@
     }
     return [...groups.values()].filter(g=>{
       if(g.hits.size<2 || (g.kind==='Decision' && g.hits.size!==g.total.size)) return false
-      if(g.kind==='Recurring challenge')
-        return new Set([...g.hits.values()].map(({x})=>x.period).filter(p=>!p.endsWith('-00'))).size>=2
       return true
     }).sort((a,b)=>b.hits.size-a.hits.size)
   }
@@ -1837,8 +1836,8 @@
         <div class="le-row le-plan-actions">${state.showHidden?'':btn('patternStep','Create follow-up','le-go',i)+btn('patternPlan','Make commitment','le-ghost',i)}
         ${btn('patternHide',state.showHidden?'Restore':'Dismiss','le-ghost',i)}</div></article>`
     }).join('')
-    return `<div class="le-length"><p>Two or more entries with the same topic or, if missing, title. Challenges require low moods across different months. Positive activities and people use Good or Great moods. Decisions require unanimous Yes by topic or area. Lessons and open steps match wording.</p>
-      <p class="le-mini">Energy effects and levels are separate. Matches show associations only. Dismissals stay ${browser?"in this tab until sign-out or close":"on this device"}.</p>
+    return `<div class="le-length"><p>Patterns require at least two matching entries. Decisions require unanimous Yes by topic or area. Lessons and open steps match wording.</p>
+      <p class="le-mini">Matches show associations only. Dismissals stay ${browser?"in this tab until sign-out or close":"on this device"}.</p>
       ${hidden||state.showHidden?btn('patternToggle',state.showHidden?'Back to patterns':'Dismissed · '+hidden,'le-ghost'):''}
       ${cards||'<p>No matching patterns yet.</p>'}</div>`
   }
@@ -2463,7 +2462,7 @@
     }
     render()
   }
-  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbEnergy:'My Energy & Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Lifetime Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision & Goals', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbWellbeing:'My Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -2599,49 +2598,31 @@
   }
   // The directory and area shortcuts open the original tools. They do not load
   // any private modules or copy personal records into the navigation.
-  const toolGroups = [
-    ['Direction & Goals','visionTarget','Values, planning and follow-up',
-      ['values','vision',...Journal.goalHorizons,'rhReview','commitments','fwWeek','fwHome','rhIdeal','rhWeek','follow']],
-    ['People & Relationships','people','People, connections and shared memories',['people','relationships']],
-    ['Dreams & Experiences','sun','Future plans, bucket list and adventures',['lsFuture','drHome','drAges','drTimeline']],
-    ['Health & Well-being','heart','Health, energy, happiness and time',['haHome','wbEnergy','lsJoy','wbMeaning','ttHome','balance']],
-    ['Learning & Growth','leaf','Lessons, experiments, decisions and patterns',
-      ['lsLearning','lessons','decisions','xpHome','growth','patterns','fwPatterns','insights']],
-    ['Financial Freedom','money','Finances, scenarios and business planning',['fiHome']],
-    ['My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf']],
-  ]
   const areaLinks = {
-    Health:['haHome','wbEnergy'],Character:['values','growth'],Intellectual:['lsLearning','lessons'],
+    Health:['haHome','wbWellbeing'],Character:['values','growth'],Intellectual:['lsLearning','lessons'],
     Career:['vision','fiHome'],Financial:['fiHome'],Love:['relationships'],Parent:['relationships'],
-    Social:['people','relationships'],Emotional:['lsJoy','wbEnergy'],Spiritual:['values','wbMeaning'],
+    Social:['people','relationships'],Emotional:['lsJoy','wbWellbeing'],Spiritual:['values','wbMeaning'],
     'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
   }
-  const dayTools = {fwHome:'My Daily Life Compass',fwWeek:'Weekly Focus',fwPatterns:'Daily Patterns & Discoveries',
-    fwOrdinary:'Ordinary Days Worth Remembering'}
   const toolsLink = () => link('allTools','All Tools')
-  function toolLink(key) {
-    if (Journal.goalHorizons.includes(key)) return link('vision',goalLabels[key],key)
-    if(Object.hasOwn(dayTools,key))return link('fwOpen',dayTools[key],key+':'+today())
-    return link(key,centers[key]||navs[key])
-  }
+  const pageShortcut = content => '<div class="lc-shortcut">'+content+'</div>'
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
-    return '<div class="le-row lc-area-links">'+keys.map(toolLink).join('')+toolsLink()+'</div>'
+    return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+toolsLink()+'</div>'
   }
   function todayView() {
     state.asOf=today()
     cover('Today',longdate(state.asOf))
-    const shortcuts='<div class="lc-today-tools" role="group" aria-label="Today shortcuts">'+
-      btn('follow','Follow-ups','le-link')+btn('allTools','All Tools','le-link')+
-      btn('dashboard','Full Dashboard','le-link')+'</div>'
-    return '<div class="le-length lc-page pg fw-page">'+shortcuts+lifeFocus().today()+'</div>'
+    return '<div class="le-length lc-page pg fw-page">'+pageShortcut(link('follow','Follow-ups'))+lifeFocus().today()+'</div>'
   }
-  function compassLinks() {
+  function priorityLabel() {
+    if(drafts.lifePlan)return 'Continue plan'
     const data=replica.view.data
-    const overdue=CompassFlow.active(data).some(p=>CompassFlow.status(data,p,today())==='Needs review')
-    return '<div class="le-row lc-tools-row lc-plan-links">'+
-      link('lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment',drafts.lifeAssessment?'draft':'')+
-      link('lifePlan',drafts.lifePlan?'Continue plan':overdue?'Review priorities':'My priorities')+'</div>'
+    return CompassFlow.active(data).some(p=>CompassFlow.status(data,p,today())==='Needs review')?'Review priorities':'My priorities'
+  }
+  const assessmentLink=()=>link('lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment',drafts.lifeAssessment?'draft':'')
+  function compassLinks() {
+    return '<div class="le-row lc-tools-row lc-plan-links">'+assessmentLink()+link('lifePlan',priorityLabel())+'</div>'
   }
   function compassPage() {
     cover(state.view==='lifePlan'?'My priorities':'Life Assessment','Direction & Goals')
@@ -2663,18 +2644,32 @@
     })
   }
   // Remember open groups only in the current navigation stack, including on Back.
-  function toolGroup(key,title,icon,hint,body) {
-    return `<details class="lc-directory-group" data-group="${key}" ${state.groups?.[key]?'open':''}>
-      <summary><span class="lc-token">${I(icon,20)}</span>
-        <span class="lc-copy"><strong>${esc(title)}</strong><small>${esc(hint)}</small></span>${I('down',16)}</summary>
-      <div class="lc-directory-items">${body}</div></details>`
+  function disclosureRow(key,title,body,hint='') {
+    return `<details class="lc-disclosure" data-group="${key}" ${state.groups?.[key]?'open':''}>
+      <summary><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${I('down',17)}</summary>
+      ${body}</details>`
   }
   function allTools() {
     state.asOf=today()
-    cover('All Tools','Life Compass')
-    return '<div class="le-length lc-directory">'+toolGroups.map(([title,icon,hint,keys],i)=>
-      toolGroup(i,title,icon,hint,keys.map(toolLink).join(''))).join('')+
-      compassLinks()+'<div class="le-row lc-tools-row">'+link('dashboard','Full Dashboard')+link('year','Review')+'</div></div>'
+    cover('All Tools','')
+    // Goals, daily planning, life balance and dreams each list their own subpages.
+    const tools=[
+      ['vision','Vision & goals','visionTarget'],['values','Values','heart'],
+      ['lifePlan',priorityLabel(),'leaf'],['fwOpen','Day & week','sun','fwHome:'+state.asOf],
+      ['commitments','Commitments','check'],['follow','Follow-ups','clock']
+    ]
+    const group=(title,body)=>`<section><h3>${title}</h3><div class="lc-links">${body}</div></section>`
+    const more=group('Planning',assessmentLink()+link('rhWeek','Weekly activity')+
+      link('lsFuture','Future plans')+link('drHome','Bucket list'))+
+      group('Personal',link('relationships','Relationships')+link('lsJoy','Joy')+
+        (browser?'':link('haHome','Health')+link('fiHome','Finances')))+
+      group('Learning',link('lsLearning','Learning journal')+link('lessons','Lessons')+
+        link('decisions','Decisions')+link('xpHome','Experiments')+link('growth','Personal growth'))+
+      group('Journal',link('patterns','Patterns')+link('insights','Insights')+
+        link('legacy','My life story')+link('bookshelf','Bookshelf'))
+    return '<div class="le-length lc-directory">'+tools.map(([key,label,icon,value])=>
+      btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+
+      disclosureRow('moreTools','More tools','<div class="lc-topics">'+more+'</div>')+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
@@ -2704,17 +2699,23 @@
     }
     if (!items.length) return ''
     const hint = items.length===1?'1 item needs attention':items.length+' items need attention'
-    return toolGroup('alignment','Alignment Review','visionTarget',hint,items.join(''))
+    return disclosureRow('alignment','Goals & commitments','<div class="lc-links">'+items.join('')+'</div>',hint)
+  }
+  function reviewAnchor() {
+    const now=today()
+    return state.anchor || (state.year===now.slice(0,4)?now:
+      stories.find(x=>!meta.has(x.id)&&x.period.startsWith(state.year))?.date || state.year+'-01-01')
   }
   function reviewMenu() {
-    const group=(key,title,icon,hint,keys)=>toolGroup(key,title,icon,hint,keys.map(toolLink).join(''))
-    return '<div class="le-length lc-directory">'+compassLinks()+alignmentReview(state.asOf)+
-      toolGroup('periods','My Reviews','calendar','Weekly, monthly, quarterly and yearly',
-        reviewKinds.map(k=>link('guide',k,k)).join('')+link('rhReview','Reflect on how I spent my time'))+
-      group('balance','Life Balance','compare','Life areas, priorities and tracked time',['balance','ttHome','wbMeaning','wbEnergy'])+
-      group('discover','Discoveries','star','Patterns, insights and personal growth',['fwPatterns','patterns','insights','growth','lessons','decisions'])+
-      group('story','My Life Story','book','Chapters, bookmarked days and books',['legacy','fwOrdinary','bookshelf'])+
-      '<div class="le-row lc-tools-row">'+toolsLink()+'</div></div>'
+    const anchor=reviewAnchor()
+    const periods=reviewKinds.map(kind=>{
+      const period=reviewPeriod(kind,anchor)
+      const draft=drafts[reviewKey(period)]
+      return btn('guide','<strong>'+kind+'</strong><span>'+esc(period.label)+'</span>'+
+        (draft?'<small>Continue draft</small>':''),'lc-period',kind)
+    }).join('')
+    return '<div class="lc-directory"><div class="lc-periods" data-group="periods" role="group" aria-label="Review period">'+periods+'</div>'+
+      alignmentReview(state.asOf)+'<div class="lc-links">'+link('balance','Life balance')+link('rhReview','How I spent my time')+'</div></div>'
   }
   function review() {
     state.asOf=today()
@@ -2735,14 +2736,16 @@
       totals(list),
       true,
     )
-    const menu = browser ? `<section class="le-row le-centers">${btn('fwOpen','Today &amp; This Week','le-ghost','fwHome:'+today())}${Object.entries(centers).map(([k,v])=>btn(k,v,"le-ghost")).join("")}</section><section class="le-look"><h3>Guided reflection</h3><div class="le-row">${reviewKinds.map(k => btn('guide', k, 'le-ghost', k)).join('')}</div></section>` : reviewMenu()
-    return `${menu}
-    <div class="le-split le-headrow"><h2>${favs.length ? 'Bookmarked moments' : 'Moments to revisit'}</h2>${btn('compare', I('compare', 16) + 'Compare years', 'le-ghost')}</div><div class="le-grid le-review"><div><section class="le-block">${featured.map((x) => compact(x)).join('')}</section>
- <section class="le-block"><h3>Decisions and lessons</h3>${insights.length ? insights.map((x) => compact(x, true, true)).join('') : `<p class="le-mini">No reflections added to these memories yet.</p>`}
- ${monthly.map((m) => btn('reflect', esc(mo(m)) + ' · ' + esc(reflections[m]), 'le-compact', m)).join('')}</section></div>
- <aside class="le-rail"><div><div class="le-rhead le-split">Life areas ${link('areas', 'See all')}</div>${orderAreas(topAreas.slice(0, 4),([i])=>areas[i])
-   .map(([i]) => areaRow(i, true))
-   .join('')}</div>${reflect(state.year)}</aside></div>`
+    const highlights=featured.length?'<section class="lc-highlights"><h2>'+(favs.length?'Bookmarks':'Moments to revisit')+'</h2>'+
+      featured.slice(0,3).map(x=>compact(x)).join('')+'</section>':''
+    const details=link('compare','Compare years')+
+      (favs.length>3?'<h3>More bookmarks</h3>'+favs.slice(3).map(x=>compact(x)).join(''):'')+
+      (insights.length?'<h3>Decisions and lessons</h3>'+insights.map(x=>compact(x,true,true)).join(''):'')+
+      (monthly.length?'<h3>Monthly reflections</h3>'+monthly.map(m=>btn('reflect',esc(mo(m))+' · '+esc(reflections[m]),'le-compact',m)).join(''):'')+
+      '<div class="le-rhead le-split">Life areas '+link('areas','See all')+'</div>'+
+      orderAreas(topAreas.slice(0,4),([i])=>areas[i]).map(([i])=>areaRow(i,true)).join('')+reflect(state.year)
+    return '<div class="le-length le-review">'+reviewMenu()+highlights+
+      disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+'</div>')+'</div>'
   }
   function compare() {
     const axis = state.axis ?? 'all'
@@ -2925,8 +2928,13 @@
     buttons.forEach(button => mediaObserver.observe(button))
   }
 
+  // Saved notes share the Timeline surface. Decisions have a structured form.
+  function timelineNote(x) {
+    return !!x && !x.raw.decision
+  }
   function inlineMemory() {
-    if (!state.timelineEdit && (browser || state.view !== 'read')) return false
+    if (state.timelineEdit) return timelineNote(get(state.ref))
+    if (browser || state.view !== 'read') return false
     const x = get(state.ref)
     return x?.journal && !reviewKinds.includes(x.raw.reviewPeriod?.kind)
   }
@@ -2940,8 +2948,14 @@
     )
     const editable = x.journal || !x.raw.decision
     const direct = field => editable ? ' data-direct="'+field+'" style="cursor:text"' : ''
+    const content = writing ? '' : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}${entryFooter(x)}`
+    const links = memoryLinks(x, editable)
+    if (writing) return `<div class="le-length">${inlineStory(x, writing, links)}</div>`
+    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${content}${links}</div>`
+  }
+  function memoryLinks(x, editable) {
     const more = byTopic(x.topic).filter((s) => s.id !== x.id)
-    return `<div class="le-length le-detail${x.journal || x.raw.noteFormat ? ' le-prose' : ''}">${writing ? `<div class="le-split le-detail-header">${tags(x,true,true)}</div>${writing}<div class="le-memory-map"></div>` : `${editable ? '<div class="le-entry-text" tabindex="0" role="group" aria-label="Edit entry text">' : ''}<div class="le-split le-detail-header">${tags(x, editable, true)}${editable ? '' : btn('edit', I('pen', 16) + 'Edit', 'le-ghost', x.id)}</div>${x.journal && !x.raw.title ? '' : `<h2${direct("title")}>${esc(x.title)}</h2>`}${ratings(x)}${note || editable ? `<p class="le-note"${direct("notes")}>${note ? prose(x, note) : ''}</p>` : ''}${editable ? '</div>' : ''}${x.detail ? `<p class="le-note">${esc(x.detail)}</p>` : ''}${inlineMap(x)}${mediaGrid(x.raw)}`}${entryFooter(x)}${decisionInfo(x)}${savedQuarter(x)}
+    return `${decisionInfo(x)}${savedQuarter(x)}
       ${valueLinks('entry:'+x.id)}
       ${x.raw.focusDate?lifeFocus().savedPlan(x.raw):''}
       ${x.raw.focusDate?link('fwOpen','Evening alignment','fwAlign:'+x.raw.focusDate)+link('fwOpen','Revisit intentions · '+x.raw.focusDate,'fwTrack:'+x.raw.focusDate):''}
@@ -2961,7 +2975,7 @@
  ${editable ? '' : `<details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
  <details class="le-cue"><summary>Delete this entry</summary><p class="le-mini">Move to Recently deleted for 30 days, then keep in the archive. Restore from Journal sync.</p>${btn('trash', 'Move to Recently deleted', 'le-ghost', x.id)}</details>
- <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}</div>`
+ <details class="le-cue"><summary>Archive this memory</summary><p class="le-mini">This hides it across your journal. Restore it from Journal sync.</p>${btn('archive', 'Move to archive', 'le-ghost', x.id)}</details>`}`
   }
   const scopes = ['All', 'Content', 'Parent Tag', 'Tag', 'Life Areas', 'Person', 'Year']
   let scope = 'All'
@@ -3334,14 +3348,15 @@
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)+workLinks(key)
   const valuesPage=()=>lifeValues().page()
   function lifeFocus() {
-    return window.LifeFocus({compassLinks,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
   }
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    return window.LifeCompassDashboard({healthCard:browser?null:health().dashboardCard,freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    const shortcut = state.view==='dashboard' ? pageShortcut(toolsLink()) : ''
+    return shortcut+window.LifeCompassDashboard({disclosureRow,healthCard:browser?null:health().dashboardCard,freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -3368,7 +3383,7 @@
     }
   })
   let tagManager
-  const manager = () => tagManager ??= createTagManager({areas,replica,btn,esc,cover,render,notify,main})
+  const manager = () => tagManager ??= createTagManager({areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagExplorer: () => explorer.show(state.explore,stories,areas),
@@ -3394,7 +3409,7 @@
     people: directory,
     merge: mergePeople,
     vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
-    patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbEnergy:energyView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
+    patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbWellbeing:wellbeingView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:followUps,
     year: review,
     guide,
@@ -3483,8 +3498,8 @@
       bkAnnual:'Annual yearbook',bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
-      fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Today & This Week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      allTools:'All Tools', people:'People', dashboard:'Full Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Day & week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
+      allTools:'All Tools', people:'People', dashboard:'Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -3509,7 +3524,11 @@
         ? ''
         : child
           ? iconBtn('search', 'search', v==='people'?'Find a person':'Search journal', v==='people'?'person':'', 21)
-          : (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
+          : (!browser ?
+            iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
+              'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) +
+            btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
+            (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
             iconBtn(
@@ -3520,7 +3539,7 @@
               22,
             )
   }
-  function change(view, ref = '', tab = state.tab) {
+  function change(view, ref = '', tab = state.tab, {confirmDelete = false, reveal = false} = {}) {
     delete state.joyReport
     delete state.businessReport
     if(state.view==='haEditor')undo()
@@ -3529,6 +3548,15 @@
     if(state.view==='fiEditor')undo()
     if (history.length > 16) history.shift()
     history.push({ ...state, offset: scroller.scrollTop })
+    const item = !browser && !confirmDelete && view === 'read' && get(ref)
+    // Keep structured review and event details available from their own workflows.
+    // Search results always reveal the editable row, including year-only imports.
+    if (timelineNote(item) && (reveal || state.view === 'search' || /^sheet-import-\d+$/.test(ref) ||
+        item.journal && !item.raw.focusDate && !reviewKinds.includes(item.raw.reviewPeriod?.kind) && !meta.has(ref))) {
+      state = {view:'timeline', tab:'timeline', ref:'', period:item.period, year:item.period.slice(0,4),
+        flash:state.flash, revealEntry:ref, returnEntry:state.view === 'timeline' ? '' : ref}
+      return
+    }
     state = { view, ref, tab, period: state.period, year: state.year, flash: state.flash }
   }
   function undo() {
@@ -3553,6 +3581,7 @@
     state = { view: tab, ref: '', tab, period: state.period, year: state.year, flash: state.flash }
   }
   function jump(type, p) {
+    if (type === 'period') delete state.returnEntry
     state[type] = p
     if (type === 'period') state.year = p.slice(0, 4)
   }
@@ -3872,13 +3901,19 @@
       if (key.startsWith('review:') && draft.reviewPeriod)
         return link('resumeReview', 'Continue ' + draft.reviewPeriod.kind.toLowerCase() + ' review · ' + draft.reviewPeriod.label, key)
       if (key === 'new') return link('write', 'Continue journal draft')
+      if (!browser && timelineNote(get(draft.id))) return link('revealTimeline', 'Continue edit · ' + displayDate(get(draft.id)), draft.id)
       if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
       return ''
     }).filter(Boolean)
     cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
-    const show = list.map(x => keepEditor && x.id === state.ref
+    // Search and Open note target a single editable source, even after revealEntry clears.
+    const focused = list.find(x => x.id === (state.timelineEdit ? state.ref : state.returnEntry))
+    const annual = /^[1-9]\d{3}-00$/.test(p) && list.length
+    const show = annual && !focused
+      ? [annualCard(p.slice(0,4), list)]
+      : (annual ? [focused] : list).map(x => keepEditor && x.id === state.ref
       ? '<template data-active-story></template>'
-      : meta.has(x.id) ? compact(x, true) : entry(x))
+      : meta.has(x.id) && (browser || !timelineNote(x)) ? compact(x, true) : entry(x))
     if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
     const tags=btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+browseTags+reviewTags
     const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
@@ -3892,7 +3927,7 @@
   let drafts = {}, draftKey, draftsReadable = true, pendingDraft = Promise.resolve(true)
   const draftLocation = browser ? 'in this tab' : 'on this device'
   const isJournalEditor = () => state.view === 'new' ? state.ref === 'journal'
-    : inlineMemory() || state.view === 'edit' && get(state.ref)?.journal
+    : (inlineMemory() || state.view === 'edit') && get(state.ref)?.journal
   function loadDrafts() {
     try {
       const value = browser ? sessionStorage.getItem('life-journal-drafts') ?? '{}' : replica.drafts
@@ -3934,7 +3969,7 @@
   }
   function scheduleEdit() {
     cancelEditTimer()
-    if (!browser && !composing && draftKey?.startsWith('edit:') && editor?.raw?.entryType === 'journal')
+    if (!browser && !composing && draftKey?.startsWith('edit:') && (editor?.raw?.entryType === 'journal' || timelineNote(get(state.ref))))
       editTimer = setTimeout(flushEdit, 900)
   }
   main.addEventListener('compositionstart', () => {
@@ -4040,7 +4075,7 @@
       btn('askDelete','', 'le-delete', '', 'aria-label="Delete entry" title="Delete entry"') +
       btn(editor ? 'save' : 'back','Done','le-header-save') + '</div>')
     const strip = tools.querySelector('.le-memory-strip')
-    const icon = mountWritingToolbar(tools.querySelector('.le-header-save'), false, strip)
+    const icon = mountWritingToolbar(tools.querySelector('.le-header-save'), $('#le-choices'), strip)
     tools.querySelector('.le-memory-actions .le-delete').innerHTML = icon('trash',19)
     strip.after(tools.querySelector('[data-page=format]'))
     strip.querySelector('[data-page=more]').innerHTML = icon('details',20)
@@ -4073,7 +4108,7 @@
     if (isReviewEntry(editor?.raw ?? get(state.ref)?.raw) ||
         (state.view === 'new' && (state.seed?.reviewPeriod || drafts[draftKey]?.reviewPeriod)))
       strip.querySelector('[data-page=people]').style.display = 'none'
-    if (state.timelineEdit) {
+    if (strip.closest('.le-inline-story')) {
       strip.insertAdjacentHTML('afterbegin',tool('date','Edit date and time','Date'))
       done.parentElement.insertAdjacentHTML('afterbegin',btn('back','Close','le-ghost'))
     } else $('.le-leading').insertAdjacentHTML('beforeend',tool('date','Edit date and time','Date'))
@@ -4224,6 +4259,22 @@
     const areaPanel = form.querySelector('#le-choices')
     const pageIcon = inlineMemory() ? mountMemoryToolbar() : mountWritingToolbar($('.le-header-save'), areaPanel)
     const button = name => $('[data-page="'+name+'"]')
+    const newRow = form.closest('.le-new-note')
+    if (newRow) {
+      const title = form.elements.title.closest('.le-field')
+      title.insertAdjacentHTML('beforebegin', '<div class="le-story-heading"><h3></h3><details class="le-entry-actions"><summary aria-label="Entry actions">⋯</summary><div></div></details></div>')
+      newRow.querySelector('h3').append(title)
+      const menu = newRow.querySelector('.le-entry-actions')
+      for (const name of ['photo','place','more']) {
+        const control = button(name)
+        control.classList.add('le-entry-option')
+        control.textContent = control.title
+        menu.querySelector('div').append(control)
+      }
+      box.classList.add('le-note','le-texttap')
+      button('tags').hidden = button('people').hidden = true
+      form.elements.title.focus({preventScroll:true})
+    }
     const pair = date.closest('.event-dates') || date.closest('.le-pair'), place = journalPlace.closest('label')
     const panel = document.createElement('div')
     panel.className = 'page-panel'
@@ -4244,7 +4295,7 @@
     }
     const summary = document.createElement('div')
     summary.className = 'page-summary le-cats le-entry-links'
-    if (inlineMemory()) box.closest('.le-field').after(summary)
+    if (newRow || inlineMemory()) box.closest('.le-field').after(summary)
     else options.before(summary)
     const sections = {...groups}
     const more = document.createElement('section')
@@ -4275,16 +4326,18 @@
           continue
         }
         button(name).classList.toggle('filled', labels.length > 0)
-        if (!labels.length) continue
+        if (newRow && name === 'tags' && !labels.length) newRow.style.cssText = ac(0)
+        if (!labels.length && !newRow) continue
         const row = document.createElement('div')
         row.className = 'le-link-row'
         row.innerHTML = timelineShortcut({id:''}, name, button(name).title)
-        if (name === 'tags') {
+        if (labels.length && name === 'tags') {
           const entryTags = labels.map(el => el.dataset.tagName || el.textContent)
           const ids = uniq(entryTags.map(t => areas.indexOf(tagAreas.get(t.toLowerCase()))).filter(id => id >= 0))
+          if (newRow) newRow.style.cssText = ac(ids[0] ?? 0)
           row.insertAdjacentHTML('beforeend', '<div class="le-link-values">' +
             cardPaths({entryTags}, sortedAreaIds(ids)) + '</div>')
-        } else {
+        } else if (labels.length) {
           row.insertAdjacentHTML('beforeend', peerRow({people: labels.map(el => el.textContent)}, false))
         }
         // Timeline buttons edit the draft here instead of navigating to filters.
@@ -4303,11 +4356,18 @@
     function refresh(event) {
       if (event?.target === form.elements.title) return
       const day = new Date(date.value+'T12:00')
-      button('date').textContent = inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
+      const yearOnly = form.elements.exactDate && !form.elements.exactDate.checked &&
+        Journal.isYearly(editor.raw) && date.value === editor.raw.date
+      button('date').textContent = yearOnly ? date.value.slice(0,4) : inlineMemory() && narrow.matches ? 'Date' : isNaN(day) ? 'Set date' :
         day.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(day.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})+(entryTime.value ? ' · '+entryTime.value : '')
-      if (state.timelineEdit) {
+      if (newRow) {
+        const stamp = newRow.querySelector('time')
+        stamp.dateTime = date.value
+        stamp.innerHTML = timelineStamp(date.value, journalTime({journal:true, raw:{entryTime:entryTime.value}}))
+      }
+      if (form.closest('.le-inline-story')) {
         const time = journalTime({journal:true,raw:{entryTime:entryTime.value}})
-        $('.le-inline-story .le-cats:not(.page-summary)').textContent = [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
+        $('.le-inline-story .le-cats:not(.page-summary)').textContent = yearOnly ? 'Yearly note' : [isNaN(day) ? '' : day.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time].filter(Boolean).join(' · ')
       }
       box.toggleAttribute('data-empty', !box.textContent.trim())
       if (event?.target !== box) refreshSummary()
@@ -4315,7 +4375,10 @@
     form.addEventListener('input',refresh)
     refresh()
     const panels = {date:pair,place,...sections}
-    if (!browser && bar) {
+    if (newRow) {
+      button('format').remove()
+      if (bar) bar.hidden = true
+    } else if (!browser && bar) {
       button('format').hidden = true
       bar.hidden = false
     } else if (bar) panels.format = bar
@@ -4406,7 +4469,7 @@
         mountMap(map || results)
       }
     }
-    show(!inlineMemory() && !browser && bar ? 'format' : null)
+    show(!newRow && !inlineMemory() && !browser && bar ? 'format' : null)
     for (const [key,element] of Object.entries(panels)) {
       button(key).onmousedown = e => e.preventDefault()
       button(key).onclick = () => openTool((!inlineMemory() && ['tags','people'].includes(key)) || element.hidden ? key : null)
@@ -4447,7 +4510,7 @@
         return
       }
       if (!form.elements.title.value.trim()) return form.elements.title.focus()
-      if (!date.value || (draftKey && !entryTime.value)) return show('date')
+      if (!date.value || (isJournalEditor() && !entryTime.value)) return show('date')
       if ($('#le-person-query[aria-invalid=true]')) show('people')
       else if (!form.elements.entryTags.value.trim()) show('tags')
     }
@@ -4653,7 +4716,7 @@
     const mode = inlineMemory() ? 'edit' : state.view
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
     const journal = isJournalEditor()
-    if (journal) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
+    if (journal || inlineMemory()) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
     const draft = draftKey && drafts[draftKey]
     if (draft) {
       for (const name of [...draft.originalAreas, ...draft.areas])
@@ -4677,11 +4740,16 @@
       period,
       text: reflections[period],
       today: today(),
-      journal, draft, draftLocation, seed: state.seed,
+      journal, inline: inlineMemory(), draft, draftLocation, seed: state.seed,
       candidates: stories.filter(x => x !== item),
       reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot,
       mode,
     })
+    if (!browser && mode === 'new' && journal && !state.seed?.reviewPeriod && !draft?.reviewPeriod) {
+      app.dataset.view = 'timeline'
+      return `<section class="le-stream"><article class="le-story le-prose le-new-note" style="${ac(0)}">
+        <time class="le-date"></time><div class="le-item">${editor.html}</div></article></section>`
+    }
     return editor.html
   }
   function refForm() {
@@ -4934,10 +5002,9 @@
   let textSurface
   function releaseTextSurface() {
     if (!textSurface) return
-    const {controller,host,pencil,original,bar} = textSurface
+    const {controller,host,bar} = textSurface
     controller.abort()
     host.remove()
-    pencil.replaceWith(original)
     for (const button of bar.children) button.removeAttribute('aria-pressed')
     textSurface = null
   }
@@ -4946,8 +5013,8 @@
     if (textSurface?.box === box) return
     const id = box.dataset.timelineBody
     const item = box.closest('.le-item')
-    const pencil = item.querySelector('[data-do=edit]')
-    if (!pencil || !get(id) || saving) return
+    const anchor = item.querySelector(browser ? '[data-do=edit]' : '[data-do=bookmark]')
+    if (!anchor || !get(id) || saving) return
     if (textSurface) {
       if (editTimer) flushEdit()
       releaseTextSurface()
@@ -4964,25 +5031,22 @@
     const controller = new AbortController()
     const bar = browser ? browser.timelineMenu(box, controller.signal, () => run('save'), !!drafts[draftKey]) :
       item.querySelector('.le-format')
-    const original = pencil.cloneNode(true)
-    textSurface = {box,bar,pencil,original,host,controller}
+    textSurface = {box,bar,host,controller}
     // Reuse the journal form's validation, rich text codec and conflict-aware
     // draft/save paths without swapping the visible card for that form.
     editor.mount(personIndex,replica.cache.data.peopleAliases,
       name => PeopleMerge.resolve(replica.cache.data,name),{box,bar,signal:controller.signal})
     host.querySelector('form').addEventListener('input', autosave)
-    if (browser) {
-      const saveText = pencil.cloneNode(false)
-      saveText.textContent = 'Save text'
-      saveText.dataset.do = 'save'
-      pencil.before(saveText)
-      controller.signal.addEventListener('abort', () => saveText.remove(), {once:true})
-      return
+    const saveText = anchor.cloneNode(false)
+    saveText.dataset.do = 'save'
+    if (browser) saveText.textContent = 'Save text'
+    else {
+      saveText.innerHTML = I('check',19)
+      saveText.title = 'Save text'
+      saveText.setAttribute('aria-label',saveText.title)
     }
-    pencil.innerHTML = I('check',19)
-    pencil.dataset.do = 'save'
-    pencil.title = 'Save text'
-    pencil.setAttribute('aria-label',pencil.title)
+    anchor.before(saveText)
+    controller.signal.addEventListener('abort', () => saveText.remove(), {once:true})
   }
   main.addEventListener('focusin', event => {
     if (event.target.matches('[data-timeline-body]')) bindTimelineBody(event.target)
@@ -5069,7 +5133,7 @@
     app.removeAttribute("data-page-editor")
     phoneChrome(v)
     app.toggleAttribute('data-timeline-edit', !!state.timelineEdit)
-    const memoryTools = !!state.timelineEdit || v === 'read' && !!get(state.ref)?.journal
+    const memoryTools = inlineMemory() || v === 'read' && !!get(state.ref)?.journal
     app.toggleAttribute('data-memory-tools', memoryTools)
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav:not(.lp-body nav)')
@@ -5086,6 +5150,10 @@
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
+    if (v === 'tagManager') {
+      manager().filterBrowser()
+      for (const el of main.querySelectorAll('[data-tm-art]')) paintTagArea(el,el.dataset.tmArt)
+    }
     if (memoryTools && !editor) mountMemoryToolbar()
     if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
     mountMap(main)
@@ -5136,6 +5204,13 @@
     banner()
     if (v === 'search') results()
     scroller.scrollTop = offset
+    if (state.revealEntry) {
+      const target = Array.from(main.querySelectorAll('.le-story-heading .le-open'))
+        .find(button => button.dataset.value === state.revealEntry)
+      delete state.revealEntry
+      if (target && target.getBoundingClientRect().bottom > scroller.getBoundingClientRect().bottom)
+        target.closest('.le-story').scrollIntoView({block:'start'})
+    }
     if (editor && state.direct) focusDirect(state.direct)
     requestAnimationFrame(landscape)
   }
@@ -5220,7 +5295,7 @@
   function askDelete() {
     const item = get(state.ref)
     const reading = state.view === 'read' && !editor
-    if (!item || (reading ? item.raw.decision : !inlineMemory() && state.view !== 'edit' || !item.journal || !editor)) return
+    if (!item || (reading ? item.raw.decision : !inlineMemory() && state.view !== 'edit' || !timelineNote(item) || !editor)) return
     const message = (reading ? '' : 'Unsaved edits will be discarded. ') + 'You can restore this entry from Recently deleted in Journal sync for 30 days.'
     confirmDeletion(item.raw.title || item.title, message, 'Delete entry', () => {
       const current = get(item.id)
@@ -5229,7 +5304,7 @@
         if (state.view === 'read') run('trash', item.id)
         return
       }
-      if (!editor || !current.journal) return
+      if (!editor || !timelineNote(current)) return
       return commitEditor(Journal.patch(current.raw, { archived: true, deletedAt: new Date().toISOString() }), true)
     })
   }
@@ -5284,7 +5359,7 @@
     let offset = 0
     const inStream = !browser && state.view === 'timeline' && (['read','edit','inlineNotes'].includes(action) || action.startsWith('quick-'))
     const targetEntry = inStream && value && get(value)
-    if (['quick-tags','quick-people','quick-photo','quick-place','quick-date'].includes(action) && targetEntry?.journal) {
+    if (['quick-tags','quick-people','quick-photo','quick-place','quick-date'].includes(action) && timelineNote(targetEntry) && (targetEntry.journal || !['quick-date','quick-tags'].includes(action))) {
       if (editor && !await leaveDraft(false)) return
       const item = get(value)
       if (!item) return
@@ -5293,9 +5368,10 @@
       if (action === 'quick-photo') return timelinePhoto(item)
       return action === 'quick-people' ? timelinePeople(item) : timelineTags(item)
     }
-    const editHere = targetEntry?.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind)
+    const editHere = timelineNote(targetEntry) && (action !== 'read' ||
+      targetEntry.journal && !reviewKinds.includes(targetEntry.raw.reviewPeriod?.kind))
     if (editHere &&
-        Array.from(main.querySelectorAll('.le-story-heading [data-do=edit], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
+        Array.from(main.querySelectorAll('.le-story-heading [data-do=quick-more], .le-timeline-tools [data-do=save]')).some(el => el.dataset.value === value)) {
       if (editor && !await leaveDraft(false)) return
       const offset = scroller.scrollTop
       if (!state.timelineEdit) change('timeline',value)
@@ -5316,12 +5392,12 @@
       return
     }
     if (action === 'askDelete') {
-      if (state.view === 'timeline' && get(value)?.journal && value !== state.ref) {
+      if (state.view === 'timeline' && timelineNote(get(value)) && value !== state.ref) {
         if (state.timelineEdit) {
           if (!await leaveDraft(false)) return
           undo()
         }
-        change('read', value)
+        change('read', value, state.tab, {confirmDelete:true})
         render()
       }
       return askDelete()
@@ -5365,6 +5441,10 @@
         return
       }
       if (action !== 'bookmark' && drafts[draftKey] && !await leaveDraft(false)) return
+    }
+    if (action === 'revealTimeline') {
+      change('read', value, state.tab, {reveal:true})
+      return render()
     }
     if (action === 'memoryDetail') action = 'read'
     if (action === 'tagExplorer' && explorer) {
@@ -5512,10 +5592,25 @@
           offset = scroller.scrollTop
           break
         }
+        case 'annual':
+          change('guide','Yearly','year')
+          state.anchor = value+'-01-01'
+          state.year = value
+          break
+        case 'annualArea':
+          state.annualArea = value
+          render(scroller.scrollTop)
+          main.querySelector('.annual-areas [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+          return
+        case 'annualToggle': {
+          const rows = [...main.querySelectorAll('.annual-review details')]
+          const expand = rows.some(row => !row.open)
+          for (const row of rows) row.open = expand
+          main.querySelector('[data-do=annualToggle]').textContent = expand ? 'Collapse all' : 'Expand all'
+          return
+        }
         case 'guide': {
-          const now = today()
-          const anchor = state.anchor || (state.year === now.slice(0, 4) ? now :
-            (stories.find(x => !meta.has(x.id) && x.period.startsWith(state.year))?.date || state.year + '-01-01'))
+          const anchor = reviewAnchor()
           if (state.view !== 'guide') change('guide', value)
           delete state.otherDate
           state.ref = value
@@ -5818,7 +5913,6 @@
         }
         case 'goalSave': return saveGoal()
         case 'allTools':
-        case 'dashboard':
         case 'bookshelf':
         case 'legacy':
         case 'relationships':
@@ -5921,6 +6015,9 @@
     const el=event.target
     if(el.matches('details[data-group]') && main.contains(el)){
       state.groups={...state.groups,[el.dataset.group]:el.open}
+      const annual = el.closest('.annual-review')
+      const toggle = annual?.querySelector('[data-do=annualToggle]')
+      if (toggle) toggle.textContent = annual.querySelector('details:not([open])') ? 'Expand all' : 'Collapse all'
     }
   },true)
   // List labels and paragraph gaps in the reader aren't editable characters.
@@ -6083,7 +6180,7 @@
     if (heading && !browser && state.view === 'timeline' && event.detail > 0) {
       if (editor || saving) return
       const item = get(heading.dataset.value)
-      if (item?.journal && !reviewKinds.includes(item.raw.reviewPeriod?.kind)) {
+      if (timelineNote(item)) {
         // A single pointer activation never navigates. iOS may send detail 1 for both taps.
         const interval = window.lifeDoubleClickMs || (window.lifeMacPicker ? 450 : 350)
         if (previous?.heading === heading && event.timeStamp - previous.time <= interval)
@@ -6100,6 +6197,8 @@
     if (button && !button.disabled && state.view==='untagged' && button.dataset.do.startsWith('ur'))
       return manager().reviewAction(button.dataset.do,button.dataset.value,button)
     if (button && !button.disabled) {
+      if (!browser && button.matches('.le-compact[data-do=read]') && timelineNote(get(button.dataset.value)))
+        return run('revealTimeline', button.dataset.value)
       const note = button.matches('.le-story .le-texttap') && button.closest('.le-item').querySelector('.le-timeline-tools')
       run(note && !reviewKinds.includes(get(button.dataset.value)?.raw.reviewPeriod?.kind) ? 'inlineNotes' : button.dataset.do, button.dataset.value)
     }

@@ -91,7 +91,7 @@ const Journal = (() => {
   const styledReview = kind => ['Weekly','Monthly','Quarterly','Yearly'].includes(kind)
   const periodIcons = {
     Highlight:'🌟',Challenge:'🧗',Lesson:'💡',Focus:'🎯',
-    Mood:'😊',Energy:'⚡','Life areas':'🧭',
+    'Life areas':'🧭',
     Pride:'🏆',Joy:'😊','Self-knowledge':'🪞',Habits:'🔄',Direction:'🧭',
     Milestones:'🏆',Relationships:'🤝',Growth:'🌱'
   }
@@ -222,7 +222,7 @@ const Journal = (() => {
     'lesson',
     'action',
     'bookmarked',
-    'mood', 'energy', 'decision', 'reason', 'expected', 'reviewDate', 'actual', 'again', 'actionStatus', 'reviewStatus',
+    'decision', 'reason', 'expected', 'reviewDate', 'actual', 'again', 'actionStatus', 'reviewStatus',
     'archived',
     'deletedAt',
     'exactDate',

@@ -8,14 +8,17 @@ const target = {window:{}}
 runInNewContext(readFileSync(join(__dirname,'../LifeEvents/Web/assessment.js'),'utf8'),target)
 const {areas, create, recommended, average, valid} = target.window.LifeAssessment
 
-test('Life Compass uses the same twelve areas and six dimensions in every detailed review', () => {
+test('Life Compass uses the same twelve areas and 71 active dimensions in every detailed review', () => {
   assert.equal(areas.length,12)
   assert.equal(new Set(areas.map(a=>a.id)).size,12)
-  assert.equal(new Set(areas.flatMap(a=>a.dims.map(d=>d.question))).size,72)
+  assert.equal(new Set(areas.flatMap(a=>a.dims.filter(Boolean).map(d=>d.question))).size,71)
   for (const a of areas) {
     assert.ok(a.name && a.question && a.journal)
-    assert.equal(new Set(a.dims.map(d=>d.name)).size,6)
-    assert.ok(a.dims.every(d=>d.zh && d.question.endsWith('?')))
+    assert.equal(a.dims.length,6)
+    if(a.id==='health') assert.equal(a.dims[1],null)
+    const active=a.dims.filter(Boolean)
+    assert.equal(new Set(active.map(d=>d.name)).size,a.id==='health'?5:6)
+    assert.ok(active.every(d=>d.zh && d.question.endsWith('?')))
   }
   for(const [id, labels] of [
     ['character','Discipline,Order,Generosity,Humor,Moderation,Resolution'],
@@ -123,7 +126,7 @@ test('Full results follow applicable areas, drop hidden scores and never bypass 
   const results=openDraft(draft)
   assert.match(results,/Step 14 of 16/)
   assert.match(results,/<h2>Assessment results<\/h2>/)
-  assert.equal((results.match(/class="la-line"/g)||[]).length,66)
+  assert.equal((results.match(/class="la-line"/g)||[]).length,65)
   assert.doesNotMatch(results,/Hidden note|Financial ·/)
   assert.match(openDraft({...draft,step:14}),/<h2>Review before saving<\/h2>/)
   assert.match(openDraft({...draft,step:14,hasResultsStep:true}),/<h2>Looking ahead<\/h2>/)

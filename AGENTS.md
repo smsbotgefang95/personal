@@ -112,6 +112,12 @@ If deploy prompts for a sudo password, the server-side sudoers rule is missing o
 
 When adding or replacing food pictures in Smart Shopping, use a square (1:1) image with a genuinely transparent background (alpha channel), no background color, and no colored tile behind the picture. Apply this default without asking the operator to repeat it.
 
+## Life Compass server-side sync
+
+- For every authorized server-side change to shared Life Compass data, including tags, imports and repairs, use the running journal service’s normal save and notification flow. Each successful save must call `life_journal.published(...)` in the running service to wake active clients and queue silent sync notifications for all registered devices, including the Mac and iPhone.
+- Never write `journal.json` directly, call `life_journal.save(...)` alone or rely on a short-lived script’s notification queue. If the normal flow is unavailable, report the blocker before writing.
+- Verify the saved revision and check each device’s sync confirmation separately. Report any pending or unverified device. A queued or accepted notification alone does not confirm sync.
+
 ## Life Events updates
 
 Preserve the approved Soft Gold icon with an amber sun, deep green upper leaves, sage lower leaves and warm ivory background on both Mac and iPhone. The original Personal workspace contains the approved assets and checksum manifest.
@@ -119,6 +125,10 @@ Preserve the approved Soft Gold icon with an amber sun, deep green upper leaves,
 - Before building from any checkout, run the original Personal workspace's `ios/tools/check-life-events-icon.sh "$release_root"`. For an older icon in a clean release copy, run the same script with `--apply "$release_root"` to copy just the approved icon set. Never regenerate checksums from a candidate build. Stop if verification fails.
 - Keep the newest app changes. Check both installed versions before assigning a higher build number and again before installing to avoid overwriting a concurrent update. Verify the candidate icon set again before installation.
 - After installation, inspect the actual Mac Dock tile and the iPhone icon returned by `xcrun devicectl device info appIcon` for com.homehomehooray.personal.LifeEvents. Version numbers alone cannot verify artwork.
+
+## Mac and iPhone update suggestions
+
+Never automatically suggest the next build number. Suggest an app update only after verifying that a newer build of that app is published on GitHub main and that the user's Mac or iPhone is running an older build. Recommend updating only the devices confirmed to be behind. If neither device is confirmed to be behind, omit the suggestion, including in follow-up prompts.
 
 ## All iPhone app updates
 

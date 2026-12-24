@@ -21,7 +21,6 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     joyReview:['My Joy & Happiness Review','Reflect on a month, quarter or year','sun','Start a review'],
     joyLiving:['My Life Is for Living','A little room for joy today','sun'],
     joyTime:['My Happiness & Time','Make room for activities I enjoy','calendar','Add an activity'],
-    joyEnergy:['My Energy Givers & Drainers','Notice what restores me and what takes energy','sun','Record an observation'],
     joyHobby:['My Simple Pleasures & Hobbies','Find something I can enjoy right now','leaf','Add a pleasure or hobby'],
     joySource:['My Sources of Joy','What lifts my spirits and how to make time for it','sun','Add a source of joy'],
     joyMoment:['My Happiest Moments','Revisit memories I choose','calendar','Choose a memory'],
@@ -67,8 +66,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     joyThanks:{once:'What do I have today that I once wished for?',ordinary:'What do I take for granted?',priceless:'What do I have that money cannot buy?',season:'What do I appreciate about this stage of life?',surprise:'What went unexpectedly well today?',miss:'Which ordinary experience would I miss?'},
     joyReview:{span:'Review period',anchor:'A date within this period',happy:'What made me happiest?',alive:'When did I feel most alive?',who:'Who brought me joy?',worry:'What did I spend too much time worrying about?',neglected:'Which simple pleasures did I neglect?',enough:'Did I make enough time for enjoyment?',again:'What would I like to do more often?',stop:'What could I stop doing to make room for happiness?'},
     joyTime:{benefits:'What this gives me',weekly:'Desired hours per week',monthly:'Desired hours per month',yearly:'Desired hours per year',note:'How could I make room for it?'},
-    joyEnergy:{effect:'How did I feel afterward?',context:'What was I doing and where?',changePlan:'What would I like to do?',step:'One change to try'},
-    joyHobby:{minutes:'Minutes needed',effort:'Energy needed',setting:'Where',companyType:'Company',budget:'Cost',familiar:'My relationship to this hobby',step:'How could I start?'},
+    joyHobby:{minutes:'Minutes needed',effort:'Effort needed',setting:'Where',companyType:'Company',budget:'Cost',familiar:'My relationship to this hobby',step:'How could I start?'},
     joySource:{why:'Why does this make me happy?',company:'Who do I enjoy sharing it with?',time:'How much time do I need?',cost:'What does it cost?',lastEnjoyed:'When did I last enjoy it?',more:'How could I enjoy it more often?'},
     joyMoment:{myAge:'My age then (optional)',place:'Place',activity:'Activity',scale:'Kind of experience',reason:'What made this moment special?'},
     joyRecipe:{ingredients:'What makes a good day for me? Write one ingredient per line.'},
@@ -94,7 +92,6 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     phase:['Curious','Exploring','Understood','Applied','Revisited'],
     learningArea:learningAreas,
     outcome:['Looking forward','Completed','Set aside'],
-    effect:['Energy giver','Energy drainer','Mixed','Unsure'],
     changePlan:['Increase','Reduce','Delegate','Simplify','Eliminate','Keep observing'],
     effort:['Low','Moderate','High'],
     setting:['At home','Outdoors','Elsewhere','Anywhere'],
@@ -132,15 +129,11 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
   }
   function catalog(){
     const map=new Map()
-    if((state.initial?.kind||db[id]?.kind)==='joyEnergy'){
-      for(const [key,x] of Object.entries(data.wellness||{}))if(x.kind==='daily')
-        map.set('energy:'+key,{type:'Energy check-in',title:x.date,action:'wbEnergy',ref:'',checkin:x})
-    }
     if(learning[state.initial?.kind||db[id]?.kind]){
       for(const x of Object.values(data.lifeBooks||{}))
         map.set('book:'+x.id,{type:'My Bookshelf',title:x.title,action:'bkRead',ref:x.id})
     }
-    if(['belief','teaching','studyReview','knowledge','studyTime','applied','curiosity','skill','discovery','joyPlan','joyThanks','joyReview','joyTime','joyEnergy','joyHobby','joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
+    if(['belief','teaching','studyReview','knowledge','studyTime','applied','curiosity','skill','discovery','joyPlan','joyThanks','joyReview','joyTime','joyHobby','joySource','joyMoment','joyDay','transition','readiness','independence','waiting','opportunities','chapterReview'].includes(state.initial?.kind||db[id]?.kind)){
       for(const [type,records] of Object.entries(rhythmSources())){
         if(!['Weekly Focus','Personal Commitments','Life Vision & Goals'].includes(type))continue
         for(const r of records)map.set(r.key,{...r,type})
@@ -223,7 +216,6 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       learning[x.kind]?note('Use Link sources for goals, commitments, Weekly Focus, people, books, trips and memories. Your notes follow journal sync and backup settings.'):
       x.kind==='joyPlan'?note('Link dreams, shared experiences, weekly plans or a memory under Link sources. Once completed, open the saved plan to preview a new memory if needed.'):
       x.kind==='joyTime'?note('Use the exact activity name from Time Tracker. Only your saved names, choices and targets enter journal sync and backups. Leave unwanted targets blank.'):
-      x.kind==='joyEnergy'?note('Link a dated energy check-in, business independence plan or experiment under Link sources.'):
       x.kind==='joyMoment'?note('Select one visible journal entry or memory under Link sources. Its date, people and photos stay with the original. Add a personal caption if you like.'):
       x.kind==='joyRecipe'?note('Try sleep, a meaningful conversation, movement, learning, satisfying work, time to play or a quiet hour.'):
       x.kind==='joySource'?note('Link people, dreams and memories with their original photos under Link sources.'):
@@ -308,7 +300,6 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       joyThanks:{once:'A small garden outside my kitchen.',ordinary:'Fresh water from the tap.',priceless:'A neighbor who knows my name.',season:'Time to grow herbs.',surprise:'The basil came back.',miss:'Picking leaves for dinner.'},
       joyReview:{span:'Monthly',anchor:'2026-06-01',date:'2026-06-30',happy:'Sunday breakfasts together.',alive:'Swimming at sunrise.',who:'My cousins.',worry:'Planning every detail.',neglected:'Sketching.',enough:'I enjoyed the slow weekends.',again:'Visit the lake.',stop:'Checking work email on Sundays.'},
       joyTime:{benefits:['Joy','Connection'],weekly:'3',monthly:'12',yearly:'150',note:'A walk with a friend after lunch.'},
-      joyEnergy:{effect:'Energy drainer',context:'Three back-to-back status meetings.',changePlan:'Simplify',step:'Try a single written update on Fridays.'},
       joyHobby:{minutes:'5',effort:'Low',setting:'Outdoors',companyType:'Either',budget:'Free',familiar:'Used to love',step:'Sketch one leaf in the garden.'},
       joySource:{why:'Gardening gives me a quiet start and fresh herbs.',company:'My neighbor and I trade seedlings.',time:'Twenty minutes before breakfast.',cost:'A packet of seeds each spring.',lastEnjoyed:'2026-05-10',more:'Leave the watering can by the door.'},
       joyMoment:{myAge:'52',place:'The kitchen at home',activity:'Making dumplings together',scale:'Simple pleasure',reason:'Three generations at the same table, laughing at the shapes.'},
@@ -498,7 +489,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
       return x[k]===v||k==='setting'&&x[k]==='Anywhere'||k==='companyType'&&x[k]==='Either'
     }))
     return box('What Could I Enjoy Right Now?','<div id="joy-finder">'+
-      select('minutes','Time available',times)+select('effort','Energy available',choices.effort)+select('setting','Where am I?',choices.setting.slice(0,-1))+
+      select('minutes','Time available',times)+select('effort','Effort available',choices.effort)+select('setting','Where am I?',choices.setting.slice(0,-1))+
       select('companyType','Company',choices.companyType.slice(0,-1))+select('budget','Maximum cost',choices.budget)+select('familiar','Something familiar or new?',choices.familiar)+
       row(btn('lsHobbyFind','Find ideas','le-go')+button('lsHobbyClear','Clear filters'))+'</div>')+
       box('Ideas · '+matches.length,matches.map(x=>open(x)+note([x.minutes+' min',x.setting,x.budget,x.step].filter(Boolean).join(' · '))).join('')||
@@ -621,9 +612,6 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     if(id==='joyPlan')return wrap(h+['Looking forward','Completed','Set aside'].map(t=>box(t,(t==='Looking forward'?upcoming(entries):entries.filter(x=>x.outcome===t)).map(x=>open(x,x.when?x.when+' · ':'')).join('')||note('Nothing here yet.'))).join(''))
     if(id==='joyTime')return wrap(h+timeForJoy(entries))
     if(id==='joyHobby')return wrap(h+hobbyFinder(entries))
-    if(id==='joyEnergy')return wrap(h+row(button('wbEnergy','My Energy & Well-being')+button('lsFuturePage','My Business Independence','independence')+button('xpHome','My Life Experiments'))+
-      note('Choose your own response to activities, environments and responsibilities.')+
-      choices.effect.map(t=>box(t,entries.filter(x=>x.effect===t).map(x=>open(x,x.date+' · ')+note([x.changePlan,x.step].filter(Boolean).join(' · '))).join('')||note('No observations yet.'))).join(''))
     if(id==='joyMoment')return wrap(h+moments(state.joyFilter))
     if(daily)h+=box('My ingredients for a good day',(base?base.ingredients.split('\n').filter(Boolean).map(note).join(''):note('Think about rest, movement, learning, meaningful work or an unhurried conversation.'))+
       row(base?button('lsEdit','Edit ingredients',base.id):button('lsFutureNew','Choose ingredients','joyRecipe')))+
@@ -645,7 +633,6 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     const links=selected.map(k=>{
       const s=index.get(k)
       if(!s) return note('Linked source unavailable')
-      if(s.checkin)return box('Energy check-in · '+s.title,note(['Physical energy','Mental energy','Emotional well-being'].map((l,i)=>s.checkin.answers[i]?l+' · '+s.checkin.answers[i]:'').filter(Boolean).join(' / '))+link('wbEnergy','My Energy & Well-being'))
       return '<div>'+link(s.action,s.type+' · '+s.title,s.ref)+(s.story?mediaGrid(s.story.raw):'')+'</div>'
     }).join('')
     const text=joyMemory(x)+answers(x)+(x.replies||[]).map(r=>box('Reply · '+r.date,note(r.body))).join('')+
@@ -871,7 +858,6 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
           if(list().some(y=>y.kind===x.kind&&y.id!==id&&y.title===x.title))return status.textContent='Edit the existing activity to change its targets.'
           for(const [key,max] of [['weekly',168],['monthly',744],['yearly',8784]])if(x[key]&&!(+x[key]>=0&&+x[key]<=max))return status.textContent='Check the '+key+' hours.'
         }
-        if(x.kind==='joyEnergy'&&!x.effect)return status.textContent='Choose how this affected you.'
         if(x.kind==='joyHobby'&&(!Number.isSafeInteger(+x.minutes)||+x.minutes<1))return status.textContent='Enter the time needed in whole minutes.'
         if(x.kind==='joyRecipe'){
           if(!x.ingredients.trim())return status.textContent='Add at least one ingredient.'

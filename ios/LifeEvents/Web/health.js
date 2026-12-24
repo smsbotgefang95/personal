@@ -21,7 +21,7 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
   const sample={
     care:[{date:'2026-03-10',type:'Dental',title:'Spring visit',visit:'2026-04-15',status:'Scheduled',remind:'2026-04-10',questions:'What should I bring from my previous dentist?'},{date:'2026-02-18',title:'Annual visit',status:'Completed',type:'Annual examination',follow:'Request a copy of the results.'}],
     experience:[{date:'2026-03-12',title:'Explore Rome together',priority:'Preparing',needs:'Walking on uneven streets and climbing stairs.',timing:'Next spring',prepare:'Try a day trip with breaks.',trade:'Set aside time away from the business.'}],
-    longevity:[{date:'2026-03-31',period:'Quarterly',anchor:'2026-01-01',strength:'I have more energy on days I get outdoors.',habits:'Walking with a friend made it easier to keep going.',next:'Enjoy a full day of sightseeing.'}],
+    longevity:[{date:'2026-03-31',period:'Quarterly',anchor:'2026-01-01',strength:'I feel better on days I get outdoors.',habits:'Walking with a friend made it easier to keep going.',next:'Enjoy a full day of sightseeing.'}],
     enjoy:[],
     fitness:[{date:'2026-03-10',capability:'Walking and hiking',title:'Explore Rome on foot',baseline:'A comfortable hour in the park.',practice:'Walk to the market with a friend.',progress:'Enjoyed a longer walk on Saturday.',next:'Try a route with a hill.'}],
     nutrition:[{date:'2026-03-10',principles:'Meals I enjoy making and sharing.',more:'Seasonal vegetables',meals:'Lentil soup with herbs',result:'Preparing ingredients on Sunday made lunch easier.',keep:'Keep a batch of soup in the freezer.'}],
@@ -86,7 +86,7 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
     }).join('')
     if(!demo){
       const daily=Object.values(data.wellness||{}).filter(x=>x.kind==='daily').sort((a,b)=>b.date.localeCompare(a.date))[0]
-      h+=box('Energy & Well-being',note('Existing synced check-ins are shown here without copying them.')+(daily?note(daily.date)+wellLabels.map((t,i)=>daily.answers[i]?note(t+' · '+daily.answers[i]):'').join(''):'')+b('wbEnergy','Open Energy & Well-being'))
+      h+=box('Well-being',note('Existing synced check-ins are shown here without copying them.')+(daily?note(daily.date)+wellLabels.map((t,i)=>t&&daily.answers[i]?note(t+' · '+daily.answers[i]):'').join(''):'')+b('wbWellbeing','Open Well-being'))
       const care=Object.values(db).filter(x=>x.kind==='history'&&x.category==='Examination'&&x.id).sort((a,b)=>b.date.localeCompare(a.date))
       h+=box('Preventive care',note('Latest examination · '+(care.find(x=>x.date<=now)?.date||'None recorded'))+note('Next planned visit · '+(care.filter(x=>x.date>now).pop()?.date||'None recorded'))+b('haSection','Open medical history','history'))
     }
@@ -270,18 +270,17 @@ window.LifeHealth=function({rhythmSources,reviewPeriod,duration,state,current,se
     return due.length?box('Personal reminders',due.map(x=>note(x.remind+' · '+x.title)).join('')):''
   }
   function enjoy(demo){
-    if(demo)return box('A week outdoors',pairs({energy:'Rested after a quieter weekend',goal:'Explore Rome on foot',time:'4 h walking · 1 h strength training',care:'Dental visit · 2026-04-15',commit:'Walk with a friend',dream:'A family walking holiday',next:'Enjoy a full day of sightseeing',review:'March 2026'},
-      {energy:'Energy',goal:'Capability',time:'This week',care:'Next appointment',commit:'Commitment',dream:'Preparing for',next:'Next milestone',review:'Last review'}))
+    if(demo)return box('A week outdoors',pairs({goal:'Explore Rome on foot',time:'4 h walking · 1 h strength training',care:'Dental visit · 2026-04-15',commit:'Walk with a friend',dream:'A family walking holiday',next:'Enjoy a full day of sightseeing',review:'March 2026'},
+      {goal:'Capability',time:'This week',care:'Next appointment',commit:'Commitment',dream:'Preparing for',next:'Next milestone',review:'Last review'}))
     const care=latest(records('care')),fitness=records('fitness'),plans=latest(records('experience')).filter(x=>['Preparing','Prioritize'].includes(x.priority))
     const upcoming=[...care.filter(x=>x.status==='Scheduled'&&x.visit>=now).map(x=>[x.visit,x.title]),...records('history').filter(x=>x.date>=now&&x.category==='Examination').map(x=>[x.date,x.title])].sort(([a],[b])=>a.localeCompare(b))
-    const checkins=Object.values(data.wellness||{}).filter(x=>x.kind==='daily').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)
     const recent=records('metrics'),last=recent[0]
     const trend=last?recent.filter(x=>x.measure===last.measure&&x.unit===last.unit).slice(0,3).map(x=>note(x.date+' · '+x.measure+' · '+x.amount+' '+x.unit)).join(''):''
     const activeGoals=[...new Map(fitness.map(x=>[x.title,x.title])).values()].slice(0,3)
     const linked=links().commitment.filter(c=>fitness.some(x=>x.commitment===c.key))
     const review=records('longevity')[0]
     const list=items=>items.length?items.map(note).join(''):note('None recorded')
-    return reminders(care)+box('Recent readings and energy',trend+list(checkins.map(x=>x.date+' · '+(x.answers[0]||'No physical energy entry')))+b('haSection','Measurements','metrics'))+
+    return reminders(care)+box('Recent readings',trend+b('haSection','Measurements','metrics'))+
       box('Capabilities and commitments',list(activeGoals)+linked.map(c=>b(c.action,c.title,c.ref)).join('')+b('haSection','Fitness goals','fitness'))+
       box('Upcoming appointments',list(upcoming.slice(0,3).map(x=>x.join(' · ')))+b('haSection','Preventive care','care'))+
       box('Experiences to prepare for',list(plans.map(x=>x.title+(x.timing?' · '+x.timing:'')))+b('haSection','Life experiences','experience'))+

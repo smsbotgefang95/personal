@@ -181,7 +181,13 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
       return settle()
     }
     const selector = '[data-do="' + name + '"]' + (value === undefined ? '' : '[data-value="' + value + '"]')
-    get(selector).click()
+    const control = get(selector)
+    const groups = []
+    for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+      if (parent.matches('details:not([open])')) groups.unshift(parent)
+    }
+    for (const group of groups) group.querySelector(':scope > summary').click()
+    control.click()
     await settle()
   }
   const field = (name, value) => {
@@ -201,6 +207,18 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
   await settle()
   await wait(() => locked ? !get('#web-gate').hidden && server.log.length > 0 : ready(), 'journal startup')
   return { server, select, get, click, field, focus, edit, wait, ready }
+}
+
+async function recordEvent(click) {
+  await click('dashboard')
+  await click('dashOpen', 'calendar')
+  await click('new')
+}
+
+async function openTool(click, tool) {
+  await click('dashboard')
+  await click('allTools')
+  await click(tool)
 }
 
 function showDetails(get, field) {
@@ -247,8 +265,7 @@ function peoplePicker(get) {
 
 test('phone event picker adds an existing person by tap and a new name with Enter', async (t) => {
   const { server, click, get, field } = await screen(t, { phone: true })
-  await click('dashboard')
-  await click('new')
+  await recordEvent(click)
   field('title', 'A walk with friends')
   field('date', '2024-04-23')
   await click('choose','Health')
@@ -285,8 +302,7 @@ test('phone event picker adds an existing person by tap and a new name with Ente
 
 test('a partial person search keeps the draft open until the user chooses a suggestion', async (t) => {
   const { server, click, get, field } = await screen(t)
-  await click('dashboard')
-  await click('new')
+  await recordEvent(click)
   field('title', 'Keyboard selection')
   field('date', '2024-04-23')
   await click('choose','Health')
@@ -387,8 +403,7 @@ for (const phone of [false, true]) {
     await click('compare')
     assert.notEqual(get('#le-first').value, get('#le-second').value)
     await click('back')
-    await click('dashboard')
-    await click('new')
+    await recordEvent(click)
     field('title', 'Morning in the park')
     field('date', '2024-04-23')
     field('sourceColumn', '新主题 & tea')
@@ -466,8 +481,7 @@ test('offline save leaves the draft open for an explicit retry', async (t) => {
 
 test('retrying a new memory after a lost acknowledgement does not create a second record', async (t) => {
   const { server, field, click, get, select } = await screen(t)
-  await click('dashboard')
-  await click('new')
+  await recordEvent(click)
   field('title', 'Only once')
   field('date', '2024-04-23')
   await click('choose','Health')
@@ -954,8 +968,7 @@ for (const choice of ['use-remote', 'cancel']) {
       'goal-a': { title: 'Go outside', area: 'Health', status: 'Active', changed: '2024-04-10', history: [], linkedIds: ['first'] },
     }
     const { click, get, server, wait } = await screen(t, { data })
-    await click('year')
-    await click('vision')
+    await openTool(click, 'vision')
     await click('askDeleteGoal', 'goal-a')
     assert.equal(get('#le-delete-title').textContent, 'Delete “Go outside”?')
     server.beforePush = remote => { remote.goals['goal-a'].title = 'Walk in the woods' }
@@ -990,8 +1003,8 @@ for (const phone of [false,true]) test('guided web reflection compares prior not
   assert.match(get('.le-history').textContent, /初春/)
   assert.equal(server.revision, 7)
   await click('compareReviews')
-  await click('begin','2')
-  assert.equal(get('[data-question="2"]').getAttribute('aria-pressed'), 'true')
+  await click('begin','0')
+  assert.equal(get('[data-question="0"]').getAttribute('aria-pressed'), 'true')
   assert.equal(get('[name=notes]').value, '')
   field('notes', 'More time outdoors')
   toggleTag(get,'Add “Reflection”','Reflection')
@@ -1032,12 +1045,12 @@ for (const phone of [false,true]) test('Patterns web evidence and local dismissa
   const data = fixture()
   for (const n of [1,2,3]) data.events.push({
     id:'walk'+n, date:'2024-0'+n+'-05', title:'Trail walk', area:'Health',
-    energy:'Energizing', archived:n===3
+    energy:'Energizing', mood:'Great', lesson:'Take a walk', archived:n===3
   })
   const {click,get,server} = await screen(t,{phone,data})
-  await click('year')
-  await click('patterns')
-  assert.match(get('.le-length').textContent,/Energizing · 2 matches/)
+  await openTool(click, 'patterns')
+  assert.doesNotMatch(get('.le-length').textContent,/Energizing|Mood|Energy/i)
+  assert.match(get('.le-length').textContent,/Repeated lesson · 2 matches/)
   get('.le-block details summary').click()
   assert.equal(get('.le-block details').open,true)
   await click('patternHide')
@@ -1045,18 +1058,18 @@ for (const phone of [false,true]) test('Patterns web evidence and local dismissa
   await click('patternHide')
   await click('patternToggle')
   await click('read','walk2')
+  assert.doesNotMatch(get('.le-length').textContent,/Energizing|Mood|Energy/i)
   assert.equal(server.revision,7)
 })
 
 for (const phone of [false,true]) test('Personal Commitments web save, completion and pause, phone='+phone, async t => {
   const data = fixture()
   for (const n of [1,2]) data.events.push({
-    id:'trail'+n, date:'2024-0'+n+'-05', title:'Trail walk', area:'Health', energy:'Energizing'
+    id:'trail'+n, date:'2024-0'+n+'-05', title:'Trail walk', area:'Health', energy:'Energizing', mood:'Great', lesson:'Take a walk'
   })
   const {click,get,server} = await screen(t,{phone,data})
   const events = JSON.stringify(server.data.events)
-  await click('year')
-  await click('commitments')
+  await openTool(click, 'commitments')
   await click('planNew')
   await click('back')
   assert.equal(server.revision,7)
@@ -1086,8 +1099,7 @@ for (const phone of [false,true]) test('Closed week keeps original goal and jour
   data.commitments = {'plan-ab':{plan}}
   const {click,get,server} = await screen(t,{phone,data})
   const events = JSON.stringify(server.data.events)
-  await click('year')
-  await click('commitments')
+  await openTool(click, 'commitments')
   await click('adjust')
   get('[name=q0]').value = 'Fresh air'
   get('[name=decision]').value = 'Increase'
@@ -1115,8 +1127,7 @@ test('Monthly review '+decision+' keeps evidence and requires explicit journal s
   data.commitments = {'plan-ab':{plan,log:{'log-ab':{date:day,note:'At the lake'}}}}
   const {click,get,server} = await screen(t,{phone:true,data})
   const count = server.data.events.length
-  await click('year')
-  await click('commitments')
+  await openTool(click, 'commitments')
   await click('adjust','plan-ab:Monthly:'+day.slice(0,8)+'01')
   get('[name=decision]').value = decision
   get('[name=target]').value = 1
@@ -1191,8 +1202,7 @@ for(const phone of [true,false]) test('Growth opens on the shared web journal an
   const data=fixture()
   data.events[0].lesson='Practice'
   const {click,get,server}=await screen(t,{phone,data})
-  await click('year')
-  await click('growth')
+  await openTool(click, 'growth')
   for(const k of ['balance','goals','plans','compare','lessons']){
     await click('growthOpen',k)
     assert.ok(get('.pg'))
@@ -1342,6 +1352,8 @@ for (const phone of [false, true]) test('Web Tag Manager separates parents, area
   data.tagCatalog = [{name:'Reading', area:'Intellectual', parents:['Learning Resources']}, {name:'Learning Resources'}]
   const {click, get} = await screen(t, {phone, data})
   await click('tagManager')
+  assert.equal(get('.tm-browse [data-section="Intellectual"] [data-value="Reading"]').textContent,'Reading')
+  await click('tmLayout')
   for (const bulk of [false, true]) {
     if (bulk) await click('tmStart')
     const row = get('.tm-item[data-value="Reading"]')
@@ -1416,8 +1428,8 @@ for (const phone of [true,false]) for (const journal of [true,false]) test('cons
     assert.equal(option.lastElementChild.textContent,'Pat')
     return option
   }
-  if (!journal) await click('dashboard')
-  await click(journal ? 'compose' : 'new')
+  if (journal) await click('compose')
+  else await recordEvent(click)
   const checkPersonChip = () => assert.equal(find('#le-person-tags > span > span').textContent,'Pat')
   pat().click()
   checkPersonChip()
@@ -1795,4 +1807,22 @@ for (const phone of [false,true]) test('Timeline selection formats only the acti
   assert.equal(server.data.events[0].notes,'Updated\nTesting')
   assert.deepEqual(server.data.events[0].extra,{keep:['原文',42]})
   assert.equal(select('[data-web-format]'),null)
+})
+
+for (const phone of [false,true]) test('Retired ratings stay out of Insights and well-being, phone='+phone, async t => {
+  const data=fixture()
+  Object.assign(data.events[0],{energy:'Draining',mood:'Great'})
+  const {click,get,server}=await screen(t,{phone,data})
+  await openTool(click, 'insights')
+  assert.match(get('.le-dashboard').textContent,/Most frequent lessons/)
+  assert.doesNotMatch(get('.le-dashboard').textContent,/mood|energy|draining/i)
+  await click('year')
+  await click('balance')
+  assert.doesNotMatch(get('.le-balance').textContent,/mood|energy|draining/i)
+  await click('wbWellbeing')
+  await click('wbDaily')
+  const form=get('#wb-fields')
+  assert.doesNotMatch(form.textContent,/mood|energy|draining/i)
+  assert.deepEqual([...form.querySelectorAll('select')].map(x=>x.name),['answer2','answer3','answer4','answer5'])
+  assert.equal(server.revision,7)
 })

@@ -619,7 +619,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
 
     #if os(macOS)
     private weak var attachmentPanel: NSOpenPanel?
-    // Keep the selection in AppKit. Return an ID and optional small preview, never the source path.
+    // Keep the selection in AppKit. Return only the stored name and selection time.
     private func pickAttachment(audio: Bool, reply: @escaping (Any?, String?) -> Void) {
         guard active || timelineVisible, attachmentPanel?.isVisible != true, let window = webView?.window, window.attachedSheet == nil else {
             reply(nil, "Picker unavailable")
@@ -655,12 +655,9 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
                 let data = try Data(contentsOf:url)
                 guard data.count == size else { throw JournalError.storage }
                 let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
-                var response = ["selected":selected,"name":name]
-                if !audio {
-                    response["preview"] = try? await JournalMedia.preview(
-                        JournalMedia.folder.appendingPathComponent(name), compact:true)
-                }
-                return response
+                // Let the editor persist the change while preparePhoto requests
+                // the compact preview. The original is already on disk.
+                return ["selected":selected,"name":name]
             }
             Task(priority:.userInitiated) {
                 do { reply(try await loading.value, nil) }

@@ -5,12 +5,12 @@ window.LifeAssessment = (() => {
   const area = (id, name, subject, items, journal = name) => ({
     id, name, journal,
     question: 'How satisfied am I with ' + subject + '?',
-    dims:items.map(([name, zh, subject]) => ({ name, zh, question:'How satisfied am I with ' + subject + '?' }))
+    dims:items.map(item => item && ({ name:item[0], zh:item[1], question:'How satisfied am I with ' + item[2] + '?' }))
   })
   const areas = [
     area('health', 'Health & Fitness', 'my health and fitness at this stage of my life', [
       ['Physical health','身体健康','my overall physical health'],
-      ['Energy','活力','my daily energy and vitality'],
+      null, // Retired slot preserves historical answer indexes.
       ['Fitness','体能','my strength, endurance, flexibility and mobility'],
       ['Nutrition','营养','my eating habits'],
       ['Sleep','睡眠','the quality of my sleep and rest'],
@@ -137,7 +137,7 @@ window.LifeAssessment = (() => {
   const areaReady = (r, a) => {
     const id = a.id
     return Array.isArray(r.dimensions[id]) && r.dimensions[id].length===a.dims.length &&
-      a.dims.every((_,i)=>answered(r.dimensions[id][i])) &&
+      a.dims.every((d,i)=>!d||answered(r.dimensions[id][i])) &&
       answered(r.alignment[id]) && progress.includes(r.progress[id]) && priorities.includes(r.priority[id])
   }
   const hasShape = r => r && /^assess-[a-zA-Z0-9-]+$/.test(r.id) &&
@@ -212,7 +212,7 @@ window.LifeAssessment = (() => {
     const k = a.id
     return title(a.name,'These ratings help explain your score. Your own rating stays independent.')+
       scaleGuide()+note('Choose N/A if a rating doesn’t apply.')+
-      a.dims.map((d,i)=>select('dimensions:'+k+':'+i,r.dimensions[k]?.[i],marks,label(d.name,d.zh),d.question)).join('')+
+      a.dims.map((d,i)=>!d?'':select('dimensions:'+k+':'+i,r.dimensions[k]?.[i],marks,label(d.name,d.zh),d.question)).join('')+
       select('alignment:'+k,r.alignment[k],marks,label('Alignment'),'How satisfied am I with how closely this area reflects my vision for my life?')+
       select('progress:'+k,r.progress[k],progress,label('Progress'),'How has this area changed in the past three months?')+
       select('priority:'+k,r.priority[k],priorities,label('Priority'),'How much attention does this area need next quarter?')+
@@ -252,8 +252,9 @@ window.LifeAssessment = (() => {
     return `<small>${delta===0?'Same':(delta>0?'+':'')+delta}</small>`
   }
   const metric = (name,value) => `<div><small>${esc(name)}</small><b>${esc(value)}</b></div>`
+  const dimensionScores=(r,a)=>(r.dimensions[a.id]||[]).filter((_,i)=>a.dims[i])
   function summary(r,previous,ratingsOnly=false) {
-    const values=applicable(r).flatMap(a=>r.dimensions[a.id]||[])
+    const values=applicable(r).flatMap(a=>dimensionScores(r,a))
     const results = areas.map(({id,name},i)=>`<div class="la-result">
       <small>${i+1}</small><span>${name}</span><b style="color:${scoreColor(r.scores[id])}">${score(r.scores[id])}</b>
       ${previous?comparison(r.scores[id],previous.scores[id]):''}</div>`).join('')
@@ -283,8 +284,8 @@ window.LifeAssessment = (() => {
       (full(r)?'<h3>Dimension details</h3>'+applicable(r).map(a=>{
         const k=a.id
         return `<details class="la-key"><summary>${a.name} · ${score(r.scores[k])}/10</summary>
-          ${note('Average '+avg(r.dimensions[k])+' · Alignment '+score(r.alignment[k])+' · '+r.progress[k]+' · '+r.priority[k]+' priority')}
-          ${a.dims.map((d,i)=>`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><b>${score(r.dimensions[k][i])}</b></div>`).join('')}</details>`
+          ${note('Average '+avg(dimensionScores(r,a))+' · Alignment '+score(r.alignment[k])+' · '+r.progress[k]+' · '+r.priority[k]+' priority')}
+          ${a.dims.map((d,i)=>!d?'':`<div class="la-line"><span>${d.name} <span lang="zh-Hans">${d.zh}</span></span><b>${score(r.dimensions[k][i])}</b></div>`).join('')}</details>`
       }).join(''):'')+
       (!ratingsOnly && r.priorities.length?'<h3>Quarterly priorities</h3>'+note(r.priorities.map(k=>areas.find(a=>a.id===k).name).join(', ')):'')+
       (ratingsOnly?['direction','giving']:Object.keys(prompts)).filter(k=>r[k]?.trim()).map(k=>`<div class="la-answer-text"><strong>${prompts[k][0]}</strong><p>${esc(r[k])}</p></div>`).join('')

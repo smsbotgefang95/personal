@@ -37,16 +37,16 @@ function fixture(t) {
 }
 const tick = () => new Promise(resolve=>setImmediate(resolve))
 
-test('all 72 suggestions span five horizons, are editable and require opt-in', async t=>{
+test('all 71 active suggestions span five horizons, are editable and require opt-in', async t=>{
   const {w,areas,mount,find,click,value,set,calls}=fixture(t)
   const firstActions=new Set()
-  for (const a of areas) for (const d of a.dims) {
+  for (const a of areas) for (const d of a.dims.filter(Boolean)) {
     const p=w.CompassPlan.suggest(a,d.name)
     for (const k of ['annual','quarter','month','week','task'])
       assert(p[k].trim().length>0 && p[k].length<=200 && !p[k].includes('undefined'))
     firstActions.add(p.task)
   }
-  assert.equal(firstActions.size,72)
+  assert.equal(firstActions.size,71)
   mount()
   assert(!find('img'))
   click('start')

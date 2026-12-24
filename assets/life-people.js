@@ -381,6 +381,7 @@ window.JournalPeople = (() => {
       document.body.append(dialog)
       refreshBrowser()
       dialog.showModal()
+      return dialog
     }
     if (tagPaths && tagAreas) {
       const browse = document.createElement('button')
@@ -582,6 +583,7 @@ window.JournalPeople = (() => {
         renderTags()
         if (!list.hidden) suggest()
       },
+      browseTags,
       suggestTag(name) {
         if (tagMode && directory.has(identity(name)) && !selected.has(identity(name))) add([name],true)
       },

@@ -35,7 +35,7 @@ window.CompassPlan = (() => {
   const practices = {
     health: [
       ['make time for physical well-being', 'List two activities that leave me feeling well.'],
-      ['protect a break when my energy dips', 'Block ten minutes for a break during my usual afternoon slump.'],
+      ['protect a break in the afternoon', 'Block ten minutes for a break during my usual afternoon slump.'],
       ['make movement enjoyable', 'Pick an activity I enjoy and block time for it.'],
       ['plan a meal I look forward to', 'Choose a recipe and list the ingredients I need.'],
       ['make space for rest before bed', 'Choose one evening task to move earlier.'],
@@ -131,7 +131,7 @@ window.CompassPlan = (() => {
     ]
   }
   function suggest(area, dimension) {
-    const i = area.dims.findIndex(d => d.name === dimension)
+    const i = area.dims.findIndex(d => d?.name === dimension)
     const preset = examples[area.id + '/' + dimension]
     const [habit, first] = practices[area.id]?.[i] || ['review my priorities', 'Choose my next action.']
     const phrases = preset || [
@@ -244,10 +244,12 @@ window.CompassPlan = (() => {
     function editor() {
       const area = lookup(plan.area)
       const source = plan.assessment && plan.assessment === record?.id ? record : null
-      const dims = area.dims.map(({name, zh}, i) => {
+      const dims = area.dims.map((dimension, i) => {
+        if (!dimension) return null
+        const {name, zh} = dimension
         const score = source?.dimensions?.[area.id]?.[i]
         return {id:name, title:name + ' ' + zh + (typeof score === 'number' ? ` · ${score}/10` : score === null ? ' · N/A' : '')}
-      })
+      }).filter(Boolean)
       const prompts = suggest(area,plan.dimension)
       const choices = goals.map(g=>({id:g.id,title:[g.horizon,g.title].filter(Boolean).join(' · ')}))
       const linked = select('goal', 'Life Vision &amp; Goals', choices, plan.goal, 'Create a goal when scheduled')+
@@ -348,7 +350,7 @@ window.CompassPlan = (() => {
     }
     function validate(schedule) {
       if (!original(plan.id) && (!room || active(plan.area))) return 'This area or all three priority slots are already in use.'
-      if (!lookup(plan.area)?.dims.some(d => d.name === plan.dimension)) return 'Choose a focus dimension.'
+      if (!lookup(plan.area)?.dims.some(d => d?.name === plan.dimension)) return 'Choose a focus dimension.'
       for (const [key,label] of horizons) {
         if (!plan[key].trim() || plan[key].trim().length>200) {
           field(key).focus()

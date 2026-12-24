@@ -1,5 +1,5 @@
 'use strict'
-window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, tagAreas, story, period, text, today, mode, journal, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
+window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, tagAreas, story, period, text, today, mode, journal, inline, draft, btn, draftLocation, seed, candidates, reflectionQuestions, reviewKinds, reviewEntries, quarterSnapshot }) {
   let raw = mode === 'new' ? null : draft?.base ?? story?.raw
   // Display the single editable lesson separately from any journal prose.
   // Untouched legacy entries retain their exact original representation.
@@ -7,7 +7,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   const decision = raw?.decision || seed?.decision
   const review = draft?.reviewPeriod ?? raw?.reviewPeriod ?? seed?.reviewPeriod
   const linked = new Set(draft?.linkedIds ?? raw?.linkedIds ?? seed?.linkedIds ?? [])
-  const guided = journal && reviewKinds.includes(review?.kind)
+  const guided = journal && !inline && reviewKinds.includes(review?.kind)
   const reviewTag = guided && mode==='new' && !raw ? review.kind+' Review' : ''
   const tagsForSave = input => Journal.entryTags(reviewTag ? reviewTag+', '+input : input).join(', ')
   const quarterly = review?.kind==='Quarterly' && journal
@@ -52,16 +52,19 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
   }
 
   let promptIndex = seed?.promptIndex ?? draft?.promptIndex ?? 0
+  const draftStatus = () => `<div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
+        <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>`
   function guidance() {
     if (!guided) return ''
     const list = reviewEntries(review)
     const questions = reflectionQuestions(review, list)
+    if (!questions[promptIndex]) promptIndex = 0
     return `<section class="le-look le-writing"><h3>${esc(review.kind)} review · ${esc(review.label)}</h3>
       <div class="le-row">${questions.map(([label],i) => `<button type="button" class="le-ghost" data-question="${i}" aria-pressed="${i===promptIndex}">${label}</button>`).join('')}</div>
       ${questions.map(([label,q],i) => `<p data-prompt="${i}" ${i===promptIndex?'':'hidden'}>${Journal.periodPrompt(review.kind,label,q,esc)}</p>`).join('')}
       <p class="le-mini">${quarterly?'Switch questions as you write. Save keeps a dated copy of your review and plan.':'Switch questions as you write. Only your words are saved.'}</p>
       <details><summary>Revisit memories (${list.length})</summary><div class="le-sources">
-      ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.raw.mood && 'Mood · '+x.raw.mood, x.raw.energy && 'Energy · '+x.raw.energy, x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
+      ${list.map(x => `<details><summary>${esc(x.date)} · ${esc(x.title)}</summary><p class="le-note">${esc([x.note, x.lesson, x.next].filter(Boolean).join('\n'))}</p></details>`).join('')}
       </div></details></section>`
   }
   function linkPicker() {
@@ -159,8 +162,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         ${guided ? '' : field('journalPlace','Location','Place or address')}
         ${field('entryTags', 'Tags (required)')}
         <div id="le-people"></div>
-        <div class="le-split"><span class="le-mini" id="le-draft-status" role="status">${draft ? 'Draft restored' : 'Drafts stay ' + draftLocation}</span>
-        <details class="le-discard"><summary>Discard draft</summary>${btn('discard', 'Confirm discard', 'le-ghost')}</details></div>
+        ${draftStatus()}
         ${planningFields()}
         ${guided ? `<section class="le-form le-next-step">${lessonFields()}
           <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>` : ''}
@@ -178,6 +180,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const notes = field('notes', decision ? 'Notes' : 'Event', decision ? 'What stood out?' : '', decision ? 5 : 10)
     const people = '<div id="le-people"></div>'
     return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'Title')}
+   ${inline ? draftStatus() : ''}
    ${decision ? dates + people : notes + '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>' + field('journalPlace','Location','Place or address')}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
@@ -371,7 +374,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       })
     }
     // Use the native input event so Return also works on the iPhone keyboard.
-    if (journal || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
+    if (journal || inline || (!decision && (noteFormat || (document.execCommand && !document.queryCommandSupported?.('insertText'))))) {
       const context = journal && {focusDate:raw?.focusDate, reviewPeriod:review}
       mountJournalTools(notes, esc, noteFormat, value => { noteFormat = value }, {context,surface})
     } else if (!mountNoteLines(notes)) {
@@ -456,7 +459,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
       const input = controls.namedItem(key).value
       const value = key === 'entryTags' ? tagsForSave(input) : input
       if (key === 'entryTags' && value === original) continue
-      if (value !== original || (mode === "new" && !["mood","energy","outcomeMatch"].includes(key))) fields[key] = value
+      if (value !== original || (mode === "new" && !["outcomeMatch"].includes(key))) fields[key] = value
     }
     if (mode === 'reflect') {
       if (!('reflection' in fields)) return null
