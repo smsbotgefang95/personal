@@ -67,8 +67,8 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
   ]
   let usage = usageOptions[0]
   let filterArea = '*', filterParent = '', group = null
-  const matches = (name,assigned,parents=[],count) => usage[2](count) &&
-    (!filterParent || (filterParent==='none' ? !parents.length : parents.some(n=>'p:'+key(n)===filterParent))) &&
+  const matches = (name,assigned,parents=[],count,isParent) => usage[2](count) &&
+    (!filterParent || (filterParent==='none' ? !parents.length && !isParent : parents.some(n=>'p:'+key(n)===filterParent))) &&
     (filterArea==='*' || filterArea===(assigned || '')) &&
     key(name).includes(key(search.trim()))
   const parentOptions = (names,current) => names.map(n=>{
@@ -394,7 +394,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     if (!group) return browse(list,toolbar)
     const used = new Set(sorted.flatMap(t=>t.parents || []).map(key))
     const filterOptions = parentFilterOptions(list)
-    const shown = sorted.filter(t=>matches(t.name,t.area,t.parents,t.count))
+    const shown = sorted.filter(t=>matches(t.name,t.area,t.parents,t.count,used.has(key(t.name))))
     const controls = `<div class="le-block">
       <div class="le-row"><strong id="tm-count">${group.ids.size} selected</strong>
       ${btn('tmShown','Select all shown','le-ghost')}${btn('tmClear','Clear selection','le-ghost')}</div>
@@ -434,7 +434,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
       <div class="tm-list">
       <div class="tm-heading"><span>Tag</span><span>Life Area</span><span>Uses</span></div>
       ${sorted.map(t=>{
-        const attrs = 'data-count="'+t.count+'" data-parents="'+esc(JSON.stringify(t.parents || []))+'" data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area,t.parents,t.count)?'':'hidden')
+        const attrs = 'data-is-parent="'+used.has(key(t.name))+'" data-count="'+t.count+'" data-parents="'+esc(JSON.stringify(t.parents || []))+'" data-area="'+esc(t.area || '')+'" '+(matches(t.name,t.area,t.parents,t.count,used.has(key(t.name)))?'':'hidden')
         const parents = t.parents?.length ? `<small>
           <svg aria-hidden="true" width="17" height="16" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M2 5V4Q2 2 4 2H8L10 4H16Q18 4 18 6V14Q18 16 16 16H4Q2 16 2 14Z M2 7H18"/>
@@ -527,7 +527,7 @@ function createTagManager({ reviewEntry, timelineTags, areaTitle = name => name,
     else return
     let count = 0
     for (const row of main.querySelectorAll('.tm-item')) {
-      row.hidden = !matches(row.dataset.value,row.dataset.area,JSON.parse(row.dataset.parents),Number(row.dataset.count))
+      row.hidden = !matches(row.dataset.value,row.dataset.area,JSON.parse(row.dataset.parents),Number(row.dataset.count),row.dataset.isParent==='true')
       if (!row.hidden) count++
     }
     main.querySelector('#tm-shown').textContent = count+' shown'
