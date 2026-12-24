@@ -52,7 +52,7 @@ function resolveTagAreas(catalog = []) {
 
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
-function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
+function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
   const visible = (data,includeOlder=false) => data.events.filter(e =>
     (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
@@ -132,7 +132,7 @@ function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, 
   // publish a batch, and only entries with an explicit choice are included.
   const choices = new Map()
   let page = 0, size = 10, batchRows = [], clearing = false
-  function review(stories,compact,all,missing,filter) {
+  function review(stories,all,missing,filter) {
     const ids = new Set(all.map(x=>x.id))
     for (const id of choices.keys()) if (!ids.has(id)) choices.delete(id)
     if (preview?.batch) return show()
@@ -158,24 +158,18 @@ function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, 
       ${missing.length ? '' : '<p>No untagged memories in this area.</p>'}
       <div class="le-row">Entries per batch
         ${[5,10,20].map(n=>btn('urSize',String(n),size===n?'le-go':'le-ghost',n,'aria-pressed="'+(size===n)+'"')).join('')}</div>
-      <p>Tap suggestions or enter tags separated by commas. Leave entries blank to skip. Preview includes your choices across batches and life areas on this device until reload.</p>
+      <p>Tap the tag icon or a suggestion to choose tags. Leave entries blank to skip. Preview includes your choices across batches and life areas on this device until reload.</p>
       ${controls}
-      <datalist id="ur-names">${names.map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
+      <div class="le-stream">
       ${batchRows.map((x,i)=>{
         const value = choices.get(x.id)||''
         const active = Journal.entryTags(value).map(key)
         const ideas = JournalTagSuggestions.find(stories,names,x.id,[x.raw.title,x.note].join(' ')).slice(0,4)
-        return `<article class="le-block" data-ur-row="${i}">
-          <small>${start+i+1} of ${missing.length}</small>${compact(x)}
-          ${x.note ? '<p class="ur-note">'+esc(x.note.slice(0,220))+(x.note.length>220?'…':'')+'</p>' : ''}
-          ${ideas.length ? '<div class="le-mini">Suggested Tags</div><div class="tm-options">'+ideas.map(n=>
+        const suggestions = ideas.length ? '<div class="le-mini">Suggested Tags</div><div class="tm-options">'+ideas.map(n=>
             btn('urPick','#'+esc(n),'le-ghost',n,'data-row="'+i+'" aria-pressed="'+active.includes(key(n))+'"')).join('')+'</div>'
-            : '<p class="le-mini">No matching suggestions</p>'}
-          <label>Tags for this entry<input data-ur-input="${i}" list="ur-names" autocomplete="off" autocapitalize="off"
-            placeholder="Choose or type tags" value="${esc(value)}"></label>
-          ${btn('edit','Open full editor','le-missing-tag',x.id)}
-        </article>`
-      }).join('')}
+            : ''
+        return reviewEntry(x,i,value,suggestions)
+      }).join('')}</div>
       ${batchRows.length>1 ? controls : ''}</div>`
   }
   function stage(el) {
@@ -184,6 +178,7 @@ function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, 
     const active = Journal.entryTags(el.value).map(key)
     if (active.length) choices.set(x.id,el.value)
     else choices.delete(x.id)
+    el.closest('.le-link-row').querySelector('.le-link-values').innerHTML = reviewPaths(el.value)
     for (const b of el.closest('article').querySelectorAll('[data-do="urPick"]'))
       b.setAttribute('aria-pressed',String(active.includes(key(b.dataset.value))))
     for (const b of main.querySelectorAll('[data-do="urPreview"],[data-do="urClear"]')) {
@@ -194,6 +189,14 @@ function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, 
   }
   function reviewAction(action,value,button) {
     if (busy) return
+    if (action==='urTags') {
+      const el = button.closest('article').querySelector('[data-ur-input]')
+      return timelineTags({raw:{entryTags:el.value}}, tags => {
+        if (!el.isConnected) return
+        el.value = tags
+        stage(el)
+      })
+    }
     if (action==='urPick') {
       const el = main.querySelector('[data-ur-input="'+Number(button.dataset.row)+'"]')
       const current = Journal.entryTags(el.value)

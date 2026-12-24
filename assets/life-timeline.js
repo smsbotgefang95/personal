@@ -6505,7 +6505,7 @@ function resolveTagAreas(catalog = []) {
 
 // One reviewed transaction per operation. Keep only the affected IDs and
 // original field values for undo, never a second copy of journal text.
-function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
+function createTagManager({ reviewEntry, reviewPaths, timelineTags, areaTitle = name => name, areas, replica, btn, esc, cover, render, notify, main }) {
   const key = s => s.toLowerCase()
   const visible = (data,includeOlder=false) => data.events.filter(e =>
     (includeOlder || e.entryType === 'journal') && !e.archived && !Journal.hidden(e, data))
@@ -6585,7 +6585,7 @@ function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, 
   // publish a batch, and only entries with an explicit choice are included.
   const choices = new Map()
   let page = 0, size = 10, batchRows = [], clearing = false
-  function review(stories,compact,all,missing,filter) {
+  function review(stories,all,missing,filter) {
     const ids = new Set(all.map(x=>x.id))
     for (const id of choices.keys()) if (!ids.has(id)) choices.delete(id)
     if (preview?.batch) return show()
@@ -6611,24 +6611,18 @@ function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, 
       ${missing.length ? '' : '<p>No untagged memories in this area.</p>'}
       <div class="le-row">Entries per batch
         ${[5,10,20].map(n=>btn('urSize',String(n),size===n?'le-go':'le-ghost',n,'aria-pressed="'+(size===n)+'"')).join('')}</div>
-      <p>Tap suggestions or enter tags separated by commas. Leave entries blank to skip. Preview includes your choices across batches and life areas on this device until reload.</p>
+      <p>Tap the tag icon or a suggestion to choose tags. Leave entries blank to skip. Preview includes your choices across batches and life areas on this device until reload.</p>
       ${controls}
-      <datalist id="ur-names">${names.map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
+      <div class="le-stream">
       ${batchRows.map((x,i)=>{
         const value = choices.get(x.id)||''
         const active = Journal.entryTags(value).map(key)
         const ideas = JournalTagSuggestions.find(stories,names,x.id,[x.raw.title,x.note].join(' ')).slice(0,4)
-        return `<article class="le-block" data-ur-row="${i}">
-          <small>${start+i+1} of ${missing.length}</small>${compact(x)}
-          ${x.note ? '<p class="ur-note">'+esc(x.note.slice(0,220))+(x.note.length>220?'…':'')+'</p>' : ''}
-          ${ideas.length ? '<div class="le-mini">Suggested Tags</div><div class="tm-options">'+ideas.map(n=>
+        const suggestions = ideas.length ? '<div class="le-mini">Suggested Tags</div><div class="tm-options">'+ideas.map(n=>
             btn('urPick','#'+esc(n),'le-ghost',n,'data-row="'+i+'" aria-pressed="'+active.includes(key(n))+'"')).join('')+'</div>'
-            : '<p class="le-mini">No matching suggestions</p>'}
-          <label>Tags for this entry<input data-ur-input="${i}" list="ur-names" autocomplete="off" autocapitalize="off"
-            placeholder="Choose or type tags" value="${esc(value)}"></label>
-          ${btn('edit','Open full editor','le-missing-tag',x.id)}
-        </article>`
-      }).join('')}
+            : ''
+        return reviewEntry(x,i,value,suggestions)
+      }).join('')}</div>
       ${batchRows.length>1 ? controls : ''}</div>`
   }
   function stage(el) {
@@ -6637,6 +6631,7 @@ function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, 
     const active = Journal.entryTags(el.value).map(key)
     if (active.length) choices.set(x.id,el.value)
     else choices.delete(x.id)
+    el.closest('.le-link-row').querySelector('.le-link-values').innerHTML = reviewPaths(el.value)
     for (const b of el.closest('article').querySelectorAll('[data-do="urPick"]'))
       b.setAttribute('aria-pressed',String(active.includes(key(b.dataset.value))))
     for (const b of main.querySelectorAll('[data-do="urPreview"],[data-do="urClear"]')) {
@@ -6647,6 +6642,14 @@ function createTagManager({ areaTitle = name => name, areas, replica, btn, esc, 
   }
   function reviewAction(action,value,button) {
     if (busy) return
+    if (action==='urTags') {
+      const el = button.closest('article').querySelector('[data-ur-input]')
+      return timelineTags({raw:{entryTags:el.value}}, tags => {
+        if (!el.isConnected) return
+        el.value = tags
+        stage(el)
+      })
+    }
     if (action==='urPick') {
       const el = main.querySelector('[data-ur-input="'+Number(button.dataset.row)+'"]')
       const current = Journal.entryTags(el.value)
@@ -10732,12 +10735,12 @@ window.CompassFlow = (() => {
       value, names,
     })
   }
-  function timelineTags(item) {
+  function timelineTags(item, stage) {
     const raw = item.raw
     const host = document.createElement('div')
     host.hidden = true
     main.append(host)
-    const picker = mountTags(host, raw.entryTags || '', true)
+    const picker = mountTags(host, raw.entryTags || '', !stage)
     const dialog = picker.browseTags()
     const done = dialog.querySelector('.lp-top button')
     const cancel = document.createElement('button')
@@ -10760,6 +10763,10 @@ window.CompassFlow = (() => {
     }
     done.onclick = async () => {
       const entryTags = picker.value()
+      if (stage) {
+        stage(entryTags)
+        return dialog.close()
+      }
       if (entryTags === (raw.entryTags || '')) return dialog.close()
       const tags = Journal.entryTags(entryTags)
       if (!tags.length) return warn('Add at least one tag before saving.')
@@ -10924,8 +10931,8 @@ window.CompassFlow = (() => {
   function pageIcon(name, size) {
     return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${pagePaths[name]}"/></svg>`
   }
-  function timelineShortcut(x, name, label, icon = pageIcon(name, 19)) {
-    return btn('quick-'+name, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
+  function timelineShortcut(x, name, label, icon = pageIcon(name, 19), action = 'quick-'+name) {
+    return btn(action, icon, 'le-icon', x.id, 'aria-label="'+label+'" title="'+label+'"')
   }
   function timelineTools(x) {
     const quick = (...args) => timelineShortcut(x, ...args)
@@ -11029,7 +11036,20 @@ window.CompassFlow = (() => {
   const timelineStamp = (date, time) => date
     ? `${Number(date.slice(8))}<small>${day(date)}</small>${time ? `<span class="le-story-time">${time}</span>` : ''}`
     : ''
-  const entry = (x) => {
+  function reviewPaths(value) {
+    const entryTags = Journal.entryTags(value)
+    const ids = uniq(entryTags.map(t => areas.indexOf(tagAreas.get(t.toLowerCase()))).filter(id => id >= 0))
+    return cardPaths({entryTags}, sortedAreaIds(ids))
+  }
+  function reviewEntry(x, i, value, suggestions) {
+    const footer = `<div class="le-cats le-entry-links"><div class="le-link-row">
+      ${timelineShortcut(x,'tags','Tags',undefined,'urTags')}
+      <div class="le-link-values">${reviewPaths(value)}</div>
+      <input type="hidden" data-ur-input="${i}" value="${esc(value)}">
+    </div></div>${suggestions}${btn('edit','Open full editor','le-missing-tag',x.id)}`
+    return entry(x, {i, footer})
+  }
+  const entry = (x, review) => {
     if (state.timelineEdit && state.ref === x.id) {
       return inlineStory(x, create(), btn('memoryDetail','View memory','le-ghost',x.id) + memoryLinks(x, true))
     }
@@ -11039,12 +11059,12 @@ window.CompassFlow = (() => {
     const actions = webText ? entryActions(x,
       btn('edit','Edit entry','le-entry-option',x.id) +
       btn('bookmark',x.fav ? 'Remove bookmark' : 'Bookmark','le-entry-option',x.id)) : star(x)
-    const text = excerpt(x)
+    const text = review ? x.note : excerpt(x)
     const time = journalTime(x)
     const stamp = meta.has(x.id)
       ? `<time class="le-date" datetime="${esc(x.period.slice(0,4))}"><small>${esc(x.period.slice(0,4))}</small></time>`
       : `<time class="le-date" datetime="${x.date}">${timelineStamp(x.date, time)}</time>`
-    return `<article class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${entryFooter(x, quick)}</div></article>`
+    return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
     return btn(
@@ -13904,7 +13924,7 @@ window.CompassFlow = (() => {
     }
   })
   let tagManager
-  const manager = () => tagManager ??= createTagManager({areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
+  const manager = () => tagManager ??= createTagManager({reviewEntry,reviewPaths,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagExplorer: () => explorer.show(state.explore,stories,areas),
@@ -13945,7 +13965,7 @@ window.CompassFlow = (() => {
       const filter = '<label class="le-field">Life area' +
         pick('review-area', ['', ...orderAreas(areas)], area, 'Filter by life area',
           name => name ? name + ' (' + (counts.get(name) || 0) + ')' : 'All life areas (' + all.length + ')') + '</label>'
-      if (!browser) return manager().review(stories,compact,all,list,filter)
+      if (!browser) return manager().review(stories,all,list,filter)
       cover('Untagged Review', list.length + ' remaining · All years')
       return '<div class="le-length">' + filter + (list.length ? list.map(x =>
         '<article class="le-block">' + compact(x) + btn('edit','Add tags','le-missing-tag',x.id) + '</article>'
