@@ -378,10 +378,13 @@
   const labelOrder = new Intl.Collator(undefined, { sensitivity: 'accent' })
   const sortedLabels = values => [...values].sort(labelOrder.compare)
   const sortedAreaIds = ids => orderAreas(ids, i => areas[i])
-  function cardPaths(x, areaIds) {
+  function cardPaths(x, areaIds, selected) {
+    const highlight = (html, active) => active ? '<strong>' + html + '</strong>' : html
     const groups = new Map(areaIds.map(id => [id, []]))
     const loose = []
-    const chip = name => btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name)
+    const chip = name => highlight(btn('entryTag', '#' + esc(name), 'le-tag le-entry-tag', name),
+      selected?.[0].has(name.normalize('NFC').toLowerCase()))
+    const area = id => highlight(tag(id), selected?.[1].has(areas[id]))
     for (const name of sortedLabels(hierarchy.specific(x.entryTags))) {
       const id = areas.indexOf(tagAreas.get(name.toLowerCase()))
       const group = groups.get(id) || loose
@@ -391,8 +394,8 @@
       i ? '<span class="le-step"><span aria-hidden="true">›</span>' + part + '</span>' : part
     ).join('') + '</span>'
     return [...groups].map(([id, paths]) => paths.length
-      ? paths.map(path => trail([tag(id), ...path], id)).join('')
-      : tag(id)).join('') + loose.map(path => trail(path)).join('')
+      ? paths.map(path => trail([area(id), ...path], id)).join('')
+      : area(id)).join('') + loose.map(path => trail(path)).join('')
   }
   const pagePaths = {
     photo:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1',
@@ -462,9 +465,9 @@
     return label ? name + ' (' + label + ')' : name
   }
   const journalPerson = name => personWithLabels(name, relationshipsFor(name))
-  const peerRow = (x, showIcon = true) =>
+  const peerRow = (x, showIcon = true, selected) =>
     x.people.length
-      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', esc(p), 'le-person', p)).join('')}</span></div>`
+      ? `<div class="le-peers">${showIcon ? I('people', 16) : ''}<span class="le-names">${sortedLabels(x.people).map((p) => btn('person', selected?.has(p) ? '<strong>'+esc(p)+'</strong>' : esc(p), 'le-person', p)).join('')}</span></div>`
       : ''
   const bulletNotes = Journal.bulletNotes
   const noteHTML = (text) =>
@@ -3393,6 +3396,8 @@
   }
   const explorer = typeof createTagExplorer === 'function' && createTagExplorer({
     btn, esc, compact, cover,
+    resultPeople: (x, selected) => peerRow(x, false, selected),
+    resultPaths: (x, selected) => cardPaths(x, sortedAreaIds(x.tags), selected),
     relationshipsFor: name => explorerLabels.get(name) || [],
     areaBadge(name) {
       const id = areas.indexOf(name)

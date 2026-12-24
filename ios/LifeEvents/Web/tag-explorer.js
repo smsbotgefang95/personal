@@ -2,7 +2,7 @@
 
 // Only the visible journal projection and view helpers enter this component.
 // Its filters live with the navigation state, never in the journal replica.
-function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFor = ()=>[]}) {
+function createTagExplorer({btn, esc, compact, cover, resultPeople, resultPaths, areaBadge, relationshipsFor = ()=>[]}) {
   const groups = [
     {title:'Tags', empty:'Untagged', prefix:'#'},
     {title:'Life areas', empty:'No life area', prefix:''},
@@ -74,6 +74,10 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFo
       results.push(row)
     }
     if (view.oldest) results.reverse()
+    function marked(i,id) {
+      const name = esc(labels[i].get(id))
+      return view.selected[i].has(id) ? '<strong>'+name+'</strong>' : name
+    }
     const total = results.length
     cover('Tag Explorer',total+' of '+rows.length+' journal entries · All years')
     const summary = groups.map((g,i)=>{
@@ -95,10 +99,9 @@ function createTagExplorer({btn, esc, compact, cover, areaBadge, relationshipsFo
       ${total ? results.slice(0,view.count).map(({x,values})=>
         `<article class="le-block">${compact(x)}
           ${x.note && x.note!==x.title ? '<p>'+esc(Array.from(x.note).slice(0,150).join(''))+(x.note.length>150?'…':'')+'</p>' : ''}
-          ${values.slice(0,3).map((ids,i)=>`<div class="te-meta"><small>${groups[i].title}</small><span${i===1?' class="te-areas"':''}>${ordered(i,[...ids].sort((a,b)=>labels[i].get(a).localeCompare(labels[i].get(b)))).map(id=>{
-            const name=i===1 && id ? areaBadge(id) : esc(labels[i].get(id))
-            return view.selected[i].has(id)?'<strong>'+name+'</strong>':name
-          }).join(i===1?'':' · ')}</span></div>`).join('')}</article>`).join('')
+          <div class="te-meta"><small>Tags</small><div class="le-cats le-link-values te-areas">${resultPaths(x,view.selected)}
+            ${[0,1].filter(i=>values[i].has('')).map(i=>marked(i,'')).join(' ')}</div></div>
+          <div class="te-meta"><small>People</small><div class="le-entry-links">${resultPeople(x,view.selected[2]) || marked(2,'')}</div></div></article>`).join('')
         : '<p>No journal entries match. Remove a filter or choose Any within a group.</p>'}
       ${total>view.count?btn('teMore','Show '+Math.min(limit,total-view.count)+' more','le-go'):''}
     </div>`
