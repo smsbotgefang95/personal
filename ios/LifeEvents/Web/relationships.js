@@ -247,7 +247,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       (other.length?fold('Saved records',other.map(card).join('')):'')+'</section>'
   }
   function groupDirectory(){
-      const groups=new Map()
+      const groups=new Map([...active.values()].map(g=>[label(g),[]]))
       for(const n of names){
         const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
         const memberships=profile?groupsFor(profile):[]
@@ -256,30 +256,32 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
           groups.get(group).push(n)
         }
       }
-      return [...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>fold(group+' · '+members.length,
-        members.sort(alphabetical).map(n=>{
+      return [...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>{
+        const editable=byName.has(optionId(group))
+        if(editable && state.renameOption===group){
+          return '<div class="rc-add" data-editing-option="'+esc(group)+'">'+
+            '<label class="le-field"><input aria-label="Relationship name" name="relationshipOption" maxlength="60" value="'+esc(group)+'"></label>'+
+            btn('rcSaveOption','Save','le-go')+btn('rcCancelOption','Cancel','le-ghost')+'</div>'
+        }
+        const actions=editable?'<div class="rc-actions">'+
+          btn('rcRenameOption','Rename','le-ghost',group,'aria-label="Rename '+esc(group)+'"')+
+          btn('rcRemoveOption','Remove','le-ghost',group,'aria-label="Remove '+esc(group)+'"')+'</div>':''
+        const people=members.sort(alphabetical).map(n=>{
           const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
           return '<div class="le-split rc-member">'+link('person',n,n)+
             (profile?button('rcEdit','Edit profile',profile.id):button('person','View person',n))+'</div>'
-        }).join(''),byName.has(optionId(group))?group:'')).join('')
+        }).join('')
+        return fold(group+' · '+members.length,actions+people,editable?group:'')
+      }).join('')
   }
   function page(){
     const wrap=h=>'<div class="le-length pg pv-page rc-page le-form">'+h+'</div>'
     if(state.view==='rcSection' && key==='options'){
       cover('Relationship options','People')
-      const items=groupChoices('').filter(g=>g && g!=='Custom').map(g=>{
-        const text=label(g)
-        return '<div class="le-split rc-option"><strong data-rename-option="'+esc(text)+'" title="Double-click to rename">'+esc(text)+'</strong>'+
-          '<div class="rc-actions">'+btn('rcRenameOption','Rename','le-ghost',text,'aria-label="Rename '+esc(text)+'"')+
-          btn('rcRemoveOption','Remove','le-ghost',text,'aria-label="Remove '+esc(text)+'"')+'</div></div>'
-      })
-      const editing=state.renameOption
-      return wrap(groupDirectory()+'<h2>Manage labels</h2>'+note('Renaming updates the label wherever this option is used. Removing it keeps existing labels on people.')+
-        '<div class="rc-add"><label class="le-field">'+(editing?'Rename '+esc(editing):'New relationship')+
-        '<input name="relationshipOption" maxlength="60" value="'+esc(editing||'')+'" placeholder="e.g. Teammate"></label>'+
-        (editing?btn('rcSaveOption','Save','le-go')+btn('rcCancelOption','Cancel','le-ghost'):btn('rcAddOption','Add','le-go'))+'</div>'+
-        '<div class="le-mini" role="status">'+esc(state.optionMessage||'')+'</div>'+
-        (items.join('')||note('No saved options yet.')))
+      const add=state.renameOption?'':'<div class="rc-add"><label class="le-field">New relationship'+
+        '<input name="relationshipOption" maxlength="60" placeholder="e.g. Teammate"></label>'+
+        btn('rcAddOption','Add','le-go')+'</div>'
+      return wrap(groupDirectory()+add+'<div class="le-mini" role="status">'+esc(state.optionMessage||'')+'</div>')
     }
     if(state.view==='rcEditor') return wrap(editor())
     cover(menu[key][0],state.periodLabel||menu[key][1])
