@@ -8564,12 +8564,15 @@ test('Mac Timeline omits the Tags menu and empty toolbar',async t=>{
 for (const phone of [false, true]) test('Timeline hashtag search saves the original tag name, phone=' + phone, async t => {
   const {select, click, remote, data, bridge} = await screen(t, phone, undefined, undefined, !phone)
   await remote(d => {
-    d.tagCatalog = [{name:'Travel', area:'Health'}, {name:'散步', area:'Health'}]
+    d.tagCatalog = [{name:'Travel', area:'Intellectual'}, {name:'散步', area:'Intellectual'}]
     Object.assign(d.events[0], {entryType:'journal', entryTags:'散步'})
   })
   await click('quick-tags','first')
   const dialog = select('dialog.lp-browser[open]')
   const search = dialog.querySelector('input[type=search]')
+  const heading = dialog.querySelector('.lp-groups h2')
+  assert.equal(heading.textContent, '03 · Intellectual')
+  assert.equal(heading.style.getPropertyValue('--area'), heading.querySelector('svg').getAttribute('fill'))
   function results(term) {
     search.value = term
     search.dispatchEvent(new search.ownerDocument.defaultView.Event('input', {bubbles:true}))
