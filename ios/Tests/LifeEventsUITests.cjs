@@ -3664,10 +3664,12 @@ for (const phone of [false,true]) test('Tag Explorer filters visible journals ac
   assert.ok(badge().style.getPropertyValue('--area-ink'))
   assert.ok(badge().querySelector('svg'))
   assert.match(artwork,/--dot:.*--tint:/)
-  assert.ok([...select('.te').querySelectorAll('.te-meta .le-tag')].some(el => el.outerHTML === artwork))
+  // Timeline results use interactive area buttons. Compare the artwork inside the control.
+  const sameBadge = el => el.innerHTML === badge().innerHTML && el.style.cssText === badge().style.cssText
+  assert.ok([...select('.te').querySelectorAll('.te-meta [data-do=area]')].some(sameBadge))
   await click('tePick','Social')
   assert.equal(badge().outerHTML, artwork)
-  assert.equal(select('.te-meta strong .le-tag').outerHTML, artwork)
+  assert.ok(sameBadge(select('.te-meta strong [data-do=area]')))
   assert.deepEqual(ids(),['first','older'])
   await click('tePick','Health')
   assert.deepEqual(ids(),['first'])
