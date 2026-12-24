@@ -3053,23 +3053,27 @@
       ${btn('searchMode', 'Include', '', 'include', `aria-pressed="${!excluding}"`)}
       ${btn('searchMode', 'Exclude', '', 'exclude', `aria-pressed="${excluding}"`)}
     </div>`
-    return `<div class="le-length"><div class="le-form">
-      <div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
-        <div class="le-search-row" id="le-filters"></div>
-      ${explorer && (scope === 'Tag' || state.explore) ?
-        btn('browseTags', state.explore ? 'Exit journal browsing' : 'Browse tag hierarchy', 'le-ghost', '',
-          `aria-expanded="${!!state.explore}" aria-controls="le-found"`) : ''}
+    return `<div class="le-length"><div class="le-form${scope === 'Tag' ? ' le-tag-search' : ''}">
+      <div class="le-search-tools">
+        <div class="le-search-row" role="group" aria-label="Search by">${categories}</div>
+        ${explorer && (scope === 'Tag' || state.explore) ?
+          btn('browseTags', state.explore ? 'Exit journal browsing' : 'Browse tag hierarchy', 'le-ghost', '',
+            `aria-expanded="${!!state.explore}" aria-controls="le-found"`) : ''}
+      </div>
+      <div class="le-search-row" id="le-filters"></div>
       ${state.explore && scope === 'Tag' ? '' : `<div class="le-field">
-        <div class="le-split"><label for="le-query">${scope === 'All' ? 'All fields' : scope}</label>${mode}</div>
+        <div class="le-split"><label for="le-query">${scope === 'All' ? 'All fields' : scope === 'Tag' ? 'Find tags' : scope}</label>${mode}</div>
         <div class="le-search-input">
-          <input type="search" id="le-query" autocomplete="off" placeholder="${scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : textScope(scope) ? 'Keyword or phrase' : 'Search in English or Chinese'}" value="${esc(search)}">
+          <input type="search" id="le-query" autocomplete="off" placeholder="${scope === 'Year' ? 'YYYY' : excluding ? 'Type to exclude' : textScope(scope) ? 'Keyword or phrase' : scope === 'Tag' ? 'Search parent or child tags' : 'Search in English or Chinese'}" value="${esc(search)}">
           ${excluding ? btn('addExclusion', 'Add', 'le-ghost', '', 'aria-label="Add exclusion"') :
             textScope(scope) ? btn('addContent', 'Add', 'le-ghost', '', 'aria-label="Add keyword or phrase"') : ''}
         </div>
       </div>`}
       <div class="le-search-row" id="le-suggestions"></div>
+      <div class="le-search-flags">
         <label class="le-inline"><input type="checkbox" id="le-only" ${flagged ? 'checked' : ''}>Bookmarked only</label>
-        <div><label class="le-inline"><input type="checkbox" id="le-untagged-only" ${untaggedOnly ? 'checked' : ''}>Untagged only</label></div>
+        <label class="le-inline"><input type="checkbox" id="le-untagged-only" ${untaggedOnly ? 'checked' : ''}>Untagged only</label>
+      </div>
       <div id="le-found" aria-live="polite"></div></div></div>`
   }
   function memoryResults() {
