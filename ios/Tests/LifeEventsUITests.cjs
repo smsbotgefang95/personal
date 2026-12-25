@@ -8284,15 +8284,16 @@ for (const phone of [false,true]) test('Timeline date and time only, phone='+pho
     const stamp=select('.le-date button[data-value="first"]')
     assert.equal(stamp.dataset.do,'quick-date')
     stamp.querySelector('.le-story-time').click()
-    const dialog=select('dialog.le-date-only[open]')
+    const dialog=stamp.closest('.le-story').querySelector('.le-story-heading + dialog.le-date-only[open]')
     assert.ok(dialog)
+    assert.equal(dialog.classList.contains('lp-browser'),false)
     assert.equal(select('#le-editor'),null)
     assert.deepEqual([...dialog.querySelectorAll('input,button')].map(el=>el.name||el.textContent),
       ['Cancel','Done','date','entryTime'])
     const [date,time]=dialog.querySelectorAll('input')
     assert.equal(date.value,before.date)
     assert.equal(time.value,before.entryTime)
-    return {dialog,date,time,done:dialog.querySelector('.lp-top button:last-child')}
+    return {dialog,date,time,done:dialog.querySelector('.le-date-actions button:last-child')}
   }
   const first=await openDate()
   first.time.value='12:30'

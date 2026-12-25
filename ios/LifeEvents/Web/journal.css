@@ -3638,26 +3638,32 @@ body {
   white-space:normal; overflow-wrap:anywhere; text-align:start;
 }
 #le-journal dialog.le-date-only[open] {
-  width:min(420px, 94vw);
-  height:auto;
-  max-height:90dvh;
-  padding:16px;
-  border-radius:18px;
-  grid-template: auto / minmax(0,1fr);
-  overflow:auto;
-}
-#le-journal .le-date-only label {
+  position:static;
   display:grid;
-  grid-template-columns: 4em minmax(0,1fr);
-  align-items:center;
-}
-#le-journal .le-date-only input {
-  font-size:17px;
-  min-height:44px;
-  width:100%;
-  min-width:0;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%, 160px),1fr));
+  gap:8px 12px;
+  width:min(100%, 410px);
+  height:auto;
   box-sizing:border-box;
+  margin:8px 0 14px;
+  padding:10px;
+  background:transparent;
+  color:inherit;
+  border:1px solid var(--line, #d5e2dc);
+  border-radius:12px;
 }
+#le-journal .le-date-actions {
+  grid-column:1/-1;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  font-size:14px;
+}
+#le-journal .le-date-actions button { min-height:40px; color:var(--brand, #176658); font-weight:600 }
+#le-journal .le-date-only label { display:grid; min-width:0; gap:4px; font-size:13px }
+#le-journal .le-date-only input { font-size:16px; min-height:44px; width:100%; min-width:0; box-sizing:border-box }
+#le-journal .le-date-only [role=alert] { grid-column:1/-1 }
 #le-journal dialog.le-place-only[open] {
   max-width: 640px;
   height: min(540px, 90dvh);

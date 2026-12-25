@@ -4244,11 +4244,16 @@
   }
 
   function timelineDate(item) {
+    const stamp = [...main.querySelectorAll('.le-edit-stamp')].find(el => el.dataset.value === String(item.id))
+    const heading = stamp?.closest('.le-story').querySelector('.le-story-heading')
+    if (!heading) return
+    const existing = main.querySelector('.le-date-only[open]')
+    if (existing) return existing.querySelector('input').focus()
     const raw = item.raw
     const dialog = document.createElement('dialog')
-    dialog.className = 'lp-browser le-date-only'
+    dialog.className = 'le-date-only'
     dialog.setAttribute('aria-label','Date and time')
-    dialog.innerHTML = `<div class="lp-top">
+    dialog.innerHTML = `<div class="le-date-actions">
       <button type="button">Cancel</button><strong>Date and time</strong>
       <button type="button">Done</button>
     </div>
@@ -4278,8 +4283,16 @@
         return warn('Finish the date or time draft in Edit entry before changing it here.')
       return saveTimelineSelection(dialog, raw, fields, warn)
     }
-    main.append(dialog)
-    dialog.showModal()
+    heading.after(dialog)
+    dialog.open = true
+    dialog.onkeydown = event => {
+      if (event.key === 'Escape' && !dialog.inert) {
+        event.stopPropagation()
+        dialog.close()
+        stamp.focus()
+      }
+    }
+    date.focus({preventScroll:true})
   }
 
   function timelinePlace(item) {
