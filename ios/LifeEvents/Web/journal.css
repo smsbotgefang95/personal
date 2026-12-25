@@ -3773,6 +3773,11 @@ body {
 
 /* New notes use the Timeline column and typography while retaining draft controls. */
 #le-journal[data-page-editor]:has(.le-new-note) .le-top [data-page][hidden] { display:none !important }
+#le-journal .le-new-note { --draft-title-height: 45px }
+#le-journal .le-stream .le-story.le-new-note::after {
+  top: calc(var(--draft-title-height) / 2);
+  transform: translateY(-50%);
+}
 #le-journal .le-new-note .le-story-heading h3 { flex:1 }
 #le-journal .le-new-note #le-editor .le-field:has(>input[name=title]) {
   border:0;
@@ -3780,6 +3785,7 @@ body {
   font-size:0;
 }
 #le-journal .le-new-note #le-editor input[name=title] {
+  min-height:var(--draft-title-height);
   padding:0;
   font:700 19px/1.3 Georgia, "Life Song", "Songti SC", serif;
 }
