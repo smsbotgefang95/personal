@@ -3896,3 +3896,22 @@ body {
 
 #le-journal #tm-area { margin: 10px 0; }
 #le-journal #tm-area button[aria-pressed="true"] { outline: 2px solid var(--area-ink); }
+
+#le-journal .le-story .le-date > .le-edit-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+#le-journal .le-edit-stamp:is(:hover, :focus-visible) {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 4px;
+}

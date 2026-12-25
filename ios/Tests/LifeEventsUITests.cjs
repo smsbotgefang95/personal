@@ -8281,7 +8281,9 @@ for (const phone of [false,true]) test('Timeline date and time only, phone='+pho
     this.dispatchEvent(new w.Event('close'))
   }
   async function openDate(){
-    await click('quick-date','first')
+    const stamp=select('.le-date button[data-value="first"]')
+    assert.equal(stamp.dataset.do,'quick-date')
+    stamp.querySelector('.le-story-time').click()
     const dialog=select('dialog.le-date-only[open]')
     assert.ok(dialog)
     assert.equal(select('#le-editor'),null)

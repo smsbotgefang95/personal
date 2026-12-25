@@ -521,9 +521,13 @@
       btn('bookmark',x.fav ? 'Remove bookmark' : 'Bookmark','le-entry-option',x.id)) : star(x)
     const text = review ? x.note : excerpt(x)
     const time = journalTime(x)
+    const label = timelineStamp(x.date, time)
     const stamp = meta.has(x.id)
       ? `<time class="le-date" datetime="${esc(x.period.slice(0,4))}"><small>${esc(x.period.slice(0,4))}</small></time>`
-      : `<time class="le-date" datetime="${x.date}">${timelineStamp(x.date, time)}</time>`
+      : `<time class="le-date" datetime="${x.date}">${quick && x.journal
+          ? btn('quick-date', label, 'le-edit-stamp', x.id,
+              `title="Edit date and time" aria-label="Edit date and time, ${esc(x.date)} ${esc(time || '')}"`)
+          : label}</time>`
     return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
