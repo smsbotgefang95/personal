@@ -90,9 +90,9 @@ private final class JournalWebView: WKWebView {
     @objc private func appendFormatting(_ notification: Notification) {
         timelineContext = false
         guard let menu = notification.object as? NSMenu, window?.isKeyWindow == true else { return }
-        menu.addItem(.separator())
+        menu.insertItem(.separator(), at: 0)
         for (index, title) in ["Heading", "Bulleted List", "Numbered List", "Paragraph Break"].enumerated() {
-            let item = menu.addItem(withTitle: title, action: #selector(formatTimeline(_:)), keyEquivalent: "")
+            let item = menu.insertItem(withTitle: title, action: #selector(formatTimeline(_:)), keyEquivalent: "", at: index)
             item.tag = index
             item.target = self
         }

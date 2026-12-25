@@ -5127,18 +5127,40 @@
   if (window.lifeMacPicker) {
     main.classList.add('le-mac-timeline')
     // Leave WebKit's standard editing and lookup menu intact.
-    let contextBox
+    const editable = box => (box.contentEditable ?? box.getAttribute('contenteditable')) === 'true'
+    let context
     document.addEventListener('contextmenu', event => {
-      contextBox = event.target.closest('[data-timeline-body][contenteditable="true"]')
-      if (contextBox && main.contains(contextBox) && !saving) {
-        contextBox.focus({preventScroll:true})
-      } else contextBox = null
-      native({op:'timelineContext', editable:!!contextBox}).catch(() => {})
+      context = null
+      const box = event.target.closest('[data-timeline-body], .le-note-editor')
+      if (box && main.contains(box) && editable(box) && !saving) {
+        const selection = window.getSelection()
+        const range = selection.rangeCount && selection.getRangeAt(0).cloneRange()
+        box.focus({preventScroll:true})
+        const bar = box.hasAttribute('data-timeline-body')
+          ? (textSurface?.box === box && textSurface.bar) : box.previousElementSibling
+        if (bar && bar.matches('.le-format')) {
+          context = {box,bar,range:range && box.contains(range.commonAncestorContainer) ? range : null}
+        }
+      }
+      native({op:'timelineContext', editable:!!context}).catch(() => {})
     }, true)
     window.lifeTimelineFormat = index => {
-      if (contextBox?.isConnected && contextBox === textSurface?.box && !saving) {
-        textSurface.bar.children[index]?.click()
+      if (!context || saving) return
+      const {box,bar,range} = context
+      context = null
+      if (!box.isConnected || !bar.isConnected || !editable(box)) return
+      const command = timelineFormatButtons()[index]?.[2]
+      const button = bar.querySelector('[data-format-command="'+command+'"]')
+      if (!button) return
+      box.focus({preventScroll:true})
+      if (range && box.contains(range.commonAncestorContainer)) {
+        // Insert a break before selected text without replacing it.
+        if (command === 'insertParagraph') range.collapse(true)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
       }
+      button.click()
     }
     // WebKit retains the caret while another window is active.
     window.addEventListener('blur', () => main.classList.add('le-window-inactive'))

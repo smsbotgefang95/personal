@@ -8093,7 +8093,7 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
       assert.equal(bridge.timelineContext,false)
     }
     assert.equal(select('[name=title]').value,'Example')
-    assert.equal(doc.getSelection().toString(),'ot')
+    assert.equal(doc.getSelection().toString(),!phone && command === 'insertParagraph' ? '' : 'ot')
     if (!phone) assert.equal(doc.getSelection().anchorOffset,1)
     assert.equal(select('[data-timeline-body="sample"]'),body)
     assert.equal(body.closest('.le-item').querySelector('.le-timeline-tools'),toolbar)
@@ -9034,4 +9034,28 @@ for(const phone of [true,false]) test('Career Circles show distinct people and f
   assert.equal(bridge.pushes.length,0)
   await click('person','Test person')
   assert.match(select('main').textContent,/Shared memories/)
+})
+
+test('Mac full journal context menu targets the selected text with six toolbar buttons',async t=>{
+  const {remote,click,select,bridge}=await screen(t,false,undefined,undefined,true)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',notes:'中文\nWalk'}))
+  await click('read','first')
+  const box=select('.le-detail .le-note-editor'), doc=box.ownerDocument
+  const calls=[]
+  doc.execCommand=name=>{calls.push([name,doc.getSelection().toString()]);return true}
+  box.tabIndex=0
+  box.focus()
+  assert.equal(box.previousElementSibling.children.length,6)
+  for (const index of [0,1,2,3]) {
+    const range=doc.createRange()
+    range.selectNodeContents(box)
+    doc.getSelection().removeAllRanges()
+    doc.getSelection().addRange(range)
+    box.firstChild.dispatchEvent(new doc.defaultView.MouseEvent('contextmenu',{bubbles:true}))
+    assert.equal(bridge.timelineContext,true)
+    doc.getSelection().removeAllRanges()
+    doc.defaultView.lifeTimelineFormat(index)
+  }
+  assert.deepEqual(calls,[['formatBlock','中文Walk'],['insertUnorderedList','中文Walk'],
+    ['insertOrderedList','中文Walk'],['insertParagraph','']])
 })
