@@ -3887,3 +3887,6 @@ body {
 }
 #le-journal .rc-career-person p { margin:0 }
 #le-journal .rc-career [hidden] { display:none !important }
+
+#le-journal #tm-area { margin: 10px 0; }
+#le-journal #tm-area button[aria-pressed="true"] { outline: 2px solid var(--area-ink); }
