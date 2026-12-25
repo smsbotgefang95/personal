@@ -4248,7 +4248,7 @@
     const heading = stamp?.closest('.le-story').querySelector('.le-story-heading')
     if (!heading) return
     const existing = main.querySelector('.le-date-only[open]')
-    if (existing) return existing.querySelector('input').focus()
+    if (existing) return existing.focus()
     const raw = item.raw
     const dialog = document.createElement('dialog')
     dialog.className = 'le-date-only'
@@ -4292,7 +4292,7 @@
         stamp.focus()
       }
     }
-    date.focus({preventScroll:true})
+    dialog.focus({preventScroll:true})
   }
 
   function timelinePlace(item) {

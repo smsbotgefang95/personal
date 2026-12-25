@@ -8287,6 +8287,7 @@ for (const phone of [false,true]) test('Timeline date and time only, phone='+pho
     const dialog=stamp.closest('.le-story').querySelector('.le-story-heading + dialog.le-date-only[open]')
     assert.ok(dialog)
     assert.equal(dialog.classList.contains('lp-browser'),false)
+    assert.notEqual(dialog.ownerDocument.activeElement,dialog.querySelector('[name=date]'))
     assert.equal(select('#le-editor'),null)
     assert.deepEqual([...dialog.querySelectorAll('input,button')].map(el=>el.name||el.textContent),
       ['Cancel','Done','date','entryTime'])

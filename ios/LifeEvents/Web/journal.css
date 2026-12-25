@@ -3662,7 +3662,11 @@ body {
 }
 #le-journal .le-date-actions button { min-height:40px; color:var(--brand, #176658); font-weight:600 }
 #le-journal .le-date-only label { display:grid; min-width:0; gap:4px; font-size:13px }
-#le-journal .le-date-only input { font-size:16px; min-height:44px; width:100%; min-width:0; box-sizing:border-box }
+#le-journal .le-date-only input:focus {
+  outline:2px solid #176658;
+  outline-offset:1px;
+}
+#le-journal .le-date-only input { accent-color:#176658; font-size:16px; min-height:44px; width:100%; min-width:0; box-sizing:border-box }
 #le-journal .le-date-only [role=alert] { grid-column:1/-1 }
 #le-journal dialog.le-place-only[open] {
   max-width: 640px;
