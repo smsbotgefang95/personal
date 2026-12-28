@@ -2516,7 +2516,8 @@
         (p?action:'')+'</div>'+month+'<div class="le-look">'+(editing?visionForm(id):statement)+'</div></section>'
     }
     return '<div class="le-length le-plans lc-life-vision">'+section('vision')+section('vision36')+
-      (state.editVision?'':link('twelveWeekPlan','View 12-Week Plan'))+'</div>'
+      (state.editVision?'':'<div class="le-row">'+link('twelveWeekPlan','View 12-Week Plan')+
+        (['vision','vision36'].some(id=>visionRecord(id)?.history?.length)?link('vision','Vision history','history'):'')+'</div>')+'</div>'
   }
   async function saveVision() {
     const id=state.editVision, before=state.original
@@ -2541,6 +2542,17 @@
     render(state.offset)
   }
   function vision() {
+    if (state.ref==='history' && !state.focusId) {
+      cover('Vision history','Life Vision')
+      const history=(id,label)=>{
+        const records=visionRecord(id)?.history||[]
+        return records.length?'<section><h2>'+label+'</h2>'+records.map(old=>
+          '<article class="le-look"><small>'+esc(old.changed)+(old.targetMonth?' · '+esc(monthLabel(old.targetMonth)):'')+
+          '</small><p>'+esc(old.title)+'</p>'+(old.why?'<p>'+esc(old.why)+'</p>':'')+'</article>').join('')+'</section>':''
+      }
+      return '<div class="le-length le-plans">'+history('vision','Long-Term Aspirational Vision')+
+        history('vision36','36-Month Vision')+'</div>'
+    }
     if (state.focusId==='vision' || (!state.focusId && (!state.ref || state.ref==='statement'))) return lifeVision()
     const data = replica.view.data
     const period = Object.hasOwn(goalLabels,state.ref)?state.ref:''
@@ -2871,7 +2883,7 @@
       ${body}</details>`
   }
   const stepTitles={twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
-  const visionSteps={statement:'Life Vision',goals:'Goals',periods:'All planning periods'}
+  const visionSteps={statement:'Life Vision',history:'Vision history',goals:'Goals',periods:'All planning periods'}
   const strategicPeriods=Journal.goalHorizons.slice(0,Journal.goalHorizons.indexOf('Annual')+1)
   const actionPeriods=Journal.goalHorizons.slice(strategicPeriods.length)
   const reviewCadence=[
@@ -2914,11 +2926,8 @@
         ['values','Values','heart'],['pvEdit','Mission','star','principle-mission'],
         ['vision','Life Vision','sun','statement']]],
       ['Strategic Planning',[
-        ['twelveWeekPlan','12-Week Plan','calendar'],
-        ['vision','Goals','visionTarget','goals','10 years to 1 year'],
-        ['lifePlan','Priorities','leaf'],['strategies','Strategies','grid']]],
+        ['twelveWeekPlan','12-Week Plan','calendar']]],
       ['Execution &amp; Review',[
-        ['actionPlan','Action Plan','check','','Quarterly to daily'],
         ['reviewReflection','Review and Reflection','clock']]]
     ]
     const steps=sections.map(([title,items])=>
@@ -2935,7 +2944,10 @@
         link('decisions','Decisions')+link('xpHome','Experiments')+link('growth','Personal growth'))+
       group('Journal',link('patterns','Patterns')+link('insights','Insights')+
         link('legacy','My life story')+link('bookshelf','Bookshelf'))
-    return '<div class="le-length lc-directory">'+steps+reviewGuide()+
+    const previous=link('vision','All planning periods','periods')+link('vision','Goals','goals')+
+      link('lifePlan','Priorities')+link('strategies','Strategies')+link('actionPlan','Action Plan')
+    return '<div class="le-length lc-directory">'+steps+
+      disclosureRow('previousPlanning','Previous Planning Tools','<div class="lc-links">'+previous+'</div>')+
       disclosureRow('moreTools','More tools','<div class="lc-topics">'+more+'</div>')+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment

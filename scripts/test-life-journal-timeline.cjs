@@ -969,6 +969,7 @@ for (const choice of ['use-remote', 'cancel']) {
     }
     const { click, get, server, wait } = await screen(t, { data })
     await click('dashboard')
+    await click('allTools')
     await click('vision','periods')
     await click('askDeleteGoal', 'goal-a')
     assert.equal(get('#le-delete-title').textContent, 'Delete “Go outside”?')
