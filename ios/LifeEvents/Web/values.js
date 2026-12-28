@@ -85,7 +85,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     if(kind==='value') body=field('title','Value name','text')+row(check('core','Core value · up to five','yes',x.core))+
       field('rank','Priority · 1 is highest','number','min="1"')+
       fold('Related life areas',window.orderLifeAreas(areas).map(a=>check('areas',a,a,x.areas?.includes(a))).join(''))
-    if(kind==='principle') body=field('title','My principle')+select('status','Practice',choices(stages))+
+    if(kind==='principle') body=field('title',ref==='principle-mission'?'What am I here to do, and for whom?':'My principle')+select('status','Practice',choices(stages))+
       select('origin','Original memory or lesson',[['','No source'],...(x.origin&&!sources.has(x.origin)?[[x.origin,'Earlier source unavailable']]:[]),...entries.filter(s=>s.story).map(s=>[s.key,s.date+' · '+(s.story.lesson||s.title)])])+
       tags(values)
     if(kind==='review') body=select('value','Value',values.map(v=>[v.id,v.title]))+
@@ -98,7 +98,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
         box('Principles',tags(rules)||note('No principles yet.'))
       if(decision) body+=box('Decision Journal',note('Expected · '+(decisionText(target,'expected')))+note('Actual · '+decisionText(target,'actual'))+link('edit','Edit expected and actual outcomes',target.ref))
     }
-    cover(target?.title||({value:'Core value',principle:'Life principle',review:'Integrity review'})[kind],'Your words · saved privately')
+    cover(ref==='principle-mission'?'Mission':target?.title||({value:'Core value',principle:'Life principle',review:'Integrity review'})[kind],'Your words · saved privately')
     return `<form id="pv-form" class="le-form">${body}
       ${field('date',kind==='principle'?'Adopted':kind==='value'?'Effective date':'Reflection date','date')}
       ${Object.entries(fields).map(([k,t])=>field(k,t)).join('')}

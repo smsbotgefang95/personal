@@ -763,6 +763,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context,surface
     const button = surface ? bar.children[i] : document.createElement('button')
     button.type = 'button'
     if (!surface) button.textContent = label
+    button.dataset.formatCommand = command
     button.title = name
     button.setAttribute('aria-label',name)
     // iOS can move the caret to the first paragraph before click fires.

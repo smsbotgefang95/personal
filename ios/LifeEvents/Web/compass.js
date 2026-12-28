@@ -192,7 +192,8 @@ window.CompassFlow = (() => {
       const g = data.goals[id]
       const title = id==='vision'?'Vision':g.horizon||'Goal'
       const reason = g.why && g.why!==p?.dimension ? '<div class="le-mini">'+esc(g.why)+'</div>' : ''
-      lines.push([title,link('seeGoal',g.title||title,id)+reason])
+      const strategy = g.strategy ? '<div class="le-mini">Strategy · '+esc(g.strategy)+'</div>' : ''
+      lines.push([title,link('seeGoal',g.title||title,id)+reason+strategy])
     }
     for (const [kind,label] of [['principle','Principles'],['value','Values']]) {
       const ids = [...refs].filter(id=>db[id]?.kind===kind)

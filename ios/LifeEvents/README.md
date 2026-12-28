@@ -10,7 +10,13 @@ Today places Follow-ups directly below the date, above your intentions, moments 
 
 **Dashboard** keeps **All Tools** and **Vision & goals** at the top. The default cards show quarterly priorities and reminders. Expand **Progress** to see goals, commitments, balance, growth and upcoming reviews. **More cards** contains other cards in your saved order. Choose **Customize dashboard** to show, hide or reorder them on this device. The first visible card stays on top.
 
-**All Tools** opens with Vision & goals, Values, My priorities, Day & week, Commitments and Follow-ups. Choose **Day & week → Look back** for daily patterns or bookmarked days. **More tools** groups the other planning, personal, learning and journal tools.
+**All Tools** groups planning into three sections. **When to review** suggests a schedule. Reviewing a plan leaves it unchanged until you edit it.
+
+- **Life Foundation** holds Values, Mission and Vision. Mission saves as a life principle with its own history.
+- **Strategic Planning** connects 10-year, 5-year, 3-year and annual goals with Priorities and Strategies. You can skip levels. Open Strategies to describe how you will reach an active goal. A linked daily intention shows the strategy under **Why this matters**.
+- **Execution & Review** includes Action Plan and Review and Reflection. Use Action Plan for quarterly goals, monthly milestones, weekly priorities and daily actions. It also contains Day & week, Commitments and Follow-ups.
+
+**More tools** groups the other planning, personal, learning and journal tools.
 
 **Review** opens directly to Weekly, Monthly, Quarterly and Yearly. Select a period to write or resume a review. For monthly, quarterly and yearly reviews, open **Review by topic** for a specific subject. Expand **More from** the selected year to compare years, read earlier reflections and see the remaining bookmarks.
 

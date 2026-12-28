@@ -417,3 +417,19 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 @media (max-width: 760px), (pointer: coarse) {
   #le-journal .tm-browse .tm-areas { display: none }
 }
+
+#le-journal .le-field.people-filters {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) minmax(180px, 30%);
+  gap:12px;
+}
+#le-journal .people-filters > * { min-width:0; width:100% }
+#le-journal .rc-page.lc-box { margin-bottom:24px }
+#le-journal .rc-page.lc-box p { margin:0 0 8px; overflow-wrap:anywhere }
+@media (max-width:560px) {
+  #le-journal .le-field.people-filters { grid-template-columns:100% }
+}
+
+#le-journal .rc-member { gap:12px; padding:5px 0 5px 16px; flex-wrap:wrap }
+#le-journal .rc-member .le-link { overflow-wrap:anywhere; white-space:normal }
+#le-journal .rc-page .pg-fold > summary { cursor:pointer; padding-block:12px }

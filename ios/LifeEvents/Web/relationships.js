@@ -77,7 +77,7 @@ window.lifeMemoryChoices=function({stories,source,date,companions=[],related=[],
 window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stories,people,byPerson,sources,now,esc,btn,link,I,cover,
   planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const menu={
-    circle:['My Relationship Circle','People, groups and how we met','leaf'],
+    circle:['Person profile','People, groups and how we met','leaf'],
     timeline:['Relationship Timeline','Memories, lessons and milestones','calendar'],
     stay:['Staying Connected','Conversations and promises','sun'],
     thanks:['Gratitude & Appreciation','What made a difference','book'],
@@ -86,7 +86,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   }
   const stages=['Idea','Planned','Completed','Remembered','Reflected upon']
   const fields={
-    circle:{group:'Primary group',custom:'Custom group',met:'How and when we met',meaning:'What they mean to me',appreciate:'What I appreciate',lesson:'Lessons from them',experience:'Shared experiences',intent:'How I want to nurture our relationship',birthday:'Birthday',anniversary:'Anniversary',occasion:'Other important date',important:'Occasion',mind:'On my mind'},
+    circle:{group:'Primary group',custom:'Custom group',met:'How and when we met',meaning:'Personal notes',appreciate:'What I appreciate',lesson:'Lessons from them',experience:'Shared experiences',intent:'How I want to nurture our relationship',birthday:'Birthday',anniversary:'Anniversary',occasion:'Other important date',important:'Occasion',mind:'On my mind'},
     timeline:{title:'Milestone',story:'What changed',lesson:'What I learned'},
     stay:{together:'Last meaningful time together',talk:'Last meaningful conversation',reconnect:'I want to reconnect',promise:'Promise or follow-up',time:'Time I want to spend together',rhythm:'How often would I like to connect?',reminder:'Remind me on my dashboard',done:'Follow-up complete'},
     thanks:{did:'What they did',why:'Why it mattered',appreciate:'What I appreciate',thank:'What to thank them for',lesson:'What I learned',expressed:'I expressed my gratitude'},
@@ -119,7 +119,8 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
   const note=t=>'<p class="le-mini">'+esc(t)+'</p>'
   const row=h=>'<div class="le-row">'+h+'</div>'
   const box=(title,h)=>'<article class="lc-box"><h3>'+esc(title)+'</h3>'+h+'</article>'
-  const fold=(t,h)=>'<details class="pg-fold"><summary>'+esc(t)+'</summary>'+h+'</details>'
+  const fold=(t,h,option='')=>'<details class="pg-fold"><summary'+
+    (option?' data-rename-option="'+esc(option)+'" title="Double-click to rename"':'')+'>'+esc(t)+'</summary>'+h+'</details>'
   const button=(a,t,v='')=>btn(a,esc(t),'le-ghost',v)
   const option=(v,t,current)=>'<option value="'+esc(v)+'" '+(current===v?'selected':'')+'>'+esc(t)+'</option>'
   const picker=(id,current,empty)=>'<select class="le-select" '+id+' aria-label="Person">'+option('',empty,current)+
@@ -174,11 +175,15 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       if(extra.length) x.additionalCustom=[...extra,x.additionalCustom].filter(Boolean).join('\n')
     }
     cover(menu[k][0],state.base?'Update · previous versions are kept':'New entry')
+    const main=k==='circle'?['group','custom','met','meaning','birthday']:k==='stay'?['reminder','promise','done']:[]
+    const field=([f,l])=>control(f,l,x)+(k==='circle' && f==='custom'?additional(x):'')
+    const inputs=Object.entries({date:'Entry date',...fields[k]})
     const options=[...references()].filter(([id,s])=>k==='review'?id.startsWith('pv:'):
       k==='shared'&&!s.story&&!id.startsWith('pv:')&&!s.ref.startsWith('fwDay:'))
     return '<form id="rc-form" class="le-form">'+picker('name="person"',p,k==='review'?'Everyone':'Choose a person')+
       (k==='circle'?'<label class="le-field">Or add a name<input name="newName" value="'+esc(x.newName||'')+'"></label>':'')+
-      Object.entries({date:'Entry date',...fields[k]}).map(([f,l])=>control(f,l,x)+(k==='circle' && f==='custom'?additional(x):'')).join('')+
+      (main.length?main.map(f=>field([f,fields[k][f]])).join('')+
+        fold(k==='circle'?'Other dates and details':'More details',inputs.filter(([f])=>!main.includes(f)).map(field).join('')):inputs.map(field).join(''))+
       (k==='shared'&&(!linked(x)||x.memory)?'<label class="le-field">Link an existing memory<select name="memory">'+option('','No link',x.memory)+
         (x.memory&&!linked(x)?option(x.memory,'Earlier link unavailable',x.memory):'')+
         stories.filter(s=>s.people.length&&(!p||s.people.includes(p)||s.id===x.memory)).map(s=>option(s.id,s.date+' · '+s.title,x.memory)).join('')+'</select></label>':'')+
@@ -225,31 +230,117 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       (!s&&!x.memory?memoryActions(x,dreams):'')+
       (x.history.length?fold('Dated history',x.history.map(h=>box(h.updated,details(h))).join('')):''))
   }
+  function draftLinks(){
+    return Object.entries(drafts).filter(([id])=>id.startsWith('rc:')).map(([id,d])=>
+      link('rcEdit','Continue draft · '+(d.fields.person||d.fields.newName||menu[d.fields.kind][0]),id.slice(3))).join('')
+  }
+  function profile(personName){
+    const records=rows.filter(x=>name(x.person)===personName)
+    const current=records.find(x=>x.kind==='circle')
+    const follow=records.find(x=>x.kind==='stay'&&!x.done)
+    const edit=current?button('rcEdit','Edit profile',current.id):button('rcNew','Add profile','circle')
+    const reminder=follow?button('rcEdit','Follow-up'+(follow.reminder?' · '+follow.reminder:''),follow.id):button('rcNew','Add follow-up','stay')
+    const other=records.filter(x=>x!==current&&x!==follow)
+    return '<section class="pg rc-page lc-box">'+
+      (current?details(current):'')+row(edit+reminder)+
+      (current?.history.length?fold('Profile history',current.history.map(h=>box(h.updated,details(h))).join('')):'')+
+      (other.length?fold('Saved records',other.map(card).join('')):'')+'</section>'
+  }
+  function socialCircles(){
+    const circles=(data.tagCatalog||[]).filter(tag=>
+      tag.parents?.some(parent=>parent.toLowerCase()==='social circles'))
+      .sort((a,b)=>alphabetical(a.name,b.name))
+    if(!circles.length) return ''
+    const entries=new Map(circles.map(tag=>[tag.name.toLowerCase(),[]]))
+    for(const story of stories){
+      for(const tag of story.filterTags) entries.get(tag.toLowerCase())?.push(story)
+    }
+    return '<section class="rc-circles"><h2>Social Circles</h2>'+circles.map(tag=>{
+      const items=entries.get(tag.name.toLowerCase())
+      const mentioned=[...new Set(items.flatMap(item=>item.people))].sort(alphabetical)
+      const links=mentioned.map(n=>link('person',n,n)).join('')
+      return fold(tag.name+' · '+items.length+(items.length===1?' memory':' memories'),
+        (links?note('People mentioned')+row(links):'')+
+        (items.length?items.map(item=>row(memory(item))).join(''):note('No tagged memories yet.')))
+    }).join('')+'</section>'
+  }
+  function careerCircles(){
+    const catalog=resolveTagAreas(data.tagCatalog).catalog
+    const children=new Map()
+    for(const tag of catalog) for(const parent of tag.parents||[]){
+      const id=parent.toLowerCase()
+      if(!children.has(id)) children.set(id,[])
+      children.get(id).push(tag.name)
+    }
+    const groups=catalog.filter(t=>t.area==='Career' && !t.parents?.length && (t.isParent||children.has(t.name.toLowerCase())))
+      .sort((a,b)=>alphabetical(a.name,b.name))
+    if(!groups.length) return ''
+    const entries=new Map(groups.map(g=>[g.name.toLowerCase(),[]]))
+    for(const story of stories) for(const tag of story.filterTags)
+      entries.get(tag.toLowerCase())?.push(story)
+    return '<section class="rc-career"><h2>Career Circles</h2>'+
+      '<input type="search" id="rc-career-search" aria-label="Search Career Circles" placeholder="Search career circles, tags or people">'+
+      groups.map(({name:group},i)=>{
+        const id=group.toLowerCase(), items=entries.get(id)
+        const tags=(children.get(id)||[]).sort(alphabetical)
+        const people=new Map()
+        for(const item of items) for(const n of item.people){
+          if(!people.has(n)) people.set(n,new Set())
+          for(const tag of item.filterTags) people.get(n).add(tag.toLowerCase())
+        }
+        const filters=['',...tags].map((tag,j)=>btn('rcCareerFilter',esc(tag||'All'),j?'le-ghost':'le-go',
+          i+':'+j,'aria-pressed="'+(!j)+'" data-tag="'+esc(tag.toLowerCase())+'"')).join('')
+        const members=[...people.keys()].sort(alphabetical).map(n=>{
+          const labels=tags.filter(t=>people.get(n).has(t.toLowerCase()))
+          return '<div class="rc-career-person" data-tags="'+esc(JSON.stringify(labels.map(t=>t.toLowerCase())))+'">'+
+            link('person',n,n)+(labels.length?note(labels.join(' · ')):'')+'</div>'
+        }).join('')
+        const memories=items.map(item=>'<div data-tags="'+esc(JSON.stringify(item.filterTags.map(t=>t.toLowerCase())))+'">'+row(memory(item))+'</div>').join('')
+        return '<details class="pg-fold" id="rc-career-'+i+'"><summary>'+esc(group)+' · '+people.size+
+          (people.size===1?' person':' people')+'</summary>'+(tags.length?row(filters):'')+
+          '<p class="le-mini rc-caption">'+(people.size?'People mentioned':'No people mentioned')+' · '+items.length+
+          (items.length===1?' memory':' memories')+'</p>'+members+'<div class="rc-memories">'+memories+'</div></details>'
+      }).join('')+'<p class="le-mini rc-none" hidden>No matching career circles.</p></section>'
+  }
+  function groupDirectory(){
+      const groups=new Map([...active.values()].map(g=>[label(g),[]]))
+      for(const n of names){
+        const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
+        const memberships=profile?groupsFor(profile):[]
+        for (const group of memberships.length?memberships:[label('Other')]) {
+          if(!groups.has(group)) groups.set(group,[])
+          groups.get(group).push(n)
+        }
+      }
+      const circles=socialCircles()+careerCircles()
+      return (circles?circles+'<h2>Relationship types</h2>':'')+[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>{
+        const editable=byName.has(optionId(group))
+        if(editable && state.renameOption===group){
+          return '<div class="rc-add" data-editing-option="'+esc(group)+'">'+
+            '<label class="le-field"><input aria-label="Relationship name" name="relationshipOption" maxlength="60" value="'+esc(group)+'"></label>'+
+            btn('rcSaveOption','Save','le-go')+btn('rcCancelOption','Cancel','le-ghost')+'</div>'
+        }
+        const actions=editable?'<div class="rc-actions">'+
+          btn('rcRenameOption','Rename','le-ghost',group,'aria-label="Rename '+esc(group)+'"')+
+          btn('rcRemoveOption','Remove','le-ghost',group,'aria-label="Remove '+esc(group)+'"')+'</div>':''
+        const people=members.sort(alphabetical).map(n=>{
+          const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
+          return '<div class="le-split rc-member">'+link('person',n,n)+
+            (profile?button('rcEdit','Edit profile',profile.id):button('person','View person',n))+'</div>'
+        }).join('')
+        return fold(group+' · '+members.length,actions+people,editable?group:'')
+      }).join('')
+  }
   function page(){
     const wrap=h=>'<div class="le-length pg pv-page rc-page le-form">'+h+'</div>'
     if(state.view==='rcSection' && key==='options'){
       cover('Relationship options','People')
-      const items=groupChoices('').filter(g=>g && g!=='Custom').map(g=>{
-        const text=label(g)
-        return '<div class="le-split rc-option"><strong>'+esc(text)+'</strong>'+
-          '<div class="rc-actions">'+btn('rcRenameOption','Rename','le-ghost',text,'aria-label="Rename '+esc(text)+'"')+
-          btn('rcRemoveOption','Remove','le-ghost',text,'aria-label="Remove '+esc(text)+'"')+'</div></div>'
-      })
-      const editing=state.renameOption
-      return wrap(note('Renaming updates the label wherever this option is used. Removing it keeps existing labels on people.')+
-        '<div class="rc-add"><label class="le-field">'+(editing?'Rename '+esc(editing):'New relationship')+
-        '<input name="relationshipOption" maxlength="60" value="'+esc(editing||'')+'" placeholder="e.g. Teammate"></label>'+
-        (editing?btn('rcSaveOption','Save','le-go')+btn('rcCancelOption','Cancel','le-ghost'):btn('rcAddOption','Add','le-go'))+'</div>'+
-        '<div class="le-mini" role="status">'+esc(state.optionMessage||'')+'</div>'+
-        (items.join('')||note('No saved options yet.')))
+      const add=state.renameOption?'':'<div class="rc-add"><label class="le-field">New relationship'+
+        '<input name="relationshipOption" maxlength="60" placeholder="e.g. Teammate"></label>'+
+        btn('rcAddOption','Add','le-go')+'</div>'
+      return wrap(groupDirectory()+add+'<div class="le-mini" role="status">'+esc(state.optionMessage||'')+'</div>')
     }
     if(state.view==='rcEditor') return wrap(editor())
-    if(state.view==='relationships'){
-      cover('Relationships & Connections','People in my life')
-      return wrap('<div class="pg-menu">'+Object.entries(menu).map(([k,[t,d,i]])=>btn('rcPage',
-        '<span class="lc-token">'+I(i,20)+'</span><span class="lc-copy"><strong>'+esc(t)+'</strong><span>'+esc(d)+'</span></span>'+I('right',17),'lc-tile',k)).join('')+'</div>'+
-        Object.keys(drafts).filter(k=>k.startsWith('rc:')).map(k=>link('rcEdit','Continue draft · '+menu[drafts[k].fields.kind][0],k.slice(3))).join(''))
-    }
     cover(menu[key][0],state.periodLabel||menu[key][1])
     const matches=rows.filter(x=>!person||name(x.person)===person)
     const entries=matches.filter(x=>x.kind===key)
@@ -257,17 +348,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     if(state.focusId)entries.sort((a,b)=>Number(b.id===state.focusId)-Number(a.id===state.focusId))
     let body=entries.map(card).join('')
     if(key==='circle'){
-      const groups=new Map()
-      for(const n of names){
-        const profile=rows.find(x=>x.kind==='circle'&&name(x.person)===n)
-        const memberships=profile?groupsFor(profile):[]
-        for (const group of memberships.length?memberships:['Other']) {
-          if(!groups.has(group)) groups.set(group,[])
-          groups.get(group).push(n)
-        }
-      }
-      const directory=[...groups].sort(([a],[b])=>alphabetical(a,b)).map(([group,members])=>fold(group+' · '+members.length,
-        row(members.map(n=>button('rcPerson',n,n)).join('')))).join('')
+      const directory=groupDirectory()
       if(!person) body=directory+body
       else body=Object.values(data.dreams||{}).filter(d=>d.refs.some(k=>k.startsWith('p:')&&name(k.slice(2))===person))
         .map(d=>box('Shared Dreams',link('drDetail',d.title,d.id))).join('')+box(person,row(link('rcPage','Shared memories','timeline')+link('rcPage','Gratitude','thanks')+link('rcPage','Shared goals','shared')))+body
@@ -302,12 +383,30 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         if(Date.parse(year+md)-Date.parse(now)<=31*86400000) show((k==='occasion'?x.important:fields.circle[k])+' · '+md.slice(1))
       }
     }
-    return '<section class="lc-box pv-summary">'+link('relationships','Relationships & Connections')+
+    return '<section class="lc-box pv-summary">'+link('relationships','People')+
       (events.length?row(note('Recent moments')+events.slice(0,2).map(memory).join('')):'')+
       row(notices.slice(0,4).join(''))+
       (notices.length>4?fold('More connections',row(notices.slice(4).join(''))):'')+'</section>'
   }
   async function act(a,v){
+    if(a==='rcCareerFilter'){
+      const group=document.getElementById('rc-career-'+v.split(':')[0])
+      const buttons=group.querySelectorAll('[data-tag]')
+      const tag=[...buttons].find(b=>b.dataset.value===v).dataset.tag
+      for(const b of buttons){
+        const on=b.dataset.tag===tag
+        b.setAttribute('aria-pressed',String(on))
+        b.classList.toggle('le-go',on)
+        b.classList.toggle('le-ghost',!on)
+      }
+      for(const el of group.querySelectorAll('[data-tags]'))
+        el.hidden=!!tag&&!JSON.parse(el.dataset.tags).includes(tag)
+      const count=group.querySelectorAll('.rc-memories > div:not([hidden])').length
+      const n=group.querySelectorAll('.rc-career-person:not([hidden])').length
+      group.querySelector('.rc-caption').textContent=(n?n+(n===1?' person mentioned':' people mentioned'):'No people mentioned')+
+        ' · '+count+(count===1?' memory':' memories')
+      return
+    }
     if(a==='rcOptions') change('rcSection','options')
     else if(a==='rcRenameOption'||a==='rcCancelOption'){
       state.renameOption=a==='rcRenameOption'?v:''
@@ -342,6 +441,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     else if(a==='rcPerson') {state.person=v;state.limit=30;delete state.focusId}
     else if(a==='rcMore') state.limit=(state.limit||30)+30
     else if(a==='rcNotice'){
+      if(db[v].kind==='circle'){change('person',name(db[v].person),'people');return render()}
       change('rcSection',db[v].kind)
       getState().person=name(db[v].person)
       getState().focusId=v
@@ -351,11 +451,12 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       getState().person=person
       if(a==='rcReview') getState().periodLabel=v
     } else if(a==='rcNew'||a==='rcEdit'||a==='rcChoose'){
+      const targetPerson=state.view==='person'?key:person
       const id=a==='rcNew'?planId('relationship'):v, old=drafts['rc:'+id]
       change('rcEditor',id)
       const next=getState()
       next.base=old?old.base:db[id]||null
-      next.initial=old?.fields||next.base||{id,kind:v,person,date:now,period:state.periodLabel||'',refs:[],history:[]}
+      next.initial=old?.fields||next.base||{id,kind:v,person:targetPerson,date:now,period:state.periodLabel||'',refs:[],history:[]}
     } else if(a==='rcDiscard'||a==='rcSave'){
       if(a==='rcSave'){
         const x=read()
@@ -400,5 +501,5 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     render()
     if(a==='rcChoose')document.querySelector('#rc-form [name=memory]')?.focus()
   }
-  return {page,act,remember,dashboard}
+  return {page,act,remember,dashboard,profile,draftLinks}
 }

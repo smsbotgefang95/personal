@@ -190,7 +190,7 @@ window.PersonalGrowth = (()=>{
           const desc=[!i?'Created':'',!i||prev.status!==v.status?statusName(v.status):'',
             !i||prev.title!==v.title?v.title:'',!i||prev.area!==v.area?v.area:'',
             !i||prev.horizon!==v.horizon||prev.deadline!==v.deadline?[v.horizon,v.deadline].filter(Boolean).join(' '):'',
-            i && prev.why!==v.why?'Purpose changed':'',i && prev.steps!==v.steps?'Milestones revised':''].filter(Boolean)
+            i && prev.why!==v.why?'Purpose changed':'',i && (prev.strategy||'')!==(v.strategy||'')?'Strategy revised':'',i && prev.steps!==v.steps?'Milestones revised':''].filter(Boolean)
           return `<p>${esc(v.changed)} · ${esc(desc.join(' · ')||'Updated')}</p>`
         }).join('')
         const steps=milestones(g)

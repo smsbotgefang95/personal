@@ -521,9 +521,13 @@
       btn('bookmark',x.fav ? 'Remove bookmark' : 'Bookmark','le-entry-option',x.id)) : star(x)
     const text = review ? x.note : excerpt(x)
     const time = journalTime(x)
+    const label = timelineStamp(x.date, time)
     const stamp = meta.has(x.id)
       ? `<time class="le-date" datetime="${esc(x.period.slice(0,4))}"><small>${esc(x.period.slice(0,4))}</small></time>`
-      : `<time class="le-date" datetime="${x.date}">${timelineStamp(x.date, time)}</time>`
+      : `<time class="le-date" datetime="${x.date}">${quick && x.journal
+          ? btn('quick-date', label, 'le-edit-stamp', x.id,
+              `title="Edit date and time" aria-label="Edit date and time, ${esc(x.date)} ${esc(time || '')}"`)
+          : label}</time>`
     return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false) {
@@ -555,14 +559,11 @@
   }
   function personRow(person, index) {
     const entries = byPerson(person)
-    const profile = !entries.length && Object.values(replica.view.data.relationships || {}).find(
-      x => x.kind === 'circle' && PeopleMerge.normalize(replica.view.data, x.person) === person,
-    )
     const open = btn(
-      profile ? 'rcEdit' : 'person',
-      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(entries[0]?.title || explorerLabels.get(person)?.join(' · ') || window.relationshipGroupLabel(profile?.group) || 'Relationship profile')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
+      'person',
+      `<span class="le-bubble" style="${ac([0, 2, 6, 9, 1, 5][index % 6])}">${esc(Array.from(person)[0])}</span><span class="le-copy"><span class="le-name">${esc(person)}</span><span class="le-mini">${esc(explorerLabels.get(person)?.join(' · ') || entries[0]?.title || 'No relationship selected')}</span></span><span class="le-mini">${memories(entries.length)}</span>${I('right', 15)}`,
       'le-entry',
-      profile ? profile.id : person,
+      person,
     )
     const edit = btn('rename', 'Edit', 'le-link le-person-edit', person, 'aria-label="Edit ' + esc(person) + '"')
     return `<div class="le-person-row">${open}${edit}</div>`
@@ -572,14 +573,17 @@
   function directoryResults() {
     const query = (state.peopleFilter || '').trim().toLowerCase()
     const names = people()
-    const list = query ? names.filter(name =>
-      [name, ...formerNames(name)].some(value => value.toLowerCase().includes(query))) : names
-    const count = query ? list.length + ' of ' + names.length + ' people' : num(names.length, 'person', 'people')
-    return `<div class="le-mini" role="status">${query && !list.length ? 'No matching names' : count}</div>
+    const matching = names.filter(name => !state.peopleGroup || (explorerLabels.get(name) || []).includes(state.peopleGroup))
+    const list = query ? matching.filter(name =>
+      [name, ...formerNames(name)].some(value => value.toLowerCase().includes(query))) : matching
+    const count = query || state.peopleGroup ? list.length + ' of ' + names.length + ' people' : num(names.length, 'person', 'people')
+    return `<div class="le-mini" role="status">${!list.length ? 'No matching names' : count}</div>
       <div class="le-entries">${personRows(list)}</div>`
   }
   function directory() {
     cover('People', num(people().length, 'person', 'people') + ' in your journal')
+    const groups = uniq(people().flatMap(name => explorerLabels.get(name) || [])).sort(personNameOrder.compare)
+    if (!groups.includes(state.peopleGroup)) state.peopleGroup = ''
     const count = matches().active.length
     const suggestion = count
       ? btn(
@@ -588,9 +592,11 @@
           'lm-notice',
         )
       : ''
-    return `<div class="le-split le-headrow"><h2>Shared memories</h2>${link('relationships','Relationships & Connections')}<div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}
-      <div class="le-field"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Filter people by name"
-        placeholder="Filter people by name" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}"></div>
+    return `<div class="le-split le-headrow"><h2>All people</h2><div class="lm-tools">${btn('rcNew', I('plus', 15) + 'Add Person', 'le-go', 'circle')}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost')}${btn('rcOptions','Relationship options','le-ghost')}</div></div>${suggestion}
+      ${relationships().draftLinks()}
+      <div class="le-field people-filters"><input type="search" id="le-people-filter" autocomplete="off" aria-label="Filter people by name"
+        placeholder="Filter people by name" aria-controls="le-directory" value="${esc(state.peopleFilter || '')}">
+        ${pick('people-group', ['', ...groups], state.peopleGroup, 'Filter by relationship', g => g || 'All relationships')}</div>
       <div id="le-directory">${directoryResults()}</div>`
   }
   // Only names indexed from the visible timeline participate. A decision is
@@ -726,7 +732,7 @@
             ? ' across ' + num(uniq(list.map((x) => x.date.slice(0, 4))).length, 'year')
             : ' in ' + (state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year))
     cover(head, sub)
-    return `<div class="le-length"><div class="le-split le-headrow"><h2>${mode ? 'Together over time' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit Person', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${mode?'<div class="le-row lc-area-links">'+workLinks('person:'+ref)+'</div>':!browser && view==='area'?areaTools(head):''}${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
+    return `<div class="le-length">${mode ? relationships().profile(ref) : ''}<div class="le-split le-headrow"><h2>${mode ? 'Shared memories' : topic ? 'Over the years' : 'Recorded memories'}${state.areaMonth ? ' · ' + monthLabel(state.year + '-' + state.areaMonth) : ''}</h2>${mode ? `<div class="lm-tools">${btn('rename', I('pen', 15) + 'Edit name', 'le-ghost', ref)}${btn('merge', I('merge', 15) + 'Merge people', 'le-ghost', ref)}</div>` : topic ? btn('compare', I('compare', 15) + 'Compare years', 'le-ghost', ref) : yearSelect()}</div>${mode?'<div class="le-row lc-area-links">'+workLinks('person:'+ref)+'</div>':!browser && view==='area'?areaTools(head):''}${list.length ? list.map((x) => compact(x, true)).join('') : `<div class="le-empty"><div class="le-mini">No memories recorded for ${esc(head)} in ${state.areaMonth ? monthLabel(state.year + '-' + state.areaMonth) : state.year}.</div>${link('new', 'Add a memory', view === 'area' ? ref : '')}</div>`}</div>`
   }
   const reviewKinds = ['Weekly', 'Monthly', 'Quarterly', 'Yearly']
   // UTC here represents calendar dates only. Daylight saving must not shorten a week.
@@ -2267,12 +2273,13 @@
     return `<p class="le-mini">${esc([p.area,p.horizon,p.deadline,p.status].filter(Boolean).join(' · '))}</p>
       <h3 style="white-space:pre-wrap">${esc(p.title)}</h3>
       ${p.why ? '<p><strong>Why it matters</strong><br>'+esc(p.why)+'</p>' : ''}
+      ${p.strategy ? '<p class="lc-strategy"><strong>Strategy</strong><br>'+esc(p.strategy)+'</p>' : ''}
       ${p.steps ? '<ol>'+p.steps.split('\n').filter(Boolean).map(s=>'<li>'+(p.completedSteps?.some(x=>x.text===s.trim())?'✓ ':'')+esc(s)+
         (p.milestoneDates?.find(x=>x.text===s.trim())?' · '+esc(p.milestoneDates.find(x=>x.text===s.trim()).date):'')+'</li>').join('')+'</ol>' : ''}
       <div class="le-row">${p.linkedIds.map(get).filter(Boolean).map(x=>btn('read',esc(x.title),'le-ghost',x.id)).join('')}</div>`
   }
   const goalLabels = {
-    'Five years':'5-year goals', 'Three years':'3-year goals', Annual:'Annual goals',
+    'Ten years':'10-year goals', 'Five years':'5-year goals', 'Three years':'3-year goals', Annual:'Annual goals',
     Quarterly:'Quarterly goals', Monthly:'Monthly milestones', Weekly:'Weekly priorities',
     Daily:'Daily actions', Custom:'Custom goals'
   }
@@ -2354,7 +2361,7 @@
       const slot = h==='Weekly'?'week:'+reviewPeriod('Weekly',today()).start:h==='Daily'?'day:'+today():''
       return (data.focus?.[slot]?.items||[]).filter(x=>!x.to)
     }
-    cover(period?goalLabels[period]:'Life Vision & Goals','Direction & Goals')
+    cover(visionSteps[state.ref]||(period?goalLabels[period]:'Life Vision & Goals'),'Direction & Goals')
     const records = plans()
     const info = Object.fromEntries(ids.map(id=>[id,supportInfo(id,null,records)]))
     const card = id => {
@@ -2370,6 +2377,7 @@
       </section>`
     }
     const page = content => '<div class="le-length le-plans">'+content+'</div>'
+    if(state.ref==='statement') return page(card('vision'))
     if(state.focusId && goals()[state.focusId]) return page(card(state.focusId)+link('vision','All planning periods'))
     if (period) {
       const selected = group(period)
@@ -2394,7 +2402,8 @@
         (selected.length?selected.map(card).join(''):'<p class="le-mini">No goals for this period yet. Add one here or skip this period.</p>')+
         link('vision','All planning periods'))
     }
-    const periods = Journal.goalHorizons.concat(group('Custom').length?['Custom']:[])
+    const strategic=state.ref==='goals'
+    const periods = (strategic?strategicPeriods:Journal.goalHorizons).concat(group('Custom').length?['Custom']:[])
     const overview = periods.map(h=>{
       const list = group(h).map(k=>goals()[k])
       const current = currentItems(h)
@@ -2404,12 +2413,14 @@
         count?count+(count===1?' plan':' plans'):''
       return btn('vision','<span>'+goalLabels[h]+'</span><small>'+detail+'</small>'+I('right',16),'lc-horizon',h)
     }).join('')
-    return page('<div class="le-row">'+link('values','Personal Values & Life Principles')+'</div>'+
-      '<h2>My life vision</h2>'+card('vision')+
+    const listed=strategic?ids.filter(id=>periods.includes(goalHorizon(id))):ids
+    return page((strategic?'':'<div class="le-row">'+link('values','Personal Values & Life Principles')+'</div>'+
+      '<h2>My life vision</h2>'+card('vision'))+
       '<div class="le-row"><h2>Planning periods</h2>'+btn('goalEdit','New goal','le-go')+'</div>'+
       '<p class="le-mini">Choose any period. Link a goal to a longer-term goal or directly to your vision.</p>'+
       '<div class="lc-horizons">'+overview+'</div>'+
-      (ids.length?'<h2>All goals</h2>'+[...ids].sort((a,b)=>horizons.indexOf(goalHorizon(a))-horizons.indexOf(goalHorizon(b))).map(card).join(''):''))
+      (strategic?'<div class="le-row">'+link('actionPlan','Open Action Plan')+link('vision','All planning periods')+'</div>':'')+
+      (listed.length?'<h2>'+(strategic?'My goals':'All goals')+'</h2>'+[...listed].sort((a,b)=>horizons.indexOf(goalHorizon(a))-horizons.indexOf(goalHorizon(b))).map(card).join(''):''))
   }
   function readMilestoneDates(form) {
     return [...form.querySelectorAll('[name="milestoneDue"]')].filter(el=>Journal.validDate(el.value))
@@ -2435,7 +2446,7 @@
         '<label class="le-field">Parent goal (optional)<select name="parentGoal">'+
           parentGoalOptions(state.ref,p.horizon||'Annual',p.parentGoal)+'</select></label>'+
         '<label class="le-field">Target date (required for Custom)<input type="date" name="deadline" value="'+esc(p.deadline||'')+'"></label>'+select('Status','status',Journal.commitmentStates)}
-      ${field('Why it matters','why')}${personal?'':field('Milestones · one per line','steps')+'<div id="le-milestones">'+milestoneControls(p)+'</div>'}
+      ${field('Why it matters','why')}${personal?'':field('Strategy · how will I reach this goal?','strategy')+field('Milestones · one per line','steps')+'<div id="le-milestones">'+milestoneControls(p)+'</div>'}
       ${personal?'':`<details id="pg-completion" ${p.status==='Completed'?'open':''}><summary>Goal completion reflection · optional</summary>${PersonalGrowth.completion.map(([key,label])=>field(label,key)).join('')}</details>`}
       <details id="le-plan-links" ${state.sourcesOpen?'open':''}><summary>Memories, lessons &amp; decisions · <span id="le-linked-count">${stories.filter(x=>state.links.has(x.id)).length}</span></summary>
       <label class="le-field">Search<input type="search" name="lookup" value="${esc(state.planQuery||'')}"></label>
@@ -2448,6 +2459,7 @@
     const form = new FormData($('#le-plan-form'))
     const fields = Object.fromEntries(form)
     for(const [key] of PersonalGrowth.completion) if(!fields[key] && !before?.[key]) delete fields[key]
+    if (!fields.strategy && !before?.strategy) delete fields.strategy
     delete fields.doneStep
     delete fields.milestoneDue
     if (id!=='vision') fields.milestoneDates = readMilestoneDates($('#le-plan-form')).filter(x=>milestoneLines(fields).includes(x.text))
@@ -2469,7 +2481,8 @@
       if (!await savePlanEdit({type:'goal',id,before,value})) return
     }
     undo()
-    if (state.view==='vision' && state.ref && fields.horizon) {
+    if (state.view==='vision' && fields.horizon && (Object.hasOwn(goalLabels,state.ref) ||
+        (state.ref==='goals' && actionPeriods.includes(fields.horizon)))) {
       state.ref=fields.horizon
       state.offset=0
     }
@@ -2662,15 +2675,61 @@
       <summary><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${I('down',17)}</summary>
       ${body}</details>`
   }
+  const stepTitles={strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
+  const visionSteps={statement:'Vision',goals:'Goals'}
+  const strategicPeriods=Journal.goalHorizons.slice(0,Journal.goalHorizons.indexOf('Annual')+1)
+  const actionPeriods=Journal.goalHorizons.slice(strategicPeriods.length)
+  const reviewCadence=[
+    ['Yearly','Core values, mission, vision and long-term goals (10, 5 and 3 years)'],
+    ['Quarterly','Annual goals'],['Monthly','Quarterly plans'],
+    ['Weekly','Monthly plans'],['Daily','Weekly plans']
+  ]
+  function reviewGuide() {
+    return disclosureRow('reviewCadence','When to review',
+      '<p class="le-mini">These are suggested check-ins. Keep what still fits, even from one year to the next.</p>'+
+      '<dl class="lc-cadence">'+reviewCadence.map(([when,what])=>'<dt>'+when+'</dt><dd>'+what+'</dd>').join('')+'</dl>')
+  }
+  function planningStep() {
+    state.asOf=today()
+    cover(stepTitles[state.view],'')
+    if(state.view==='actionPlan') {
+      const periods=actionPeriods.map(h=>link('vision',goalLabels[h],h)).join('')
+      return '<div class="le-length lc-directory"><div class="lc-links">'+periods+'</div>'+
+        '<h2 class="lc-plan-heading">Follow through</h2><div class="lc-links">'+
+        link('fwOpen','Day & week','fwHome:'+state.asOf)+link('commitments','Commitments')+link('follow','Follow-ups')+'</div></div>'
+    }
+    const cards=goalIds().filter(id=>goals()[id].status==='Active')
+      .sort((a,b)=>horizons.indexOf(goalHorizon(a))-horizons.indexOf(goalHorizon(b)))
+      .map(id=>{
+        const goal=goals()[id]
+        return '<section class="le-look"><p class="le-mini">'+esc(goalHorizon(id))+'</p><h3>'+esc(goal.title)+'</h3>'+
+          (goal.strategy?'<p class="lc-strategy">'+esc(goal.strategy)+'</p>':'')+
+          link('goalEdit',goal.strategy?'Edit strategy':'Add strategy',id)+'</section>'
+      }).join('')
+    return '<div class="le-length le-plans"><p class="le-mini">How will you reach each goal?</p>'+
+      (cards||link('vision','Choose or create a goal','goals'))+
+      '<h2 class="lc-plan-heading">Try an approach</h2><div class="lc-links">'+
+      link('rhIdeal','Design my ideal week')+link('xpHome','Try an experiment')+'</div></div>'
+  }
   function allTools() {
     state.asOf=today()
     cover('All Tools','')
-    // Goals, daily planning, life balance and dreams each list their own subpages.
-    const tools=[
-      ['vision','Vision & goals','visionTarget'],['values','Values','heart'],
-      ['lifePlan',priorityLabel(),'leaf'],['fwOpen','Day & week','sun','fwHome:'+state.asOf],
-      ['commitments','Commitments','check'],['follow','Follow-ups','clock']
+    const sections=[
+      ['Life Foundation',[
+        ['values','Values','heart'],['pvEdit','Mission','star','principle-mission'],
+        ['vision','Vision','sun','statement']]],
+      ['Strategic Planning',[
+        ['vision','Goals','visionTarget','goals','10 years to 1 year'],
+        ['lifePlan','Priorities','leaf'],['strategies','Strategies','grid']]],
+      ['Execution &amp; Review',[
+        ['actionPlan','Action Plan','check','','Quarterly to daily'],
+        ['reviewReflection','Review and Reflection','clock']]]
     ]
+    const steps=sections.map(([title,items])=>
+      '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
+      items.map(([key,label,icon,value,hint])=>
+        btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+(hint?'<small>'+hint+'</small>':'')+
+          I('right',17),'lc-tool',value)).join('')+'</section>').join('')
     const group=(title,body)=>`<section><h3>${title}</h3><div class="lc-links">${body}</div></section>`
     const more=group('Planning',assessmentLink()+link('rhWeek','Weekly activity')+
       link('lsFuture','Future plans')+link('drHome','Bucket list'))+
@@ -2680,8 +2739,7 @@
         link('decisions','Decisions')+link('xpHome','Experiments')+link('growth','Personal growth'))+
       group('Journal',link('patterns','Patterns')+link('insights','Insights')+
         link('legacy','My life story')+link('bookshelf','Bookshelf'))
-    return '<div class="le-length lc-directory">'+tools.map(([key,label,icon,value])=>
-      btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+
+    return '<div class="le-length lc-directory">'+steps+reviewGuide()+
       disclosureRow('moreTools','More tools','<div class="lc-topics">'+more+'</div>')+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
@@ -2757,7 +2815,7 @@
       (monthly.length?'<h3>Monthly reflections</h3>'+monthly.map(m=>btn('reflect',esc(mo(m))+' · '+esc(reflections[m]),'le-compact',m)).join(''):'')+
       '<div class="le-rhead le-split">Life areas '+link('areas','See all')+'</div>'+
       orderAreas(topAreas.slice(0,4),([i])=>areas[i]).map(([i])=>areaRow(i,true)).join('')+reflect(state.year)
-    return '<div class="le-length le-review">'+reviewMenu()+highlights+
+    return '<div class="le-length le-review">'+reviewMenu()+(state.view==='reviewReflection'?reviewGuide():'')+highlights+
       disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+'</div>')+'</div>'
   }
   function compare() {
@@ -3411,14 +3469,14 @@
     }
   })
   let tagManager
-  const manager = () => tagManager ??= createTagManager({reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
+  const manager = () => tagManager ??= createTagManager({areaIcon,badgePaint,reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
     bkAnnual:bookPage,bookshelf:bookPage,bkBuilder:bookPage,bkReader:bookPage,
     lsLearning:legacyPage,lsJoy:legacyPage,lsFuture:legacyPage,lsExample:legacyPage,legacy:legacyPage,lsSection:legacyPage,lsDetail:legacyPage,lsEditor:legacyPage,
-    relationships:relationshipPage,rcSection:relationshipPage,rcEditor:relationshipPage,
+    relationships:directory,rcSection:relationshipPage,rcEditor:relationshipPage,
     values:valuesPage,pvRecord:valuesPage,pvSection:valuesPage,pvEditor:valuesPage,
     fwPage:focusPage,fwOrdinary:focusPage,fwPatterns:focusPage,fwAlign:focusPage,fwHome:focusPage,fwDay:focusPage,fwWeek:focusPage,fwTrack:focusPage,fwEvening:focusPage,
     growth:growthView, growthSection:growthView, growthLesson:growthView,
@@ -3435,7 +3493,7 @@
     areas: areaView,
     people: directory,
     merge: mergePeople,
-    vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
+    strategies:planningStep, actionPlan:planningStep, reviewReflection:review, vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
     patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbWellbeing:wellbeingView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
     insights:insightsView, lessons:center, decisions:center, follow:followUps,
     year: review,
@@ -3526,9 +3584,9 @@
       bkPrivacy:'Book privacy',bkLayout:'Print layouts',bkConfirm:state.archive?'Archive review':'PDF review',
       bkAnnual:'Annual yearbook',bkBuilder:'Book Builder',bkReader:'Reading Mode',
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
-      rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:'Values & Principles',
+      rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:state.ref==='principle-mission'?'Mission':'Values & Principles',
       fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Day & week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      allTools:'All Tools', people:'People', dashboard:'Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      ...stepTitles, allTools:'All Tools', people:'People', dashboard:'Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -3542,7 +3600,7 @@
       ...centers, haHome:'Healthy aging',haEditor:'Private entry',haSection:'Healthy aging',haExample:'Example',haSecurity:'Health lock', fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: flagged ? 'Bookmarks' : 'Search',
     }
-    $('.le-navtitle').textContent = v==='vision' && Object.hasOwn(goalLabels,state.ref) ? goalLabels[state.ref] : title[v] || ''
+    $('.le-navtitle').textContent = v==='vision' && (visionSteps[state.ref]||goalLabels[state.ref]) ? visionSteps[state.ref]||goalLabels[state.ref] : title[v] || ''
     $('.le-leading').innerHTML = child
       ? btn('back', isJournalEditor() || state.direct ? 'Back' : editor ? 'Cancel' : I('left', 22) + 'Back', 'le-header-link')
       : ''
@@ -4186,11 +4244,16 @@
   }
 
   function timelineDate(item) {
+    const stamp = [...main.querySelectorAll('.le-edit-stamp')].find(el => el.dataset.value === String(item.id))
+    const heading = stamp?.closest('.le-story').querySelector('.le-story-heading')
+    if (!heading) return
+    const existing = main.querySelector('.le-date-only[open]')
+    if (existing) return existing.focus()
     const raw = item.raw
     const dialog = document.createElement('dialog')
-    dialog.className = 'lp-browser le-date-only'
+    dialog.className = 'le-date-only'
     dialog.setAttribute('aria-label','Date and time')
-    dialog.innerHTML = `<div class="lp-top">
+    dialog.innerHTML = `<div class="le-date-actions">
       <button type="button">Cancel</button><strong>Date and time</strong>
       <button type="button">Done</button>
     </div>
@@ -4220,8 +4283,16 @@
         return warn('Finish the date or time draft in Edit entry before changing it here.')
       return saveTimelineSelection(dialog, raw, fields, warn)
     }
-    main.append(dialog)
-    dialog.showModal()
+    heading.after(dialog)
+    dialog.open = true
+    dialog.onkeydown = event => {
+      if (event.key === 'Escape' && !dialog.inert) {
+        event.stopPropagation()
+        dialog.close()
+        stamp.focus()
+      }
+    }
+    dialog.focus({preventScroll:true})
   }
 
   function timelinePlace(item) {
@@ -5073,18 +5144,40 @@
   if (window.lifeMacPicker) {
     main.classList.add('le-mac-timeline')
     // Leave WebKit's standard editing and lookup menu intact.
-    let contextBox
+    const editable = box => (box.contentEditable ?? box.getAttribute('contenteditable')) === 'true'
+    let context
     document.addEventListener('contextmenu', event => {
-      contextBox = event.target.closest('[data-timeline-body][contenteditable="true"]')
-      if (contextBox && main.contains(contextBox) && !saving) {
-        contextBox.focus({preventScroll:true})
-      } else contextBox = null
-      native({op:'timelineContext', editable:!!contextBox}).catch(() => {})
+      context = null
+      const box = event.target.closest('[data-timeline-body], .le-note-editor')
+      if (box && main.contains(box) && editable(box) && !saving) {
+        const selection = window.getSelection()
+        const range = selection.rangeCount && selection.getRangeAt(0).cloneRange()
+        box.focus({preventScroll:true})
+        const bar = box.hasAttribute('data-timeline-body')
+          ? (textSurface?.box === box && textSurface.bar) : box.previousElementSibling
+        if (bar && bar.matches('.le-format')) {
+          context = {box,bar,range:range && box.contains(range.commonAncestorContainer) ? range : null}
+        }
+      }
+      native({op:'timelineContext', editable:!!context}).catch(() => {})
     }, true)
     window.lifeTimelineFormat = index => {
-      if (contextBox?.isConnected && contextBox === textSurface?.box && !saving) {
-        textSurface.bar.children[index]?.click()
+      if (!context || saving) return
+      const {box,bar,range} = context
+      context = null
+      if (!box.isConnected || !bar.isConnected || !editable(box)) return
+      const command = timelineFormatButtons()[index]?.[2]
+      const button = bar.querySelector('[data-format-command="'+command+'"]')
+      if (!button) return
+      box.focus({preventScroll:true})
+      if (range && box.contains(range.commonAncestorContainer)) {
+        // Insert a break before selected text without replacing it.
+        if (command === 'insertParagraph') range.collapse(true)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
       }
+      button.click()
     }
     // WebKit retains the caret while another window is active.
     window.addEventListener('blur', () => main.classList.add('le-window-inactive'))
@@ -5117,6 +5210,12 @@
     }
   }
   main.addEventListener('pointerdown',prepareFormat,true)
+  main.addEventListener('dblclick', event => {
+    const option = event.target.closest('.rc-page [data-rename-option]')
+    if (!option) return
+    event.preventDefault()
+    relationships().act('rcRenameOption', option.dataset.renameOption)
+  })
   main.addEventListener('click',prepareFormat,true)
 
   function render(offset = 0) {
@@ -5131,7 +5230,7 @@
     const v = hasData ? state.view : 'sync'
     if (window.lifeFastCache)
       native({op:'timelineVisible',visible:v === 'timeline'}).catch(() => {})
-    if (v === 'person' && !byPerson(state.ref).length) {
+    if (v === 'person' && !personMap.has(state.ref)) {
       state.ref = PeopleMerge.resolve(replica.cache.data, state.ref)
       if (!byPerson(state.ref).length) {
         home('people')
@@ -5932,10 +6031,10 @@
           break
         }
         case 'goalSave': return saveGoal()
+        case 'strategies': case 'actionPlan': case 'reviewReflection':
         case 'allTools':
         case 'bookshelf':
         case 'legacy':
-        case 'relationships':
         case 'values':
         case 'growth':
         case 'vision':
@@ -5946,7 +6045,7 @@
         case 'lessons':
         case 'decisions':
         case 'follow':
-          change(action,action==='vision' && Object.hasOwn(goalLabels,value)?value:'')
+          change(action,action==='vision' && (Object.hasOwn(goalLabels,value)||Object.hasOwn(visionSteps,value))?value:'')
           if(action==='follow') state.statusFilter=statuses.includes(value)?value:'Open'
           break
         case 'actionStatus':
@@ -6002,6 +6101,9 @@
           if (source) state.year = source.period.slice(0, 4)
           break
         }
+        case 'relationships':
+          change('people', '', 'people')
+          break
         case 'person':
           change(action, value, 'people')
           break
@@ -6238,6 +6340,23 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if(event.target.id==='rc-career-search'){
+      const section=event.target.closest('.rc-career'), q=event.target.value.trim().toLowerCase()
+      for(const group of section.querySelectorAll('details')){
+        if(q && !group.hasAttribute('data-was-open')) group.dataset.wasOpen=String(group.open)
+        const labels=group.querySelectorAll('summary,[data-tag],.rc-career-person')
+        group.hidden=!!q&&![...labels].some(el=>el.textContent.toLowerCase().includes(q))
+        if(q){
+          if(group.querySelector('.le-ghost[data-tag=""]')) group.querySelector('[data-tag=""]').click()
+          group.open=!group.hidden
+        }else if(group.hasAttribute('data-was-open')){
+          group.open=group.dataset.wasOpen==='true'
+          delete group.dataset.wasOpen
+        }
+      }
+      section.querySelector('.rc-none').hidden=!!section.querySelector('details:not([hidden])')
+      return
+    }
     if (state.view==='search' && state.explore && event.target.id==='te-search') return explorer.search(state.explore,event.target)
     if(['ha-food-search','ha-weekly','ha-category'].includes(event.target.id))return health().filter()
     if(event.target.closest('#ha-fields'))return health().input()
@@ -6301,6 +6420,11 @@
   })
   app.addEventListener('change', (event) => {
     const { id, value, checked } = event.target
+    if (id === 'le-people-group') {
+      state.peopleGroup = value
+      $('#le-directory').innerHTML = directoryResults()
+      return
+    }
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {
@@ -6354,7 +6478,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['balance','balanceArea','commitments','follow','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['actionPlan','reviewReflection','balance','balanceArea','commitments','follow','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

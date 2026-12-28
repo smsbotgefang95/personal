@@ -147,6 +147,16 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
   const action = (a, v) => select(`[data-do="${a}"]${v === undefined ? '' : '[data-value="' + v + '"]'}`)
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
+    // Exercise saved legacy relationship sections without restoring the old menu.
+    if (a === 'legacyRelationshipSection') {
+      const button = w.document.createElement('button')
+      button.dataset.do = 'rcPage'
+      button.dataset.value = v
+      select('main').append(button)
+      button.click()
+      button.remove()
+      return settle()
+    }
     // Exercise the legacy memory editor independently of the Journal shortcut.
     if (a === 'legacyNew') {
       const button = w.document.createElement('button')
@@ -1263,6 +1273,7 @@ for (const phone of [true,false]) test('Phase 3A review workflow phone='+phone, 
   assert.equal(decision().reason,'Enjoy nature')
   await click('back')
   await openAllTools(click)
+  await click('actionPlan')
   await click('follow')
   await change('[data-status=reviewStatus]','Deferred')
   assert.equal(decision().reviewStatus,'Deferred')
@@ -1608,6 +1619,7 @@ for (const phone of [true,false]) {
         date:balanceDate(0),archived:i===2})
     })
     await openAllTools(click)
+    await click('actionPlan')
     await click('commitments')
     await click('planNew')
     field('title','Walk')
@@ -1639,6 +1651,7 @@ for (const phone of [true,false]) {
     })
     const before = copy(data().events)
     await openAllTools(click)
+    await click('actionPlan')
     await click('commitments')
     await click('planNew')
     await click('planSave')
@@ -1714,7 +1727,8 @@ for (const phone of [true,false]) {
 for (const phone of [true,false]) test('Vision history offline '+phone,async t=>{
   const {click,field,data,bridge,select}=await screen(t,phone)
   await openAllTools(click)
-  await click('vision')
+  await click('vision','goals')
+  await click('vision','')
   bridge.offline=true
   await click('goalEdit','vision')
   field('title','Explore')
@@ -1751,7 +1765,7 @@ for (const phone of [true,false]) test('Vision history offline '+phone,async t=>
 })
 
 for (const phone of [true,false]) {
-  test('Planning periods connect vision, values, seven goals and real focus progress, phone='+phone, async t=>{
+  test('Planning periods connect vision, values, eight goals and real focus progress, phone='+phone, async t=>{
     const {remote,click,select,field,data,action}=await screen(t,phone)
     await remote(d=>{
       d.valuesLibrary=Object.fromEntries(['Learn','Create'].map((title,i)=>{
@@ -1760,8 +1774,9 @@ for (const phone of [true,false]) {
       }))
     })
     await openAllTools(click)
+    await click('vision','goals')
     await click('vision','')
-    const periods=['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily']
+    const periods=['Ten years','Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily']
     assert.deepEqual([...select('.lc-horizons').children].map(b=>b.dataset.value),periods)
     await click('goalEdit','vision')
     field('title','Keep making things')
@@ -1783,15 +1798,15 @@ for (const phone of [true,false]) {
     select('[name=refs][value=value-1]').click()
     await click('pvSave')
     assert.equal(data().valuesLibrary['goal:'+ids[1]].refs.length,2)
-    await click('goalWeek',ids[6])
+    await click('goalWeek',ids[7])
     assert.equal(select('[name=title0]').value,'Weekly project')
-    assert.equal(select('[name=goal0]').value,ids[6])
+    assert.equal(select('[name=goal0]').value,ids[7])
     field('status0','Completed')
     await click('fwSave')
     const priority=Object.values(data().focus)[0].items[0]
-    await click('goalDay',ids[7])
+    await click('goalDay',ids[8])
     assert.equal(select('[name=title0]').value,'Daily project')
-    assert.equal(select('[name=goal0]').value,ids[7])
+    assert.equal(select('[name=goal0]').value,ids[8])
     field('priority0',priority.id)
     await click('fwSave')
     await click('today')
@@ -1809,22 +1824,23 @@ for (const phone of [true,false]) {
     assert.equal(select('dialog'),null)
     assert.ok(data().goals[ids[1]])
     await click('seeGoal',ids[2])
+    await click('seeGoal',ids[3])
     assert.ok(action('seeGoal',ids[1]))
-    assert.ok(action('seeGoal',ids[3]))
-    await click('goalEdit',ids[2])
+    assert.ok(action('seeGoal',ids[4]))
+    await click('goalEdit',ids[3])
     changeControl(select('[name=horizon]'),'Monthly')
     await click('goalSave')
     assert.match(select('.le-error').textContent,/shorter time frame/)
-    assert.equal(data().goals[ids[2]].horizon,'Three years')
+    assert.equal(data().goals[ids[3]].horizon,'Three years')
     await click('today')
     await click('lifePlan')
     await compassPress(select,'[data-cp=direction]')
-    assert.equal(select('.lc-horizons').children.length,7)
+    assert.equal(select('.lc-horizons').children.length,8)
     await click('back')
     await compassPress(select,'[data-cp=add]')
-    assert.equal(select('[name=goal]').options.length,4)
-    changeControl(select('[name=goal]'),ids[3])
-    assert.match(select('[data-direction]').textContent,/Keep making things.*Five years project.*Three years project/)
+    assert.equal(select('[name=goal]').options.length,5)
+    changeControl(select('[name=goal]'),ids[4])
+    assert.match(select('[data-direction]').textContent,/Keep making things.*Ten years project.*Five years project.*Three years project/)
     assert.equal(select('[name=annual]').value,'Annual project')
   })
   test('Planning periods allow skipped levels and preserve independent goals, phone='+phone,async t=>{
@@ -1833,6 +1849,7 @@ for (const phone of [true,false]) {
       d.goals={'goal-a':{title:'Explore',status:'Active',horizon:'Five years',linkedIds:[],history:[]}}
     })
     await openAllTools(click)
+    await click('vision','goals')
     await click('vision','')
     await click('vision','Monthly')
     await click('goalEdit','')
@@ -1887,6 +1904,7 @@ for (const phone of [true,false]) {
     assert.ok(select('[data-do=attach]'))
     await click('back')
     await openAllTools(click)
+    await click('vision','goals')
     await click('vision','')
     assert.doesNotMatch(select('.le-plans').textContent,/Goals & commitments|How Goal Health works|Without support/)
     await click('back')
@@ -1957,7 +1975,8 @@ async function goalDeletionScreen(t,phone) {
       log:{'log-a':{date:balanceDate(1),note:'Trail'}}}}
   })
   await openAllTools(click)
-  await click('vision')
+  await click('vision','goals')
+  await click('vision','')
   return ui
 }
 
@@ -1989,6 +2008,7 @@ for(const phone of [true,false]) {
     assert.deepEqual(data().commitments,before.commitments)
     assert.equal(action('askDeleteGoal','goal-a'),null)
     await openAllTools(click)
+    await click('actionPlan')
     await click('commitments')
     assert.equal(action('seeGoal','goal-a'),null)
     assert.ok(action('seeGoal','goal-b'))
@@ -2158,7 +2178,7 @@ for (const phone of [true,false]) {
     assert.match(select('.lc-direction').textContent,/Be present · 1 active goal/)
     await click('vision','')
     assert.ok(action('values'))
-    assert.equal(select('.lc-horizons').children.length,7)
+    assert.equal(select('.lc-horizons').children.length,8)
     assert.match(select('.le-plans').textContent,/Be present/)
     await click('back')
     assert.equal(select('#le-journal').dataset.view,'dashboard')
@@ -2684,13 +2704,13 @@ for(const phone of [true,false]) test('relationship circle, sources and one link
   await click('relationships')
   const kinds=['circle','timeline','stay','thanks','shared','review']
   for(const k of kinds){
-    await click('rcPage',k)
+    await click('legacyRelationshipSection',k)
     if(k==='timeline') assert.ok(action('read','first'))
     await click('back')
   }
   assert.equal(bridge.pushes.length,0)
   for(const k of kinds){
-    await click('rcPage',k)
+    await click('legacyRelationshipSection',k)
     await click('rcNew',k)
     field('person','Test person')
     if(k==='shared'||k==='timeline') field('title','Walk')
@@ -2708,7 +2728,7 @@ for(const phone of [true,false]) test('relationship circle, sources and one link
   }
   assert.equal(Object.keys(data().relationships).length,6)
   await remote(d=>{d.peopleAliases=[['Test person','New name']]})
-  await click('rcPage','circle')
+  await click('rcOptions')
   await click('rcEdit')
   assert.equal(select('[name=person]').value,'New name')
   field('group','Family')
@@ -2862,7 +2882,8 @@ test('Life story links completed goals without copying source records and permit
   await remote(d=>{d.goals={'goal-walk':{title:'Walk every day',changed:'2024-01-01',status:'Completed',history:[],linkedIds:[]}}})
   const original=copy(data().goals)
   await openAllTools(click)
-  await click('vision')
+  await click('vision','goals')
+  await click('vision','')
   await click('lsAchieve','goal:goal-walk')
   assert.equal(select('[name=title]').value,'Walk every day')
   await click('lsSave')
@@ -3966,7 +3987,8 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   const names = Array.from(select('.le-entries').querySelectorAll('.le-name'), el => el.textContent)
   assert.ok(names.includes('Alex Example') && names.includes('Test person'))
   assert.deepEqual(names, [...names].sort(new Intl.Collator(undefined, { sensitivity: 'base' }).compare))
-  assert.match(action('rcEdit').textContent, /Alex Example/)
+  assert.ok(select('#le-people-group'))
+  await click('person','Alex Example')
   await click('rcEdit')
   assert.equal(select('[name=group]').value, group)
   for (const choice of ["Dad's friend", 'In-law', 'Student', 'Mentee']) {
@@ -4123,6 +4145,7 @@ for (const phone of [true, false]) test('People row Edit with and without memori
     if (from === 'Alex Example') assert.deepEqual(data().events, events)
   }
   assert.equal(data().events[1].people, 'Lin Chen')
+  await click('person','Alex New')
   await click('rcEdit')
   assert.equal(select('[name=person]').value, 'Alex New')
   assert.equal(select('[name=group]').value, 'In-law')
@@ -4246,7 +4269,6 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   const original=copy(data().events)
   await openAllTools(click)
   await click('relationships')
-  await click('rcPage','circle')
   await click('rcNew','circle')
   field('person','Pat')
   field('group','Friends')
@@ -4257,7 +4279,8 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   await click('rcSave')
   const profile=Object.values(data().relationships).find(p=>p.person==='Pat')
   assert.deepEqual(profile.additionalGroups,['Business partners'])
-  assert.equal(select('main').querySelectorAll('[data-do=rcPerson][data-value=Pat]').length,3)
+  await click('rcOptions')
+  assert.equal(select('main').querySelectorAll('[data-do=person][data-value=Pat]').length,3)
   await click('rcEdit',profile.id)
   assert.ok(partner().checked)
   field('additionalCustom','同学')
@@ -4300,7 +4323,7 @@ for (const phone of [false,true]) test('Multiple relationship labels, directory 
   assert.equal(bridge.pushes.length,pushes)
   await openAllTools(click)
   await click('relationships')
-  await click('rcPage','circle')
+  await click('rcOptions')
   await click('rcEdit',profile.id)
   partner().click()
   field('additionalCustom','')
@@ -4673,6 +4696,7 @@ for(const phone of [true,false]) test('People relationship options '+phone,async
   field('relationshipOption','Teacher')
   await click('rcAddOption')
   await click('back')
+  await click('person','Alex Example')
   await click('rcEdit')
   assert.equal(select('[name=custom]').value,'Teammate')
   assert.ok(select('[name=group] option[value=Teacher]'))
@@ -4756,11 +4780,21 @@ for(const phone of [true,false]) test('Rename built-in and added relationship op
   await click('rcCancelOption')
   assert.ok(action('rcRenameOption','Student'))
   for(const [from,to] of [['Teacher','Instructor'],['Teammate','Team member']]){
-    await click('rcRenameOption',from)
+    assert.equal(select('main').textContent.includes('Manage labels'),false)
+    assert.equal(select('main').querySelectorAll('[data-rename-option="'+from+'"]').length,1)
+    const heading=select('summary[data-rename-option="'+from+'"]')
+    heading.click()
+    assert.ok(heading.parentElement.open)
+    heading.dispatchEvent(new heading.ownerDocument.defaultView.MouseEvent('dblclick',{bubbles:true}))
+    const input=select('[name=relationshipOption]')
+    assert.equal(input.closest('[data-editing-option]').dataset.editingOption,from)
+    assert.equal(action('rcRenameOption',from),null)
+    assert.equal(input.value,from)
+    assert.equal(input.ownerDocument.activeElement,input)
     assert.equal(select('[name=relationshipOption]').value,from)
     field('relationshipOption','student')
     await click('rcSaveOption')
-    assert.ok(action('rcRenameOption',from))
+    assert.equal(select('[data-editing-option]').dataset.editingOption,from)
     field('relationshipOption',to)
     await click('rcSaveOption')
     assert.ok(action('rcRenameOption',to))
@@ -4771,6 +4805,7 @@ for(const phone of [true,false]) test('Rename built-in and added relationship op
   field('relationshipOption','Team member')
   await click('rcAddOption')
   await click('back')
+  await click('person','Alex Example')
   await click('rcEdit')
   assert.equal(select('[name=group] option:checked').textContent,'Instructor')
   assert.equal(select('[name=additionalGroups]:checked').parentElement.textContent,'Team member')
@@ -5104,17 +5139,22 @@ for (const phone of [false,true]) test('Tag catalog creation, area inheritance, 
   }
   await click('areas')
   await click('tagManager')
-  const checkAreaMenu = () => assert.deepEqual(Array.from(select('#tm-area').options, o=>o.textContent), ['Unassigned', ...lifeAreaOrder])
+  const checkAreaMenu = () => {
+    const chips = Array.from(select('#tm-area').querySelectorAll('button'))
+    assert.deepEqual(chips.map(c=>c.textContent),lifeAreaOrder)
+    assert.ok(chips.every(c=>c.querySelector('.le-area-symbol') && c.style.getPropertyValue('--area-bg')))
+  }
   await click('tmAdd')
   checkAreaMenu()
   input('name','Trail')
-  input('area','Social')
+  await click('tmChooseArea','Social')
+  assert.equal(select('#tm-area [aria-pressed=true]').textContent,'Social')
   await click('tmSave')
   await click('tmApply')
   assert.deepEqual(data().tagCatalog,[{name:'Trail',area:'Social'}])
   await click('tmSelect','Walk')
   checkAreaMenu()
-  input('area','Career')
+  await click('tmChooseArea','Career')
   await click('tmSave')
   await click('tmApply')
   assert.equal(data().events[0].area,'Health')
@@ -5308,6 +5348,7 @@ for (const phone of [true,false]) test('Filter tags and assign a Life Area in on
   await click('areas')
   await click('tagManager')
   await click('tmStart')
+  for (const button of ['tmList','tmAdd','tmCleanup','untagged']) assert.equal(action(button),null)
   assert.equal(select('[data-tag-choice]'),null)
   assert.equal(action('tmBulk').textContent,'Bulk Edit')
   input('area-filter','Career')
@@ -5921,7 +5962,10 @@ for(const phone of [true,false]){
     assert.equal(root.hasAttribute('data-child'),true)
     assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(select('.lc-directory [data-do=dashboard]'),null)
-    assert.deepEqual(actions('.lc-directory > button'),['vision','values','lifePlan','fwOpen','commitments','follow'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-plan-heading'),el=>el.textContent),['Life Foundation','Strategic Planning','Execution & Review'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-cadence dt'),el=>el.textContent),['Yearly','Quarterly','Monthly','Weekly','Daily'])
+    assert.deepEqual(actions('.lc-plan-group > button'),['values','pvEdit','vision','vision','lifePlan','strategies','actionPlan','reviewReflection'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['Values','Mission','Vision','Goals','Priorities','Strategies','Action Plan','Review and Reflection'])
     assert.equal(select('[data-group=moreTools]').open,false)
     assert.deepEqual(actions('[data-group=moreTools] button'),[
       'lifeAssessment','rhWeek','lsFuture','drHome','relationships','lsJoy','haHome','fiHome','lsLearning',
@@ -5929,7 +5973,8 @@ for(const phone of [true,false]){
     const tools=Array.from(root.querySelectorAll('.lc-directory button'),b=>[b.dataset.do,b.dataset.value])
     const today=balanceDate(0)
     const nested={
-      vision:['Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily'].map(h=>['vision',h]),
+      vision:['Ten years','Five years','Three years','Annual'].map(h=>['vision',h]),
+      actionPlan:[...['Quarterly','Monthly','Weekly','Daily'].map(h=>['vision',h]),['fwOpen','fwHome:'+today],['commitments',''],['follow','']],
       fwHome:['fwWeek','fwOrdinary','fwPatterns'].map(k=>['fwOpen',k+':'+today]),
       rhWeek:[['rhIdeal','']],
       drHome:[['drAges',''],['drTimeline','']]
@@ -5937,9 +5982,12 @@ for(const phone of [true,false]){
     for(const [name,value] of tools){
       const more=action(name,value).closest('details')
       await click(name,value)
-      const view=name==='fwOpen'?'fwHome':name
+      const view=name==='pvEdit'?'pvEditor':name==='relationships'?'people':name
       assert.equal(root.dataset.view,view)
-      for(const [child,ref] of nested[view]||[]){
+      if(view==='actionPlan') assert.deepEqual(actions('.lc-directory button'),['vision','vision','vision','vision','fwOpen','commitments','follow'])
+      if(view==='strategies') assert.deepEqual(actions('.le-plans button'),['vision','rhIdeal','xpHome'])
+      if(value==='statement') assert.ok(action('goalEdit','vision'))
+      for(const [child,ref] of value==='statement'?[]:nested[view]||[]){
         await click(child,ref)
         assert.equal(root.dataset.view,child==='fwOpen'?ref.split(':')[0]:child)
         await click('back')
@@ -7039,9 +7087,7 @@ for (const phone of [true,false]) test('Parent area cascades through descendants
   assert.ok(!select('#tm-area'))
   await click('tmCancel')
   await click('tmSelect','Root')
-  const picker=select('#tm-area')
-  picker.value='Intellectual'
-  picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('tmChooseArea','Intellectual')
   await click('tmSave')
   assert.match(select('.tm').textContent,/#Leaf · Career → Intellectual/)
   assert.deepEqual(data(),original)
@@ -8047,7 +8093,7 @@ for (const command of ['formatBlock','insertUnorderedList','insertOrderedList','
       assert.equal(bridge.timelineContext,false)
     }
     assert.equal(select('[name=title]').value,'Example')
-    assert.equal(doc.getSelection().toString(),'ot')
+    assert.equal(doc.getSelection().toString(),!phone && command === 'insertParagraph' ? '' : 'ot')
     if (!phone) assert.equal(doc.getSelection().anchorOffset,1)
     assert.equal(select('[data-timeline-body="sample"]'),body)
     assert.equal(body.closest('.le-item').querySelector('.le-timeline-tools'),toolbar)
@@ -8235,16 +8281,20 @@ for (const phone of [false,true]) test('Timeline date and time only, phone='+pho
     this.dispatchEvent(new w.Event('close'))
   }
   async function openDate(){
-    await click('quick-date','first')
-    const dialog=select('dialog.le-date-only[open]')
+    const stamp=select('.le-date button[data-value="first"]')
+    assert.equal(stamp.dataset.do,'quick-date')
+    stamp.querySelector('.le-story-time').click()
+    const dialog=stamp.closest('.le-story').querySelector('.le-story-heading + dialog.le-date-only[open]')
     assert.ok(dialog)
+    assert.equal(dialog.classList.contains('lp-browser'),false)
+    assert.notEqual(dialog.ownerDocument.activeElement,dialog.querySelector('[name=date]'))
     assert.equal(select('#le-editor'),null)
     assert.deepEqual([...dialog.querySelectorAll('input,button')].map(el=>el.name||el.textContent),
       ['Cancel','Done','date','entryTime'])
     const [date,time]=dialog.querySelectorAll('input')
     assert.equal(date.value,before.date)
     assert.equal(time.value,before.entryTime)
-    return {dialog,date,time,done:dialog.querySelector('.lp-top button:last-child')}
+    return {dialog,date,time,done:dialog.querySelector('.le-date-actions button:last-child')}
   }
   const first=await openDate()
   first.time.value='12:30'
@@ -8895,4 +8945,121 @@ for (const phone of [false,true]) test('Explicit parent without children '+phone
   await click('tmUndo')
   await click('tmApply')
   assert.deepEqual(data(),after)
+})
+
+for(const phone of [true,false]) test('Social Circles in Relationships '+phone,async t=>{
+  const {remote,click,select,action}=await screen(t,phone,undefined,undefined,!phone)
+  await remote(d=>{
+    d.tagCatalog=['BFSU','HOA'].map(name=>({name,area:'Social',parents:['Social Circles']}))
+    d.tagCatalog.push({name:'Social Circles',area:'Social'},{name:'Reunion',area:'Social',parents:['BFSU']})
+    d.events[2].entryTags='Reunion, BFSU'
+    d.events[3].entryTags='HOA'
+  })
+  await click('people')
+  await click('rcOptions')
+  const circles=select('.rc-circles')
+  assert.match(circles.textContent,/BFSU · 1 memory/)
+  assert.match(circles.textContent,/HOA · 0 memories/)
+  assert.match(circles.textContent,/Test person/)
+  assert.equal(circles.querySelector('[data-rename-option]'),null)
+  assert.ok(action('rcRenameOption','Student'))
+  await click('read','older')
+  assert.ok(select('main').textContent.includes('Dinner together'))
+})
+
+test('Mission statement saves and reopens from All Tools',async t=>{
+  const {click,select,field,data}=await screen(t,false)
+  await click('dashboard')
+  await click('allTools')
+  await click('pvEdit','principle-mission')
+  field('title','Help families find a home.')
+  await click('pvSave')
+  assert.equal(data().valuesLibrary['principle-mission'].title,'Help families find a home.')
+  await click('pvEdit','principle-mission')
+  assert.equal(select('[name=title]').value,'Help families find a home.')
+})
+
+test('Strategy follows its goal through editing, history and daily focus',async t=>{
+  const {click,select,field,data}=await screen(t,false)
+  await openAllTools(click)
+  await click('vision','goals')
+  await click('vision','Ten years')
+  await click('goalEdit','')
+  field('title','Own my time')
+  await click('goalSave')
+  const id=Object.keys(data().goals)[0]
+  assert.equal(data().goals[id].horizon,'Ten years')
+  await openAllTools(click)
+  await click('strategies')
+  await click('goalEdit',id)
+  field('strategy','Remove repetitive work')
+  await click('goalSave')
+  assert.equal(select('.lc-strategy').textContent,'Remove repetitive work')
+  await click('goalEdit',id)
+  field('strategy','Automate <reports>')
+  await click('goalSave')
+  assert.equal(data().goals[id].history[0].strategy,'Remove repetitive work')
+  await openAllTools(click)
+  await click('vision','goals')
+  await click('goalDay',id)
+  field('title0','Choose one report to automate')
+  await click('fwSave')
+  await click('today')
+  assert.match(select('.lc-plan-trace').textContent,/Automate <reports>/)
+})
+
+for(const phone of [true,false]) test('Career Circles show distinct people and filter memories '+phone,async t=>{
+  const {remote,click,select,bridge}=await screen(t,phone,undefined,undefined,!phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Home Home Hooray',area:'Career'},{name:'Coaching',isParent:true,area:'Career'},
+      ...['Buyer','Cold Caller','Vendor'].map(name=>({name,area:'Career',parents:['Home Home Hooray']})),
+      {name:'Call review',area:'Career',parents:['Cold Caller']}]
+    d.events[0].entryTags='Call review, Cold Caller'
+    d.events[2].entryTags='Buyer'
+    d.events[2].people='Test person, Another'
+    d.events[3].entryTags='Vendor'
+  })
+  await click('people')
+  await click('rcOptions')
+  const group=select('#rc-career-1')
+  assert.match(group.textContent,/Home Home Hooray · 2 people/)
+  assert.equal(group.querySelectorAll('.rc-career-person').length,2)
+  group.open=true
+  const filter=tag=>click('rcCareerFilter',group.querySelector('[data-tag="'+tag+'"]').dataset.value)
+  await filter('cold caller')
+  assert.match(group.querySelector('.rc-caption').textContent,/1 person mentioned · 1 memory/)
+  await filter('vendor')
+  assert.match(group.querySelector('.rc-caption').textContent,/No people mentioned · 0 memories/)
+  const search=select('#rc-career-search')
+  search.value='another'
+  search.dispatchEvent(new search.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.ok(group.open&&!group.hidden&&select('#rc-career-0').hidden)
+  assert.equal(group.querySelectorAll('.rc-career-person:not([hidden])').length,2)
+  assert.equal(bridge.pushes.length,0)
+  await click('person','Test person')
+  assert.match(select('main').textContent,/Shared memories/)
+})
+
+test('Mac full journal context menu targets the selected text with six toolbar buttons',async t=>{
+  const {remote,click,select,bridge}=await screen(t,false,undefined,undefined,true)
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',notes:'中文\nWalk'}))
+  await click('read','first')
+  const box=select('.le-detail .le-note-editor'), doc=box.ownerDocument
+  const calls=[]
+  doc.execCommand=name=>{calls.push([name,doc.getSelection().toString()]);return true}
+  box.tabIndex=0
+  box.focus()
+  assert.equal(box.previousElementSibling.children.length,6)
+  for (const index of [0,1,2,3]) {
+    const range=doc.createRange()
+    range.selectNodeContents(box)
+    doc.getSelection().removeAllRanges()
+    doc.getSelection().addRange(range)
+    box.firstChild.dispatchEvent(new doc.defaultView.MouseEvent('contextmenu',{bubbles:true}))
+    assert.equal(bridge.timelineContext,true)
+    doc.getSelection().removeAllRanges()
+    doc.defaultView.lifeTimelineFormat(index)
+  }
+  assert.deepEqual(calls,[['formatBlock','中文Walk'],['insertUnorderedList','中文Walk'],
+    ['insertOrderedList','中文Walk'],['insertParagraph','']])
 })
