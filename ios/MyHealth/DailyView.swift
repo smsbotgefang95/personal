@@ -38,7 +38,7 @@ struct DailyView: View {
                                 if !day.conflicts.isEmpty { conflicts(day) }
                                 let source = link?.date == day.date ? link?.source : nil
                                 if source == nil { DailyHydration(store: store, day: day) }
-                                DailyCheckIn(store: store, day: day, first: source ?? .calendar)
+                                DailyCheckIn(store: store, day: day.checkIn, first: source ?? .calendar)
                                     .disabled(store.busy)
                                 if source != nil { DailyHydration(store: store, day: day) }
                             } else {
@@ -108,7 +108,7 @@ struct DailyView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) { if store.dirty { saveBar } }
+            .safeAreaInset(edge: .bottom) { if store.hasCheckInAnswersToSave { saveBar } }
             .onChange(of: store.draft?.date) { _, date in
                 if link?.date != date { link = nil }
             }
@@ -222,7 +222,7 @@ struct DailyView: View {
                 Text("Review changes at the top of Daily.").font(.footnote)
             }
             HStack {
-                Button("Discard") { discarding = true }.disabled(store.busy)
+                Button("Discard") { discarding = true }.disabled(store.busy || !store.dirty)
                     .confirmationDialog("Discard your check-in changes?", isPresented: $discarding, titleVisibility: .visible) {
                         Button("Discard", role: .destructive) { store.discard() }
                     } message: { Text("Water and urine entries already logged will stay saved.") }

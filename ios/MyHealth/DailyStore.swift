@@ -44,6 +44,7 @@ private actor DailyExample: DailyAPI {
     func urine() -> [DailyEvent] { events.filter { $0.kind == .urine } }
     func add(_ event: DailyEvent) -> DailyEvent {
         guard !events.contains(where: { $0.id == event.id }) else { return event }
+        refreshTrips(nil, event)
         events.append(event)
         if event.kind == .water { refreshWater(event.date) }
         return event
@@ -60,11 +61,19 @@ private actor DailyExample: DailyAPI {
 
     private func replace(_ original: DailyEvent, with replacement: DailyEvent?) throws {
         guard let index = events.firstIndex(of: original) else { throw DailyError.eventChanged }
+        refreshTrips(original, replacement)
         events.remove(at: index)
         if let replacement { events.append(replacement) }
         guard original.kind == .water else { return }
         refreshWater(original.date)
         if let replacement, replacement.date != original.date { refreshWater(replacement.date) }
+    }
+
+    private func refreshTrips(_ old: DailyEvent?, _ new: DailyEvent?) {
+        guard (old ?? new)?.kind == .urine else { return }
+        var history = DailyHistory(days: days, events: events)
+        try? history.replace(old, with: new)
+        days = history.days
     }
 
     private func refreshWater(_ date: String) {
@@ -99,8 +108,9 @@ final class DailyStore {
     private(set) var notice: String?
     private(set) var storageIssue = false
     var dirty: Bool { draft?.changes.isEmpty == false }
+    var hasCheckInAnswersToSave: Bool { draft?.checkIn.changes.isEmpty == false }
     var canSave: Bool {
-        dirty && !busy && draft?.validation == nil && draft?.conflicts.isEmpty == true && pending == nil
+        hasCheckInAnswersToSave && !busy && draft?.validation == nil && draft?.conflicts.isEmpty == true && pending == nil
     }
 
     convenience init(storage: DailyDisk, today: @escaping () -> String = { DailyDate.day() }) {
@@ -224,7 +234,7 @@ final class DailyStore {
         for key in ["sleepScore", "minutesAwake", "nightUrination", "water"] {
             if let raw = draft.changes[key], let number = Int(raw) { edit(key, String(number)) }
         }
-        guard let update = self.draft, !update.changes.isEmpty else { return false }
+        guard let update = self.draft?.checkIn, !update.changes.isEmpty else { return false }
         let token = begin()
         defer { finish(token) }
         do {
@@ -259,7 +269,10 @@ final class DailyStore {
             pending = nil
             notice = "\(saved.kind.rawValue) logged · \(saved.amount) mL at \(saved.time)"
             guard persist() else { return }
-            if saved.kind == .water && draft.date == saved.date {
+            if let night = saved.nightTripDay {
+                notice = "Urine logged · Nighttime trip counted for \(night)"
+            }
+            if (saved.kind == .water && draft.date == saved.date) || saved.nightTripDay == draft.date {
                 let row = try await api.day(draft.date)
                 guard generation == token else { return }
                 accept(row, for: draft.date)
