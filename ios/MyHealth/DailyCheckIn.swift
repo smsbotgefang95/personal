@@ -109,6 +109,8 @@ struct DailyCheckIn: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Hydration summary", systemImage: "drop").font(.headline)
             number("nightUrination", suffix: "trips")
+            Text("Each urine entry counts as one trip. Entries before 6 am count toward the previous day.")
+                .font(.footnote).foregroundStyle(.secondary)
             HStack {
                 Text("Last drink")
                 Spacer()

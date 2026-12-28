@@ -743,3 +743,36 @@ test('Offline 36-month vision merges separately from a long-term edit and detect
   await desktop.choose(0,false)
   assert.deepEqual(desktop.view.data,server.data)
 })
+
+test('12-week plans survive offline restart and reject overlapping cycles across devices',async()=>{
+  const {server,mac,phone}=journal()
+  const a=await mac.launch(),b=await phone.launch()
+  const cycle=(key,start)=>{
+    const id='cycle-'+key.repeat(32)
+    return {id,type:'twelveWeekPlan',before:null,value:{id,start,goals:[]}}
+  }
+  const first=cycle('a','2026-12-28'),other=cycle('b','2027-03-21')
+  phone.online=false
+  await b.enqueue(other)
+  await a.enqueue(first)
+  await a.sync()
+  phone.online=true
+  const reopened=await phone.launch()
+  assert.equal(reopened.view.conflicts.length,1)
+  assert.match(reopened.view.conflicts[0].goalLinkError,/overlap/)
+  assert.equal(reopened.view.data.twelveWeekPlans[other.id],undefined)
+  await reopened.choose(0,false)
+  const next=cycle('c','2027-03-29')
+  await reopened.enqueue(next)
+  await reopened.sync()
+  const goal={id:'abc',title:'Read',tactics:[{id:'xyz',title:'Visit library',frequency:'once',weeks:[1]}]}
+  const edit={...first,before:first.value,value:{...first.value,goals:[goal]}}
+  await a.enqueue(edit)
+  await a.sync()
+  assert.deepEqual(server.data,{...sample,twelveWeekPlans:{[first.id]:edit.value,[next.id]:next.value}})
+  await reopened.enqueue({...edit,value:{...edit.value,goals:[{...goal,title:'Study'}]}})
+  await reopened.sync()
+  assert.equal(reopened.view.conflicts.length,1)
+  await reopened.choose(0,false)
+  assert.deepEqual(reopened.view.data,server.data)
+})

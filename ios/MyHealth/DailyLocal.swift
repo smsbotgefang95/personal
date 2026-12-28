@@ -110,6 +110,17 @@ struct DailyHistory: Codable, Equatable, Sendable {
                     max(extraStops[date] ?? "", after.map(\.time).max() ?? "")
             }
         }
+        // Preserve any manually recorded trips without a matching log entry.
+        let before = old?.nightTripDay
+        let after = new?.nightTripDay
+        if before != after {
+            for day in [before, after].compactMap({ $0 }) {
+                let logged = events.lazy.filter { $0.nightTripDay == day }.count
+                let recorded = Int(fields(day)["nightUrination"] ?? "") ?? 0
+                let total = max(recorded, logged) + (day == after ? 1 : -1)
+                days[day, default: Self.blank]["nightUrination"] = String(total)
+            }
+        }
         events.removeAll { $0.kind == item.kind && $0.id == item.id }
         if let new { events.append(new) }
     }

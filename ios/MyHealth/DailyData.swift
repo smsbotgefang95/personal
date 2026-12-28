@@ -46,12 +46,34 @@ struct DailyDraft: Codable {
         changes[name] ?? fields[name] ?? ""
     }
 
+    // Suggestions belong only to the editor until the user saves.
+    private var clearedDefaults: Set<String>?
+
+    var checkIn: DailyDraft {
+        guard let stamp = DailyDate.date(date) else { return self }
+        let weekday = DailyDate.calendar.component(.weekday, from: stamp)
+        let weekend = weekday == 1 || weekday == 7
+        var result = self
+        var keys = ["sleepOnTime", "wakeOnTime", "sleepTracked", "workout"]
+        if !weekend { keys += ["stretch", "footbath", "massage"] }
+        for key in keys {
+            guard fields[key] == "", changes[key] == nil, clearedDefaults?.contains(key) != true else { continue }
+            result.edit(key, weekend && key == "workout" ? "NA" : "Yes")
+        }
+        return result
+    }
+
     var conflicts: [String] {
         changes.keys.filter { base[$0] != fields[$0] }.sorted()
     }
 
     mutating func edit(_ key: String, _ value: String) {
         guard let remote = fields[key] else { return }
+        if value.isEmpty {
+            clearedDefaults = (clearedDefaults ?? []).union([key])
+        } else {
+            clearedDefaults?.remove(key)
+        }
         if value == remote {
             changes[key] = nil
             base[key] = nil
@@ -96,7 +118,7 @@ enum DailyKind: String, Identifiable {
     case water = "Water", urine = "Urine"
     var id: String { rawValue }
     var minimum: Int { self == .water ? 1 : 5 }
-    var presets: [Int] { self == .water ? [150, 250, 300] : [150, 250, 350] }
+    var presets: [Int] { self == .water ? [150, 250, 500] : [150, 250, 350] }
 
     func event(_ amount: Int, at date: Date, color: String = "", urgency: String = "") -> DailyEvent {
         DailyEvent(date: DailyDate.day(date), time: DailyDate.time(date),
@@ -108,6 +130,11 @@ enum DailyKind: String, Identifiable {
 extension DailyEvent {
     var kind: DailyKind { amountMl == nil ? .urine : .water }
     var amount: Int { amountMl ?? volumeMl ?? 0 }
+
+    var nightTripDay: String? {
+        guard kind == .urine else { return nil }
+        return DailyDate.trackingDay(date, time: time)
+    }
 
     var validForLogging: Bool {
         guard DailyDate.date(date).map(DailyDate.day) == date,
