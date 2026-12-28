@@ -117,10 +117,10 @@ window.LifeCompassDashboard = function lifeDashboard({
     const top = window.orderLifeAreas(ranked.filter(r=>r.share>0).slice(0,2),r=>r.name)
     const overviewHidden=(window.homeLayout||[]).includes('-overview')
     const direction=!overviewHidden && goals.vision?.title
-    const goalsLink='<div class="lc-directions">'+btn('vision',I('sun',22)+
+    const planningLinks='<div class="lc-directions">'+btn('vision',I('sun',22)+
       '<span class="lc-copy"><strong>Life Vision</strong>'+
       (direction?'<span>'+esc(short(direction,120))+'</span>':'')+'</span>'+I('right',17),'lc-direction')+
-      link('vision',!overviewHidden && active.length?num(active.length,'active goal'):'Goals','periods')+'</div>'
+      link('twelveWeekPlan','12-Week Plan')+'</div>'
     const reminders=visible.slice(0,2).map(r=>{
       if(r.open==='dashReview')return r.reasons[0]
       return (r.group==='Follow-ups'?'Follow up on ':r.group==='Overdue decisions'?'Review ':'')+r.name
@@ -147,7 +147,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         ${extras[key]?'<small>'+esc(extras[key])+'</small>':''}
         ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
         ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return goalsLink+lifeFocus().compassHome({
+    return planningLinks+lifeFocus().compassHome({
       daily:()=>lifeFocus().dashboard(), mind:()=>legacy?.().mindCard?.(), joy:()=>legacy?.().joyCard?.(),
       future:()=>legacy?.().presentCard?.(), freedom:freedomCard, health:healthCard, rhythm:rhythmDashboard,
       values:()=>lifeValues().dashboard(), people:()=>relationships?.().dashboard(),
