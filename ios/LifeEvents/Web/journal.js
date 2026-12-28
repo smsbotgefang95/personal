@@ -165,7 +165,7 @@
   const untagged = () => ordered().filter(x => !x.entryTags.length)
   function tagNames() {
     const counts = new Map()
-    for (const {name} of replica.view.data.tagCatalog || []) {
+    for (const {name} of window.relationshipCatalog(replica.view.data) || []) {
       const key = name.toLowerCase()
       counts.set(key,{name,key,count:0})
     }
@@ -296,9 +296,9 @@
     input.type = 'hidden'
     const names = tagNames()
     const picker = mountTags(container, input.value, required, names)
-    let catalogKey = JSON.stringify(replica.view.data.tagCatalog)
+    let catalogKey = JSON.stringify(window.relationshipCatalog(replica.view.data))
     container.addEventListener('journal-catalog', () => {
-      const catalog = replica.view.data.tagCatalog
+      const catalog = window.relationshipCatalog(replica.view.data)
       const next = JSON.stringify(catalog)
       if (next === catalogKey) return
       picker.refreshTags(resolveTagAreas(catalog).catalog, tagGraph(catalog).paths)
@@ -4085,8 +4085,9 @@
     suggestions = undefined
     reflections = data.reflections
     meta.clear()
-    hierarchy = tagGraph(data.tagCatalog)
-    tagAreas = new Map(resolveTagAreas(data.tagCatalog).catalog.map(t=>[t.name.toLowerCase(),t.area]))
+    const catalog = window.relationshipCatalog(data)
+    hierarchy = tagGraph(catalog)
+    tagAreas = new Map(resolveTagAreas(catalog).catalog.map(t=>[t.name.toLowerCase(),t.area]))
     stories = data.events
       .filter((e) => !e.archived && !Journal.hidden(e, data))
       .map(story)

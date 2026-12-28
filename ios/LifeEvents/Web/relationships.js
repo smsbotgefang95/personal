@@ -8,7 +8,7 @@ window.relationshipGroupLabel = value => ({
   'Close friends': 'Close friend',
   Friends: 'Friend',
   Mentors: 'Mentor',
-  Colleagues: 'Coworker',
+  Colleagues: 'Colleague',
   'Business partners': 'Business partner',
   'Colleagues / business partners': 'Coworker / business partner',
 })[value] || value
@@ -19,6 +19,58 @@ function relationshipLabels(data) {
   for(const item of Object.values(data.relationshipOptions||{}))
     if(item && typeof item==='object') names.set(item.key,item.name)
   return key=>names.get(key)||window.relationshipGroupLabel(key)
+}
+
+// Keep existing option IDs stable even when display names change.
+function relationshipChoices(data) {
+  const defaults=['Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Mentee','Mentors','Colleagues','Business partners','Other']
+  const label=relationshipLabels(data)
+  const optionId=text=>'label:'+text.normalize('NFC').trim().toLowerCase()
+  const settings=data.relationshipOptions||{}
+  const standard=new Map(defaults.map(g=>[optionId(g==='Colleagues'?'Coworker':window.relationshipGroupLabel(g)),g]))
+  // Bring tag-only choices into People. The combined historical tag cannot
+  // tell us which role to assign, so keep it as a standalone journal tag.
+  for(const tag of data.tagCatalog||[]){
+    if(!tag.parents?.some(p=>p.toLowerCase()==='relationships')) continue
+    const id=optionId(tag.name)
+    if(id==='label:teacher & student'||id==='label:colleague'||standard.has(id)) continue
+    standard.set(id,tag.name)
+  }
+  const active=new Map(standard), removed=new Map()
+  for(const [id,value] of Object.entries(settings)){
+    if(value===false || value?.removed){
+      active.delete(id)
+      removed.set(value?.name?optionId(value.name):id,id)
+    } else if(typeof value==='string') active.set(id,standard.get(id)||value)
+    else if(value?.key) active.set(id,value.key)
+  }
+  const byName=new Map([...active].map(([id,g])=>[optionId(label(g)),id]))
+  return {label,optionId,settings,standard,active,removed,byName}
+}
+
+// Derive membership at read time. Never rewrite direct journal tags or the
+// stored catalog, including unrelated parent paths on shared Career tags.
+window.relationshipCatalog=function(data){
+  // Leave unrelated journals alone until they have a Relationships branch
+  // or a People option/profile. Generic names such as Other may be in use.
+  if(!data.tagCatalog?.some(t=>t.name.toLowerCase()==='relationships'||t.parents?.some(n=>n.toLowerCase()==='relationships')) &&
+    !Object.keys(data.relationshipOptions||{}).length &&
+    !Object.values(data.relationships||{}).some(r=>r.kind==='circle')) return data.tagCatalog||[]
+  const {active,label}=relationshipChoices(data)
+  const catalog=new Map()
+  for(const tag of data.tagCatalog||[]){
+    const parents=tag.parents?.filter(p=>p.toLowerCase()!=='relationships')
+    catalog.set(tag.name.toLowerCase(),parents?.length!==tag.parents?.length?{...tag,parents}:tag)
+  }
+  const root=catalog.get('relationships')||{name:'Relationships',area:'Social'}
+  catalog.set('relationships',{...root,managedRelationship:true})
+  for(const group of active.values()){
+    const name=label(group), id=name.toLowerCase()
+    if(id==='relationships') continue
+    const tag=catalog.get(id)||{area:root.area}
+    catalog.set(id,{...tag,name,parents:[...(tag.parents||[]),root.name],managedRelationship:true})
+  }
+  return [...catalog.values()]
 }
 
 function profileGroups(profile,display=window.relationshipGroupLabel) {
@@ -93,23 +145,9 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
     shared:{title:'Goal or experience',stage:'Stage',plan:'What we want to do',when:'Planned or actual date',reflection:'Looking back together'},
     review:{period:'Review period',joy:'Who brought me joy?',support:'Whom did I support?',closer:'Which relationships grew stronger?',care:'Which relationships did I neglect?',repair:'Whom could I thank, forgive or apologize to?',time:'How did I make time for loved ones?',become:'What kind of family member, friend or partner do I want to become?',practice:'How can I live my values and principles?'}
   }
-  const choices={group:['','Family','In-law','Relative','Close friends','Friends','Classmate','Student','Teacher',"Dad's friend",'Neighbor','Mentee','Mentors','Colleagues','Business partners','Other','Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
-  const defaults=choices.group.filter(g=>g && g!=='Custom')
-  const label=relationshipLabels(data)
+  const {label,optionId,settings,standard,active,removed,byName}=relationshipChoices(data)
   const groupsFor=profile=>profileGroups(profile,label)
-  const optionId=text=>'label:'+text.normalize('NFC').trim().toLowerCase()
-  const settings=data.relationshipOptions||{}
-  const standard=new Map(defaults.map(g=>[optionId(window.relationshipGroupLabel(g)),g]))
-  const active=new Map(standard), removed=new Map()
-  for(const [id,value] of Object.entries(settings)){
-    if(value===false || value?.removed){
-      active.delete(id)
-      removed.set(value?.name?optionId(value.name):id,id)
-    } else if(typeof value==='string') active.set(id,standard.get(id)||value)
-    else if(value?.key) active.set(id,value.key)
-  }
-  const byName=new Map([...active].map(([id,g])=>[optionId(label(g)),id]))
-  choices.group=['',...active.values(),'Custom']
+  const choices={group:['',...active.values(),'Custom'],stage:stages,rhythm:['','Weekly','Monthly','Occasionally']}
   const dates=['date','birthday','anniversary','occasion','together','talk','reminder','when']
   const checks=['mind','reconnect','done','expressed']
   const db=data.relationships||{}, name=p=>PeopleMerge.normalize(data,p||'')
@@ -424,6 +462,11 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       let id=adding?removed.get(target):byName.get(optionId(removing?v:state.renameOption))
       if(!adding&&!id) return notify('This option changed. Please reopen Relationship options.')
       if(!removing){
+        if(target==='label:relationships'||target==='label:teacher & student') return notify('That name is reserved for existing tags.')
+        if(/[#＃,，]/.test(text))
+          return notify('Choose one relationship name without a tag prefix or comma.')
+        if(!byName.has(target) && data.tagCatalog?.some(t=>optionId(t.name)===target) && !removed.has(target))
+          return notify('That name already belongs to a journal tag.')
         if(['label:custom','label:optional'].includes(target)||(byName.has(target)&&byName.get(target)!==id))
           return notify('That option already exists.')
         if(!adding && removed.has(target)) return notify('That name belongs to a removed option. Add it again to restore it.')

@@ -302,7 +302,9 @@ window.JournalPeople = (() => {
         for (const {name,path} of rows) {
           if (term && !path.some(part => key(part).includes(term))) continue
           const own = tagAreas.get(name.toLowerCase()) || ''
-          if (activeArea !== null && own !== activeArea) continue
+          // Shared Career tags also appear in the Social relationship branch.
+          const branchArea = key(path[0])==='relationships' ? tagAreas.get('relationships') : own
+          if (activeArea !== null && branchArea !== activeArea) continue
           const area = activeArea ?? (tagAreas.get(path[0].toLowerCase()) || '')
           let section = sections.get(area)
           if (!section) {

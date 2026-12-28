@@ -4079,7 +4079,7 @@ for (const phone of [true, false]) test('Add Person from People without a memory
   await click('rcNew', 'circle')
   const options = select('[name=group]').options
   assert.deepEqual(Array.from(options, o => o.textContent), [
-    'Optional', 'Business partner', 'Classmate', 'Close friend', 'Coworker', 'Custom', "Dad's friend", 'Family member', 'Friend', 'In-law', 'Mentee', 'Mentor', 'Neighbor', 'Other', 'Relative', 'Student', 'Teacher',
+    'Optional', 'Business partner', 'Classmate', 'Close friend', 'Colleague', 'Custom', "Dad's friend", 'Family member', 'Friend', 'In-law', 'Mentee', 'Mentor', 'Neighbor', 'Other', 'Relative', 'Student', 'Teacher',
   ])
   assert.equal(options[0].form.querySelector('[name=additionalGroups][value=Coach], [name=additionalGroups][value=Coachee]'), null)
   const groups = Array.from(options, o => o.value)
@@ -9172,4 +9172,52 @@ for(const phone of [true,false]) test('12-week plans keep cycles and tactic sche
   const {twelveWeekPlans,...rest}=data()
   assert.equal(Object.keys(twelveWeekPlans).length,2)
   assert.deepEqual(rest,before)
+})
+
+for (const phone of [true,false]) test('People manages the Relationships tag branch '+phone,async t=>{
+  const {remote,click,select,action,field,data}=await screen(t,phone)
+  await remote(d=>{
+    d.tagCatalog=[{name:'Relationships',area:'Social'},
+      ...['Stranger','Colleague','Teacher & Student','Friend'].map(name=>({name,area:'Social',parents:['Relationships']})),
+      {name:'Work',area:'Career'},{name:'Seller',area:'Career',parents:['Work']}]
+    d.relationshipOptions={'label:client':{key:'Client',name:'Seller',removed:false},
+      'label:student':{key:'Student',name:'Student',removed:true}}
+    d.relationships={p:{id:'p',kind:'circle',person:'Pat',group:'Colleagues',date:'2026-01-01'}}
+    d.events[0].entryTags='Teacher & Student, Colleague, Seller'
+  })
+  const original=copy(data())
+  await click('areas')
+  await click('tagManager')
+  const branch=()=>Array.from(select('.tm-browse').querySelectorAll('[data-path^="relationships › "]'),b=>b.dataset.value).sort()
+  const names=branch()
+  assert.ok(names.includes('Stranger') && names.includes('Seller') && names.includes('Teacher'))
+  assert.ok(!names.includes('Student') && !names.includes('Teacher & Student'))
+  assert.ok(action('tmSelect','Teacher & Student'))
+  assert.ok(select('[data-path="work › seller"]'))
+  await click('tmSelect','Stranger')
+  assert.equal(action('tmDelete'),null)
+  await click('rcOptions')
+  assert.deepEqual(Array.from(select('main').querySelectorAll('[data-rename-option]'),b=>b.dataset.renameOption).sort(),names)
+  assert.match(select('[data-rename-option="Colleague"]').textContent,/Colleague · 1/)
+  await click('rcRenameOption','Stranger')
+  field('relationshipOption','Acquaintance')
+  await click('rcSaveOption')
+  await click('rcRemoveOption','Friend')
+  field('relationshipOption','Partner')
+  await click('rcAddOption')
+  await click('back')
+  if(action('tmCancel')) await click('tmCancel')
+  assert.deepEqual(branch(),names.filter(n=>!['Friend','Stranger'].includes(n)).concat('Acquaintance','Partner').sort())
+  assert.deepEqual(data().tagCatalog,original.tagCatalog)
+  assert.deepEqual(data().events,original.events)
+  assert.deepEqual(data().relationships,original.relationships)
+  const current=branch()
+  await click('back')
+  await click('compose')
+  const w=select('main').ownerDocument.defaultView
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+  select('.lp-browse').click()
+  const dialog=select('.lp-browser')
+  assert.deepEqual(Array.from(dialog.querySelectorAll('button[title^="Relationships › "]'),b=>b.title.split(' › ').at(-1)).sort(),current)
+  assert.ok(dialog.querySelector('button[title="Work › Seller"]'))
 })
