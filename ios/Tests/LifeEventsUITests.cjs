@@ -1724,15 +1724,106 @@ for (const phone of [true,false]) {
   })
 }
 
+for (const phone of [true,false]) {
+  test('Life Vision edits the long-term statement in place without losing history or links, phone='+phone,async t=>{
+    const {remote,click,select,action,field,bridge,data}=await screen(t,phone)
+    const original={title:'Keep learning',why:'Time with family',changed:'2025-01-01',linkedIds:['first'],
+      history:[{title:'Earlier vision',changed:'2024-01-01',linkedIds:['older']}]}
+    await remote(d=>{
+      d.goals={vision:copy(original),'goal-a':{title:'Learn a language',horizon:'Annual',parentGoal:'vision',
+        status:'Active',area:'Intellectual',linkedIds:[],history:[]}}
+      d.valuesLibrary={'goal:vision':{refs:['value-a'],history:[]},
+        'value-a':{id:'value-a',kind:'value',title:'Curiosity',refs:[],history:[]}}
+    })
+    const before=copy(data())
+    await openAllTools(click)
+    await click('vision','statement')
+    const page=()=>select('#le-content').textContent
+    assert.equal(select('.le-navtitle').textContent,'Life Vision')
+    assert.match(page(),/Long-Term Aspirational Vision.*Keep learning.*36-Month Vision/s)
+    assert.doesNotMatch(page(),/Earlier vision|Curiosity|Learn a language|Planning periods|Link values|Alignment history|Walk <b>/)
+    for(const name of ['goalChild','pvEdit','read','values']) assert.equal(action(name),null)
+    const why=[...select('#le-content').querySelectorAll('summary')].find(el=>el.textContent.includes('Why it matters'))
+    assert.equal(why.closest('details').open,false)
+    why.click()
+    assert.match(why.closest('details').textContent,/Time with family/)
+    await click('goalEdit','vision')
+    assert.match(page(),/36-Month Vision/)
+    assert.equal(select('[name=why]').value,original.why)
+    field('title','Discard this draft')
+    await click('back')
+    assert.match(page(),/Keep learning/)
+    assert.deepEqual(data(),before)
+    assert.equal(bridge.pushes.length,0)
+    await click('goalEdit','vision')
+    field('title','继续学习\nEnjoy <b>travel</b>')
+    await click('goalSave')
+    assert.match(page(),/继续学习\s+Enjoy <b>travel<\/b>/)
+    const {history,...prior}=original
+    assert.deepEqual(data().goals.vision.history,[prior,...history])
+    assert.equal(data().goals.vision.why,original.why)
+    assert.deepEqual(data().goals.vision.linkedIds,original.linkedIds)
+    assert.deepEqual(data().goals['goal-a'],before.goals['goal-a'])
+    assert.deepEqual(data().valuesLibrary,before.valuesLibrary)
+    assert.deepEqual(data().events,before.events)
+  })
+
+  test('Life Vision opens from Dashboard with an independent, fixed 36-month target, phone='+phone,async t=>{
+    const {click,select,field,data,bridge}=await screen(t,phone)
+    await click('dashboard')
+    await click('vision','')
+    const page=()=>select('#le-content').textContent
+    assert.match(page(),/Long-Term Aspirational Vision.*36-Month Vision/s)
+    assert.doesNotMatch(page(),/Planning periods|Add supporting goal|Link values|Alignment history/)
+    assert.equal(bridge.pushes.length,0)
+    await click('goalEdit','vision36')
+    assert.match(page(),/Long-Term Aspirational Vision/)
+    const prompts=[...select('#le-content').querySelectorAll('summary')].find(el=>/questions|prompts/i.test(el.textContent))
+    assert.equal(prompts.closest('details').open,false)
+    const today=balanceDate(0)
+    const target=String(Number(today.slice(0,4))+3)+today.slice(4,7)
+    assert.equal(select('[name=targetMonth]').value,target)
+    field('title','Time to create')
+    await click('goalSave')
+    assert.match(page(),/Time to create/)
+    assert.ok(!data().goals?.vision?.title)
+    await click('goalEdit','vision36')
+    assert.equal(select('[name=targetMonth]').value,target)
+    const chosen=target==='2034-04'?'2035-04':'2034-04'
+    field('targetMonth',chosen)
+    field('title','Time to teach')
+    await click('goalSave')
+    const saved=copy(data())
+    assert.deepEqual(saved.vision36.history,[{title:'Time to create',targetMonth:target,changed:today}])
+    await click('goalEdit','vision36')
+    await click('goalSave')
+    assert.deepEqual(data(),saved)
+    await click('back')
+    await openAllTools(click)
+    await click('vision','statement')
+    assert.match(page(),/Time to teach/)
+    await click('goalEdit','vision36')
+    assert.equal(select('[name=targetMonth]').value,chosen)
+    assert.equal(select('[name=title]').value,'Time to teach')
+    field('targetMonth',target)
+    field('title','Discard')
+    await click('back')
+    assert.match(page(),/Time to teach/)
+    assert.deepEqual(data(),saved)
+  })
+}
+
 for (const phone of [true,false]) test('Vision history offline '+phone,async t=>{
   const {click,field,data,bridge,select}=await screen(t,phone)
   await openAllTools(click)
-  await click('vision','goals')
-  await click('vision','')
+  await click('vision','statement')
   bridge.offline=true
   await click('goalEdit','vision')
   field('title','Explore')
   await click('goalSave')
+  await click('back')
+  await click('vision','goals')
+  await click('vision','periods')
   await click('goalEdit','')
   field('title','Hike')
   field('steps','Train\nPack')
@@ -1774,13 +1865,15 @@ for (const phone of [true,false]) {
       }))
     })
     await openAllTools(click)
-    await click('vision','goals')
-    await click('vision','')
-    const periods=['Ten years','Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily']
-    assert.deepEqual([...select('.lc-horizons').children].map(b=>b.dataset.value),periods)
+    await click('vision','statement')
     await click('goalEdit','vision')
     field('title','Keep making things')
     await click('goalSave')
+    await click('back')
+    await click('vision','goals')
+    await click('vision','periods')
+    const periods=['Ten years','Five years','Three years','Annual','Quarterly','Monthly','Weekly','Daily']
+    assert.deepEqual([...select('.lc-horizons').children].map(b=>b.dataset.value),periods)
     const ids=['vision']
     for (const horizon of periods) {
       const parent=ids.at(-1)
@@ -1850,7 +1943,7 @@ for (const phone of [true,false]) {
     })
     await openAllTools(click)
     await click('vision','goals')
-    await click('vision','')
+    await click('vision','periods')
     await click('vision','Monthly')
     await click('goalEdit','')
     assert.equal(select('[name=horizon]').value,'Monthly')
@@ -1905,7 +1998,7 @@ for (const phone of [true,false]) {
     await click('back')
     await openAllTools(click)
     await click('vision','goals')
-    await click('vision','')
+    await click('vision','periods')
     assert.doesNotMatch(select('.le-plans').textContent,/Goals & commitments|How Goal Health works|Without support/)
     await click('back')
     await click('back')
@@ -1976,7 +2069,7 @@ async function goalDeletionScreen(t,phone) {
   })
   await openAllTools(click)
   await click('vision','goals')
-  await click('vision','')
+  await click('vision','periods')
   return ui
 }
 
@@ -2175,11 +2268,14 @@ for (const phone of [true,false]) {
     assert.equal(select('.lc-board').querySelectorAll('.lc-tile').length,7)
     assert.ok(action('people'))
     assert.match(select('.lc-vision').textContent,/Try hiking/)
-    assert.match(select('.lc-direction').textContent,/Be present · 1 active goal/)
+    assert.match(select('.lc-direction').textContent,/Be present/)
+    assert.match(action('vision','periods').textContent,/1 active goal/)
     await click('vision','')
+    assert.match(select('.le-plans').textContent,/Be present/)
+    await click('back')
+    await click('vision','periods')
     assert.ok(action('values'))
     assert.equal(select('.lc-horizons').children.length,8)
-    assert.match(select('.le-plans').textContent,/Be present/)
     await click('back')
     assert.equal(select('#le-journal').dataset.view,'dashboard')
     for (const key of ['vision','goals','commitments','balance','attention','growth','calendar']) {
@@ -2883,7 +2979,7 @@ test('Life story links completed goals without copying source records and permit
   const original=copy(data().goals)
   await openAllTools(click)
   await click('vision','goals')
-  await click('vision','')
+  await click('vision','periods')
   await click('lsAchieve','goal:goal-walk')
   assert.equal(select('[name=title]').value,'Walk every day')
   await click('lsSave')
@@ -5965,7 +6061,7 @@ for(const phone of [true,false]){
     assert.deepEqual(Array.from(root.querySelectorAll('.lc-plan-heading'),el=>el.textContent),['Life Foundation','Strategic Planning','Execution & Review'])
     assert.deepEqual(Array.from(root.querySelectorAll('.lc-cadence dt'),el=>el.textContent),['Yearly','Quarterly','Monthly','Weekly','Daily'])
     assert.deepEqual(actions('.lc-plan-group > button'),['values','pvEdit','vision','vision','lifePlan','strategies','actionPlan','reviewReflection'])
-    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['Values','Mission','Vision','Goals','Priorities','Strategies','Action Plan','Review and Reflection'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['Values','Mission','Life Vision','Goals','Priorities','Strategies','Action Plan','Review and Reflection'])
     assert.equal(select('[data-group=moreTools]').open,false)
     assert.deepEqual(actions('[data-group=moreTools] button'),[
       'lifeAssessment','rhWeek','lsFuture','drHome','relationships','lsJoy','haHome','fiHome','lsLearning',

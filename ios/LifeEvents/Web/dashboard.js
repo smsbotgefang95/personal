@@ -115,13 +115,12 @@ window.LifeCompassDashboard = function lifeDashboard({
     const counts = plans.filter(x=>x.met).length
     const next = calendar.find(x=>x.draft)||calendar.filter(x=>!x.saved && !x.legacy).sort((a,b)=>a.period.end.localeCompare(b.period.end))[0]
     const top = window.orderLifeAreas(ranked.filter(r=>r.share>0).slice(0,2),r=>r.name)
-    // The full goal hierarchy stays a single tap away even on a customized dashboard.
-    const direction=(window.homeLayout||[]).includes('-overview')?'':[
-      goals.vision?.title && short(goals.vision.title,120),
-      active.length && num(active.length,'active goal'),
-    ].filter(Boolean).join(' · ')
-    const goalsLink=btn('vision',`${I('visionTarget',22)}<span class="lc-copy"><strong>Vision &amp; goals</strong>
-      ${direction?'<span>'+esc(direction)+'</span>':''}</span>${I('right',17)}`,'lc-direction')
+    const overviewHidden=(window.homeLayout||[]).includes('-overview')
+    const direction=!overviewHidden && goals.vision?.title
+    const goalsLink='<div class="lc-directions">'+btn('vision',I('sun',22)+
+      '<span class="lc-copy"><strong>Life Vision</strong>'+
+      (direction?'<span>'+esc(short(direction,120))+'</span>':'')+'</span>'+I('right',17),'lc-direction')+
+      link('vision',!overviewHidden && active.length?num(active.length,'active goal'):'Goals','periods')+'</div>'
     const reminders=visible.slice(0,2).map(r=>{
       if(r.open==='dashReview')return r.reasons[0]
       return (r.group==='Follow-ups'?'Follow up on ':r.group==='Overdue decisions'?'Review ':'')+r.name
@@ -171,7 +170,7 @@ window.LifeCompassDashboard = function lifeDashboard({
         <div class="le-row">${btn('focusSave','Save priorities','le-go')}${action('focusCancel','Cancel')}</div></form>`
     }
     return box(`<h3>My life vision</h3>${story?`<p class="lc-prose">${esc(story.title)}</p>`:empty('What do you want your life to look like?')}
-      ${link('vision','Life Vision & Goals')}`)+
+      ${link('vision','Life Vision')}`)+
       box(`<h3>${esc(q.label)} · ${num(days,'day')} left</h3>
         ${priorities.length?`<ol>${priorities.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:empty('Choose up to three priorities for this quarter.')}
         ${action('focusEdit','Edit priorities')}
@@ -188,7 +187,7 @@ window.LifeCompassDashboard = function lifeDashboard({
       .map(name=>group(name,active.filter(x=>x.health===name))).join('')+note('Consistency reflects finished tracking periods. Goal completion stays manual.'))+
       box(`<h3>Milestones</h3>${milestoneGroup('Overdue',due.filter(m=>m.date<now))}${milestoneGroup('Next 30 days',due.filter(m=>m.date>=now))}
         ${note('Add optional dates in Edit goal. Completed milestones are excluded.')}`)+
-      `<div class="le-row">${action('goalEdit','Add goal')}${action('vision','Life Vision & Goals')}</div>`
+      `<div class="le-row">${action('goalEdit','Add goal')}${action('vision','All planning periods','periods')}</div>`
   }
   function commitments() {
     return note('Due soon means within three days. Only finished periods affect consistency.')+

@@ -2381,6 +2381,20 @@ body {
 /* Personal commitments */
 #le-journal .le-plans { overflow-wrap: anywhere }
 #le-journal[data-view="vision"] .le-plans > h2 { margin-top: 12px }
+#le-journal .lc-life-vision { display:grid; gap:clamp(28px,4cqw,38px) }
+#le-journal .lc-life-vision .le-split { gap:12px; align-items:baseline; flex-wrap:nowrap }
+#le-journal .lc-life-vision .le-link { min-height:40px; flex:none }
+#le-journal .lc-life-vision time { display:block; margin-top:4px; color:var(--body) }
+#le-journal .lc-life-vision .le-look { margin:10px 0 0; padding:clamp(16px,2.4cqw,24px) }
+#le-journal .lc-life-vision .le-look .lc-vision-text {
+  font:500 clamp(18px,2.1cqw,23px)/1.55 var(--book);
+}
+#le-journal .lc-life-vision .lc-vision-question { font:19px/1.45 var(--book); color:var(--body) }
+#le-journal .lc-life-vision summary { font-weight:580; line-height:1.55 }
+#le-journal .lc-life-vision ul { margin:0; padding-inline-start:20px; line-height:1.8 }
+#le-journal .lc-life-vision input { max-width:15em }
+#le-journal .lc-life-vision textarea { font-size:16px; line-height:1.6; resize:vertical }
+#le-journal .lc-life-vision .le-row { justify-content:flex-end }
 #le-journal .lc-horizons {
   margin-block: 12px;
   display: grid; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;
@@ -2467,9 +2481,13 @@ body {
 /* Dashboard overview and section details */
 #le-journal[data-view='dashboard'] #le-cover { min-height: 110px; padding-block: 14px }
 #le-journal[data-view='dashboard'] #le-content { padding-block: 18px 30px }
+#le-journal .lc-directions {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px; margin-bottom:12px;
+}
+#le-journal .lc-directions > .le-link { min-height:44px }
 #le-journal .lc-direction {
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; width:100%;
-  color:var(--pine); text-align:left; padding:12px 4px; margin-bottom:12px;
+  color:var(--pine); text-align:left; padding:12px 4px;
 }
 #le-journal .lc-direction .lc-copy > span:not(.lc-track) { display:block; color:var(--body); overflow-wrap:anywhere }
 #le-journal .lc-direction:hover { background:var(--shade) }

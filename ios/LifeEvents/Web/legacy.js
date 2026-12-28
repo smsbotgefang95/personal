@@ -695,7 +695,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
         id==='opportunities'?box('A horizon you choose',note('Ten years with two trips a year gives 20 possible trips. Use your own horizon for holidays, gatherings or traditions. This is a planning estimate.')):
         id==='readiness'?readiness():id==='independence'?business(entries):id==='transition'?
         box('A small trial',note('Link a Life Experiment, goal, commitment or Weekly Focus item under Link sources. Revisit your plan to record the outcome.')+
-          row(button('xpHome','My Life Experiments')+button('vision','Life Vision & Goals')+button('commitments','Personal Commitments')+button('fwOpen','Weekly Focus','fwWeek:'+now))):''
+          row(button('xpHome','My Life Experiments')+button('vision','Life Vision')+button('commitments','Personal Commitments')+button('fwOpen','Weekly Focus','fwWeek:'+now))):''
       const ages=id==='ageVision'?box('Choose a milestone',row([60,65,70,75,80,85].map(age=>{
         const old=entries.find(x=>+x.age===age)
         return button(old?'lsOpen':'lsAge','Age '+age,old?.id||String(age))

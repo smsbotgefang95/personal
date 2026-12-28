@@ -198,7 +198,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
       group('Connected priorities and intentions',work.filter(s=>s.key.startsWith('item:')&&refs(db[s.key]).length),activity)+
       group('Intentionally independent',plans.filter(s=>s.independent||db[s.key]?.independent),activity))+
       box('Connect a record',['Vision','Goal','Commitment','Weekly priority','Daily intention'].map(t=>group(t,work.filter(s=>s.type===t),activity)).join('')+
-        row(link('vision','Life Vision & Goals')+link('commitments','Personal Commitments')+link('fwOpen','Today & This Week','fwHome:'+now)))
+        row(link('vision','Life Vision')+link('commitments','Personal Commitments')+link('fwOpen','Today & This Week','fwHome:'+now)))
   }
   function integrity() {
     return note('Choose a value to reflect on. Only ratings you enter appear in trends.')+

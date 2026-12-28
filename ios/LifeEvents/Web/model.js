@@ -558,6 +558,15 @@ const Journal = (() => {
         data.deletedGoalIds = {...data.deletedGoalIds,[p.id]:true}
         continue
       }
+      // A fixed target month and its own history, independent of the goal hierarchy.
+      if (p.type === 'vision36') {
+        const v = p.value, other = data.vision36 ?? null
+        check(p.id === 'vision36' && typeof v.title === 'string' && v.title.trim() &&
+          validDate(v.targetMonth+'-01') && validDate(v.changed) && Array.isArray(v.history))
+        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        data.vision36 = v
+        continue
+      }
       if (p.type === 'goal') {
         check(/^(vision|goal-[a-f0-9]+)$/.test(p.id) && typeof p.value.title === 'string' &&
           Array.isArray(p.value.history) && Array.isArray(p.value.linkedIds))

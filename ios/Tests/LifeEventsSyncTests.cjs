@@ -718,3 +718,28 @@ test('fast Timeline sync skips a redundant pull and rebases a stale revision', a
   assert.equal(server.data.events[0].action, 'Call Alex')
   assert.equal(b.cache.pending.length, 0)
 })
+
+test('Offline 36-month vision merges separately from a long-term edit and detects competing edits',async()=>{
+  const vision={title:'Learn',linkedIds:['old'],history:[]}
+  const {server,mac,phone}=journal({...sample,goals:{vision}})
+  const desktop=await mac.launch(),mobile=await phone.launch()
+  const near={title:'Teach',targetMonth:'2029-12',changed:'2026-12-28',history:[]}
+  const op={type:'vision36',id:'vision36',before:null,value:near}
+  for (const bad of [{targetMonth:'2029-13'},{title:'  '},{changed:'bad'},{history:null}])
+    await assert.rejects(mobile.enqueue({...op,value:{...near,...bad}}))
+  phone.online=false
+  await mobile.enqueue(op)
+  const updated={...vision,title:'Learn and create'}
+  await desktop.enqueue({type:'goal',id:'vision',before:vision,value:updated})
+  await desktop.sync()
+  phone.online=true
+  const reopened=await phone.launch()
+  assert.deepEqual(server.data,{...sample,goals:{vision:updated},vision36:near})
+  assert.deepEqual(reopened.view.conflicts,[])
+  await desktop.enqueue({...op,value:{...near,title:'Travel'}})
+  await desktop.sync()
+  assert.equal(desktop.view.conflicts.length,1)
+  assert.deepEqual(desktop.view.conflicts[0].other,near)
+  await desktop.choose(0,false)
+  assert.deepEqual(desktop.view.data,server.data)
+})

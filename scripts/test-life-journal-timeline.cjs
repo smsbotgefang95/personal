@@ -968,7 +968,8 @@ for (const choice of ['use-remote', 'cancel']) {
       'goal-a': { title: 'Go outside', area: 'Health', status: 'Active', changed: '2024-04-10', history: [], linkedIds: ['first'] },
     }
     const { click, get, server, wait } = await screen(t, { data })
-    await openTool(click, 'vision')
+    await click('dashboard')
+    await click('vision','periods')
     await click('askDeleteGoal', 'goal-a')
     assert.equal(get('#le-delete-title').textContent, 'Delete “Go outside”?')
     server.beforePush = remote => { remote.goals['goal-a'].title = 'Walk in the woods' }
@@ -1877,4 +1878,36 @@ for (const phone of [false,true]) test('Search nests children in one Tag scope, 
   assert.match(get('#le-found').textContent, /^1 memory/)
   await click('searchExact','Running')
   assert.match(get('#le-found').textContent, /^1 memory/)
+})
+
+test('Life Vision keeps a 36-month draft on conflict and accepts the synced statement when chosen', async t => {
+  const data = fixture()
+  const original = structuredClone(data)
+  const { click, get, server, wait } = await screen(t, { data })
+  await click('dashboard')
+  await click('vision', '')
+  await click('goalEdit','vision36')
+  get('[name=title]').value = '  '
+  await click('goalSave')
+  assert.match(get('.le-error').textContent,/vision/)
+  get('[name=title]').value = 'Create'
+  get('[name=targetMonth]').value = ''
+  await click('goalSave')
+  assert.match(get('.le-error').textContent,/month/)
+  assert.equal(server.log.filter(r => r.method === 'POST').length,0)
+  get('[name=targetMonth]').value = '2030-01'
+  const synced = {title:'Travel',targetMonth:'2030-05',changed:'2027-05-10',history:[]}
+  server.beforePush = remote => { remote.vision36 = synced }
+  await click('goalSave')
+  await wait(() => get('#web-conflict').open, 'vision conflict')
+  assert.match(get('#web-field').textContent,/36-month vision/)
+  get('#web-cancel').click()
+  await wait(() => !get('#le-content').inert, 'keep editing')
+  assert.equal(get('[name=title]').value,'Create')
+  await click('goalSave')
+  await wait(() => get('#web-conflict').open, 'second vision conflict')
+  get('#web-use-remote').click()
+  await wait(() => !get('#le-content').inert, 'resolve vision')
+  assert.match(get('.lc-life-vision').textContent,/May 2030.*Travel/s)
+  assert.deepEqual(server.data,{...original,vision36:synced})
 })
