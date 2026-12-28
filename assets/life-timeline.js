@@ -13093,6 +13093,8 @@ window.CompassFlow = (() => {
   const cycles=()=>Object.values(replica.view.data.twelveWeekPlans||{}).sort((a,b)=>a.start.localeCompare(b.start))
   const weekNumbers=Array.from({length:12},(_,i)=>i+1)
   function tacticSchedule(t) {
+    if(t.frequency==='once')return 'Week '+t.weeks[0]
+    // Keep previously saved recurring tactics readable until explicitly rescheduled.
     const rate={once:'Once',weekly:'Weekly',daily:'Daily',multiple:t.count+' times/week'}[t.frequency]
     if(t.weeks.length===12)return rate
     const ranges=[]
@@ -13114,12 +13116,11 @@ window.CompassFlow = (() => {
       fields='<label class="le-field">'+prompt+'<textarea required name="title" rows="2">'+esc(item.title)+'</textarea></label>'
       if(kind==='goal') fields+='<details><summary>Questions to help me write</summary><p>What result do I want? How will I recognize it? Is it achievable in 12 weeks? How does it support my vision?</p></details>'
       else {
-        const options={once:'Once',weekly:'Every week',multiple:'Multiple times per week',daily:'Every day'}
-        fields+='<label class="le-field">How often?<select name="frequency">'+Object.entries(options).map(([k,v])=>
-          '<option value="'+k+'" '+(tactic.frequency===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
-          '<label class="le-field tw-count">Times per week<input type="number" name="count" min="2" step="1" value="'+(tactic.count||2)+'"></label>'+
-          '<fieldset><legend>Which weeks?</legend><label class="tw-all"><input type="checkbox" name="all" '+(tactic.weeks.length===12?'checked':'')+'> Every week</label>'+
-          '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="checkbox" value="'+w+'" '+(tactic.weeks.includes(w)?'checked':'')+'><span>'+w+'</span></label>').join('')+'</div></fieldset>'
+        const single=tactic.frequency==='once'
+        fields+='<fieldset><legend>Week</legend>'+
+          (single?'':'<p>Current schedule: '+tacticSchedule(tactic)+'. Choose a week to replace it.</p>')+
+          '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="radio" value="'+w+'" '+
+            (single && tactic.weeks[0]===w?'checked':'')+'><span>'+w+'</span></label>').join('')+'</div></fieldset>'
       }
     }
     return '<form class="le-form" id="tw-form" novalidate>'+fields+'<p class="le-error" role="alert"></p><div class="le-row">'+
@@ -13131,28 +13132,6 @@ window.CompassFlow = (() => {
     if(!form)return
     const f=form.elements
     if(f.start) f.start.oninput=()=>{form.querySelector('output').textContent=Journal.validDate(f.start.value)?'Ends '+longdate(cycleDate(f.start.value,83)):''}
-    if(!f.frequency)return
-    const weeks=[...form.querySelectorAll('[name=week]')]
-    const update=()=>{
-      const once=f.frequency.value==='once'
-      f.count.closest('label').hidden=f.frequency.value!=='multiple'
-      f.all.closest('label').hidden=once
-      f.all.checked=weeks.every(w=>w.checked)
-      form.querySelector('legend').textContent=once?'Which week?':'Which weeks?'
-    }
-    f.frequency.onchange=()=>{
-      if(f.frequency.value==='once') {
-        const first=weeks.find(w=>w.checked)||weeks[0]
-        weeks.forEach(w=>w.checked=w===first)
-      }
-      update()
-    }
-    f.all.onchange=()=>{weeks.forEach(w=>w.checked=f.all.checked);update()}
-    for(const w of weeks)w.onchange=()=>{
-      if(f.frequency.value==='once')weeks.forEach(other=>other.checked=other===w)
-      update()
-    }
-    update()
   }
   function twelveWeekPlan() {
     const list=cycles(),now=today(),edit=state.cycleEdit
@@ -13191,7 +13170,7 @@ window.CompassFlow = (() => {
       edit.goal=gid?plan.goals.find(g=>g.id===gid):{id:planId('aim'),title:'',tactics:[]}
       edit.add=kind==='goal'?!gid:!tid
       if(kind==='tactic')edit.tactic=tid?edit.goal.tactics.find(t=>t.id===tid):
-        {id:planId('tactic'),title:'',frequency:'weekly',weeks:weekNumbers}
+        {id:planId('tactic'),title:'',frequency:'once',weeks:[]}
     }
     const offset=scroller.scrollTop
     change('twelveWeekPlan',plan.id)
@@ -13217,14 +13196,14 @@ window.CompassFlow = (() => {
         items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]
       if(kind==='goal')next.goals=replace(plan.goals,{...goal,title})
       else {
-        const frequency=f.frequency.value
-        const weeks=new FormData($('#tw-form')).getAll('week').map(Number)
-        const t={...tactic,title,frequency,weeks}
-        if(frequency==='multiple') {
-          t.count=Number(f.count.value)
-          if(!remove && (!Number.isSafeInteger(t.count)||t.count<2))return fail('Enter a whole number of at least two.')
-        } else delete t.count
-        if(!remove && (!weeks.length || frequency==='once' && weeks.length!==1))return fail('Choose when to do this tactic.')
+        const week=Number(f.week.value)
+        if(!remove && !week && tactic.frequency==='once')return fail('Choose a week from 1 to 12.')
+        const t={...tactic,title}
+        if(week) {
+          t.frequency='once'
+          t.weeks=[week]
+          delete t.count
+        }
         next.goals=plan.goals.map(g=>g.id===goal.id?{...goal,tactics:replace(goal.tactics,t)}:g)
       }
     }

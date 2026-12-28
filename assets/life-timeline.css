@@ -3963,8 +3963,6 @@ body {
 #tw-form [hidden] { display:none }
 #tw-form fieldset { padding:0; border:none; margin:0 }
 #tw-form legend { font-weight:600; padding:0 }
-#tw-form .tw-all { display:flex; gap:8px; align-items:center; min-height:42px }
-#tw-form input[type=checkbox] { accent-color:var(--pine) }
 #tw-form .tw-weeks { display:grid; grid-template-columns:repeat(6,1fr); gap:6px }
 #tw-form .tw-weeks label { position:relative }
 #tw-form .tw-weeks input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
