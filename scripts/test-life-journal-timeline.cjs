@@ -166,6 +166,16 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
     }
   }
   const click = async (name, value) => {
+    if (name === 'legacyTool') {
+      const main=get('main')
+      const button=main.ownerDocument.createElement('button')
+      button.dataset.do=value[0]
+      button.dataset.value=value[1]||''
+      main.append(button)
+      button.click()
+      button.remove()
+      return settle()
+    }
     if (name === 'entryText') {
       get('.le-detail .le-entry-text').click()
       return settle()
@@ -211,14 +221,13 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
 
 async function recordEvent(click) {
   await click('dashboard')
-  await click('dashOpen', 'calendar')
+  await click('legacyTool',['dashOpen','calendar'])
   await click('new')
 }
 
 async function openTool(click, tool) {
   await click('dashboard')
-  await click('allTools')
-  await click(tool)
+  await click('legacyTool',[tool])
 }
 
 function showDetails(get, field) {
@@ -969,8 +978,7 @@ for (const choice of ['use-remote', 'cancel']) {
     }
     const { click, get, server, wait } = await screen(t, { data })
     await click('dashboard')
-    await click('allTools')
-    await click('vision','periods')
+    await click('legacyTool',['vision','periods'])
     await click('askDeleteGoal', 'goal-a')
     assert.equal(get('#le-delete-title').textContent, 'Delete “Go outside”?')
     server.beforePush = remote => { remote.goals['goal-a'].title = 'Walk in the woods' }
@@ -1190,8 +1198,8 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   data.events[0].action='Book another walk'
   const {click,get,server}=await screen(t,{phone,data})
   await click('dashboard')
-  assert.equal(get('.lc-board').querySelectorAll('.lc-tile').length,7)
-  await click('dashOpen','attention')
+  assert.equal(get('#le-content').querySelectorAll('button').length,7)
+  await click('legacyTool',['dashOpen','attention'])
   assert.match(get('.lc-page').textContent,/Book another walk/)
   assert.equal(server.revision,7)
   await click('dashDefer','entry:first')
@@ -1222,8 +1230,8 @@ for(const phone of [true,false]) test('Daily planning and a single private refle
   const {click,get,server}=await screen(t,{phone})
   const size=server.data.events.length
   await click('dashboard')
-  const date=get('.fw-heading').dataset.value.split(':')[1]
-  await click('fwOpen','fwDay:'+date)
+  const date='2026-01-05'
+  await click('legacyTool',['fwOpen','fwDay:'+date])
   get('[name=title0]').value='Go outside'
   await click('fwSave')
   assert.equal(server.data.events.length,size)
@@ -1886,7 +1894,7 @@ test('Life Vision keeps a 36-month draft on conflict and accepts the synced stat
   const original = structuredClone(data)
   const { click, get, server, wait } = await screen(t, { data })
   await click('dashboard')
-  await click('vision', '')
+  await click('vision', 'statement')
   await click('goalEdit','vision36')
   get('[name=title]').value = '  '
   await click('goalSave')

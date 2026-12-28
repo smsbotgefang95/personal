@@ -1,13 +1,12 @@
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
-  healthCard,freedomCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
+  state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
   adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
-  supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,disclosureRow,
+  supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
   const q = reviewPeriod('Quarterly',now)
   const inDays = (date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10)
   const days = Math.round((Date.parse(q.end)-Date.parse(now))/86400000)
-  const short = (str,n=55)=>Array.from(str).length>n?Array.from(str).slice(0,n).join('')+'…':str
   const note = text=>`<p class="le-mini">${esc(text)}</p>`
   const box = body=>`<article class="lc-box">${body}</article>`
   const empty = text=>`<p class="lc-empty">${esc(text)}</p>`
@@ -109,55 +108,6 @@ window.LifeCompassDashboard = function lifeDashboard({
   const bar = (value,target=null)=>`<span class="lc-track"><span style="width:${Math.min(100,value||0)}%"></span>${
     target==null?'':`<i style="left:${target}%"></i>`}</span>`
   const links = arr=>arr.map(x=>link('read',x.title,x.id)).join('')
-  function overview() {
-    cover('Dashboard',q.label+' · '+num(days,'day')+' left')
-    const notice = active.filter(x=>['At risk','Needs attention','No supporting commitments'].includes(x.health)).length
-    const counts = plans.filter(x=>x.met).length
-    const next = calendar.find(x=>x.draft)||calendar.filter(x=>!x.saved && !x.legacy).sort((a,b)=>a.period.end.localeCompare(b.period.end))[0]
-    const top = window.orderLifeAreas(ranked.filter(r=>r.share>0).slice(0,2),r=>r.name)
-    const overviewHidden=(window.homeLayout||[]).includes('-overview')
-    const direction=!overviewHidden && goals.vision?.title
-    const planningLinks='<div class="lc-directions">'+btn('vision',I('sun',22)+
-      '<span class="lc-copy"><strong>Life Vision</strong>'+
-      (direction?'<span>'+esc(short(direction,120))+'</span>':'')+'</span>'+I('right',17),'lc-direction')+
-      link('twelveWeekPlan','12-Week Plan')+'</div>'
-    const reminders=visible.slice(0,2).map(r=>{
-      if(r.open==='dashReview')return r.reasons[0]
-      return (r.group==='Follow-ups'?'Follow up on ':r.group==='Overdue decisions'?'Review ':'')+r.name
-    })
-    if(visible.length>2)reminders.push('+'+(visible.length-2)+' more')
-    const summary = {
-      vision:priorities.length?priorities:['Set priorities'],
-      goals:active.length?`${active.length} active · ${notice} ${notice===1?'needs':'need'} attention`:'Start with a goal',
-      commitments:plans.length?`${counts} of ${plans.length} targets met · ${plans.filter(r=>r.soon).length} due soon`:'Create a commitment',
-      balance:top.length?top.slice(0,2).map(r=>r.name+' '+Number(r.share.toFixed(1))+'%').join(' · '):'No tagged memories in 30 days',
-      attention:reminders.length?reminders:[waiting.length?waiting.length+' deferred':'No open reminders'],
-      growth:num(learned.length,'lesson')+' · '+num(bookmarked.length,'bookmark'),
-      calendar:next?`${next.kind} · ${next.label}`:'All current reviews saved',
-    }
-    const extras = {
-      goals:active.length?num(active.filter(x=>x.health==='On track').length,'goal')+' on track · '+due.length+' milestones due':'',
-      commitments:plans[0]?short(plans[0].p.title,35)+' · '+plans[0].count+' / '+plans[0].p.target:'',
-      balance:'Recorded activity · past 30 days',
-      growth:learned[0]?short(learned[0].lesson,70):num(decided.length,'decision'),
-    }
-    const tile = key=>btn('dashOpen',`<span class="lc-token">${I(sections[key][1],20)}</span>
-      <span class="lc-copy"><strong>${esc(title(key))}</strong>
-        ${[].concat(summary[key]).map(line=>'<span>'+esc(line)+'</span>').join('')}
-        ${extras[key]?'<small>'+esc(extras[key])+'</small>':''}
-        ${key==='balance' && top.length?bar(top[0].share,top[0].target):''}
-        ${key==='commitments' && plans.length?bar(plans[0].count*100/plans[0].p.target):''}</span>${I('right',17)}`,'lc-tile lc-'+key,key)
-    return planningLinks+lifeFocus().compassHome({
-      daily:()=>lifeFocus().dashboard(), mind:()=>legacy?.().mindCard?.(), joy:()=>legacy?.().joyCard?.(),
-      future:()=>legacy?.().presentCard?.(), freedom:freedomCard, health:healthCard, rhythm:rhythmDashboard,
-      values:()=>lifeValues().dashboard(), people:()=>relationships?.().dashboard(),
-      story:()=>legacy?.().dashboard(), books:()=>bookshelf?.().dashboard(),
-      dreams:()=>dreams?.().dashboard(), experiments:()=>experiments?.().dashboard(),
-      overview:()=>`<div class="lc-board">${tile('vision')}${tile('attention')}
-        ${disclosureRow('progress','Progress','<div class="lc-progress">'+
-          ['goals','commitments','balance','growth','calendar'].map(tile).join('')+'</div>')}</div>`
-    })
-  }
   function vision() {
     const story = goals.vision
     const prior = focus?.history||[]
@@ -234,7 +184,6 @@ window.LifeCompassDashboard = function lifeDashboard({
       ${action('new','Record event')}${action('dashOpen','Log completion','commitments')}${action('goalEdit','Add goal')}
       ${action('decide','Record decision')}${action('dashReview','Start reflection','Weekly:'+now)}</div>`)
   }
-  if (state.view==='dashboard') return overview()
   cover(title(state.ref),q.label+' · '+longdate(now))
   const views = {vision,goals:health,commitments,balance:balanceView,attention,growth,calendar:reviewCalendar}
   return `<div class="le-length lc-page">${views[state.ref]()}</div>`
