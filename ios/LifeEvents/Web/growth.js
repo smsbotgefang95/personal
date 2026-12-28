@@ -217,7 +217,7 @@ window.PersonalGrowth = (()=>{
       return select('filter','Current status',['All','Active','Completed','Paused','Abandoned'].map(s=>[s,statusName(s)]),filter)+
         note('Elapsed time includes pauses. Consistency uses full tracking periods while both the goal and the link were active.')+
         (ids.map(renderGoal).join('')||empty('No matching goals recorded.'))+
-        `<div class="le-row">${action('goalEdit','Add goal')}${action('vision','Life Vision & Goals')}</div>`
+        `<div class="le-row">${action('goalEdit','Add goal')}${action('vision','All planning periods','periods')}</div>`
     }
     function commitments() {
       if(!plans.length) return empty('No commitments yet. As tracking periods finish, your trends will appear here.')+link('commitments','Personal Commitments')

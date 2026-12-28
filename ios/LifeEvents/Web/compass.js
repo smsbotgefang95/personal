@@ -273,7 +273,7 @@ window.CompassFlow = (() => {
     const record = records.find(r=>r.id===(draft?.assessment||assessment||data.compassPlans?.[ref]?.assessment)) ||
       records.find(r=>r.priorities.length) || records[0] || null
     CompassPlan.mount(el,{today:now,areas:LifeAssessment.areas,record,plans,draft:copy(draft||null),
-      goals,commitments,openId:ref,onClose,onDraft,onDirection:()=>open('vision',''),
+      goals,commitments,openId:ref,onClose,onDraft,onDirection:()=>open('vision','periods'),
       onSave:p=>commit(p,'save'),onActivate:p=>commit(p,'activate'),
       onArchive:p=>confirmArchive(el,()=>commit(p,'archive'))})
   }

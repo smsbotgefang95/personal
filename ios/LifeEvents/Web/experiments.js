@@ -182,7 +182,7 @@ window.LifeExperiments=function({reviewPeriod,adjacentReview,state,getState,data
       m.set('meaning',['wbMeaning','Meaningful Time',''])
       m.set('weekly',['fwOpen','Weekly Focus','fwWeek:'+now])
       m.set('plans',['commitments','Personal Commitments',''])
-      m.set('vision',['vision','Life Vision & Goals',''])
+      m.set('vision',['vision','Life Vision',''])
     }
     for(const [group,items] of Object.entries(planningSources()))for(const s of items)m.set(s.key,[s.action,group+' · '+s.title,s.ref])
     for(const x of Object.values(data.dreams||{}))m.set('dream:'+x.id,['drDetail','Dream · '+x.title,x.id])
