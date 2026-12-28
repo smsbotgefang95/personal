@@ -323,6 +323,10 @@ const Journal = (() => {
     const update = p.occurrence ? {log:{...log,[p.occurrence]:p.value}} : {plan:p.value}
     data.commitments = {...data.commitments,[p.id]:{...record,...update}}
   }
+  // Compare calendar dates in UTC so daylight saving never changes a cycle's length.
+  function cycleOverlap(plans,cycle) {
+    return Object.values(plans).some(p=>p.id!==cycle.id && Math.abs(Date.parse(p.start)-Date.parse(cycle.start))<84*86400000)
+  }
   function project(cache) {
     const data = {
       ...cache.data,
@@ -558,7 +562,27 @@ const Journal = (() => {
         data.deletedGoalIds = {...data.deletedGoalIds,[p.id]:true}
         continue
       }
-      // A fixed target month and its own history, independent of the goal hierarchy.
+      if (p.type === 'twelveWeekPlan') {
+        const v=p.value, plans=data.twelveWeekPlans||{}, other=plans[p.id]??null
+        const text=x=>typeof x==='string' && x.trim()
+        const ids=new Set()
+        const unique=x=>text(x.id) && !ids.has(x.id) && ids.add(x.id)
+        check(/^cycle-[a-f0-9]{32}$/.test(p.id) && v.id===p.id && validDate(v.start) &&
+          Array.isArray(v.goals) && v.goals.every(g=>unique(g) && text(g.title) &&
+            Array.isArray(g.tactics) && g.tactics.every(t=>unique(t) && text(t.title) &&
+              ['once','weekly','multiple','daily'].includes(t.frequency) &&
+              (t.frequency!=='multiple' || Number.isInteger(t.count) && t.count>=2) &&
+              Array.isArray(t.weeks) && t.weeks.length && new Set(t.weeks).size===t.weeks.length &&
+              t.weeks.every(w=>Number.isInteger(w) && w>=1 && w<=12) &&
+              (t.frequency!=='once' || t.weeks.length===1))))
+        if (cycleOverlap(plans,v)) {
+          clash(index,p,'id',other,v,{goalLinkError:'Another plan overlaps these dates. Review the synced plans and choose a different start date.'})
+          continue
+        }
+        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        data.twelveWeekPlans={...plans,[p.id]:v}
+        continue
+      }
       if (p.type === 'vision36') {
         const v = p.value, other = data.vision36 ?? null
         check(p.id === 'vision36' && typeof v.title === 'string' && v.title.trim() &&
@@ -903,7 +927,7 @@ const Journal = (() => {
     patch,
     reflection,
     priorities,
-    goalHorizons, goalPath, canParentGoal, canSetGoalHierarchy,
+    cycleOverlap, goalHorizons, goalPath, canParentGoal, canSetGoalHierarchy,
     commitment, validPlan, frequencies, commitmentStates,
     validTargets,
     project,

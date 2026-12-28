@@ -195,6 +195,8 @@ window.LifeJournalWeb = (() => {
       type === "focus" ? "Choose which daily or weekly plan to keep." :
       type === "dashboardSetting" ? "Choose which dashboard change to keep." :
       type === "deleteGoal" ? "This goal changed on another device. Review the synced version before deleting." :
+      conflict.goalLinkError ? conflict.goalLinkError :
+      type === "twelveWeekPlan" ? "Choose which version of this 12-week plan to keep." :
       type === "vision36" ? "Choose which 36-month vision to keep." :
       type === "goal" ? "Choose which version of this vision or goal to keep." :
       type === "commitment" ? "Choose which version of this commitment to keep." :

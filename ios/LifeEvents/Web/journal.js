@@ -2349,6 +2349,151 @@
     }
     return {detail,tally,priorities,active}
   }
+  const cycleDate=(start,days)=>new Date(Date.parse(start)+days*86400000).toISOString().slice(0,10)
+  const cycleLabel=start=>[start,cycleDate(start,83)].map(d=>mo(d).slice(0,3)+' '+Number(d.slice(8))+', '+d.slice(0,4)).join(' – ')
+  const cycles=()=>Object.values(replica.view.data.twelveWeekPlans||{}).sort((a,b)=>a.start.localeCompare(b.start))
+  const weekNumbers=Array.from({length:12},(_,i)=>i+1)
+  function tacticSchedule(t) {
+    const rate={once:'Once',weekly:'Weekly',daily:'Daily',multiple:t.count+' times/week'}[t.frequency]
+    if(t.weeks.length===12)return rate
+    const ranges=[]
+    for(const w of t.weeks) {
+      if(ranges.at(-1)?.end===w-1)ranges.at(-1).end=w
+      else ranges.push({start:w,end:w})
+    }
+    return rate+' · Week'+(t.weeks.length===1?' ':'s ')+ranges.map(r=>r.start===r.end?r.start:r.start+'–'+r.end).join(', ')
+  }
+  function cycleForm() {
+    const {kind,goal,tactic,plan}=state.cycleEdit
+    const item=tactic||goal
+    let fields=''
+    if(kind==='dates') {
+      fields='<label class="le-field">Start date<input name="start" type="date" required value="'+plan.start+'"></label>'+
+        '<output>Ends '+longdate(cycleDate(plan.start,83))+'</output>'
+    } else {
+      const prompt=kind==='goal'?'What will I accomplish in 12 weeks?':'What action will I take?'
+      fields='<label class="le-field">'+prompt+'<textarea required name="title" rows="2">'+esc(item.title)+'</textarea></label>'
+      if(kind==='goal') fields+='<details><summary>Questions to help me write</summary><p>What result do I want? How will I recognize it? Is it achievable in 12 weeks? How does it support my vision?</p></details>'
+      else {
+        const options={once:'Once',weekly:'Every week',multiple:'Multiple times per week',daily:'Every day'}
+        fields+='<label class="le-field">How often?<select name="frequency">'+Object.entries(options).map(([k,v])=>
+          '<option value="'+k+'" '+(tactic.frequency===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+          '<label class="le-field tw-count">Times per week<input type="number" name="count" min="2" step="1" value="'+(tactic.count||2)+'"></label>'+
+          '<fieldset><legend>Which weeks?</legend><label class="tw-all"><input type="checkbox" name="all" '+(tactic.weeks.length===12?'checked':'')+'> Every week</label>'+
+          '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="checkbox" value="'+w+'" '+(tactic.weeks.includes(w)?'checked':'')+'><span>'+w+'</span></label>').join('')+'</div></fieldset>'
+      }
+    }
+    return '<form class="le-form" id="tw-form" novalidate>'+fields+'<p class="le-error" role="alert"></p><div class="le-row">'+
+      (item && !state.cycleEdit.add?btn('twDelete','Delete '+kind,'le-link le-delete'):'')+
+      btn('back','Cancel','le-ghost')+btn('twSave','Save','le-go')+'</div></form>'
+  }
+  function mountCycle() {
+    const form=$('#tw-form')
+    if(!form)return
+    const f=form.elements
+    if(f.start) f.start.oninput=()=>{form.querySelector('output').textContent=Journal.validDate(f.start.value)?'Ends '+longdate(cycleDate(f.start.value,83)):''}
+    if(!f.frequency)return
+    const weeks=[...form.querySelectorAll('[name=week]')]
+    const update=()=>{
+      const once=f.frequency.value==='once'
+      f.count.closest('label').hidden=f.frequency.value!=='multiple'
+      f.all.closest('label').hidden=once
+      f.all.checked=weeks.every(w=>w.checked)
+      form.querySelector('legend').textContent=once?'Which week?':'Which weeks?'
+    }
+    f.frequency.onchange=()=>{
+      if(f.frequency.value==='once') {
+        const first=weeks.find(w=>w.checked)||weeks[0]
+        weeks.forEach(w=>w.checked=w===first)
+      }
+      update()
+    }
+    f.all.onchange=()=>{weeks.forEach(w=>w.checked=f.all.checked);update()}
+    for(const w of weeks)w.onchange=()=>{
+      if(f.frequency.value==='once')weeks.forEach(other=>other.checked=other===w)
+      update()
+    }
+    update()
+  }
+  function twelveWeekPlan() {
+    const list=cycles(),now=today(),edit=state.cycleEdit
+    const plan=edit?.plan||list.find(x=>x.id===state.ref)||list.find(x=>cycleDate(x.start,83)>=now)||list.at(-1)||
+      {id:planId('cycle'),start:reviewPeriod('Weekly',now).start,goals:[]}
+    state.cycle=plan
+    const action=(a,label,id='')=>edit?'':btn(a,label,'le-link',id)
+    const dates=cycleLabel(plan.start)
+    cover('<h1>12-Week Plan</h1><div class="le-deck">'+(edit?dates:action('twDates',dates+I('pen',14)))+'</div>','',true)
+    const status=x=>x.start>now?'Upcoming':cycleDate(x.start,83)<now?'Previous':'Current'
+    const picker=edit?'':'<div class="le-split">'+link('vision','Life Vision','statement')+
+      (list.length?'<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
+        list.slice().reverse().map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+
+        action('twNext','+ Create next plan')+'</details>':'')+'</div>'
+    const goalCard=(g,i)=>{
+      const editing=edit?.goal?.id===g.id
+      const rows=g.tactics.map(t=>editing && edit.tactic?.id===t.id?cycleForm():
+        '<div class="tw-row"><span>'+esc(t.title)+'</span><small>'+tacticSchedule(t)+'</small>'+
+        action('twTactic','Edit',g.id+':'+t.id)+'</div>').join('')
+      return '<section><div class="le-split"><h2>Goal '+(i+1)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
+        (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
+        '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
+    }
+    return '<div class="le-length le-plans tw-plan">'+picker+(edit?.kind==='dates'?cycleForm():'')+
+      plan.goals.map(goalCard).join('')+(edit?.kind==='goal' && edit.add?'<div class="le-look">'+cycleForm()+'</div>':
+      action('twGoal',plan.goals.length?'+ Add another goal':'+ Add goal'))+'</div>'
+  }
+  function startCycleEdit(action,value) {
+    const list=cycles()
+    if(action==='twSelect') {state.ref=value;return render()}
+    const plan=action==='twNext'?{id:planId('cycle'),start:cycleDate(list.at(-1).start,91),goals:[]}:state.cycle
+    const [gid,tid]=value.split(':')
+    const kind=action==='twGoal'?'goal':action==='twTactic'?'tactic':'dates'
+    const edit={kind,plan,before:list.find(x=>x.id===plan.id)??null}
+    if(kind!=='dates'){
+      edit.goal=gid?plan.goals.find(g=>g.id===gid):{id:planId('aim'),title:'',tactics:[]}
+      edit.add=kind==='goal'?!gid:!tid
+      if(kind==='tactic')edit.tactic=tid?edit.goal.tactics.find(t=>t.id===tid):
+        {id:planId('tactic'),title:'',frequency:'weekly',weeks:weekNumbers}
+    }
+    const offset=scroller.scrollTop
+    change('twelveWeekPlan',plan.id)
+    state.cycleEdit=edit
+    render(offset)
+    const first=$('#tw-form input, #tw-form textarea')
+    first.focus({preventScroll:true})
+    first.scrollIntoView({block:'nearest'})
+  }
+  async function saveCycle(remove=false) {
+    const {kind,goal,tactic,plan,before}=state.cycleEdit
+    const f=$('#tw-form').elements
+    const fail=message=>{ $('#tw-form .le-error').textContent=message }
+    const next={...plan}
+    if(kind==='dates'){
+      next.start=f.start.value
+      if(!Journal.validDate(next.start)||next.start>'9999-09-30')return fail('Choose a valid start date.')
+      if(Journal.cycleOverlap(replica.view.data.twelveWeekPlans||{},next))return fail('These dates overlap another plan. Choose another start date.')
+    } else {
+      const title=f.title.value.trim()
+      if(!title && !remove)return fail('Enter a '+kind+'.')
+      const replace=(items,item)=>remove?items.filter(x=>x.id!==item.id):
+        items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]
+      if(kind==='goal')next.goals=replace(plan.goals,{...goal,title})
+      else {
+        const frequency=f.frequency.value
+        const weeks=new FormData($('#tw-form')).getAll('week').map(Number)
+        const t={...tactic,title,frequency,weeks}
+        if(frequency==='multiple') {
+          t.count=Number(f.count.value)
+          if(!remove && (!Number.isSafeInteger(t.count)||t.count<2))return fail('Enter a whole number of at least two.')
+        } else delete t.count
+        if(!remove && (!weeks.length || frequency==='once' && weeks.length!==1))return fail('Choose when to do this tactic.')
+        next.goals=plan.goals.map(g=>g.id===goal.id?{...goal,tactics:replace(goal.tactics,t)}:g)
+      }
+    }
+    if(!Journal.equal(before,next) && !await savePlanEdit({type:'twelveWeekPlan',id:plan.id,before,value:next}))return
+    undo()
+    state.ref=plan.id
+    render(state.offset)
+  }
   const visionTitles = {vision:'Long-Term Aspirational Vision', vision36:'36-Month Vision'}
   const visionRecord = id => id==='vision' ? goals().vision : replica.view.data.vision36
   function visionTargetMonth() {
@@ -2391,7 +2536,8 @@
       return '<section aria-labelledby="lc-'+id+'"><div class="le-split"><h2 id="lc-'+id+'">'+title+'</h2>'+
         (p?action:'')+'</div>'+month+'<div class="le-look">'+(editing?visionForm(id):statement)+'</div></section>'
     }
-    return '<div class="le-length le-plans lc-life-vision">'+section('vision')+section('vision36')+'</div>'
+    return '<div class="le-length le-plans lc-life-vision">'+section('vision')+section('vision36')+
+      (state.editVision?'':link('twelveWeekPlan','View 12-Week Plan'))+'</div>'
   }
   async function saveVision() {
     const id=state.editVision, before=state.original
@@ -2745,7 +2891,7 @@
       <summary><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${I('down',17)}</summary>
       ${body}</details>`
   }
-  const stepTitles={strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
+  const stepTitles={twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
   const visionSteps={statement:'Life Vision',goals:'Goals',periods:'All planning periods'}
   const strategicPeriods=Journal.goalHorizons.slice(0,Journal.goalHorizons.indexOf('Annual')+1)
   const actionPeriods=Journal.goalHorizons.slice(strategicPeriods.length)
@@ -2789,6 +2935,7 @@
         ['values','Values','heart'],['pvEdit','Mission','star','principle-mission'],
         ['vision','Life Vision','sun','statement']]],
       ['Strategic Planning',[
+        ['twelveWeekPlan','12-Week Plan','calendar'],
         ['vision','Goals','visionTarget','goals','10 years to 1 year'],
         ['lifePlan','Priorities','leaf'],['strategies','Strategies','grid']]],
       ['Execution &amp; Review',[
@@ -3541,6 +3688,7 @@
   let tagManager
   const manager = () => tagManager ??= createTagManager({areaIcon,badgePaint,reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
+    twelveWeekPlan,
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
@@ -5022,7 +5170,7 @@
           btn('theirs','Use synced version','le-ghost',i)+'</section>':
           replica.cache.pending[c.index]?.type==='financialPlan'?
           '<section class="le-saved"><h3>Private financial record</h3><p>Conflicting versions · Contents hidden</p>'+btn('mine','Use mine','le-go',i)+btn('theirs','Use synced version','le-ghost',i)+'</section>':
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'vision36' ? '36-Month Vision' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'twelveWeekPlan' ? '12-Week Plan' : replica.cache.pending[c.index]?.type === 'vision36' ? '36-Month Vision' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -5132,7 +5280,7 @@
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
-    if (renameField?.isConnected || saving || editor || state.editVision || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if (renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -5337,6 +5485,7 @@
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
+    if (v==='twelveWeekPlan') mountCycle()
     if (v === 'tagManager') {
       manager().filterBrowser()
       for (const el of main.querySelectorAll('[data-tm-art]')) paintTagArea(el,el.dataset.tmArt)
@@ -6113,6 +6262,16 @@
           break
         }
         case 'goalSave': return state.editVision?saveVision():saveGoal()
+        case 'twDates': case 'twNext': case 'twSelect': case 'twGoal': case 'twTactic':
+          return startCycleEdit(action,value)
+        case 'twSave': return saveCycle()
+        case 'twDelete': {
+          const current=state
+          const {goal,tactic}=state.cycleEdit
+          return confirmDeletion((tactic||goal).title,tactic?'Remove this tactic from the plan?':'Remove this goal and its tactics from the plan?',
+            'Delete',()=>{if(state===current && !saving)return saveCycle(true)})
+        }
+        case 'twelveWeekPlan':
         case 'strategies': case 'actionPlan': case 'reviewReflection':
         case 'allTools':
         case 'bookshelf':
@@ -6411,6 +6570,7 @@
   })
   app.addEventListener('submit', (event) => {
     event.preventDefault()
+    if (event.target.id==='tw-form') return run('twSave')
     if (event.target.id==='bk-form') return run('bkSave')
     if (event.target.id==='ls-form') return run('lsSave')
     if (event.target.id==='rc-form') return run('rcSave')
