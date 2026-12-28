@@ -78,7 +78,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
   function eligibleNewParents(list) {
     const tags = [...list.values()]
     const parents = parentKeys(tags)
-    return tags.filter(t=>parents.has(key(t.name)) && (!area || t.area === area))
+    return tags.filter(t=>!t.managedRelationship && parents.has(key(t.name)) && (!area || t.area === area))
   }
   function newParentOptions(list) {
     const names = eligibleNewParents(list).map(t=>t.name).sort((a,b)=>a.localeCompare(b))
@@ -95,14 +95,14 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         <option value="">All tags</option><option value="none" ${filterParent==='none'?'selected':''}>No parent</option>
         ${parentOptions(eligible,filterParent)}`
   }
-  function index(events) {
+  function index(events, catalog = window.relationshipCatalog(replica.view.data)) {
     const map = new Map()
     for (const e of events) for (const name of tags(e)) {
       const k = key(name)
       if (!map.has(k)) map.set(k, {name, count: 0})
       map.get(k).count++
     }
-    for (const t of resolveTagAreas(replica.view.data.tagCatalog).catalog)
+    for (const t of resolveTagAreas(catalog).catalog)
       map.set(key(t.name),{...t,count:map.get(key(t.name))?.count || 0})
     return map
   }
@@ -127,7 +127,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     let rows
     if (kind==='unused' || kind==='roots') {
       const parents = new Set([...list.values()].flatMap(t=>t.parents || []).map(key))
-      rows = [...list.values()].filter(t=>kind==='unused' ? !t.count : !t.parents?.length)
+      rows = [...list.values()].filter(t=>!t.managedRelationship && (kind==='unused' ? !t.count : !t.parents?.length))
         .sort((a,b)=>a.name.localeCompare(b.name)).map(t=>btn('tmSelect',
           '<strong>#'+esc(t.name)+'</strong> · '+t.count+' direct uses'+(parents.has(key(t.name))?' · Has children':''),
           'le-ghost tc-tag',t.name))
@@ -216,7 +216,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
   let links
   const children = (list,name) => [...list.values()].filter(t=>t.parents?.some(n=>key(n)===key(name))).map(t=>t.name)
   function linkForm(list,cancel) {
-    const names = [...list.values()].map(t=>t.name).filter(n=>key(n)!==key(source))
+    const names = [...list.values()].filter(t=>!t.managedRelationship).map(t=>t.name).filter(n=>key(n)!==key(source))
     names.sort((a,b)=>Number(links.original.has(key(b)))-Number(links.original.has(key(a))) || a.localeCompare(b))
     return `<h2>${links.children?'Children':'Parents'} of #${esc(source)}</h2>
       <p>Choose any number of tags. Parent searches include all descendants. Entries keep their original tags.</p>
@@ -276,9 +276,9 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     const graph = tagGraph(tags)
     const sections = new Map()
     for (const tag of tags) {
-      const area = tag.area || ''
-      if (!sections.has(area)) sections.set(area,new Map())
       for (const path of graph.paths(tag.name)) {
+        const area = key(path[0])==='relationships' ? list.get('relationships').area : tag.area || ''
+        if (!sections.has(area)) sections.set(area,new Map())
         let level = sections.get(area)
         for (const name of path) {
           const id = key(name)
@@ -376,6 +376,8 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     if (source) {
       const entry = list.get(key(source))
       if (!entry) return wrap('<p>Tag no longer available.</p>' + cancel)
+      if (entry.managedRelationship) return wrap('<h2>#'+esc(entry.name)+'</h2><p>Used in '+entry.count+' journal entries.</p>'+
+        btn('rcOptions','Manage relationships in People','le-go')+cancel)
       if (converting) return wrap(conversionForm(data,events,entry.count,cancel))
       return wrap(`<h2>#${esc(source)}</h2><p>Used in ${entry.count} journal entries.</p>
         ${btn('tmDelete','Delete Tag','le-ghost')}
@@ -385,7 +387,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
           <p>Parents · ${(entry.parents||[]).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <p>Children · ${children(list,source).map(n=>'#'+esc(n)).join(', ') || 'None'}</p>
           <div class="le-row">${btn('tmParents','Edit parents','le-ghost')}${btn('tmChildren','Edit children','le-ghost')}</div></section>
-        <div class="le-block">${resolveTagAreas(replica.view.data.tagCatalog).inherited.has(key(source))
+        <div class="le-block">${resolveTagAreas(window.relationshipCatalog(replica.view.data)).inherited.has(key(source))
           ? '<p>Life Area · '+esc(entry.area)+' · Inherited from parent tags. Edit the parent area or change the links.</p>'
           : areaPicker()+btn('tmSave','Preview area change','le-go')}</div>
         ${entry.count ? btn('tmConvert','Convert to People','le-ghost') : ''}
@@ -394,7 +396,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         <p class="le-mini">Choosing an existing tag merges the two. Duplicate tags appear only once.</p>
         <div class="le-row">${cancel}${btn('tmPreview','Preview changes','le-go')}</div>
         <h3>Merge into an existing tag</h3>
-        <div class="tm-options">${[...list.values()].filter(t=>key(t.name)!==key(source))
+        <div class="tm-options">${[...list.values()].filter(t=>!t.managedRelationship && key(t.name)!==key(source))
           .sort((a,b)=>a.name.localeCompare(b.name)).map(t=>btn('tmPick',esc(t.name),'le-ghost',t.name)).join('')}</div>`)
     }
     const sorted = [...list.values()].sort((a,b)=>
@@ -464,7 +466,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
           </svg><span><span class="tm-sr">Parent tags: </span>${t.parents.map(esc).join(', ')}</span></small>` : ''
         const caption = `<span class="tm-caption"><b><span>#</span>${esc(t.name)}</b>${t.isParent?'<small>Parent tag</small>':''}${parents}</span>
           <span class="tm-area">${esc(t.area || 'Unassigned')}</span>`
-        if (!group) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
+        if (!group || t.managedRelationship) return btn('tmSelect',caption+'<strong>'+t.count+' ›</strong>','tm-item',t.name,attrs)
         return `<label class="tm-item" data-value="${esc(t.name)}" ${attrs}><input type="checkbox" data-tag-choice ${group.ids.has(key(t.name))?'checked':''}>${caption}<strong>${t.count}</strong></label>`
       }).join('')}</div>`)
   }
@@ -558,7 +560,9 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     const {revision, pending, data} = replica.cache
     if (pending.length) return notify('Sync pending edits before previewing.')
     const batch = undo && last.batch
-    const events = visible(data,batch), list = index(events)
+    // Plan writes against stored links only. People supplies the display hierarchy.
+    const events = visible(data,batch), list = index(events,data.tagCatalog||[])
+    const managed = new Set(window.relationshipCatalog(data).filter(t=>t.managedRelationship).map(t=>key(t.name)))
     const rows = []
     const conversion = undo ? last.conversion : !batch && converting
     let label, catalog, assignmentChanges, mergeInfo, deletion
@@ -784,6 +788,12 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         add(e,Journal.entryTags(next.join(',')).join(', '))
       }
     }
+    if (catalog && !undo) {
+      const protectedLinks = tags => tags.filter(t=>managed.has(key(t.name)) ||
+        t.parents?.some(n=>key(n)==='relationships')).sort((a,b)=>key(a.name).localeCompare(key(b.name)))
+      if (!Journal.equal(protectedLinks(before),protectedLinks(catalog)))
+        return notify('Manage relationship names and membership in People.')
+    }
     if (catalog && !undo && tagGraph(catalog).cyclic()) return notify('A tag cannot be its own ancestor. Remove the circular link.')
     if (catalog && !undo && operation!=='tmDesignation') {
       const resolved = resolveTagAreas(catalog).catalog
@@ -811,7 +821,7 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     }
     if (action==='tmEnd') group = null
     if (action==='tmShown') {
-      for (const row of main.querySelectorAll('.tm-item:not([hidden])')) group.ids.add(key(row.dataset.value))
+      for (const row of main.querySelectorAll('label.tm-item:not([hidden])')) group.ids.add(key(row.dataset.value))
     }
     if (action==='tmAssign') return plan(false,group.mode==='tmDeleteMode'?'tmDelete':group.mode==='tmMergeMode'?'tmMerge':action)
     if (action==='tmCancel' && (group || (source && preview?.deletion && !preview.undo))) { preview = null; return render() }
