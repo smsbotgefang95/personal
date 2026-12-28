@@ -702,7 +702,7 @@
     const period = state.year + '-' + month
     const choices = Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0'))
     cover(browser?'Life areas':'Life Areas', totals(allByYear()) + ' in ' + state.year)
-    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+toolsLink()+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
+    return `<div class="le-split le-headrow"><div><h2>What you recorded</h2>${!browser ? '<div class="le-row">'+dashboardLink()+'</div>' : ''}<p class="le-mini">Each memory counts in every area you tagged.</p></div></div>
       <div class="le-stats"><strong>Life area</strong>
         <label>Month<span class="le-picker"><span>${names[Number(month) - 1]}</span>${I('down', 14)}${pick('areaMonth', choices, month, 'Month', m => names[Number(m) - 1], true)}</span></label>
         <label>Year<span class="le-picker"><span>${esc(state.year)}</span>${I('down', 14)}${pick('year', years(), state.year, 'Year', undefined, true)}</span></label>
@@ -2837,11 +2837,11 @@
     Social:['people','relationships'],Emotional:['lsJoy','wbWellbeing'],Spiritual:['values','wbMeaning'],
     'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
   }
-  const toolsLink = () => link('allTools','All Tools')
+  const dashboardLink = () => link('dashboard','Dashboard')
   const pageShortcut = content => '<div class="lc-shortcut">'+content+'</div>'
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
-    return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+toolsLink()+'</div>'
+    return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
   }
   function todayView() {
     state.asOf=today()
@@ -2918,37 +2918,23 @@
       '<h2 class="lc-plan-heading">Try an approach</h2><div class="lc-links">'+
       link('rhIdeal','Design my ideal week')+link('xpHome','Try an experiment')+'</div></div>'
   }
-  function allTools() {
-    state.asOf=today()
-    cover('All Tools','')
+  function dashboardTools(direction) {
     const sections=[
       ['Life Foundation',[
         ['values','Values','heart'],['pvEdit','Mission','star','principle-mission'],
-        ['vision','Life Vision','sun','statement']]],
+        ['vision','Life Vision','sun','statement',direction],
+        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','check',drafts.lifeAssessment?'draft':'']]],
       ['Strategic Planning',[
-        ['twelveWeekPlan','12-Week Plan','calendar']]],
+        ['twelveWeekPlan','12-Week Plan','calendar'],['drHome','Bucket List','star']]],
       ['Execution &amp; Review',[
         ['reviewReflection','Review and Reflection','clock']]]
     ]
     const steps=sections.map(([title,items])=>
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
       items.map(([key,label,icon,value,hint])=>
-        btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+(hint?'<small>'+hint+'</small>':'')+
+        btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+(hint?'<small>'+esc(hint)+'</small>':'')+
           I('right',17),'lc-tool',value)).join('')+'</section>').join('')
-    const group=(title,body)=>`<section><h3>${title}</h3><div class="lc-links">${body}</div></section>`
-    const more=group('Planning',assessmentLink()+link('rhWeek','Weekly activity')+
-      link('lsFuture','Future plans')+link('drHome','Bucket list'))+
-      group('Personal',link('relationships','Relationships')+link('lsJoy','Joy')+
-        (browser?'':link('haHome','Health')+link('fiHome','Finances')))+
-      group('Learning',link('lsLearning','Learning journal')+link('lessons','Lessons')+
-        link('decisions','Decisions')+link('xpHome','Experiments')+link('growth','Personal growth'))+
-      group('Journal',link('patterns','Patterns')+link('insights','Insights')+
-        link('legacy','My life story')+link('bookshelf','Bookshelf'))
-    const previous=link('vision','All planning periods','periods')+link('vision','Goals','goals')+
-      link('lifePlan','Priorities')+link('strategies','Strategies')+link('actionPlan','Action Plan')
-    return '<div class="le-length lc-directory">'+steps+
-      disclosureRow('previousPlanning','Previous Planning Tools','<div class="lc-links">'+previous+'</div>')+
-      disclosureRow('moreTools','More tools','<div class="lc-topics">'+more+'</div>')+'</div>'
+    return '<div class="le-length lc-directory">'+steps+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
@@ -3646,8 +3632,13 @@
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
     state.asOf = today()
-    const shortcut = state.view==='dashboard' ? pageShortcut(toolsLink()) : ''
-    return shortcut+window.LifeCompassDashboard({disclosureRow,healthCard:browser?null:health().dashboardCard,freedomCard:browser?null:freedom().dashboardCard,experiments,dreams,rhythmDashboard,bookshelf,legacy,relationships,lifeValues,lifeFocus,
+    if(state.view==='dashboard'){
+      cover('Dashboard',longdate(state.asOf))
+      const title=!(window.homeLayout||[]).includes('-overview') && goals().vision?.title
+      const chars=Array.from(title||'')
+      return dashboardTools(chars.length>120?chars.slice(0,120).join('')+'…':title)
+    }
+    return window.LifeCompassDashboard({
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
       balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
@@ -3695,7 +3686,7 @@
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
-    today: todayView, allTools, dashboard: lifeDashboard, dashSection: lifeDashboard,
+    today: todayView, dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
@@ -3776,7 +3767,7 @@
   const tabIcons = { today:'sun', dashboard:'home', timeline:'journal', people:'people', areas:'grid', year:'calendar' }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
-    const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='allTools')
+    const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='dashboard')
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
@@ -3795,7 +3786,7 @@
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:state.ref==='principle-mission'?'Mission':'Values & Principles',
       fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Day & week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      ...stepTitles, allTools:'All Tools', people:'People', dashboard:'Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      ...stepTitles, people:'People', dashboard:'Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -5807,7 +5798,7 @@
     if(action.startsWith('rc')) return relationships().act(action,value)
     if(action.startsWith('pv')) return lifeValues().act(action,value)
     if(action.startsWith('fw')) return lifeFocus().act(action,value)
-    if (action==='people' && state.view==='allTools') change('people')
+    if (action==='people' && state.view==='dashboard') change('people')
     else if (Object.hasOwn(navs, action)) home(action)
     else
       switch (action) {
@@ -6264,7 +6255,6 @@
         }
         case 'twelveWeekPlan':
         case 'strategies': case 'actionPlan': case 'reviewReflection':
-        case 'allTools':
         case 'bookshelf':
         case 'legacy':
         case 'values':
@@ -6712,7 +6702,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['actionPlan','reviewReflection','balance','balanceArea','commitments','follow','today','allTools','year','dashboard','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['actionPlan','reviewReflection','balance','balanceArea','commitments','follow','today','year','dashboard','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)
