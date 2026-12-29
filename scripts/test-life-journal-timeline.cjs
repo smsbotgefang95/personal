@@ -1161,6 +1161,16 @@ test('Monthly review '+decision+' keeps evidence and requires explicit journal s
   assert.equal(reflection.notes,Object.values(saved.plan.reviews)[0].notes)
 })
 
+for (const phone of [true, false]) test('Review is directly accessible from web navigation, phone=' + phone, async t => {
+  const { get, server } = await screen(t, { phone })
+  const review = get('#le-journal nav [data-do="year"]')
+  assert.equal(review.textContent.trim(), 'Review')
+  review.click()
+  assert.equal(get('#le-journal[data-view="year"] nav [aria-current="page"]').dataset.do, 'year')
+  assert.ok(get('#le-heading select'))
+  assert.equal(server.revision, 7)
+})
+
 for (const phone of [false,true]) test('Quarterly web review freezes Q4 and opens the plan in the next year, phone='+phone, async t=>{
   const {click,get,field,server} = await screen(t,{phone})
   await click('year')

@@ -10924,7 +10924,7 @@ window.CompassFlow = (() => {
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
   const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard'}
-  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas' } : {...primaryTabs,areas:'Life Areas',people:'People'}
+  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', year: 'Review', people: 'People', areas: 'Life areas' } : {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -14717,7 +14717,7 @@ window.CompassFlow = (() => {
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas' } : primaryTabs
+    const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', year: 'Review', areas: 'Life areas' } : primaryTabs
     const buttons = Object.keys(labels).map((k) =>
       btn(k, I(tabIcons[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
