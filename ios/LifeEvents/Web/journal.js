@@ -2608,7 +2608,7 @@
       (list.length?'<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
         list.slice().reverse().map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+
         action('twNext','+ Create next plan')+'</details>':'')+'</div>'
-    const goalCard=(g,i)=>{
+    const goalCard=g=>{
       const editing=edit?.goal?.id===g.id
       let nextNumber=1
       const rows=g.tactics.map(t=>{
@@ -2620,7 +2620,7 @@
           lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>'
       }).join('')
-      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g,plan.goals.length>1?i+1:null)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
+      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
     }
