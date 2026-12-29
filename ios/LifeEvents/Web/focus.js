@@ -406,11 +406,9 @@ window.LifeFocus = function lifeFocus({
     const questions=[...evening,...steps]
     const question=i=>text('answer'+i,questions[i],'',true)
     const answered=i=>!!draft?.fields?.['answer'+i]
-    const others=evening.map((_,i)=>i).filter(i=>i!==featuredPrompt&&!retiredPrompts.includes(i))
     const nextSteps=steps.map((_,i)=>evening.length+i)
-    return form(question(featuredPrompt)+
+    return form(question(featuredPrompt)+question(1)+
       retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
-      fold('More reflection questions',others.map(question).join(''),others.some(answered))+
       (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''),
       'Save to journal')+
       fold('My morning & evening summary',summary+row(open('fwTrack','Update follow-through')+

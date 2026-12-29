@@ -6299,11 +6299,10 @@ for(const phone of [true,false]){
     await setOldResult(click,select,'Unfinished')
     await click('back')
     await click('legacyTool',['fwOpen','fwEvening:'+date])
-    assert.deepEqual(visibleInputs('textarea'),['answer0'])
+    assert.deepEqual(visibleInputs('textarea'),['answer0','answer1'])
     assert.deepEqual(Array.from(select('#fw-form').querySelectorAll('textarea'),el=>el.name),
       [0,1].map(i=>'answer'+i))
     enter('answer0','Our walk')
-    select('[name=answer1]').closest('details').open=true
     enter('answer1','Leave time to talk')
     assert.equal(select('[name=area]'),null)
     assert.equal(select('[name=entryTags]'),null)
@@ -6315,7 +6314,7 @@ for(const phone of [true,false]){
     await click('back')
     await click('today')
     await click('legacyTool',['fwOpen','fwEvening:'+date])
-    assert.equal(select('[name=answer1]').closest('details').open,true)
+    assert.deepEqual(visibleInputs('textarea'),['answer0','answer1'])
     await click('fwSave')
     assert.equal(select('#le-journal').dataset.view,'today')
     const saved=data().events.filter(e=>e.focusDate===date)
