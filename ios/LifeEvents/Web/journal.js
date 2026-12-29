@@ -2479,7 +2479,7 @@
         '<select id="wr-week" aria-label="Choose week">'+options+'</select>'+arrow(1,'right')+
         btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+'</div>'
       return '<div class="le-length lc-page pg fw-page ws-page">'+weekNav+
-        reviewBody(plan,selected,weeks[week],start,percent,pct,summary)+reviewDrafts()+picker+'</div>'
+        reviewBody(plan,selected,start,percent,pct,summary)+reviewDrafts()+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&plan.goals.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
@@ -2566,7 +2566,7 @@
       reviewSaveRow(draft,saved)+reviewDrafts()+
       '<section class="wr-next"><h2>Next Cycle</h2>'+upcoming+'</section></div>'
   }
-  function reviewBody(plan,selected,next,start,percent,pct,summary){
+  function reviewBody(plan,selected,start,percent,pct,summary){
     const week=selected.n, id=plan.id+':'+week, key='cycleReview:'+id
     const saved=replica.view.data.cycleReviews?.[id]||null
     const draft=drafts[key], fields=draft?.fields||saved||{}
@@ -2583,10 +2583,8 @@
       (incomplete.length?'<details><summary>View '+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
         incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul></details>':'')+'</section>':''
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
-    const upcoming=next?'<section class="wr-next"><h2>Next Week</h2><p>Week '+next.n+' · '+longdate(cycleDate(start,7))+' – '+longdate(cycleDate(start,13))+
-      '</p><p>'+next.total+' tactic'+(next.total===1?'':'s')+' planned</p>'+link('reviewNext',"View Next Week’s Plan",next.n)+'</section>':''
     return reflection+'<div class="wr-status" role="status">'+
-      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'+summary+goals+upcoming
+      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'+summary+goals
   }
   const weeklyTimers=new Map(), weeklySaving=new Set()
   function weeklyRetry(){
@@ -6741,10 +6739,6 @@
           break
         }
         case 'saveCycleReview': return saveCycleReview()
-        case 'reviewNext':
-          change('weeklyScore',state.score.plan.id)
-          state.week=Number(value)
-          break
         case 'scoreWeek':
           state.week=Number(value)
           return render()
