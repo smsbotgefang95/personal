@@ -2382,11 +2382,9 @@
         fields+='<label class="le-field">Goal type<select name="goalType"><option value="">Unclassified</option>'+
           cycleGoalTypes.map(type=>'<option'+(item.goalType===type?' selected':'')+'>'+type+'</option>').join('')+'</select></label>'
       } else {
-        const single=tactic.frequency==='once'
-        fields+='<fieldset><legend>Week</legend>'+
-          (single?'':'<p>Current schedule: '+tacticSchedule(tactic)+'. Choose a week to replace it.</p>')+
-          '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="radio" value="'+w+'" '+
-            (single && tactic.weeks[0]===w?'checked':'')+'><span>'+w+'</span></label>').join('')+'</div></fieldset>'
+        fields+='<fieldset><legend>Weeks (select one or more)</legend>'+
+          '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="checkbox" value="'+w+'" '+
+            (tactic.weeks.includes(w)?'checked':'')+'><span>'+w+'</span></label>').join('')+'</div></fieldset>'
       }
     }
     return '<form class="le-form" id="tw-form" novalidate>'+fields+'<p class="le-error" role="alert"></p><div class="le-row">'+
@@ -2686,15 +2684,11 @@
         next.goals=replace(plan.goals,updated)
       }
       else {
-        const week=Number(f.week.value)
-        if(!remove && !week && tactic.frequency==='once')return fail('Choose a week from 1 to 12.')
-        const t={...tactic,title}
-        if(week) {
-          t.frequency='once'
-          t.weeks=[week]
-          if(t.completedWeeks)t.completedWeeks=t.completedWeeks.filter(w=>w===week)
-          delete t.count
-        }
+        const weeks=Array.from(f.week).filter(input=>input.checked).map(input=>Number(input.value))
+        if(!remove && !weeks.length)return fail('Choose at least one week.')
+        const t={...tactic,title,weeks}
+        if(t.frequency==='once' || t.frequency==='weekly')t.frequency=weeks.length===1?'once':'weekly'
+        if(t.completedWeeks)t.completedWeeks=t.completedWeeks.filter(w=>weeks.includes(w))
         next.goals=plan.goals.map(g=>g.id===goal.id?{...goal,tactics:replace(goal.tactics,t)}:g)
       }
     }
