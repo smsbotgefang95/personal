@@ -51,9 +51,9 @@ function fixture(t) {
 
 test('Today follows a standalone daily intention through every linked goal, vision and distinct principles and values', async t=>{
   const {find,ids,render,data,writes,goalIds}=fixture(t)
-  const focus=render('fwDay')
+  const focus=render('fwDay','goal-7')
   find('[name=title0]').value='Read chapter one'
-  find('[name=goal0]').value='goal-7'
+  assert.equal(find('.fw-slot select'),null)
   await focus.act('fwSave')
   assert.equal(writes.length,1)
   assert.deepEqual(Object.keys(data.focus),[day])
@@ -144,7 +144,7 @@ for(const [view,key,id] of [['fwWeek',week,'goal-6'],['fwDay',day,'goal-7']])
     assert.equal(find('[name=title0]').value,first.title)
     assert.equal(find('[name=title1]').value,data.goals[id].title)
     assert.equal(find('[name=goal1]').value,id)
-    assert.ok(find('[name=goal1]').closest('details').open)
+    assert.equal(find('[name=goal1]').type,'hidden')
     assert.equal(writes.length,0)
     await focus.act('fwSave')
     assert.equal(writes.length,1)
@@ -156,3 +156,27 @@ for(const [view,key,id] of [['fwWeek',week,'goal-6'],['fwDay',day,'goal-7']])
     assert.equal(find('[name=goal2]').value,'')
     assert.equal(find('[name=title2]').value,'Third')
   })
+
+test('Editing daily text retains all existing links without showing link controls', async t=>{
+  const {data,render,root,find}=fixture(t)
+  const item={id:'old',title:'Original',status:'Unfinished',goal:'goal-7',priority:'past-week',plan:'old-plan'}
+  data.focus[day]={items:[item],answers:[],history:[]}
+  const focus=render('fwDay')
+  assert.doesNotMatch(root.textContent,/Add optional links|Supporting goal|Weekly priority/)
+  assert.equal(find('.fw-slot select'),null)
+  find('[name=title0]').value='Edited'
+  await focus.act('fwSave')
+  assert.deepEqual({...data.focus[day].items[0]},{...item,title:'Edited'})
+})
+
+test('Weekly edits keep all saved links and expose only life area and progress selectors', async t=>{
+  const {data,render,root,find}=fixture(t)
+  const item={id:'first',title:'Original',status:'Unfinished',area:'',goal:'retired',quarter:'A & B',lesson:'old-lesson',plan:'old-plan'}
+  data.focus[week]={items:[item],answers:[],history:[]}
+  const focus=render('fwWeek')
+  assert.doesNotMatch(root.textContent,/Add optional links|Supporting goal/)
+  assert.deepEqual([...find('.fw-slot').querySelectorAll('select')].map(el=>el.name),['area0','status0'])
+  find('[name=title0]').value='Edited'
+  await focus.act('fwSave')
+  assert.deepEqual({...data.focus[week].items[0]},{...item,title:'Edited'})
+})
