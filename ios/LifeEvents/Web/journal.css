@@ -4106,15 +4106,15 @@ body {
   #le-journal .td-slots .le-review-prompt { padding-right:0 }
 }
 #le-journal .td-slots .fw-complete {
-  position:absolute; right:92px; top:0; display:grid; place-items:center;
+  position:absolute; left:4px; top:0; display:grid; place-items:center;
   width:44px; height:44px; padding:0; background:transparent; border:0;
 }
 #le-journal .fw-complete .fw-today-mark { border-radius:5px }
 #le-journal .fw-complete[aria-checked=true] .fw-today-mark { background:var(--pine); color:var(--ct) }
-#le-journal .td-slots .fw-slot:has(> .fw-complete) .le-review-prompt { padding-right:132px }
+#le-journal .td-slots .fw-slot:has(> .fw-complete) .le-review-prompt { padding-left:40px }
 @container (min-width:540px) {
-  #le-journal .td-slots .fw-slot:has(> .fw-complete) { padding-right:144px }
-  #le-journal .td-slots .fw-slot:has(> .fw-complete) .le-review-prompt { padding-right:0 }
+  #le-journal .td-slots .fw-slot:has(> .fw-complete) { padding-left:52px }
+  #le-journal .td-slots .fw-slot:has(> .fw-complete) .le-review-prompt { padding-left:0 }
   #le-journal .td-slots .fw-complete { top:5px }
 }
 @container (min-width:660px) {
