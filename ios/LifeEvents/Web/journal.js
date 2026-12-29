@@ -2485,8 +2485,9 @@
       const last=now===cycleDate(start,6)
       const links=link('weeklyScore','View Weekly Plan & Scorecard')+
         (last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
-      return todayView(now,summary+(goals?'<h2>This Week’s Tactics</h2>'+goals:link('scoreEdit','Edit 12-Week Plan',plan.id))+
-        '<div class="td-links">'+links+'</div>',week,start,plan)
+      const tactics=goals?'<h2>This Week’s Tactics</h2>'+goals:''
+      return todayView(now,summary+(goals?'':link('scoreEdit','Edit 12-Week Plan',plan.id))+
+        '<div class="td-links">'+links+'</div>',week,start,plan,tactics)
     }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
@@ -3100,7 +3101,7 @@
     dialog.showModal()
     task.focus()
   }
-  function todayView(now,execution,week,start,plan) {
+  function todayView(now,execution,week,start,plan,tactics='') {
     // The midpoint keeps the quarter stable when week one starts in December.
     const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
     const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2><ol>'+
@@ -3113,7 +3114,7 @@
       .map(x=>btn('read','<span><small>'+esc(journalTime(x))+'</small>'+esc(x.title)+'</span>'+I('right',16),'td-entry',x.id)).join('')
     const journal='<section class="td-journal"><div class="le-split"><h2>Today’s Journal</h2>'+
       (drafts.new?btn('write','Continue Journal','le-go'):'')+'</div>'+entries+'</section>'
-    return '<div class="le-length ws-page td-page">'+dates+goals+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+goals+tactics+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
