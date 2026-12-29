@@ -3110,11 +3110,7 @@
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
     const dates=week?'<p class="td-dates">Week '+week+' of 12 · '+shortDate(start)+' – '+shortDate(cycleDate(start,6))+'</p>':''
-    const entries=stories.filter(x=>x.date===now&&x.journal&&!meta.has(x.id))
-      .map(x=>btn('read','<span><small>'+esc(journalTime(x))+'</small>'+esc(x.title)+'</span>'+I('right',16),'td-entry',x.id)).join('')
-    const journal='<section class="td-journal"><div class="le-split"><h2>Today’s Journal</h2>'+
-      (drafts.new?btn('write','Continue Journal','le-go'):'')+'</div>'+entries+'</section>'
-    return '<div class="le-length ws-page td-page">'+dates+goals+tactics+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+goals+tactics+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'

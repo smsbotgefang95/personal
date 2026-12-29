@@ -4036,10 +4036,7 @@ body {
 #le-journal .td-page .ws-task[aria-checked=true] { color:var(--sub); text-decoration:line-through }
 #le-journal .td-links { display:flex; flex-wrap:wrap; gap:8px 18px }
 #le-journal .td-page .le-link { min-height:40px; text-align:left }
-#le-journal .td-page :is(.td-journal,.td-follow) { border-top:1px solid var(--edge); padding-top:18px }
-#le-journal .td-journal .le-split { margin-bottom:10px; gap:12px }
-#le-journal .td-entry { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left; min-height:46px; padding:8px 0; overflow-wrap:anywhere }
-#le-journal .td-entry small:not(:empty) { display:inline-block; min-width:78px; color:var(--sub); font-variant-numeric:tabular-nums }
+#le-journal .td-page .td-follow { border-top:1px solid var(--edge); padding-top:18px }
 #le-journal .td-page .td-follow p, #le-journal .td-empty p { color:var(--sub); margin:10px 0 4px }
 
 #le-journal .lc-cycle { padding:clamp(12px,3vw,22px); background:var(--soft); border-radius:var(--radius); font-size:15px }

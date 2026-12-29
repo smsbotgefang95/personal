@@ -6235,7 +6235,7 @@ for(const phone of [true,false]){
     assert.equal(action('follow'),null)
     assert.ok(select('#lc-reminders'))
     assert.ok(select('.td-page [data-do=fwOpen]'))
-    assert.ok(select('.td-journal'))
+    assert.equal(select('.td-journal'),null)
     assert.equal(select('#le-journal').dataset.view,'today')
     await click('legacyTool',['fwOpen','fwAlign:'+today])
     const label=(view,day)=>action('fwOpen',view+':'+day).textContent
@@ -9621,8 +9621,8 @@ for(const phone of [true,false])test('Today uses the active week and shares comp
   assert.equal(action('scoreCheck','c'),null)
   assert.ok(action('weeklyReview'))
   assert.equal(action('finalReview'),null)
-  assert.match(select('.td-journal').textContent,/8:15 AM/)
-  assert.doesNotMatch(select(".td-journal").textContent,/Write in Journal/)
+  assert.equal(select('.td-journal'),null)
+  assert.doesNotMatch(select('.td-page').textContent,/Today’s Journal|8:15 AM/)
   assert.doesNotMatch(select('.td-page').textContent,/Follow-ups|Lunch|Dinner together/)
   assert.equal(select('.fw-today, .lc-plan-trace'),null)
   assert.deepEqual(data(),before)
@@ -9637,7 +9637,7 @@ for(const phone of [true,false])test('Today uses the active week and shares comp
   await click('weeklyReview')
   assert.equal(select('.ws-score strong').textContent,'50%')
   await click('back')
-  assert.equal(select(".td-journal [data-do=write]"),null)
+  assert.equal(select('.td-journal'),null)
   assert.deepEqual(data().events,before.events)
   assert.deepEqual(data().relationships,before.relationships)
 })
@@ -9656,7 +9656,8 @@ test('Today handles empty weeks, closing days and inactive plans',async t=>{
     }
     if(age<0||age>83)assert.ok(action('twelveWeekPlan'))
     else assert.equal(select('.ws-score strong').textContent,'—')
-    assert.ok(select('.td-journal')&&!action('follow'))
+    assert.equal(select('.td-journal'),null)
+    assert.equal(action('follow'),null)
   }
   assert.equal(bridge.pushes.length,0)
 })
