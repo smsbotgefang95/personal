@@ -1,7 +1,7 @@
 'use strict'
 // Keep plans outside the journal until a reflection is explicitly saved.
 window.LifeFocus = function lifeFocus({
-  compassLinks,disclosureRow,
+  cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
   drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify,
@@ -22,6 +22,15 @@ window.LifeFocus = function lifeFocus({
   const day=store[dayKey(date)]
   const priorities=store[weekKey(date)]?.items||[]
   const intentions=day?.items||[]
+  const cycle=activeCycle(cycles(),date)
+  const number=cycle&&cycleWeek(cycle,date)
+  const options=cycle?.goals.flatMap((g,i)=>g.tactics.filter(t=>t.weeks.includes(number)).map(t=>({
+    key:[cycle.id,cycle.start,number,t.id].join('/'),label:'Goal '+(i+1)+' · '+t.title,t
+  })))||[]
+  function dailyScore(){
+    const done=intentions.filter(x=>x.status==='Completed').length
+    return note(intentions.length?done+' of '+intentions.length+' intentions completed · '+Math.round(100*done/intentions.length)+'%':'No intentions saved')
+  }
   const draftKey='focus:'+view+':'+(view==='fwWeek'?week.start:date)
   const draft=drafts[draftKey]
   const saved=stories.find(x=>x.raw.focusDate===date)
@@ -211,7 +220,7 @@ window.LifeFocus = function lifeFocus({
   const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function todayIntentions(){
     state.focusBase=draft?draft.base:store[key]||null
-    return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+planner(state.focusBase)+'</section>'
+    return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+dailyScore()+planner(state.focusBase)+'</section>'
   }
   // Index the original records so progress and links follow each draft move.
   const order=view==='fwDay'&&/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
@@ -243,6 +252,8 @@ window.LifeFocus = function lifeFocus({
       const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
       return `<div class="fw-slot">${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
+        ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent intention')}
+        ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',x.status==='Completed'?'✓ Completed':'Mark complete','le-link',order[i],'aria-pressed="'+(x.status==='Completed')+'"'):''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
@@ -268,7 +279,7 @@ window.LifeFocus = function lifeFocus({
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     const savedAnswers=isWeek&&!stale?planAnswers(latest,ahead):''
-    if(inline)return stale+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save intentions')
+    if(inline)return stale+note('Completing a linked intention also checks its weekly tactic. Adjust weekly checks separately.')+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save intentions')
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
@@ -372,7 +383,7 @@ window.LifeFocus = function lifeFocus({
     const next=adjacentReview({end:date},1)
     const reflectLabel=date===now?'Reflect on today':'Reflect on '+longdate(date)
     const reflection=eveningSummary()
-    return box('My intended day',items(intentions,describe,'No intentions saved.')+
+    return dailyScore()+box('My intended day',items(intentions,describe,'No intentions saved.')+
       planAnswers(day,morning)+
       row(open('fwDay','Daily direction')+open('fwTrack','Update results'))) +
       box('My ideal week', (ideal?note(ideal.title)+note(ideal.answers[0])+note(ideal.answers[weekday]||'Open day')+
@@ -387,7 +398,7 @@ window.LifeFocus = function lifeFocus({
     if(saved) return open('fwAlign','Evening alignment summary')+box('Saved to your journal',eveningSummary()+link('edit','Edit journal entry',saved.id))
     if(date>now) return note('Come back on this date to reflect.')
     if(data.events.some(e=>e.id==='daily-'+date)) return note('An entry already exists for this date. Check archived or hidden entries.')
-    const summary=items(intentions,describe,'You can reflect without planning your morning.')+
+    const summary=dailyScore()+items(intentions,describe,'You can reflect without planning your morning.')+
       planAnswers(day,morning)
     // Keep each prompt at its original index so drafts, lessons and next steps still round-trip.
     const questions=[...evening,...steps]
@@ -407,7 +418,7 @@ window.LifeFocus = function lifeFocus({
         open('fwAlign','Compare plans, time & reflection')))
   }
   function track() {
-    const cards=items(intentions,(x,i)=>{
+    const cards=dailyScore()+items(intentions,(x,i)=>{
       const p=periodData(x.plan,date)
       const logged=p?.logs.some(([,v])=>v.date===date||v.intentionId===x.id)
       const offer=x.status==='Completed' && p && date<=now
@@ -465,8 +476,17 @@ window.LifeFocus = function lifeFocus({
   }
   function restore() {
     const form=formEl()
-    if(!form||!draft) return
-    for(const el of form.elements) {
+    if(!form)return
+    for(const el of form.querySelectorAll('select[name^=tacticLink]')){
+      const title=form.elements.namedItem('title'+el.name.slice(-1))
+      const sync=()=>{
+        const option=options.find(o=>o.key===el.value)
+        title.readOnly=!!option
+        if(option)title.value=option.t.title
+      }
+      el.oninput=el.onchange=sync
+    }
+    if(draft)for(const el of form.elements) {
       if(!el.name) continue
       if(el.type==='checkbox') el.checked=draft.carry.includes(el.value)
       else if(Object.hasOwn(draft.fields,el.name)) {
@@ -476,6 +496,7 @@ window.LifeFocus = function lifeFocus({
         el.value=value
       }
     }
+    for(const el of form.querySelectorAll('select[name^=tacticLink]'))el.onchange()
   }
   function formValues(form) {
     const values=new FormData(form)
@@ -498,7 +519,7 @@ window.LifeFocus = function lifeFocus({
       next[a]=order[b]
       next[b]=order[a]
       values.set('slotOrder',next.join(''))
-      for(const key of ['title','goal','priority','plan']){
+      for(const key of ['title','goal','priority','plan','tacticLink']){
         const left=values.get(key+a),right=values.get(key+b)
         if(right===null)values.delete(key+a)
         else values.set(key+a,right)
@@ -564,6 +585,13 @@ window.LifeFocus = function lifeFocus({
       const title=field('title'+i)
       const links=isWeek?['goal','quarter','lesson','plan','area']:['goal','priority','plan']
       const info=Object.fromEntries(links.map(k=>[k,field(k+i)]))
+      if(!isWeek){
+        const ref=field('tacticLink'+i)
+        if(ref&&ref!==x?.tacticLink&&x?.status==='Completed')return warn('Reopen the completed intention before linking a different tactic.')
+        if(ref&&list.some(v=>v.tacticLink===ref))return warn('Choose each tactic only once per day.')
+        if(ref&&ref!==x?.tacticLink&&!options.some(o=>o.key===ref))return warn('Choose a current tactic.')
+        if(ref||x?.tacticLink)info.tacticLink=ref
+      }
       if(info.goal&&info.goal!==x?.goal&&!goalIds.includes(info.goal)) return warn('Choose an available goal or remove its link.')
       if(!isWeek&&!info.goal&&!Object.hasOwn(x||{},'goal')) delete info.goal
       if(!title) {
@@ -657,7 +685,7 @@ window.LifeFocus = function lifeFocus({
       if(!x||x.to||!Journal.equal(state.focusBase,day)) return notify('This intention changed. Reopen it to continue.')
       if(action==='fwStatus'||action==='fwToggle') {
         const toggle=action==='fwToggle'
-        if(toggle&&(view!=='today'||state.asOf!==now||!canToggle(x)))return
+        if(toggle&&(!inline||state.asOf!==now||!canToggle(x)))return
         const group=toggle?null:document.getElementById('fw-item-'+i)
         const status=toggle?(x.status==='Completed'?'Unfinished':'Completed'):group.querySelector('[name=status]').value
         if(!statuses.includes(status)||status===x.status) return
@@ -671,12 +699,20 @@ window.LifeFocus = function lifeFocus({
           if(target?.items.length>=3) return notify('That day already has three intentions.')
           if(drafts['focus:fwDay:'+to]) return notify('Finish the draft for the new day first.')
           const moved={...x,from:date,original:x.original||date,status:'Unfinished'}
+          if(moved.tacticLink&&(!cycle||cycleWeek(cycle,to)!==number))delete moved.tacticLink
+          if(moved.tacticLink&&target?.items.some(v=>v.tacticLink===moved.tacticLink))return notify('That tactic is already planned for this date.')
           changes[dayKey(to)]=version(target,[...(target?.items||[]),moved],target?.answers||['',''])
           update.to=to
         }
         if(drafts['focus:fwDay:'+date]) return notify('Save or discard your morning draft before changing results.')
         changes[key]=version(day,intentions.map((v,j)=>i===j?update:v),day.answers)
-        if(!await savePlanEdit(operation(changes))) return
+        const op=operation(changes)
+        const linked=options.find(o=>o.key===x.tacticLink)
+        if(x.tacticLink&&!linked&&status==='Completed')return notify('This tactic is no longer scheduled. Choose another tactic or make the intention independent.')
+        if(linked&&status==='Completed'&&!linked.t.completedWeeks?.includes(number)){
+          op.checkTactic={type:'tacticCheck',id:cycle.id,start:cycle.start,week:number,tactic:linked.t.id,title:linked.t.title,done:true}
+        }
+        if(!await savePlanEdit(op)) return
       } else if(action==='fwLog') {
         const p=periodData(x.plan,date)
         if(!p||x.status!=='Completed'||date>now||p.logs.some(([,v])=>v.date===date||v.intentionId===x.id)) return

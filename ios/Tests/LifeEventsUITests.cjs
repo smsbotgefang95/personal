@@ -9779,3 +9779,31 @@ for(const phone of [false,true])test('Apple Reminders on '+(phone?'phone':'Mac')
   assert.equal(calls.find(c=>c.action==='save'&&!c.id).due,'2031-02-03')
   assert.equal(bridge.pushes.length,0)
 })
+
+for(const phone of [true,false])test('Linked intentions and independent daily scores '+phone,async t=>{
+  const {click,select,field,remote,data}=await screen(t,phone)
+  const id='cycle-'+'a'.repeat(32),start=balanceDate(0)
+  await remote(d=>{d.twelveWeekPlans={[id]:{id,start,goals:[{id:'g',title:'Work',tactics:[
+    {id:'a',title:'Setup\nReview',frequency:'once',weeks:[1]},
+    {id:'b',title:'Later',frequency:'once',weeks:[2]}
+  ]}]}}})
+  await click('today')
+  assert.equal(select('.td-page').querySelectorAll('.ws-task').length,2)
+  const source=select('[name=tacticLink1]')
+  assert.equal(source.options.length,3)
+  field('title0','Payroll')
+  source.selectedIndex=2
+  source.dispatchEvent(new source.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.equal(select('[name=title1]').value,'Review')
+  await click('fwMove','1:0')
+  await click('fwSave')
+  assert.equal(data().focus['day:'+start].items[0].title,'Review')
+  await click('fwToggle','1')
+  assert.match(select('.td-intentions').textContent,/1 of 2 intentions completed · 50%/)
+  assert.equal(select('.ws-score strong').textContent,'0%')
+  await click('fwToggle','0')
+  assert.match(select('.td-intentions').textContent,/2 of 2 intentions completed · 100%/)
+  assert.equal(select('.ws-score strong').textContent,'50%')
+  await click('scoreCheck','a')
+  assert.equal(select('.ws-score strong').textContent,'100%')
+})

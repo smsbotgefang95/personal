@@ -2343,7 +2343,7 @@
   }
   const cycleDate=(start,days)=>new Date(Date.parse(start)+days*86400000).toISOString().slice(0,10)
   const cycleLabel=start=>[start,cycleDate(start,83)].map(d=>mo(d).slice(0,3)+' '+Number(d.slice(8))+', '+d.slice(0,4)).join(' – ')
-  const cycles=()=>Object.values(replica.view.data.twelveWeekPlans||{}).sort((a,b)=>a.start.localeCompare(b.start))
+  const cycles=()=>Object.values(replica.view.data.twelveWeekPlans||{}).map(Journal.splitTactics).sort((a,b)=>a.start.localeCompare(b.start))
   const weekNumbers=Array.from({length:12},(_,i)=>i+1)
   function tacticSchedule(t) {
     if(t.frequency==='once')return 'Week '+t.weeks[0]
@@ -2375,7 +2375,7 @@
           g.tactics.map(t=>'<label><input type="checkbox" name="tactic" value="'+esc(t.id)+'">'+esc(t.title)+' · '+tacticSchedule(t)+'</label>').join('')+
           '</section>').join('')+'</div></fieldset>'
     } else {
-      const prompt=kind==='goal'?'What will I accomplish in 12 weeks?':'What action will I take?'
+      const prompt=kind==='goal'?'What will I accomplish in 12 weeks?':'What action will I take? Enter one tactic per line.'
       fields='<label class="le-field">'+prompt+'<textarea required name="title" rows="2">'+esc(item.title)+'</textarea></label>'
       if(kind==='goal') {
         fields+='<label class="le-field">Goal type<select name="goalType"><option value="">Unclassified</option>'+
@@ -2695,6 +2695,7 @@
         next.goals=plan.goals.map(g=>g.id===goal.id?{...goal,tactics:replace(goal.tactics,t)}:g)
       }
     }
+    next.goals=Journal.splitTactics(next).goals
     if(!Journal.equal(before,next) && !await savePlanEdit({type:'twelveWeekPlan',id:plan.id,before,value:next}))return
     undo()
     if(state.view==='finalReview')change('twelveWeekPlan',plan.id)
@@ -3901,7 +3902,7 @@
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)+workLinks(key)
   const valuesPage=()=>lifeValues().page()
   function lifeFocus() {
-    return window.LifeFocus({compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
+    return window.LifeFocus({cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
       drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
   }

@@ -327,6 +327,24 @@ const Journal = (() => {
   function cycleOverlap(plans,cycle) {
     return Object.values(plans).some(p=>p.id!==cycle.id && Math.abs(Date.parse(p.start)-Date.parse(cycle.start))<84*86400000)
   }
+  // Stable IDs let two offline devices check different lines of a legacy tactic.
+  function splitTactics(plan) {
+    if(!plan)return plan
+    const ids=new Set(plan.goals.flatMap(g=>[g.id,...g.tactics.map(t=>t.id)]))
+    return {...plan,goals:plan.goals.map(g=>({...g,tactics:g.tactics.flatMap(t=>{
+      const lines=t.title.split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean)
+      if(lines.length<2)return [t]
+      return lines.map((title,i)=>{
+        let id=t.id
+        if(i){
+          id+='-line-'+(i+1)
+          while(ids.has(id))id+='-'
+          ids.add(id)
+        }
+        return {...t,id,title}
+      })
+    })}))}
+  }
   function project(cache) {
     const data = {
       ...cache.data,
@@ -529,6 +547,15 @@ const Journal = (() => {
         }
         const other=Object.fromEntries(keys.map(k=>[k,data.focus?.[k]||null]))
         if(!equal(other,p.before)&&!equal(other,p.value)) clash(index,p,null,other,p.value)
+        if(p.checkTactic){
+          check(p.checkTactic.type==='tacticCheck')
+          const result=project({data,pending:[p.checkTactic]})
+          if(result.conflicts.length){
+            clash(index,p,'id','Schedule changed',p.checkTactic.title,{goalLinkError:'Review the changed tactic before saving.'})
+            continue
+          }
+          data.twelveWeekPlans=result.data.twelveWeekPlans
+        }
         data.focus={...data.focus,...p.value}
         continue
       }
@@ -582,7 +609,7 @@ const Journal = (() => {
       }
       if (p.type === 'tacticCheck') {
         // Apply just one check to the latest plan, including after an offline restart.
-        const plans=data.twelveWeekPlans||{}, plan=plans[p.id]
+        const plans=data.twelveWeekPlans||{}, plan=splitTactics(plans[p.id])
         check(/^cycle-[a-f0-9]{32}$/.test(p.id) && Number.isInteger(p.week) && p.week>=1 && p.week<=12 &&
           typeof p.tactic==='string' && typeof p.done==='boolean')
         const goal=plan?.goals.find(g=>g.tactics.some(t=>t.id===p.tactic))
@@ -618,7 +645,7 @@ const Journal = (() => {
           clash(index,p,'id',other,v,{goalLinkError:'Another plan overlaps these dates. Review the synced plans and choose a different start date.'})
           continue
         }
-        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        if (!equal(splitTactics(other),p.before) && !equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
         data.twelveWeekPlans={...plans,[p.id]:v}
         continue
       }
@@ -961,7 +988,7 @@ const Journal = (() => {
     }
   }
   return {
-    Replica,
+    Replica,splitTactics,
     entryTags, publishReviewed, dailyPrompts, bulletNotes, reviewPrompt, styledReview, reviewRows, periodPrompt, answerHTML, reflectionHTML, lessonText, withoutDailyLesson, dailyText, focusPlanRef,
     patch,
     reflection,
