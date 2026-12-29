@@ -67,6 +67,45 @@ def ingest(rows, store):
     return len(updates)
 
 
+def _unique_links(transactions, choices):
+    """Resolve only complete, forced assignments within each overlapping date group."""
+    by_order = defaultdict(set)
+    for i, ids in choices.items():
+        for key in ids:
+            by_order[key].add(i)
+    unseen = set(choices)
+    while unseen:
+        stack = [unseen.pop()]
+        group, orders = {}, set()
+        while stack:
+            i = stack.pop()
+            group[i] = choices[i].copy()
+            for key in choices[i] - orders:
+                orders.add(key)
+                neighbors = by_order[key] & unseen
+                unseen.difference_update(neighbors)
+                stack.extend(neighbors)
+        if len(group) != len(orders) or any(transactions[i]["pending"] for i in group):
+            continue
+        if len(group) > 1 and (len({transactions[i]["accountId"] for i in group}) != 1
+                               or any(not transactions[i].get("authorizedDate") for i in group)):
+            continue
+        # A unique complete assignment must have a forced charge. Without one,
+        # following alternative edges would yield a cycle or no solution.
+        forced = []
+        while group:
+            i = next((i for i, ids in group.items() if len(ids) == 1), None)
+            if i is None:
+                break
+            key = group.pop(i).pop()
+            forced.append((i, key))
+            for other in by_order[key]:
+                if other in group:
+                    group[other].discard(key)
+        if not group:
+            yield from forced
+
+
 def annotate(data, store=None):
     try:
         state = (store or Orders()).load()
@@ -80,8 +119,8 @@ def annotate(data, store=None):
                 continue
             index[order["mask"], order["cents"]].append(order)
         masks = {a["id"]: a["mask"] for a in data["accounts"] if a["kind"] == "credit"}
-        candidates = defaultdict(list)
-        for t in data["transactions"]:
+        candidates = {}
+        for i, t in enumerate(data["transactions"]):
             if not re.search(r"\b(?:amazon|amzn)\b", t["name"], re.I):
                 continue
             matches = []
@@ -90,14 +129,13 @@ def annotate(data, store=None):
                 when = date.fromisoformat(t.get("authorizedDate") or t["date"])
                 if -1 <= (when - placed).days <= 7:
                     matches.append(order)
-            for order in matches:
-                candidates[order["id"]].append((t, matches))
+            if matches:
+                candidates[i] = {order["id"] for order in matches}
         count = 0
-        for entries in candidates.values():
-            t, matches = entries[0]
-            if len(entries) == len(matches) == 1 and not t["pending"]:
-                t["amazon"] = {k: matches[0][k] for k in ("items", "id")}
-                count += 1
+        for i, key in _unique_links(data["transactions"], candidates):
+            order = state["orders"][key]
+            data["transactions"][i]["amazon"] = {k: order[k] for k in ("items", "id")}
+            count += 1
         data["amazonSync"] = dict(updated=state["updated"], orders=len(state["orders"]), linked=count)
     except (storage.StorageError, OSError, ValueError, TypeError, KeyError):
         data["issues"].append("Amazon orders unavailable.")
