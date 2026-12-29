@@ -3950,7 +3950,7 @@ body {
 #le-journal .ws-track span { display:block; height:100%; border-radius:inherit; background:var(--score) }
 #le-journal .ws-track::after { content:''; position:absolute; left:85%; top:-3px; height:15px; width:2px; background:var(--ink) }
 #le-journal .td-quarter-goal + .td-quarter-goal { margin-top:14px }
-#le-journal .td-quarter-goal p { margin:0 }
+#le-journal .td-quarter-goal p { margin:0; font-size:16px }
 #le-journal .td-quarter-goal small, #le-journal .ws-goal small { display:block; text-transform:uppercase; letter-spacing:.09em; font-weight:650; color:var(--pine); margin-bottom:4px }
 #le-journal .ws-goal h3 { margin-bottom:9px; white-space:pre-wrap }
 #le-journal .ws-task { width:100%; padding:12px 2px; min-height:48px; display:flex; justify-content:flex-start; gap:12px; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; border-top:1px solid var(--edge); border-radius:0; font-size:16px; line-height:1.5 }
