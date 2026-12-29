@@ -6081,14 +6081,14 @@ for(const phone of [true,false]){
     const root=select('#le-journal'), initial=copy(data())
     const actions=selector=>Array.from(root.querySelectorAll(selector),b=>b.dataset.do)
     assert.equal(root.dataset.view,'timeline')
-    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','dashboard'])
+    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','dashboard','year'])
     assert.equal(select('details[data-group=tags], .le-tag-review'),null)
     await click('areas')
     assert.ok(action('dashboard'))
     await click('area',select('.le-area-name').dataset.value)
     assert.ok(action('haHome')&&action('dashboard'))
     await click('year')
-    assert.equal(select('nav [data-do=year]'),null)
+    assert.equal(select('nav [data-do=year][aria-current=page]').textContent.trim(),'Review')
     assert.ok(action('guide','Yearly'))
     assert.deepEqual(Array.from(root.querySelectorAll('[data-group=yearDetails] .lc-periods button'),b=>b.dataset.value),
       ['Weekly','Monthly','Quarterly'])
@@ -6146,8 +6146,13 @@ for(const phone of [true,false]){
         await click('back')
         assert.equal(root.dataset.view,view)
       }
-      assert.ok(action('back'))
-      await click('back')
+      if (name === "year") {
+        assert.equal(root.hasAttribute("data-child"),false)
+        await click("dashboard")
+      } else {
+        assert.ok(action("back"))
+        await click("back")
+      }
       assert.equal(root.dataset.view,'dashboard')
     }
     assert.equal(root.dataset.view,'dashboard')
@@ -6203,7 +6208,7 @@ for(const phone of [true,false]){
     assert.equal(root.dataset.view,'dashboard')
     assert.deepEqual(current(),['dashboard'])
     await click('year')
-    assert.deepEqual(current(),['dashboard'])
+    assert.deepEqual(current(),['year'])
     assert.ok(select('[data-group=periods]'))
     await click('guide','Weekly')
     assert.equal(action('allTools'),null)
