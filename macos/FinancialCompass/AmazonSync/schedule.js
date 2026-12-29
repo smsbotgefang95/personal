@@ -39,6 +39,14 @@ async function scan(state) {
     if (!page.years.length) throw Error('YEAR');
     state.years = page.years.filter(y=>y<year);
   }
+  // Some Your Orders layouts omit the Next link in the server HTML.
+  if (page.count != null) {
+    page.next = cursor.offset + 10 < page.count ? cursor.offset + 10 : null;
+  } else if (page.next == null && page.ids.length >= 9) {
+    page.next = cursor.offset + 10;
+  }
+  const signature = await fingerprint(page.ids.join(','));
+  if (cursor.previous === signature) throw Error('PAGE');
   let known = 0;
   for (const id of page.ids) {
     const key = await fingerprint(id);
@@ -56,10 +64,10 @@ async function scan(state) {
   if (page.next !== null && (!Number.isSafeInteger(page.next) || page.next <= cursor.offset)) throw Error('PAGE');
   if (page.next === null && page.count > cursor.offset + 10) throw Error('PAGE');
   if (recent) {
-    state.recent = page.next && known < page.ids.length ? {offset:page.next} : null;
+    state.recent = page.next && known < page.ids.length ? {offset:page.next,previous:signature} : null;
     state.due = now + interval;
   } else if (page.next) {
-    state.history = {year,offset:page.next};
+    state.history = {year,offset:page.next,previous:signature};
   } else if (state.years.length) {
     state.history = {year:state.years.shift(),offset:0};
   } else state.done = true;
@@ -77,6 +85,11 @@ async function launch(manual=false) {
   try {
     const {state={saved:{},skipped:{},history:{year:new Date().getFullYear(),offset:0},due:Date.now()+interval}} =
       await chrome.storage.local.get('state');
+    if (!state.paginationV2) {
+      Object.assign(state,{paginationV2:true,history:{year:new Date().getFullYear(),offset:0},
+        done:false,years:null,recent:null,paused:false});
+      await chrome.storage.local.set({state});
+    }
     if (state.paused && !manual) return;
     if (manual) {
       if (state.done) state.due=0;

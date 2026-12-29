@@ -450,6 +450,7 @@ test('Amazon history extracts year choices, unique orders and the next offset wi
   assert.equal(result.next,10);
   assert.equal(result.ids.length,1);
   assert.equal(result.count,131);
+  assert.equal(parse({html:'<span>131 orders</span> placed in 2026'+link}).count,131);
   assert.equal(result.years[0],2024);
   assert.equal(parse({html:'Check the box to continue'}).error,'AUTH');
 });
@@ -464,7 +465,7 @@ test('Amazon history checkpoints, switches years, skips duplicates, and checks f
   ctx.status=async()=>{};
   ctx.readPage=async(path,id)=>id ? {order:{id}} : pages.shift();
   const state={saved:{},skipped:{},due:Date.now()+100000,history:{year:2026,offset:0}};
-  pages.push({ids:['a'],years:[2026,2025],next:10},{ids:['a','b'],next:null},{ids:['c'],next:null});
+  pages.push({ids:['a'],years:[2026,2025],count:11,next:null},{ids:['a','b'],next:null},{ids:['c'],next:null});
   await scan(state);
   assert.equal(state.history.offset,10);
   await scan(state);
