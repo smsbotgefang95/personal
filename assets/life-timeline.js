@@ -4033,12 +4033,9 @@ window.LifeFocus = function lifeFocus({
     const answered=i=>!!draft?.fields?.['answer'+i]
     const others=evening.map((_,i)=>i).filter(i=>i!==featuredPrompt&&!retiredPrompts.includes(i))
     const nextSteps=steps.map((_,i)=>evening.length+i)
-    const memory=pick('memory','Link a memory without copying it',stories.filter(x=>!meta.has(x.id)&&x.date<=date)
-      .map(x=>[x.id,x.date+' · '+x.title]),'','No link')
     return form(question(featuredPrompt)+
       retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
       fold('More reflection questions',others.map(question).join(''),others.some(answered))+
-      fold('Link a memory',memory,!!draft?.fields?.memory)+
       (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''),
       'Save to journal')+
       fold('My morning & evening summary',summary+row(open('fwTrack','Update follow-through')+
@@ -4131,6 +4128,9 @@ window.LifeFocus = function lifeFocus({
     if(view==='fwEvening') {
       values.set('entryTags',draft?.fields?.entryTags||'')
       values.set('area',draft?.fields?.area||'Life Vision')
+      const previous=draft?.fields?.memory
+      if(previous&&stories.some(x=>x.id===previous&&!meta.has(x.id)&&x.date<=date))
+        values.set('memory',previous)
     }
     return values
   }
