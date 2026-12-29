@@ -6451,6 +6451,16 @@ for(const phone of [true,false])test('Reuse a single visible memory across an ou
 })
 
 for(const phone of [true,false]){
+  test('Three daily intentions appear immediately '+phone,async t=>{
+    const {click,select}=await screen(t,phone)
+    await click('today')
+    await click('legacyTool',['fwOpen','fwDay:'+balanceDate(0)])
+    for(const i of [0,1,2]){
+      const input=select('[name=title'+i+']')
+      assert.equal(input.value,'')
+      assert.equal(input.closest('details,[hidden]'),null)
+    }
+  })
   test('Daily reflections display a current plan once and preserve its original version '+phone,async t=>{
     const {click,select,field,data,remote}=await screen(t,phone)
     const day=balanceDate(0),id='daily-'+day,slot='day:'+day
