@@ -21,24 +21,45 @@ class Orders(storage.EncryptedStore):
         super().__init__(root / "Amazon", vault or storage.KeychainVault(root / "vault"))
 
 
+def validate(row):
+    fields = {"id", "items", "date", "mask", "cents"}
+    flags = row.get("flags", [])
+    allowed = {"cancelled", "gift", "points", "noCard", "multipleCards", "date", "total", "zero", "title"}
+    if (not isinstance(flags, list) or not set(flags) <= allowed
+            or set(row) != (fields | {"flags"} if flags else fields)
+            or not re.fullmatch(r"[0-9]{3}-[0-9]{7}-[0-9]{7}", row["id"])
+            or not isinstance(row["items"], list) or len(row["items"]) > 100
+            or not all(isinstance(s, str) and s.strip() and len(s) <= 512
+                       and s.isprintable() for s in row["items"])
+            or (not row["items"]) != ("title" in flags)
+            or (row["mask"] is None) != bool({"noCard","multipleCards"}.intersection(flags))
+            or (row["mask"] is not None and not re.fullmatch(r"[0-9]{4}", row["mask"]))
+            or (row["date"] is None) != ("date" in flags)
+            or (row["date"] is not None and date.fromisoformat(row["date"]).isoformat() != row["date"])
+            or (row["cents"] is None) != ("total" in flags)
+            or (row["cents"] == 0) != ("zero" in flags)
+            or (row["cents"] is not None and
+                (type(row["cents"]) is not int or not 0 <= row["cents"] < 10**10))
+            or (not row["date"] and not row["items"] and row["cents"] is None)):
+        raise ValueError
+
+
 def ingest(rows, store):
     if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
         raise ValueError
     updates = {}
     for row in rows:
-        if (set(row) != {"id", "items", "date", "mask", "cents"}
-                or not re.fullmatch(r"[0-9]{3}-[0-9]{7}-[0-9]{7}", row["id"])
-                or not re.fullmatch(r"[0-9]{4}", row["mask"])
-                or date.fromisoformat(row["date"]).isoformat() != row["date"]
-                or type(row["cents"]) is not int or not 0 < row["cents"] < 10**10
-                or not isinstance(row["items"], list) or not 1 <= len(row["items"]) <= 100
-                or not all(isinstance(s, str) and s.strip() and len(s) <= 512
-                           and s.isprintable() for s in row["items"])):
-            raise ValueError
+        validate(row)
         updates[row["id"]] = row
     with store.locked():
         state = store.load() or {"format": store.record_format, "orders": {}}
-        state["orders"].update(updates)
+        for key, row in updates.items():
+            if row.get("flags"):
+                # Preserve prior detailed evidence and never match a partial order.
+                existing = state["orders"].get(key)
+                if existing and not existing.get("flags"):
+                    state.setdefault("prior", {})[key] = existing
+            state["orders"][key] = row
         state["updated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         store.save(state)
         if store.load() != state:
@@ -53,6 +74,8 @@ def annotate(data, store=None):
             return data
         index = defaultdict(list)
         for order in state["orders"].values():
+            if order.get("flags"):
+                continue
             index[order["mask"], order["cents"]].append(order)
         masks = {a["id"]: a["mask"] for a in data["accounts"] if a["kind"] == "credit"}
         candidates = defaultdict(list)

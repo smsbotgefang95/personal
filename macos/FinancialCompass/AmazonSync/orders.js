@@ -1,5 +1,5 @@
 'use strict';
-function parseOrder(doc, id) {
+function parseOrder(doc, id, archive=false) {
   const clean = s => s.replace(/[\s\u200b-\u200f\u202a-\u202e]+/g,' ').trim();
   const walker = document.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
   const parts = [];
@@ -7,7 +7,11 @@ function parseOrder(doc, id) {
     if (!walker.currentNode.parentElement?.closest('script, style, noscript')) parts.push(walker.currentNode.data);
   }
   const body = clean(parts.join(' '));
-  if (!body.includes(id) || /order cancel(?:led|ed)|gift card amount|rewards points applied/i.test(body)) return;
+  if (!body.includes(id)) return;
+  const flags = [];
+  if (/\b(?:cancelled|canceled)\b/i.test(body)) flags.push('cancelled');
+  if (/gift card amount|gift card balance/i.test(body)) flags.push('gift');
+  if (/rewards points applied/i.test(body)) flags.push('points');
   const placed = body.match(/Order placed(?: on)?\s*:?\s*([A-Za-z]+ \d{1,2}, \d{4})/i);
   const total = body.match(/Grand Total\s*:?\s*\$([\d,]+\.\d{2})/i);
   const cards = new Set(Array.from(body.matchAll(/(?:ending in|(?:visa|mastercard|discover|amex|american express|payment method)[^$:\d]{0,30}?(?:[•●·∙*]{2,}|…))\s*(\d{4})\b/gi), m => m[1]));
@@ -18,13 +22,21 @@ function parseOrder(doc, id) {
     const name = clean(a.textContent.replace(/[\p{Cf}\p{Co}\p{Cn}]/gu,'').replace(/\p{Cc}/gu,' '));
     if (name && name.length <= 512) items.add(name);
   }
-  if (!placed || !total || cards.size !== 1 || !items.size) return;
-  const stamp = Date.parse(placed[1] + ' UTC');
-  if (!Number.isFinite(stamp)) return;
-  const cents = Number(total[1].replace(/[,.]/g,''));
-  if (!cents || cents >= 1e10 || items.size>100) return;
-  return {id, items:[...items], date:new Date(stamp).toISOString().slice(0,10),
-    mask:[...cards][0], cents};
+  const stamp = placed ? Date.parse(placed[1] + ' UTC') : NaN;
+  const date = Number.isFinite(stamp) ? new Date(stamp).toISOString().slice(0,10) : null;
+  const cents = total ? Number(total[1].replace(/[,.]/g,'')) : null;
+  if (!date) flags.push('date');
+  if (cents === null) flags.push('total');
+  if (cents === 0) flags.push('zero');
+  if (!cards.size) flags.push('noCard');
+  if (cards.size > 1) flags.push('multipleCards');
+  if (!items.size) flags.push('title');
+  if (cents >= 1e10 || items.size>100) return;
+  if (flags.length) {
+    if (!archive || (!date && !items.size && cents === null)) return;
+    return {id,items:[...items],date,cents,mask:cards.size===1?[...cards][0]:null,flags};
+  }
+  return {id,items:[...items],date,mask:[...cards][0],cents};
 }
 
 async function syncOrders() {
@@ -47,7 +59,7 @@ async function syncOrders() {
       doc = {body:template.content, querySelectorAll:s => template.content.querySelectorAll(s)};
       if (!doc.body.textContent.includes(id)) break;
     }
-    const row = parseOrder(doc, id);
+    const row = parseOrder(doc, id, true);
     if (row) rows.push(row);
   }
   await chrome.runtime.sendMessage(rows);

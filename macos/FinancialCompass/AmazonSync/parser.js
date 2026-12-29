@@ -6,7 +6,7 @@ function extract({html,id}) {
   const root = template.content;
   if (id) {
     if (!root.textContent.includes(id)) return {error:'AUTH'};
-    return {order:parseOrder({body:root,querySelectorAll:s=>root.querySelectorAll(s)},id) || null};
+    return {order:parseOrder({body:root,querySelectorAll:s=>root.querySelectorAll(s)},id,true) || null};
   }
   const ids = new Set(), years = new Set();
   for (const link of root.querySelectorAll('a[href*="order-details"]')) {

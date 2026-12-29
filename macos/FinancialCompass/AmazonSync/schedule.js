@@ -29,13 +29,14 @@ async function status(text,title) {
 
 async function scan(state) {
   const now = Date.now();
-  const recent = state.recent || now >= state.due;
-  if (!recent && state.done) return;
-  const cursor = recent ? (state.recent || {offset:0}) : state.history;
+  const retry = state.recovery?.[0];
+  const recent = !retry && (state.recent || now >= state.due);
+  if (!retry && !recent && state.done) return;
+  const cursor = retry || (recent ? (state.recent || {offset:0}) : state.history);
   const year = cursor.year || new Date().getFullYear();
   const url = '/your-orders/orders?timeFilter=' + (recent ? 'months-3' : 'year-'+year) + '&startIndex='+cursor.offset;
   const page = await readPage(url);
-  if (!recent && !state.years) {
+  if (!retry && !recent && !state.years) {
     if (!page.years.length) throw Error('YEAR');
     state.years = page.years.filter(y=>y<year);
   }
@@ -51,7 +52,8 @@ async function scan(state) {
   for (const id of page.ids) {
     const key = await fingerprint(id);
     if (state.saved[key]) { known++; continue; }
-    if (state.skipped[key] && (!recent || now-state.skipped[key]<7*86400000)) continue;
+    if (retry && !state.skipped[key]) continue;
+    if (!retry && state.skipped[key] && (!recent || now-state.skipped[key]<7*86400000)) continue;
     await new Promise(resolve=>setTimeout(resolve,3500));
     const {order} = await readPage('/gp/your-account/order-details?orderID='+id,id);
     if (order) {
@@ -63,7 +65,10 @@ async function scan(state) {
   }
   if (page.next !== null && (!Number.isSafeInteger(page.next) || page.next <= cursor.offset)) throw Error('PAGE');
   if (page.next === null && page.count > cursor.offset + 10) throw Error('PAGE');
-  if (recent) {
+  if (retry) {
+    state.recovery.shift();
+    if (!Object.keys(state.skipped).length) state.recovery = [];
+  } else if (recent) {
     state.recent = page.next && known < page.ids.length ? {offset:page.next,previous:signature} : null;
     state.due = now + interval;
   } else if (page.next) {
@@ -90,15 +95,34 @@ async function launch(manual=false) {
         done:false,years:null,recent:null,paused:false});
       await chrome.storage.local.set({state});
     }
+    // Older versions stored only fingerprints, so revisit history listings
+    // and request details exclusively for unresolved identifiers.
+    if (!state.recovery) {
+      state.recovery = [];
+      if (Object.keys(state.skipped).length) {
+        for (let year=new Date().getFullYear(); year>=state.history.year; year--) {
+          const end = year===state.history.year ? state.history.offset : 0;
+          for (let offset=0; offset<=end; offset+=10) state.recovery.push({year,offset});
+        }
+        // Earlier clients also sampled the previous year's first page.
+        state.recovery.push({year:state.history.year-1,offset:0});
+      }
+      await chrome.storage.local.set({state});
+    }
     if (state.paused && !manual) return;
     if (manual) {
       if (state.done) state.due=0;
       state.paused=false;
     }
-    if (state.done && !state.recent && Date.now()<state.due) return;
+    if (!state.recovery.length && state.done && !state.recent && Date.now()<state.due) return;
     try {
       await status('…','Checking Amazon orders');
-      await scan(state);
+      if (state.recovery.length) {
+        while (state.recovery.length) {
+          await scan(state);
+          if (state.recovery.length) await new Promise(resolve=>setTimeout(resolve,3500));
+        }
+      } else await scan(state);
     } catch (error) {
       const code = ['AUTH','YEAR','PAGE','SAVE','WAIT'].includes(error.message) ? error.message : 'WAIT';
       state.paused = code !== 'WAIT';

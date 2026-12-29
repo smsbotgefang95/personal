@@ -482,3 +482,32 @@ test('Amazon history checkpoints, switches years, skips duplicates, and checks f
   pages.push({ids:['d'],next:0});
   await assert.rejects(scan(state),/PAGE/);
 });
+
+test('order archive distinguishes zero totals, missing cards and missing titles',t=>{
+  const {window:w}=new JSDOM('<body>Order placed March 2, 2026 111-2222222-3333333 Gift Card Amount Grand Total: $0.00',{runScripts:'outside-only'});
+  t.after(()=>w.close());
+  const parse=w.eval(readFileSync(join(__dirname,'AmazonSync/orders.js'),'utf8')+'\nparseOrder');
+  const row=parse(w.document,'111-2222222-3333333',true);
+  assert.deepEqual([...row.flags],['gift','zero','noCard','title']);
+  assert.equal(row.mask,null);
+  assert.equal(row.cents,0);
+  assert.equal(parse(w.document,'111-2222222-3333334',true),undefined);
+});
+
+test('retry only the skipped order and retain original cursor',async()=>{
+  const writes=[],sent=[];
+  const ctx={chrome:{alarms:{get:async()=>true,onAlarm:{addListener(){}}},runtime:{onInstalled:{addListener(){}},onStartup:{addListener(){}}},
+    storage:{local:{set:async v=>writes.push(structuredClone(v))}}},
+    setTimeout:fn=>fn(),TextEncoder,crypto:require('node:crypto').webcrypto,
+    sendOrders:async rows=>{sent.push(rows[0].id);return {saved:1}}};
+  const {scan,fingerprint}=require('node:vm').runInNewContext(readFileSync(join(__dirname,'AmazonSync/schedule.js'),'utf8')+'\n({scan,fingerprint})',ctx);
+  ctx.status=async()=>{};
+  ctx.readPage=async(path,id)=>id ? {order:{id}} : {ids:['a','b'],next:null};
+  const key=await fingerprint('a');
+  const state={saved:{},skipped:{[key]:1},history:{year:2026,offset:50},recovery:[{year:2025,offset:0}]};
+  await scan(state);
+  assert.deepEqual(sent,['a']);
+  assert.equal(state.history.offset,50);
+  assert.equal(state.saved[key],true);
+  assert.equal(Object.keys(state.skipped).length,0);
+});

@@ -37,3 +37,20 @@ class AmazonTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             ingest([dict(self.order, id='https://example.org')], self.store)
         self.assertEqual(old, self.store.load())
+
+    def test_archive_without_link(self):
+        for changes in [dict(flags=['gift']),dict(flags=['zero'],cents=0),
+                        dict(flags=['multipleCards'],mask=None),dict(flags=['title'],items=[]),
+                        dict(flags=['total','date'],cents=None,date=None)]:
+            partial = dict(self.order, **changes)
+            ingest([partial], self.store)
+            self.assertEqual(self.store.load()['orders'][partial['id']],partial)
+            self.assertFalse(self.linked(self.tx))
+        self.assertEqual(self.store.load()['prior'][self.order['id']],self.order)
+        ingest([self.order], self.store)
+        self.assertTrue(self.linked(self.tx))
+
+    def test_reject_invalid_partial(self):
+        for changes in [dict(flags=['unknown']),dict(mask=None),dict(cents=0),dict(flags=['zero'])]:
+            with self.assertRaises(ValueError):
+                ingest([dict(self.order, **changes)],self.store)
