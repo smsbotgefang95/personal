@@ -6313,6 +6313,7 @@ for(const phone of [true,false]){
     await click('back')
     await click('legacyTool',['fwOpen','fwEvening:'+date])
     assert.doesNotMatch(select('.fw-page').textContent,/My morning & evening summary|Update follow-through|Compare plans, time & reflection/)
+    assert.doesNotMatch(select('#fw-form').textContent,/Your reflection will link|Answers save automatically|Back/)
     assert.deepEqual(visibleInputs('textarea'),['answer0','answer1'])
     for(const [name,icon] of [['answer0','🌟'],['answer1','⛰️']]){
       const caption=select('[name='+name+']').previousElementSibling
