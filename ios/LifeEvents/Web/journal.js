@@ -2110,9 +2110,9 @@
     } else if (el.name) state.values[el.name] = el.value
     state.sourcesOpen = $('#le-plan-links')?.open
   }
-  async function savePlanEdit(operation) {
+  async function savePlanEdit(operation,background=false) {
     saving = true
-    main.inert = true
+    if(!background)main.inert = true
     try {
       await replica.enqueue(operation)
       if (!browser) replica.sync()
@@ -3926,7 +3926,7 @@
   function lifeFocus() {
     return window.LifeFocus({cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-      drafts,draftsReadable,persistDrafts,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify})
+      drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify})
   }
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
@@ -5666,7 +5666,7 @@
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
-    if (renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if ((state.view==='fwEvening'&&$('#fw-form')) || renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -6058,6 +6058,13 @@
   }
   async function act(action, value = '') {
     if (saving) return
+    if(state.view==='fwEvening'&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
+      const key='focus:fwEvening:'+state.ref
+      if(drafts[key]){
+        await lifeFocus().act('fwSave')
+        if(drafts[key])return
+      }
+    }
     if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||action==='fwOpen'||action==='fwToggle')){
       clearTimeout(intentionTimer)
       intentionTimer=null

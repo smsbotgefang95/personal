@@ -3631,7 +3631,7 @@ window.LifeFocus = function lifeFocus({
   cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-  drafts,draftsReadable,persistDrafts,scheduleIntentions,change,undo,render,savePlanEdit,notify,
+  drafts,draftsReadable,persistDrafts,run,scheduleIntentions,change,undo,render,savePlanEdit,notify,
 }) {
   const statuses=['Unfinished','Partially completed','Completed','Rescheduled','Released']
   const {morning,evening,steps,ahead}=Journal.dailyPrompts
@@ -3821,6 +3821,12 @@ window.LifeFocus = function lifeFocus({
       disclosureRow('dayHistory','Look back','<div class="lc-links">'+memories+'</div>')+todayBoard()
   }
   function form(body,label) {
+    if(view==='fwEvening')return `<form id="fw-form" class="le-form">${body}
+      <p class="le-mini" id="fw-draft" role="status">${draft?'Draft restored. ':''}Answers save automatically to your journal.</p>
+      <p class="le-error" role="alert"></p>${row(button('back','Back')+
+        '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>'+
+        (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft'):''))}</form>`
+
     return `<form id="fw-form" class="le-form">${body}
       <p class="le-mini" id="fw-draft" role="status">${!draftsReadable?'Local drafts are unavailable. Save before leaving.':inline?(draft?'Draft restored. Edit to autosave or save now.':'Changes save automatically.'):draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
       <p class="le-error" role="alert"></p>${row(button('fwSave',label,'','le-go')+(inline?open('fwEvening','Daily Review',date):button('back','Back'))+
@@ -4027,21 +4033,14 @@ window.LifeFocus = function lifeFocus({
     if(saved) return open('fwAlign','Evening alignment summary')+box('Saved to your journal',eveningSummary()+link('edit','Edit journal entry',saved.id))
     if(date>now) return note('Come back on this date to reflect.')
     if(data.events.some(e=>e.id==='daily-'+date)) return note('An entry already exists for this date. Check archived or hidden entries.')
-    const summary=dailyScore()+items(intentions,describe,'You can reflect without planning your morning.')+
-      planAnswers(day,morning)
     // Keep each prompt at its original index so drafts, lessons and next steps still round-trip.
     const questions=[...evening,...steps]
     const question=i=>text('answer'+i,questions[i],'',true)
     const answered=i=>!!draft?.fields?.['answer'+i]
-    const others=evening.map((_,i)=>i).filter(i=>i!==featuredPrompt&&!retiredPrompts.includes(i))
     const nextSteps=steps.map((_,i)=>evening.length+i)
-    return form(question(featuredPrompt)+
+    return form(question(featuredPrompt)+question(1)+
       retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
-      fold('More reflection questions',others.map(question).join(''),others.some(answered))+
-      (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''),
-      'Save to journal')+
-      fold('My morning & evening summary',summary+row(open('fwTrack','Update follow-through')+
-        open('fwAlign','Compare plans, time & reflection')))
+      (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''))
   }
   function track() {
     const cards=dailyScore()+items(intentions,(x,i)=>{
@@ -4158,6 +4157,21 @@ window.LifeFocus = function lifeFocus({
     }
     drafts[draftKey]={id:'',areas:[],originalAreas:[],base:state.focusBase,fields:Object.fromEntries(values),carry:values.getAll('carry')}
     const status=document.getElementById('fw-draft')
+    if(view==='fwEvening'){
+      const pending=drafts[draftKey]
+      pending.reflectionBase=form.reflectionBase||null
+      status.textContent='Saving…'
+      form.querySelector('.le-error').textContent=''
+      document.getElementById('fw-retry').hidden=true
+      clearTimeout(form.saveTimer)
+      form.saveTimer=setTimeout(()=>{
+        if(form===formEl()&&drafts[draftKey]===pending)run('fwSave')
+      },800)
+      persistDrafts().then(ok=>{
+        if(!ok&&drafts[draftKey]===pending)status.textContent='Local draft unavailable. Stay here until saved.'
+      })
+      return
+    }
     if(inline){
       status.textContent='Saving…'
       const pending=drafts[draftKey]
@@ -4192,8 +4206,15 @@ window.LifeFocus = function lifeFocus({
     const read=qs=>qs.map((_,i)=>field('answer'+i))
     if(view==='fwEvening') {
       const responses=read([...evening,...steps])
-      if(!responses.some(Boolean)) return warn('Answer at least one reflection question.')
-      if(date>now||saved||data.events.some(e=>e.id==='daily-'+date)) return warn('Check the saved entry for this date.')
+      const form=formEl()
+      const before=form.reflectionBase||draft?.reflectionBase
+      if(!responses.some(Boolean)){
+        if(before)return warn('Add an answer or delete the saved entry from your journal.')
+        await clear()
+        form.querySelector('#fw-draft').textContent='Nothing to save.'
+        return
+      }
+      if(date>now||!Journal.equal(before||null,data.events.find(e=>e.id==='daily-'+date)||null)) return warn('Check the saved entry for this date.')
       const entryTags=reviewTags(field('entryTags'))
       const area=field('area')
       // Use the existing lesson field. Older clients require nonempty
@@ -4206,11 +4227,18 @@ window.LifeFocus = function lifeFocus({
       const entry={...(memory?{linkedIds:[memory]}:{}),id:'daily-'+date,date,focusDate:date,focusPlanRef:Journal.focusPlanRef(day),title:'每日回顾 · '+longdate(date),notes,entryType:'journal',
         entryTags,area,areas:[area],lesson:responses[4],entryTime:time.toTimeString().slice(0,5),createdAt:time.toISOString()}
       if(!area||Journal.hidden(entry,data)) return warn('Choose a visible life area.')
-      if(!await savePlanEdit(Journal.patch(null,entry))) return
+      const fields={notes,lesson:responses[4]}
+      const operation=before?Journal.patch(before,fields):Journal.patch(null,entry)
+      if(Object.keys(operation.fields).length&&!await savePlanEdit(operation,true))return
+      form.reflectionBase=before?{...before,...fields}:entry
+      if(drafts[draftKey]!==draft){
+        if(drafts[draftKey])drafts[draftKey].reflectionBase=form.reflectionBase
+        return persistDrafts()
+      }
       await clear()
-      if(fromToday)undo()
-      else change('read',entry.id)
-      return render()
+      form.querySelector('[data-do=fwDiscard]')?.remove()
+      if(!drafts[draftKey])form.querySelector('#fw-draft').textContent='✓ Saved to journal'
+      return
     }
     const before=store[key]||null
     if(!Journal.equal(state.focusBase,before)) return warn('This plan has changed. Your draft is preserved. Check the latest plan before re-entering your changes.')
@@ -4310,7 +4338,19 @@ window.LifeFocus = function lifeFocus({
       delete state.discarding
       if(!Journal.validDate(value)||value<'0001-01-08'||value>'9999-12-24') return
       state.ref=value
-    } else if(action==='fwSave') return save()
+    } else if(action==='fwSave'){
+      if(view==='fwEvening'){
+        const form=formEl()
+        if(!form||!draft)return
+        clearTimeout(form.saveTimer)
+        form.querySelector('#fw-retry').hidden=true
+        try{await save()}finally{
+          if(form===formEl()&&drafts[draftKey]===draft){form.querySelector('#fw-draft').textContent='Save failed';form.querySelector('#fw-retry').hidden=false}
+        }
+        return
+      }
+      return save()
+    }
     else if(action==='fwDiscard') {
       if(state.discarding!==draftKey) {state.discarding=draftKey;return render()}
       await clear()
@@ -13041,9 +13081,9 @@ window.CompassFlow = (() => {
     } else if (el.name) state.values[el.name] = el.value
     state.sourcesOpen = $('#le-plan-links')?.open
   }
-  async function savePlanEdit(operation) {
+  async function savePlanEdit(operation,background=false) {
     saving = true
-    main.inert = true
+    if(!background)main.inert = true
     try {
       await replica.enqueue(operation)
       if (!browser) replica.sync()
@@ -14852,7 +14892,7 @@ window.CompassFlow = (() => {
   function lifeFocus() {
     return window.LifeFocus({cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-      drafts,draftsReadable,persistDrafts,scheduleIntentions,change,undo,render,savePlanEdit,notify})
+      drafts,draftsReadable,persistDrafts,run,scheduleIntentions,change,undo,render,savePlanEdit,notify})
   }
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
@@ -16556,7 +16596,7 @@ window.CompassFlow = (() => {
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
-    if (renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
+    if ((state.view==='fwEvening'&&$('#fw-form')) || renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
     if (renderedCache !== replica.cache || state.view === 'sync' || !replica.cache.revision) {
@@ -16948,6 +16988,13 @@ window.CompassFlow = (() => {
   }
   async function act(action, value = '') {
     if (saving) return
+    if(state.view==='fwEvening'&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
+      const key='focus:fwEvening:'+state.ref
+      if(drafts[key]){
+        await lifeFocus().act('fwSave')
+        if(drafts[key])return
+      }
+    }
     if(intentionTimer&&state.view==='today'&&action!=='fwMove'){
       clearTimeout(intentionTimer)
       intentionTimer=null
