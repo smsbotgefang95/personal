@@ -562,6 +562,14 @@ const Journal = (() => {
         data.deletedGoalIds = {...data.deletedGoalIds,[p.id]:true}
         continue
       }
+      if (p.type === 'cycleReview') {
+        const v=p.value, other=data.cycleReviews?.[p.id]??null
+        check(/^cycle-[a-f0-9]{32}:([1-9]|1[0-2])$/.test(p.id) &&
+          ['wins','obstacles','adjustment'].every(k=>typeof v[k]==='string'))
+        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        data.cycleReviews={...data.cycleReviews,[p.id]:v}
+        continue
+      }
       if (p.type === 'tacticCheck') {
         // Apply just one check to the latest plan, including after an offline restart.
         const plans=data.twelveWeekPlans||{}, plan=plans[p.id]

@@ -807,3 +807,28 @@ test('Weekly scorecard merges separate offline checks and detects rescheduling',
   assert.deepEqual(saved(),updated)
   assert.deepEqual(server.data.events,sample.events)
 })
+
+test('Weekly Review preserves offline notes and flags concurrent changes to the same week',async()=>{
+  const id='cycle-'+'a'.repeat(32)
+  const {server,mac,phone}=journal({...sample,twelveWeekPlans:{[id]:{id,start:'2026-12-28',goals:[]}}})
+  const review=(week,wins,before=null)=>({type:'cycleReview',id:id+':'+week,before,value:{wins,obstacles:'',adjustment:''}})
+  const a=await mac.launch(),b=await phone.launch()
+  phone.online=false
+  await b.enqueue(review(1,'Walk'))
+  await a.enqueue(review(2,'Read'))
+  await a.sync()
+  phone.online=true
+  const c=await phone.launch()
+  await a.sync()
+  const saved=()=>server.data.cycleReviews
+  assert.equal(saved()[id+':2'].wins,'Read')
+  const first=copy(saved()[id+':1'])
+  assert.equal(first.wins,'Walk')
+  await a.enqueue(review(1,'Trail',first))
+  await a.sync()
+  await c.enqueue(review(1,'Park',first))
+  await c.sync()
+  assert.equal(c.view.conflicts.length,1)
+  await c.choose(0,false)
+  assert.equal(saved()[id+':1'].wins,'Trail')
+})
