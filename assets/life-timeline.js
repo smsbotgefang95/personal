@@ -13438,7 +13438,7 @@ window.CompassFlow = (() => {
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
       '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
-      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed'+(daily?'':' · Target 85%'):'No tactics planned')+
+      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed'+(state.view==='weeklyReview'?' · Target 85%':''):'No tactics planned')+
       '</span><b>'+(pct===null||week>actual?'':status[tone(pct)])+'</b></div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
