@@ -13444,7 +13444,7 @@ window.CompassFlow = (() => {
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
       return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
-        reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
+        reviewBody(plan,selected,start,percent,pct)+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&plan.goals.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
@@ -13524,7 +13524,7 @@ window.CompassFlow = (() => {
       reflectionFields('Final Reflection',finalQuestions,fields)+reviewSaveRow(draft,saved)+
       '<section class="wr-next"><h2>Next Cycle</h2>'+upcoming+'</section></div>'
   }
-  function reviewBody(plan,selected,next,start,percent,pct){
+  function reviewBody(plan,selected,start,percent,pct){
     const week=selected.n, id=plan.id+':'+week, key='cycleReview:'+id
     const saved=replica.view.data.cycleReviews?.[id]||null
     const draft=drafts[key], fields=draft?.fields||saved||{}
@@ -13541,9 +13541,7 @@ window.CompassFlow = (() => {
       (incomplete.length?'<details><summary>View '+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
         incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul></details>':'')+'</section>':''
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
-    const upcoming=next?'<section class="wr-next"><h2>Next Week</h2><p>Week '+next.n+' · '+longdate(cycleDate(start,7))+' – '+longdate(cycleDate(start,13))+
-      '</p><p>'+next.total+' tactic'+(next.total===1?'':'s')+' planned</p>'+link('reviewNext',"View Next Week’s Plan",next.n)+'</section>':''
-    return goals+reflection+upcoming+reviewSaveRow(draft,saved)
+    return goals+reflection+reviewSaveRow(draft,saved)
   }
   function reviewSaveRow(draft,saved){
     return '<div class="le-split"><span class="wr-status" role="status">'+
@@ -17617,10 +17615,6 @@ window.CompassFlow = (() => {
           break
         }
         case 'saveCycleReview': return saveCycleReview()
-        case 'reviewNext':
-          change('weeklyScore',state.score.plan.id)
-          state.week=Number(value)
-          break
         case 'scoreWeek':
           state.week=Number(value)
           return render()
