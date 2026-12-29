@@ -1165,7 +1165,7 @@ for (const phone of [true, false]) test('Yearly Review opens from Dashboard with
   const { get, click, server } = await screen(t, { phone })
   assert.deepEqual(Array.from(get('#le-journal nav').querySelectorAll('button'),el=>el.dataset.do),['today','timeline','dashboard'])
   await click('dashboard')
-  assert.equal(get('.lc-year-link button').textContent.trim(),'Yearly Review')
+  assert.equal(get('.lc-plan-group button[data-do=year]').textContent.trim(),'Yearly Review')
   await click('year')
   assert.equal(get('#le-journal[data-view="year"] nav [aria-current="page"]').dataset.do, 'dashboard')
   assert.ok(get('#le-heading select'))
@@ -1210,7 +1210,7 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   data.events[0].action='Book another walk'
   const {click,get,server}=await screen(t,{phone,data})
   await click('dashboard')
-  assert.equal(get('#le-content').querySelectorAll('.lc-tool').length,9)
+  assert.equal(get('#le-content').querySelectorAll('.lc-tool').length,11)
   assert.ok(get('nav [data-do=today]'))
   await click('today')
   assert.equal(get('#le-journal[data-view="today"] #le-heading h1').textContent, 'Today')

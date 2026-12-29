@@ -83,3 +83,16 @@ The first day is the baseline. The next 30 Eastern calendar days each have a sep
 ### Diagnostics
 
 Use [Plaid's Item status](https://plaid.com/docs/api/items/) to distinguish an upstream failure from a local read error. Check [institution status](https://plaid.com/docs/api/institutions/) and the Item Debugger before requesting a reconnect. A successful read of unchanged cached data does not establish background recovery.
+
+## Automatic Amazon purchase history
+
+The Amazon history LaunchAgent checks at minutes 05, 20, 35 and 50 while the Mac user is logged in. It imports only posted Amazon debits predating the bank feed for the single card already paired in the approved MonarchHistory batch. It uses the verified read-only grant under its existing lock, respects the comparison end date, and never changes the comparison schedule or retirement policy. No credentials are copied. A missing or expired grant requires new permission. The Mac app displays new records when opened or reloaded.
+
+Only new eligible order IDs trigger work. Each pass covers at most 90 order dates starting from the newest due date. Unresolved orders are retried after seven days. An exact Amazon ID in the notes takes precedence. Otherwise all product titles or a single matching brand, numeric model and product phrase must corroborate the card, date and amount. Ambiguous assignments, unavailable category or tag IDs, inconsistent splits and overlapping bank history are withheld. Full parent and child source data stays encrypted. Earlier imports and subsequent local edits are preserved.
+
+From a verified checkout run the following commands with Homebrew Python and a full published revision. Preview may rotate the read-only authorization through the existing grant store, but never writes history.
+
+    /opt/homebrew/bin/python3 -IB server/financial_compass/history_worker.py preview
+    /opt/homebrew/bin/python3 -IB server/financial_compass/install_history_worker.py "$(git rev-parse HEAD)"
+
+Check aggregate receipts in ~/Library/Application Support/Financial Compass/AmazonHistoryWorker/runs.log. The latest successful receipt and eligibility dates are also in the encrypted ledger. To pause only this job, use launchctl bootout with the user domain and its com.homehomehooray.financial-compass.amazon-history.plist in ~/Library/LaunchAgents. Leave the Plaid worker and encrypted records in place.

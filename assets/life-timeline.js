@@ -14006,8 +14006,10 @@ window.CompassFlow = (() => {
         ['twelveWeekPlan','12-Week Plan','calendar'],
         ['weeklyScore','Weekly Plan & Scorecard','check']]],
       ['Review',[
+        ['fwOpen','Daily Review','sun','fwEvening:'+now],
         ['weeklyReview','Weekly Review','calendar'],
-        ['finalReview','12-Week Review','check']]],
+        ['finalReview','12-Week Review','check'],
+        ['year','Yearly Review','calendar']]],
       ['Life Foundation',[
         ['vision','Life Vision','sun','statement'],
         ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
@@ -14018,8 +14020,7 @@ window.CompassFlow = (() => {
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
       items.map(([key,label,icon,value])=>
         btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
-    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+
-      '<div class="lc-year-link">'+link('year','Yearly Review')+'</div></div>'
+    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.

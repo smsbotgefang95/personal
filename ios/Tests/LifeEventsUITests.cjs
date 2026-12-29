@@ -6142,15 +6142,16 @@ for(const phone of [true,false]){
     assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(select('.lc-directory [data-do=dashboard]'),null)
     assert.deepEqual(Array.from(root.querySelectorAll('.lc-plan-heading'),el=>el.textContent),['12-Week Plan','Review','Life Foundation'])
-    assert.deepEqual(actions('.lc-plan-group > button'),['twelveWeekPlan','weeklyScore','weeklyReview','finalReview','vision','values','values','lifeAssessment','drHome'])
-    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['12-Week Plan','Weekly Plan & Scorecard','Weekly Review','12-Week Review','Life Vision','My Core Values','My Life Principles','Life Assessment','Bucket List'])
+    assert.deepEqual(actions('.lc-plan-group > button'),['twelveWeekPlan','weeklyScore','fwOpen','weeklyReview','finalReview','year','vision','values','values','lifeAssessment','drHome'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['12-Week Plan','Weekly Plan & Scorecard','Daily Review','Weekly Review','12-Week Review','Yearly Review','Life Vision','My Core Values','My Life Principles','Life Assessment','Bucket List'])
     const tools=Array.from(root.querySelectorAll('#le-content button'),b=>[b.dataset.do,b.dataset.value])
-    assert.equal(tools.length,10)
-    assert.deepEqual(tools.at(-1),['year',''])
+    assert.equal(tools.length,11)
+    assert.deepEqual(tools[2],['fwOpen','fwEvening:'+balanceDate(0)])
+    assert.deepEqual(tools[5],['year',''])
     const nested={drHome:[['drNew','']]}
     for(const [name,value] of tools){
       await click(name,value)
-      const view=name==='pvEdit'?'pvEditor':name==='relationships'?'people':name
+      const view=name==='fwOpen'?'fwEvening':name==='pvEdit'?'pvEditor':name==='relationships'?'people':name
       assert.equal(root.dataset.view,view)
       if(value==='statement') assert.ok(action('goalEdit','vision'))
       for(const [child,ref] of value==='statement'?[]:nested[view]||[]){
