@@ -2412,7 +2412,14 @@
     const list=cycles(), now=today()
     state.asOf=now
     const current=list.find(p=>p.start<=now && cycleWeek(p,now)<=12)
-    const plan=list.find(p=>p.id===state.ref)||current||list.find(p=>p.start>now)||list.at(-1)
+    const daily=state.view==='today'
+    const plan=daily?current:list.find(p=>p.id===state.ref)||current||list.find(p=>p.start>now)||list.at(-1)
+    if(daily&&!plan){
+      delete state.score
+      const next=list.find(p=>p.start>now)
+      return todayView(now,'<section class="td-empty"><p>'+(next?'Next cycle starts '+longdate(next.start)+'.':'No active 12-week plan.')+
+        '</p>'+link('twelveWeekPlan','Open 12-Week Plan')+'</section>')
+    }
     const title=stepTitles[state.view]
     if(!plan){
       cover(title,'')
@@ -2420,10 +2427,10 @@
     }
     const final=state.view==='finalReview'
     const actual=cycleWeek(plan,now)
-    const week=state.week||Math.max(1,Math.min(12,actual))
+    const week=daily?actual:state.week||Math.max(1,Math.min(12,actual))
     const start=cycleDate(plan.start,(week-1)*7)
     const phase=actual<1?'Upcoming plan · ':actual>12?'Past plan · ':''
-    cover(title,final?cycleLabel(plan.start):phase+'Week '+week+' of 12 · '+longdate(start)+' – '+longdate(cycleDate(start,6)))
+    if(!daily)cover(title,final?cycleLabel(plan.start):phase+'Week '+week+' of 12 · '+longdate(start)+' – '+longdate(cycleDate(start,6)))
     const weeks=weekNumbers.map(n=>{
       const groups=plan.goals.map((g,i)=>({title:g.title,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
         .filter(g=>g.tactics.length)
@@ -2454,7 +2461,7 @@
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
-      '<div class="le-split"><h2>Weekly Execution</h2><strong>'+percent(pct)+'</strong></div>'+
+      '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
       '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed · Target 85%':'No tactics planned')+
       '</span><b>'+(pct===null||week>actual?'':status[tone(pct)])+'</b></div></section>'
@@ -2470,6 +2477,13 @@
         return btn('scoreCheck','<span>'+(checked?I('check',17):'')+'</span>'+esc(t.title),'ws-task',t.id,
           'role="checkbox" aria-checked="'+checked+'"')
       }).join('')+'</section>').join('')
+    if(daily){
+      const last=now===cycleDate(start,6)
+      const links=link('weeklyScore','View Weekly Plan & Scorecard')+
+        (last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
+      return todayView(now,summary+(goals?'<h2>This Week’s Tactics</h2>'+goals:link('scoreEdit','Edit 12-Week Plan',plan.id))+
+        '<div class="td-links">'+links+'</div>',week,start)
+    }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
       '<section class="ws-history"><h2>12-Week Execution History</h2><p>Average execution · '+percent(average)+'</p>'+
@@ -2905,14 +2919,15 @@
   }
   // Each original owns its state. Group tasks by source, never by a fuzzy title
   // match. Changing one journal status cannot affect the other status or a plan.
-  function followUps() {
+  function followUps(dueOnly=false) {
     const now=state.asOf=today(), data=replica.view.data
     const choices=['Journal','Relationships','Goals','Commitments','Dreams']
-    const matches=status=>!state.statusFilter||state.statusFilter===status
-    const include=source=>!state.sourceFilter||source===state.sourceFilter
+    const matches=status=>dueOnly?status==='Open':!state.statusFilter||state.statusFilter===status
+    const dueNow=date=>Journal.validDate(date)&&date<=now
+    const include=source=>dueOnly||!state.sourceFilter||source===state.sourceFilter
     const cards=[]
     const add=(source,title,body,when='')=>{
-      if(!body)return
+      if(!body||dueOnly&&!dueNow(when))return
       cards.push({when:when||'9999-12-31',html:`<article class="le-block lc-follow">
         <p class="le-mini">${source}</p><h3>${title}</h3>${body}</article>`})
     }
@@ -2927,7 +2942,7 @@
       const field=(key,title)=>select(title+' · '+x.title,statuses,r[key]||'Open',
         `data-status="${key}" data-id="${esc(x.id)}"`)
       const review=r.decision&&matches(r.reviewStatus||'Open')
-      const step=x.next.trim()&&matches(r.actionStatus||'Open')
+      const step=!dueOnly&&x.next.trim()&&matches(r.actionStatus||'Open')
       if(!review&&!step)continue
       const due=review&&r.reviewDate
       const late=due&&due<now&&(r.reviewStatus||'Open')==='Open'
@@ -2944,11 +2959,11 @@
     }
     if(include('Goals'))for(const id of goalIds()){
       const g=goals()[id]
-      if(!['Active','Completed'].includes(g.status))continue
+      if(!['Active','Completed'].includes(g.status)||dueOnly&&g.status!=='Active')continue
       const steps=uniq(milestoneLines(g)).map(text=>({text,
         date:g.milestoneDates?.find(m=>m.text===text)?.date,
         done:g.completedSteps?.find(m=>m.text===text)?.date}))
-        .filter(t=>(t.done||g.status==='Active')&&matches(t.done?'Completed':'Open'))
+        .filter(t=>(t.done||g.status==='Active')&&matches(t.done?'Completed':'Open')&&(!dueOnly||dueNow(t.date)))
       if(!steps.length&&(!g.deadline||!matches(g.status==='Active'?'Open':'Completed')))continue
       const body=steps.map(t=>line(esc(t.text),labelDate(t.done||t.date,t.done?'Completed':'Due'))).join('')+
         line(labelDate(g.deadline,'Goal date'),link('goalEdit','Update milestones',id))
@@ -2973,6 +2988,7 @@
         line(labelDate(d.scheduled,'Planned'),link('drPlan','Update checklist',d.id)),d.scheduled)
     }
     cards.sort((a,b)=>a.when.localeCompare(b.when))
+    if(dueOnly)return cards.map(c=>c.html).join('')
     cover(centers.follow,num(cards.length,'record'))
     return `<div class="le-length le-form le-center"><div class="le-pair">${filters}</div>
       <p class="le-mini">Updates stay with the original record. Commitments show progress for the current period.</p>
@@ -3037,15 +3053,23 @@
     'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
   }
   const dashboardLink = () => link('dashboard','Dashboard')
-  const pageShortcut = content => '<div class="lc-shortcut">'+content+'</div>'
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
     return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
   }
-  function todayView() {
-    state.asOf=today()
-    cover('Today',longdate(state.asOf))
-    return '<div class="le-length lc-page pg fw-page">'+pageShortcut(link('follow','Follow-ups'))+lifeFocus().today()+'</div>'
+  function todayView(now,execution,week,start) {
+    const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
+    const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
+    cover('Today',weekday+', '+longdate(now))
+    const dates=week?'<p class="td-dates">Week '+week+' of 12 · '+shortDate(start)+' – '+shortDate(cycleDate(start,6))+'</p>':''
+    const entries=stories.filter(x=>x.date===now&&x.journal&&!meta.has(x.id))
+      .map(x=>btn('read','<span><small>'+esc(journalTime(x))+'</small>'+esc(x.title)+'</span>'+I('right',16),'td-entry',x.id)).join('')
+    const journal='<section class="td-journal"><div class="le-split"><h2>Today’s Journal</h2>'+
+      btn('write',drafts.new?'Continue Journal':I('plus',16)+'Write in Journal','le-go')+'</div>'+entries+'</section>'
+    const due=followUps(true)
+    const follow='<section class="td-follow"><h2>Follow-ups</h2>'+
+      (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
+    return '<div class="le-length ws-page td-page">'+dates+execution+journal+follow+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
@@ -3890,7 +3914,7 @@
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
-    today: todayView, dashboard: lifeDashboard, dashSection: lifeDashboard,
+    today: weeklyScore, dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
