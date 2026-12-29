@@ -217,9 +217,9 @@ window.LifeFocus = function lifeFocus({
   const order=view==='fwDay'&&/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
     ?draft.fields.slotOrder:'012'
   function moveButtons(i){
-    const arrow=(step,label,glyph)=>btn('fwMove',glyph,'le-icon',i+':'+(i+step),
+    const arrow=(step,label)=>btn('fwMove',I('down',18),'le-icon fw-'+label,i+':'+(i+step),
       'aria-label="Move intention '+(i+1)+' '+label+'" title="Move '+label+'"')
-    return '<div class="fw-moves">'+(i?arrow(-1,'up','↑'):'')+(i<2?arrow(1,'down','↓'):'')+'</div>'
+    return '<div class="fw-moves">'+(i?arrow(-1,'up'):'')+(i<2?arrow(1,'down'):'')+'</div>'
   }
   function planner(base) {
     const isWeek=view==='fwWeek'
