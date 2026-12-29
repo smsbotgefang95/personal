@@ -13244,10 +13244,30 @@ window.CompassFlow = (() => {
     if(f.start) f.start.oninput=()=>{form.querySelector('output').textContent=Journal.validDate(f.start.value)?'Ends '+longdate(cycleDate(f.start.value,83)):''}
   }
   const cycleWeek=(plan,date)=>1+Math.floor((Date.parse(date)-Date.parse(plan.start))/(7*86400000))
+  const activeCycle=(list,date)=>list.find(p=>p.start<=date && cycleWeek(p,date)<=12)
+  function cycleScores(plan,actual){
+    const weeks=weekNumbers.map(n=>{
+      const groups=plan.goals.map((g,i)=>({title:g.title,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
+        .filter(g=>g.tactics.length)
+      const tasks=groups.flatMap(g=>g.tactics)
+      const count=tasks.filter(t=>t.completedWeeks?.includes(n)).length
+      return {n,groups,count,total:tasks.length,percent:tasks.length?100*count/tasks.length:null}
+    })
+    const percent=x=>{
+      if(x===null)return '—'
+      // Avoid rounding an unfinished score up to a target or to 100%.
+      const rounded=Math.round(x)
+      return (rounded>x && [70,85,100].includes(rounded)?Math.floor(x*10)/10:rounded)+'%'
+    }
+    const tone=x=>x===null?'empty':x>=85?'good':x>=70?'attention':'low'
+    const scored=weeks.filter(w=>w.n<=actual && w.total)
+    const average=scored.length?scored.reduce((sum,w)=>sum+w.percent,0)/scored.length:null
+    return {weeks,average,percent,tone}
+  }
   function weeklyScore(){
     const list=cycles(), now=today()
     state.asOf=now
-    const current=list.find(p=>p.start<=now && cycleWeek(p,now)<=12)
+    const current=activeCycle(list,now)
     const daily=state.view==='today'
     const plan=daily?current:list.find(p=>p.id===state.ref)||current||list.find(p=>p.start>now)||list.at(-1)
     if(daily&&!plan){
@@ -13267,24 +13287,9 @@ window.CompassFlow = (() => {
     const start=cycleDate(plan.start,(week-1)*7)
     const phase=actual<1?'Upcoming plan · ':actual>12?'Past plan · ':''
     if(!daily)cover(title,final?cycleLabel(plan.start):phase+'Week '+week+' of 12 · '+longdate(start)+' – '+longdate(cycleDate(start,6)))
-    const weeks=weekNumbers.map(n=>{
-      const groups=plan.goals.map((g,i)=>({title:g.title,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
-        .filter(g=>g.tactics.length)
-      const tasks=groups.flatMap(g=>g.tactics)
-      const count=tasks.filter(t=>t.completedWeeks?.includes(n)).length
-      return {n,groups,count,total:tasks.length,percent:tasks.length?100*count/tasks.length:null}
-    })
+    const {weeks,average,percent,tone}=cycleScores(plan,actual)
     const selected=weeks[week-1]
     state.score={plan,week,tasks:selected.groups.flatMap(g=>g.tactics)}
-    const percent=x=>{
-      if(x===null)return '—'
-      // Avoid rounding an unfinished score up to a target or to 100%.
-      const rounded=Math.round(x)
-      return (rounded>x && [70,85,100].includes(rounded)?Math.floor(x*10)/10:rounded)+'%'
-    }
-    const tone=x=>x===null?'empty':x>=85?'good':x>=70?'attention':'low'
-    const scored=weeks.filter(w=>w.n<=actual && w.total)
-    const average=scored.length?scored.reduce((sum,w)=>sum+w.percent,0)/scored.length:null
     const history=weeks.map(w=>{
       const score=w.n>actual&&!w.count?null:w.percent
       return btn(final?'reviewWeek':'scoreWeek','Week '+w.n+'<strong>'+percent(score)+'</strong>','ws-cell',w.n,
@@ -13977,29 +13982,41 @@ window.CompassFlow = (() => {
       '<h2 class="lc-plan-heading">Try an approach</h2><div class="lc-links">'+
       link('rhIdeal','Design my ideal week')+link('xpHome','Try an experiment')+'</div></div>'
   }
-  function dashboardTools(direction) {
+  function dashboardSummary(now){
+    const list=cycles(), plan=activeCycle(list,now)
+    const heading='<div class="le-split"><h2>My 12-Week Year</h2>'+(browser?link('today','Today'):'')+'</div>'
+    if(!plan){
+      const next=list.find(p=>p.start>now)
+      return heading+'<p>'+(next?'Next cycle starts '+longdate(next.start)+'.':'No active cycle. Open 12-Week Plan to get started.')+'</p>'
+    }
+    const week=cycleWeek(plan,now)
+    const {weeks,average,percent}=cycleScores(plan,week)
+    const marks=weeks.map(({n})=>'<span'+(n===week?' aria-current="step"':n<week?' class="past"':'')+'>'+n+'</span>').join('')
+    const stats=[['This week',weeks[week-1].percent],['Last week',weeks[week-2]?.percent??null],['Average',average]]
+    return heading+'<p>'+cycleLabel(plan.start)+'</p>'+
+      '<div class="le-split"><strong>Week '+week+' of 12</strong><span>Target 85%</span></div>'+
+      '<div class="lc-weeks" aria-hidden="true">'+marks+'</div><dl>'+
+      stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+percent(value)+'</dd></div>').join('')+'</dl>'
+  }
+  function dashboardTools(now) {
     const sections=[
-      ['Life Foundation',[
-        ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
-        ['vision','Life Vision','sun','statement',direction],
-        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','check',drafts.lifeAssessment?'draft':''],
-        ['drHome','Bucket List','star']]],
-      ['Strategic Planning',[
-        ['twelveWeekPlan','12-Week Plan','calendar']]],
-      ['Execution &amp; Review',[
-        ...(browser ? [['today','Today','sun']] : []),
-        ['weeklyScore','Weekly Plan & Scorecard','check'],
+      ['12-Week Plan',[
+        ['twelveWeekPlan','12-Week Plan','calendar'],
+        ['weeklyScore','Weekly Plan & Scorecard','check']]],
+      ['Review',[
         ['weeklyReview','Weekly Review','calendar'],
-        ['finalReview','12-Week Review','check'],
-        ['year','Yearly Review','calendar'],
-        ['rhReview','How I Spent My Time','clock']]]
+        ['finalReview','12-Week Review','check']]],
+      ['Life Foundation',[
+        ['vision','Life Vision','sun','statement'],
+        ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
+        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','check',drafts.lifeAssessment?'draft':''],
+        ['drHome','Bucket List','star']]]
     ]
     const steps=sections.map(([title,items])=>
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
-      items.map(([key,label,icon,value,hint])=>
-        btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+(hint?'<small>'+esc(hint)+'</small>':'')+
-          I('right',17),'lc-tool',value)).join('')+'</section>').join('')
-    return '<div class="le-length lc-directory">'+steps+'</div>'
+      items.map(([key,label,icon,value])=>
+        btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
+    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+'</div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
@@ -14698,9 +14715,7 @@ window.CompassFlow = (() => {
     state.asOf = today()
     if(state.view==='dashboard'){
       cover('Dashboard',longdate(state.asOf))
-      const title=!(window.homeLayout||[]).includes('-overview') && goals().vision?.title
-      const chars=Array.from(title||'')
-      return dashboardTools(chars.length>120?chars.slice(0,120).join('')+'…':title)
+      return dashboardTools(state.asOf)
     }
     return window.LifeCompassDashboard({
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},

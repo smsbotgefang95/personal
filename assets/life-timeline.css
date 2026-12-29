@@ -3236,15 +3236,10 @@ body {
 #le-journal .lc-plan-heading { font:600 21px/1.3 var(--book); color:var(--pine); margin:24px 0 4px }
 #le-journal .lc-plan-group:first-child .lc-plan-heading { margin-top:0 }
 #le-journal .lc-plan-group .lc-tool { min-height:50px }
-#le-journal .lc-plan-group small { font-size:13px; color:var(--sub); font-weight:400 }
 #le-journal .lc-strategy { white-space:pre-wrap; overflow-wrap:anywhere }
 #le-journal .lc-cadence { display:grid; grid-template-columns:auto 1fr; gap:10px 20px; margin:14px 2px 20px; font-size:15px }
 #le-journal .lc-cadence dt { color:var(--pine); font-weight:600 }
 #le-journal .lc-cadence dd { margin:0 }
-#le-journal .lc-plan-group .lc-tool:has(small) { display:grid; grid-template-columns:auto minmax(0,1fr) auto; row-gap:2px }
-#le-journal .lc-plan-group small { grid-column:2 }
-#le-journal .lc-plan-group .lc-tool:has(small) svg { grid-row:1 / 3 }
-#le-journal .lc-plan-group .lc-tool:has(small) svg:last-child { grid-column:3 }
 #le-journal .lc-tool .le-i:first-child { color:var(--pine) }
 #le-journal .lc-tool .le-i:last-child { color:var(--sub) }
 #le-journal .lc-tool:hover, #le-journal .lc-disclosure > summary:hover { background:var(--shade); color:var(--pine) }
@@ -4076,6 +4071,20 @@ body {
 #le-journal .td-page .td-follow p, #le-journal .td-empty p { color:var(--sub); margin:10px 0 4px }
 #le-journal .td-follow .lc-follow { margin:10px 0; padding:12px 14px; overflow-wrap:anywhere }
 #le-journal .td-follow .lc-follow h3 { font-size:16px; line-height:1.4 }
+
+#le-journal .lc-cycle { padding:clamp(12px,3vw,22px); background:var(--soft); border-radius:var(--radius); font-size:15px }
+#le-journal .lc-cycle h2 { margin:0; font-size:22px }
+#le-journal .lc-cycle p { margin:4px 0 16px; color:var(--sub) }
+#le-journal .lc-cycle p:last-child { margin-bottom:0 }
+#le-journal .lc-cycle strong { color:var(--pine) }
+#le-journal .lc-weeks { display:grid; grid-template-columns:repeat(12,1fr); margin:10px 0 16px; gap:2px }
+#le-journal .lc-weeks span { display:grid; place-items:center; border-radius:6px; background:var(--edge); font-size:13px; height:27px; font-variant-numeric:tabular-nums }
+#le-journal .lc-weeks .past { background:color-mix(in srgb,var(--pine) 16%,transparent) }
+#le-journal .lc-weeks [aria-current] { background:var(--pine); color:var(--ct); font-weight:700 }
+#le-journal .lc-cycle dl { display:grid; grid-template-columns:repeat(3,1fr); margin:0; text-align:center }
+#le-journal .lc-cycle dl div + div { border-left:1px solid var(--edge) }
+#le-journal .lc-cycle dt { font-size:14px; color:var(--sub) }
+#le-journal .lc-cycle dd { margin:3px 0 0; font-size:24px; color:var(--pine); font-weight:700 }
 
 #le-journal .lm-tools {
   display: flex;

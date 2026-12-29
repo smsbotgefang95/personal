@@ -2291,7 +2291,7 @@ for (const phone of [true,false]) {
     await click('dashboard')
     assert.equal(select('.lc-board, .lc-vision'),null)
     assert.doesNotMatch(select('#le-content').textContent,/Try hiking/)
-    assert.match(action('vision','statement').textContent,/Be present/)
+    assert.equal(action('vision','statement').textContent,'Life Vision')
     assert.equal(action('vision','periods'),null)
     assert.match(action('twelveWeekPlan').textContent,/12-Week Plan/)
     await click('vision','statement')
@@ -6138,11 +6138,11 @@ for(const phone of [true,false]){
     assert.equal(root.hasAttribute('data-child'),false)
     assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(select('.lc-directory [data-do=dashboard]'),null)
-    assert.deepEqual(Array.from(root.querySelectorAll('.lc-plan-heading'),el=>el.textContent),['Life Foundation','Strategic Planning','Execution & Review'])
-    assert.deepEqual(actions('.lc-plan-group > button'),['values','values','vision','lifeAssessment','drHome','twelveWeekPlan','weeklyScore','weeklyReview','finalReview','year','rhReview'])
-    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['My Core Values','My Life Principles','Life Vision','Life Assessment','Bucket List','12-Week Plan','Weekly Plan & Scorecard','Weekly Review','12-Week Review','Yearly Review','How I Spent My Time'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-plan-heading'),el=>el.textContent),['12-Week Plan','Review','Life Foundation'])
+    assert.deepEqual(actions('.lc-plan-group > button'),['twelveWeekPlan','weeklyScore','weeklyReview','finalReview','vision','values','values','lifeAssessment','drHome'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['12-Week Plan','Weekly Plan & Scorecard','Weekly Review','12-Week Review','Life Vision','My Core Values','My Life Principles','Life Assessment','Bucket List'])
     const tools=Array.from(root.querySelectorAll('#le-content button'),b=>[b.dataset.do,b.dataset.value])
-    assert.equal(tools.length,11)
+    assert.equal(tools.length,9)
     const nested={drHome:[['drNew','']]}
     for(const [name,value] of tools){
       await click(name,value)
@@ -6155,13 +6155,8 @@ for(const phone of [true,false]){
         await click('back')
         assert.equal(root.dataset.view,view)
       }
-      if (name === "year") {
-        assert.equal(root.hasAttribute("data-child"),false)
-        await click("dashboard")
-      } else {
-        assert.ok(action("back"))
-        await click("back")
-      }
+      assert.ok(action('back'))
+      await click('back')
       assert.equal(root.dataset.view,'dashboard')
     }
     assert.equal(root.dataset.view,'dashboard')
@@ -6184,7 +6179,7 @@ for(const phone of [true,false]){
     assert.equal(action('vision','statement').closest('details'),null)
     assert.equal(select('.lc-board, .fw-banner, [data-group=cards]'),null)
     assert.equal(action('fwHomeLayout','reset'),null)
-    assert.equal(select('#le-content').querySelectorAll('.lc-tool').length,11)
+    assert.equal(select('#le-content').querySelectorAll('.lc-tool').length,9)
     assert.ok(w.homeLayout.every(key=>key.startsWith('-')))
     await click('year')
     assert.equal(select('.lc-highlights, [data-group=alignment]'),null)
@@ -9631,4 +9626,33 @@ test('Today handles empty weeks, closing days and inactive plans',async t=>{
     assert.ok(action('write')&&action('follow'))
   }
   assert.equal(bridge.pushes.length,0)
+})
+
+for(const phone of [true,false])test('Dashboard shows only active cycle scores and never writes on open '+phone,async t=>{
+  const {click,select,remote,data,bridge}=await screen(t,phone)
+  const id='cycle-'+'a'.repeat(32)
+  for(const age of [-1,0,14,84,83]){
+    await remote(d=>{
+      d.twelveWeekPlans={[id]:{id,start:balanceDate(age),goals:[{id:'g',title:'Family',tactics:[
+        {id:'a',title:'Walk',frequency:'weekly',weeks:[1,3,12],completedWeeks:[1,3]},
+        {id:'b',title:'Call',frequency:'weekly',weeks:[3,12]}
+      ]}]}}
+    })
+    const before=copy(data())
+    await click('dashboard')
+    const stats=()=>Array.from(select('.lc-cycle').querySelectorAll('dd'),x=>x.textContent)
+    if(age<0||age>83){
+      assert.match(select('.lc-cycle').textContent,age<0?/Next cycle starts/:/No active cycle/)
+      assert.deepEqual(stats(),[])
+    }else{
+      assert.equal(select('.lc-weeks [aria-current]').textContent,String(1+Math.floor(age/7)))
+      assert.deepEqual(stats(),age===0?['100%','—','100%']:age===14?['50%','—','75%']:['0%','—','50%'])
+    }
+    assert.deepEqual(data(),before)
+    assert.equal(bridge.pushes.length,0)
+  }
+  await click('weeklyScore')
+  await click('scoreCheck','b')
+  await click('back')
+  assert.equal(select('.lc-cycle dd').textContent,'50%')
 })
