@@ -6451,6 +6451,18 @@ for(const phone of [true,false])test('Reuse a single visible memory across an ou
 })
 
 for(const phone of [true,false]){
+  test('Today shows three editable intentions and saves in place '+phone,async t=>{
+    const {click,select,field,data}=await screen(t,phone)
+    await click('today')
+    for(let i=0;i<3;i++){
+      const el=select('.td-page [name=title'+i+']')
+      assert.equal(el.closest('details,[hidden]'),null)
+      field('title'+i,'Walk '+i)
+    }
+    await click('fwSave')
+    assert.equal(select('.td-page [name=title2]').value,'Walk 2')
+    assert.deepEqual(copy(data().focus['day:'+balanceDate(0)].items.map(x=>x.title)),['Walk 0','Walk 1','Walk 2'])
+  })
   test('Three daily intentions appear immediately '+phone,async t=>{
     const {click,select}=await screen(t,phone)
     await click('today')
