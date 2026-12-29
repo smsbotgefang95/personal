@@ -562,10 +562,11 @@ test('a merged alias cannot replace a separate active spelling when editing tags
 })
 for (const phone of [false, true]) {
   const platform = phone ? 'iPhone' : 'Mac'
-  test(platform + ' keeps selected people first and returns removed names to alphabetical order', async t => {
+  test(platform + ' keeps selected people first and ranks remaining people by memory count', async t => {
     const {select,click,remote} = await screen(t,phone)
     await remote(d => {
       d.events[0].people = 'Zoe, Ben'
+      d.events[1].people = 'Tara'
       d.events[2].people = 'Tara, amy, Chris'
     })
     await click('read','first')
@@ -579,7 +580,7 @@ for (const phone of [false, true]) {
     options()[0].click()
     assert.deepEqual(tags(),['Zoe'])
     assert.equal(select('#le-person-options').hidden,false)
-    assert.deepEqual(order().filter(n => ['Zoe','Ben','Tara','amy','Chris'].includes(n)),['Zoe','amy','Ben','Chris','Tara'])
+    assert.deepEqual(order().filter(n => ['Zoe','Ben','Tara','amy','Chris'].includes(n)),['Zoe','Tara','amy','Ben','Chris'])
     options().find(o => o.lastElementChild.textContent === 'Tara').click()
     assert.deepEqual(order().slice(0,2),['Tara','Zoe'])
   })
