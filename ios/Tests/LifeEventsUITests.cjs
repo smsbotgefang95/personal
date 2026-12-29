@@ -72,7 +72,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
           if(['dailyLayout','homeLayout'].includes(input.op)){bridge[input.op]=copy(input.layout);return true}
           const msg = copy(input)
           if(msg.op==='timelineContext'){bridge.timelineContext=msg.editable;return true}
-          if(msg.op==='searchPlace')return bridge.places || []
+          if(msg.op==='searchPlace'){bridge.search=msg;return bridge.places || []}
           if(msg.op==='memoryMap'){bridge.map=msg;return true}
           if(msg.op==='openItinerary'){bridge.opened=msg.url;return true}
           if(['joyActivities','businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
@@ -8424,6 +8424,14 @@ for (const phone of [false,true]) test('Timeline location picker only, phone='+p
   dialog=await openPlace()
   change(dialog,'Seattle')
   await new Promise(resolve=>setTimeout(resolve,400))
+  assert.equal(bridge.search.worldwide,false)
+  const scope=dialog.querySelector('.le-place-results button:last-child')
+  assert.equal(scope.textContent,'Search worldwide')
+  scope.click()
+  await new Promise(resolve=>setTimeout(resolve,400))
+  assert.equal(bridge.search.worldwide,true)
+  assert.equal(bridge.search.query,'Seattle')
+  assert.equal(bridge.pushes.length,0)
   dialog.querySelector('.le-place-results button').click()
   assert.equal(bridge.map.pins[0].name,'Seattle, WA')
   await done(dialog)

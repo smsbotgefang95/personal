@@ -4730,7 +4730,7 @@
     results.className = 'le-place-results'
     results.setAttribute('aria-live','polite')
     panel.append(results)
-    let placeTimer, placeGeneration = 0
+    let placeTimer, placeGeneration = 0, worldwide = false
     function previewPlace() {
       const pin = location.pin
       results.innerHTML = pin ? inlineMap({detail:true,raw:{journalPin:pin,journalPlace:journalPlace.value}}) : ''
@@ -4744,13 +4744,23 @@
       const query = journalPlace.value.trim()
       if (browser || event?.isComposing || location.pin || [...query].length < 2 || query.length > 200) return
       const valid = () => current === placeGeneration && panel.isConnected && !place.hidden
-      results.textContent = 'Searching Apple Maps…'
+      const scope = document.createElement('button')
+      scope.type = 'button'
+      scope.className = 'le-ghost'
+      scope.textContent = worldwide ? 'Prefer nearby places' : 'Search worldwide'
+      scope.onclick = () => {
+        worldwide = !worldwide
+        lookupPlace()
+      }
+      const status = document.createElement('span')
+      status.textContent = 'Searching Apple Maps…'
+      results.replaceChildren(status,scope)
       placeTimer = setTimeout(async () => {
         if (!valid()) return
         try {
-          const rows = await native({op:'searchPlace',query})
+          const rows = await native({op:'searchPlace',query,worldwide})
           if (!valid()) return
-          results.textContent = rows.length ? '' : 'No matches. Try adding a city or save as text.'
+          status.textContent = rows.length ? '' : 'No matches. Try adding a city or save as text.'
           for (const row of rows) {
             const choice = document.createElement('button')
             choice.type = 'button'
@@ -4761,10 +4771,10 @@
               journalPlace.value = row.placeName
               journalPlace.dispatchEvent(new Event('input',{bubbles:true}))
             }
-            results.append(choice)
+            results.insertBefore(choice,scope)
           }
         } catch {
-          if (valid()) results.textContent = 'Apple Maps is unavailable. You can still save as text.'
+          if (valid()) status.textContent = 'Apple Maps is unavailable. You can still save as text.'
         }
       },320)
     }

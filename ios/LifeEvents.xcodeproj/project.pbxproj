@@ -146,9 +146,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 553;
+				CURRENT_PROJECT_VERSION = 554;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Prioritize nearby places when you search for a journal location.";
+                "INFOPLIST_KEY_NSLocationUsageDescription[sdk=macosx*]" = "Prioritize nearby places when you search for a journal location.";
                 INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo for your journal entry.";
                 INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a voice memo for your journal entry.";
                 INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose a photo for your journal entry.";
@@ -160,7 +162,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.75.362;
+				MARKETING_VERSION = 1.75.363;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -177,9 +179,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = LifeEvents/LifeEvents.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LifeEvents/LifeEventsMac.entitlements;
-				CURRENT_PROJECT_VERSION = 553;
+				CURRENT_PROJECT_VERSION = 554;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Prioritize nearby places when you search for a journal location.";
+                "INFOPLIST_KEY_NSLocationUsageDescription[sdk=macosx*]" = "Prioritize nearby places when you search for a journal location.";
                 INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo for your journal entry.";
                 INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a voice memo for your journal entry.";
                 INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose a photo for your journal entry.";
@@ -191,7 +195,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 1.75.362;
+				MARKETING_VERSION = 1.75.363;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homehomehooray.personal.LifeEvents;
 				PRODUCT_NAME = "Life Compass";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
