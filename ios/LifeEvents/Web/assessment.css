@@ -64,7 +64,7 @@
 }
 .la-review .la-score button[aria-pressed=true]+span {color:var(--pine);font-weight:600}
 #le-journal .la-review .la-scale button {background:var(--soft);font-size:17px;border-radius:12px;min-height:48px}
-#le-journal .la-review .la-scale button[aria-pressed=true] {background:var(--pine);color:var(--ct);font-weight:700}
+#le-journal .la-review .la-scale button[aria-pressed=true] {background:var(--pine);color:var(--on-tangerine);font-weight:700}
 .la-review .la-area-guide strong {
   display:block;
   text-align:center;
