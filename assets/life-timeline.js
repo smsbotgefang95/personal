@@ -14158,11 +14158,17 @@ window.CompassFlow = (() => {
     }
     const week=cycleWeek(plan,now)
     const {weeks,average,percent}=cycleScores(plan,week)
-    const marks=weeks.map(({n})=>'<span'+(n===week?' aria-current="step"':n<week?' class="past"':'')+'>'+n+'</span>').join('')
+    const marks=weeks.map(({n,percent:value})=>{
+      const score=n>week?'':percent(value)
+      const label=n>week?'Upcoming':value===null?'No tactics':score
+      return '<span role="img" aria-label="Week '+n+', '+label+'" data-number="'+score.replace('%','')+'" data-score="'+score+'"'+
+        (n===week?' aria-current="step"':n<week?' class="past"':'')+
+        '><i style="--score:'+(n<=week?value||0:0)+'%"></i>'+n+'</span>'
+    }).join('')
     const stats=[['This week',weeks[week-1].percent],['Last week',weeks[week-2]?.percent??null],['Average',average]]
-    return heading+'<p>'+cycleLabel(plan.start)+'</p>'+
-      '<div class="le-split"><strong>Week '+week+' of 12</strong></div>'+
-      '<div class="lc-weeks" aria-hidden="true">'+marks+'</div><dl>'+
+    return '<div class="lc-summary">'+heading+'<p>'+cycleLabel(plan.start)+'</p>'+
+      '<strong>Week '+week+' of 12</strong></div>'+
+      '<div class="lc-weeks" role="group" aria-label="Weekly execution">'+marks+'</div><dl>'+
       stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+percent(value)+'</dd></div>').join('')+'</dl>'
   }
   function dashboardTools(now) {

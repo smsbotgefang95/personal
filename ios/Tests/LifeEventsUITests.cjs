@@ -9768,6 +9768,11 @@ for(const phone of [true,false])test('Dashboard shows only active cycle scores a
       assert.match(select('.lc-cycle').textContent,age<0?/Next cycle starts/:/No active cycle/)
       assert.deepEqual(stats(),[])
     }else{
+      const bars=select('.lc-weeks').children
+      assert.equal(bars.length,12)
+      assert.equal(bars[0].dataset.score,'100%')
+      assert.equal(bars[2].dataset.score,age===0?'':'50%')
+      assert.equal(bars[11].dataset.score,age===83?'0%':'')
       assert.equal(select('.lc-weeks [aria-current]').textContent,String(1+Math.floor(age/7)))
       assert.deepEqual(stats(),age===0?['100%','—','100%']:age===14?['50%','—','75%']:['0%','—','50%'])
     }
