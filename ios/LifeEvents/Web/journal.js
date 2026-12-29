@@ -2472,8 +2472,14 @@
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
-      return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
-        reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
+      const arrow=(dir,icon)=>btn('scoreWeek',I(icon,17),'le-ghost',week+dir,
+        'aria-label="'+(dir<0?'Previous':'Next')+' week"'+(week+dir<1||week+dir>12?' disabled':''))
+      const options=weeks.map(({n})=>'<option value="'+n+'"'+(n===week?' selected':'')+'>Week '+n+'</option>').join('')
+      const weekNav='<div class="le-period-nav">'+arrow(-1,'left')+
+        '<select id="wr-week" aria-label="Choose week">'+options+'</select>'+arrow(1,'right')+
+        btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+'</div>'
+      return '<div class="le-length lc-page pg fw-page ws-page">'+weekNav+
+        reviewBody(plan,selected,weeks[week],start,percent,pct,summary)+reviewDrafts()+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&plan.goals.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
@@ -2553,7 +2559,7 @@
       reflectionFields('Final Reflection',finalQuestions,fields)+reviewSaveRow(draft,saved)+
       '<section class="wr-next"><h2>Next Cycle</h2>'+upcoming+'</section></div>'
   }
-  function reviewBody(plan,selected,next,start,percent,pct){
+  function reviewBody(plan,selected,next,start,percent,pct,summary){
     const week=selected.n, id=plan.id+':'+week, key='cycleReview:'+id
     const saved=replica.view.data.cycleReviews?.[id]||null
     const draft=drafts[key], fields=draft?.fields||saved||{}
@@ -2569,11 +2575,14 @@
     const goals=rows?'<section class="wr-goals"><table aria-label="Execution by goal"><thead><tr><th>Goal</th><th>Completed</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table>'+
       (incomplete.length?'<details><summary>View '+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
         incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul></details>':'')+'</section>':''
-    const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
+    const icons={wins:'🌟',obstacles:'⛰️',adjustment:'🌱'}
+    const reflection='<section class="wr-fields le-form" aria-label="Weekly Reflection">'+
+      reviewQuestions.map(([name,label])=>'<label class="le-field"><span>'+Journal.reviewPrompt(label,esc,icons[name])+
+        '</span><textarea rows="2" name="'+name+'">'+esc(fields[name]||'')+'</textarea></label>').join('')+'</section>'
     const upcoming=next?'<section class="wr-next"><h2>Next Week</h2><p>Week '+next.n+' · '+longdate(cycleDate(start,7))+' – '+longdate(cycleDate(start,13))+
       '</p><p>'+next.total+' tactic'+(next.total===1?'':'s')+' planned</p>'+link('reviewNext',"View Next Week’s Plan",next.n)+'</section>':''
-    return goals+reflection+upcoming+'<div class="wr-status" role="status">'+
-      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'
+    return reflection+'<div class="wr-status" role="status">'+
+      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'+summary+goals+upcoming
   }
   const weeklyTimers=new Map(), weeklySaving=new Set()
   function weeklyRetry(){
@@ -7160,6 +7169,7 @@
       $('#le-directory').innerHTML = directoryResults()
       return
     }
+    if(id==='wr-week') return run('scoreWeek',value)
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {

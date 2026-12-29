@@ -9521,6 +9521,8 @@ for(const phone of [true,false])test('Weekly Review saves optional notes by week
   const before=copy(data())
   await click('weeklyReview')
   assert.match(select('#le-heading').textContent,/Weekly Review.*Week 3/)
+  assert.equal(select('#wr-week').value,'3')
+  assert.equal(select('.wr-fields').querySelectorAll('.le-field .le-review-prompt').length,3)
   assert.equal(select('.ws-score strong').textContent,'67%')
   assert.deepEqual(Array.from(select('.wr-goals tbody').rows,r=>Array.from(r.cells,c=>c.textContent)),[['Family','1/2','50%'],['Books','1/1','100%']])
   assert.equal(select('.wr-goals ul').textContent,'talk')
