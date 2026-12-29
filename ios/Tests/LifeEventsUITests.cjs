@@ -6311,6 +6311,11 @@ for(const phone of [true,false]){
     await click('legacyTool',['fwOpen','fwEvening:'+date])
     assert.doesNotMatch(select('.fw-page').textContent,/My morning & evening summary|Update follow-through|Compare plans, time & reflection/)
     assert.deepEqual(visibleInputs('textarea'),['answer0','answer1'])
+    for(const [name,icon] of [['answer0','🌟'],['answer1','⛰️']]){
+      const caption=select('[name='+name+']').previousElementSibling
+      assert.equal(caption.querySelector('[aria-hidden]').textContent,icon)
+      assert.ok(caption.querySelector('.le-review-prompt'))
+    }
     assert.deepEqual(Array.from(select('#fw-form').querySelectorAll('textarea'),el=>el.name),
       [0,1].map(i=>'answer'+i))
     enter('answer0','Our walk')
@@ -6981,7 +6986,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   assert.equal(selection.anchorOffset,2)
   const icons = () => Array.from(box.querySelectorAll('[data-review-icon]'),row => row.dataset.reviewIcon)
   const markers = () => Array.from(box.querySelectorAll('[data-review-answer]'),row => row.dataset.reviewAnswer)
-  assert.deepEqual(icons(),['🌟','🧗'])
+  assert.deepEqual(icons(),['🌟','⛰️'])
   assert.deepEqual(markers(),['bullet','bullet','marked','marked','bullet'])
   assert.equal(box.querySelector('img,em,i'),null)
   const input = () => box.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}))
@@ -6990,7 +6995,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   const prompt = box.firstChild.textContent
   box.firstChild.textContent = 'Introduction'
   input()
-  assert.deepEqual(icons(),['🧗'])
+  assert.deepEqual(icons(),['⛰️'])
   assert.equal(box.children[1].hasAttribute('data-review-answer'),false)
   box.firstChild.textContent = prompt
   box.lastChild.textContent = 'Read more'
@@ -8749,7 +8754,7 @@ for (const phone of [true,false]) test('Timeline displays review formatting befo
   const notes='What went well today?\n完成intention\n\nWhat challenged me?\n下午工作'
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',focusDate:d.events[0].date,notes}))
   const box=select('[data-timeline-body="first"]')
-  assert.deepEqual(Array.from(box.querySelectorAll('[data-review-icon]'),el=>el.dataset.reviewIcon),['🌟','🧗'])
+  assert.deepEqual(Array.from(box.querySelectorAll('[data-review-icon]'),el=>el.dataset.reviewIcon),['🌟','⛰️'])
   assert.equal(box.querySelectorAll('[data-review-answer="bullet"]').length,2)
   assert.equal(data().events[0].notes,notes)
 })
@@ -9881,6 +9886,11 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   source.selectedIndex=2
   source.dispatchEvent(new source.ownerDocument.defaultView.Event('input',{bubbles:true}))
   assert.equal(select('[name=title1]').value,'Review')
+  const first=select('[name=tacticLink0]')
+  first.value=source.value
+  first.dispatchEvent(new first.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.equal(select('[name=title0]').value,'Payroll')
+  assert.equal(select('[name=title1]').readOnly,false)
   await click('fwMove','1:0')
   await new Promise(resolve=>setTimeout(resolve,1100))
   assert.equal(data().focus['day:'+start].items[0].title,'Review')
@@ -9892,8 +9902,17 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   assert.equal(select('.ws-score strong').textContent,'0%')
   await click('fwToggle','0')
   assert.doesNotMatch(select('.td-intentions').textContent,/intentions completed|Completing a linked intention|Adjust weekly checks/)
-  assert.equal(select('.ws-score strong').textContent,'50%')
+  const items=data().focus['day:'+start].items
+  assert.ok(items[0].tacticLink)
+  assert.equal(items[1].tacticLink,items[0].tacticLink)
+  assert.equal(items[1].title,'Payroll')
+  assert.deepEqual(Array.from(items,x=>x.status),['Completed','Completed'])
+  assert.equal(select('.ws-score strong').textContent,'0%')
   await click('scoreCheck','a')
+  assert.equal(select('.ws-score strong').textContent,'50%')
+  await click('fwToggle','0')
+  assert.equal(select('.ws-score strong').textContent,'50%')
+  await click('scoreCheck',select('.ws-task[aria-checked="false"]').dataset.value)
   assert.equal(select('.ws-score strong').textContent,'100%')
 })
 

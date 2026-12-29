@@ -2465,7 +2465,7 @@
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
       '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
-      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed · Target 85%':'No tactics planned')+
+      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed'+(daily?'':' · Target 85%'):'No tactics planned')+
       '</span><b>'+(pct===null||week>actual?'':status[tone(pct)])+'</b></div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
@@ -2482,11 +2482,10 @@
       }).join('')+'</section>').join('')
     if(daily){
       const last=now===cycleDate(start,6)
-      const links=link('weeklyScore','View Weekly Plan & Scorecard')+
-        (last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
+      const links=(last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
       const tactics=goals?'<h2>This Week’s Tactics</h2>'+goals:''
-      return todayView(now,summary+(goals?'':link('scoreEdit','Edit 12-Week Plan',plan.id))+
-        '<div class="td-links">'+links+'</div>',week,start,plan,tactics)
+      return todayView(now,(goals?'':link('scoreEdit','Edit 12-Week Plan',plan.id))+
+        (links?'<div class="td-links">'+links+'</div>':''),week,start,plan,tactics+summary)
     }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
@@ -2608,7 +2607,7 @@
       (list.length?'<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
         list.slice().reverse().map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+
         action('twNext','+ Create next plan')+'</details>':'')+'</div>'
-    const goalCard=(g,i)=>{
+    const goalCard=g=>{
       const editing=edit?.goal?.id===g.id
       let nextNumber=1
       const rows=g.tactics.map(t=>{
@@ -2620,7 +2619,7 @@
           lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>'
       }).join('')
-      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g,plan.goals.length>1?i+1:null)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
+      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
     }
