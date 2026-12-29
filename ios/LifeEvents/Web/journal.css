@@ -4007,15 +4007,16 @@ body {
 }
 #le-journal[data-view=twelveWeekPlan] .le-deck button { min-height:34px; font-size:14px }
 #le-journal .tw-plan {
+  --goal-inset:clamp(14px,2.3cqw,22px);
+  --goal-border:1px;
   display:grid; grid-template-columns:minmax(0,1fr); max-width:840px; gap:18px;
 }
 #le-journal .tw-plan .le-look {
-  --inset:clamp(14px,2.3cqw,22px);
-  margin:4px 0 0; padding:0 var(--inset) 4px;
-  background:var(--paper); border:1px solid var(--edge);
+  margin:4px 0 0; padding:0 var(--goal-inset) 4px;
+  background:var(--paper); border:var(--goal-border) solid var(--edge);
 }
 #le-journal .tw-plan .le-look > h3 {
-  margin:0 calc(-1 * var(--inset)); padding:14px var(--inset);
+  margin:0 calc(-1 * var(--goal-inset)); padding:14px var(--goal-inset);
   background:var(--shade); border-radius:var(--radius) var(--radius) 0 0;
   white-space:pre-wrap; line-height:1.4;
 }
@@ -4023,7 +4024,7 @@ body {
 #le-journal .tw-plan .le-link { min-height:40px }
 #le-journal .tw-plan .le-look > .le-link { margin-top:2px }
 #le-journal .tw-plan .le-link:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px }
-#le-journal .tw-plan > .le-link { justify-self:start }
+#le-journal .tw-plan > .le-link { justify-self:start; margin-inline-start:calc(var(--goal-inset) + var(--goal-border)) }
 #le-journal .tw-picker { max-width:100%; margin-left:auto; text-align:right }
 #le-journal .tw-picker summary { font-weight:600 }
 #le-journal .tw-picker button { display:flex; margin-left:auto }
