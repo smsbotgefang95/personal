@@ -3674,7 +3674,7 @@ window.LifeFocus = function lifeFocus({
   }
   // Today shows current results. The reflection's original snapshot stays in the journal.
   const featuredPrompt=0
-  const retiredPrompts=[5,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
+  const retiredPrompts=[2,3,4,5,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
   const canToggle=x=>!x.to&&['Unfinished','Completed'].includes(x.status)
   function today() {
     state.asOf=now
