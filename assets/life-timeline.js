@@ -10988,6 +10988,7 @@ window.CompassFlow = (() => {
   }
   const icons = {
     sync: 'M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6',
+    finishFlag: 'M5 22V3m0 1c5-5 9 4 16 0v10c-7 4-11-5-16 0',
     trend: 'M3 4v16h18M6 15l5-6 4 3 6-8m-6 0h6v6',
     grid: 'M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1ZM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z',
     journal:
@@ -14172,7 +14173,7 @@ window.CompassFlow = (() => {
       ['Review',[
         ['fwOpen','Daily Review','sun','fwEvening:'+now],
         ['weeklyReview','Weekly Review','calendar'],
-        ['finalReview','12-Week Review','check'],
+        ['finalReview','12-Week Review','finishFlag'],
         ['year','Yearly Review','clock']]],
       ['Life Foundation',[
         ['vision','Life Vision','compass','statement'],
