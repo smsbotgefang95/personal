@@ -4047,15 +4047,64 @@ for(const phone of [true,false]){
 }
 
 for(const phone of [true,false]){
+  test('Bucket List keeps only wishes, supports fulfillment and preserves old records '+phone,async t=>{
+    const {select,click,field,data,bridge,remote}=await screen(t,phone)
+    const key='dream-'+'1'.repeat(32), prior='dream-'+'2'.repeat(32)
+    const wish={id:key,title:'Paint',first:'2020-01-01',updated:'2024-01-01',stage:'Planning',category:'Creativity',
+      refs:['m:first','p:Test person'],history:[{date:'2024-01-01',stage:'Planning',note:'Sketch'}],
+      places:[{city:'Rome'}],checklist:[{text:'Get pencils',done:true}],why:'For fun',steps:'At home',maxAge:'65'}
+    await remote(db=>{db.dreams={[key]:wish,[prior]:{...wish,id:prior,stage:'Reflected upon',title:'Hike',
+      history:[{date:'2024-01-01',stage:'Reflected upon',note:'Done'}]}}})
+    const original=copy(data())
+    await click('dashboard')
+    await click('drHome')
+    const page=()=>select('.dr-page')
+    assert.equal(select('.dr-done').open,false)
+    assert.match(select('.dr-done').textContent,/Fulfilled.*Hike.*2024-01-01/)
+    assert.match(page().textContent,/Paint.*Before age 65.*At home/s)
+    assert.doesNotMatch(page().textContent,/fictional|Timeline|Shared Dreams|Preparation|Adventures|Sample/)
+    assert.equal(bridge.pushes.length,0)
+    await click('drEdit',key)
+    field('title','Paint outside')
+    await click('drSave')
+    const edited=data().dreams[key]
+    for(const k of Object.keys(wish))if(!['title','updated'].includes(k))assert.deepEqual(edited[k],original.dreams[key][k])
+    await click('drToggle',key)
+    assert.equal(data().dreams[key].experienced,balanceDate(0))
+    assert.equal(data().dreams[key].stage,'Experienced')
+    assert.equal(select('.dr-done').open,false)
+    select('.dr-done summary').click()
+    await click('drEdit',key)
+    field('experienced','2024-05-02')
+    await click('drSave')
+    assert.equal(data().dreams[key].experienced,'2024-05-02')
+    assert.match(select('.dr-done').textContent,/2024-05-02/)
+    await click('drToggle',key)
+    assert.equal(data().dreams[key].stage,'Planning')
+    assert.equal(data().dreams[key].history.length,3)
+    assert.deepEqual(data().dreams[prior],original.dreams[prior])
+    assert.deepEqual(data().events,original.events)
+    await click('drNew')
+    assert.deepEqual(Array.from(select('#dream-fields').querySelectorAll('[name]'),el=>el.name),['title','steps','wishTarget'])
+    await click('drSave')
+    assert.match(select('#dr-status').textContent,/Enter a wish/)
+    field('title','Learn <b>Italian</b>')
+    field('wishTarget','2030')
+    await click('drSave')
+    assert.match(page().textContent,/Learn <b>Italian<\/b>.*2030/s)
+    assert.equal(select('.dr-wish b'),null)
+    assert.equal(Object.keys(data().dreams).length,3)
+  })
   test('Dream library, age ranges and timeline keep source records intact '+phone,async t=>{
     const {select,click,field,data,bridge,action}=await screen(t,phone)
     const original=copy(data().events)
     await openDashboardTools(click)
     await click('drHome')
-    await click('drTimeline','sample')
+    await click('legacyTool',['drTimeline','sample'])
     assert.match(select('main').textContent,/Iceland/)
     assert.equal(bridge.pushes.length,0)
     await click('back')
+    await click('legacyTool',['drPrepare'])
     await click('drNew')
     field('title','星空 <b>Trip</b>')
     field('first','2020-05-04')
@@ -4144,7 +4193,7 @@ for(const phone of [true,false]){
     const {select,click,field,data,bridge}=await screen(t,phone)
     await openDashboardTools(click)
     await click('drHome')
-    await click('drShared')
+    await click('legacyTool',['drShared'])
     await click('drFamily')
     await click('drDetail','demo')
     assert.match(select('main').textContent,/Italy 2027/)
@@ -4175,7 +4224,7 @@ for(const phone of [true,false]){
     await click('back')
     await click('back')
     await click('back')
-    await click('drMap')
+    await click('legacyTool',['drMap'])
     await click('drKind','Planning')
     await click('drLevel','Country')
     assert.match(select('main').textContent,/Italy/)
@@ -6078,7 +6127,7 @@ for(const phone of [true,false]){
     assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['Values','Mission','Life Vision','Life Assessment','12-Week Plan','Bucket List','Review and Reflection'])
     const tools=Array.from(root.querySelectorAll('#le-content button'),b=>[b.dataset.do,b.dataset.value])
     assert.equal(tools.length,7)
-    const nested={drHome:[['drAges',''],['drTimeline','']]}
+    const nested={drHome:[['drNew','']]}
     for(const [name,value] of tools){
       await click(name,value)
       const view=name==='pvEdit'?'pvEditor':name==='relationships'?'people':name
@@ -6086,7 +6135,7 @@ for(const phone of [true,false]){
       if(value==='statement') assert.ok(action('goalEdit','vision'))
       for(const [child,ref] of value==='statement'?[]:nested[view]||[]){
         await click(child,ref)
-        assert.equal(root.dataset.view,child==='fwOpen'?ref.split(':')[0]:child)
+        assert.equal(root.dataset.view,child==='drNew'?'drEditor':child)
         await click('back')
         assert.equal(root.dataset.view,view)
       }
@@ -6337,7 +6386,7 @@ for(const phone of [true,false])test('Reuse a single visible memory across an ou
   const events=copy(data().events)
   await openDashboardTools(click)
   await click('drHome')
-  await click('drDetail',dream)
+  await click('legacyTool',['drDetail',dream])
   assert.ok(action('rcNotice',shared))
   assert.equal(action('drReuse',dream+':hidden'),null)
   assert.equal(action('drReuse',dream+':archived'),null)
