@@ -15,7 +15,7 @@
 #le-journal .la-review button {white-space:normal}
 #le-journal .la-review h2 {font-size:clamp(23px,4.4cqw,32px)}
 #le-journal .la-review h3 {margin-top:10px}
-#le-journal .la-review progress {width:100%;height:7px;accent-color:var(--pine)}
+#le-journal .la-review progress {width:100%;height:7px;accent-color:var(--status-green)}
 #le-journal .la-review :is(select,textarea) {font-size:16px}
 #le-journal .la-review .la-tag {
   color:var(--pine);
@@ -142,7 +142,7 @@
 }
 .la-review .la-trend b {text-align:right;color:var(--pine)}
 .la-review .la-track,.la-review .la-track span {display:block;height:7px;border-radius:6px;background:var(--shade)}
-.la-review .la-track span {background:var(--pine)}
+.la-review .la-track span {background:var(--status-green)}
 @container (max-width:590px) {
   #le-journal .la-review .la-levels {grid-auto-flow:row}
   #le-journal .la-review .la-levels button {align-items:center}

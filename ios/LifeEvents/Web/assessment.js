@@ -229,7 +229,7 @@ window.LifeAssessment = (() => {
 
   // One sector per area. Unrated areas never get a zero-radius score.
   const scoreColor = v => !scored(v) ? 'var(--body)' :
-    v <= 3 ? 'var(--la-low)' : v <= 6 ? 'var(--la-mid)' : 'var(--pine)'
+    v <= 3 ? 'var(--la-low)' : v <= 6 ? 'var(--la-mid)' : 'var(--status-green)'
   function wheel(r) {
     const point = (n,radius) => {
       const angle = n*Math.PI/6
