@@ -13453,11 +13453,10 @@ window.CompassFlow = (() => {
       }).join('')+'</section>').join('')
     if(daily){
       const last=now===cycleDate(start,6)
-      const links=link('weeklyScore','View Weekly Plan & Scorecard')+
-        (last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
+      const links=(last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
       const tactics=goals?'<h2>This Week’s Tactics</h2>'+goals:''
       return todayView(now,(goals?'':link('scoreEdit','Edit 12-Week Plan',plan.id))+
-        '<div class="td-links">'+links+'</div>',week,start,plan,tactics+summary)
+        (links?'<div class="td-links">'+links+'</div>':''),week,start,plan,tactics+summary)
     }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
