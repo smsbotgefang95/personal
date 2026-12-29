@@ -77,7 +77,7 @@ const Journal = (() => {
   const dailyPrompts={morning,evening,steps,ahead}
   const dailyQuestions=[...evening,...steps]
   const reviewEmoji = [
-    '🌟','🧗','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
+    '🌟','⛰️','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
     '🎁','🚧','🧭','↩️','🔧'
   ]
   const morningEmoji = ['🌅','💛','🤝','😊','🌱','🍃']
@@ -1662,7 +1662,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const notes = field('notes', decision ? 'Notes' : 'Event', decision ? 'What stood out?' : '', decision ? 5 : 10)
     const people = '<div id="le-people"></div>'
     return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'Title')}
-   ${inline ? draftStatus() : ''}
+   ${inline || decision ? draftStatus() : ''}
    ${decision ? dates + people : notes + '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>' + field('journalPlace','Location','Place or address')}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}
@@ -3626,12 +3626,12 @@ window.PersonalGrowth = (()=>{
 
 ;
 'use strict'
-// Keep plans outside the journal until a reflection is explicitly saved.
+// Keep plans outside the journal until a reflection has content.
 window.LifeFocus = function lifeFocus({
   cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-  drafts,draftsReadable,persistDrafts,run,scheduleIntentions,change,undo,render,savePlanEdit,notify,
+  drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify,
 }) {
   const statuses=['Unfinished','Partially completed','Completed','Rescheduled','Released']
   const {morning,evening,steps,ahead}=Journal.dailyPrompts
@@ -3675,8 +3675,12 @@ window.LifeFocus = function lifeFocus({
       `<option value="${esc(k)}" ${value===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`
   }
   const titleIcon = view==='fwWeek'?'🎯':view==='fwDay'?'☀️':undefined
-  const text=(name,title,value='',multi=false)=>`<label class="le-field">${Journal.reviewPrompt(title,esc,name.startsWith('title')?titleIcon:undefined)}${multi?
-    `<textarea name="${name}" rows="2">${esc(value)}</textarea>`:`<input name="${name}" value="${esc(value)}">`}</label>`
+  const text=(name,title,value='',multi=false)=>{
+    const prompt=Journal.reviewPrompt(title,esc,name.startsWith('title')?titleIcon:undefined)
+    const caption=view==='fwEvening'?`<span>${prompt}</span>`:prompt
+    return `<label class="le-field">${caption}${multi?
+      `<textarea name="${name}" rows="2">${esc(value)}</textarea>`:`<input name="${name}" value="${esc(value)}">`}</label>`
+  }
   const planChoices=plans.map(([id,r])=>[id,r.plan.title])
   const priorityChoices=priorities.map(x=>[x.id,x.title])
   let priorityIndex
@@ -3822,14 +3826,14 @@ window.LifeFocus = function lifeFocus({
   }
   function form(body,label) {
     if(view==='fwEvening')return `<form id="fw-form" class="le-form">${body}
-      <p class="le-mini" id="fw-draft" role="status">${draft?'Draft restored. ':''}Answers save automatically to your journal.</p>
-      <p class="le-error" role="alert"></p>${row(button('back','Back')+
+      <p class="le-mini" id="fw-draft" role="status">${draft?'Draft restored. ':''}</p>
+      <p class="le-error" role="alert"></p>${row(
         '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>'+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft'):''))}</form>`
 
     return `<form id="fw-form" class="le-form">${body}
-      <p class="le-mini" id="fw-draft" role="status">${!draftsReadable?'Local drafts are unavailable. Save before leaving.':inline?(draft?'Draft restored. Edit to autosave or save now.':'Changes save automatically.'):draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
-      <p class="le-error" role="alert"></p>${row(button('fwSave',label,'','le-go')+(inline?open('fwEvening','Daily Review',date):button('back','Back'))+
+      <p class="le-mini" id="fw-draft" role="status">${inline?(draft?'Saving…':'✓ All changes saved'):!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Valid entries save automatically.'}</p>
+      <p class="le-error" role="alert"></p>${row((inline?open('fwEvening','Daily Review',date,'le-go')+'<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')
@@ -3856,7 +3860,7 @@ window.LifeFocus = function lifeFocus({
     return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+planner(state.focusBase)+'</section>'
   }
   // Index the original records so progress and links follow each draft move.
-  const order=view==='fwDay'&&/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
+  const order=/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
     ?draft.fields.slotOrder:'012'
   function moveButtons(i){
     const arrow=(step,label)=>btn('fwMove',I('down',18),'le-icon fw-'+label,i+':'+(i+step),
@@ -3914,7 +3918,7 @@ window.LifeFocus = function lifeFocus({
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     const savedAnswers=isWeek&&!stale?planAnswers(latest,ahead):''
-    if(inline)return stale+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save now')
+    if(inline)return stale+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday)
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
@@ -4039,8 +4043,7 @@ window.LifeFocus = function lifeFocus({
     const answered=i=>!!draft?.fields?.['answer'+i]
     const nextSteps=steps.map((_,i)=>evening.length+i)
     return form(question(featuredPrompt)+question(1)+
-      retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
-      (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''))
+      retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join(''))
   }
   function track() {
     const cards=dailyScore()+items(intentions,(x,i)=>{
@@ -4106,8 +4109,7 @@ window.LifeFocus = function lifeFocus({
       const title=form.elements.namedItem('title'+el.name.slice(-1))
       const sync=()=>{
         const option=options.find(o=>o.key===el.value)
-        title.readOnly=!!option
-        if(option)title.value=option.t.title
+        if(option&&!title.value.trim())title.value=option.t.title
       }
       el.oninput=el.onchange=sync
     }
@@ -4122,6 +4124,14 @@ window.LifeFocus = function lifeFocus({
       }
     }
     for(const el of form.querySelectorAll('select[name^=tacticLink]'))el.onchange()
+    if(inline&&draft){
+      if(failedIntentions.has(draft))saveFailed()
+      else scheduleIntentions(draftKey,draft)
+    }
+  }
+  function saveFailed(){
+    document.getElementById('fw-draft').textContent='Save failed'
+    document.getElementById('fw-retry').hidden=false
   }
   function formValues(form) {
     const values=new FormData(form)
@@ -4155,7 +4165,9 @@ window.LifeFocus = function lifeFocus({
         else values.set(key+b,left)
       }
     }
-    drafts[draftKey]={id:'',areas:[],originalAreas:[],base:state.focusBase,fields:Object.fromEntries(values),carry:values.getAll('carry')}
+    if(!inline && !move && form.savedOrder)values.set('slotOrder',form.savedOrder)
+    drafts[draftKey]={id:'',areas:[],originalAreas:[],base:state.focusBase,fields:Object.fromEntries(values),carry:values.getAll('carry'),
+      ...((move||draft?.reordered)?{reordered:true}:{})}
     const status=document.getElementById('fw-draft')
     if(view==='fwEvening'){
       const pending=drafts[draftKey]
@@ -4174,10 +4186,12 @@ window.LifeFocus = function lifeFocus({
     }
     if(inline){
       status.textContent='Saving…'
+      document.getElementById('fw-retry').hidden=true
+      form.querySelector('.le-error').textContent=''
       const pending=drafts[draftKey]
       scheduleIntentions(draftKey,pending)
       persistDrafts().then(ok=>{
-        if(!ok&&drafts[draftKey]===pending)status.textContent='Local draft unavailable. Save now before leaving.'
+        if(!ok&&drafts[draftKey]===pending)form.querySelector('.le-error').textContent='Local draft unavailable. Stay here until saved.'
       })
       return
     }
@@ -4199,7 +4213,7 @@ window.LifeFocus = function lifeFocus({
     alert.textContent=message
     alert.scrollIntoView({block:'center'})
   }
-  async function save() {
+  async function save(prepare) {
     if(!formEl()) return
     const values=formValues(formEl())
     const field=k=>String(values.get(k)||'').trim()
@@ -4244,9 +4258,12 @@ window.LifeFocus = function lifeFocus({
     if(!Journal.equal(state.focusBase,before)) return warn('This plan has changed. Your draft is preserved. Check the latest plan before re-entering your changes.')
     const isWeek=view==='fwWeek'
     const results=read(isWeek?ahead:morning)
-    const list=[]
+    const list=[], slots=[]
+    const form=formEl()
+    const indices=form.savedOrder||order
     for(let i=0;i<3;i++) {
-      const x=before?.items[order[i]]
+      const x=before?.items[indices[i]]
+      if(x||field('title'+i))slots.push(i)
       if(x?.to) {list.push(x);continue}
       const title=field('title'+i)
       const links=isWeek?['goal','quarter','lesson','plan','area']:['goal','priority','plan']
@@ -4254,7 +4271,6 @@ window.LifeFocus = function lifeFocus({
       if(!isWeek){
         const ref=field('tacticLink'+i)
         if(ref&&ref!==x?.tacticLink&&x?.status==='Completed')return warn('Reopen the completed intention before linking a different tactic.')
-        if(ref&&list.some(v=>v.tacticLink===ref))return warn('Choose each tactic only once per day.')
         if(ref&&ref!==x?.tacticLink&&!options.some(o=>o.key===ref))return warn('Choose a current tactic.')
         if(ref||x?.tacticLink)info.tacticLink=ref
       }
@@ -4277,8 +4293,20 @@ window.LifeFocus = function lifeFocus({
     if(list.length>3) return warn('Choose at most three priorities including carried items.')
     if(!list.length&&!results.some(Boolean)) return warn('Add an item or answer a question before saving.')
     if(!Journal.equal(list,before?.items)||!Journal.equal(results,before?.answers)) {
-      if(!await savePlanEdit(operation({[key]:version(before,list,results)}))) return
+      const op=operation({[key]:version(before,list,results)})
+      if(prepare){
+        // The saved list is compact, while a user may start in the second or third box.
+        const nextOrder=[0,1,2].map(i=>[...slots,...[0,1,2].filter(n=>!slots.includes(n))].indexOf(i)).join('')
+        await prepare(op)
+        if(state.focusBase===op.value[key]){
+          form.savedOrder=nextOrder
+          if(drafts[draftKey])drafts[draftKey].fields.slotOrder=nextOrder
+        }
+        return
+      }
+      if(!await savePlanEdit(op)) return
     }
+    if(prepare)return prepare(null)
     await clear()
     if(inline)return render()
     if(isWeek||fromToday) undo()
@@ -4286,7 +4314,7 @@ window.LifeFocus = function lifeFocus({
     render()
     notify(isWeek?'Weekly focus saved':'Intentions saved')
   }
-  async function act(action,value) {
+  async function act(action,value,prepare) {
     if(action==='fwMove'&&view==='fwDay'){
       if(!['0:1','1:0','1:2','2:1'].includes(value)||!formEl())return
       const move=value.split(':').map(Number)
@@ -4345,11 +4373,21 @@ window.LifeFocus = function lifeFocus({
         clearTimeout(form.saveTimer)
         form.querySelector('#fw-retry').hidden=true
         try{await save()}finally{
-          if(form===formEl()&&drafts[draftKey]===draft){form.querySelector('#fw-draft').textContent='Save failed';form.querySelector('#fw-retry').hidden=false}
+          if(form===formEl()&&drafts[draftKey]===draft)saveFailed()
         }
         return
       }
-      return save()
+      if(!inline)return save(prepare)
+      const pending=drafts[draftKey]
+      document.getElementById('fw-draft').textContent='Saving…'
+      document.getElementById('fw-retry').hidden=true
+      try {await save()} finally {
+        if(pending&&drafts[draftKey]===pending){
+          failedIntentions.add(pending)
+          if(formEl())saveFailed()
+        }
+      }
+      return
     }
     else if(action==='fwDiscard') {
       if(state.discarding!==draftKey) {state.discarding=draftKey;return render()}
@@ -4378,19 +4416,12 @@ window.LifeFocus = function lifeFocus({
           if(drafts['focus:fwDay:'+to]) return notify('Finish the draft for the new day first.')
           const moved={...x,from:date,original:x.original||date,status:'Unfinished'}
           if(moved.tacticLink&&(!cycle||cycleWeek(cycle,to)!==number))delete moved.tacticLink
-          if(moved.tacticLink&&target?.items.some(v=>v.tacticLink===moved.tacticLink))return notify('That tactic is already planned for this date.')
           changes[dayKey(to)]=version(target,[...(target?.items||[]),moved],target?.answers||['',''])
           update.to=to
         }
         if(drafts['focus:fwDay:'+date]) return notify('Save or discard your morning draft before changing results.')
         changes[key]=version(day,intentions.map((v,j)=>i===j?update:v),day.answers)
-        const op=operation(changes)
-        const linked=options.find(o=>o.key===x.tacticLink)
-        if(x.tacticLink&&!linked&&status==='Completed')return notify('This tactic is no longer scheduled. Choose another tactic or make the intention independent.')
-        if(linked&&status==='Completed'&&!linked.t.completedWeeks?.includes(number)){
-          op.checkTactic={type:'tacticCheck',id:cycle.id,start:cycle.start,week:number,tactic:linked.t.id,title:linked.t.title,done:true}
-        }
-        if(!await savePlanEdit(op)) return
+        if(!await savePlanEdit(operation(changes))) return
       } else if(action==='fwLog') {
         const p=periodData(x.plan,date)
         if(!p||x.status!=='Completed'||date>now||p.logs.some(([,v])=>v.date===date||v.intentionId===x.id)) return
@@ -4521,7 +4552,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     drafts[draftKey]={fields:read(),id:'',areas:[],originalAreas:[],base:state.base}
     el.textContent=await persistDrafts()?'Draft saved':'Draft unavailable · save before leaving'
   }
-  async function save() {
+  async function save(prepare) {
     const x=read(), kind=formKind
     const fail=t=>{const el=document.querySelector('#pv-form .le-error');el.textContent=t;el.scrollIntoView({block:'nearest'})}
     if(!Journal.equal(state.base,current||null)) return fail('This record changed. Your draft is kept. Compare the saved version before discarding.')
@@ -4553,7 +4584,9 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     }
     const {history=[],...previous}=current||{}
     const value={...x,kind,id:ref,updated:now,history:current?[previous,...history]:[]}
-    if(!await savePlanEdit({type:'values',id:ref,before:current||null,value})) return
+    const op={type:'values',id:ref,before:current||null,value}
+    if(prepare)return prepare(op)
+    if(!await savePlanEdit(op)) return
     delete drafts[draftKey]
     if(!await persistDrafts()) notify('Saved. Could not clear the local draft.')
     undo()
@@ -4714,7 +4747,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     }
     render()
   }
-  return {sources,page,act,related,dashboard,remember,search}
+  return {sources,page,save,act,related,dashboard,remember,search}
 }
 
 ;
@@ -5146,7 +5179,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       row(notices.slice(0,4).join(''))+
       (notices.length>4?fold('More connections',row(notices.slice(4).join(''))):'')+'</section>'
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='rcCareerFilter'){
       const group=document.getElementById('rc-career-'+v.split(':')[0])
       const buttons=group.querySelectorAll('[data-tag]')
@@ -5239,7 +5272,9 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         if(x.memory&&(x.memory!==state.base?.memory||x.person!==name(state.base?.person))&&!byPerson(x.person).some(s=>s.id===x.memory)) return notify('Choose a memory with this person.')
         if(state.base){const {history,...previous}=state.base;x.history=[previous,...history]}
         x.updated=now
-        if(!await savePlanEdit({type:'relationship',id:key,before:state.base,value:x})) return
+        const op={type:'relationship',id:key,before:state.base,value:x}
+        if(prepare)return prepare(op)
+        if(!await savePlanEdit(op)) return
       } else if(!state.confirmDiscard){
         state.confirmDiscard=true
         document.querySelector('[data-do=rcDiscard]').textContent='Confirm discard'
@@ -6010,7 +6045,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     return '<section class="lc-box pv-summary">'+link('legacy','My Life Story & Legacy')+
       (parts.length?row(parts.join('')):note('Collect chapters, lessons and letters in your own time.'))+'</section>'
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='lsBook'){
       if(window.LifeJournalWeb||v&&(!validBook(v)||db[id]?.bookLink!==v))return
       try{
@@ -6191,7 +6226,9 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
         if(x.end&&(!Journal.validDate(x.end)||x.end<x.date)) return status.textContent='Choose an end date on or after the start.'
         if(x.revisit&&!Journal.validDate(x.revisit)) return status.textContent='Choose a valid revisit date.'
         if(x.kind==='letters'&&!x.body.trim()) return status.textContent='Write your letter before saving.'
-        if(!await savePlanEdit({type:'legacy',id,before:state.base,value:x})) return
+        const op={type:'legacy',id,before:state.base,value:x}
+        if(prepare)return prepare(op)
+        if(!await savePlanEdit(op)) return
       } else if(!state.confirmDiscard){
         state.confirmDiscard=true
         document.querySelector('[data-do=lsDiscard]').textContent='Confirm discard'
@@ -9934,7 +9971,7 @@ window.LifeAssessment = (() => {
 
   // One sector per area. Unrated areas never get a zero-radius score.
   const scoreColor = v => !scored(v) ? 'var(--body)' :
-    v <= 3 ? 'var(--la-low)' : v <= 6 ? 'var(--la-mid)' : 'var(--pine)'
+    v <= 3 ? 'var(--la-low)' : v <= 6 ? 'var(--la-mid)' : 'var(--status-green)'
   function wheel(r) {
     const point = (n,radius) => {
       const angle = n*Math.PI/6
@@ -11504,7 +11541,7 @@ window.CompassFlow = (() => {
           ? btn('quick-date', label, 'le-edit-stamp', x.id,
               `title="Edit date and time" aria-label="Edit date and time, ${esc(x.date)} ${esc(time || '')}"`)
           : label}</time>`
-    return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
+    return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw, false, quick)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false, action = 'read') {
     return btn(
@@ -12355,18 +12392,20 @@ window.CompassFlow = (() => {
     drafts['wb:'+state.ref]={id:state.ref,areas:[],originalAreas:[],fields:x,base:state.base}
     return persistDrafts()
   }
-  async function wellAction(action,value){
+  async function wellAction(action,value,prepare){
     if(action==='wbWellbeing'||action==='wbMeaning') change(action)
     else if(action==='wbCollection'){state.collection=value;state.limit=20}
     else if(action==='wbMore'){state.limit=(state.limit||20)+20;return render(scroller.scrollTop)}
     else if(action==='wbSave'||action==='wbDiscard'){
       const key='wb:'+state.ref
       if(action==='wbSave'){
-        void wellDraft()
+        if(!prepare)void wellDraft()
         const x=state.fields
         if(!x.answers.some(Boolean)&&!x.lists.length&&!x.note.trim()) return notify('Choose an observation or write a note first.')
         if(x.kind==='moment'&&!stories.some(s=>s.id===x.source)) return notify('Memory unavailable.')
-        if(!await savePlanEdit({type:'wellness',id:state.ref,before:state.base,value:JSON.parse(JSON.stringify(x))}))return
+        const op={type:'wellness',id:state.ref,before:state.base,value:JSON.parse(JSON.stringify(x))}
+        if(prepare)return prepare(op)
+        if(!await savePlanEdit(op))return
       }
       delete drafts[key]
       if(!await persistDrafts())notify('Could not clear the local draft.')
@@ -12620,7 +12659,7 @@ window.CompassFlow = (() => {
     cover(template?'Design my week':'Life Alignment Review',x.title)
     const links=Object.entries(rhythmSources()).map(([label,items])=>'<details class="lc-box"><summary>'+esc(label)+'</summary>'+
       (items.map(s=>'<label class="fw-choice"><input type="checkbox" value="'+esc(s.key)+'" '+(x.refs.includes(s.key)?'checked':'')+'>'+esc(s.title)+'</label>').join('')||rhythmNote('Nothing to link yet.'))+'</details>').join('')
-    return wellBox('<div id="rh-fields" class="le-form">'+rhythmNote('Every prompt is optional. Changes stay in a local draft until saved.')+
+    return wellBox('<div id="rh-fields" class="le-form">'+rhythmNote('Every prompt is optional.')+
       (template?'<label class="le-field">Rhythm name<input name="rhTitle" value="'+esc(x.title)+'"></label>':'')+
       labels.map((label,i)=>(!template&&(i===0||i===5)?'<h3>'+(i?'Looking forward':'Looking back')+'</h3>':'')+
         '<label class="le-field">'+esc(label)+'<textarea rows="2" name="rh'+i+'">'+esc(x.answers[i])+'</textarea></label>').join('')+
@@ -12641,7 +12680,7 @@ window.CompassFlow = (() => {
     drafts['rh:'+state.ref]={id:state.ref,areas:[],originalAreas:[],fields:state.rhFields,base:state.rhBase}
     persistDrafts().then(ok=>{if(!ok)notify('Could not store the draft on this device.')})
   }
-  async function rhythmAction(action,value){
+  async function rhythmAction(action,value,prepare){
     const db=rhythmData()
     if(action==='rhWeek'||action==='rhIdeal')change(action)
     else if(action==='rhReview'){
@@ -12676,7 +12715,9 @@ window.CompassFlow = (() => {
         rhythmRead()
         const x=state.rhFields
         if(!x.title.trim()||(!x.answers.some(Boolean)&&(!state.ref.startsWith('template:')||!x.refs.length)))return notify(state.ref.startsWith('template:')?'Keep a name and add an intention or link.':'Write at least one answer to save this review.')
-        if(!await savePlanEdit({type:'rhythm',id:state.ref,before:state.rhBase,value:JSON.parse(JSON.stringify(x))}))return
+        const op={type:'rhythm',id:state.ref,before:state.rhBase,value:JSON.parse(JSON.stringify(x))}
+        if(prepare)return prepare(op)
+        if(!await savePlanEdit(op))return
       }
       delete drafts['rh:'+state.ref]
       if(!await persistDrafts())notify('Could not clear the local draft.')
@@ -13083,6 +13124,218 @@ window.CompassFlow = (() => {
     } else if (el.name) state.values[el.name] = el.value
     state.sourcesOpen = $('#le-plan-links')?.open
   }
+  // Share validation and operation construction with the explicit save actions.
+  // Keep the live controls mounted, including the caret and any composed text.
+  const writingForms={
+    pvEditor:['#pv-form','pvSave','values:','base'],
+    rcEditor:['#rc-form','rcSave','rc:','base'],
+    lsEditor:['#ls-form','lsSave','ls:','base'],
+    wbEditor:['#wb-fields','wbSave','wb:','base'],
+    rhEditor:['#rh-fields','rhSave','rh:','rhBase'],
+    fwDay:['#fw-form','fwSave','focus:fwDay:','focusBase'],
+    fwWeek:['#fw-form','fwSave','focus:fwWeek:','focusBase']
+  }
+  function writingSpec(){
+    if(state.editVision)return ['#le-plan-form','goalSave','vision:','original']
+    if(state.view==='rhEditor' && state.ref.startsWith('template:'))return
+    if(state.view==='lsEditor' && !['chapters','turns','achievements','challenges','wisdom','letters'].includes(state.initial?.kind))return
+    return writingForms[state.view]
+  }
+  function activeWriting(){
+    const spec=writingSpec()
+    return spec && main.querySelector(spec[0])
+  }
+  function writingAction(){return writingSpec()?.[1]}
+  function writingKey(){
+    const date=Journal.validDate(state.ref)?state.ref:today()
+    const id=state.editVision || (state.view==='fwWeek'?reviewPeriod('Weekly',date).start:state.view==='fwDay'?date:state.ref)
+    return writingSpec()[2]+id
+  }
+  let writingTimer,writingPending
+  function cancelWriting(){
+    clearTimeout(writingTimer)
+    writingTimer=null
+  }
+  function writingStatus(form,message){
+    let status=form.querySelector('[data-writing-status]')
+    if(!status){
+      status=document.createElement('small')
+      status.dataset.writingStatus=''
+      status.setAttribute('role','status')
+      form.append(status)
+    }
+    status.textContent=message
+  }
+  function scheduleWriting(event){
+    const form=activeWriting()
+    if(!form?.contains(event.target)||event.target.type==='search')return
+    const draft=drafts[writingKey()]
+    if(!draft)return
+    cancelWriting()
+    const discard=form.querySelector('[data-do$="Discard"]')
+    if(discard)discard.hidden=false
+    if(event.isComposing||composing)return
+    // Moving items to another week and sending a letter reply are explicit actions.
+    if(draft.carry?.length || draft.fields.response?.trim() || draft.reordered){
+      writingStatus(form,'Draft only · Save to confirm')
+      return
+    }
+    writingStatus(form,'Saving…')
+    writingTimer=setTimeout(()=>{
+      if(activeWriting()===form && drafts[writingKey()]===draft)flushWriting()
+      else cancelWriting()
+    },750)
+  }
+  function flushWriting(){
+    cancelWriting()
+    if(writingPending)return writingPending.then(flushWriting)
+    const form=activeWriting()
+    if(!form || composing)return
+    const key=writingKey(), draft=drafts[key], screen=state
+    if(!draft)return
+    const base=writingSpec()[3]
+    let accepted=false
+    async function commit(op){
+      const value=op?.type==='focus'?op.value[op.id]:op?.value
+      if(op){
+        // One history checkpoint per editing session, not one per typing pause.
+        if(form.lastWritten===screen[base] && screen[base]){
+          for(const field of ['history','versions'])if(value[field])value[field]=screen[base][field]||[]
+        }
+        if(!Journal.equal(op.value,op.before)){
+          if(Journal.project({data:replica.view.data,pending:[op]}).conflicts.length){
+            writingStatus(form,'Record changed · Draft kept for review')
+            accepted=true
+            return
+          }
+          await replica.enqueue(op)
+          if(!browser)replica.sync()
+        }
+        form.lastWritten=screen[base]=value
+        if(screen.view==='lsEditor'||screen.view==='rcEditor')screen.initial=value
+        if(drafts[key])drafts[key].base=value
+      }
+      accepted=true
+      if(drafts[key]===draft){
+        delete drafts[key]
+        writingStatus(form,'Saved')
+        const save=form.querySelector('[data-do="'+writingAction()+'"]')
+        if(save)save.textContent='Done'
+        const discard=form.querySelector('[data-do$="Discard"]')
+        if(discard)discard.hidden=true
+        for(const el of form.querySelectorAll('#pv-status,#ls-status,#fw-draft,.le-error'))el.textContent=''
+      }
+      if(!await persistDrafts())notify('Could not update the local draft.')
+    }
+    async function write(){
+      switch(writingAction()){
+        case 'goalSave':return saveVision(commit)
+        case 'pvSave':return lifeValues().save(commit)
+        case 'rcSave':return relationships().act('rcSave','',commit)
+        case 'lsSave':return legacy().act('lsSave','',commit)
+        case 'fwSave':return lifeFocus().act('fwSave','',commit)
+        case 'wbSave':return wellAction('wbSave','',commit)
+        case 'rhSave':return rhythmAction('rhSave','',commit)
+      }
+    }
+    writingPending=write().then(()=>{
+      if(!accepted && drafts[key]===draft)writingStatus(form,'Incomplete · Check required fields')
+    }).catch(()=>{
+      writingStatus(form,'Not saved · Try Save again')
+    }).finally(()=>{writingPending=null})
+    return writingPending
+  }
+  window.addEventListener('pagehide',()=>{if(writingTimer)flushWriting()})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && writingTimer)flushWriting()})
+
+  // Scope unfinished forms to their parent record, period and operation.
+  function localFormKey(form){
+    const e=state.cycleEdit
+    if(form.id==='tw-form')return JSON.stringify(['cycle',e.before?.id||e.source?.id||'new',e.kind,
+      e.kind==='tactic'||!e.add?e.goal?.id:'',e.add?'new':e.tactic?.id])
+    if(form.id==='lc-focus')return state.editFocus.key
+    if(form.id==='pg-lesson')return 'lesson:'+state.ref
+    return JSON.stringify([state.view,state.original?state.ref:'new',state.key,state.fromGoal,
+      state.original?null:state.values?.parentGoal,state.original?null:state.values?.linkedIds])
+  }
+  function clearFormDraft(){
+    const key=main.querySelector('[data-local-form]')?.dataset.localForm
+    if(!key||!drafts[key])return
+    delete drafts[key]
+    persistDrafts().then(ok=>{if(!ok)notify('Could not clear the local draft.')})
+  }
+  function mountFormDraft(){
+    const form=main.querySelector('#tw-form,#le-plan-form,#pg-lesson,#lc-focus')
+    if(!form)return
+    const key=state.editVision?writingKey():'form:'+localFormKey(form)
+    form.dataset.localForm=key
+    const old=drafts[key]
+    const fields=()=>Array.from(form.elements).filter(el=>el.name && el.type!=='search' && el.type!=='button')
+    const snapshot=()=>fields().map(el=>[el.name,el.value,el.checked??null])
+    const initial=snapshot()
+    function restore(saved){
+      const seen=new Map()
+      for(const [name,value,checked] of saved.fields.controls){
+        const index=seen.get(name)||0
+        seen.set(name,index+1)
+        const controls=fields().filter(el=>el.name===name)
+        const el=controls[index]
+        if(!el)continue
+        if(['radio','checkbox'].includes(el.type)){
+          const option=controls.find(x=>x.value===value)
+          if(option)option.checked=checked
+        }else el.value=value
+        if(name==='steps'||name==='horizon')rememberPlanInput(el)
+      }
+      if(form.id==='pg-lesson')state.application=readApplication()
+      if(form.id==='lc-focus')state.editFocus.items=new FormData(form).getAll('priority')
+      if(saved.links && state.links){
+        state.links=new Set(saved.links)
+        $('#le-sources').innerHTML=planSources()
+        $('#le-linked-count').textContent=state.links.size
+      }
+      if(form.elements.mode)form.querySelector('.cr-choices').hidden=form.elements.mode.value!=='copy'
+      writingStatus(form,'Draft restored · Check before saving')
+    }
+    if(old?.fields?.controls){
+      if(Journal.equal(old.initial,initial))restore(old)
+      else{
+        const button=document.createElement('button')
+        button.type='button'
+        button.textContent='Restore earlier draft · Saved record changed'
+        button.onclick=()=>{restore(old);button.remove()}
+        form.prepend(button)
+      }
+    }
+    function capture(event){
+      if(event.target.type==='search')return
+      if(event.target.hasAttribute('data-source'))rememberPlanInput(event.target)
+      if(event.target.name==='steps')rememberPlanInput(event.target)
+      const pending=drafts[key]={id:key,areas:[],originalAreas:[],fields:{controls:snapshot()},
+        links:state.links?[...state.links]:null,initial:initial}
+      persistDrafts().then(ok=>{
+        if(drafts[key]!==pending)return
+        if(!ok)writingStatus(form,'Draft unavailable · Save before leaving')
+        else if(!state.editVision)writingStatus(form,'Draft saved on this device')
+      })
+    }
+    if(!state.editVision){
+      const discard=document.createElement('button')
+      discard.type='button'
+      discard.className='le-ghost'
+      discard.hidden=!old
+      discard.textContent='Discard draft'
+      discard.onclick=()=>{
+        if(discard.textContent==='Discard draft'){discard.textContent='Confirm discard';return}
+        clearFormDraft()
+        run(form.id==='lc-focus'?'focusCancel':'back')
+      }
+      form.append(discard)
+      form.addEventListener('input',()=>{discard.hidden=false;discard.textContent='Discard draft'})
+    }
+    form.addEventListener('input',capture)
+    form.addEventListener('change',capture)
+  }
   async function savePlanEdit(operation,background=false) {
     saving = true
     if(!background)main.inert = true
@@ -13143,6 +13396,7 @@ window.CompassFlow = (() => {
       if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,preserveTerms(state.original,plan))
     }
     if (operation && !await savePlanEdit(operation)) return
+    clearFormDraft()
     undo()
     if (!['commitments','dashSection'].includes(state.view)) change('commitments')
     render()
@@ -13429,7 +13683,7 @@ window.CompassFlow = (() => {
       return btn(final?'reviewWeek':'scoreWeek','Week '+w.n+'<strong>'+percent(score)+'</strong>','ws-cell',w.n,
         'data-tone="'+tone(score)+'"'+(w.n===(final?actual:week)?' aria-current="true"':''))
     }).join('')
-    if(final)return finalReviewBody(plan,list,actual,average,history,percent,tone)
+    if(final)return finalReviewBody(plan,list,actual,average,history,percent,tone,current)
     const status={empty:'No tactics planned',good:'On track',attention:'Needs attention',low:'Review execution'}
     const pct=week>actual&&!selected.count?null:selected.percent
     const nav='<div class="ws-nav">'+btn('scoreWeek',I('left',16)+'Previous','le-link',week-1,week===1?'disabled':'')+
@@ -13445,8 +13699,14 @@ window.CompassFlow = (() => {
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
-      return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
-        reviewBody(plan,selected,start,percent,pct)+picker+'</div>'
+      const arrow=(dir,icon)=>btn('scoreWeek',I(icon,17),'le-ghost',week+dir,
+        'aria-label="'+(dir<0?'Previous':'Next')+' week"'+(week+dir<1||week+dir>12?' disabled':''))
+      const options=weeks.map(({n})=>'<option value="'+n+'"'+(n===week?' selected':'')+'>Week '+n+'</option>').join('')
+      const weekNav='<div class="le-period-nav">'+arrow(-1,'left')+
+        '<select id="wr-week" aria-label="Choose week">'+options+'</select>'+arrow(1,'right')+
+        btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+'</div>'
+      return '<div class="le-length lc-page pg fw-page ws-page">'+weekNav+
+        reviewBody(plan,selected,start,percent,pct,summary)+reviewDrafts()+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&selected.groups.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
@@ -13478,8 +13738,10 @@ window.CompassFlow = (() => {
     ['next','What will I do differently in the next 12 weeks?']
   ]
   function reflectionFields(title,questions,fields){
-    return '<section class="wr-fields"><h2>'+title+'</h2>'+
-      questions.map(([name,label])=>'<label>'+label+'<textarea rows="2" name="'+name+'">'+esc(fields[name]||'')+'</textarea></label>').join('')+'</section>'
+    const icons={wins:'🌟',obstacles:'⛰️',adjustment:'🌱',accomplished:'🏆',learned:'💡',next:'🌱'}
+    return '<section class="wr-fields le-form" aria-label="'+esc(title)+'">'+
+      questions.map(([name,label])=>'<label class="le-field"><span>'+Journal.reviewPrompt(label,esc,icons[name])+
+        '</span><textarea rows="2" name="'+name+'">'+esc(fields[name]||'')+'</textarea></label>').join('')+'</section>'
   }
   function reviewFields(){
     const final=state.view==='finalReview'
@@ -13489,14 +13751,18 @@ window.CompassFlow = (() => {
     }
     return fields
   }
-  function finalReviewBody(plan,list,actual,average,history,percent,tone){
+  function finalReviewBody(plan,list,actual,average,history,percent,tone,current){
     const id=plan.id,key='finalReview:'+id
     const saved=replica.view.data.finalReviews?.[id]||null
     const draft=drafts[key],fields=draft?.fields||saved||{}
     state.review={id,key,label:cycleLabel(plan.start),before:draft?draft.before:saved}
     const index=list.indexOf(plan),prev=list[index-1],next=list[index+1]
-    const nav='<div class="ws-nav">'+btn('finalSwitch',I('left',16)+'Previous Cycle','le-link',prev?.id||'',prev?'':'disabled')+
-      btn('finalSwitch','Next Cycle'+I('right',16),'le-link',next?.id||'',next?'':'disabled')+'</div>'
+    const arrow=(target,icon,label)=>btn('finalSwitch',I(icon,17),'le-ghost',target?.id||'',
+      'aria-label="'+label+' cycle"'+(target?'':' disabled'))
+    const options=list.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===id?' selected':'')+'>'+esc(longdate(p.start))+'</option>').join('')
+    const nav='<div class="le-period-nav">'+arrow(prev,'left','Previous')+
+      '<select id="cr-cycle" aria-label="Choose cycle by start date">'+options+'</select>'+arrow(next,'right','Next')+
+      btn('finalSwitch','Current','le-ghost',current?.id||'',current?'':'disabled')+'</div>'
     const summary='<section class="ws-score" data-tone="'+tone(average)+'">'+
       '<div class="le-split"><h2>Overall Execution</h2><strong>'+percent(average)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(average||0)+'%"></span></div>'+
@@ -13519,14 +13785,15 @@ window.CompassFlow = (() => {
       return '<section>'+link('reviewWeek','Week '+n,n)+(answers||'<p>No written reflection.</p>')+'</section>'
     }).join('')
     const upcoming=next?link('scoreEdit','View Next 12-Week Plan',next.id):link('nextFromReview','Create Next 12-Week Plan')
-    return '<div class="le-length le-plans ws-page cr-page">'+reviewDrafts()+nav+summary+
+    return '<div class="le-length lc-page pg fw-page ws-page cr-page">'+nav+
+      reflectionFields('Final Reflection',finalQuestions,fields)+summary+
       '<section class="ws-history"><h2>Weekly Execution History</h2><div>'+history+'</div></section>'+
       (goals?'<h2>Goal Review</h2>'+goals:'<p>No goals planned.</p>')+
       disclosureRow('weeklyNotes','Weekly Reflections','<div class="cr-notes">'+(notes||'<p>No saved weekly reviews yet.</p>')+'</div>')+
-      reflectionFields('Final Reflection',finalQuestions,fields)+reviewSaveRow(draft,saved)+
+      reviewSaveRow(draft,saved)+reviewDrafts()+
       '<section class="wr-next"><h2>Next Cycle</h2>'+upcoming+'</section></div>'
   }
-  function reviewBody(plan,selected,start,percent,pct){
+  function reviewBody(plan,selected,start,percent,pct,summary){
     const week=selected.n, id=plan.id+':'+week, key='cycleReview:'+id
     const saved=replica.view.data.cycleReviews?.[id]||null
     const draft=drafts[key], fields=draft?.fields||saved||{}
@@ -13545,19 +13812,51 @@ window.CompassFlow = (() => {
       (incomplete.length?'<details><summary>View '+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
         incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul></details>':'')+'</section>':''
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
-    return goals+reflection+reviewSaveRow(draft,saved)
+    return reflection+'<div class="wr-status" role="status">'+
+      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'+summary+goals
+  }
+  const weeklyTimers=new Map(), weeklySaving=new Set()
+  function weeklyRetry(){
+    return 'Review not saved. '+btn('saveCycleReview','Retry','le-link')
+  }
+  async function saveWeekly(key){
+    clearTimeout(weeklyTimers.get(key))
+    weeklyTimers.delete(key)
+    const draft=drafts[key]
+    if(!draft || weeklySaving.has(key))return
+    const {id,before,fields:value}=draft
+    weeklySaving.add(key)
+    try{
+      if(!Journal.equal(before,value) && !await savePlanEdit({type:key.startsWith('finalReview:')?'finalReview':'cycleReview',id,before,value},true)){
+        if(state.review?.key===key)main.querySelector('.wr-status').innerHTML=weeklyRetry()
+        return
+      }
+      if(state.review?.key===key){
+        state.review.before=value
+        if(drafts[key]===draft)main.querySelector('.wr-status').textContent='Review saved'
+      }
+      if(drafts[key]===draft)delete drafts[key]
+      else if(drafts[key])drafts[key].before=value
+      if(!await persistDrafts())notify('Could not update the local draft.')
+    }finally{
+      weeklySaving.delete(key)
+      if(drafts[key] && drafts[key]!==draft && !weeklyTimers.has(key))saveWeekly(key)
+    }
+  }
+  function flushWeekly(){
+    for(const key of weeklyTimers.keys())saveWeekly(key)
+  }
+  window.addEventListener('pagehide',flushWeekly)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushWeekly()})
+  function scheduleWeekly(key){
+    main.querySelector('.wr-status').textContent='Saving…'
+    clearTimeout(weeklyTimers.get(key))
+    weeklyTimers.set(key,setTimeout(()=>saveWeekly(key),350))
   }
   function reviewSaveRow(draft,saved){
-    return '<div class="le-split"><span class="wr-status" role="status">'+
-      (draft?'Unsaved changes':saved?'Review saved':'')+'</span>'+btn('saveCycleReview','Save Review','le-go')+'</div>'
-  }
-  async function saveCycleReview(){
-    const screen=state, {id,key,before}=state.review
-    const value=reviewFields()
-    if(!Journal.equal(before,value) && !await savePlanEdit({type:state.view==='finalReview'?'finalReview':'cycleReview',id,before,value}))return
-    delete drafts[key]
-    if(!await persistDrafts())notify('Could not clear the local draft.')
-    if(state===screen)render(scroller.scrollTop)
+    const key=state.review.key
+    return '<div class="wr-status" role="status">'+
+      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'
   }
   async function scoreCheck(id){
     const {plan,week,tasks}=state.score
@@ -13582,7 +13881,7 @@ window.CompassFlow = (() => {
       (list.length?'<details class="tw-picker"><summary>'+status(plan)+' plan</summary>'+
         list.slice().reverse().map(x=>action('twSelect',status(x)+' · '+cycleLabel(x.start),x.id)).join('')+
         action('twNext','+ Create next plan')+'</details>':'')+'</div>'
-    const goalCard=(g,i)=>{
+    const goalCard=g=>{
       const editing=edit?.goal?.id===g.id
       let nextNumber=1
       const rows=g.tactics.map(t=>{
@@ -13594,7 +13893,7 @@ window.CompassFlow = (() => {
           lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>'
       }).join('')
-      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g,plan.goals.length>1?i+1:null)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
+      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
     }
@@ -13668,6 +13967,7 @@ window.CompassFlow = (() => {
     }
     next.goals=Journal.splitTactics(next).goals
     if(!Journal.equal(before,next) && !await savePlanEdit({type:'twelveWeekPlan',id:plan.id,before,value:next}))return
+    clearFormDraft()
     undo()
     if(state.view==='finalReview')change('twelveWeekPlan',plan.id)
     else state.ref=plan.id
@@ -13687,7 +13987,7 @@ window.CompassFlow = (() => {
       '<label class="le-field">'+(near?'What does my life look like in three years?':'What kind of life do I ultimately want to live?')+
       '<textarea name="title" rows="6" required>'+esc(p.title||'')+'</textarea></label>'+
       (near?'':'<label class="le-field">Why it matters (optional)<textarea name="why" rows="4">'+esc(p.why||'')+'</textarea></label>')+
-      '<p class="le-error" role="alert"></p><div class="le-row">'+btn('back','Cancel','le-ghost')+btn('goalSave','Save','le-go')+'</div></form>'
+      '<p class="le-error" role="alert"></p><div class="le-row">'+btn('back','Back','le-ghost')+btn('goalSave','Save','le-go')+'</div></form>'
   }
   function lifeVision() {
     cover('Life Vision','The life I want to live')
@@ -13710,7 +14010,7 @@ window.CompassFlow = (() => {
       (state.editVision?'':'<div class="le-row">'+link('pvEdit','Mission','principle-mission')+link('twelveWeekPlan','View 12-Week Plan')+
         (['vision','vision36'].some(id=>visionRecord(id)?.history?.length)?link('vision','Vision history','history'):'')+'</div>')+'</div>'
   }
-  async function saveVision() {
+  async function saveVision(prepare) {
     const id=state.editVision, before=state.original
     const form=$('#le-plan-form')
     const fail = message => { form.querySelector('.le-error').textContent=message }
@@ -13727,8 +14027,12 @@ window.CompassFlow = (() => {
     }
     if (!Journal.equal(old,next)) {
       const value={...next,changed:today(),history:before?[{...old,changed},...history]:[]}
-      if (!await savePlanEdit({type:id==='vision'?'goal':'vision36',id,before,value})) return
+      const op={type:id==='vision'?'goal':'vision36',id,before,value}
+      if(prepare)return prepare(op)
+      if (!await savePlanEdit(op)) return
     }
+    if(prepare)return prepare(null)
+    clearFormDraft()
     undo()
     render(state.offset)
   }
@@ -13878,6 +14182,7 @@ window.CompassFlow = (() => {
       const value = {...next,changed:today(),history:before?[{...old,changed},...history]:[]}
       if (!await savePlanEdit({type:'goal',id,before,value})) return
     }
+    clearFormDraft()
     undo()
     if (state.view==='vision' && fields.horizon && (Object.hasOwn(goalLabels,state.ref) ||
         (state.ref==='goals' && actionPeriods.includes(fields.horizon)))) {
@@ -14375,7 +14680,7 @@ window.CompassFlow = (() => {
     }
   }
 
-  function mediaGrid(raw, editing = false) {
+  function mediaGrid(raw, editing = false, timeline = false) {
     const place = raw.journalPlace ? '<p class="le-mini">⌖ '+esc(raw.journalPlace)+'</p>' : ''
     if (!window.webkit?.messageHandlers?.journal) return place
     const resources = [...(Array.isArray(raw.appleResources) ? raw.appleResources : []), ...(Array.isArray(raw.journalFiles) ? raw.journalFiles : []).map(name=>'../Resources/'+name)]
@@ -14391,6 +14696,11 @@ window.CompassFlow = (() => {
       const label = (audio ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
       const preview = `<button type="button" data-media="${match[1]}"${index >= (raw.appleResources?.length ?? 0) ? ' data-journal-file' : ''} aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
       const offset = raw.appleResources?.length ?? 0
+      if (timeline && !browser && !video && !audio) {
+        const field = index < offset ? 'appleResources' : 'journalFiles'
+        const slot = index < offset ? index : index - offset
+        return `<div class="le-timeline-photo">${preview}<button type="button" class="le-remove-photo" data-entry="${esc(raw.id)}" data-field="${field}" data-slot="${slot}" data-file="${match[1]}" title="Remove from entry" aria-label="Remove ${label} from entry">×</button></div>`
+      }
       if (!editing || (index < offset && (video || audio))) return preview
       return `<div class="le-preview">${preview}<button type="button" class="le-unlink" data-index="${index}" aria-label="Remove ${label} from entry">×</button></div>`
     }).join('')
@@ -14876,21 +15186,21 @@ window.CompassFlow = (() => {
   const workLinks=key=>[...((relatedWork??=workIndex()).get(key)?.values()||[])].join('')
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)+workLinks(key)
   const valuesPage=()=>lifeValues().page()
+  const failedIntentions=new WeakSet()
   let intentionTimer
   function scheduleIntentions(key,pending){
     clearTimeout(intentionTimer)
     intentionTimer=setTimeout(async()=>{
       intentionTimer=null
-      if(saving||state.view!=='today'||key!=='focus:fwDay:'+(state.asOf||today())||
+      if(state.view!=='today'||key!=='focus:fwDay:'+(state.asOf||today())||
          drafts[key]!==pending||!$('#fw-form'))return
+      if(saving)return scheduleIntentions(key,pending)
       const input=document.activeElement
       const editing=input?.closest('#fw-form')&&input.name
       const caret=editing&&input.selectionStart
       const offset=main.scrollTop
       await run('fwSave')
       if(state.view!=='today')return
-      const status=$('#fw-draft')
-      if(status)status.textContent=drafts[key]?'Not saved. Check your changes and try again.':'Saved'
       const next=editing&&$('#fw-form')?.elements.namedItem(editing)
       if(next&&next!==input&&input.value.trim()===next.value){
         next.value=input.value
@@ -14903,7 +15213,7 @@ window.CompassFlow = (() => {
   function lifeFocus() {
     return window.LifeFocus({cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-      drafts,draftsReadable,persistDrafts,run,scheduleIntentions,change,undo,render,savePlanEdit,notify})
+      drafts,draftsReadable,persistDrafts,run,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify})
   }
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
@@ -15176,7 +15486,7 @@ window.CompassFlow = (() => {
     if (!body || !Journal.equal(get(event.id)?.raw,previous)) return
     const grid = body.parentElement.querySelector(':scope > .le-media:not(.le-map)')
     const template = document.createElement('template')
-    template.innerHTML = mediaGrid(event)
+    template.innerHTML = mediaGrid(event, false, true)
     const next = template.content.querySelector('.le-media:not(.le-map)')
     if (next) {
       if (grid) grid.replaceWith(next)
@@ -15503,6 +15813,8 @@ window.CompassFlow = (() => {
   // Older tools may no longer be in navigation. Keep their local drafts recoverable.
   function recoverToolDrafts(){
     const links=Object.entries(drafts).map(([key,draft])=>{
+      if (key==='decision:new') return link('decide','Continue decision draft')
+      if (key.startsWith('decision:') && get(draft.id))return link('edit','Continue decision · '+get(draft.id).title,draft.id)
       if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
       if (key==='lifePlan') return link(key,'Continue priority plan')
       if (key.startsWith('dream:')) return link('drEdit','Continue dream · '+(draft.fields.title||'Untitled'),key.slice(6))
@@ -16186,12 +16498,38 @@ window.CompassFlow = (() => {
         panel.after(dialog)
         dialog.show()
       } else dialog.showModal()
-    }, (name, dialog) => {
-      files.push(name)
+    }, (names, dialog) => {
+      files.push(...names)
       attachmentChanged()
       dialog.close()
     })
   }
+
+  main.addEventListener('click', async event => {
+    const button = event.target.closest('.le-remove-photo')
+    if (!button || state.view !== 'timeline' || browser) return
+    event.stopPropagation()
+    const {entry,field,slot,file} = button.dataset
+    if (!['appleResources','journalFiles'].includes(field)) return
+    const expected = field === 'appleResources' ? '../Resources/' + file : file
+    const files = get(entry)?.raw[field]
+    const stale = () => notify('Photos changed. Select the photo again.')
+    if (files?.[slot] !== expected) return stale()
+    const label = button.previousElementSibling.getAttribute('aria-label')
+    if (editor && !await leaveDraft(false)) return
+    confirmDeletion(label, 'Remove this photo from the entry on all synced devices? The original file will stay intact.',
+      'Remove photo', async () => {
+        const raw = get(entry)?.raw
+        if (saving || editor || state.view !== 'timeline' || !raw || !Journal.equal(raw[field], files)) return stale()
+        const remaining = files.slice()
+        remaining.splice(Number(slot), 1)
+        try {
+          photoTime(1)
+          await replica.enqueue(Journal.patch(raw, {[field]:remaining}))
+          replica.sync(true)
+        } catch { notify('Couldn’t remove this photo. Please try again.') }
+      })
+  })
 
   function timelinePhoto(item) {
     const raw = item.raw
@@ -16199,8 +16537,8 @@ window.CompassFlow = (() => {
       dialog.setAttribute('aria-label','Add photo')
       dialog.addEventListener('close', () => dialog.remove(), {once:true})
       dialog.showModal()
-    }, (name, dialog, status) => {
-      const journalFiles = [...(raw.journalFiles ?? []), name]
+    }, (names, dialog, status) => {
+      const journalFiles = [...(raw.journalFiles ?? []), ...names]
       return saveTimelineSelection(dialog, raw, {journalFiles}, message => { status.textContent = message })
     })
     open()
@@ -16231,42 +16569,44 @@ window.CompassFlow = (() => {
     dialog.onclose = stop
 
     dialog.querySelector('.cancel').onclick = () => dialog.close()
-    function finishAttachment(name,token,preview) {
-      if (!name || !dialog.open || token !== generation || !dialog.isConnected) return
-      preparePhoto(name,preview)
-      accept(name, dialog, status)
-    }
-    async function chooseMacFile(audio,token) {
+    async function addAttachments(load,token) {
+      const active = () => dialog.open && token === generation && dialog.isConnected
+      if (!active()) return
       choose.disabled = record.disabled = true
-      status.textContent = ''
+      status.textContent = 'Adding…'
       try {
-        const result = await native({op:'pickAttachment',audio})
-        if (!dialog.open || token !== generation || result.cancelled) return
-        if (result.error === 'size') status.textContent = 'Choose a nonempty file up to 12 MB.'
-        else if (result.error === 'format') status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-        else if (result.name) { if (!audio) photoTime(0,Number(result.selected)); finishAttachment(result.name,token,result.preview) }
-        else throw new Error('Missing attachment')
+        const items = await load(active)
+        if (!active() || !items.length) return
+        const names = items.map(item => item.name).filter(Boolean)
+        const failed = items.length - names.length
+        if (!names.length) {
+          status.textContent = items.some(item => item.error === 'size')
+            ? 'Choose a nonempty file up to 12 MB.'
+            : 'Could not add the selected files. Check the format and try again.'
+          return
+        }
+        for (const item of items) if (item.name) preparePhoto(item.name,item.preview)
+        await accept(names,dialog,status)
+        if (failed) notify('Added '+names.length+' of '+items.length+'. Check file format and the 12 MB limit per file.')
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
-    async function attach(blob,ext,token) {
-      if (!dialog.open || token !== generation) return
-      if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
+    async function storeAttachment(blob,ext,active) {
+      if (!blob?.size || blob.size > 12*1024*1024) return {error:'size'}
       try {
-        choose.disabled = record.disabled = true
-        if (blob.type.startsWith('image/')) photoTime(0)
-        status.textContent = 'Adding…'
         const data = await new Promise((resolve,reject) => {
           const reader = new FileReader()
           reader.onload = () => resolve(reader.result.split(',')[1])
           reader.onerror = reject
           reader.readAsDataURL(blob)
         })
-        if (!dialog.open || token !== generation) return
+        if (!active()) return {}
         const name = await native({op:'journalAttachment',data,ext})
-        finishAttachment(name,token)
-      } catch { status.textContent = 'Could not add this file. Try another.' }
-      finally { choose.disabled = record.disabled = false }
+        return {name}
+      } catch { return {error:'read'} }
+    }
+    function attach(blob,ext,token) {
+      return addAttachments(async active => [await storeAttachment(blob,ext,active)],token)
     }
     return () => {
       if (dialog.open) return dialog.close()
@@ -16283,20 +16623,28 @@ window.CompassFlow = (() => {
       input.accept = audio ? '.m4a,.wav,.mp3' : 'image/*'
       if (mode === 'camera') input.setAttribute('capture','environment')
       else input.removeAttribute('capture')
-      choose.textContent = audio ? 'Choose audio' : 'Choose picture'
+      choose.textContent = audio ? 'Choose audio' : mode === 'photo' ? 'Choose photos' : 'Choose picture'
       choose.onclick = () => {
-        if (window.lifeMacPicker) return chooseMacFile(audio,token)
+        if (window.lifeMacPicker) return addAttachments(async () => {
+          const result = await native({op:'pickAttachment',audio})
+          if (!audio && !result.cancelled) photoTime(0,Number(result.items?.[0]?.selected ?? result.selected) || Date.now())
+          return result.cancelled ? [] : result.items ?? [result]
+        },token)
         input.value = ''
+        input.multiple = mode === 'photo'
         input.onchange = event => {
           event.stopPropagation()
-          const file = input.files[0]
-          if (!file) return
-          const ext = file.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')
-          if (!(audio ? ['m4a','wav','mp3'] : ['jpeg','png','gif','heic']).includes(ext)) {
-            status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-            return
-          }
-          attach(file,ext,token)
+          if (!audio) photoTime(0)
+          return addAttachments(async active => {
+            const results = []
+            for (const file of input.files) {
+              if (!active()) break
+              const ext = file.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')
+              const allowed = audio ? ['m4a','wav','mp3'] : ['jpeg','png','gif','heic']
+              results.push(allowed.includes(ext) ? await storeAttachment(file,ext,active) : {error:'format'})
+            }
+            return results
+          },token)
         }
         input.click()
       }
@@ -16350,6 +16698,8 @@ window.CompassFlow = (() => {
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
     const journal = isJournalEditor()
     if (journal || inlineMemory()) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
+    if(mode==='new' && state.seed?.decision)draftKey='decision:new'
+    if(mode==='edit' && item?.raw.decision)draftKey='decision:'+item.id
     const draft = draftKey && drafts[draftKey]
     if (draft) {
       for (const name of [...draft.originalAreas, ...draft.areas])
@@ -16607,6 +16957,8 @@ window.CompassFlow = (() => {
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
+    if(['weeklyReview','finalReview'].includes(state.view) && document.activeElement?.closest('.wr-fields, .cr-outcome'))return
+    if(activeWriting() || main.querySelector('[data-local-form]'))return
     if ((state.view==='fwEvening'&&$('#fw-form')) || renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
@@ -16805,6 +17157,7 @@ window.CompassFlow = (() => {
     relatedWork=null
     main.innerHTML = renderers[v]()
     if (v==='twelveWeekPlan') mountCycle()
+    mountFormDraft()
     if (v === 'tagManager') {
       manager().filterBrowser()
       for (const el of main.querySelectorAll('[data-tm-art]')) paintTagArea(el,el.dataset.tmArt)
@@ -16999,6 +17352,14 @@ window.CompassFlow = (() => {
   }
   async function act(action, value = '') {
     if (saving) return
+    if(writingTimer || writingPending){
+      if(/Discard$/.test(action)||writingAction()===action)cancelWriting()
+      if(writingPending)await writingPending
+      if(writingTimer)await flushWriting()
+    }
+    const writing=activeWriting()
+    if(writing?.lastWritten && action===writingAction() && !drafts[writingKey()] &&
+       ['pvSave','lsSave','rcSave','rhSave','wbSave','goalSave'].includes(action))action='back'
     if(state.view==='fwEvening'&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
       const key='focus:fwEvening:'+state.ref
       if(drafts[key]){
@@ -17006,7 +17367,7 @@ window.CompassFlow = (() => {
         if(drafts[key])return
       }
     }
-    if(intentionTimer&&state.view==='today'&&action!=='fwMove'){
+    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||action==='fwOpen'||action==='fwToggle')){
       clearTimeout(intentionTimer)
       intentionTimer=null
       const key='focus:fwDay:'+(state.asOf||today())
@@ -17239,6 +17600,7 @@ window.CompassFlow = (() => {
             const next={...fields,date:today(),history:before?[{...old,date},...history]:[]}
             if(!await savePlanEdit(Journal.patch(state.original,{lessonApplication:next}))) return
           }
+          clearFormDraft()
           undo()
           break
         }
@@ -17268,6 +17630,7 @@ window.CompassFlow = (() => {
           const history = before?[{date:before.date,items:before.items},...before.history]:[]
           const value = {date:today(),items,history}
           if (!await savePlanEdit({type:'dashboardSetting',id:key,before,value})) return
+          clearFormDraft()
           delete state.editFocus
           break
         }
@@ -17620,7 +17983,7 @@ window.CompassFlow = (() => {
           state.week=Number(week)
           break
         }
-        case 'saveCycleReview': return saveCycleReview()
+        case 'saveCycleReview': return saveWeekly(state.review.key)
         case 'scoreWeek':
           state.week=Number(value)
           return render()
@@ -17960,7 +18323,7 @@ window.CompassFlow = (() => {
       state.ref=state.score.plan.id
       state.week=state.score.week
       drafts[key]={id,label,before,fields:reviewFields(),areas:[],originalAreas:[]}
-      main.querySelector('.wr-status').textContent='Unsaved changes'
+      scheduleWeekly(key)
       persistDrafts().then(ok=>{if(!ok)notify('Could not store the draft '+draftLocation+'.')})
       return
     }
@@ -18048,6 +18411,8 @@ window.CompassFlow = (() => {
       $('#le-directory').innerHTML = directoryResults()
       return
     }
+    if(id==='cr-cycle') return run('finalSwitch',value)
+    if(id==='wr-week') return run('scoreWeek',value)
     if(id==='fw-date') return run('fwDate',value)
     if(event.target.closest('#fw-form')) return lifeFocus().remember()
     if(event.target.closest('[id^=fw-item-]') && event.target.name==='status') {
@@ -18209,6 +18574,7 @@ window.CompassFlow = (() => {
     },
     browser ? 30000 : 60000,
   )
+  for(const type of ['input','change','compositionend'])app.addEventListener(type,scheduleWriting)
   async function start() {
     try {
       if (browser) loadDrafts()
