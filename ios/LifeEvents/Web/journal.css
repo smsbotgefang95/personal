@@ -4,7 +4,7 @@
   --ink: light-dark(#202f2c, #ecf2f3);
   --status-green: light-dark(#196557, #7ddbc1);
   --tangerine: #e56712;
-  --on-tangerine: #201508;
+  --on-tangerine: #fff;
   --pine: var(--tangerine);
   --solid-accent: var(--tangerine);
   --section-heading: var(--tangerine);

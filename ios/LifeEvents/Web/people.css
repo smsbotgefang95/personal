@@ -283,7 +283,7 @@ dialog.lp-browser {
 .lp-browser .lp-branch button { margin: 0 5px 6px 0 }
 .lp-browser small { display: block; opacity: .8; overflow-wrap: anywhere }
 .lp-browser button.lp-parent { display: block; font-weight: 700; border-color: transparent; padding-inline: 6px }
-.lp-browser :is(.lp-top button,button[aria-pressed=true]) { color: var(--on-tangerine, #201508); background: var(--solid-accent, #e56712); border-color: var(--solid-accent, #e56712) }
+.lp-browser :is(.lp-top button,button[aria-pressed=true]) { color: var(--on-tangerine, #fff); background: var(--solid-accent, #e56712); border-color: var(--solid-accent, #e56712) }
 .lp-browser button[aria-pressed=true]::before { content: '✓ ' }
 @media (max-width: 760px), (pointer: coarse) {
   dialog.lp-browser {
@@ -338,7 +338,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 .lp-people-only .lp-find > svg { top: 22px }
 #le-journal .lp-people-only .lp-find .lp-clear { top: 22px }
 #le-journal .lp-people-only #le-person-query { height: 44px; font-size: 16px }
-#le-journal .lp-people-only .lp-top button { background: var(--solid-accent, #e56712); color: var(--on-tangerine, #201508) }
+#le-journal .lp-people-only .lp-top button { background: var(--solid-accent, #e56712); color: var(--on-tangerine, #fff) }
 .lp-people-only #le-people .lp-picker,
 .lp-people-only #le-people .lp-find {
   display: flex;
