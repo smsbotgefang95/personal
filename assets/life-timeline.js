@@ -13216,6 +13216,10 @@ window.CompassFlow = (() => {
     }
     return rate+' · Week'+(t.weeks.length===1?' ':'s ')+ranges.map(r=>r.start===r.end?r.start:r.start+'–'+r.end).join(', ')
   }
+  const cycleGoalTypes=['Personal','Business']
+  function cycleGoalLabel(g,n) {
+    return cycleGoalTypes.includes(g.goalType)?g.goalType+' Goal '+n:'Goal '+n+' · Unclassified'
+  }
   function cycleForm() {
     const {kind,goal,tactic,plan,source}=state.cycleEdit
     const item=tactic||goal
@@ -13226,13 +13230,16 @@ window.CompassFlow = (() => {
       if(source?.goals.length)fields+='<fieldset class="cr-copy"><legend>Next cycle</legend>'+
         '<label><input type="radio" name="mode" value="fresh" checked>Start fresh</label>'+
         '<label><input type="radio" name="mode" value="copy">Carry forward selected goals and tactics</label>'+
-        '<div hidden class="cr-choices">'+source.goals.map(g=>'<section><label><input type="checkbox" name="goal" value="'+esc(g.id)+'">'+esc(g.title)+'</label>'+
+        '<div hidden class="cr-choices">'+source.goals.map((g,i)=>'<section><label><input type="checkbox" name="goal" value="'+esc(g.id)+'">'+cycleGoalLabel(g,i+1)+' · '+esc(g.title)+'</label>'+
           g.tactics.map(t=>'<label><input type="checkbox" name="tactic" value="'+esc(t.id)+'">'+esc(t.title)+' · '+tacticSchedule(t)+'</label>').join('')+
           '</section>').join('')+'</div></fieldset>'
     } else {
       const prompt=kind==='goal'?'What will I accomplish in 12 weeks?':'What action will I take?'
       fields='<label class="le-field">'+prompt+'<textarea required name="title" rows="2">'+esc(item.title)+'</textarea></label>'
-      if(kind!=='goal') {
+      if(kind==='goal') {
+        fields+='<label class="le-field">Goal type<select name="goalType"><option value="">Unclassified</option>'+
+          cycleGoalTypes.map(type=>'<option'+(item.goalType===type?' selected':'')+'>'+type+'</option>').join('')+'</select></label>'
+      } else {
         const single=tactic.frequency==='once'
         fields+='<fieldset><legend>Week</legend>'+
           (single?'':'<p>Current schedule: '+tacticSchedule(tactic)+'. Choose a week to replace it.</p>')+
@@ -13261,7 +13268,7 @@ window.CompassFlow = (() => {
   const activeCycle=(list,date)=>list.find(p=>p.start<=date && cycleWeek(p,date)<=12)
   function cycleScores(plan,actual){
     const weeks=weekNumbers.map(n=>{
-      const groups=plan.goals.map((g,i)=>({title:g.title,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
+      const groups=plan.goals.map((g,i)=>({title:g.title,goalType:g.goalType,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
         .filter(g=>g.tactics.length)
       const tasks=groups.flatMap(g=>g.tactics)
       const count=tasks.filter(t=>t.completedWeeks?.includes(n)).length
@@ -13326,7 +13333,7 @@ window.CompassFlow = (() => {
       return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
         reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
     }
-    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>Goal '+g.number+'</small><h3>'+esc(g.title)+'</h3>'+
+    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,g.number)+'</small><h3>'+esc(g.title)+'</h3>'+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
         return btn('scoreCheck','<span>'+(checked?I('check',17):'')+'</span>'+esc(t.title),'ws-task',t.id,
@@ -13385,7 +13392,7 @@ window.CompassFlow = (() => {
         if(t.completedWeeks?.includes(w))count++
       }
       const options=[['yes','Achieved'],['partial','Partially achieved'],['no','Not achieved']]
-      return '<section class="ws-goal cr-outcome"><small>Goal '+(i+1)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
+      return '<section class="ws-goal cr-outcome"><small>'+cycleGoalLabel(g,i+1)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
         '<h3>'+esc(g.title)+'</h3><fieldset><legend>Did I achieve this goal?</legend><div>'+
         options.map(([v,label])=>'<label><input type="checkbox" name="'+esc(g.id)+'" value="'+v+'"'+(fields.outcomes?.[g.id]===v?' checked':'')+'><span>'+label+'</span></label>').join('')+'</div></fieldset></section>'
     }).join('')
@@ -13413,7 +13420,7 @@ window.CompassFlow = (() => {
       const missing=g.tactics.filter(t=>!t.completedWeeks?.includes(week))
       incomplete.push(...missing)
       const total=g.tactics.length, count=total-missing.length
-      return '<tr><th scope="row">'+esc(g.title)+'</th><td>'+count+'/'+total+'</td><td>'+
+      return '<tr><th scope="row">'+(cycleGoalTypes.includes(g.goalType)?'<small>'+g.goalType+'</small> <br>':'')+esc(g.title)+'</th><td>'+count+'/'+total+'</td><td>'+
         percent(pct===null?null:100*count/total)+'</td></tr>'
     }).join('')
     const goals=rows?'<section class="wr-goals"><table aria-label="Execution by goal"><thead><tr><th>Goal</th><th>Completed</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table>'+
@@ -13461,10 +13468,17 @@ window.CompassFlow = (() => {
         action('twNext','+ Create next plan')+'</details>':'')+'</div>'
     const goalCard=(g,i)=>{
       const editing=edit?.goal?.id===g.id
-      const rows=g.tactics.map(t=>editing && edit.tactic?.id===t.id?cycleForm():
-        '<div class="tw-row"><span>'+esc(t.title)+'</span><small>'+tacticSchedule(t)+'</small>'+
-        action('twTactic','Edit',g.id+':'+t.id)+'</div>').join('')
-      return '<section><div class="le-split"><h2>Goal '+(i+1)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
+      let nextNumber=1
+      const rows=g.tactics.map(t=>{
+        const lines=t.title.split(/\r?\n/).filter(line=>line.trim())
+        const start=nextNumber
+        nextNumber+=lines.length
+        if(editing && edit.tactic?.id===t.id)return cycleForm()
+        return '<div class="tw-row"><ol start="'+start+'">'+
+          lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
+          action('twTactic','Edit',g.id+':'+t.id)+'</div>'
+      }).join('')
+      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g,i+1)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
     }
@@ -13509,7 +13523,7 @@ window.CompassFlow = (() => {
         const goals=new Set(chosen.getAll('goal')), tactics=new Set(chosen.getAll('tactic'))
         if(!goals.size)return fail('Choose at least one goal or start fresh.')
         next.goals=source.goals.filter(g=>goals.has(g.id)).map(g=>({
-          id:planId('aim'),title:g.title,
+          id:planId('aim'),title:g.title,...(g.goalType?{goalType:g.goalType}:{}),
           tactics:g.tactics.filter(t=>tactics.has(t.id)).map(t=>({
             id:planId('tactic'),title:t.title,frequency:t.frequency,weeks:[...t.weeks],
             ...(t.frequency==='multiple'?{count:t.count}:{})
@@ -13521,7 +13535,12 @@ window.CompassFlow = (() => {
       if(!title && !remove)return fail('Enter a '+kind+'.')
       const replace=(items,item)=>remove?items.filter(x=>x.id!==item.id):
         items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]
-      if(kind==='goal')next.goals=replace(plan.goals,{...goal,title})
+      if(kind==='goal') {
+        const updated={...goal,title}
+        if(f.goalType.value)updated.goalType=f.goalType.value
+        else delete updated.goalType
+        next.goals=replace(plan.goals,updated)
+      }
       else {
         const week=Number(f.week.value)
         if(!remove && !week && tactic.frequency==='once')return fail('Choose a week from 1 to 12.')

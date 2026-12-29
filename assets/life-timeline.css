@@ -3980,7 +3980,7 @@ body {
 #le-journal .tw-picker summary { font-weight:600 }
 #le-journal .tw-picker button { display:flex; margin-left:auto }
 #le-journal .tw-row { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:4px 16px; border-top:1px solid var(--edge); padding:5px 0 }
-#le-journal .tw-row span { white-space:pre-wrap; font-size:16px }
+#le-journal .tw-row ol { margin:0; padding-inline-start:2em; list-style:decimal; overflow-wrap:anywhere; white-space:pre-wrap; font-size:16px }
 #le-journal .tw-row small { color:var(--body); font-size:13px }
 #tw-form { gap:12px; padding:8px 0 }
 #tw-form [hidden] { display:none }
