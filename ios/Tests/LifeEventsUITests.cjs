@@ -9822,7 +9822,7 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   const source=select('[name=tacticLink1]')
   assert.equal(source.getAttribute('aria-label'),'Source')
   assert.equal(source.closest('label').textContent,source.textContent)
-  assert.equal(source.options.length,3)
+  assert.deepEqual(Array.from(source.options,o=>o.text),['Independent','Setup','Review'])
   field('title0','Payroll')
   source.selectedIndex=2
   source.dispatchEvent(new source.ownerDocument.defaultView.Event('input',{bubbles:true}))

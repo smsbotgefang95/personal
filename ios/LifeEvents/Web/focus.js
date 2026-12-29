@@ -25,7 +25,7 @@ window.LifeFocus = function lifeFocus({
   const cycle=activeCycle(cycles(),date)
   const number=cycle&&cycleWeek(cycle,date)
   const options=cycle?.goals.flatMap(g=>g.tactics.filter(t=>t.weeks.includes(number)).map(t=>({
-    key:[cycle.id,cycle.start,number,t.id].join('/'),label:'Tactic · '+t.title,t
+    key:[cycle.id,cycle.start,number,t.id].join('/'),label:t.title,t
   })))||[]
   function dailyScore(){
     const done=intentions.filter(x=>x.status==='Completed').length
@@ -252,7 +252,7 @@ window.LifeFocus = function lifeFocus({
       const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
       return `<div class="fw-slot">${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
-        ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent intention',inline)}
+        ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent',inline)}
         ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
           '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',15):'')+'</span>',
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
