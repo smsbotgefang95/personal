@@ -48,8 +48,12 @@ window.LifeFocus = function lifeFocus({
       `<option value="${esc(k)}" ${value===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`
   }
   const titleIcon = view==='fwWeek'?'🎯':view==='fwDay'?'☀️':undefined
-  const text=(name,title,value='',multi=false)=>`<label class="le-field">${Journal.reviewPrompt(title,esc,name.startsWith('title')?titleIcon:undefined)}${multi?
-    `<textarea name="${name}" rows="2">${esc(value)}</textarea>`:`<input name="${name}" value="${esc(value)}">`}</label>`
+  const text=(name,title,value='',multi=false)=>{
+    const prompt=Journal.reviewPrompt(title,esc,name.startsWith('title')?titleIcon:undefined)
+    const caption=view==='fwEvening'?`<span>${prompt}</span>`:prompt
+    return `<label class="le-field">${caption}${multi?
+      `<textarea name="${name}" rows="2">${esc(value)}</textarea>`:`<input name="${name}" value="${esc(value)}">`}</label>`
+  }
   const planChoices=plans.map(([id,r])=>[id,r.plan.title])
   const priorityChoices=priorities.map(x=>[x.id,x.title])
   let priorityIndex
