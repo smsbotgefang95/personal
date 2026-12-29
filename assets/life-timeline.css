@@ -4087,8 +4087,10 @@ body {
 #le-journal .td-slots .fw-slot { align-content:start; padding:4px 10px 8px; gap:4px; border-radius:12px }
 
 #le-journal .fw-slot:has(.fw-moves) { position:relative }
-#le-journal .fw-moves { position:absolute; inset:4px 8px auto auto; display:flex; gap:4px }
-#le-journal .fw-moves button { width:44px; height:44px; font-size:22px; color:var(--pine) }
+#le-journal .fw-moves { position:absolute; inset:4px 8px auto auto; display:grid; grid-template-columns:44px 44px; gap:4px }
+#le-journal .fw-moves button { width:44px; height:44px; display:grid; place-items:center; padding:0; color:var(--pine) }
+#le-journal .fw-moves .fw-up svg { transform:rotate(180deg) }
+#le-journal .fw-moves .fw-down { grid-column:2 }
 #le-journal .fw-slot:has(.fw-moves) > .le-field > span:first-child { min-height:28px }
 
 #le-journal .td-intentions .le-form { gap:8px }
