@@ -3105,8 +3105,9 @@
   function todayView(now,execution,week,start,plan,tactics='') {
     // The midpoint keeps the quarter stable when week one starts in December.
     const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
-    const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2><ol>'+
-      plan.goals.map(g=>'<li>'+esc(g.title)+'</li>').join('')+'</ol></section>' :''
+    const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2>'+
+      (plan.goals.length===1?'<p>'+esc(plan.goals[0].title)+'</p>':
+        '<ol>'+plan.goals.map(g=>'<li>'+esc(g.title)+'</li>').join('')+'</ol>')+'</section>' :''
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
