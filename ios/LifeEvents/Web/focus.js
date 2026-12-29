@@ -74,7 +74,7 @@ window.LifeFocus = function lifeFocus({
   }
   // Today shows current results. The reflection's original snapshot stays in the journal.
   const featuredPrompt=0
-  const retiredPrompts=[5,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
+  const retiredPrompts=[2,3,4,5,6,7,8,9,10] // Preserve saved answer numbers and existing drafts.
   const canToggle=x=>!x.to&&['Unfinished','Completed'].includes(x.status)
   function today() {
     state.asOf=now
@@ -398,12 +398,8 @@ window.LifeFocus = function lifeFocus({
     const memory=pick('memory','Link a memory without copying it',stories.filter(x=>!meta.has(x.id)&&x.date<=date)
       .map(x=>[x.id,x.date+' · '+x.title]),'','No link')
     return form(question(featuredPrompt)+
-      retiredPrompts.filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
+      retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
       fold('More reflection questions',others.map(question).join(''),others.some(answered))+
-      fold('Small steps toward my ideal life',nextSteps.map(question).join('')+
-        note('After saving, open the next day’s Daily Direction to bring your adjustment into an empty intention.'),nextSteps.some(answered))+
-      '<label class="le-field">Tags (required)<input name="entryTags" value="Daily Review" placeholder="Gratitude, family time"></label>'+
-      pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Life Vision','')+
       fold('Link a memory',memory,!!draft?.fields?.memory)+
       (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''),
       'Save to journal')+
@@ -474,7 +470,7 @@ window.LifeFocus = function lifeFocus({
       if(!el.name) continue
       if(el.type==='checkbox') el.checked=draft.carry.includes(el.value)
       else if(Object.hasOwn(draft.fields,el.name)) {
-        const value=el.name==='entryTags'?reviewTags(draft.fields[el.name]):draft.fields[el.name]
+        const value=draft.fields[el.name]
         if(el.tagName==='SELECT'&&value&&![...el.options].some(o=>o.value===value))
           el.add(new Option('Earlier link · keep',value))
         el.value=value
@@ -483,9 +479,11 @@ window.LifeFocus = function lifeFocus({
   }
   function formValues(form) {
     const values=new FormData(form)
-    // The tag picker turns the restored text input into a hidden field. Use its current value.
-    const tags=form.elements.namedItem('entryTags')
-    if(tags)values.set('entryTags',tags.value)
+    // Preserve custom metadata from drafts created before the controls were removed.
+    if(view==='fwEvening') {
+      values.set('entryTags',draft?.fields?.entryTags||'')
+      values.set('area',draft?.fields?.area||'Life Vision')
+    }
     return values
   }
   function remember(move) {
