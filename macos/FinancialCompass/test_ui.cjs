@@ -415,3 +415,26 @@ test('masked Prime Visa on Amazon order details excludes unrelated products and 
   window.document.body.append(' Mastercard **** 5432');
   assert.equal(parse(window.document,order.id),undefined);
 });
+
+test('Amazon worker sends an array over the native port and reports receiver errors', async () => {
+  for (const failure of ['', 'Specified native messaging host not found.', 'Order batch rejected']) {
+    let handler, receive, disconnect, badge;
+    const rows = [{id:'111-2222222-3333333'}];
+    const chrome = {
+      action:{onClicked:{addListener(){}},setBadgeText:({text})=>{badge=text},setTitle(){}},
+      runtime:{onMessage:{addListener:fn=>{handler=fn}},lastError:{message:failure},
+        connectNative:name=>{
+          assert.equal(name,'com.homehomehooray.amazon');
+          return {onMessage:{addListener:fn=>{receive=fn}},onDisconnect:{addListener:fn=>{disconnect=fn}},
+            disconnect(){},postMessage(data){
+              assert.equal(data,rows);
+              if (failure.includes('not found')) disconnect();
+              else receive(failure ? {error:true} : {saved:1});
+            }};
+        }}
+    };
+    require('node:vm').runInNewContext(readFileSync(join(__dirname,'AmazonSync/worker.js'),'utf8'),{chrome});
+    await new Promise(resolve=>handler(rows,{origin:'https://www.amazon.com',tab:{id:1},frameId:0},resolve));
+    assert.equal(badge,!failure?'1':failure.includes('not found')?'HOST':'DATA');
+  }
+});

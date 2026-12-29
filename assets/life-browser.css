@@ -282,3 +282,57 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   max-height: 60vh;
   overflow-y: auto;
 }
+
+/* Keep dates and period pickers live. The illustrations contain no page titles. */
+#le-journal[data-view="today"] #le-cover {
+  --cover-art: url("life-banners/today.webp");
+  --cover-edge: #cde5fa;
+  --cover-title: #21375a;
+}
+#le-journal[data-view="timeline"] #le-cover {
+  --cover-art: url("life-banners/timeline.webp");
+  --cover-edge: #bdebd9;
+  --cover-title: #183731;
+}
+#le-journal[data-view="dashboard"] #le-cover {
+  --cover-art: url("life-banners/dashboard.webp");
+  --cover-edge: #ffddbf;
+  --cover-title: #273952;
+}
+#le-journal[data-view="year"] #le-cover {
+  --cover-art: url("life-banners/review.webp");
+  --cover-edge: #ffe598;
+  --cover-title: #213852;
+}
+#le-journal:is([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="year"]) #le-cover {
+  color-scheme: light;
+  --ink: var(--cover-title);
+  --body: #394653;
+  --sub: #465461;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 64% 48%, #fff, var(--cover-edge));
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2cqw;
+  padding-block: 8px;
+  padding-right: 2cqw;
+  min-height: 0;
+
+  & canvas { display: none; }
+  & #le-heading { width: auto; max-width: 100%; margin: 0; }
+  & .le-datebar { flex-wrap: wrap; }
+  &::after {
+    position: static;
+    flex: 1;
+    height: clamp(150px, 22cqw, 260px);
+    background: var(--cover-art) center / contain no-repeat;
+  }
+  @container (max-width: 700px) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px var(--gutter) 6px;
+    gap: 4px;
+    &::after { flex: none; height: 34cqw; }
+  }
+}

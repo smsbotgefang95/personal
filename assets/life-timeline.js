@@ -13870,6 +13870,7 @@ window.CompassFlow = (() => {
       ['Strategic Planning',[
         ['twelveWeekPlan','12-Week Plan','calendar']]],
       ['Execution &amp; Review',[
+        ...(browser ? [['today','Today','sun']] : []),
         ['weeklyScore','Weekly Plan & Scorecard','check'],
         ['weeklyReview','Weekly Review','calendar'],
         ['year','Yearly Review','calendar'],
@@ -17224,6 +17225,7 @@ window.CompassFlow = (() => {
           return render()
         case 'scoreCheck': return scoreCheck(value)
         case 'scoreEdit': change('twelveWeekPlan',value);break
+        case 'today':
         case 'values':
         case 'year':
           change(action,value)
