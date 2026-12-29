@@ -255,7 +255,6 @@ window.LifeFocus = function lifeFocus({
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
-      (isWeek?'':fold('Look at my plans and people',todayBoard(true)))+
       (isWeek?button('dashReview','Review this week','Weekly:'+date):row(open('fwTrack','Follow-through')+open('fwEvening','Daily reflection')))+(linked?fold('Open linked records',linked):'')+history(base)
   }
   function actualTime(){
