@@ -3813,11 +3813,6 @@ window.LifeFocus = function lifeFocus({
   const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function planner(base) {
     const isWeek=view==='fwWeek'
-    const quarter=reviewPeriod('Quarterly',date)
-    const snapshot=stories.find(x=>x.raw.quarterSnapshot?.next===quarter.label)
-    const goalsList=goalIds.map(k=>[k,[goals[k].horizon,goals[k].title].filter(Boolean).join(' · ')])
-    const quarterItems=data.dashboardSettings?.['focus:'+quarter.start]?.items??snapshot?.raw.quarterSnapshot.plan?.priorities??[]
-    const lessons=stories.filter(x=>x.lesson.trim()).map(x=>[x.id,x.lesson])
     const list=base?.items||[]
     const source=goalIds.includes(state.fromGoal)?goals[state.fromGoal]:null
     const slot=source&&!draft&&list.length<3?list.length:-1
@@ -3830,19 +3825,12 @@ window.LifeFocus = function lifeFocus({
       const name=isWeek?'Priority '+(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
       if(x.status==='Rescheduled') return box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))
-      // Keep daily links in form submissions and restored drafts, including retired IDs.
-      const connections=isWeek?
-        pick('goal'+i,'Supporting goal',goalsList,x.goal,'Independent')+
-        pick('quarter'+i,quarter.label+' priority',quarterItems.map(s=>[s,s]),x.quarter)+
-        pick('lesson'+i,'Lesson',lessons,x.lesson)+
-        pick('plan'+i,'Commitment',planChoices,x.plan):
-        ['goal','priority','plan'].map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
-      const links=[x.goal&&goals[x.goal]?.title,x.quarter,x.lesson&&stories.find(s=>s.id===x.lesson)?.lesson,
-        priorityChoices.find(([k])=>k===x.priority)?.[1],data.commitments?.[x.plan]?.plan.title].filter(Boolean)
+      // Round-trip saved links, draft values and the originating goal without selectors.
+      const linkKeys=isWeek?['goal','quarter','lesson','plan']:['goal','priority','plan']
+      const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
       return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
-        ${isWeek?fold(links.length?links.join(' · '):'Add optional links',connections,
-          i===slot||!!(draft?.fields?.['goal'+i]||draft?.fields?.['plan'+i])):connections}
+        ${hiddenLinks}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
@@ -3861,7 +3849,7 @@ window.LifeFocus = function lifeFocus({
     }).join('')
     const carryUI=carry.length?fold('Carry forward from last week',note('Choose unfinished priorities to copy into the available spaces. Nothing moves automatically.')+
       carry.map(x=>`<label class="fw-choice"><input type="checkbox" name="carry" value="${esc(x.id)}">${esc(x.title)}</label>`).join(''),true):''
-    const intro=isWeek?'Choose up to three priorities. They can stand alone or connect to your longer-term plans.':''
+    const intro=isWeek?'Choose up to three priorities.':''
     const latest=store[key]||null
     const stale=draft&&!Journal.equal(base,latest)?box('This plan changed on another device',
       note('Your draft is below. Compare it with the saved plan before discarding the draft.')+
@@ -13793,7 +13781,7 @@ window.CompassFlow = (() => {
       const late=due&&due<now&&(r.reviewStatus||'Open')==='Open'
       const body=(review?line(link('edit','Review decision',x.id)+labelDate(due,late?'Overdue':'Review date'),
         field('reviewStatus','Decision review')):'')+
-        (step?line(esc(x.next),field('actionStatus','Next step')):'')
+        (step?line(esc(x.next)+(browser?'':link('remStep','Add to Reminders',x.id)),field('actionStatus','Next step')):'')
       add('Journal · '+esc(displayDate(x)),link('read',x.title,x.id),body,due)
     }
     if(include('Relationships'))for(const r of Object.values(data.relationships||{})){
@@ -13902,6 +13890,118 @@ window.CompassFlow = (() => {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
     return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
   }
+  // Reminder content stays in EventKit and the current view, outside the journal replica.
+  const reminderCall=(action,fields={})=>native({op:'reminders',action,...fields})
+  const reminderKey=(kind,id)=>kind+'/'+encodeURIComponent(id)
+  function reminderSources(kind) {
+    if(kind==='goal')return goalIds().map(id=>[id,goals()[id].title])
+    if(kind==='person')return Object.entries(replica.view.data.relationships||{}).filter(([,r])=>r.person)
+      .map(([id,r])=>[id,PeopleMerge.normalize(replica.view.data,r.person)||'Relationship'])
+    return stories.filter(x=>!meta.has(x.id)&&(x.journal||x.next)).map(x=>[x.id,displayDate(x)+' · '+x.title])
+  }
+  function reminderOrder(rows,now,all) {
+    return rows.filter(r=>all||(r.due&&r.due<=now)).sort((a,b)=>
+      (a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title))
+  }
+  let showAllReminders=false, reminderRequest=0
+  async function refreshReminders(connect=false) {
+    const panel=main.querySelector('#lc-reminders')
+    if(!panel)return
+    const request=++reminderRequest
+    try {
+      const result=await reminderCall(connect?'connect':'list')
+      if(!panel.isConnected||request!==reminderRequest)return
+      if(result.access!=='ok'){
+        panel.innerHTML=result.access==='ask'?btn('remConnect','Connect Apple Reminders','le-ghost'):
+          '<p>Allow Life Compass in Settings → Privacy & Security → Reminders.</p>'+link('remRefresh','Check access')
+        return
+      }
+      const now=today(), rows=reminderOrder(result.rows,now,showAllReminders)
+      panel.innerHTML='<div class="le-row">'+btn('remNew','+ Add reminder','le-go')+
+        btn('remToggle',showAllReminders?'Today & overdue':'All open','le-ghost')+link('remRefresh','Refresh')+'</div>'+
+        (rows.length?'':'<p>'+(showAllReminders?'No open reminders.':'Nothing due today or overdue.')+'</p>')
+      const names=new Map()
+      for(const r of rows){
+        const row=document.createElement('div')
+        row.className='lc-rem-row'
+        const kind=r.source.split('/')[0], route=new Map([['journal','read'],['goal','seeGoal'],['person','rcNotice']]).get(kind)
+        if(route&&!names.has(kind))names.set(kind,new Map(reminderSources(kind).map(([id,name])=>[reminderKey(kind,id),[id,name]])))
+        const source=names.get(kind)?.get(r.source)
+        const date=r.due===now?'Today':r.due<now&&r.due?'Overdue · '+r.due:r.due||'No date'
+        row.innerHTML=(r.editable?'<input type="checkbox" aria-label="Complete '+esc(r.title)+'">':'')+
+          '<div><strong>'+esc(r.title)+'</strong><small>'+esc(date+' · '+r.list)+'</small>'+
+          (source?link(route,source[1],source[0]):'')+'</div>'+(r.editable?'<button type="button" class="le-link">Edit</button>':'Read only')
+        if(r.editable){
+          row.lastElementChild.onclick=()=>reminderEditor(r)
+          row.firstElementChild.onchange=async e=>{
+            const box=e.target
+            box.disabled=true
+            try {
+              const result=await reminderCall('complete',{id:r.id,version:r.version})
+              if(result.access!=='ok')throw Error('Check Reminders access.')
+              row.remove()
+              await refreshReminders()
+            }catch(err){box.checked=false;box.disabled=false;notify(String(err))}
+          }
+        }
+        panel.append(row)
+      }
+    }catch(err){if(request===reminderRequest)panel.innerHTML=esc(String(err))+' '+link('remRefresh','Retry')}
+  }
+  window.refreshCompassReminders=()=>refreshReminders()
+  function reminderEditor(r={}) {
+    if(document.querySelector('#lc-rem-editor'))return
+    const dialog=document.createElement('dialog')
+    dialog.id='lc-rem-editor'
+    dialog.innerHTML=`<form class="le-form"><h2>${r.id?'Edit':'New'} reminder</h2>
+      <label>Title<input name="task" required value="${esc(r.title||'')}"></label>
+      <label>Due date<input type="date" name="due" value="${esc(r.due??today())}" ${r.recurring?'disabled':''}></label>
+      <small>${r.id?esc(r.list):'Saves to your default Apple Reminders list.'} Manage alerts and repeats in Reminders.</small>
+      <label>Link to<select name="kind"><option value="">None</option><option value="journal">Journal entry</option><option value="goal">Goal</option><option value="person">Relationship</option></select></label>
+      <input type="search" placeholder="Find a link" aria-label="Find a link">
+      <select name="source" aria-label="Linked record"></select>
+      <small class="rem-info"></small><div role="alert"></div>
+      <div class="le-row"><button type="submit" class="le-go">Save</button><button type="button" class="le-ghost">Cancel</button></div></form>`
+    const form=dialog.firstElementChild, {kind,source,task,due}=form.elements
+    const search=form.querySelector('[type=search]'), info=form.querySelector('.rem-info')
+    kind.value=r.source?.split('/')[0]||''
+    kind.disabled=!!r.hasURL
+    function fill(selected){
+      search.hidden=source.hidden=!kind.value
+      source.required=!!kind.value
+      info.textContent=r.hasURL?'Existing reminder URL preserved.':kind.value?'A record identifier will be visible in the reminder URL, including on shared lists.':''
+      source.replaceChildren(new Option('Choose a record',''))
+      if(!kind.value)return
+      const results=reminderSources(kind.value).filter(([,name])=>name.toLowerCase().includes(search.value.toLowerCase()))
+      for(const [id,name] of results.slice(0,100))source.add(new Option(name,reminderKey(kind.value,id)))
+      if(selected){
+        if(!Array.from(source.options).some(o=>o.value===selected))
+          source.add(new Option(results.find(([id])=>reminderKey(kind.value,id)===selected)?.[1]||'Current link',selected))
+        source.value=selected
+      }
+    }
+    fill(r.source)
+    kind.onchange=()=>{search.value='';fill()}
+    search.oninput=()=>fill()
+    dialog.onclose=()=>dialog.remove()
+    form.querySelector('[type=button]').onclick=()=>dialog.close()
+    form.onsubmit=async e=>{
+      e.preventDefault()
+      const save=form.querySelector('[type=submit]')
+      if(save.disabled)return
+      save.disabled=true
+      try {
+        const result=await reminderCall('save',{id:r.id||'',version:r.version||0,title:task.value,due:due.value,source:source.value})
+        if(result.access!=='ok')throw Error('Allow Reminders access in Settings and try again.')
+        dialog.close()
+        notify('Saved to Apple Reminders')
+        await refreshReminders()
+      }catch(err){form.querySelector('[role=alert]').textContent=String(err);save.disabled=false}
+    }
+    document.body.append(dialog)
+    dialog.showModal()
+    task.focus()
+  }
   function todayView(now,execution,week,start) {
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
@@ -13916,7 +14016,7 @@ window.CompassFlow = (() => {
       (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
     const actions='<div class="le-row">'+btn('fwOpen','Plan My Day','le-go','fwDay:'+now)+
       btn('fwOpen','Daily Review','le-ghost','fwEvening:'+now)+'</div>'
-    return '<div class="le-length ws-page td-page">'+dates+actions+execution+journal+follow+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+actions+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+follow+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
@@ -16607,6 +16707,7 @@ window.CompassFlow = (() => {
     }
     if (memoryTools && !editor) mountMemoryToolbar()
     if (v==='lifeAssessment'||v==='lifePlan') mountCompass()
+    void refreshReminders()
     mountMap(main)
     void loadMedia(main)
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
@@ -16935,6 +17036,20 @@ window.CompassFlow = (() => {
     else if (Object.hasOwn(navs, action)) home(action)
     else
       switch (action) {
+        case 'remConnect': return refreshReminders(true)
+        case 'remRefresh': return refreshReminders()
+        case 'remToggle': showAllReminders=!showAllReminders;return refreshReminders()
+        case 'remNew': return reminderEditor()
+        case 'remStep': {
+          const x=get(value)
+          if(!x)return
+          try {
+            const result=await reminderCall('connect')
+            if(result.access!=='ok')return notify('Allow Life Compass access to Reminders in Settings.')
+            const source=reminderKey('journal',value)
+            return reminderEditor(result.rows.find(r=>r.source===source&&r.title===x.next)||{title:x.next,source})
+          } catch(err){return notify(String(err))}
+        }
         case 'lifeAssessment':
         case 'lifePlan':
           change(action,value)

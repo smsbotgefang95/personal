@@ -210,11 +210,6 @@ window.LifeFocus = function lifeFocus({
   const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function planner(base) {
     const isWeek=view==='fwWeek'
-    const quarter=reviewPeriod('Quarterly',date)
-    const snapshot=stories.find(x=>x.raw.quarterSnapshot?.next===quarter.label)
-    const goalsList=goalIds.map(k=>[k,[goals[k].horizon,goals[k].title].filter(Boolean).join(' · ')])
-    const quarterItems=data.dashboardSettings?.['focus:'+quarter.start]?.items??snapshot?.raw.quarterSnapshot.plan?.priorities??[]
-    const lessons=stories.filter(x=>x.lesson.trim()).map(x=>[x.id,x.lesson])
     const list=base?.items||[]
     const source=goalIds.includes(state.fromGoal)?goals[state.fromGoal]:null
     const slot=source&&!draft&&list.length<3?list.length:-1
@@ -227,19 +222,12 @@ window.LifeFocus = function lifeFocus({
       const name=isWeek?'Priority '+(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
       if(x.status==='Rescheduled') return box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))
-      // Keep daily links in form submissions and restored drafts, including retired IDs.
-      const connections=isWeek?
-        pick('goal'+i,'Supporting goal',goalsList,x.goal,'Independent')+
-        pick('quarter'+i,quarter.label+' priority',quarterItems.map(s=>[s,s]),x.quarter)+
-        pick('lesson'+i,'Lesson',lessons,x.lesson)+
-        pick('plan'+i,'Commitment',planChoices,x.plan):
-        ['goal','priority','plan'].map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
-      const links=[x.goal&&goals[x.goal]?.title,x.quarter,x.lesson&&stories.find(s=>s.id===x.lesson)?.lesson,
-        priorityChoices.find(([k])=>k===x.priority)?.[1],data.commitments?.[x.plan]?.plan.title].filter(Boolean)
+      // Round-trip saved links, draft values and the originating goal without selectors.
+      const linkKeys=isWeek?['goal','quarter','lesson','plan']:['goal','priority','plan']
+      const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
       return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
-        ${isWeek?fold(links.length?links.join(' · '):'Add optional links',connections,
-          i===slot||!!(draft?.fields?.['goal'+i]||draft?.fields?.['plan'+i])):connections}
+        ${hiddenLinks}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
@@ -258,7 +246,7 @@ window.LifeFocus = function lifeFocus({
     }).join('')
     const carryUI=carry.length?fold('Carry forward from last week',note('Choose unfinished priorities to copy into the available spaces. Nothing moves automatically.')+
       carry.map(x=>`<label class="fw-choice"><input type="checkbox" name="carry" value="${esc(x.id)}">${esc(x.title)}</label>`).join(''),true):''
-    const intro=isWeek?'Choose up to three priorities. They can stand alone or connect to your longer-term plans.':''
+    const intro=isWeek?'Choose up to three priorities.':''
     const latest=store[key]||null
     const stale=draft&&!Journal.equal(base,latest)?box('This plan changed on another device',
       note('Your draft is below. Compare it with the saved plan before discarding the draft.')+
