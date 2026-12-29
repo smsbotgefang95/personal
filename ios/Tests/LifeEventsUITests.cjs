@@ -9251,12 +9251,12 @@ for(const phone of [true,false]) test('12-week plans keep cycles and tactic sche
   const cycle=()=>Object.values(data().twelveWeekPlans)[0]
   const goal=()=>cycle().goals[0]
   const id=goal().id
-  assert.match(select('.tw-plan').textContent,/Business Goal 1/)
+  assert.match(select('.tw-plan').textContent,/Business Goal(?! \d)/)
   await click('twGoal',id)
   assert.equal(select('#tw-form select').value,'Business')
   field('goalType','Personal')
   await click('twSave')
-  assert.match(select('.tw-plan').textContent,/Personal Goal 1/)
+  assert.match(select('.tw-plan').textContent,/Personal Goal(?! \d)/)
   await click('twTactic',id)
   field('title','Read after breakfast')
   assert.equal(select('#tw-form [name=frequency], #tw-form [name=count], #tw-form [name=all]'),null)
@@ -9599,6 +9599,19 @@ for(const phone of [true,false])test('12-Week Review scores, reflections, outcom
   assert.equal(Object.values(data().twelveWeekPlans).length,4)
   assert.deepEqual(Object.values(data().twelveWeekPlans).at(-1).goals,[])
   assert.deepEqual(data().events,original.events)
+})
+
+for(const phone of [true,false])for(const multiple of [false,true])
+test('Today tactic goal numbering '+phone+' '+multiple,async t=>{
+  const {click,select,remote}=await screen(t,phone)
+  const id='cycle-'+'a'.repeat(32)
+  const goals=[{id:'g',goalType:'Business',title:'Work',tactics:[
+    {id:'a',title:'Review deals',frequency:'once',weeks:[1]}
+  ]}]
+  if(multiple)goals.unshift({id:'other',title:'Home',goalType:'Personal',tactics:[]})
+  await remote(d=>{d.twelveWeekPlans={[id]:{id,start:balanceDate(0),goals}}})
+  await click('today')
+  assert.equal(select('.ws-goal small').textContent,multiple?'Business Goal 2':'Business Goal')
 })
 
 for(const phone of [true,false])test('Today uses the active week and shares completion without copying tasks '+phone,async t=>{

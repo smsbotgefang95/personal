@@ -2372,7 +2372,7 @@
       if(source?.goals.length)fields+='<fieldset class="cr-copy"><legend>Next cycle</legend>'+
         '<label><input type="radio" name="mode" value="fresh" checked>Start fresh</label>'+
         '<label><input type="radio" name="mode" value="copy">Carry forward selected goals and tactics</label>'+
-        '<div hidden class="cr-choices">'+source.goals.map((g,i)=>'<section><label><input type="checkbox" name="goal" value="'+esc(g.id)+'">'+cycleGoalLabel(g,i+1)+' · '+esc(g.title)+'</label>'+
+        '<div hidden class="cr-choices">'+source.goals.map((g,i)=>'<section><label><input type="checkbox" name="goal" value="'+esc(g.id)+'">'+cycleGoalLabel(g,source.goals.length>1?i+1:null)+' · '+esc(g.title)+'</label>'+
           g.tactics.map(t=>'<label><input type="checkbox" name="tactic" value="'+esc(t.id)+'">'+esc(t.title)+' · '+tacticSchedule(t)+'</label>').join('')+
           '</section>').join('')+'</div></fieldset>'
     } else {
@@ -2475,7 +2475,7 @@
       return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
         reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
     }
-    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,g.number)+'</small>'+
+    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,plan.goals.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
@@ -2536,7 +2536,7 @@
         if(t.completedWeeks?.includes(w))count++
       }
       const options=[['yes','Achieved'],['partial','Partially achieved'],['no','Not achieved']]
-      return '<section class="ws-goal cr-outcome"><small>'+cycleGoalLabel(g,i+1)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
+      return '<section class="ws-goal cr-outcome"><small>'+cycleGoalLabel(g,plan.goals.length>1?i+1:null)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
         '<h3>'+esc(g.title)+'</h3><fieldset><legend>Did I achieve this goal?</legend><div>'+
         options.map(([v,label])=>'<label><input type="checkbox" name="'+esc(g.id)+'" value="'+v+'"'+(fields.outcomes?.[g.id]===v?' checked':'')+'><span>'+label+'</span></label>').join('')+'</div></fieldset></section>'
     }).join('')
