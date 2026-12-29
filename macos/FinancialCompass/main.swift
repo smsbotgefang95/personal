@@ -144,6 +144,13 @@ final class FinancialCompass: NSObject, NSApplicationDelegate, NSWindowDelegate,
             if !busy { requestSnapshot(for: view) }
             return
         }
+        if let order = (message.body as? [String: String])?["amazonOrder"],
+           order.count == 19,
+           order.range(of: "^[0-9]{3}-[0-9]{7}-[0-9]{7}$", options: .regularExpression) != nil,
+           let url = URL(string: "https://www.amazon.com/gp/your-account/order-details?orderID=" + order) {
+            NSWorkspace.shared.open(url)
+            return
+        }
         guard var request = message.body as? [String: Any],
               request.removeValue(forKey: "action") as? String == "saveReview" else { return }
         guard !busy else { return reviewFailed("busy", in: view) }

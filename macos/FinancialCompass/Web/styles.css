@@ -245,3 +245,7 @@ dialog:has(.editor) { width:470px }
   .scope { font-size:12px }
   #balance::before, #count:not(:empty)::before { margin:0 6px }
 }
+
+.amazonOrder { margin: 12px 0; padding: 12px 0; border-block: 1px solid #80808040; }
+.amazonOrder ul { margin: 8px 0 0; padding-left: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+.orderLink { font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }

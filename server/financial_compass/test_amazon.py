@@ -1,0 +1,39 @@
+import tempfile
+from pathlib import Path
+import unittest
+from .amazon import Orders, annotate, ingest
+
+
+class AmazonTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = Orders(Path(tmp.name).resolve(), lambda op, data: b'x'*28 + data if op == 'seal' else data[28:])
+        self.order = dict(id='111-2222222-3333333', items=['Coffee'], cents=1234, date='2026-10-01', mask='1234')
+        self.tx = dict(name='AMZN Mktp US', amount=-1234, accountId='c', date='2026-10-04', pending=False, review={'note':'keep'})
+        ingest([self.order], self.store)
+
+    def linked(self, *rows):
+        data = dict(accounts=[dict(id='c', mask='1234', kind='credit')], transactions=list(rows), issues=[])
+        annotate(data, self.store)
+        self.assertFalse(data['issues'])
+        return [t['amazon'] for t in rows if 'amazon' in t]
+
+    def test_unique(self):
+        ingest([self.order], self.store)
+        self.assertEqual(self.linked(self.tx), [dict(id=self.order['id'], items=['Coffee'])])
+        self.assertEqual(self.tx['review'], {'note':'keep'})
+
+    def test_skip(self):
+        for change in [dict(amount=1234), dict(amount=-1233), dict(name='Other'), dict(date='2026-10-10'),
+                       dict(accountId='d'), dict(pending=True)]:
+            self.assertFalse(self.linked(dict(self.tx, **change)))
+        self.assertFalse(self.linked(self.tx, self.tx.copy()))
+        ingest([dict(self.order, id='111-2222222-3333334')], self.store)
+        self.assertFalse(self.linked(self.tx))
+
+    def test_invalid(self):
+        old = self.store.load()
+        with self.assertRaises(ValueError):
+            ingest([dict(self.order, id='https://example.org')], self.store)
+        self.assertEqual(old, self.store.load())

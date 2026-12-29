@@ -60,3 +60,13 @@ For a save and reopen check, use a freshly built test app in a private directory
 xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library -framework WebKit -framework AppKit "$out/bridge.swift" -o "$out/save-test"
 "$HOME/.codex/build-queue/queue" visual-run "Financial Compass save and reopen" "$out/save-test"
 ```
+
+## Amazon Sync for Chrome on Mac
+
+1. Put Financial Compass in its permanent location. In Chrome open `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Press ⌘⇧G and enter `~/Applications/Financial Compass.app/Contents/Resources/AmazonSync` (adjust for a different install location). Copy the extension ID shown on its card.
+2. In Terminal, replace EXTENSION_ID with that ID and run `/opt/homebrew/bin/python3 -IB "$HOME/Applications/Financial Compass.app/Contents/Resources/register-amazon.py" EXTENSION_ID`. This registers a local Chrome receiver for that extension only. Repeat if the app moves or the extension ID changes.
+3. With Amazon US set to English, click the extension or visit Your Orders. Keep the page open until the badge shows the number saved. Browse earlier pages to import older purchases. A zero means no supported orders were found. Try an individual order page. An exclamation mark means the receiver failed. Press ⌘R in Financial Compass and check Sync status. Search by product or order number, then open a transaction and select **View Amazon order**. The link opens in your default browser, which may require signing in.
+
+Only pages you visit trigger sync. Each history page reads up to 50 distinct order detail pages using your existing Amazon session. Only product titles, order IDs, order dates, totals and card last four go to the local receiver. Orders are retained in a separate encrypted Plaid/Amazon record. Disabling the extension stops new imports and retains saved orders. Nothing is sent to Monarch. No purchase is classified or marked reviewed automatically.
+
+Matching requires a posted Amazon credit card debit with the same last four digits and exact order total in cents, and authorization (or posting) from one day before to seven days after the order date. Multiple candidates on either side stay unlinked. A match is an inference. Verify against the linked order. Different page layouts, gift payments, multiple shipments, partial charges, delayed captures, refunds and cards without matching last four digits may have no link. Names represent distinct product titles, not quantities.
