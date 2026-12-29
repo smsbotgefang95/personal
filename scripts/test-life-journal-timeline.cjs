@@ -1212,6 +1212,7 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   await click('dashboard')
   assert.equal(get('#le-content').querySelectorAll('.lc-tool').length,11)
   assert.ok(get('nav [data-do=today]'))
+  assert.equal(get('nav [data-do=dashboard]').textContent.trim(), 'Compass')
   await click('today')
   assert.equal(get('#le-journal[data-view="today"] #le-heading h1').textContent, 'Today')
   await click('dashboard')
