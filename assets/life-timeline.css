@@ -3284,19 +3284,6 @@ body {
   overflow-wrap: anywhere;
 }
 
-#le-journal .lc-follow .le-link {
-  margin:0; min-height:44px; text-align:left; white-space:normal; overflow-wrap:anywhere; max-width:100%;
-}
-#le-journal .lc-follow h3 { margin:0 }
-#le-journal .lc-follow h3 .le-link { font:600 19px/1.3 var(--book) }
-#le-journal .lc-follow-line {
-  display:flex; align-items:center; justify-content:space-between;
-  gap:4px 14px; flex-wrap:wrap; padding-block:6px;
-}
-#le-journal .lc-follow-line + .lc-follow-line { border-top:1px solid var(--edge) }
-#le-journal .lc-follow-line > span { flex:1 1 135px; min-width:0; white-space:pre-wrap; overflow-wrap:anywhere }
-#le-journal .lc-follow-line small { display:block; color:var(--sub); font-size:13px }
-#le-journal .lc-follow-line .le-select { min-height:44px; flex-shrink:0 }
 #le-journal .le-center > .le-pair { gap:10px }
 #le-journal .le-center > .le-pair .le-select { min-width:0; width:100% }
 
@@ -4055,8 +4042,6 @@ body {
 #le-journal .td-entry { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left; min-height:46px; padding:8px 0; overflow-wrap:anywhere }
 #le-journal .td-entry small:not(:empty) { display:inline-block; min-width:78px; color:var(--sub); font-variant-numeric:tabular-nums }
 #le-journal .td-page .td-follow p, #le-journal .td-empty p { color:var(--sub); margin:10px 0 4px }
-#le-journal .td-follow .lc-follow { margin:10px 0; padding:12px 14px; overflow-wrap:anywhere }
-#le-journal .td-follow .lc-follow h3 { font-size:16px; line-height:1.4 }
 
 #le-journal .lc-cycle { padding:clamp(12px,3vw,22px); background:var(--soft); border-radius:var(--radius); font-size:15px }
 #le-journal .lc-cycle h2 { margin:0; font-size:22px }

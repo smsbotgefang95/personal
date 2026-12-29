@@ -6,7 +6,7 @@ Open `ios/LifeEvents.xcodeproj` and select the LifeEvents scheme for iPhone or M
 
 Life Compass opens on Timeline. Open Tags in the toolbar to manage or review tags. In Search, select Tag → Browse tag hierarchy to explore journals within your current filters. Exit journal browsing to return to regular search. Continue Drafts appears when resumable drafts exist. The center + opens the journal and event choices. People is in the toolbar.
 
-Today places Follow-ups directly below the date, above your intentions, moments and evening reflection. In Evening alignment, choosing another day shows the dates for reflecting on that day and planning the following day. Expand the optional prompts to see the complete forms. Checking an intention changes its result only. Use Follow-through to confirm a linked commitment separately.
+In Evening alignment, choosing another day shows the dates for reflecting on that day and planning the following day. Expand the optional prompts to see the complete forms. Checking an intention changes its result only. Use Follow-through to confirm a linked commitment separately.
 
 **Dashboard** keeps **All Tools** and **Vision & goals** at the top. The default cards show quarterly priorities and reminders. Expand **Progress** to see goals, commitments, balance, growth and upcoming reviews. **More cards** contains other cards in your saved order. Choose **Customize dashboard** to show, hide or reorder them on this device. The first visible card stays on top.
 
@@ -14,7 +14,7 @@ Today places Follow-ups directly below the date, above your intentions, moments 
 
 - **Life Foundation** holds Values, Mission and Vision. Mission saves as a life principle with its own history.
 - **Strategic Planning** connects 10-year, 5-year, 3-year and annual goals with Priorities and Strategies. You can skip levels. Open Strategies to describe how you will reach an active goal. A linked daily intention shows the strategy under **Why this matters**.
-- **Execution & Review** includes Action Plan and Review and Reflection. Use Action Plan for quarterly goals, monthly milestones, weekly priorities and daily actions. It also contains Day & week, Commitments and Follow-ups.
+- **Execution & Review** includes Action Plan and Review and Reflection. Use Action Plan for quarterly goals, monthly milestones, weekly priorities and daily actions. It also contains Day & week and Commitments.
 
 **More tools** groups the other planning, personal, learning and journal tools.
 
@@ -44,7 +44,6 @@ Open **Why this matters** under a linked intention to revisit the week, month, q
 
 Move or unlink supporting goals before deleting their parent. In **Life Vision & Goals → All goals**, choose **Delete goal** beside **Edit goal**. Check the name and choose **Cancel** or **Delete goal**. Deletion syncs across devices and removes the goal, its milestones and its edit history. Linked commitments, completion logs, memories and saved reviews stay intact. There is no in-app undo for goals. To keep the goal and its history, use **Edit goal → Status → Retired**.
 
-**Today → Follow-ups** starts with open records. Filter by source or status. One journal entry can have a next step and a decision review with independent statuses. Relationship promises, goal milestones, current commitment targets and dream checklists open their original records. A dashboard deferral still only hides that reminder on the dashboard.
 
 Daily views show the current intentions once. Open the journal reflection to see the plan at the time of writing, when available. The lesson has one editable field. A later change to an intention leaves commitment logs alone.
 
@@ -65,7 +64,7 @@ A memory tagged with two areas contributes half its share to each. It appears in
 - Life areas counts each memory once per tagged area. Choose the month and year, then select a count for that period or an area name for its full year. Year-only notes count toward the year.
 - **Review** offers Weekly, Monthly, Quarterly and Yearly reviews. Pick a date or use the arrows to move one period. Weeks run Monday through Sunday. Year-only memories appear in annual reviews. Hidden and archived entries and other journal reviews are excluded from prompt sources.
 - Select a question to write. Switch questions without changing your text, or expand Revisit memories to see the entries behind them. Prompts are generated locally from visible titles, ratings, bookmarks, tags and lessons. They are never inserted into your journal. Each period has its own local draft. Resume from Timeline or return to that period.
-- A saved review is a journal entry dated when written, with the reviewed period stored separately. A title, text and a life area are required. A lesson and one next step are optional. Track that step in the Follow-up Center. Older monthly and yearly quick reflections still appear in the matching period.
+- A saved review is a journal entry dated when written, with the reviewed period stored separately. A title, text and a life area are required. A lesson and one next step are optional. Older monthly and yearly quick reflections still appear in the matching period.
 - **Compare periods** starts with the preceding week, month or year. Choose another date to compare against that period instead. Means on a 1–5 scale use only entries with a rating. The lowest values are Difficult and Very low. The highest are Great and Very high. Monthly reviews also break ratings down by week and life area. An entry can count for multiple areas.
 - In the editor, expand Linked memories and search by date, title, person or text. Links appear on both entries. Remove a link by editing the entry that created it. IDs are stored on that entry only. Archiving or hiding either memory suppresses the connection without deleting it.
 
@@ -182,7 +181,6 @@ All three views use visible, unarchived memories across all years. No import or 
 
 - Lessons Library searches lesson text and source titles. Filter by life area, person, year, bookmark or recurring wording. Bookmarks belong to the source memory. Repetition counts ignore case, whitespace differences and final periods or exclamation marks.
 - Decision Journal stores a decision as an event with a required life area and review date. Its title is the decision. Entering an actual outcome and a repeat choice completes the review. Change the status to reopen it.
-- Follow-up Center starts with open items. Use All statuses to see deferred, completed and abandoned items. Reviews are ordered by review date. Each next step has its own status, which resets when its text changes.
 
 ## Background sync
 
