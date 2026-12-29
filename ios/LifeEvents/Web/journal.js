@@ -2572,13 +2572,53 @@
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
     const upcoming=next?'<section class="wr-next"><h2>Next Week</h2><p>Week '+next.n+' · '+longdate(cycleDate(start,7))+' – '+longdate(cycleDate(start,13))+
       '</p><p>'+next.total+' tactic'+(next.total===1?'':'s')+' planned</p>'+link('reviewNext',"View Next Week’s Plan",next.n)+'</section>':''
-    return goals+reflection+upcoming+reviewSaveRow(draft,saved)
+    return goals+reflection+upcoming+'<div class="wr-status" role="status">'+
+      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'
+  }
+  const weeklyTimers=new Map(), weeklySaving=new Set()
+  function weeklyRetry(){
+    return 'Review not saved. '+btn('saveCycleReview','Retry','le-link')
+  }
+  async function saveWeekly(key){
+    clearTimeout(weeklyTimers.get(key))
+    weeklyTimers.delete(key)
+    const draft=drafts[key]
+    if(!draft || weeklySaving.has(key))return
+    const {id,before,fields:value}=draft
+    weeklySaving.add(key)
+    try{
+      if(!Journal.equal(before,value) && !await savePlanEdit({type:'cycleReview',id,before,value},true)){
+        if(state.view==='weeklyReview' && state.review?.key===key)main.querySelector('.wr-status').innerHTML=weeklyRetry()
+        return
+      }
+      if(state.view==='weeklyReview' && state.review?.key===key){
+        state.review.before=value
+        if(drafts[key]===draft)main.querySelector('.wr-status').textContent='Review saved'
+      }
+      if(drafts[key]===draft)delete drafts[key]
+      else if(drafts[key])drafts[key].before=value
+      if(!await persistDrafts())notify('Could not update the local draft.')
+    }finally{
+      weeklySaving.delete(key)
+      if(drafts[key] && drafts[key]!==draft && !weeklyTimers.has(key))saveWeekly(key)
+    }
+  }
+  function flushWeekly(){
+    for(const key of weeklyTimers.keys())saveWeekly(key)
+  }
+  window.addEventListener('pagehide',flushWeekly)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushWeekly()})
+  function scheduleWeekly(key){
+    main.querySelector('.wr-status').textContent='Saving…'
+    clearTimeout(weeklyTimers.get(key))
+    weeklyTimers.set(key,setTimeout(()=>saveWeekly(key),350))
   }
   function reviewSaveRow(draft,saved){
     return '<div class="le-split"><span class="wr-status" role="status">'+
       (draft?'Unsaved changes':saved?'Review saved':'')+'</span>'+btn('saveCycleReview','Save Review','le-go')+'</div>'
   }
   async function saveCycleReview(){
+    if(state.view==='weeklyReview')return saveWeekly(state.review.key)
     const screen=state, {id,key,before}=state.review
     const value=reviewFields()
     if(!Journal.equal(before,value) && !await savePlanEdit({type:state.view==='finalReview'?'finalReview':'cycleReview',id,before,value}))return
@@ -5673,6 +5713,7 @@
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
+    if(state.view==='weeklyReview' && document.activeElement?.closest('.wr-fields'))return
     if ((state.view==='fwEvening'&&$('#fw-form')) || renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
@@ -7030,7 +7071,8 @@
       state.ref=state.score.plan.id
       state.week=state.score.week
       drafts[key]={id,label,before,fields:reviewFields(),areas:[],originalAreas:[]}
-      main.querySelector('.wr-status').textContent='Unsaved changes'
+      if(state.view==='weeklyReview')scheduleWeekly(key)
+      else main.querySelector('.wr-status').textContent='Unsaved changes'
       persistDrafts().then(ok=>{if(!ok)notify('Could not store the draft '+draftLocation+'.')})
       return
     }
