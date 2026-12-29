@@ -400,8 +400,6 @@ window.LifeFocus = function lifeFocus({
     return form(question(featuredPrompt)+
       retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
       fold('More reflection questions',others.map(question).join(''),others.some(answered))+
-      '<label class="le-field">Tags (required)<input name="entryTags" value="Daily Review" placeholder="Gratitude, family time"></label>'+
-      pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Life Vision','')+
       fold('Link a memory',memory,!!draft?.fields?.memory)+
       (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''),
       'Save to journal')+
@@ -472,7 +470,7 @@ window.LifeFocus = function lifeFocus({
       if(!el.name) continue
       if(el.type==='checkbox') el.checked=draft.carry.includes(el.value)
       else if(Object.hasOwn(draft.fields,el.name)) {
-        const value=el.name==='entryTags'?reviewTags(draft.fields[el.name]):draft.fields[el.name]
+        const value=draft.fields[el.name]
         if(el.tagName==='SELECT'&&value&&![...el.options].some(o=>o.value===value))
           el.add(new Option('Earlier link · keep',value))
         el.value=value
@@ -481,9 +479,11 @@ window.LifeFocus = function lifeFocus({
   }
   function formValues(form) {
     const values=new FormData(form)
-    // The tag picker turns the restored text input into a hidden field. Use its current value.
-    const tags=form.elements.namedItem('entryTags')
-    if(tags)values.set('entryTags',tags.value)
+    // Preserve custom metadata from drafts created before the controls were removed.
+    if(view==='fwEvening') {
+      values.set('entryTags',draft?.fields?.entryTags||'')
+      values.set('area',draft?.fields?.area||'Life Vision')
+    }
     return values
   }
   function remember(move) {
