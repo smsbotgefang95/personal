@@ -4102,7 +4102,7 @@ body {
 #le-journal .td-slots .le-field { align-items:center; gap:0; min-width:0 }
 #le-journal .td-slots .le-field > span[aria-hidden] { display:none }
 #le-journal .td-slots .le-review-prompt {
-  display:flex; align-items:center; min-height:44px; margin-right:var(--moves-width,88px);
+  opacity:0; display:flex; align-items:center; min-height:44px; margin-right:var(--moves-width,88px);
 }
 #le-journal .td-slots .le-field input { min-width:0; width:100%; box-sizing:border-box }
 #le-journal .td-intentions .le-form { margin-top:10px }
@@ -4125,10 +4125,10 @@ body {
   #le-journal .td-slots .fw-slot > .fw-complete { position:static; grid-area:1 / 1 }
   #le-journal .td-slots .fw-slot:has(> .le-field) .fw-moves { position:static; grid-area:1 / -2 }
   #le-journal .td-slots .le-field:has(> input[name^="title"]) {
-    grid-area:1 / 2; grid-template-columns:18px minmax(0,1fr); gap:6px;
+    grid-area:1 / 2; grid-template-columns:minmax(0,1fr);
   }
-  #le-journal .td-slots .fw-slot:has(> .le-field) .le-review-prompt { margin:0; padding:0; justify-content:center }
-  #le-journal .td-slots .le-field:has(> select[name^="tacticLink"]) { grid-area:2 / 2; padding-left:24px }
+  #le-journal .td-slots .le-field .le-review-prompt { position:absolute; clip-path:inset(50%); pointer-events:none }
+  #le-journal .td-slots .le-field:has(> select[name^="tacticLink"]) { grid-area:2 / 2 }
   #le-journal .td-slots .fw-slot > :not(.le-field,.fw-moves,.fw-complete) { grid-column:1 / -1 }
 }
 @container (min-width:680px) {
