@@ -4085,3 +4085,14 @@ body {
 #le-journal[data-view="timeline"] .le-stream .le-edit-stamp:has(.le-story-time) { min-height:44px; min-width:44px }
 #le-journal .lc-year-link { margin-top:18px }
 #le-journal .lc-year-link button { min-height:44px; font-size:15px }
+
+.lc-rem-row { display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #87998a44 }
+.lc-rem-row div { flex:1; min-width:0; overflow-wrap:anywhere }
+.lc-rem-row small { display:block; margin-top:4px; opacity:.78 }
+.lc-rem-row input[type=checkbox] { width:23px; height:23px; accent-color:#176757; flex:none }
+#lc-rem-editor { width:min(420px,90vw); max-height:85dvh; overflow:auto; padding:22px; box-sizing:border-box; color:#20342e; background:#fffdf8; border:0; border-radius:20px; font:inherit }
+#lc-rem-editor::backdrop { background:#102a2480 }
+#lc-rem-editor form { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+#lc-rem-editor :is(input,select) { box-sizing:border-box; width:100%; min-width:0; padding:10px; font:inherit; border-radius:9px; border:1px solid #81988e }
+#lc-rem-editor [hidden] { display:none }
+#lc-rem-editor [role=alert] { color:#9b321e }

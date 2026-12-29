@@ -9732,3 +9732,51 @@ for(const phone of [true,false])test('New entry toolbar works from all three tab
   assert.deepEqual(data(),before)
   assert.equal(bridge.pushes.length,0)
 })
+
+for(const phone of [false,true])test('Apple Reminders on '+(phone?'phone':'Mac'),async t=>{
+  const {select,click,bridge}=await screen(t,phone,{},undefined,!phone)
+  const w=select('main').ownerDocument.defaultView
+  const api=w.webkit.messageHandlers.journal, original=api.postMessage.bind(api)
+  const calls=[], settle=()=>new Promise(resolve=>setImmediate(resolve))
+  let access='ask'
+  const rows=['2020-01-01','2099-01-01',''].map((due,i)=>({
+    due,title:'<Task '+i+'>',id:String(i),source:'',list:'Home',editable:true,version:2
+  }))
+  api.postMessage=async msg=>{
+    if(msg.op!=='reminders')return original(msg)
+    calls.push(msg)
+    if(msg.action==='connect')access='ok'
+    return {access,rows}
+  }
+  await click('today')
+  await click('remConnect')
+  assert.equal(select('#lc-reminders').querySelectorAll('.lc-rem-row').length,1)
+  assert.match(select('.lc-rem-row').textContent,/Overdue/)
+  await click('remToggle')
+  assert.equal(select('#lc-reminders').querySelectorAll('.lc-rem-row').length,3)
+  select('.lc-rem-row input').click()
+  await settle()
+  assert.equal(calls.find(c=>c.action==='complete').id,'0')
+  select('.lc-rem-row button').click()
+  const edit=select('#lc-rem-editor')
+  assert.equal(edit.querySelector('[name=task]').value,'<Task 0>')
+  edit.querySelector('[name=task]').value='Edited'
+  edit.querySelector('[type=submit]').click()
+  await settle()
+  assert.equal(calls.find(c=>c.action==='save').title,'Edited')
+  edit.remove()
+  await click('remNew')
+  const form=select('#lc-rem-editor form')
+  form.elements.kind.value='person'
+  form.elements.kind.dispatchEvent(new w.Event('change'))
+  assert.equal(form.elements.source.required,true)
+  form.elements.kind.value=''
+  form.elements.kind.dispatchEvent(new w.Event('change'))
+  assert.equal(form.elements.source.required,false)
+  form.elements.task.value='New task'
+  form.elements.due.value='2031-02-03'
+  form.querySelector('[type=submit]').click()
+  await settle()
+  assert.equal(calls.find(c=>c.action==='save'&&!c.id).due,'2031-02-03')
+  assert.equal(bridge.pushes.length,0)
+})

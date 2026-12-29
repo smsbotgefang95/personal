@@ -1,4 +1,5 @@
 import SwiftUI
+import EventKit
 import LocalAuthentication
 import QuickLook
 import PDFKit
@@ -446,6 +447,7 @@ private struct PairDevice: View {
 @MainActor
 private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
     static let shared = JournalHost()
+    private lazy var reminders = CompassReminders()
     private var tokenToRegister: Data?
     private var registering = false
 
@@ -581,6 +583,7 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     func sceneChanged(_ phase: ScenePhase) {
         if active && phase != .active { healthOpen = false; healthPreview = nil; command("healthLock"); command("financeLock") }
         active = phase == .active
+        if active { webView?.evaluateJavaScript("window.refreshCompassReminders?.(); void 0", completionHandler: nil) }
         NearbyPhoto.shared.visible(timelineVisible && phase != .background)
         if active { retryPushRegistration() }
         #if os(iOS)
@@ -759,6 +762,11 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
               message.frameInfo.isMainFrame, trusted(message.frameInfo.request.url),
               let input = message.body as? [String: Any], let op = input["op"] as? String else {
             replyHandler(nil, "invalid")
+            return
+        }
+        if op == "reminders" {
+            guard active else { replyHandler(nil, "Open Life Compass to use Reminders."); return }
+            Task { await reminders.handle(input, replyHandler) }
             return
         }
         #if os(macOS)
@@ -1204,5 +1212,94 @@ private struct ArchiveProof: View {
             if case .failure = $0 { failed = true }
         }
         .alert("Unable to save this archive",isPresented:$failed) { Button("OK") {} }
+    }
+}
+
+@MainActor
+private final class CompassReminders {
+    private let store = EKEventStore()
+    private let prefix = "lifecompass://source/"
+    private func dateString(_ reminder: EKReminder) -> String {
+        guard let c = reminder.dueDateComponents, let y = c.year, let m = c.month, let d = c.day else { return "" }
+        return String(format: "%04d-%02d-%02d", y, m, d)
+    }
+
+    func handle(_ input: [String: Any], _ reply: @escaping (Any?, String?) -> Void) async {
+        let action = input["action"] as? String
+        do {
+            if action == "connect", EKEventStore.authorizationStatus(for: .reminder) == .notDetermined {
+                _ = try await store.requestFullAccessToReminders()
+            }
+            let status = EKEventStore.authorizationStatus(for: .reminder)
+            guard status == .fullAccess else {
+                reply(["access": status == .notDetermined ? "ask" : "denied"], nil)
+                return
+            }
+            if action == "list" || action == "connect" {
+                let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
+                let items: [EKReminder]? = await withCheckedContinuation { continuation in
+                    store.fetchReminders(matching: predicate) { continuation.resume(returning: $0) }
+                }
+                guard let items else { reply(nil, "Couldn’t load Reminders. Try again."); return }
+                let rows: [[String: Any]] = items.map { item in
+                    let url = item.url?.absoluteString ?? ""
+                    return ["id": item.calendarItemIdentifier, "title": item.title ?? "",
+                            "list": item.calendar.title, "due": dateString(item),
+                            "editable": item.calendar.allowsContentModifications,
+                            "source": url.hasPrefix(prefix) ? String(url.dropFirst(prefix.count)) : "",
+                            "hasURL": !url.isEmpty && !url.hasPrefix(prefix),
+                            "recurring": item.hasRecurrenceRules,
+                            "version": Int64((item.lastModifiedDate?.timeIntervalSince1970 ?? 0) * 1000)]
+                }
+                reply(["access":"ok", "rows":rows], nil)
+                return
+            }
+            guard action == "save" || action == "complete", let id = input["id"] as? String else {
+                reply(nil, "Invalid reminder request."); return
+            }
+            let item: EKReminder
+            if id.isEmpty && action == "save" {
+                guard let list = store.defaultCalendarForNewReminders(), list.allowsContentModifications else {
+                    reply(nil, "Choose a writable default list in Apple Reminders."); return
+                }
+                item = EKReminder(eventStore: store)
+                item.calendar = list
+            } else {
+                guard let found = store.calendarItem(withIdentifier: id) as? EKReminder,
+                      found.calendar.allowsContentModifications, !found.isCompleted,
+                      Int64((found.lastModifiedDate?.timeIntervalSince1970 ?? 0) * 1000) == (input["version"] as? NSNumber)?.int64Value else {
+                    reply(nil, "Reminder changed or unavailable. Refresh and try again."); return
+                }
+                item = found
+            }
+            if action == "complete" {
+                item.isCompleted = true
+            } else {
+                guard let title = (input["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !title.isEmpty, let due = input["due"] as? String else { reply(nil, "Enter a title."); return }
+                if due != dateString(item) {
+                    guard !item.hasRecurrenceRules else { reply(nil, "Change repeating dates in Reminders."); return }
+                    if due.isEmpty {
+                        item.dueDateComponents = nil
+                    } else {
+                        let parts = due.split(separator: "-").compactMap { Int($0) }
+                        guard parts.count == 3 else { reply(nil, "Invalid date."); return }
+                        var c = item.dueDateComponents ?? DateComponents()
+                        c.year = parts[0]; c.month = parts[1]; c.day = parts[2]
+                        guard c.isValidDate(in: Calendar(identifier: .gregorian)) else { reply(nil, "Invalid date."); return }
+                        item.dueDateComponents = c
+                    }
+                }
+                if let source = input["source"] as? String, item.url == nil || item.url!.absoluteString.hasPrefix(prefix) {
+                    item.url = source.isEmpty ? nil : URL(string: prefix + source)
+                }
+                item.title = title
+            }
+            try store.save(item, commit: true)
+            reply(["access":"ok"], nil)
+        } catch {
+            store.reset()
+            reply(nil, error.localizedDescription)
+        }
     }
 }
