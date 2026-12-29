@@ -9245,11 +9245,19 @@ for(const phone of [true,false]) test('12-week plans keep cycles and tactic sche
   await click('twSave')
   assert.match(select('#le-heading').textContent,/Mar 21, 2027/)
   await click('twGoal')
+  assert.equal(select('#tw-form select').value,'')
+  field('goalType','Business')
   field('title','Read <more>')
   await click('twSave')
   const cycle=()=>Object.values(data().twelveWeekPlans)[0]
   const goal=()=>cycle().goals[0]
   const id=goal().id
+  assert.match(select('.tw-plan').textContent,/Business Goal 1/)
+  await click('twGoal',id)
+  assert.equal(select('#tw-form select').value,'Business')
+  field('goalType','Personal')
+  await click('twSave')
+  assert.match(select('.tw-plan').textContent,/Personal Goal 1/)
   await click('twTactic',id)
   field('title','Read after breakfast')
   assert.equal(select('#tw-form [name=frequency], #tw-form [name=count], #tw-form [name=all]'),null)
