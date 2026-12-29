@@ -9,7 +9,14 @@
   --cover-edge: #bdebd9;
   --cover-title: #183731;
 }
-#le-journal[data-view="dashboard"] #le-cover {
+@container (width > 700px) {
+  #le-journal[data-view]:not([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="year"]) #le-cover #le-heading {
+    max-width: 60%;
+    overflow-wrap: anywhere;
+  }
+}
+/* Compass is the default for every subpage. */
+#le-journal #le-cover {
   --cover-art: url("life-banners/dashboard.webp");
   --cover-edge: #ffddbf;
   --cover-title: #273952;
@@ -19,7 +26,8 @@
   --cover-edge: #ffe598;
   --cover-title: #213852;
 }
-#le-journal:is([data-view="today"], [data-view="timeline"], [data-view="dashboard"], [data-view="year"]) #le-cover {
+#le-journal[data-view] #le-cover {
+  height: auto;
   color-scheme: light;
   --ink: var(--cover-title);
   --body: #394653;
