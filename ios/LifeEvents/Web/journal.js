@@ -2691,20 +2691,11 @@
   function visionForm(id) {
     const p=state.values
     const near=id==='vision36'
-    const prompts=[
-      'What does an ordinary day look like?',
-      'How do I feel physically and emotionally?',
-      'Who am I spending time with?',
-      'How do I spend my time?',
-      'What am I creating or contributing?',
-      'What have I become free to do?'
-    ]
     return '<form id="le-plan-form" class="le-form">'+
       (near?'<label class="le-field">Target month<input name="targetMonth" type="month" required placeholder="YYYY-MM" value="'+esc(p.targetMonth)+'"></label>':'')+
       '<label class="le-field">'+(near?'What does my life look like in three years?':'What kind of life do I ultimately want to live?')+
       '<textarea name="title" rows="6" required>'+esc(p.title||'')+'</textarea></label>'+
       (near?'':'<label class="le-field">Why it matters (optional)<textarea name="why" rows="4">'+esc(p.why||'')+'</textarea></label>')+
-      '<details><summary>Questions to help me write</summary><ul>'+prompts.map(q=>'<li>'+q+'</li>').join('')+'</ul></details>'+
       '<p class="le-error" role="alert"></p><div class="le-row">'+btn('back','Cancel','le-ghost')+btn('goalSave','Save','le-go')+'</div></form>'
   }
   function lifeVision() {
