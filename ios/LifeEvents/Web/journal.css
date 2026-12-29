@@ -4093,6 +4093,16 @@ body {
 #le-journal .fw-slot:has(.fw-moves) > .le-field > span:first-child { min-height:28px }
 
 #le-journal .td-intentions .le-form { gap:8px }
+#le-journal .td-slots .le-field :is(input[name^="title"],select[name^="tacticLink"]) {
+  background:transparent; border:1px solid transparent; box-shadow:none;
+  font-size:16px; color:var(--body);
+}
+#le-journal .td-slots .le-field select[name^="tacticLink"] {
+  font-size:14px; color:var(--sub); cursor:pointer;
+}
+#le-journal .td-slots .le-field :is(input[name^="title"],select[name^="tacticLink"]):focus {
+  border-color:var(--pine);
+}
 #le-journal .td-intentions #fw-draft { margin:0 }
 #le-journal .td-intentions .le-error:empty { display:none }
 @media (pointer:fine) {
