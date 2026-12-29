@@ -404,3 +404,14 @@ test('history sync deduplicates orders and sends only order fields to the local 
   assert.equal(calls,1);
   assert.deepEqual(saved,[{id,date:'2026-03-05',items:['Coffee'],mask:'1234',cents:1000}]);
 });
+
+test('masked Prime Visa on Amazon order details excludes unrelated products and ambiguous cards', t => {
+  const {window} = new JSDOM('<body>Order placed April 15, 2026 111-2222222-3333333 Payment method Prime Visa <span>••••</span> 9876 Grand Total: $23.78 <a href="/dp/123?ref_=ppx_yo_dt_b_asin_title_o00_s00">Puzzle</a><a href="/dp/234">Suggestion</a>',{runScripts:'outside-only'});
+  t.after(()=>window.close());
+  const parse = window.eval(readFileSync(join(__dirname,'AmazonSync/orders.js'),'utf8')+'\nparseOrder');
+  const order = parse(window.document,'111-2222222-3333333');
+  assert.equal(order.mask,'9876');
+  assert.equal(order.items.join(''),'Puzzle');
+  window.document.body.append(' Mastercard **** 5432');
+  assert.equal(parse(window.document,order.id),undefined);
+});

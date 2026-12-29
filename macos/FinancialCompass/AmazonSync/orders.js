@@ -10,11 +10,11 @@ function parseOrder(doc, id) {
   if (!body.includes(id) || /order cancel(?:led|ed)|gift card amount|rewards points applied/i.test(body)) return;
   const placed = body.match(/Order placed(?: on)?\s*:?\s*([A-Za-z]+ \d{1,2}, \d{4})/i);
   const total = body.match(/Grand Total\s*:?\s*\$([\d,]+\.\d{2})/i);
-  const cards = new Set(Array.from(body.matchAll(/ending in\s*(\d{4})\b/gi), m => m[1]));
+  const cards = new Set(Array.from(body.matchAll(/(?:ending in|(?:visa|mastercard|discover|amex|american express|payment method)[^$:\d]{0,30}?(?:[•●·∙*]{2,}|…))\s*(\d{4})\b/gi), m => m[1]));
   const items = new Set();
   for (const a of doc.querySelectorAll('a[href*="/dp/"],a[href*="/gp/product/"]')) {
     if (a.closest('#rhf, footer, nav, [class*="carousel"], [id*="recommend"]')) continue;
-    if (!a.closest('.shipment, .shipment-is-delivered, .yohtmlc-item, .a-fixed-left-grid, [data-component="itemTitle"], .item-view-left-col-inner')) continue;
+    if (!a.href.includes('yo_dt_b_asin_title') && !a.closest('.shipment, [data-component="shipment"], [data-component="itemTitleContainer"], .yohtmlc-product-title, .yohtmlc-product-title-container, .a-fixed-left-grid-col, .shipment-is-delivered, .yohtmlc-item, .a-fixed-left-grid, [data-component="itemTitle"], .item-view-left-col-inner')) continue;
     const name = clean(a.textContent);
     if (name && name.length <= 512) items.add(name);
   }
