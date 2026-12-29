@@ -3978,9 +3978,7 @@ body {
 #le-journal[data-view=twelveWeekPlan] .le-deck button { min-height:34px; font-size:14px }
 #le-journal .tw-plan {
   display:grid; grid-template-columns:minmax(0,1fr); max-width:840px; gap:18px;
-  --plan-action:light-dark(#a6470c,#ffad75);
 }
-#le-journal .tw-plan :is(.le-link,summary) { color:var(--plan-action) }
 #le-journal .tw-plan .le-look {
   --inset:clamp(14px,2.3cqw,22px);
   margin:4px 0 0; padding:0 var(--inset) 4px;
