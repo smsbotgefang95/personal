@@ -97,8 +97,8 @@
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard',year:'Review'}
-  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', year: 'Review', people: 'People', areas: 'Life areas' } : {...primaryTabs,areas:'Life Areas',people:'People'}
+  const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard'}
+  const navs = {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -521,7 +521,9 @@
       btn('bookmark',x.fav ? 'Remove bookmark' : 'Bookmark','le-entry-option',x.id)) : star(x)
     const text = review ? x.note : excerpt(x)
     const time = journalTime(x)
-    const label = timelineStamp(x.date, time)
+    const label = time && state.view==='timeline'
+      ? '<small hidden>'+esc(x.date)+'</small><span class="le-story-time">'+esc(time)+'</span>'
+      : timelineStamp(x.date, time)
     const stamp = meta.has(x.id)
       ? `<time class="le-date" datetime="${esc(x.period.slice(0,4))}"><small>${esc(x.period.slice(0,4))}</small></time>`
       : `<time class="le-date" datetime="${x.date}">${quick && x.journal
@@ -1170,8 +1172,8 @@
     if (quarterly) state.asOf = today()
     cover(quarterly?'Quarterly Life Review & Planning':period.kind==='Weekly'?'Weekly review & planning':'Guided reflection', period.label)
     return `<div class="le-length le-guide">
-      <div class="le-filters">${reviewKinds.map(k =>
-        btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')}</div>
+      ${period.kind==='Yearly'?'':'<div class="le-filters">'+reviewKinds.map(k =>
+        btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')+'</div>'}
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
@@ -2443,7 +2445,7 @@
     const title=stepTitles[state.view]
     if(!plan){
       cover(title,'')
-      return '<div class="le-length"><p>Add goals and tactics to your 12-Week Plan to see them here.</p>'+link('twelveWeekPlan','Open 12-Week Plan')+'</div>'
+      return '<div class="le-length">'+reviewDrafts()+'<p>Add goals and tactics to your 12-Week Plan to see them here.</p>'+link('twelveWeekPlan','Open 12-Week Plan')+'</div>'
     }
     const final=state.view==='finalReview'
     const actual=cycleWeek(plan,now)
@@ -2473,7 +2475,7 @@
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
-      return '<div class="le-length le-plans ws-page">'+nav+summary+
+      return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
         reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>Goal '+g.number+'</small><h3>'+esc(g.title)+'</h3>'+
@@ -2546,7 +2548,7 @@
       return '<section>'+link('reviewWeek','Week '+n,n)+(answers||'<p>No written reflection.</p>')+'</section>'
     }).join('')
     const upcoming=next?link('scoreEdit','View Next 12-Week Plan',next.id):link('nextFromReview','Create Next 12-Week Plan')
-    return '<div class="le-length le-plans ws-page cr-page">'+nav+summary+
+    return '<div class="le-length le-plans ws-page cr-page">'+reviewDrafts()+nav+summary+
       '<section class="ws-history"><h2>Weekly Execution History</h2><div>'+history+'</div></section>'+
       (goals?'<h2>Goal Review</h2>'+goals:'<p>No goals planned.</p>')+
       disclosureRow('weeklyNotes','Weekly Reflections','<div class="cr-notes">'+(notes||'<p>No saved weekly reviews yet.</p>')+'</div>')+
@@ -3148,7 +3150,7 @@
   }
   function dashboardSummary(now){
     const list=cycles(), plan=activeCycle(list,now)
-    const heading='<div class="le-split"><h2>My 12-Week Year</h2>'+(browser?link('today','Today'):'')+'</div>'
+    const heading='<h2>My 12-Week Year</h2>'
     if(!plan){
       const next=list.find(p=>p.start>now)
       return heading+'<p>'+(next?'Next cycle starts '+longdate(next.start)+'.':'No active cycle. Open 12-Week Plan to get started.')+'</p>'
@@ -3180,7 +3182,8 @@
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
       items.map(([key,label,icon,value])=>
         btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
-    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+'</div>'
+    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+
+      '<div class="lc-year-link">'+link('year','Yearly Review')+'</div></div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
@@ -3218,14 +3221,7 @@
       stories.find(x=>!meta.has(x.id)&&x.period.startsWith(state.year))?.date || state.year+'-01-01')
   }
   function reviewMenu() {
-    const anchor=reviewAnchor()
-    const periods=reviewKinds.filter(kind=>kind!=='Yearly').map(kind=>{
-      const period=reviewPeriod(kind,anchor)
-      const draft=drafts[reviewKey(period)]
-      return btn('guide','<strong>'+kind+'</strong><span>'+esc(period.label)+'</span>'+
-        (draft?'<small>Continue draft</small>':''),'lc-period',kind)
-    }).join('')
-    return '<div class="lc-directory"><div class="lc-periods" data-group="periods" role="group" aria-label="Review period">'+periods+'</div>'+
+    return '<div class="lc-directory">'+
       alignmentReview(state.asOf)+'<div class="lc-links">'+link('balance','Life balance')+link('rhReview','How I spent my time')+'</div></div>'
   }
   function review() {
@@ -3254,7 +3250,7 @@
       (monthly.length?'<h3>Monthly reflections</h3>'+monthly.map(m=>btn('reflect',esc(mo(m))+' · '+esc(reflections[m]),'le-compact',m)).join(''):'')+
       '<div class="le-rhead le-split">Life areas '+link('areas','See all')+'</div>'+
       orderAreas(topAreas.slice(0,4),([i])=>areas[i]).map(([i])=>areaRow(i,true)).join('')+reflect(state.year)
-    return '<div class="le-length le-review">'+start+(state.view==='reviewReflection'?reviewGuide():'')+
+    return '<div class="le-length le-review">'+reviewDrafts()+start+(state.view==='reviewReflection'?reviewGuide():'')+
       disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+reviewMenu()+'</div>')+'</div>'
   }
   function compare() {
@@ -4007,19 +4003,16 @@
     const thumb = $('canvas[data-art]')
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
-  const tabIcons = { today:'sun', dashboard:'home', timeline:'journal', people:'people', areas:'grid', year:'calendar' }
+  const tabIcons = { today:'sun', dashboard:'home', timeline:'journal', people:'people', areas:'grid' }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
     const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='dashboard')
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', year: 'Review', areas: 'Life areas' } : primaryTabs
-    const buttons = Object.keys(labels).map((k) =>
-      btn(k, I(tabIcons[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
-    )
-    buttons.splice(2, 0, iconBtn('compose', 'plus', 'New entry', '', 28, 'le-add'))
-    $('nav:not(.lp-body nav)').innerHTML = buttons.join('')
+    $('nav:not(.lp-body nav)').innerHTML = Object.entries(primaryTabs).map(([id,name]) =>
+      btn(id, I(tabIcons[id], narrow.matches ? 23 : 18) + esc(name), '', '', state.tab === id ? 'aria-current="page"' : '')
+    ).join('')
     const title = {
       lifeAssessment:'Life Assessment',lifePlan:'My priorities',
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
@@ -4054,13 +4047,13 @@
         ? ''
         : child
           ? iconBtn('search', 'search', 'Search journal', '', 21)
-          : (!browser ?
-            iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
+          : iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
               'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) +
-            btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
-            (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
+            (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
+            iconBtn('people','people','People','',20) +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
+            iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
             iconBtn('search', 'search', 'Search journal', '', 22)
   }
   function change(view, ref = '', tab = state.tab, {confirmDelete = false, reveal = false} = {}) {
@@ -4125,6 +4118,7 @@
     areas = defaultAreas.slice(),
     meta = new Set()
   let monthIndex = [],
+    timelineReviews = [],
     personIndex = [],
     personMap = new Map(),
     reflections = {},
@@ -4353,7 +4347,19 @@
     personIndex = [...personMap.keys()].sort(
       (a, b) => byPerson(b).length - byPerson(a).length || a.localeCompare(b),
     )
+    // Index saved reviews by the period they close, without creating journal records.
+    timelineReviews = []
+    for(const plan of cycles()){
+      const id=plan.id
+      for(const n of weekNumbers){
+        const saved=data.cycleReviews?.[id+':'+n]
+        if(saved)timelineReviews.push({date:cycleDate(plan.start,n*7-1),plan,n,saved})
+      }
+      const saved=data.finalReviews?.[id]
+      if(saved)timelineReviews.push({date:cycleDate(plan.start,83),plan,saved})
+    }
     monthIndex = uniq([
+      ...timelineReviews.map(r=>r.date.slice(0,7)),
       ...stories.map((x) => x.period),
       ...Object.keys(reflections).filter((k) => /^\d{4}-(0\d|1[012])$/.test(k)),
     ])
@@ -4403,9 +4409,65 @@
     const reviewTags = missing
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
           `aria-label="Untagged (${missing}) · All years — Review journal entries and older memories"`) : ''
-    const resume = Object.entries(drafts).map(([key, draft]) => {
-      if (key.startsWith('finalReview:')) return link('finalReview','Continue 12-week review · '+draft.label,draft.id)
-      if (key.startsWith('cycleReview:')) return link('resumeCycleReview','Continue weekly review · '+draft.label,draft.id)
+    const resume = Object.entries(drafts).map(([key,draft])=>{
+      if(key==='new' && !draft.reviewPeriod)return link('write','Continue journal draft')
+      if(!key.startsWith('edit:'))return ''
+      const item=get(draft.id)
+      if(!browser && timelineNote(item))return link('revealTimeline','Continue edit · '+displayDate(item),draft.id)
+      return item?.journal?link('edit','Continue edit · '+draft.fields.date+' '+draft.fields.entryTime,draft.id):''
+    }).filter(Boolean)
+    const plan=p===timelineDay.slice(0,7) && activeCycle(cycles(),timelineDay)
+    let context=''
+    if(plan){
+      const n=cycleWeek(plan,timelineDay),start=cycleDate(plan.start,(n-1)*7)
+      const short=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
+      context='Week '+n+' of 12 · '+short(start)+' – '+short(cycleDate(start,6))
+    }
+    cover(periodChooser('period', months(), p, monthLabel, 'month'),context,true)
+    // Search and Open note target a single editable source, even after revealEntry clears.
+    const focused = list.find(x => x.id === (state.timelineEdit ? state.ref : state.returnEntry))
+    const annual = /^[1-9]\d{3}-00$/.test(p) && list.length
+    const show=[]
+    if(annual&&!focused)show.push(annualCard(p.slice(0,4),list))
+    else {
+      // Keep stories as direct stream children so a sync can preserve the active editor.
+      const reviews=timelineReviews.filter(r=>r.date.startsWith(p))
+      const rows=[...reviews,...(annual?[focused]:list)].sort((a,b)=>b.date.localeCompare(a.date))
+      const scores=new Map()
+      let previous
+      for(const x of rows){
+        if(!annual && previous!==x.date){
+          const label=new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
+          show.push('<h2 class="tl-day">'+esc(label)+'</h2>')
+          previous=x.date
+        }
+        if(x.plan){
+          if(!scores.has(x.plan))scores.set(x.plan,cycleScores(x.plan,cycleWeek(x.plan,timelineDay)))
+          show.push(timelineReviewCard(x,scores.get(x.plan)))
+        }else show.push(keepEditor && x.id===state.ref?'<template data-active-story></template>':
+          meta.has(x.id) && (browser || !timelineNote(x)) ? compact(x,true) : entry(x))
+      }
+    }
+    if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
+    const tools=resume.length?'<div class="lc-timeline-tools">'+disclosureRow('drafts','Continue Drafts ('+resume.length+')',resume.join(''))+'</div>':''
+    const tags=browser?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+reviewTags:''
+    return '<section aria-label="Memories" class="le-stream">'+tags+tools+show.join('')+'</section>'
+  }
+  function timelineReviewCard({plan,n,saved},{weeks,percent,average}){
+    const w=n && weeks[n-1]
+    const title=w?'Weekly Review · Week '+n:'12-Week Review'
+    const result=w?w.percent:average
+    const metric=w?w.count+' of '+w.total+' tactics completed':'Average weekly execution'
+    const fields=w?reviewQuestions:[finalQuestions[1],finalQuestions[0],finalQuestions[2]]
+    const answer=fields.find(([name])=>saved[name]?.trim())
+    const excerpt=answer?'<p><strong>'+answer[1]+'</strong>'+esc(saved[answer[0]].trim())+'</p>':''
+    const open=w?link('resumeCycleReview','View Weekly Review',plan.id+':'+n):link('finalReview','View 12-Week Review',plan.id)
+    return '<article class="tl-review"><div class="le-split"><h3>'+title+'</h3><strong>'+percent(result)+'</strong></div>'+
+      '<small>'+(result===null?'No tactics planned':metric)+'</small>'+excerpt+open+'</article>'
+  }
+  // Older tools may no longer be in navigation. Keep their local drafts recoverable.
+  function recoverToolDrafts(){
+    const links=Object.entries(drafts).map(([key,draft])=>{
       if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
       if (key==='lifePlan') return link(key,'Continue priority plan')
       if (key.startsWith('dream:')) return link('drEdit','Continue dream · '+(draft.fields.title||'Untitled'),key.slice(6))
@@ -4419,33 +4481,21 @@
         const [,name,d]=key.split(':')
         return link('fwOpen','Continue '+({fwDay:'intentions',fwWeek:'weekly focus',fwEvening:'daily reflection'})[name]+' · '+d,name+':'+d)
       }
-      if (key.startsWith('review:') && draft.reviewPeriod)
-        return link('resumeReview', 'Continue ' + draft.reviewPeriod.kind.toLowerCase() + ' review · ' + draft.reviewPeriod.label, key)
-      if (key === 'new') return link('write', 'Continue journal draft')
-      if (!browser && timelineNote(get(draft.id))) return link('revealTimeline', 'Continue edit · ' + displayDate(get(draft.id)), draft.id)
-      if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
       return ''
     }).filter(Boolean)
-    cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
-    // Search and Open note target a single editable source, even after revealEntry clears.
-    const focused = list.find(x => x.id === (state.timelineEdit ? state.ref : state.returnEntry))
-    const annual = /^[1-9]\d{3}-00$/.test(p) && list.length
-    const show = annual && !focused
-      ? [annualCard(p.slice(0,4), list)]
-      : (annual ? [focused] : list).map(x => keepEditor && x.id === state.ref
-      ? '<template data-active-story></template>'
-      : meta.has(x.id) && (browser || !timelineNote(x)) ? compact(x, true) : entry(x))
-    if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const tags=btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+reviewTags
-    const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
-      <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
-    const tools = tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))
-    const utilities = browser ? tags+resume.join('') : tools && `<div class="lc-timeline-tools">${tools}</div>`
-    const recorded=byPeriod(p.slice(0,4))
-    const bookmarks=recorded.filter(x=>x.fav)
-    const moments=(bookmarks.length?bookmarks:recorded).slice(0,3)
-    const revisit=moments.length?disclosureRow('moments','Moments to Revisit',moments.map(x=>compact(x,false,false,'revisitMoment')).join('')):''
-    return `<section aria-label="Memories" class="le-stream">${utilities}${revisit}${show.join('')}</section>`
+    return links.length?disclosureRow('toolDrafts','Local tool drafts ('+links.length+')',links.join('')):''
+  }
+  function reviewDrafts(view=state.view){
+    const links=Object.entries(drafts).map(([key,draft])=>{
+      if(view==='finalReview' && key.startsWith('finalReview:'))return link('finalReview','Continue 12-week review · '+draft.label,draft.id)
+      if(view==='weeklyReview' && key.startsWith('cycleReview:'))return link('resumeCycleReview','Continue weekly review · '+draft.label,draft.id)
+      if(view!=='year' && view!=='reviewReflection')return ''
+      if(key==='new'&&draft.reviewPeriod)return link('write','Continue journal review')
+      if(key.startsWith('review:')&&draft.reviewPeriod)
+        return link('resumeReview','Continue '+draft.reviewPeriod.kind.toLowerCase()+' review · '+draft.reviewPeriod.label,key)
+      return ''
+    }).filter(Boolean)
+    return links.length?disclosureRow('reviewDrafts','Continue Reviews ('+links.length+')',links.join('')):''
   }
   // Only the completed entry enters the replica. Each edit retains the original
   // values so resuming after sync uses the usual field-by-field conflict checks.
@@ -5407,7 +5457,7 @@
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
  <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
- ${review}${recovery.controls()}${trash}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
+ ${review}${recovery.controls()}${recoverToolDrafts()}${trash}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
  ${browser ? '<button type="button" class="le-ghost" id="web-signout">Disconnect browser</button>' : ''}</div>`
   }
   function banner() {
@@ -5705,15 +5755,7 @@
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav:not(.lp-body nav)')
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
-    else {
-      $('.le-top').insertBefore(nav, $('.le-tools'))
-      const tabs = Object.entries(browser ? navs : primaryTabs)
-        .map(([id, name]) => btn(id, I(tabIcons[id], 18) + esc(name), '', '', state.tab === id ? 'aria-current="page"' : ''))
-      if (!browser) tabs.splice(2, 0, iconBtn('compose','plus','New entry','',20,'le-add'))
-      nav.innerHTML = tabs.join('')
-      if (browser && !app.hasAttribute('data-child'))
-        $('.le-tools').insertAdjacentHTML('beforeend', btn('compose', I('plus', 18) + 'New entry', 'le-go'))
-    }
+    else $('.le-top').insertBefore(nav, $('.le-tools'))
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
@@ -6616,9 +6658,6 @@
         case 'merge':
           change('merge', value, 'people')
           state.rename = action === 'rename'
-          break
-        case 'revisitMoment':
-          change('read',value)
           break
         case 'sync':
         case 'entryHistory':

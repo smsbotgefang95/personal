@@ -148,6 +148,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
     if(a==='year' && !action('year'))await click('dashboard')
+    if(a==='guide' && v!=='Yearly' && !action(a,v))return click('legacyTool',['guide',v])
     // Exercise retired tools through their existing action handlers, independent of Dashboard navigation.
     if (a === 'legacyTool') {
       const [name,ref='']=v
@@ -1223,6 +1224,7 @@ test('review boundaries, draft restart, automatic area and saved review discover
   notes.dispatchEvent(new notes.ownerDocument.defaultView.Event('input', {bubbles:true}))
   await click('back')
   const resumed = await screen(t,true,bridge.drafts)
+  await resumed.click('year')
   await resumed.click('resumeReview','review:Yearly:2024-01-01')
   assert.equal(resumed.select('[name=notes]').value, 'I started walking again.')
   await resumed.click('save')
@@ -1446,6 +1448,7 @@ for (const phone of [true,false]) {
     await chooseHealthTag(original.select)
     const {bridge,click,select,cache,data}=await journalScreen(t,phone,original.bridge.drafts)
     bridge.offline=true
+    await click('year')
     await click('resumeReview','review:Weekly:2024-04-08')
     assert.equal(select('[data-question="2"]').getAttribute('aria-pressed'),'true')
     assert.equal(select('[name=notes]').value,'My own words')
@@ -6090,18 +6093,18 @@ for(const phone of [true,false]){
     const root=select('#le-journal'), initial=copy(data())
     const actions=selector=>Array.from(root.querySelectorAll(selector),b=>b.dataset.do)
     assert.equal(root.dataset.view,'timeline')
-    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','dashboard','year'])
+    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','dashboard'])
     assert.equal(select('details[data-group=tags], .le-tag-review'),null)
     await click('areas')
     assert.ok(action('dashboard'))
     await click('area',select('.le-area-name').dataset.value)
     assert.ok(action('haHome')&&action('dashboard'))
     await click('year')
-    assert.equal(select('nav [data-do=year][aria-current=page]').textContent.trim(),'Review')
+    assert.equal(select('nav [data-do=year]'),null)
+    assert.equal(select('.le-navtitle').textContent,'Yearly Review')
     assert.ok(action('guide','Yearly'))
-    assert.deepEqual(Array.from(root.querySelectorAll('[data-group=yearDetails] .lc-periods button'),b=>b.dataset.value),
-      ['Weekly','Monthly','Quarterly'])
-    assert.deepEqual(actions('.le-review .lc-directory button'),['guide','guide','guide','balance','rhReview'])
+    assert.equal(select('[data-group=yearDetails] .lc-periods'),null)
+    assert.deepEqual(actions('.le-review .lc-directory button'),['balance','rhReview'])
     assert.equal(select('[data-group=yearDetails]').open,false)
     assert.equal(select('.le-centers'),null)
     assert.equal(action('allTools'),null)
@@ -6142,7 +6145,8 @@ for(const phone of [true,false]){
     assert.deepEqual(actions('.lc-plan-group > button'),['twelveWeekPlan','weeklyScore','weeklyReview','finalReview','vision','values','values','lifeAssessment','drHome'])
     assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['12-Week Plan','Weekly Plan & Scorecard','Weekly Review','12-Week Review','Life Vision','My Core Values','My Life Principles','Life Assessment','Bucket List'])
     const tools=Array.from(root.querySelectorAll('#le-content button'),b=>[b.dataset.do,b.dataset.value])
-    assert.equal(tools.length,9)
+    assert.equal(tools.length,10)
+    assert.deepEqual(tools.at(-1),['year',''])
     const nested={drHome:[['drNew','']]}
     for(const [name,value] of tools){
       await click(name,value)
@@ -6212,9 +6216,13 @@ for(const phone of [true,false]){
     assert.equal(root.dataset.view,'dashboard')
     assert.deepEqual(current(),['dashboard'])
     await click('year')
-    assert.deepEqual(current(),['year'])
-    assert.ok(select('[data-group=periods]'))
-    await click('guide','Weekly')
+    assert.deepEqual(current(),['dashboard'])
+    assert.equal(select('[data-group=periods]'),null)
+    await click('guide','Yearly')
+    assert.equal(select('.le-guide [data-do=guide]'),null)
+    await click('back')
+    await click('back')
+    assert.equal(root.dataset.view,'dashboard')
     assert.equal(action('allTools'),null)
     await click('dashboard')
     assert.equal(select('[data-group=progress]'),null)
@@ -6306,7 +6314,10 @@ for(const phone of [true,false]){
     assert.equal(select('[name=entryTags]').value,'Daily Review')
     await click('back')
     await click('timeline')
-    assert.match(select('details[data-group=drafts] summary').textContent,/Continue Drafts \(1\)/)
+    assert.equal(select('details[data-group=drafts]'),null)
+    await click('sync')
+    assert.ok(select('[data-group=toolDrafts]'))
+    await click('back')
     await click('today')
     await click('legacyTool',['fwOpen','fwEvening:'+date])
     assert.equal(select('[name=answer4]').closest('details').open,true)
@@ -7758,6 +7769,7 @@ test('review defaults preserve the chosen draft area and leave saved classificat
   const draft={id:'earlier-review',fields:{title:'April',notes:'My notes',entryTags:'Family'},
     areas:['Health'],originalAreas:[],reviewPeriod:period}
   const {click,select,data,field}=await screen(t,true,JSON.stringify({'review:Monthly:2024-04-01':draft}),[{name:'Family',area:'Health'}])
+  await click('year')
   await click('resumeReview','review:Monthly:2024-04-01')
   assert.equal(select('[name=entryTags]').value,'Monthly Review, Family')
   await click('save')
@@ -9464,17 +9476,36 @@ for(const phone of [true,false])test('Weekly Review saves optional notes by week
   assert.deepEqual(data().events,before.events)
 })
 
-for(const phone of [true,false])test('Moments to Revisit opens the existing record from Timeline '+phone,async t=>{
-  const {click,select,data,bridge}=await screen(t,phone)
+for(const phone of [true,false])test('Timeline groups days and opens saved reviews without creating memories '+phone,async t=>{
+  const {click,select,data,bridge,remote}=await screen(t,phone)
+  const id='cycle-'+'d'.repeat(32)
+  await remote(d=>{
+    d.events[1].date=d.events[0].date
+    d.twelveWeekPlans={[id]:{id,start:'2024-04-04',goals:[{id:'a',title:'Family',tactics:[
+      {id:'walk',title:'Walk',weeks:[1],frequency:'once',completedWeeks:[1]}
+    ]}]}}
+    d.cycleReviews={[id+':1']:{wins:'<Walk> outdoors',obstacles:'',adjustment:''}}
+    d.finalReviews={[id]:{accomplished:'',learned:'Make time',next:'',outcomes:{}}}
+  })
   const before=copy(data())
-  const group=select('[data-group=moments]')
-  assert.equal(group.open,false)
-  assert.equal(group.querySelector('summary').textContent,'Moments to Revisit')
-  assert.ok(group.querySelectorAll('button').length<=3)
-  await click('revisitMoment','first')
-  assert.equal(select('#le-journal').dataset.view,'read')
+  const month=select('#le-period')
+  month.value='2024-04'
+  month.dispatchEvent(new month.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  assert.equal(select('[data-group=moments], #le-heading .le-deck'),null)
+  assert.equal(Array.from(select('.le-stream').querySelectorAll('.tl-day')).filter(x=>x.textContent==='Wednesday, April 10').length,1)
+  assert.match(select('.tl-review').textContent,/Weekly Review · Week 1.*100%.*1 of 1 tactics completed.*<Walk> outdoors/)
+  await click('resumeCycleReview',id+':1')
+  assert.equal(select('[name=wins]').value,'<Walk> outdoors')
   await click('back')
-  assert.equal(select('#le-journal').dataset.view,'timeline')
+  assert.equal(select('#le-period').value,'2024-04')
+  await click('later','period')
+  assert.equal(select('#le-period').value,'2024-06')
+  assert.match(select('.tl-review').textContent,/12-Week Review.*100%.*Make time/)
+  assert.equal(select('.le-empty'),null)
+  await click('finalReview',id)
+  assert.equal(select('[name=learned]').value,'Make time')
+  await click('back')
+  assert.equal(select('#le-period').value,'2024-06')
   assert.deepEqual(data(),before)
   assert.equal(bridge.pushes.length,0)
 })
@@ -9655,4 +9686,48 @@ for(const phone of [true,false])test('Dashboard shows only active cycle scores a
   await click('scoreCheck','b')
   await click('back')
   assert.equal(select('.lc-cycle dd').textContent,'50%')
+})
+
+for(const phone of [true,false])test('Review drafts open from their own pages across cycles '+phone,async t=>{
+  const id='cycle-'+'a'.repeat(32), current='cycle-'+'b'.repeat(32)
+  const draft=(id,fields)=>({id,fields,label:'Earlier',areas:[],originalAreas:[],before:null})
+  const drafts=JSON.stringify({
+    ['cycleReview:'+id+':2']:draft(id+':2',{wins:'Walked together'}),
+    ['finalReview:'+id]:draft(id,{learned:'Start small'})
+  })
+  const {click,select,action,remote,data,bridge}=await screen(t,phone,drafts)
+  await remote(d=>{d.twelveWeekPlans={[id]:{id,start:balanceDate(100),goals:[]},[current]:{id:current,start:balanceDate(1),goals:[]}}})
+  const before=copy(data())
+  await click('dashboard')
+  await click('weeklyReview')
+  assert.equal(action('finalReview',id),null)
+  await click('resumeCycleReview',id+':2')
+  assert.equal(select('[name=wins]').value,'Walked together')
+  await click('dashboard')
+  await click('finalReview')
+  assert.equal(action('resumeCycleReview'),null)
+  await click('finalReview',id)
+  assert.equal(select('[name=learned]').value,'Start small')
+  await click('dashboard')
+  await click('year')
+  assert.equal(select('[data-group=reviewDrafts]'),null)
+  assert.equal(bridge.drafts,drafts)
+  assert.deepEqual(data(),before)
+  assert.equal(bridge.pushes.length,0)
+})
+
+for(const phone of [true,false])test('New entry toolbar works from all three tabs '+phone,async t=>{
+  const {select,click,data,bridge}=await screen(t,phone)
+  const before=copy(data())
+  for(const tab of ['timeline','today','dashboard']){
+    await click(tab)
+    assert.equal(select('nav [data-do=compose]'),null)
+    assert.equal(select('.le-tools .le-add[data-do=compose]').getAttribute('aria-label'),'New entry')
+    await click('compose')
+    assert.ok(select('#le-editor'))
+    await click('back')
+    assert.equal(select('#le-journal').dataset.view,tab)
+  }
+  assert.deepEqual(data(),before)
+  assert.equal(bridge.pushes.length,0)
 })
