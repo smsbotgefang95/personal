@@ -400,8 +400,6 @@ window.LifeFocus = function lifeFocus({
     if(saved) return open('fwAlign','Evening alignment summary')+box('Saved to your journal',eveningSummary()+link('edit','Edit journal entry',saved.id))
     if(date>now) return note('Come back on this date to reflect.')
     if(data.events.some(e=>e.id==='daily-'+date)) return note('An entry already exists for this date. Check archived or hidden entries.')
-    const summary=dailyScore()+items(intentions,describe,'You can reflect without planning your morning.')+
-      planAnswers(day,morning)
     // Keep each prompt at its original index so drafts, lessons and next steps still round-trip.
     const questions=[...evening,...steps]
     const question=i=>text('answer'+i,questions[i],'',true)
@@ -410,9 +408,7 @@ window.LifeFocus = function lifeFocus({
     return form(question(featuredPrompt)+question(1)+
       retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
       (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''),
-      'Save to journal')+
-      fold('My morning & evening summary',summary+row(open('fwTrack','Update follow-through')+
-        open('fwAlign','Compare plans, time & reflection')))
+      'Save to journal')
   }
   function track() {
     const cards=dailyScore()+items(intentions,(x,i)=>{

@@ -6299,6 +6299,7 @@ for(const phone of [true,false]){
     await setOldResult(click,select,'Unfinished')
     await click('back')
     await click('legacyTool',['fwOpen','fwEvening:'+date])
+    assert.doesNotMatch(select('.fw-page').textContent,/My morning & evening summary|Update follow-through|Compare plans, time & reflection/)
     assert.deepEqual(visibleInputs('textarea'),['answer0','answer1'])
     assert.deepEqual(Array.from(select('#fw-form').querySelectorAll('textarea'),el=>el.name),
       [0,1].map(i=>'answer'+i))
