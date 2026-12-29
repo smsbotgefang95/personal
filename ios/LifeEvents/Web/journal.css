@@ -4099,6 +4099,7 @@ body {
 
 .lc-rem-row { display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #87998a44 }
 .lc-rem-row div { flex:1; min-width:0; overflow-wrap:anywhere }
+.lc-rem-row strong { font-size:16px; font-weight:400 }
 .lc-rem-row small { display:block; margin-top:4px; opacity:.78 }
 .lc-rem-row input[type=checkbox] { width:23px; height:23px; accent-color:var(--pine); flex:none }
 #lc-rem-editor { width:min(420px,90vw); max-height:85dvh; overflow:auto; padding:22px; box-sizing:border-box; color:#20342e; background:#fffdf8; border:0; border-radius:20px; font:inherit }
