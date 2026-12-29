@@ -4505,6 +4505,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     }
     const listOf=items=>'<ol>'+items.map(item).join('')+'</ol>'
     const section=(key,kind,items,empty,extra='')=>{
+      if(ref && ref!==key)return ''
       const pending=Object.keys(drafts).filter(k=>k.startsWith('values:'+kind+'-') &&
         k!=='values:principle-mission' && !db[k.slice(7)])
       return '<section class="pv-list"><header><h2>'+esc(titles[key])+'</h2>'+
@@ -4521,7 +4522,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const wrap=h=>'<div class="le-length pg pv-page le-form">'+h+'</div>'
     if(state.view==='pvEditor') return wrap(editor())
     if(state.view==='pvRecord') return wrap(detail())
-    cover(titles[section],section==='values'?'What matters to me':'Values & Principles')
+    cover(titles[section==='values' && ref?ref:section],section==='values'?'What matters to me':'Values & Principles')
     const card=v=>box(v.title,note(v.status||((v.core?'Core':'Additional')+' · Priority '+v.rank))+
       row(link('pvDetail','Connections & history',v.id)+button('pvEdit','Edit',v.id)))
     const views={
@@ -10922,8 +10923,8 @@ window.CompassFlow = (() => {
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard',year:'Review'}
-  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas', year: 'Year in review' } : {...primaryTabs,areas:'Life Areas',people:'People'}
+  const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard'}
+  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', people: 'People', areas: 'Life areas' } : {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -11355,9 +11356,9 @@ window.CompassFlow = (() => {
           : label}</time>`
     return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
   }
-  function compact(x, show = false, lesson = false) {
+  function compact(x, show = false, lesson = false, action = 'read') {
     return btn(
-      'read',
+      action,
       `<span><span class="le-mini">${esc(displayDate(x))}${x.journal ? ' · ' + journalLabel(x) : ''}</span><span class="le-name">${esc(x.title)}</span>${show ? `<span class="le-quote">${lesson ? esc(x.lesson || x.next) : prose(x, excerpt(x))}</span>` : ''}</span>${I('right', 16)}`,
       'le-compact',
       x.id,
@@ -13457,7 +13458,7 @@ window.CompassFlow = (() => {
         (p?action:'')+'</div>'+month+'<div class="le-look">'+(editing?visionForm(id):statement)+'</div></section>'
     }
     return '<div class="le-length le-plans lc-life-vision">'+section('vision')+section('vision36')+
-      (state.editVision?'':'<div class="le-row">'+link('twelveWeekPlan','View 12-Week Plan')+
+      (state.editVision?'':'<div class="le-row">'+link('pvEdit','Mission','principle-mission')+link('twelveWeekPlan','View 12-Week Plan')+
         (['vision','vision36'].some(id=>visionRecord(id)?.history?.length)?link('vision','Vision history','history'):'')+'</div>')+'</div>'
   }
   async function saveVision() {
@@ -13862,15 +13863,17 @@ window.CompassFlow = (() => {
   function dashboardTools(direction) {
     const sections=[
       ['Life Foundation',[
-        ['values','Values','heart'],['pvEdit','Mission','star','principle-mission'],
+        ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
         ['vision','Life Vision','sun','statement',direction],
-        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','check',drafts.lifeAssessment?'draft':'']]],
+        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','check',drafts.lifeAssessment?'draft':''],
+        ['drHome','Bucket List','star']]],
       ['Strategic Planning',[
-        ['twelveWeekPlan','12-Week Plan','calendar'],['drHome','Bucket List','star']]],
+        ['twelveWeekPlan','12-Week Plan','calendar']]],
       ['Execution &amp; Review',[
         ['weeklyScore','Weekly Plan & Scorecard','check'],
         ['weeklyReview','Weekly Review','calendar'],
-        ['reviewReflection','Review and Reflection','clock']]]
+        ['year','Yearly Review','calendar'],
+        ['rhReview','How I Spent My Time','clock']]]
     ]
     const steps=sections.map(([title,items])=>
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
@@ -13916,7 +13919,7 @@ window.CompassFlow = (() => {
   }
   function reviewMenu() {
     const anchor=reviewAnchor()
-    const periods=reviewKinds.map(kind=>{
+    const periods=reviewKinds.filter(kind=>kind!=='Yearly').map(kind=>{
       const period=reviewPeriod(kind,anchor)
       const draft=drafts[reviewKey(period)]
       return btn('guide','<strong>'+kind+'</strong><span>'+esc(period.label)+'</span>'+
@@ -13930,7 +13933,6 @@ window.CompassFlow = (() => {
     const list = allByYear(),
       favs = list.filter((x) => x.fav),
       insights = list.filter((x) => x.lesson || x.next)
-    const featured = favs.length ? favs : list.slice(0, 3)
     const topAreas = areas
       .map((a, i) => [i, list.filter((x) => x.tags.includes(i)).length])
       .filter((a) => a[1])
@@ -13944,16 +13946,16 @@ window.CompassFlow = (() => {
       totals(list),
       true,
     )
-    const highlights=featured.length?'<section class="lc-highlights"><h2>'+(favs.length?'Bookmarks':'Moments to revisit')+'</h2>'+
-      featured.slice(0,3).map(x=>compact(x)).join('')+'</section>':''
+    const annual=reviewPeriod('Yearly',reviewAnchor())
+    const start=btn('guide',drafts[reviewKey(annual)]?'Continue yearly review':'Review '+esc(state.year),'le-go','Yearly')
     const details=link('compare','Compare years')+
-      (favs.length>3?'<h3>More bookmarks</h3>'+favs.slice(3).map(x=>compact(x)).join(''):'')+
+      (favs.length?'<h3>Bookmarks</h3>'+favs.map(x=>compact(x)).join(''):'')+
       (insights.length?'<h3>Decisions and lessons</h3>'+insights.map(x=>compact(x,true,true)).join(''):'')+
       (monthly.length?'<h3>Monthly reflections</h3>'+monthly.map(m=>btn('reflect',esc(mo(m))+' · '+esc(reflections[m]),'le-compact',m)).join(''):'')+
       '<div class="le-rhead le-split">Life areas '+link('areas','See all')+'</div>'+
       orderAreas(topAreas.slice(0,4),([i])=>areas[i]).map(([i])=>areaRow(i,true)).join('')+reflect(state.year)
-    return '<div class="le-length le-review">'+reviewMenu()+(state.view==='reviewReflection'?reviewGuide():'')+highlights+
-      disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+'</div>')+'</div>'
+    return '<div class="le-length le-review">'+start+(state.view==='reviewReflection'?reviewGuide():'')+
+      disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+reviewMenu()+'</div>')+'</div>'
   }
   function compare() {
     const axis = state.axis ?? 'all'
@@ -14714,7 +14716,7 @@ window.CompassFlow = (() => {
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas', year: 'Review' } : primaryTabs
+    const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', areas: 'Life areas' } : primaryTabs
     const buttons = Object.keys(labels).map((k) =>
       btn(k, I(tabIcons[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
     )
@@ -14738,7 +14740,7 @@ window.CompassFlow = (() => {
       tagManager: tagManager?.cleaning() ? 'Tag Cleanup' : 'Tag Manager', untagged: 'Untagged Review', entryTag: 'Tag',
       topic: 'Topic',
       area: 'Life areas',
-      compare: 'Year in review',
+      year:'Yearly Review',compare: 'Year in review',
       goalEditor:'Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
       ...centers, haHome:'Healthy aging',haEditor:'Private entry',haSection:'Healthy aging',haExample:'Example',haSecurity:'Health lock', fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:state.simpleWish?'My Bucket List':'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
       search: flagged ? 'Bookmarks' : 'Search',
@@ -15140,7 +15142,11 @@ window.CompassFlow = (() => {
       <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
     const tools = tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))
     const utilities = browser ? tags+resume.join('') : tools && `<div class="lc-timeline-tools">${tools}</div>`
-    return `<section aria-label="Memories" class="le-stream">${utilities}${show.join('')}</section>`
+    const recorded=byPeriod(p.slice(0,4))
+    const bookmarks=recorded.filter(x=>x.fav)
+    const moments=(bookmarks.length?bookmarks:recorded).slice(0,3)
+    const revisit=moments.length?disclosureRow('moments','Moments to Revisit',moments.map(x=>compact(x,false,false,'revisitMoment')).join('')):''
+    return `<section aria-label="Memories" class="le-stream">${utilities}${revisit}${show.join('')}</section>`
   }
   // Only the completed entry enters the replica. Each edit retains the original
   // values so resuming after sync uses the usual field-by-field conflict checks.
@@ -16858,7 +16864,7 @@ window.CompassFlow = (() => {
           break
         }
         case 'annual':
-          change('guide','Yearly','year')
+          change('guide','Yearly')
           state.anchor = value+'-01-01'
           state.year = value
           break
@@ -17218,13 +17224,16 @@ window.CompassFlow = (() => {
           return render()
         case 'scoreCheck': return scoreCheck(value)
         case 'scoreEdit': change('twelveWeekPlan',value);break
+        case 'values':
+        case 'year':
+          change(action,value)
+          break
         case 'weeklyReview':
         case 'weeklyScore':
         case 'twelveWeekPlan':
         case 'strategies': case 'actionPlan': case 'reviewReflection':
         case 'bookshelf':
         case 'legacy':
-        case 'values':
         case 'growth':
         case 'vision':
         case 'commitments':
@@ -17300,6 +17309,9 @@ window.CompassFlow = (() => {
         case 'merge':
           change('merge', value, 'people')
           state.rename = action === 'rename'
+          break
+        case 'revisitMoment':
+          change('read',value)
           break
         case 'sync':
         case 'entryHistory':

@@ -166,6 +166,7 @@ async function screen(t, { phone = false, locked = false, data = fixture(), draf
     }
   }
   const click = async (name, value) => {
+    if(name==='year' && !select('[data-do=year]'))await click('dashboard')
     if (name === 'legacyTool') {
       const main=get('main')
       const button=main.ownerDocument.createElement('button')
@@ -1198,7 +1199,7 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   data.events[0].action='Book another walk'
   const {click,get,server}=await screen(t,{phone,data})
   await click('dashboard')
-  assert.equal(get('#le-content').querySelectorAll('button').length,9)
+  assert.equal(get('#le-content').querySelectorAll('button').length,10)
   await click('legacyTool',['dashOpen','attention'])
   assert.match(get('.lc-page').textContent,/Book another walk/)
   assert.equal(server.revision,7)
