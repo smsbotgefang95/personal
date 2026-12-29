@@ -438,3 +438,46 @@ test('Amazon worker sends an array over the native port and reports receiver err
     assert.equal(badge,!failure?'1':failure.includes('not found')?'HOST':'DATA');
   }
 });
+
+test('Amazon history extracts year choices, unique orders and the next offset without loading page scripts',t=>{
+  const {window:w}=new JSDOM('',{runScripts:'outside-only'});
+  t.after(()=>w.close());
+  w.chrome={runtime:{onMessage:{addListener(){}}}};
+  const parse=w.eval(readFileSync(join(__dirname,'AmazonSync/parser.js'),'utf8')+'\nextract');
+  const link='<a href="/gp/your-account/order-details?orderID=111-2222222-3333333">Details</a>';
+  const result=parse({html:'<option value="year-2024">2024</option><span class="num-orders">131 orders</span>'+link+link+
+    '<div class="a-last"><a href="?startIndex=10">Next</a></div>'});
+  assert.equal(result.next,10);
+  assert.equal(result.ids.length,1);
+  assert.equal(result.count,131);
+  assert.equal(result.years[0],2024);
+  assert.equal(parse({html:'Check the box to continue'}).error,'AUTH');
+});
+
+test('Amazon history checkpoints, switches years, skips duplicates, and checks future purchases',async()=>{
+  const saved=[],pages=[],writes=[];
+  const ctx={chrome:{alarms:{get:async()=>true,onAlarm:{addListener(){}}},runtime:{onInstalled:{addListener(){}},onStartup:{addListener(){}}},
+    storage:{local:{set:async v=>writes.push(structuredClone(v))}}},
+    setTimeout:fn=>fn(),TextEncoder,crypto:require('node:crypto').webcrypto,
+    sendOrders:async rows=>{saved.push(rows[0].id);return {saved:1}}};
+  const scan=require('node:vm').runInNewContext(readFileSync(join(__dirname,'AmazonSync/schedule.js'),'utf8')+'\nscan',ctx);
+  ctx.status=async()=>{};
+  ctx.readPage=async(path,id)=>id ? {order:{id}} : pages.shift();
+  const state={saved:{},skipped:{},due:Date.now()+100000,history:{year:2026,offset:0}};
+  pages.push({ids:['a'],years:[2026,2025],next:10},{ids:['a','b'],next:null},{ids:['c'],next:null});
+  await scan(state);
+  assert.equal(state.history.offset,10);
+  await scan(state);
+  assert.equal(state.history.year,2025);
+  await scan(state);
+  assert.equal(state.done,true);
+  state.due=0;
+  pages.push({ids:['d','a'],next:null});
+  await scan(state);
+  assert.deepEqual(saved,['a','b','c','d']);
+  assert.ok(state.due>Date.now());
+  assert.ok(writes.length>=8);
+  state.due=0;
+  pages.push({ids:['d'],next:0});
+  await assert.rejects(scan(state),/PAGE/);
+});

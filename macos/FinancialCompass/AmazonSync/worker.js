@@ -15,6 +15,11 @@ function sendOrders(rows) {
 chrome.action.onClicked.addListener(() => chrome.tabs.create({url:'https://www.amazon.com/your-orders/orders'}));
 chrome.runtime.onMessage.addListener((rows, sender, reply) => {
   if (sender.origin !== 'https://www.amazon.com' || !sender.tab || sender.frameId !== 0) return;
+  if (rows?.scan) {
+    launch(true);
+    return;
+  }
+  if (!Array.isArray(rows)) return;
   const tabId = sender.tab.id;
   async function save() {
     let text = '0', title = 'No supported orders found. Try opening an order detail page.';
@@ -43,3 +48,5 @@ chrome.runtime.onMessage.addListener((rows, sender, reply) => {
   save().then(() => reply(true), () => reply(false));
   return true;
 });
+
+if (typeof importScripts === 'function') importScripts('schedule.js');

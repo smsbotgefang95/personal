@@ -50,4 +50,7 @@ async function syncOrders() {
   }
   await chrome.runtime.sendMessage(rows);
 }
-if (typeof chrome !== 'undefined' && chrome.runtime?.id) syncOrders().catch(() => chrome.runtime.sendMessage([]));
+if (typeof chrome !== 'undefined' && chrome.runtime?.id && location.origin === 'https://www.amazon.com') {
+  if (location.pathname.endsWith('/order-details')) syncOrders().catch(() => chrome.runtime.sendMessage([]));
+  else chrome.runtime.sendMessage({scan:true});
+}
