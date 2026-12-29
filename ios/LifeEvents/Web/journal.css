@@ -4240,3 +4240,15 @@ body {
 
 #le-journal :is(#wr-week, #cr-cycle) { min-width:0; width:100%; text-align:center; padding-inline:4px }
 #le-journal .fw-page .wr-status:empty { display:none }
+
+#le-journal .td-page .ws-score { padding:10px 14px; font-size:13px }
+#le-journal .td-page .ws-score h2 { font-size:17px; margin:0 }
+#le-journal .td-page .ws-score strong { font-size:22px }
+#le-journal .td-page .ws-score .le-split { flex-wrap:wrap; gap:2px 10px }
+#le-journal .td-page .ws-track { height:6px; margin:7px 0 }
+#le-journal .td-page .ws-track::after { height:12px }
+@container (min-width:580px) {
+  #le-journal .td-page .ws-score { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 20px }
+  #le-journal .td-page .ws-score .le-split:last-child { grid-area:1 / 2; gap:12px }
+  #le-journal .td-page .ws-track { grid-column:1 / -1; margin:3px 0 }
+}
