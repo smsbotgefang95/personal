@@ -218,7 +218,7 @@
       const category = categoryLabel(t.review);
       const source = shortName(account) + (account.business ? ' · Business' : '');
       if (words.length) {
-        const text = [t.name, t.detail, category, t.review?.note, t.review?.tax ? 'Tax-related' : '',
+        const text = [t.name, t.amazon?.items.join(" "), t.amazon?.id, t.detail, category, t.review?.note, t.review?.tax ? 'Tax-related' : '',
           ...(t.review?.splits || []).map(part => part.note),
           ...(t.review?.tagIds || []).map(id => tagNames.get(id)), fullName(account), groups[account.kind],
           account.business ? 'Business' : 'Personal', t.date].join(' ').toLowerCase();
@@ -245,7 +245,7 @@
       line.append(span('category', category || t.detail || (account.kind === 'credit' ? 'Card activity' : 'Account activity')),
         span('extra', category ? category + ' · ' + source : source));
       const row = node('button', 'row', tile(t,account),
-        span('copy', span('primary',t.name), line), span('source',source), money(t.amount,true));
+        span('copy', span('primary',t.amazon ? 'Amazon · ' + t.amazon.items.join(' · ') : t.name), line), span('source',source), money(t.amount,true));
       row.onclick = () => showTransaction(t,account);
       fragment.append(row);
       count++;
@@ -302,15 +302,23 @@
     if (a.warning) notes.push(node('p','warning',a.warning));
     if (a.calculated) notes.push(node('p','','Apple Wallet balances are calculated. This export has no merchant names.'));
     if (a.kind === 'investment') notes.push(node('p','','The amount shows cash moving into or out of the investment account’s cash balance.'));
+    const orders = [];
+    if (t.amazon) {
+      const open = node('button','orderLink','View Amazon order ↗');
+      open.type = 'button';
+      open.onclick = () => window.webkit.messageHandlers.compass.postMessage({amazonOrder:t.amazon.id});
+      orders.push(node('section','amazonOrder', open,
+        node('ul','',...t.amazon.items.map(item => node('li','',item)))));
+    }
     if (t.pending || !snapshot.reviewsAvailable || hidden) {
       if (t.pending) notes.push(node('p','','You can review this transaction once it posts.'));
       else if (hidden) notes.push(node('p','','Show amounts to edit this transaction.'));
-      show(t.name,money(t.amount,true),fields,...notes);
+      show(t.name,money(t.amount,true),...orders,fields,...notes);
       return;
     }
     const bank = node('details','bankDetails',node('summary','','Source details'),fields,...notes);
     const subtitle = node('p','reviewSource',shortName(a) + ' · ' + fullDate.format(dateOf(t.date)));
-    show(t.name,money(t.amount,true),subtitle,editor(t,bank));
+    show(t.name,money(t.amount,true),subtitle,...orders,editor(t,bank));
   }
   function option(id, text) {
     const item = node('option','',text);
@@ -529,6 +537,9 @@
     }
     const issues = snapshot.issues.map(issue => node('p','warning',issue));
     if (failed) issues.unshift(node('p','warning','Reload failed. Showing earlier data.'));
+    const sync = snapshot.amazonSync;
+    list.append(pair('Amazon Sync', sync ? sync.linked + ' linked · ' + sync.orders + ' orders' : 'No orders yet',
+      node('small','',sync ? timestamp.format(new Date(sync.updated)) : 'Visit Your Orders in Chrome with Amazon Sync enabled, then press ⌘R.')));
     show('Sync status',
       node('p','','Last successful source updates across all accounts. Reload reads the saved data on this Mac.'),
       ...issues, list, node('p','','Last read ' + timestamp.format(new Date(snapshot.asOf)) + '. Apple balances are calculated from Wallet activity.'));

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Financial Compass · Amazon Sync",
+  "version": "1.0",
+  "permissions": ["nativeMessaging"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_title": "Sync Amazon orders"},
+  "content_scripts": [{
+    "matches": ["https://www.amazon.com/your-orders/orders*", "https://www.amazon.com/gp/your-account/order-history*", "https://www.amazon.com/gp/css/order-history*", "https://www.amazon.com/gp/your-account/order-details*", "https://www.amazon.com/your-orders/order-details*"],
+    "js": ["orders.js"]
+  }]
+}

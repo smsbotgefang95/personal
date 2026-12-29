@@ -362,3 +362,45 @@ test('an unsuccessful save leaves the draft intact and closing requires explicit
   assert.equal($('#details').open,false);
   assert.equal(messages.length,3);
 });
+
+test('Amazon product search, text safety and original order action', t => {
+  const data = snapshot();
+  const amazon = {id:'111-2222222-3333333',items:['Coffee <img src=x>', 'Tea']};
+  data.transactions.push({...entry('checking','2024-02-23','AMZN',-1500),amazon});
+  const { $, set, messages } = screen(t,data);
+  set('#query','coffee');
+  assert.match($('#ledger .primary').textContent,/Coffee/);
+  $('#ledger .row').click();
+  assert.equal($('.amazonOrder img'),null);
+  $('.orderLink').click();
+  assert.equal(messages.at(-1).amazonOrder,amazon.id);
+});
+
+test('Amazon US detail page reader', t => {
+  const {window} = new JSDOM('<body>Order placed <span>March 5, 2026</span> 111-2222222-3333333 <div>Grand Total:</div><div>$1,234.56</div> Visa ending in 1234 <div class="shipment"><a href="/dp/123">Coffee</a></div><nav><a href="/dp/456">Other</a></nav>',{runScripts:'outside-only'});
+  t.after(()=>window.close());
+  const parse = window.eval(readFileSync(join(__dirname,'AmazonSync/orders.js'),'utf8')+'\nparseOrder');
+  const order = parse(window.document,'111-2222222-3333333');
+  assert.equal(order.cents,123456);
+  assert.equal(order.date,'2026-03-05');
+  assert.equal(order.items.join(''),'Coffee');
+  window.document.body.append(' Visa ending in 5432');
+  assert.equal(parse(window.document,order.id),undefined);
+});
+
+test('history sync deduplicates orders and sends only order fields to the local host', async t => {
+  const id = '111-2222222-3333333';
+  const link = '<a href="/gp/your-account/order-details?orderID='+id+'">Details</a>';
+  const {window} = new JSDOM(link+link,{url:'https://www.amazon.com/your-orders/orders',runScripts:'outside-only'});
+  t.after(()=>window.close());
+  let calls=0, saved;
+  window.fetch = async url => {
+    calls++;
+    return {url,ok:true,text:async()=>'<html><body>Order placed March 5, 2026 '+id+' Grand Total: $10.00 Visa ending in 1234 <div class="shipment"><a href="/dp/123">Coffee</a></div><script>ending in 5678</script></body></html>'};
+  };
+  const sync = window.eval(readFileSync(join(__dirname,'AmazonSync/orders.js'),'utf8')+'\nsyncOrders');
+  window.chrome = {runtime:{sendMessage:rows=>{saved=JSON.parse(JSON.stringify(rows))}}};
+  await sync();
+  assert.equal(calls,1);
+  assert.deepEqual(saved,[{id,date:'2026-03-05',items:['Coffee'],mask:'1234',cents:1000}]);
+});
