@@ -2373,8 +2373,7 @@
     } else {
       const prompt=kind==='goal'?'What will I accomplish in 12 weeks?':'What action will I take?'
       fields='<label class="le-field">'+prompt+'<textarea required name="title" rows="2">'+esc(item.title)+'</textarea></label>'
-      if(kind==='goal') fields+='<details><summary>Questions to help me write</summary><p>What result do I want? How will I recognize it? Is it achievable in 12 weeks? How does it support my vision?</p></details>'
-      else {
+      if(kind!=='goal') {
         const single=tactic.frequency==='once'
         fields+='<fieldset><legend>Week</legend>'+
           (single?'':'<p>Current schedule: '+tacticSchedule(tactic)+'. Choose a week to replace it.</p>')+
