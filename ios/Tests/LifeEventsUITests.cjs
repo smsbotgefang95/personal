@@ -6453,7 +6453,7 @@ for(const phone of [true,false]){
     await click('fwMove','2:1')
     await click('fwMove','1:0')
     assert.equal(select('[name=title0]').value,'Edited')
-    assert.equal(select('[name=title0]').closest('label').querySelector('em').textContent,'What matters most today?')
+    for(let i=0;i<3;i++)assert.equal(select('[name=title'+i+']').closest('label').querySelector('em').textContent,String(i+1))
     assert.deepEqual(items(),original)
     await click('fwMove','1:2')
     await click('today')

@@ -4104,6 +4104,7 @@ body {
   #le-journal .td-slots .fw-slot:has(> .le-field) { padding:5px 100px 5px 12px }
   #le-journal .td-slots .fw-slot:has(> .le-field) .fw-moves { top:5px }
   #le-journal .td-slots .le-field { grid-template-columns:168px minmax(0,1fr); gap:8px; min-height:44px }
+  #le-journal .td-slots .le-field:has(> input[name^="title"]) { grid-template-columns:20px minmax(0,1fr) }
   #le-journal .td-slots .le-review-prompt { padding-right:0 }
 }
 #le-journal .td-slots .fw-complete {

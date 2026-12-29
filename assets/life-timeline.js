@@ -3868,7 +3868,7 @@ window.LifeFocus = function lifeFocus({
     const carry=isWeek?earlier().filter(x=>!list.some(y=>y.fromPriority===x.id)):[]
     const fields=[0,1,2].map(i=>{
       const x=list[order[i]]||(i===slot?{goal:state.fromGoal,title:seedTitle}:{})
-      const name=isWeek?'Priority '+(i+1):i?'Intention '+(i+1):
+      const name=isWeek?'Priority '+(i+1):inline?String(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
       const moves=isWeek?'':moveButtons(i)
       if(!isWeek&&x.status==='Rescheduled')return '<div class="fw-slot">'+moves+Journal.reviewPrompt(name,esc,titleIcon)+
