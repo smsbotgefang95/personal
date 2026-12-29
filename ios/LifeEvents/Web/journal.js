@@ -3195,18 +3195,18 @@
   function dashboardTools(now) {
     const sections=[
       ['12-Week Plan',[
-        ['twelveWeekPlan','12-Week Plan','calendar'],
-        ['weeklyScore','Weekly Plan & Scorecard','check']]],
+        ['twelveWeekPlan','12-Week Plan','visionTarget'],
+        ['weeklyScore','Weekly Plan & Scorecard','grid']]],
       ['Review',[
         ['fwOpen','Daily Review','sun','fwEvening:'+now],
         ['weeklyReview','Weekly Review','calendar'],
         ['finalReview','12-Week Review','check'],
-        ['year','Yearly Review','calendar']]],
+        ['year','Yearly Review','clock']]],
       ['Life Foundation',[
-        ['vision','Life Vision','sun','statement'],
+        ['vision','Life Vision','compass','statement'],
         ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
-        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','check',drafts.lifeAssessment?'draft':''],
-        ['drHome','Bucket List','star']]]
+        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','pen',drafts.lifeAssessment?'draft':''],
+        ['drHome','Bucket List','bookmark']]]
     ]
     const steps=sections.map(([title,items])=>
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
