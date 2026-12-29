@@ -3073,7 +3073,7 @@
     const entries=stories.filter(x=>x.date===now&&x.journal&&!meta.has(x.id))
       .map(x=>btn('read','<span><small>'+esc(journalTime(x))+'</small>'+esc(x.title)+'</span>'+I('right',16),'td-entry',x.id)).join('')
     const journal='<section class="td-journal"><div class="le-split"><h2>Today’s Journal</h2>'+
-      btn('write',drafts.new?'Continue Journal':I('plus',16)+'Write in Journal','le-go')+'</div>'+entries+'</section>'
+      (drafts.new?btn('write','Continue Journal','le-go'):'')+'</div>'+entries+'</section>'
     const due=followUps(true)
     const follow='<section class="td-follow"><h2>Follow-ups</h2>'+
       (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
