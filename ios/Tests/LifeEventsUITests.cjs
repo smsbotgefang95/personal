@@ -72,7 +72,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
           if(['dailyLayout','homeLayout'].includes(input.op)){bridge[input.op]=copy(input.layout);return true}
           const msg = copy(input)
           if(msg.op==='timelineContext'){bridge.timelineContext=msg.editable;return true}
-          if(msg.op==='searchPlace')return bridge.places || []
+          if(msg.op==='searchPlace'){bridge.search=msg;return bridge.places || []}
           if(msg.op==='memoryMap'){bridge.map=msg;return true}
           if(msg.op==='openItinerary'){bridge.opened=msg.url;return true}
           if(['joyActivities','businessTotals','shoppingPreferences','healthActivities'].includes(msg.op)){(bridge.reports??=[]).push(msg);return bridge[msg.op]}
@@ -394,12 +394,13 @@ for (const kind of ['write','new']) test('Mac attachment picker handles cancel, 
   await choose({error:'size'})
   assert.match(dialog.querySelector('[role=status]').textContent,/12 MB/)
   assert.deepEqual(attachmentPreviews(select),[])
-  await choose({name:photoFile})
+  const second = photoFile.replace('A','C')
+  await choose({items:[{name:photoFile},{name:second}]})
   assert.ok(!dialog.open && !select('.page-extras').hidden)
-  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1']])
+  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1'],[second,'Photo 2']])
   assert.equal(select('[data-page=audio]'),null)
   assert.deepEqual(calls,[false,false,false])
-  await saveWithAttachments(ui,kind,[photoFile])
+  await saveWithAttachments(ui,kind,[photoFile,second])
 })
 
 async function mergeScreen(t, phone) {
@@ -2704,8 +2705,8 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   })
   const grid = select('.le-story .le-media')
   assert.equal(grid.children.length,2)
-  assert.deepEqual(Array.from(grid.children, b => b.getAttribute('aria-label')), ['▶ Video 1', 'Photo 2'])
-  for (const button of grid.children) {
+  assert.deepEqual(Array.from(grid.querySelectorAll("button[data-media]"), b => b.getAttribute('aria-label')), ['▶ Video 1', 'Photo 2'])
+  for (const button of grid.querySelectorAll("button[data-media]")) {
     assert.equal(button.querySelector('img').hidden,false)
     button.click()
   }
@@ -6235,7 +6236,7 @@ for(const phone of [true,false]){
     assert.equal(action('follow'),null)
     assert.ok(select('#lc-reminders'))
     assert.ok(select('.td-page [data-do=fwOpen]'))
-    assert.ok(select('.td-journal'))
+    assert.equal(select('.td-journal'),null)
     assert.equal(select('#le-journal').dataset.view,'today')
     await click('legacyTool',['fwOpen','fwAlign:'+today])
     const label=(view,day)=>action('fwOpen',view+':'+day).textContent
@@ -6298,11 +6299,11 @@ for(const phone of [true,false]){
     await setOldResult(click,select,'Unfinished')
     await click('back')
     await click('legacyTool',['fwOpen','fwEvening:'+date])
-    assert.deepEqual(visibleInputs('textarea'),['answer0'])
+    assert.doesNotMatch(select('.fw-page').textContent,/My morning & evening summary|Update follow-through|Compare plans, time & reflection/)
+    assert.deepEqual(visibleInputs('textarea'),['answer0','answer1'])
     assert.deepEqual(Array.from(select('#fw-form').querySelectorAll('textarea'),el=>el.name),
       [0,1].map(i=>'answer'+i))
     enter('answer0','Our walk')
-    select('[name=answer1]').closest('details').open=true
     enter('answer1','Leave time to talk')
     assert.equal(select('[name=area]'),null)
     assert.equal(select('[name=entryTags]'),null)
@@ -6314,7 +6315,7 @@ for(const phone of [true,false]){
     await click('back')
     await click('today')
     await click('legacyTool',['fwOpen','fwEvening:'+date])
-    assert.equal(select('[name=answer1]').closest('details').open,true)
+    assert.deepEqual(visibleInputs('textarea'),['answer0','answer1'])
     await click('fwSave')
     assert.equal(select('#le-journal').dataset.view,'today')
     const saved=data().events.filter(e=>e.focusDate===date)
@@ -6447,18 +6448,21 @@ for(const phone of [true,false]){
     const items=()=>copy(data().focus['day:'+balanceDate(0)].items)
     await click('today')
     for(let i=0;i<3;i++)field('title'+i,'Task '+i)
-    await click('fwSave')
+    const input=select('[name=title0]')
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    assert.equal(select('#fw-draft').textContent,'Saving…')
+    await new Promise(resolve=>setTimeout(resolve,1100))
+    assert.equal(select('#fw-draft').textContent,'✓ All changes saved')
     const original=items()
     field('title2','Edited')
     await click('fwMove','2:1')
     await click('fwMove','1:0')
     assert.equal(select('[name=title0]').value,'Edited')
-    assert.equal(select('[name=title0]').closest('label').querySelector('em').textContent,'What matters most today?')
+    for(let i=0;i<3;i++)assert.equal(select('[name=title'+i+']').closest('label').querySelector('em').textContent,String(i+1))
     assert.deepEqual(items(),original)
     await click('fwMove','1:2')
     await click('today')
     assert.equal(select('[name=title2]').value,'Task 0')
-    await click('fwSave')
     await click('today')
     assert.deepEqual(items(),[{...original[2],title:'Edited'},original[1],original[0]])
     assert.equal(select('[name=title0]').value,'Edited')
@@ -6471,9 +6475,34 @@ for(const phone of [true,false]){
       assert.equal(el.closest('details,[hidden]'),null)
       field('title'+i,'Walk '+i)
     }
-    await click('fwSave')
+    const input=select('[name=title0]')
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    assert.equal(select('#fw-draft').textContent,'Saving…')
+    await new Promise(resolve=>setTimeout(resolve,1100))
+    assert.equal(select('#fw-draft').textContent,'✓ All changes saved')
     assert.equal(select('.td-page [name=title2]').value,'Walk 2')
     assert.deepEqual(copy(data().focus['day:'+balanceDate(0)].items.map(x=>x.title)),['Walk 0','Walk 1','Walk 2'])
+  })
+  test('Today retries a failed intention save '+phone,async t=>{
+    const {click,select,bridge,data}=await screen(t,phone)
+    await click('today')
+    assert.ok(select('#fw-retry').hidden)
+    assert.ok(select('#fw-form .le-go').textContent.includes('Daily Review'))
+    const input=select('[name=title0]')
+    bridge.failWrite=true
+    input.value='Walk'
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+    await new Promise(resolve=>setTimeout(resolve,1100))
+    assert.equal(select('#fw-draft').textContent,'Save failed')
+    assert.equal(select('#fw-retry').hidden,false)
+    const restored=await screen(t,phone,copy(bridge.drafts))
+    await restored.click('today')
+    await new Promise(resolve=>setTimeout(resolve,1100))
+    assert.equal(restored.data().focus['day:'+balanceDate(0)].items[0].title,'Walk')
+    bridge.failWrite=false
+    await click('fwSave')
+    assert.equal(data().focus['day:'+balanceDate(0)].items[0].title,'Walk')
+    assert.equal(select('#fw-draft').textContent,'✓ All changes saved')
   })
   test('Three daily intentions appear immediately '+phone,async t=>{
     const {click,select}=await screen(t,phone)
@@ -7322,16 +7351,18 @@ for (const kind of ['write','new']) test('iPhone keeps photo input mounted throu
     if (msg.op !== 'journalAttachment') return original(msg)
     imports++
     assert.equal(msg.ext,ext)
-    return storedFile
+    return imports === 1 ? storedFile : second
   }
-  Object.defineProperty(input,'files',{value:[new w.File(['fixture'],'test.'+ext)]})
+  assert.equal(input.multiple,true)
+  const second = 'C0000000-1111-4222-8333-444444444444.'+ext
+  Object.defineProperty(input,'files',{value:[new w.File(['fixture'],'test.'+ext),new w.File([],'empty.png'),new w.File(['next'],'next.'+ext)]})
   input.dispatchEvent(new w.Event('change',{bubbles:true}))
   for (let i=0; dialog.open && i<50; i++) await new Promise(resolve=>setTimeout(resolve,10))
-  assert.equal(imports,1)
+  assert.equal(imports,2)
   assert.ok(!dialog.open)
-  assert.deepEqual(attachmentPreviews(select),[[storedFile,'Photo 1']])
+  assert.deepEqual(attachmentPreviews(select),[[storedFile,'Photo 1'],[second,'Photo 2']])
   assert.equal(input.onchange,null)
-  await saveWithAttachments(ui,kind,[storedFile])
+  await saveWithAttachments(ui,kind,[storedFile,second])
 })
 
 async function compassPress(select, selector) {
@@ -8370,7 +8401,7 @@ for (const phone of [false,true]) test('Timeline photo picker only, phone='+phon
   const dialog=select('.page-capture[open]')
   assert.ok(dialog)
   assert.equal(select('#le-editor'),null)
-  assert.deepEqual([...dialog.querySelectorAll('button:not([hidden])')].map(b=>b.textContent),['Choose picture','Cancel'])
+  assert.deepEqual([...dialog.querySelectorAll('button:not([hidden])')].map(b=>b.textContent),['Choose photos','Cancel'])
   dialog.querySelector('.cancel').click()
   assert.equal(select('.page-capture'),null)
   assert.equal(bridge.pushes.length,0)
@@ -8424,6 +8455,14 @@ for (const phone of [false,true]) test('Timeline location picker only, phone='+p
   dialog=await openPlace()
   change(dialog,'Seattle')
   await new Promise(resolve=>setTimeout(resolve,400))
+  assert.equal(bridge.search.worldwide,false)
+  const scope=dialog.querySelector('.le-place-results button:last-child')
+  assert.equal(scope.textContent,'Search worldwide')
+  scope.click()
+  await new Promise(resolve=>setTimeout(resolve,400))
+  assert.equal(bridge.search.worldwide,true)
+  assert.equal(bridge.search.query,'Seattle')
+  assert.equal(bridge.pushes.length,0)
   dialog.querySelector('.le-place-results button').click()
   assert.equal(bridge.map.pins[0].name,'Seattle, WA')
   await done(dialog)
@@ -9251,25 +9290,27 @@ for(const phone of [true,false]) test('12-week plans keep cycles and tactic sche
   const cycle=()=>Object.values(data().twelveWeekPlans)[0]
   const goal=()=>cycle().goals[0]
   const id=goal().id
-  assert.match(select('.tw-plan').textContent,/Business Goal 1/)
+  assert.match(select('.tw-plan').textContent,/Business Goal(?! \d)/)
   await click('twGoal',id)
   assert.equal(select('#tw-form select').value,'Business')
   field('goalType','Personal')
   await click('twSave')
-  assert.match(select('.tw-plan').textContent,/Personal Goal 1/)
+  assert.match(select('.tw-plan').textContent,/Personal Goal(?! \d)/)
   await click('twTactic',id)
   field('title','Read after breakfast')
   assert.equal(select('#tw-form [name=frequency], #tw-form [name=count], #tw-form [name=all]'),null)
-  assert.equal(select('#tw-form').querySelectorAll('[name=week][type=radio]').length,12)
+  assert.equal(select('#tw-form').querySelectorAll('[name=week][type=checkbox]').length,12)
   await click('twSave')
   assert.match(select('#tw-form .le-error').textContent,/Choose/)
   for(const n of [2,6])select('[name=week][value="'+n+'"]').click()
   await click('twSave')
   const tactic=goal().tactics[0]
-  assert.deepEqual(tactic.weeks,[6])
-  assert.equal(select('.tw-row small').textContent,'Week 6')
+  assert.deepEqual(tactic.weeks,[2,6])
+  assert.equal(select('.tw-row small').textContent,'Weekly · Weeks 2, 6')
   await click('twTactic',id+':'+tactic.id)
-  assert.equal(select('[name=week]:checked').value,'6')
+  const checked=select('#tw-form').querySelectorAll('[name=week]:checked')
+  assert.deepEqual(Array.from(checked,input=>input.value),['2','6'])
+  for(const input of checked)input.click()
   select('[name=week][value="8"]').click()
   await click('twSave')
   assert.deepEqual(goal().tactics[0].weeks,[8])
@@ -9392,11 +9433,16 @@ for(const phone of [true,false])test('Weekly scorecard uses assigned weeks, hist
   await click('scoreEdit',id)
   await click('twTactic','g:b')
   field('title','Read more')
+  select('[name=week][value="8"]').click()
+  await click('twSave')
+  await click('twTactic','g:b')
+  select('[name=week][value="8"]').click()
   await click('twSave')
   await click('back')
   assert.equal(action('scoreCheck','b').getAttribute('aria-checked'),'true')
   await click('scoreEdit',id)
   await click('twTactic','g:b')
+  for(const input of select('#tw-form').querySelectorAll('[name=week]:checked'))input.click()
   select('[name=week][value="4"]').click()
   await click('twSave')
   await click('back')
@@ -9601,6 +9647,24 @@ for(const phone of [true,false])test('12-Week Review scores, reflections, outcom
   assert.deepEqual(data().events,original.events)
 })
 
+for(const phone of [true,false])for(const multiple of [false,true])
+test('Today tactic goal numbering '+phone+' '+multiple,async t=>{
+  const {click,select,remote}=await screen(t,phone)
+  const id='cycle-'+'a'.repeat(32)
+  const goals=[{id:'g',goalType:'Business',title:'Work',tactics:[
+    {id:'a',title:'Review deals',frequency:'once',weeks:[1]}
+  ]}]
+  if(multiple)goals.unshift({id:'other',title:'Home',goalType:'Personal',tactics:[]})
+  await remote(d=>{d.twelveWeekPlans={[id]:{id,start:balanceDate(0),goals}}})
+  await click('today')
+  const quarter=Array.from(select('.td-page').querySelectorAll('h2')).find(h=>/^Q[1-4] Goals$/.test(h.textContent)).parentElement
+  assert.deepEqual(Array.from(quarter.querySelectorAll('small'),label=>label.textContent),
+    multiple?['Personal','Business']:['Business'])
+  assert.equal(quarter.querySelector('ol'),null)
+  assert.deepEqual(Array.from(quarter.querySelectorAll('p'),p=>p.textContent),multiple?['Home','Work']:['Work'])
+  assert.equal(select('.ws-goal small').textContent,'Business Goal')
+})
+
 for(const phone of [true,false])test('Today uses the active week and shares completion without copying tasks '+phone,async t=>{
   const {click,select,action,remote,data,bridge}=await screen(t,phone)
   const id='cycle-'+'a'.repeat(32),now=balanceDate(0)
@@ -9621,8 +9685,8 @@ for(const phone of [true,false])test('Today uses the active week and shares comp
   assert.equal(action('scoreCheck','c'),null)
   assert.ok(action('weeklyReview'))
   assert.equal(action('finalReview'),null)
-  assert.match(select('.td-journal').textContent,/8:15 AM/)
-  assert.doesNotMatch(select(".td-journal").textContent,/Write in Journal/)
+  assert.equal(select('.td-journal'),null)
+  assert.doesNotMatch(select('.td-page').textContent,/Today’s Journal|8:15 AM/)
   assert.doesNotMatch(select('.td-page').textContent,/Follow-ups|Lunch|Dinner together/)
   assert.equal(select('.fw-today, .lc-plan-trace'),null)
   assert.deepEqual(data(),before)
@@ -9637,7 +9701,7 @@ for(const phone of [true,false])test('Today uses the active week and shares comp
   await click('weeklyReview')
   assert.equal(select('.ws-score strong').textContent,'50%')
   await click('back')
-  assert.equal(select(".td-journal [data-do=write]"),null)
+  assert.equal(select('.td-journal'),null)
   assert.deepEqual(data().events,before.events)
   assert.deepEqual(data().relationships,before.relationships)
 })
@@ -9656,7 +9720,8 @@ test('Today handles empty weeks, closing days and inactive plans',async t=>{
     }
     if(age<0||age>83)assert.ok(action('twelveWeekPlan'))
     else assert.equal(select('.ws-score strong').textContent,'—')
-    assert.ok(select('.td-journal')&&!action('follow'))
+    assert.equal(select('.td-journal'),null)
+    assert.equal(action('follow'),null)
   }
   assert.equal(bridge.pushes.length,0)
 })
@@ -9792,20 +9857,71 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   await click('today')
   assert.equal(select('.td-page').querySelectorAll('.ws-task').length,2)
   const source=select('[name=tacticLink1]')
-  assert.equal(source.options.length,3)
+  assert.equal(source.getAttribute('aria-label'),'Source')
+  assert.equal(source.closest('label').textContent,source.textContent)
+  assert.deepEqual(Array.from(source.options,o=>o.text),['Independent','Setup','Review'])
   field('title0','Payroll')
   source.selectedIndex=2
   source.dispatchEvent(new source.ownerDocument.defaultView.Event('input',{bubbles:true}))
   assert.equal(select('[name=title1]').value,'Review')
   await click('fwMove','1:0')
-  await click('fwSave')
+  await new Promise(resolve=>setTimeout(resolve,1100))
   assert.equal(data().focus['day:'+start].items[0].title,'Review')
+  const completion=()=>select('.td-intentions [role="checkbox"][data-do="fwToggle"][data-value="1"]')
+  assert.equal(completion().getAttribute('aria-checked'),'false')
   await click('fwToggle','1')
-  assert.match(select('.td-intentions').textContent,/1 of 2 intentions completed · 50%/)
+  assert.equal(completion().getAttribute('aria-checked'),'true')
+  assert.doesNotMatch(select('.td-intentions').textContent,/intentions completed|Completing a linked intention|Adjust weekly checks/)
   assert.equal(select('.ws-score strong').textContent,'0%')
   await click('fwToggle','0')
-  assert.match(select('.td-intentions').textContent,/2 of 2 intentions completed · 100%/)
+  assert.doesNotMatch(select('.td-intentions').textContent,/intentions completed|Completing a linked intention|Adjust weekly checks/)
   assert.equal(select('.ws-score strong').textContent,'50%')
   await click('scoreCheck','a')
   assert.equal(select('.ws-score strong').textContent,'100%')
+})
+
+test('Linked intentions screen saves pending typing before Daily Review',async t=>{
+  const {click,select,data}=await screen(t,false)
+  await click('today')
+  const input=select('[name=title0]')
+  input.value='Read'
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('fwOpen','fwEvening:'+balanceDate(0))
+  assert.equal(data().focus['day:'+balanceDate(0)].items[0].title,'Read')
+})
+
+for (const phone of [false,true]) test((phone ? 'iPhone' : 'Mac') + ' Timeline removes only the confirmed photo from the entry',async t=>{
+  const {select,remote,data,bridge}=await screen(t,phone)
+  const w=select('main').ownerDocument.defaultView
+  w.lifeMacPicker=!phone
+  const existing='A0000000-1111-4222-8333-444444444445.png'
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',journalPlace:'Park',journalFiles:[existing,photoFile],appleResources:['../Resources/'+existing]}))
+  const before=copy(data().events[0])
+  const target='.le-remove-photo[data-field="journalFiles"][data-slot="1"]'
+  select(target).click()
+  select('.le-delete-dialog[open] button').click()
+  assert.equal(bridge.pushes.length,0)
+  select(target).click()
+  select('.le-delete-dialog[open] .le-delete').click()
+  for(let i=0;i<30 && !bridge.pushes.length;i++) await new Promise(resolve=>setTimeout(resolve,10))
+  assert.deepEqual(data().events[0],{...before,journalFiles:[existing]})
+  assert.equal(select(target),null)
+  assert.ok(select('.le-remove-photo[data-field="appleResources"]'))
+})
+
+for (const phone of [false,true]) test((phone ? 'iPhone' : 'Mac') + ' Timeline protects changed photos and removes an imported photo separately',async t=>{
+  const {select,remote,data,bridge}=await screen(t,phone)
+  select('main').ownerDocument.defaultView.lifeMacPicker=!phone
+  const other='A0000000-1111-4222-8333-444444444445.png'
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',journalFiles:[photoFile],appleResources:['../Resources/'+other]}))
+  select('.le-remove-photo[data-field="journalFiles"]').click()
+  await remote(d=>d.events[0].journalFiles=[other])
+  select('.le-delete-dialog[open] .le-delete').click()
+  await new Promise(resolve=>setTimeout(resolve,20))
+  assert.equal(bridge.pushes.length,0)
+  const before=copy(data().events[0])
+  select('.le-remove-photo[data-field="appleResources"]').click()
+  select('.le-delete-dialog[open] .le-delete').click()
+  for(let i=0;i<30 && !bridge.pushes.length;i++) await new Promise(resolve=>setTimeout(resolve,10))
+  assert.deepEqual(data().events[0],{...before,appleResources:[]})
 })

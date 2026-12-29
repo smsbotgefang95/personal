@@ -58,6 +58,7 @@ class Delivery:
         self.condition = threading.Condition()
         self.queue = {}
         self.attempts = {}
+        self.next_push = {}
         self.provider = None
         self.running = False
 
@@ -65,8 +66,12 @@ class Delivery:
         with self.condition:
             current = self.queue.get(label)
             if not current or revision > current[1]:
-                self.queue[label] = (time.monotonic() + (60 if retry else 2),
-                                     revision, lookup, finish, retry)
+                # Give foreground sync time to acknowledge. Continuous typing
+                # must not keep moving the first wakeup into the future.
+                due = time.monotonic() + (60 if retry else 10)
+                if current:
+                    due = min(due, current[0])
+                self.queue[label] = (due, revision, lookup, finish, retry)
             if not self.running:
                 threading.Thread(target=self.run, daemon=True, name="LifeEventsPush").start()
                 self.running = True
@@ -81,6 +86,10 @@ class Delivery:
                 label = min(self.queue, key=lambda item: self.queue[item][0])
                 due, revision, lookup, finish, retry = self.queue[label]
                 now = time.monotonic()
+                allowed = self.next_push.get(label, 0)
+                if due < allowed:
+                    self.queue[label] = (allowed, revision, lookup, finish, retry)
+                    continue
                 if due > now:
                     self.condition.wait(due - now)
                     continue
@@ -89,16 +98,18 @@ class Delivery:
                     self.queue[label] = (history[0] + 3600, revision, lookup, finish, retry)
                     continue
                 del self.queue[label]
-                history.append(now)
                 return label, revision, lookup, finish, retry
 
     def run(self):
         while True:
             label, revision, lookup, finish, retry = self.take()
             try:
-                target = lookup(label)
+                target = lookup(label, revision)
                 if not target:
                     continue
+                # Only real attempts count. Never hold the queue condition
+                # while acquiring the journal lock in lookup or finish.
+                self.attempts[label].append(time.monotonic())
                 try:
                     if self.provider is None:
                         self.provider = Provider(os.environ["APNS_KEY_PATH"], os.environ["APNS_TEAM_ID"],
@@ -106,8 +117,14 @@ class Delivery:
                     result = send(self.provider, target["environment"], target["token"])
                 except Exception:
                     result = "retry"
+                if result == "accepted":
+                    # Spread the three hourly wakeups instead of spending
+                    # the entire allowance on one short editing session.
+                    self.next_push[label] = time.monotonic() + 1200
                 finish(label, target, revision, result)
-                if result == "retry" and not retry:
+                # APNs acceptance is not a device acknowledgement. Recheck
+                # once at the next slot, unless a newer edit supersedes it.
+                if result in ("retry", "accepted") and not retry:
                     self.enqueue(label, revision, lookup, finish, True)
             except Exception:
                 # Never log a provider response, token, key, device name or journal data.

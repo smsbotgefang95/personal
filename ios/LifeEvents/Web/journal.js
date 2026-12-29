@@ -531,7 +531,7 @@
           ? btn('quick-date', label, 'le-edit-stamp', x.id,
               `title="Edit date and time" aria-label="Edit date and time, ${esc(x.date)} ${esc(time || '')}"`)
           : label}</time>`
-    return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
+    return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw, false, quick)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false, action = 'read') {
     return btn(
@@ -2359,7 +2359,8 @@
   }
   const cycleGoalTypes=['Personal','Business']
   function cycleGoalLabel(g,n) {
-    return cycleGoalTypes.includes(g.goalType)?g.goalType+' Goal '+n:'Goal '+n+' · Unclassified'
+    const label=n?'Goal '+n:'Goal'
+    return cycleGoalTypes.includes(g.goalType)?g.goalType+' '+label:label+' · Unclassified'
   }
   function cycleForm() {
     const {kind,goal,tactic,plan,source}=state.cycleEdit
@@ -2371,7 +2372,7 @@
       if(source?.goals.length)fields+='<fieldset class="cr-copy"><legend>Next cycle</legend>'+
         '<label><input type="radio" name="mode" value="fresh" checked>Start fresh</label>'+
         '<label><input type="radio" name="mode" value="copy">Carry forward selected goals and tactics</label>'+
-        '<div hidden class="cr-choices">'+source.goals.map((g,i)=>'<section><label><input type="checkbox" name="goal" value="'+esc(g.id)+'">'+cycleGoalLabel(g,i+1)+' · '+esc(g.title)+'</label>'+
+        '<div hidden class="cr-choices">'+source.goals.map((g,i)=>'<section><label><input type="checkbox" name="goal" value="'+esc(g.id)+'">'+cycleGoalLabel(g,source.goals.length>1?i+1:null)+' · '+esc(g.title)+'</label>'+
           g.tactics.map(t=>'<label><input type="checkbox" name="tactic" value="'+esc(t.id)+'">'+esc(t.title)+' · '+tacticSchedule(t)+'</label>').join('')+
           '</section>').join('')+'</div></fieldset>'
     } else {
@@ -2381,11 +2382,9 @@
         fields+='<label class="le-field">Goal type<select name="goalType"><option value="">Unclassified</option>'+
           cycleGoalTypes.map(type=>'<option'+(item.goalType===type?' selected':'')+'>'+type+'</option>').join('')+'</select></label>'
       } else {
-        const single=tactic.frequency==='once'
-        fields+='<fieldset><legend>Week</legend>'+
-          (single?'':'<p>Current schedule: '+tacticSchedule(tactic)+'. Choose a week to replace it.</p>')+
-          '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="radio" value="'+w+'" '+
-            (single && tactic.weeks[0]===w?'checked':'')+'><span>'+w+'</span></label>').join('')+'</div></fieldset>'
+        fields+='<fieldset><legend>Weeks (select one or more)</legend>'+
+          '<div class="tw-weeks">'+weekNumbers.map(w=>'<label><input name="week" type="checkbox" value="'+w+'" '+
+            (tactic.weeks.includes(w)?'checked':'')+'><span>'+w+'</span></label>').join('')+'</div></fieldset>'
       }
     }
     return '<form class="le-form" id="tw-form" novalidate>'+fields+'<p class="le-error" role="alert"></p><div class="le-row">'+
@@ -2474,7 +2473,7 @@
       return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
         reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
     }
-    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,g.number)+'</small>'+
+    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&plan.goals.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
@@ -2485,8 +2484,9 @@
       const last=now===cycleDate(start,6)
       const links=link('weeklyScore','View Weekly Plan & Scorecard')+
         (last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
-      return todayView(now,summary+(goals?'<h2>This Week’s Tactics</h2>'+goals:link('scoreEdit','Edit 12-Week Plan',plan.id))+
-        '<div class="td-links">'+links+'</div>',week,start,plan)
+      const tactics=goals?'<h2>This Week’s Tactics</h2>'+goals:''
+      return todayView(now,summary+(goals?'':link('scoreEdit','Edit 12-Week Plan',plan.id))+
+        '<div class="td-links">'+links+'</div>',week,start,plan,tactics)
     }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
@@ -2534,7 +2534,7 @@
         if(t.completedWeeks?.includes(w))count++
       }
       const options=[['yes','Achieved'],['partial','Partially achieved'],['no','Not achieved']]
-      return '<section class="ws-goal cr-outcome"><small>'+cycleGoalLabel(g,i+1)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
+      return '<section class="ws-goal cr-outcome"><small>'+cycleGoalLabel(g,plan.goals.length>1?i+1:null)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
         '<h3>'+esc(g.title)+'</h3><fieldset><legend>Did I achieve this goal?</legend><div>'+
         options.map(([v,label])=>'<label><input type="checkbox" name="'+esc(g.id)+'" value="'+v+'"'+(fields.outcomes?.[g.id]===v?' checked':'')+'><span>'+label+'</span></label>').join('')+'</div></fieldset></section>'
     }).join('')
@@ -2620,7 +2620,7 @@
           lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol><small>'+tacticSchedule(t)+'</small>'+
           action('twTactic','Edit',g.id+':'+t.id)+'</div>'
       }).join('')
-      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g,i+1)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
+      return '<section><div class="le-split"><h2>'+cycleGoalLabel(g,plan.goals.length>1?i+1:null)+'</h2>'+action('twGoal','Edit',g.id)+'</div><div class="le-look">'+
         (editing && edit.kind==='goal'?cycleForm():'<h3>'+esc(g.title)+'</h3>')+
         '<h4>Tactics</h4>'+rows+(editing && edit.tactic && edit.add?cycleForm():action('twTactic','+ Add tactic',g.id))+'</div></section>'
     }
@@ -2684,15 +2684,11 @@
         next.goals=replace(plan.goals,updated)
       }
       else {
-        const week=Number(f.week.value)
-        if(!remove && !week && tactic.frequency==='once')return fail('Choose a week from 1 to 12.')
-        const t={...tactic,title}
-        if(week) {
-          t.frequency='once'
-          t.weeks=[week]
-          if(t.completedWeeks)t.completedWeeks=t.completedWeeks.filter(w=>w===week)
-          delete t.count
-        }
+        const weeks=Array.from(f.week).filter(input=>input.checked).map(input=>Number(input.value))
+        if(!remove && !weeks.length)return fail('Choose at least one week.')
+        const t={...tactic,title,weeks}
+        if(t.frequency==='once' || t.frequency==='weekly')t.frequency=weeks.length===1?'once':'weekly'
+        if(t.completedWeeks)t.completedWeeks=t.completedWeeks.filter(w=>weeks.includes(w))
         next.goals=plan.goals.map(g=>g.id===goal.id?{...goal,tactics:replace(goal.tactics,t)}:g)
       }
     }
@@ -3100,20 +3096,16 @@
     dialog.showModal()
     task.focus()
   }
-  function todayView(now,execution,week,start,plan) {
+  function todayView(now,execution,week,start,plan,tactics='') {
     // The midpoint keeps the quarter stable when week one starts in December.
     const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
-    const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2><ol>'+
-      plan.goals.map(g=>'<li>'+esc(g.title)+'</li>').join('')+'</ol></section>' :''
+    const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2>'+
+      plan.goals.map(g=>'<div class="td-quarter-goal"><small>'+(cycleGoalTypes.includes(g.goalType)?g.goalType:'Unclassified')+'</small><p>'+esc(g.title)+'</p></div>').join('')+'</section>' :''
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
     const dates=week?'<p class="td-dates">Week '+week+' of 12 · '+shortDate(start)+' – '+shortDate(cycleDate(start,6))+'</p>':''
-    const entries=stories.filter(x=>x.date===now&&x.journal&&!meta.has(x.id))
-      .map(x=>btn('read','<span><small>'+esc(journalTime(x))+'</small>'+esc(x.title)+'</span>'+I('right',16),'td-entry',x.id)).join('')
-    const journal='<section class="td-journal"><div class="le-split"><h2>Today’s Journal</h2>'+
-      (drafts.new?btn('write','Continue Journal','le-go'):'')+'</div>'+entries+'</section>'
-    return '<div class="le-length ws-page td-page">'+dates+goals+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+goals+tactics+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
@@ -3401,7 +3393,7 @@
     }
   }
 
-  function mediaGrid(raw, editing = false) {
+  function mediaGrid(raw, editing = false, timeline = false) {
     const place = raw.journalPlace ? '<p class="le-mini">⌖ '+esc(raw.journalPlace)+'</p>' : ''
     if (!window.webkit?.messageHandlers?.journal) return place
     const resources = [...(Array.isArray(raw.appleResources) ? raw.appleResources : []), ...(Array.isArray(raw.journalFiles) ? raw.journalFiles : []).map(name=>'../Resources/'+name)]
@@ -3417,6 +3409,11 @@
       const label = (audio ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
       const preview = `<button type="button" data-media="${match[1]}"${index >= (raw.appleResources?.length ?? 0) ? ' data-journal-file' : ''} aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
       const offset = raw.appleResources?.length ?? 0
+      if (timeline && !browser && !video && !audio) {
+        const field = index < offset ? 'appleResources' : 'journalFiles'
+        const slot = index < offset ? index : index - offset
+        return `<div class="le-timeline-photo">${preview}<button type="button" class="le-remove-photo" data-entry="${esc(raw.id)}" data-field="${field}" data-slot="${slot}" data-file="${match[1]}" title="Remove from entry" aria-label="Remove ${label} from entry">×</button></div>`
+      }
       if (!editing || (index < offset && (video || audio))) return preview
       return `<div class="le-preview">${preview}<button type="button" class="le-unlink" data-index="${index}" aria-label="Remove ${label} from entry">×</button></div>`
     }).join('')
@@ -3902,10 +3899,34 @@
   const workLinks=key=>[...((relatedWork??=workIndex()).get(key)?.values()||[])].join('')
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)+workLinks(key)
   const valuesPage=()=>lifeValues().page()
+  const failedIntentions=new WeakSet()
+  let intentionTimer
+  function scheduleIntentions(key,pending){
+    clearTimeout(intentionTimer)
+    intentionTimer=setTimeout(async()=>{
+      intentionTimer=null
+      if(state.view!=='today'||key!=='focus:fwDay:'+(state.asOf||today())||
+         drafts[key]!==pending||!$('#fw-form'))return
+      if(saving)return scheduleIntentions(key,pending)
+      const input=document.activeElement
+      const editing=input?.closest('#fw-form')&&input.name
+      const caret=editing&&input.selectionStart
+      const offset=main.scrollTop
+      await run('fwSave')
+      if(state.view!=='today')return
+      const next=editing&&$('#fw-form')?.elements.namedItem(editing)
+      if(next&&next!==input&&input.value.trim()===next.value){
+        next.value=input.value
+        next.focus({preventScroll:true})
+        if(caret!=null)next.setSelectionRange(caret,caret)
+        main.scrollTop=offset
+      }
+    },800)
+  }
   function lifeFocus() {
     return window.LifeFocus({cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-      drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify})
+      drafts,draftsReadable,persistDrafts,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify})
   }
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
@@ -4178,7 +4199,7 @@
     if (!body || !Journal.equal(get(event.id)?.raw,previous)) return
     const grid = body.parentElement.querySelector(':scope > .le-media:not(.le-map)')
     const template = document.createElement('template')
-    template.innerHTML = mediaGrid(event)
+    template.innerHTML = mediaGrid(event, false, true)
     const next = template.content.querySelector('.le-media:not(.le-map)')
     if (next) {
       if (grid) grid.replaceWith(next)
@@ -4732,7 +4753,7 @@
     results.className = 'le-place-results'
     results.setAttribute('aria-live','polite')
     panel.append(results)
-    let placeTimer, placeGeneration = 0
+    let placeTimer, placeGeneration = 0, worldwide = false
     function previewPlace() {
       const pin = location.pin
       results.innerHTML = pin ? inlineMap({detail:true,raw:{journalPin:pin,journalPlace:journalPlace.value}}) : ''
@@ -4746,13 +4767,23 @@
       const query = journalPlace.value.trim()
       if (browser || event?.isComposing || location.pin || [...query].length < 2 || query.length > 200) return
       const valid = () => current === placeGeneration && panel.isConnected && !place.hidden
-      results.textContent = 'Searching Apple Maps…'
+      const scope = document.createElement('button')
+      scope.type = 'button'
+      scope.className = 'le-ghost'
+      scope.textContent = worldwide ? 'Prefer nearby places' : 'Search worldwide'
+      scope.onclick = () => {
+        worldwide = !worldwide
+        lookupPlace()
+      }
+      const status = document.createElement('span')
+      status.textContent = 'Searching Apple Maps…'
+      results.replaceChildren(status,scope)
       placeTimer = setTimeout(async () => {
         if (!valid()) return
         try {
-          const rows = await native({op:'searchPlace',query})
+          const rows = await native({op:'searchPlace',query,worldwide})
           if (!valid()) return
-          results.textContent = rows.length ? '' : 'No matches. Try adding a city or save as text.'
+          status.textContent = rows.length ? '' : 'No matches. Try adding a city or save as text.'
           for (const row of rows) {
             const choice = document.createElement('button')
             choice.type = 'button'
@@ -4763,10 +4794,10 @@
               journalPlace.value = row.placeName
               journalPlace.dispatchEvent(new Event('input',{bubbles:true}))
             }
-            results.append(choice)
+            results.insertBefore(choice,scope)
           }
         } catch {
-          if (valid()) results.textContent = 'Apple Maps is unavailable. You can still save as text.'
+          if (valid()) status.textContent = 'Apple Maps is unavailable. You can still save as text.'
         }
       },320)
     }
@@ -5178,12 +5209,38 @@
         panel.after(dialog)
         dialog.show()
       } else dialog.showModal()
-    }, (name, dialog) => {
-      files.push(name)
+    }, (names, dialog) => {
+      files.push(...names)
       attachmentChanged()
       dialog.close()
     })
   }
+
+  main.addEventListener('click', async event => {
+    const button = event.target.closest('.le-remove-photo')
+    if (!button || state.view !== 'timeline' || browser) return
+    event.stopPropagation()
+    const {entry,field,slot,file} = button.dataset
+    if (!['appleResources','journalFiles'].includes(field)) return
+    const expected = field === 'appleResources' ? '../Resources/' + file : file
+    const files = get(entry)?.raw[field]
+    const stale = () => notify('Photos changed. Select the photo again.')
+    if (files?.[slot] !== expected) return stale()
+    const label = button.previousElementSibling.getAttribute('aria-label')
+    if (editor && !await leaveDraft(false)) return
+    confirmDeletion(label, 'Remove this photo from the entry on all synced devices? The original file will stay intact.',
+      'Remove photo', async () => {
+        const raw = get(entry)?.raw
+        if (saving || editor || state.view !== 'timeline' || !raw || !Journal.equal(raw[field], files)) return stale()
+        const remaining = files.slice()
+        remaining.splice(Number(slot), 1)
+        try {
+          photoTime(1)
+          await replica.enqueue(Journal.patch(raw, {[field]:remaining}))
+          replica.sync(true)
+        } catch { notify('Couldn’t remove this photo. Please try again.') }
+      })
+  })
 
   function timelinePhoto(item) {
     const raw = item.raw
@@ -5191,8 +5248,8 @@
       dialog.setAttribute('aria-label','Add photo')
       dialog.addEventListener('close', () => dialog.remove(), {once:true})
       dialog.showModal()
-    }, (name, dialog, status) => {
-      const journalFiles = [...(raw.journalFiles ?? []), name]
+    }, (names, dialog, status) => {
+      const journalFiles = [...(raw.journalFiles ?? []), ...names]
       return saveTimelineSelection(dialog, raw, {journalFiles}, message => { status.textContent = message })
     })
     open()
@@ -5223,42 +5280,44 @@
     dialog.onclose = stop
 
     dialog.querySelector('.cancel').onclick = () => dialog.close()
-    function finishAttachment(name,token,preview) {
-      if (!name || !dialog.open || token !== generation || !dialog.isConnected) return
-      preparePhoto(name,preview)
-      accept(name, dialog, status)
-    }
-    async function chooseMacFile(audio,token) {
+    async function addAttachments(load,token) {
+      const active = () => dialog.open && token === generation && dialog.isConnected
+      if (!active()) return
       choose.disabled = record.disabled = true
-      status.textContent = ''
+      status.textContent = 'Adding…'
       try {
-        const result = await native({op:'pickAttachment',audio})
-        if (!dialog.open || token !== generation || result.cancelled) return
-        if (result.error === 'size') status.textContent = 'Choose a nonempty file up to 12 MB.'
-        else if (result.error === 'format') status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-        else if (result.name) { if (!audio) photoTime(0,Number(result.selected)); finishAttachment(result.name,token,result.preview) }
-        else throw new Error('Missing attachment')
+        const items = await load(active)
+        if (!active() || !items.length) return
+        const names = items.map(item => item.name).filter(Boolean)
+        const failed = items.length - names.length
+        if (!names.length) {
+          status.textContent = items.some(item => item.error === 'size')
+            ? 'Choose a nonempty file up to 12 MB.'
+            : 'Could not add the selected files. Check the format and try again.'
+          return
+        }
+        for (const item of items) if (item.name) preparePhoto(item.name,item.preview)
+        await accept(names,dialog,status)
+        if (failed) notify('Added '+names.length+' of '+items.length+'. Check file format and the 12 MB limit per file.')
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
-    async function attach(blob,ext,token) {
-      if (!dialog.open || token !== generation) return
-      if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
+    async function storeAttachment(blob,ext,active) {
+      if (!blob?.size || blob.size > 12*1024*1024) return {error:'size'}
       try {
-        choose.disabled = record.disabled = true
-        if (blob.type.startsWith('image/')) photoTime(0)
-        status.textContent = 'Adding…'
         const data = await new Promise((resolve,reject) => {
           const reader = new FileReader()
           reader.onload = () => resolve(reader.result.split(',')[1])
           reader.onerror = reject
           reader.readAsDataURL(blob)
         })
-        if (!dialog.open || token !== generation) return
+        if (!active()) return {}
         const name = await native({op:'journalAttachment',data,ext})
-        finishAttachment(name,token)
-      } catch { status.textContent = 'Could not add this file. Try another.' }
-      finally { choose.disabled = record.disabled = false }
+        return {name}
+      } catch { return {error:'read'} }
+    }
+    function attach(blob,ext,token) {
+      return addAttachments(async active => [await storeAttachment(blob,ext,active)],token)
     }
     return () => {
       if (dialog.open) return dialog.close()
@@ -5275,20 +5334,28 @@
       input.accept = audio ? '.m4a,.wav,.mp3' : 'image/*'
       if (mode === 'camera') input.setAttribute('capture','environment')
       else input.removeAttribute('capture')
-      choose.textContent = audio ? 'Choose audio' : 'Choose picture'
+      choose.textContent = audio ? 'Choose audio' : mode === 'photo' ? 'Choose photos' : 'Choose picture'
       choose.onclick = () => {
-        if (window.lifeMacPicker) return chooseMacFile(audio,token)
+        if (window.lifeMacPicker) return addAttachments(async () => {
+          const result = await native({op:'pickAttachment',audio})
+          if (!audio && !result.cancelled) photoTime(0,Number(result.items?.[0]?.selected ?? result.selected) || Date.now())
+          return result.cancelled ? [] : result.items ?? [result]
+        },token)
         input.value = ''
+        input.multiple = mode === 'photo'
         input.onchange = event => {
           event.stopPropagation()
-          const file = input.files[0]
-          if (!file) return
-          const ext = file.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')
-          if (!(audio ? ['m4a','wav','mp3'] : ['jpeg','png','gif','heic']).includes(ext)) {
-            status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-            return
-          }
-          attach(file,ext,token)
+          if (!audio) photoTime(0)
+          return addAttachments(async active => {
+            const results = []
+            for (const file of input.files) {
+              if (!active()) break
+              const ext = file.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')
+              const allowed = audio ? ['m4a','wav','mp3'] : ['jpeg','png','gif','heic']
+              results.push(allowed.includes(ext) ? await storeAttachment(file,ext,active) : {error:'format'})
+            }
+            return results
+          },token)
         }
         input.click()
       }
@@ -5991,6 +6058,15 @@
   }
   async function act(action, value = '') {
     if (saving) return
+    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||action==='fwOpen'||action==='fwToggle')){
+      clearTimeout(intentionTimer)
+      intentionTimer=null
+      const key='focus:fwDay:'+(state.asOf||today())
+      if(drafts[key]&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
+        await lifeFocus().act('fwSave')
+        if(drafts[key]&&['fwOpen','fwToggle'].includes(action))return
+      }
+    }
     if (pendingEdits.has(draftKey)) await pendingEdits.get(draftKey)
     if (['save','discard'].includes(action)) cancelEditTimer()
     if (action === 'retry') {

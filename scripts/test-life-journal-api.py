@@ -324,6 +324,67 @@ class JournalTests(unittest.TestCase):
         journal.push_result("iphone", current, 3, "invalid")
         self.assertIsNone(journal.push_destination("iphone"))
 
+    def test_skip_only_confirmed_clean_push_for_current_pair(self):
+        journal.register_push(self.root, "iphone", {"token":"7f"*32, "environment":"development"})
+        target = journal.push_destination("iphone", 1754)
+        self.assertTrue(target)
+        for clean, revision, binding, expected in [
+            (False, 1778, target["binding"], target),
+            (True, 1754, target["binding"], target),
+            (True, 1778, "old", target),
+            (True, 1778, target["binding"], None),
+        ]:
+            journal.write(self.root / "sync-dashboard.json", {"iphone": {
+                "binding":binding, "clean":clean, "revision":revision}})
+            self.assertEqual(journal.push_destination("iphone", 1778), expected)
+
+    def test_background_burst_uses_latest_revision_and_spaces_wakeups(self):
+        push = journal.life_push
+        delivery = push.Delivery()
+        delivery.running = True  # drive the worker synchronously with a fake clock
+        delivery.provider = object()
+        target = {"environment":"development", "token":"ab"*32}
+        sent = []
+        def lookup(label, revision):
+            return None if revision == 1754 else target
+        def finish(label, device, revision, result):
+            sent.append((label, revision, result))
+        with patch.object(push.time, "monotonic", return_value=0) as clock, \
+             patch.object(push, "send", return_value="accepted"), \
+             patch.object(delivery.condition, "wait", side_effect=StopIteration) as wait:
+            def drain():
+                with self.assertRaises(StopIteration):
+                    delivery.run()
+            delivery.enqueue("iphone", 1754, lookup, finish)
+            clock.return_value = 10
+            drain()
+            self.assertFalse(delivery.attempts["iphone"])
+            for revision in range(1755, 1779):
+                delivery.enqueue("iphone", revision, lookup, finish)
+                clock.return_value += 0.5
+            drain()
+            self.assertEqual(sent, [("iphone", 1778, "accepted")])
+            delivery.enqueue("iphone", 1779, lookup, finish)
+            delivery.enqueue("mac", 1780, lookup, finish)
+            clock.return_value = 32
+            drain()
+            self.assertEqual(sent[-1], ("mac", 1780, "accepted"))
+            wait.assert_called_with(1190)
+            delivery.enqueue("iphone", 1785, lookup, finish)
+            clock.return_value = 1222
+            drain()
+            self.assertEqual(sent[-1], ("iphone", 1785, "accepted"))
+            self.assertEqual(len(sent), 3)
+            clock.return_value = 1232
+            drain()
+            self.assertEqual(sent[3:], [("mac", 1780, "accepted")])
+            self.assertNotIn("mac", delivery.queue)
+            self.assertTrue(delivery.queue["iphone"][-1])
+            clock.return_value = 2422
+            drain()
+            self.assertEqual(sent[4:], [("iphone", 1785, "accepted")])
+            self.assertFalse(delivery.queue)
+
     def test_background_payload_uses_no_personal_data_or_argv_credentials(self):
         push = journal.life_push
         from types import SimpleNamespace

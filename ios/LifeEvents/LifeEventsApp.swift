@@ -71,6 +71,75 @@ private enum JournalMedia {
 
 import WebKit
 import MapKit
+import CoreLocation
+
+@MainActor
+private final class PlaceOrigin: NSObject, @preconcurrency CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var pending: ((CLLocationCoordinate2D?) -> Void)?
+    private var timeout: Task<Void, Never>?
+
+    override init() {
+        super.init()
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.delegate = self
+    }
+
+    func resolve(_ completion: @escaping (CLLocationCoordinate2D?) -> Void) {
+        finish(nil)
+        pending = completion
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+            expire(after: 20)
+        } else {
+            locate()
+        }
+    }
+
+    private func expire(after seconds: UInt64) {
+        timeout?.cancel()
+        timeout = Task { @MainActor [weak self] in
+            do { try await Task.sleep(nanoseconds: seconds * 1_000_000_000) }
+            catch { return }
+            self?.finish(nil)
+        }
+    }
+
+    private func recent(_ fix: CLLocation?) -> CLLocationCoordinate2D? {
+        guard let fix, (0...10000).contains(fix.horizontalAccuracy),
+              abs(fix.timestamp.timeIntervalSinceNow) < 300,
+              CLLocationCoordinate2DIsValid(fix.coordinate) else { return nil }
+        return fix.coordinate
+    }
+
+    private func locate() {
+        guard pending != nil else { return }
+        switch manager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            if let point = recent(manager.location) { finish(point); return }
+            expire(after: 3)
+            manager.requestLocation()
+        case .notDetermined: break
+        default: finish(nil)
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { locate() }
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        finish(recent(locations.last))
+    }
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { finish(nil) }
+
+    func finish(_ point: CLLocationCoordinate2D?) {
+        timeout?.cancel()
+        timeout = nil
+        manager.stopUpdatingLocation()
+        let callback = pending
+        pending = nil
+        callback?(point)
+    }
+}
+
 
 #if os(macOS)
 private typealias MapContainer = NSView
@@ -614,6 +683,8 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
     private var makingCopy = false
     @Published var pairing = false
     private var pairingReply: ((Any?, String?) -> Void)?
+    private lazy var placeOrigin = PlaceOrigin()
+    private var placeGeneration = 0
     private var placeSearch: MKLocalSearch?
     private var memoryMap: MemoryMap?
     private weak var webView: WKWebView?
@@ -630,10 +701,10 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         }
         let extensions = audio ? ["m4a", "wav", "mp3"] : ["jpeg", "jpg", "png", "heic", "gif"]
         let panel = NSOpenPanel()
-        panel.title = audio ? "Choose audio" : "Choose picture"
+        panel.title = audio ? "Choose audio" : "Choose photos"
         panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
         panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = !audio
         if !audio { _ = JournalMedia.warmEncoder }
         attachmentPanel = panel
         panel.animationBehavior = .none
@@ -643,28 +714,30 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         panel.beginSheetModal(for: window) { [weak self] result in
             panel.orderOut(nil)
             if self?.attachmentPanel === panel { self?.attachmentPanel = nil }
-            guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
+            guard result == .OK else { reply(["cancelled":true], nil); return }
             let selected = String(Int(Date().timeIntervalSince1970 * 1000))
-            let ext = url.pathExtension.lowercased()
-            guard extensions.contains(ext) else { reply(["error":"format"], nil); return }
-            // Start reading in the selection callback, even if AppKit is
-            // still processing the panel close on the main run loop.
-            let loading = Task.detached(priority:.userInitiated) { () throws -> [String:String] in
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
-                guard info.isRegularFile == true, let size = info.fileSize,
-                      (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
-                let data = try Data(contentsOf:url)
-                guard data.count == size else { throw JournalError.storage }
-                let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
-                // Let the editor persist the change while preparePhoto requests
-                // the compact preview. The original is already on disk.
-                return ["selected":selected,"name":name]
+            let urls = panel.urls
+            let loading = Task.detached(priority:.userInitiated) {
+                urls.map { url -> [String:String] in
+                    let ext = url.pathExtension.lowercased()
+                    guard extensions.contains(ext) else { return ["error":"format"] }
+                    do {
+                        let access = url.startAccessingSecurityScopedResource()
+                        defer { if access { url.stopAccessingSecurityScopedResource() } }
+                        let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
+                        guard info.isRegularFile == true, let size = info.fileSize,
+                              (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
+                        let data = try Data(contentsOf:url)
+                        guard data.count == size else { throw JournalError.storage }
+                        let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
+                        // Let the editor persist the change while preparePhoto requests
+                        // the compact preview. The original is already on disk.
+                        return ["selected":selected,"name":name]
+                    } catch { return ["error":"read"] }
+                }
             }
             Task(priority:.userInitiated) {
-                do { reply(try await loading.value, nil) }
-                catch { reply(nil, "Cannot read attachment") }
+                reply(["items":await loading.value], nil)
             }
         }
     }
@@ -810,28 +883,44 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         if op == "searchPlace" {
             guard active, let query = input["query"] as? String, (2...200).contains(query.count)
             else { replyHandler(nil, "invalid search"); return }
+            placeGeneration += 1
+            let generation = placeGeneration
             placeSearch?.cancel()
-            let request = MKLocalSearch.Request()
-            request.naturalLanguageQuery = query
-            request.resultTypes = [.address, .pointOfInterest]
-            let search = MKLocalSearch(request: request)
-            placeSearch = search
-            Task { @MainActor in
-                defer { if placeSearch === search { placeSearch = nil } }
-                do {
-                    let response = try await search.start()
-                    guard active, placeSearch === search else { replyHandler(nil, "inactive"); return }
-                    let rows = response.mapItems.prefix(6).map { item -> [String:Any] in
-                        let point = item.placemark.coordinate
-                        let address = item.placemark.title ?? ""
-                        let title = item.name ?? ""
-                        let label = address.hasPrefix(title) ? address : [title,address].filter { !$0.isEmpty }.joined(separator: ", ")
-                        return ["placeName":label, "latitude":point.latitude, "longitude":point.longitude]
-                    }
-                    replyHandler(rows, nil)
-                } catch let error as MKError where error.code == .placemarkNotFound {
-                    replyHandler([], nil)
-                } catch { replyHandler(nil, "search unavailable") }
+            placeSearch = nil
+            let run: (CLLocationCoordinate2D?) -> Void = { [self] point in
+                guard generation == placeGeneration else { replyHandler(nil, "superseded"); return }
+                let request = MKLocalSearch.Request()
+                request.naturalLanguageQuery = query
+                request.resultTypes = [.address, .pointOfInterest]
+                // MapKit treats the region as a hint, so distant matches remain eligible.
+                if let point {
+                    request.region = MKCoordinateRegion(center: point, latitudinalMeters: 80000, longitudinalMeters: 80000)
+                }
+                let search = MKLocalSearch(request: request)
+                placeSearch = search
+                Task { @MainActor in
+                    defer { if placeSearch === search { placeSearch = nil } }
+                    do {
+                        let response = try await search.start()
+                        guard active, placeSearch === search else { replyHandler(nil, "inactive"); return }
+                        let rows = response.mapItems.prefix(6).map { item -> [String:Any] in
+                            let point = item.placemark.coordinate
+                            let address = item.placemark.title ?? ""
+                            let title = item.name ?? ""
+                            let label = address.hasPrefix(title) ? address : [title,address].filter { !$0.isEmpty }.joined(separator: ", ")
+                            return ["placeName":label, "latitude":point.latitude, "longitude":point.longitude]
+                        }
+                        replyHandler(rows, nil)
+                    } catch let error as MKError where error.code == .placemarkNotFound {
+                        replyHandler([], nil)
+                    } catch { replyHandler(nil, "search unavailable") }
+                }
+            }
+            if input["worldwide"] as? Bool == true {
+                placeOrigin.finish(nil)
+                run(nil)
+            } else {
+                placeOrigin.resolve(run)
             }
             return
         }

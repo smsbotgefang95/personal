@@ -4,7 +4,7 @@ window.LifeFocus = function lifeFocus({
   cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-  drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify,
+  drafts,draftsReadable,persistDrafts,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify,
 }) {
   const statuses=['Unfinished','Partially completed','Completed','Rescheduled','Released']
   const {morning,evening,steps,ahead}=Journal.dailyPrompts
@@ -24,8 +24,8 @@ window.LifeFocus = function lifeFocus({
   const intentions=day?.items||[]
   const cycle=activeCycle(cycles(),date)
   const number=cycle&&cycleWeek(cycle,date)
-  const options=cycle?.goals.flatMap((g,i)=>g.tactics.filter(t=>t.weeks.includes(number)).map(t=>({
-    key:[cycle.id,cycle.start,number,t.id].join('/'),label:'Goal '+(i+1)+' · '+t.title,t
+  const options=cycle?.goals.flatMap(g=>g.tactics.filter(t=>t.weeks.includes(number)).map(t=>({
+    key:[cycle.id,cycle.start,number,t.id].join('/'),label:t.title,t
   })))||[]
   function dailyScore(){
     const done=intentions.filter(x=>x.status==='Completed').length
@@ -41,10 +41,10 @@ window.LifeFocus = function lifeFocus({
   const row=html=>`<div class="le-row">${html}</div>`
   const fold=(label,body,expanded=false)=>`<details class="pg-fold"${expanded?' open':''}><summary>${esc(label)}</summary>${body}</details>`
   const items=(xs,fn,empty)=>xs.length?xs.map(fn).join(''):note(empty)
-  const pick=(name,title,list,value='',placeholder='Independent')=>{
+  const pick=(name,title,list,value='',placeholder='Independent',hideTitle=false)=>{
     const choices=placeholder?[[ '',placeholder ],...list]:[...list]
     if(value && !choices.some(([k])=>k===value)) choices.push([value,'Earlier link · keep'])
-    return `<label class="le-field">${esc(title)}<select name="${name}">${choices.map(([k,v])=>
+    return `<label class="le-field">${hideTitle?'':esc(title)}<select name="${name}"${hideTitle?' aria-label="'+esc(title)+'"':''}>${choices.map(([k,v])=>
       `<option value="${esc(k)}" ${value===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`
   }
   const titleIcon = view==='fwWeek'?'🎯':view==='fwDay'?'☀️':undefined
@@ -195,8 +195,8 @@ window.LifeFocus = function lifeFocus({
   }
   function form(body,label) {
     return `<form id="fw-form" class="le-form">${body}
-      <p class="le-mini" id="fw-draft" role="status">${!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
-      <p class="le-error" role="alert"></p>${row(button('fwSave',label,'','le-go')+(inline?open('fwEvening','Daily Review',date):button('back','Back'))+
+      <p class="le-mini" id="fw-draft" role="status">${inline?(draft?'Saving…':'✓ All changes saved'):!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
+      <p class="le-error" role="alert"></p>${row((inline?open('fwEvening','Daily Review',date,'le-go')+'<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')
@@ -220,7 +220,7 @@ window.LifeFocus = function lifeFocus({
   const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function todayIntentions(){
     state.focusBase=draft?draft.base:store[key]||null
-    return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+dailyScore()+planner(state.focusBase)+'</section>'
+    return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+planner(state.focusBase)+'</section>'
   }
   // Index the original records so progress and links follow each draft move.
   const order=view==='fwDay'&&/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
@@ -241,7 +241,7 @@ window.LifeFocus = function lifeFocus({
     const carry=isWeek?earlier().filter(x=>!list.some(y=>y.fromPriority===x.id)):[]
     const fields=[0,1,2].map(i=>{
       const x=list[order[i]]||(i===slot?{goal:state.fromGoal,title:seedTitle}:{})
-      const name=isWeek?'Priority '+(i+1):i?'Intention '+(i+1):
+      const name=isWeek?'Priority '+(i+1):inline?String(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
       const moves=isWeek?'':moveButtons(i)
       if(!isWeek&&x.status==='Rescheduled')return '<div class="fw-slot">'+moves+Journal.reviewPrompt(name,esc,titleIcon)+
@@ -252,8 +252,10 @@ window.LifeFocus = function lifeFocus({
       const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
       return `<div class="fw-slot">${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
-        ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent intention')}
-        ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',x.status==='Completed'?'✓ Completed':'Mark complete','le-link',order[i],'aria-pressed="'+(x.status==='Completed')+'"'):''}
+        ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent',inline)}
+        ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
+          '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',15):'')+'</span>',
+          'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
@@ -279,7 +281,7 @@ window.LifeFocus = function lifeFocus({
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     const savedAnswers=isWeek&&!stale?planAnswers(latest,ahead):''
-    if(inline)return stale+note('Completing a linked intention also checks its weekly tactic. Adjust weekly checks separately.')+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save intentions')
+    if(inline)return stale+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday)
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
@@ -398,21 +400,15 @@ window.LifeFocus = function lifeFocus({
     if(saved) return open('fwAlign','Evening alignment summary')+box('Saved to your journal',eveningSummary()+link('edit','Edit journal entry',saved.id))
     if(date>now) return note('Come back on this date to reflect.')
     if(data.events.some(e=>e.id==='daily-'+date)) return note('An entry already exists for this date. Check archived or hidden entries.')
-    const summary=dailyScore()+items(intentions,describe,'You can reflect without planning your morning.')+
-      planAnswers(day,morning)
     // Keep each prompt at its original index so drafts, lessons and next steps still round-trip.
     const questions=[...evening,...steps]
     const question=i=>text('answer'+i,questions[i],'',true)
     const answered=i=>!!draft?.fields?.['answer'+i]
-    const others=evening.map((_,i)=>i).filter(i=>i!==featuredPrompt&&!retiredPrompts.includes(i))
     const nextSteps=steps.map((_,i)=>evening.length+i)
-    return form(question(featuredPrompt)+
+    return form(question(featuredPrompt)+question(1)+
       retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
-      fold('More reflection questions',others.map(question).join(''),others.some(answered))+
       (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''),
-      'Save to journal')+
-      fold('My morning & evening summary',summary+row(open('fwTrack','Update follow-through')+
-        open('fwAlign','Compare plans, time & reflection')))
+      'Save to journal')
   }
   function track() {
     const cards=dailyScore()+items(intentions,(x,i)=>{
@@ -494,6 +490,14 @@ window.LifeFocus = function lifeFocus({
       }
     }
     for(const el of form.querySelectorAll('select[name^=tacticLink]'))el.onchange()
+    if(inline&&draft){
+      if(failedIntentions.has(draft))saveFailed()
+      else scheduleIntentions(draftKey,draft)
+    }
+  }
+  function saveFailed(){
+    document.getElementById('fw-draft').textContent='Save failed'
+    document.getElementById('fw-retry').hidden=false
   }
   function formValues(form) {
     const values=new FormData(form)
@@ -529,6 +533,17 @@ window.LifeFocus = function lifeFocus({
     }
     drafts[draftKey]={id:'',areas:[],originalAreas:[],base:state.focusBase,fields:Object.fromEntries(values),carry:values.getAll('carry')}
     const status=document.getElementById('fw-draft')
+    if(inline){
+      status.textContent='Saving…'
+      document.getElementById('fw-retry').hidden=true
+      form.querySelector('.le-error').textContent=''
+      const pending=drafts[draftKey]
+      scheduleIntentions(draftKey,pending)
+      persistDrafts().then(ok=>{
+        if(!ok&&drafts[draftKey]===pending)form.querySelector('.le-error').textContent='Local draft unavailable. Stay here until saved.'
+      })
+      return
+    }
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
   async function clear() {
@@ -672,7 +687,19 @@ window.LifeFocus = function lifeFocus({
       delete state.discarding
       if(!Journal.validDate(value)||value<'0001-01-08'||value>'9999-12-24') return
       state.ref=value
-    } else if(action==='fwSave') return save()
+    } else if(action==='fwSave'){
+      if(!inline)return save()
+      const pending=drafts[draftKey]
+      document.getElementById('fw-draft').textContent='Saving…'
+      document.getElementById('fw-retry').hidden=true
+      try {await save()} finally {
+        if(pending&&drafts[draftKey]===pending){
+          failedIntentions.add(pending)
+          if(formEl())saveFailed()
+        }
+      }
+      return
+    }
     else if(action==='fwDiscard') {
       if(state.discarding!==draftKey) {state.discarding=draftKey;return render()}
       await clear()
