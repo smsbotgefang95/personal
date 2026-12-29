@@ -426,7 +426,7 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
       row(notices.slice(0,4).join(''))+
       (notices.length>4?fold('More connections',row(notices.slice(4).join(''))):'')+'</section>'
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='rcCareerFilter'){
       const group=document.getElementById('rc-career-'+v.split(':')[0])
       const buttons=group.querySelectorAll('[data-tag]')
@@ -519,7 +519,9 @@ window.LifeRelationships=function({journalPerson = p=>p,state,getState,data,stor
         if(x.memory&&(x.memory!==state.base?.memory||x.person!==name(state.base?.person))&&!byPerson(x.person).some(s=>s.id===x.memory)) return notify('Choose a memory with this person.')
         if(state.base){const {history,...previous}=state.base;x.history=[previous,...history]}
         x.updated=now
-        if(!await savePlanEdit({type:'relationship',id:key,before:state.base,value:x})) return
+        const op={type:'relationship',id:key,before:state.base,value:x}
+        if(prepare)return prepare(op)
+        if(!await savePlanEdit(op)) return
       } else if(!state.confirmDiscard){
         state.confirmDiscard=true
         document.querySelector('[data-do=rcDiscard]').textContent='Confirm discard'

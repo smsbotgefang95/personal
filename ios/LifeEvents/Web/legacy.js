@@ -740,7 +740,7 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
     return '<section class="lc-box pv-summary">'+link('legacy','My Life Story & Legacy')+
       (parts.length?row(parts.join('')):note('Collect chapters, lessons and letters in your own time.'))+'</section>'
   }
-  async function act(a,v){
+  async function act(a,v,prepare){
     if(a==='lsBook'){
       if(window.LifeJournalWeb||v&&(!validBook(v)||db[id]?.bookLink!==v))return
       try{
@@ -921,7 +921,9 @@ window.LifeLegacy=function({learningAreas=[],adjacentReview,reviewPeriod,rhythms
         if(x.end&&(!Journal.validDate(x.end)||x.end<x.date)) return status.textContent='Choose an end date on or after the start.'
         if(x.revisit&&!Journal.validDate(x.revisit)) return status.textContent='Choose a valid revisit date.'
         if(x.kind==='letters'&&!x.body.trim()) return status.textContent='Write your letter before saving.'
-        if(!await savePlanEdit({type:'legacy',id,before:state.base,value:x})) return
+        const op={type:'legacy',id,before:state.base,value:x}
+        if(prepare)return prepare(op)
+        if(!await savePlanEdit(op)) return
       } else if(!state.confirmDiscard){
         state.confirmDiscard=true
         document.querySelector('[data-do=lsDiscard]').textContent='Confirm discard'

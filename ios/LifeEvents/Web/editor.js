@@ -179,7 +179,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const notes = field('notes', decision ? 'Notes' : 'Event', decision ? 'What stood out?' : '', decision ? 5 : 10)
     const people = '<div id="le-people"></div>'
     return `${field('title', decision ? 'Decision' : 'Title', decision ? 'What did you decide?' : 'Title')}
-   ${inline ? draftStatus() : ''}
+   ${inline || decision ? draftStatus() : ''}
    ${decision ? dates + people : notes + '<div class="page-extras" hidden></div><section class="page-options le-form" hidden>' + field('journalPlace','Location','Place or address')}
    ${field('entryTags', 'Tags')}
    ${decision ? '' : people}

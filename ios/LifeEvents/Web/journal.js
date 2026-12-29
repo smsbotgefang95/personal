@@ -1384,18 +1384,20 @@
     drafts['wb:'+state.ref]={id:state.ref,areas:[],originalAreas:[],fields:x,base:state.base}
     return persistDrafts()
   }
-  async function wellAction(action,value){
+  async function wellAction(action,value,prepare){
     if(action==='wbWellbeing'||action==='wbMeaning') change(action)
     else if(action==='wbCollection'){state.collection=value;state.limit=20}
     else if(action==='wbMore'){state.limit=(state.limit||20)+20;return render(scroller.scrollTop)}
     else if(action==='wbSave'||action==='wbDiscard'){
       const key='wb:'+state.ref
       if(action==='wbSave'){
-        void wellDraft()
+        if(!prepare)void wellDraft()
         const x=state.fields
         if(!x.answers.some(Boolean)&&!x.lists.length&&!x.note.trim()) return notify('Choose an observation or write a note first.')
         if(x.kind==='moment'&&!stories.some(s=>s.id===x.source)) return notify('Memory unavailable.')
-        if(!await savePlanEdit({type:'wellness',id:state.ref,before:state.base,value:JSON.parse(JSON.stringify(x))}))return
+        const op={type:'wellness',id:state.ref,before:state.base,value:JSON.parse(JSON.stringify(x))}
+        if(prepare)return prepare(op)
+        if(!await savePlanEdit(op))return
       }
       delete drafts[key]
       if(!await persistDrafts())notify('Could not clear the local draft.')
@@ -1649,7 +1651,7 @@
     cover(template?'Design my week':'Life Alignment Review',x.title)
     const links=Object.entries(rhythmSources()).map(([label,items])=>'<details class="lc-box"><summary>'+esc(label)+'</summary>'+
       (items.map(s=>'<label class="fw-choice"><input type="checkbox" value="'+esc(s.key)+'" '+(x.refs.includes(s.key)?'checked':'')+'>'+esc(s.title)+'</label>').join('')||rhythmNote('Nothing to link yet.'))+'</details>').join('')
-    return wellBox('<div id="rh-fields" class="le-form">'+rhythmNote('Every prompt is optional. Changes stay in a local draft until saved.')+
+    return wellBox('<div id="rh-fields" class="le-form">'+rhythmNote('Every prompt is optional.')+
       (template?'<label class="le-field">Rhythm name<input name="rhTitle" value="'+esc(x.title)+'"></label>':'')+
       labels.map((label,i)=>(!template&&(i===0||i===5)?'<h3>'+(i?'Looking forward':'Looking back')+'</h3>':'')+
         '<label class="le-field">'+esc(label)+'<textarea rows="2" name="rh'+i+'">'+esc(x.answers[i])+'</textarea></label>').join('')+
@@ -1670,7 +1672,7 @@
     drafts['rh:'+state.ref]={id:state.ref,areas:[],originalAreas:[],fields:state.rhFields,base:state.rhBase}
     persistDrafts().then(ok=>{if(!ok)notify('Could not store the draft on this device.')})
   }
-  async function rhythmAction(action,value){
+  async function rhythmAction(action,value,prepare){
     const db=rhythmData()
     if(action==='rhWeek'||action==='rhIdeal')change(action)
     else if(action==='rhReview'){
@@ -1705,7 +1707,9 @@
         rhythmRead()
         const x=state.rhFields
         if(!x.title.trim()||(!x.answers.some(Boolean)&&(!state.ref.startsWith('template:')||!x.refs.length)))return notify(state.ref.startsWith('template:')?'Keep a name and add an intention or link.':'Write at least one answer to save this review.')
-        if(!await savePlanEdit({type:'rhythm',id:state.ref,before:state.rhBase,value:JSON.parse(JSON.stringify(x))}))return
+        const op={type:'rhythm',id:state.ref,before:state.rhBase,value:JSON.parse(JSON.stringify(x))}
+        if(prepare)return prepare(op)
+        if(!await savePlanEdit(op))return
       }
       delete drafts['rh:'+state.ref]
       if(!await persistDrafts())notify('Could not clear the local draft.')
@@ -2112,6 +2116,218 @@
     } else if (el.name) state.values[el.name] = el.value
     state.sourcesOpen = $('#le-plan-links')?.open
   }
+  // Share validation and operation construction with the explicit save actions.
+  // Keep the live controls mounted, including the caret and any composed text.
+  const writingForms={
+    pvEditor:['#pv-form','pvSave','values:','base'],
+    rcEditor:['#rc-form','rcSave','rc:','base'],
+    lsEditor:['#ls-form','lsSave','ls:','base'],
+    wbEditor:['#wb-fields','wbSave','wb:','base'],
+    rhEditor:['#rh-fields','rhSave','rh:','rhBase'],
+    fwDay:['#fw-form','fwSave','focus:fwDay:','focusBase'],
+    fwWeek:['#fw-form','fwSave','focus:fwWeek:','focusBase']
+  }
+  function writingSpec(){
+    if(state.editVision)return ['#le-plan-form','goalSave','vision:','original']
+    if(state.view==='rhEditor' && state.ref.startsWith('template:'))return
+    if(state.view==='lsEditor' && !['chapters','turns','achievements','challenges','wisdom','letters'].includes(state.initial?.kind))return
+    return writingForms[state.view]
+  }
+  function activeWriting(){
+    const spec=writingSpec()
+    return spec && main.querySelector(spec[0])
+  }
+  function writingAction(){return writingSpec()?.[1]}
+  function writingKey(){
+    const date=Journal.validDate(state.ref)?state.ref:today()
+    const id=state.editVision || (state.view==='fwWeek'?reviewPeriod('Weekly',date).start:state.view==='fwDay'?date:state.ref)
+    return writingSpec()[2]+id
+  }
+  let writingTimer,writingPending
+  function cancelWriting(){
+    clearTimeout(writingTimer)
+    writingTimer=null
+  }
+  function writingStatus(form,message){
+    let status=form.querySelector('[data-writing-status]')
+    if(!status){
+      status=document.createElement('small')
+      status.dataset.writingStatus=''
+      status.setAttribute('role','status')
+      form.append(status)
+    }
+    status.textContent=message
+  }
+  function scheduleWriting(event){
+    const form=activeWriting()
+    if(!form?.contains(event.target)||event.target.type==='search')return
+    const draft=drafts[writingKey()]
+    if(!draft)return
+    cancelWriting()
+    const discard=form.querySelector('[data-do$="Discard"]')
+    if(discard)discard.hidden=false
+    if(event.isComposing||composing)return
+    // Moving items to another week and sending a letter reply are explicit actions.
+    if(draft.carry?.length || draft.fields.response?.trim() || draft.reordered){
+      writingStatus(form,'Draft only · Save to confirm')
+      return
+    }
+    writingStatus(form,'Saving…')
+    writingTimer=setTimeout(()=>{
+      if(activeWriting()===form && drafts[writingKey()]===draft)flushWriting()
+      else cancelWriting()
+    },750)
+  }
+  function flushWriting(){
+    cancelWriting()
+    if(writingPending)return writingPending.then(flushWriting)
+    const form=activeWriting()
+    if(!form || composing)return
+    const key=writingKey(), draft=drafts[key], screen=state
+    if(!draft)return
+    const base=writingSpec()[3]
+    let accepted=false
+    async function commit(op){
+      const value=op?.type==='focus'?op.value[op.id]:op?.value
+      if(op){
+        // One history checkpoint per editing session, not one per typing pause.
+        if(form.lastWritten===screen[base] && screen[base]){
+          for(const field of ['history','versions'])if(value[field])value[field]=screen[base][field]||[]
+        }
+        if(!Journal.equal(op.value,op.before)){
+          if(Journal.project({data:replica.view.data,pending:[op]}).conflicts.length){
+            writingStatus(form,'Record changed · Draft kept for review')
+            accepted=true
+            return
+          }
+          await replica.enqueue(op)
+          if(!browser)replica.sync()
+        }
+        form.lastWritten=screen[base]=value
+        if(screen.view==='lsEditor'||screen.view==='rcEditor')screen.initial=value
+        if(drafts[key])drafts[key].base=value
+      }
+      accepted=true
+      if(drafts[key]===draft){
+        delete drafts[key]
+        writingStatus(form,'Saved')
+        const save=form.querySelector('[data-do="'+writingAction()+'"]')
+        if(save)save.textContent='Done'
+        const discard=form.querySelector('[data-do$="Discard"]')
+        if(discard)discard.hidden=true
+        for(const el of form.querySelectorAll('#pv-status,#ls-status,#fw-draft,.le-error'))el.textContent=''
+      }
+      if(!await persistDrafts())notify('Could not update the local draft.')
+    }
+    async function write(){
+      switch(writingAction()){
+        case 'goalSave':return saveVision(commit)
+        case 'pvSave':return lifeValues().save(commit)
+        case 'rcSave':return relationships().act('rcSave','',commit)
+        case 'lsSave':return legacy().act('lsSave','',commit)
+        case 'fwSave':return lifeFocus().act('fwSave','',commit)
+        case 'wbSave':return wellAction('wbSave','',commit)
+        case 'rhSave':return rhythmAction('rhSave','',commit)
+      }
+    }
+    writingPending=write().then(()=>{
+      if(!accepted && drafts[key]===draft)writingStatus(form,'Incomplete · Check required fields')
+    }).catch(()=>{
+      writingStatus(form,'Not saved · Try Save again')
+    }).finally(()=>{writingPending=null})
+    return writingPending
+  }
+  window.addEventListener('pagehide',()=>{if(writingTimer)flushWriting()})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && writingTimer)flushWriting()})
+
+  // Scope unfinished forms to their parent record, period and operation.
+  function localFormKey(form){
+    const e=state.cycleEdit
+    if(form.id==='tw-form')return JSON.stringify(['cycle',e.before?.id||e.source?.id||'new',e.kind,
+      e.kind==='tactic'||!e.add?e.goal?.id:'',e.add?'new':e.tactic?.id])
+    if(form.id==='lc-focus')return state.editFocus.key
+    if(form.id==='pg-lesson')return 'lesson:'+state.ref
+    return JSON.stringify([state.view,state.original?state.ref:'new',state.key,state.fromGoal,
+      state.original?null:state.values?.parentGoal,state.original?null:state.values?.linkedIds])
+  }
+  function clearFormDraft(){
+    const key=main.querySelector('[data-local-form]')?.dataset.localForm
+    if(!key||!drafts[key])return
+    delete drafts[key]
+    persistDrafts().then(ok=>{if(!ok)notify('Could not clear the local draft.')})
+  }
+  function mountFormDraft(){
+    const form=main.querySelector('#tw-form,#le-plan-form,#pg-lesson,#lc-focus')
+    if(!form)return
+    const key=state.editVision?writingKey():'form:'+localFormKey(form)
+    form.dataset.localForm=key
+    const old=drafts[key]
+    const fields=()=>Array.from(form.elements).filter(el=>el.name && el.type!=='search' && el.type!=='button')
+    const snapshot=()=>fields().map(el=>[el.name,el.value,el.checked??null])
+    const initial=snapshot()
+    function restore(saved){
+      const seen=new Map()
+      for(const [name,value,checked] of saved.fields.controls){
+        const index=seen.get(name)||0
+        seen.set(name,index+1)
+        const controls=fields().filter(el=>el.name===name)
+        const el=controls[index]
+        if(!el)continue
+        if(['radio','checkbox'].includes(el.type)){
+          const option=controls.find(x=>x.value===value)
+          if(option)option.checked=checked
+        }else el.value=value
+        if(name==='steps'||name==='horizon')rememberPlanInput(el)
+      }
+      if(form.id==='pg-lesson')state.application=readApplication()
+      if(form.id==='lc-focus')state.editFocus.items=new FormData(form).getAll('priority')
+      if(saved.links && state.links){
+        state.links=new Set(saved.links)
+        $('#le-sources').innerHTML=planSources()
+        $('#le-linked-count').textContent=state.links.size
+      }
+      if(form.elements.mode)form.querySelector('.cr-choices').hidden=form.elements.mode.value!=='copy'
+      writingStatus(form,'Draft restored · Check before saving')
+    }
+    if(old?.fields?.controls){
+      if(Journal.equal(old.initial,initial))restore(old)
+      else{
+        const button=document.createElement('button')
+        button.type='button'
+        button.textContent='Restore earlier draft · Saved record changed'
+        button.onclick=()=>{restore(old);button.remove()}
+        form.prepend(button)
+      }
+    }
+    function capture(event){
+      if(event.target.type==='search')return
+      if(event.target.hasAttribute('data-source'))rememberPlanInput(event.target)
+      if(event.target.name==='steps')rememberPlanInput(event.target)
+      const pending=drafts[key]={id:key,areas:[],originalAreas:[],fields:{controls:snapshot()},
+        links:state.links?[...state.links]:null,initial:initial}
+      persistDrafts().then(ok=>{
+        if(drafts[key]!==pending)return
+        if(!ok)writingStatus(form,'Draft unavailable · Save before leaving')
+        else if(!state.editVision)writingStatus(form,'Draft saved on this device')
+      })
+    }
+    if(!state.editVision){
+      const discard=document.createElement('button')
+      discard.type='button'
+      discard.className='le-ghost'
+      discard.hidden=!old
+      discard.textContent='Discard draft'
+      discard.onclick=()=>{
+        if(discard.textContent==='Discard draft'){discard.textContent='Confirm discard';return}
+        clearFormDraft()
+        run(form.id==='lc-focus'?'focusCancel':'back')
+      }
+      form.append(discard)
+      form.addEventListener('input',()=>{discard.hidden=false;discard.textContent='Discard draft'})
+    }
+    form.addEventListener('input',capture)
+    form.addEventListener('change',capture)
+  }
   async function savePlanEdit(operation,background=false) {
     saving = true
     if(!background)main.inert = true
@@ -2172,6 +2388,7 @@
       if (!Journal.equal(state.original,plan)) operation = Journal.commitment(id,state.original,preserveTerms(state.original,plan))
     }
     if (operation && !await savePlanEdit(operation)) return
+    clearFormDraft()
     undo()
     if (!['commitments','dashSection'].includes(state.view)) change('commitments')
     render()
@@ -2602,11 +2819,11 @@
     const {id,before,fields:value}=draft
     weeklySaving.add(key)
     try{
-      if(!Journal.equal(before,value) && !await savePlanEdit({type:'cycleReview',id,before,value},true)){
-        if(state.view==='weeklyReview' && state.review?.key===key)main.querySelector('.wr-status').innerHTML=weeklyRetry()
+      if(!Journal.equal(before,value) && !await savePlanEdit({type:key.startsWith('finalReview:')?'finalReview':'cycleReview',id,before,value},true)){
+        if(state.review?.key===key)main.querySelector('.wr-status').innerHTML=weeklyRetry()
         return
       }
-      if(state.view==='weeklyReview' && state.review?.key===key){
+      if(state.review?.key===key){
         state.review.before=value
         if(drafts[key]===draft)main.querySelector('.wr-status').textContent='Review saved'
       }
@@ -2629,17 +2846,9 @@
     weeklyTimers.set(key,setTimeout(()=>saveWeekly(key),350))
   }
   function reviewSaveRow(draft,saved){
-    return '<div class="le-split"><span class="wr-status" role="status">'+
-      (draft?'Unsaved changes':saved?'Review saved':'')+'</span>'+btn('saveCycleReview','Save Review','le-go')+'</div>'
-  }
-  async function saveCycleReview(){
-    if(state.view==='weeklyReview')return saveWeekly(state.review.key)
-    const screen=state, {id,key,before}=state.review
-    const value=reviewFields()
-    if(!Journal.equal(before,value) && !await savePlanEdit({type:state.view==='finalReview'?'finalReview':'cycleReview',id,before,value}))return
-    delete drafts[key]
-    if(!await persistDrafts())notify('Could not clear the local draft.')
-    if(state===screen)render(scroller.scrollTop)
+    const key=state.review.key
+    return '<div class="wr-status" role="status">'+
+      (draft?(weeklyTimers.has(key)||weeklySaving.has(key)?'Saving…':weeklyRetry()):saved?'Review saved':'')+'</div>'
   }
   async function scoreCheck(id){
     const {plan,week,tasks}=state.score
@@ -2750,6 +2959,7 @@
     }
     next.goals=Journal.splitTactics(next).goals
     if(!Journal.equal(before,next) && !await savePlanEdit({type:'twelveWeekPlan',id:plan.id,before,value:next}))return
+    clearFormDraft()
     undo()
     if(state.view==='finalReview')change('twelveWeekPlan',plan.id)
     else state.ref=plan.id
@@ -2769,7 +2979,7 @@
       '<label class="le-field">'+(near?'What does my life look like in three years?':'What kind of life do I ultimately want to live?')+
       '<textarea name="title" rows="6" required>'+esc(p.title||'')+'</textarea></label>'+
       (near?'':'<label class="le-field">Why it matters (optional)<textarea name="why" rows="4">'+esc(p.why||'')+'</textarea></label>')+
-      '<p class="le-error" role="alert"></p><div class="le-row">'+btn('back','Cancel','le-ghost')+btn('goalSave','Save','le-go')+'</div></form>'
+      '<p class="le-error" role="alert"></p><div class="le-row">'+btn('back','Back','le-ghost')+btn('goalSave','Save','le-go')+'</div></form>'
   }
   function lifeVision() {
     cover('Life Vision','The life I want to live')
@@ -2792,7 +3002,7 @@
       (state.editVision?'':'<div class="le-row">'+link('pvEdit','Mission','principle-mission')+link('twelveWeekPlan','View 12-Week Plan')+
         (['vision','vision36'].some(id=>visionRecord(id)?.history?.length)?link('vision','Vision history','history'):'')+'</div>')+'</div>'
   }
-  async function saveVision() {
+  async function saveVision(prepare) {
     const id=state.editVision, before=state.original
     const form=$('#le-plan-form')
     const fail = message => { form.querySelector('.le-error').textContent=message }
@@ -2809,8 +3019,12 @@
     }
     if (!Journal.equal(old,next)) {
       const value={...next,changed:today(),history:before?[{...old,changed},...history]:[]}
-      if (!await savePlanEdit({type:id==='vision'?'goal':'vision36',id,before,value})) return
+      const op={type:id==='vision'?'goal':'vision36',id,before,value}
+      if(prepare)return prepare(op)
+      if (!await savePlanEdit(op)) return
     }
+    if(prepare)return prepare(null)
+    clearFormDraft()
     undo()
     render(state.offset)
   }
@@ -2960,6 +3174,7 @@
       const value = {...next,changed:today(),history:before?[{...old,changed},...history]:[]}
       if (!await savePlanEdit({type:'goal',id,before,value})) return
     }
+    clearFormDraft()
     undo()
     if (state.view==='vision' && fields.horizon && (Object.hasOwn(goalLabels,state.ref) ||
         (state.ref==='goals' && actionPeriods.includes(fields.horizon)))) {
@@ -4588,6 +4803,8 @@
   // Older tools may no longer be in navigation. Keep their local drafts recoverable.
   function recoverToolDrafts(){
     const links=Object.entries(drafts).map(([key,draft])=>{
+      if (key==='decision:new') return link('decide','Continue decision draft')
+      if (key.startsWith('decision:') && get(draft.id))return link('edit','Continue decision · '+get(draft.id).title,draft.id)
       if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
       if (key==='lifePlan') return link(key,'Continue priority plan')
       if (key.startsWith('dream:')) return link('drEdit','Continue dream · '+(draft.fields.title||'Untitled'),key.slice(6))
@@ -5471,6 +5688,8 @@
     const item = ['edit', 'lesson'].includes(mode) ? get(state.ref) : undefined
     const journal = isJournalEditor()
     if (journal || inlineMemory()) draftKey = item ? 'edit:' + item.id : state.seed?.reviewPeriod ? reviewKey(state.seed.reviewPeriod) : 'new'
+    if(mode==='new' && state.seed?.decision)draftKey='decision:new'
+    if(mode==='edit' && item?.raw.decision)draftKey='decision:'+item.id
     const draft = draftKey && drafts[draftKey]
     if (draft) {
       for (const name of [...draft.originalAreas, ...draft.areas])
@@ -5728,7 +5947,8 @@
         el.textContent = PeopleMerge.resolve(data,name)
       }
     }
-    if(state.view==='weeklyReview' && document.activeElement?.closest('.wr-fields'))return
+    if(['weeklyReview','finalReview'].includes(state.view) && document.activeElement?.closest('.wr-fields, .cr-outcome'))return
+    if(activeWriting() || main.querySelector('[data-local-form]'))return
     if ((state.view==='fwEvening'&&$('#fw-form')) || renameField?.isConnected || saving || editor || state.editVision || state.cycleEdit || ['lifeAssessment','lifePlan','lsEditor','bkBuilder','haEditor','fiEditor','xpEditor','drEditor','rhEditor','wbEditor','ttPlan','ttMap'].includes(state.view)) return
     if (state.view === 'merge' && renderedCache !== replica.cache && $('#lm-confirm'))
       state.mergeMessage = 'Your journal changed. Review the latest memories before confirming again.'
@@ -5927,6 +6147,7 @@
     relatedWork=null
     main.innerHTML = renderers[v]()
     if (v==='twelveWeekPlan') mountCycle()
+    mountFormDraft()
     if (v === 'tagManager') {
       manager().filterBrowser()
       for (const el of main.querySelectorAll('[data-tm-art]')) paintTagArea(el,el.dataset.tmArt)
@@ -6121,6 +6342,14 @@
   }
   async function act(action, value = '') {
     if (saving) return
+    if(writingTimer || writingPending){
+      if(/Discard$/.test(action)||writingAction()===action)cancelWriting()
+      if(writingPending)await writingPending
+      if(writingTimer)await flushWriting()
+    }
+    const writing=activeWriting()
+    if(writing?.lastWritten && action===writingAction() && !drafts[writingKey()] &&
+       ['pvSave','lsSave','rcSave','rhSave','wbSave','goalSave'].includes(action))action='back'
     if(state.view==='fwEvening'&&$('#fw-form')&&!['fwSave','fwDiscard'].includes(action)){
       const key='focus:fwEvening:'+state.ref
       if(drafts[key]){
@@ -6361,6 +6590,7 @@
             const next={...fields,date:today(),history:before?[{...old,date},...history]:[]}
             if(!await savePlanEdit(Journal.patch(state.original,{lessonApplication:next}))) return
           }
+          clearFormDraft()
           undo()
           break
         }
@@ -6390,6 +6620,7 @@
           const history = before?[{date:before.date,items:before.items},...before.history]:[]
           const value = {date:today(),items,history}
           if (!await savePlanEdit({type:'dashboardSetting',id:key,before,value})) return
+          clearFormDraft()
           delete state.editFocus
           break
         }
@@ -6742,7 +6973,7 @@
           state.week=Number(week)
           break
         }
-        case 'saveCycleReview': return saveCycleReview()
+        case 'saveCycleReview': return saveWeekly(state.review.key)
         case 'scoreWeek':
           state.week=Number(value)
           return render()
@@ -7082,8 +7313,7 @@
       state.ref=state.score.plan.id
       state.week=state.score.week
       drafts[key]={id,label,before,fields:reviewFields(),areas:[],originalAreas:[]}
-      if(state.view==='weeklyReview')scheduleWeekly(key)
-      else main.querySelector('.wr-status').textContent='Unsaved changes'
+      scheduleWeekly(key)
       persistDrafts().then(ok=>{if(!ok)notify('Could not store the draft '+draftLocation+'.')})
       return
     }
@@ -7334,6 +7564,7 @@
     },
     browser ? 30000 : 60000,
   )
+  for(const type of ['input','change','compositionend'])app.addEventListener(type,scheduleWriting)
   async function start() {
     try {
       if (browser) loadDrafts()

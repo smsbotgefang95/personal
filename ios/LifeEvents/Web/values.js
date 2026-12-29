@@ -113,7 +113,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     drafts[draftKey]={fields:read(),id:'',areas:[],originalAreas:[],base:state.base}
     el.textContent=await persistDrafts()?'Draft saved':'Draft unavailable · save before leaving'
   }
-  async function save() {
+  async function save(prepare) {
     const x=read(), kind=formKind
     const fail=t=>{const el=document.querySelector('#pv-form .le-error');el.textContent=t;el.scrollIntoView({block:'nearest'})}
     if(!Journal.equal(state.base,current||null)) return fail('This record changed. Your draft is kept. Compare the saved version before discarding.')
@@ -145,7 +145,9 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     }
     const {history=[],...previous}=current||{}
     const value={...x,kind,id:ref,updated:now,history:current?[previous,...history]:[]}
-    if(!await savePlanEdit({type:'values',id:ref,before:current||null,value})) return
+    const op={type:'values',id:ref,before:current||null,value}
+    if(prepare)return prepare(op)
+    if(!await savePlanEdit(op)) return
     delete drafts[draftKey]
     if(!await persistDrafts()) notify('Saved. Could not clear the local draft.')
     undo()
@@ -306,5 +308,5 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     }
     render()
   }
-  return {sources,page,act,related,dashboard,remember,search}
+  return {sources,page,save,act,related,dashboard,remember,search}
 }
