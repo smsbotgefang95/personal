@@ -39,7 +39,7 @@ class AmazonTest(unittest.TestCase):
         self.assertEqual(old, self.store.load())
 
     def test_archive_without_link(self):
-        for changes in [dict(flags=['gift']),dict(flags=['zero'],cents=0),
+        for changes in [dict(flags=['cancelled']),dict(flags=['zero'],cents=0),
                         dict(flags=['multipleCards'],mask=None),dict(flags=['title'],items=[]),
                         dict(flags=['total','date'],cents=None,date=None)]:
             partial = dict(self.order, **changes)
@@ -54,3 +54,10 @@ class AmazonTest(unittest.TestCase):
         for changes in [dict(flags=['unknown']),dict(mask=None),dict(cents=0),dict(flags=['zero'])]:
             with self.assertRaises(ValueError):
                 ingest([dict(self.order, **changes)],self.store)
+
+    def test_gift_remainder_needs_exact_unique_posted_charge(self):
+        ingest([dict(self.order, flags=['gift'])], self.store)
+        self.assertFalse(self.linked(dict(self.tx, pending=True)))
+        self.assertFalse(self.linked(dict(self.tx, amount=-1235)))
+        self.assertFalse(self.linked(self.tx, self.tx.copy()))
+        self.assertTrue(self.linked(self.tx))

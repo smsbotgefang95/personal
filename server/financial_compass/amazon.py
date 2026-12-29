@@ -74,7 +74,9 @@ def annotate(data, store=None):
             return data
         index = defaultdict(list)
         for order in state["orders"].values():
-            if order.get("flags"):
+            # Gift cards can leave a positive Grand Total on one identified card.
+            # Require the same unique posted debit as a regular order.
+            if order.get("flags") and order["flags"] != ["gift"]:
                 continue
             index[order["mask"], order["cents"]].append(order)
         masks = {a["id"]: a["mask"] for a in data["accounts"] if a["kind"] == "credit"}
