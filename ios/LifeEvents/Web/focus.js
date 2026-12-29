@@ -24,8 +24,8 @@ window.LifeFocus = function lifeFocus({
   const intentions=day?.items||[]
   const cycle=activeCycle(cycles(),date)
   const number=cycle&&cycleWeek(cycle,date)
-  const options=cycle?.goals.flatMap((g,i)=>g.tactics.filter(t=>t.weeks.includes(number)).map(t=>({
-    key:[cycle.id,cycle.start,number,t.id].join('/'),label:'Goal '+(i+1)+' · '+t.title,t
+  const options=cycle?.goals.flatMap(g=>g.tactics.filter(t=>t.weeks.includes(number)).map(t=>({
+    key:[cycle.id,cycle.start,number,t.id].join('/'),label:'Tactic · '+t.title,t
   })))||[]
   function dailyScore(){
     const done=intentions.filter(x=>x.status==='Completed').length
