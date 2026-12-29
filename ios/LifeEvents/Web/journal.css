@@ -4084,3 +4084,8 @@ body {
 
 #le-journal .td-slots { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
 #le-journal .td-slots .fw-slot { align-content:start; padding:12px }
+
+#le-journal .fw-slot:has(.fw-moves) { position:relative }
+#le-journal .fw-moves { position:absolute; inset:4px 8px auto auto; display:flex; gap:4px }
+#le-journal .fw-moves button { width:44px; height:44px; font-size:22px; color:var(--pine) }
+#le-journal .fw-slot:has(.fw-moves) > .le-field > span:first-child { min-height:28px }

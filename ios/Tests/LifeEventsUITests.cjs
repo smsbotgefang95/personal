@@ -6442,6 +6442,27 @@ for(const phone of [true,false])test('Reuse a single visible memory across an ou
 })
 
 for(const phone of [true,false]){
+  test('Today reorders saved intentions and unsaved edits '+phone,async t=>{
+    const {click,select,field,data}=await screen(t,phone)
+    const items=()=>copy(data().focus['day:'+balanceDate(0)].items)
+    await click('today')
+    for(let i=0;i<3;i++)field('title'+i,'Task '+i)
+    await click('fwSave')
+    const original=items()
+    field('title2','Edited')
+    await click('fwMove','2:1')
+    await click('fwMove','1:0')
+    assert.equal(select('[name=title0]').value,'Edited')
+    assert.equal(select('[name=title0]').closest('label').querySelector('em').textContent,'What matters most today?')
+    assert.deepEqual(items(),original)
+    await click('fwMove','1:2')
+    await click('today')
+    assert.equal(select('[name=title2]').value,'Task 0')
+    await click('fwSave')
+    await click('today')
+    assert.deepEqual(items(),[{...original[2],title:'Edited'},original[1],original[0]])
+    assert.equal(select('[name=title0]').value,'Edited')
+  })
   test('Today shows three editable intentions and saves in place '+phone,async t=>{
     const {click,select,field,data}=await screen(t,phone)
     await click('today')
