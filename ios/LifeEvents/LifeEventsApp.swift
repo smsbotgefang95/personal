@@ -701,10 +701,10 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         }
         let extensions = audio ? ["m4a", "wav", "mp3"] : ["jpeg", "jpg", "png", "heic", "gif"]
         let panel = NSOpenPanel()
-        panel.title = audio ? "Choose audio" : "Choose picture"
+        panel.title = audio ? "Choose audio" : "Choose photos"
         panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
         panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = !audio
         if !audio { _ = JournalMedia.warmEncoder }
         attachmentPanel = panel
         panel.animationBehavior = .none
@@ -714,28 +714,30 @@ private final class JournalHost: NSObject, ObservableObject, WKNavigationDelegat
         panel.beginSheetModal(for: window) { [weak self] result in
             panel.orderOut(nil)
             if self?.attachmentPanel === panel { self?.attachmentPanel = nil }
-            guard result == .OK, let url = panel.url else { reply(["cancelled":true], nil); return }
+            guard result == .OK else { reply(["cancelled":true], nil); return }
             let selected = String(Int(Date().timeIntervalSince1970 * 1000))
-            let ext = url.pathExtension.lowercased()
-            guard extensions.contains(ext) else { reply(["error":"format"], nil); return }
-            // Start reading in the selection callback, even if AppKit is
-            // still processing the panel close on the main run loop.
-            let loading = Task.detached(priority:.userInitiated) { () throws -> [String:String] in
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
-                guard info.isRegularFile == true, let size = info.fileSize,
-                      (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
-                let data = try Data(contentsOf:url)
-                guard data.count == size else { throw JournalError.storage }
-                let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
-                // Let the editor persist the change while preparePhoto requests
-                // the compact preview. The original is already on disk.
-                return ["selected":selected,"name":name]
+            let urls = panel.urls
+            let loading = Task.detached(priority:.userInitiated) {
+                urls.map { url -> [String:String] in
+                    let ext = url.pathExtension.lowercased()
+                    guard extensions.contains(ext) else { return ["error":"format"] }
+                    do {
+                        let access = url.startAccessingSecurityScopedResource()
+                        defer { if access { url.stopAccessingSecurityScopedResource() } }
+                        let info = try url.resourceValues(forKeys:[.isRegularFileKey, .fileSizeKey])
+                        guard info.isRegularFile == true, let size = info.fileSize,
+                              (1...JournalTransport.maxBytes).contains(size) else { return ["error":"size"] }
+                        let data = try Data(contentsOf:url)
+                        guard data.count == size else { throw JournalError.storage }
+                        let name = try JournalMedia.store(data, ext:ext == "jpg" ? "jpeg" : ext)
+                        // Let the editor persist the change while preparePhoto requests
+                        // the compact preview. The original is already on disk.
+                        return ["selected":selected,"name":name]
+                    } catch { return ["error":"read"] }
+                }
             }
             Task(priority:.userInitiated) {
-                do { reply(try await loading.value, nil) }
-                catch { reply(nil, "Cannot read attachment") }
+                reply(["items":await loading.value], nil)
             }
         }
     }

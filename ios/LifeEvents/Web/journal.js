@@ -5209,8 +5209,8 @@
         panel.after(dialog)
         dialog.show()
       } else dialog.showModal()
-    }, (name, dialog) => {
-      files.push(name)
+    }, (names, dialog) => {
+      files.push(...names)
       attachmentChanged()
       dialog.close()
     })
@@ -5248,8 +5248,8 @@
       dialog.setAttribute('aria-label','Add photo')
       dialog.addEventListener('close', () => dialog.remove(), {once:true})
       dialog.showModal()
-    }, (name, dialog, status) => {
-      const journalFiles = [...(raw.journalFiles ?? []), name]
+    }, (names, dialog, status) => {
+      const journalFiles = [...(raw.journalFiles ?? []), ...names]
       return saveTimelineSelection(dialog, raw, {journalFiles}, message => { status.textContent = message })
     })
     open()
@@ -5280,42 +5280,44 @@
     dialog.onclose = stop
 
     dialog.querySelector('.cancel').onclick = () => dialog.close()
-    function finishAttachment(name,token,preview) {
-      if (!name || !dialog.open || token !== generation || !dialog.isConnected) return
-      preparePhoto(name,preview)
-      accept(name, dialog, status)
-    }
-    async function chooseMacFile(audio,token) {
+    async function addAttachments(load,token) {
+      const active = () => dialog.open && token === generation && dialog.isConnected
+      if (!active()) return
       choose.disabled = record.disabled = true
-      status.textContent = ''
+      status.textContent = 'Adding…'
       try {
-        const result = await native({op:'pickAttachment',audio})
-        if (!dialog.open || token !== generation || result.cancelled) return
-        if (result.error === 'size') status.textContent = 'Choose a nonempty file up to 12 MB.'
-        else if (result.error === 'format') status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-        else if (result.name) { if (!audio) photoTime(0,Number(result.selected)); finishAttachment(result.name,token,result.preview) }
-        else throw new Error('Missing attachment')
+        const items = await load(active)
+        if (!active() || !items.length) return
+        const names = items.map(item => item.name).filter(Boolean)
+        const failed = items.length - names.length
+        if (!names.length) {
+          status.textContent = items.some(item => item.error === 'size')
+            ? 'Choose a nonempty file up to 12 MB.'
+            : 'Could not add the selected files. Check the format and try again.'
+          return
+        }
+        for (const item of items) if (item.name) preparePhoto(item.name,item.preview)
+        await accept(names,dialog,status)
+        if (failed) notify('Added '+names.length+' of '+items.length+'. Check file format and the 12 MB limit per file.')
       } catch { status.textContent = 'Could not add this file. Try another.' }
       finally { choose.disabled = record.disabled = false }
     }
-    async function attach(blob,ext,token) {
-      if (!dialog.open || token !== generation) return
-      if (!blob?.size || blob.size > 12*1024*1024) { status.textContent = 'Choose a nonempty file up to 12 MB.'; return }
+    async function storeAttachment(blob,ext,active) {
+      if (!blob?.size || blob.size > 12*1024*1024) return {error:'size'}
       try {
-        choose.disabled = record.disabled = true
-        if (blob.type.startsWith('image/')) photoTime(0)
-        status.textContent = 'Adding…'
         const data = await new Promise((resolve,reject) => {
           const reader = new FileReader()
           reader.onload = () => resolve(reader.result.split(',')[1])
           reader.onerror = reject
           reader.readAsDataURL(blob)
         })
-        if (!dialog.open || token !== generation) return
+        if (!active()) return {}
         const name = await native({op:'journalAttachment',data,ext})
-        finishAttachment(name,token)
-      } catch { status.textContent = 'Could not add this file. Try another.' }
-      finally { choose.disabled = record.disabled = false }
+        return {name}
+      } catch { return {error:'read'} }
+    }
+    function attach(blob,ext,token) {
+      return addAttachments(async active => [await storeAttachment(blob,ext,active)],token)
     }
     return () => {
       if (dialog.open) return dialog.close()
@@ -5332,20 +5334,28 @@
       input.accept = audio ? '.m4a,.wav,.mp3' : 'image/*'
       if (mode === 'camera') input.setAttribute('capture','environment')
       else input.removeAttribute('capture')
-      choose.textContent = audio ? 'Choose audio' : 'Choose picture'
+      choose.textContent = audio ? 'Choose audio' : mode === 'photo' ? 'Choose photos' : 'Choose picture'
       choose.onclick = () => {
-        if (window.lifeMacPicker) return chooseMacFile(audio,token)
+        if (window.lifeMacPicker) return addAttachments(async () => {
+          const result = await native({op:'pickAttachment',audio})
+          if (!audio && !result.cancelled) photoTime(0,Number(result.items?.[0]?.selected ?? result.selected) || Date.now())
+          return result.cancelled ? [] : result.items ?? [result]
+        },token)
         input.value = ''
+        input.multiple = mode === 'photo'
         input.onchange = event => {
           event.stopPropagation()
-          const file = input.files[0]
-          if (!file) return
-          const ext = file.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')
-          if (!(audio ? ['m4a','wav','mp3'] : ['jpeg','png','gif','heic']).includes(ext)) {
-            status.textContent = audio ? 'Choose M4A, WAV or MP3.' : 'Choose JPEG, PNG, HEIC or GIF.'
-            return
-          }
-          attach(file,ext,token)
+          if (!audio) photoTime(0)
+          return addAttachments(async active => {
+            const results = []
+            for (const file of input.files) {
+              if (!active()) break
+              const ext = file.name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')
+              const allowed = audio ? ['m4a','wav','mp3'] : ['jpeg','png','gif','heic']
+              results.push(allowed.includes(ext) ? await storeAttachment(file,ext,active) : {error:'format'})
+            }
+            return results
+          },token)
         }
         input.click()
       }

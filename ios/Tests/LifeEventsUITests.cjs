@@ -394,12 +394,13 @@ for (const kind of ['write','new']) test('Mac attachment picker handles cancel, 
   await choose({error:'size'})
   assert.match(dialog.querySelector('[role=status]').textContent,/12 MB/)
   assert.deepEqual(attachmentPreviews(select),[])
-  await choose({name:photoFile})
+  const second = photoFile.replace('A','C')
+  await choose({items:[{name:photoFile},{name:second}]})
   assert.ok(!dialog.open && !select('.page-extras').hidden)
-  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1']])
+  assert.deepEqual(attachmentPreviews(select),[[photoFile,'Photo 1'],[second,'Photo 2']])
   assert.equal(select('[data-page=audio]'),null)
   assert.deepEqual(calls,[false,false,false])
-  await saveWithAttachments(ui,kind,[photoFile])
+  await saveWithAttachments(ui,kind,[photoFile,second])
 })
 
 async function mergeScreen(t, phone) {
@@ -7350,16 +7351,18 @@ for (const kind of ['write','new']) test('iPhone keeps photo input mounted throu
     if (msg.op !== 'journalAttachment') return original(msg)
     imports++
     assert.equal(msg.ext,ext)
-    return storedFile
+    return imports === 1 ? storedFile : second
   }
-  Object.defineProperty(input,'files',{value:[new w.File(['fixture'],'test.'+ext)]})
+  assert.equal(input.multiple,true)
+  const second = 'C0000000-1111-4222-8333-444444444444.'+ext
+  Object.defineProperty(input,'files',{value:[new w.File(['fixture'],'test.'+ext),new w.File([],'empty.png'),new w.File(['next'],'next.'+ext)]})
   input.dispatchEvent(new w.Event('change',{bubbles:true}))
   for (let i=0; dialog.open && i<50; i++) await new Promise(resolve=>setTimeout(resolve,10))
-  assert.equal(imports,1)
+  assert.equal(imports,2)
   assert.ok(!dialog.open)
-  assert.deepEqual(attachmentPreviews(select),[[storedFile,'Photo 1']])
+  assert.deepEqual(attachmentPreviews(select),[[storedFile,'Photo 1'],[second,'Photo 2']])
   assert.equal(input.onchange,null)
-  await saveWithAttachments(ui,kind,[storedFile])
+  await saveWithAttachments(ui,kind,[storedFile,second])
 })
 
 async function compassPress(select, selector) {
@@ -8398,7 +8401,7 @@ for (const phone of [false,true]) test('Timeline photo picker only, phone='+phon
   const dialog=select('.page-capture[open]')
   assert.ok(dialog)
   assert.equal(select('#le-editor'),null)
-  assert.deepEqual([...dialog.querySelectorAll('button:not([hidden])')].map(b=>b.textContent),['Choose picture','Cancel'])
+  assert.deepEqual([...dialog.querySelectorAll('button:not([hidden])')].map(b=>b.textContent),['Choose photos','Cancel'])
   dialog.querySelector('.cancel').click()
   assert.equal(select('.page-capture'),null)
   assert.equal(bridge.pushes.length,0)
