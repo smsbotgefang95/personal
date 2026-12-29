@@ -3668,10 +3668,10 @@ window.LifeFocus = function lifeFocus({
   const row=html=>`<div class="le-row">${html}</div>`
   const fold=(label,body,expanded=false)=>`<details class="pg-fold"${expanded?' open':''}><summary>${esc(label)}</summary>${body}</details>`
   const items=(xs,fn,empty)=>xs.length?xs.map(fn).join(''):note(empty)
-  const pick=(name,title,list,value='',placeholder='Independent')=>{
+  const pick=(name,title,list,value='',placeholder='Independent',hideTitle=false)=>{
     const choices=placeholder?[[ '',placeholder ],...list]:[...list]
     if(value && !choices.some(([k])=>k===value)) choices.push([value,'Earlier link · keep'])
-    return `<label class="le-field">${esc(title)}<select name="${name}">${choices.map(([k,v])=>
+    return `<label class="le-field">${hideTitle?'':esc(title)}<select name="${name}"${hideTitle?' aria-label="'+esc(title)+'"':''}>${choices.map(([k,v])=>
       `<option value="${esc(k)}" ${value===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`
   }
   const titleIcon = view==='fwWeek'?'🎯':view==='fwDay'?'☀️':undefined
@@ -3879,7 +3879,7 @@ window.LifeFocus = function lifeFocus({
       const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
       return `<div class="fw-slot">${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
-        ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent intention')}
+        ${isWeek?'':pick('tacticLink'+i,'Source',options.map(o=>[o.key,o.label]),x.tacticLink,'Independent intention',inline)}
         ${inline&&x.id&&canToggle(x)&&!draft?btn('fwToggle',
           '<span class="fw-today-mark" aria-hidden="true">'+(x.status==='Completed'?I('check',15):'')+'</span>',
           'fw-complete',order[i],'role="checkbox" aria-checked="'+(x.status==='Completed')+'" aria-label="Complete '+esc(x.title||name)+'"'):''}

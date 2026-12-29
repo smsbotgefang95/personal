@@ -9793,6 +9793,8 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   await click('today')
   assert.equal(select('.td-page').querySelectorAll('.ws-task').length,2)
   const source=select('[name=tacticLink1]')
+  assert.equal(source.getAttribute('aria-label'),'Source')
+  assert.equal(source.closest('label').textContent,source.textContent)
   assert.equal(source.options.length,3)
   field('title0','Payroll')
   source.selectedIndex=2
