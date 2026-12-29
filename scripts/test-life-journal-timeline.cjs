@@ -1209,7 +1209,7 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   data.events[0].action='Book another walk'
   const {click,get,server}=await screen(t,{phone,data})
   await click('dashboard')
-  assert.equal(get('#le-content').querySelectorAll('button').length,11)
+  assert.equal(get('#le-content').querySelectorAll('button').length,12)
   await click('today')
   assert.equal(get('#le-journal[data-view="today"] #le-heading h1').textContent, 'Today')
   await click('back')

@@ -4043,3 +4043,23 @@ body {
 #le-journal .wr-next { background:var(--soft); border-radius:var(--radius); padding:16px }
 #le-journal .wr-next p { margin:6px 0; color:var(--body) }
 #le-journal .wr-status { font-size:14px; color:var(--sub) }
+
+#le-journal .cr-page .ws-history h2 { margin-bottom:12px }
+#le-journal .cr-page .wr-next h2 { margin-bottom:8px }
+#le-journal .cr-outcome { padding:16px; border:1px solid var(--edge); border-radius:var(--radius); overflow-wrap:anywhere }
+#le-journal .cr-outcome fieldset { min-width:0; border:0; margin:0; padding:0 }
+#le-journal .cr-outcome legend { padding:0 0 8px; color:var(--body); font-size:15px }
+#le-journal .cr-outcome fieldset div { display:flex; gap:6px; flex-wrap:wrap }
+#le-journal .cr-outcome label { position:relative; flex:auto; cursor:pointer }
+#le-journal .cr-outcome input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+#le-journal .cr-outcome span { display:grid; place-items:center; border-radius:10px; background:var(--soft); min-height:44px; padding:0 10px; font-size:14px; font-weight:600 }
+#le-journal .cr-outcome input:checked + span { background:var(--pine); color:var(--ct) }
+#le-journal .cr-outcome input:focus-visible + span { outline:2px solid var(--gold); outline-offset:2px }
+#le-journal .cr-notes section { padding:10px 0; border-top:1px solid var(--edge) }
+#le-journal .cr-notes strong { display:block; margin-top:12px }
+#le-journal .cr-notes p { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 }
+#tw-form .cr-copy label { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; overflow-wrap:anywhere }
+#tw-form .cr-copy input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--pine) }
+#tw-form .cr-choices section { border-top:1px solid var(--edge); padding:6px 0 }
+#tw-form .cr-choices label:first-child { font-weight:600 }
+#tw-form .cr-choices label + label { padding-left:24px }
