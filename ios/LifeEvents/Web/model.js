@@ -562,6 +562,25 @@ const Journal = (() => {
         data.deletedGoalIds = {...data.deletedGoalIds,[p.id]:true}
         continue
       }
+      if (p.type === 'tacticCheck') {
+        // Apply just one check to the latest plan, including after an offline restart.
+        const plans=data.twelveWeekPlans||{}, plan=plans[p.id]
+        check(/^cycle-[a-f0-9]{32}$/.test(p.id) && Number.isInteger(p.week) && p.week>=1 && p.week<=12 &&
+          typeof p.tactic==='string' && typeof p.done==='boolean')
+        const goal=plan?.goals.find(g=>g.tactics.some(t=>t.id===p.tactic))
+        const tactic=goal?.tactics.find(t=>t.id===p.tactic)
+        if(!tactic?.weeks.includes(p.week) || plan.start!==p.start){
+          clash(index,p,'id','Schedule changed',p.title,{goalLinkError:'This tactic was removed or rescheduled. Review the synced plan.'})
+          continue
+        }
+        const weeks=new Set(tactic.completedWeeks||[])
+        if(p.done)weeks.add(p.week)
+        else weeks.delete(p.week)
+        const updated={...tactic,completedWeeks:[...weeks].sort((a,b)=>a-b)}
+        const changed={...goal,tactics:goal.tactics.map(t=>t===tactic?updated:t)}
+        data.twelveWeekPlans={...plans,[p.id]:{...plan,goals:plan.goals.map(g=>g===goal?changed:g)}}
+        continue
+      }
       if (p.type === 'twelveWeekPlan') {
         const v=p.value, plans=data.twelveWeekPlans||{}, other=plans[p.id]??null
         const text=x=>typeof x==='string' && x.trim()
@@ -574,6 +593,8 @@ const Journal = (() => {
               (t.frequency!=='multiple' || Number.isInteger(t.count) && t.count>=2) &&
               Array.isArray(t.weeks) && t.weeks.length && new Set(t.weeks).size===t.weeks.length &&
               t.weeks.every(w=>Number.isInteger(w) && w>=1 && w<=12) &&
+              (t.completedWeeks===undefined || (Array.isArray(t.completedWeeks) &&
+                t.completedWeeks.every(w=>t.weeks.includes(w)) && new Set(t.completedWeeks).size===t.completedWeeks.length)) &&
               (t.frequency!=='once' || t.weeks.length===1))))
         if (cycleOverlap(plans,v)) {
           clash(index,p,'id',other,v,{goalLinkError:'Another plan overlaps these dates. Review the synced plans and choose a different start date.'})

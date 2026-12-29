@@ -776,3 +776,34 @@ test('12-week plans survive offline restart and reject overlapping cycles across
   await reopened.choose(0,false)
   assert.deepEqual(reopened.view.data,server.data)
 })
+
+test('Weekly scorecard merges separate offline checks and detects rescheduling',async()=>{
+  const id='cycle-'+'a'.repeat(32), start='2026-12-28'
+  const tasks=['a','b'].map(id=>({id,title:id,frequency:'weekly',weeks:[1,2]}))
+  const plan={id,start,goals:[{id:'g',title:'Read',tactics:tasks}]}
+  const {server,mac,phone}=journal({...sample,twelveWeekPlans:{[id]:plan}})
+  const mark=(tactic,week,done=true)=>({type:'tacticCheck',id,start,tactic,title:tactic,week,done})
+  const a=await mac.launch(), b=await phone.launch()
+  phone.online=false
+  await b.enqueue(mark('a',1))
+  await b.enqueue(mark('a',2))
+  await b.enqueue(mark('a',1,false))
+  await a.enqueue(mark('b',1))
+  await a.sync()
+  phone.online=true
+  const c=await phone.launch()
+  assert.equal(c.view.conflicts.length,0)
+  const saved=()=>server.data.twelveWeekPlans[id]
+  assert.deepEqual(saved().goals[0].tactics.map(t=>t.completedWeeks),[[2],[1]])
+  await a.sync()
+  const updated=copy(saved())
+  updated.goals[0].tactics[0].weeks=[2]
+  await a.enqueue({type:'twelveWeekPlan',before:copy(saved()),value:updated,id})
+  await a.sync()
+  await c.enqueue(mark('a',1))
+  await c.sync()
+  assert.equal(c.view.conflicts.length,1)
+  await c.choose(0,false)
+  assert.deepEqual(saved(),updated)
+  assert.deepEqual(server.data.events,sample.events)
+})
