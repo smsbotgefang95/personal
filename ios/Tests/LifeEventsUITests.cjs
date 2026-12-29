@@ -9881,6 +9881,11 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   source.selectedIndex=2
   source.dispatchEvent(new source.ownerDocument.defaultView.Event('input',{bubbles:true}))
   assert.equal(select('[name=title1]').value,'Review')
+  const first=select('[name=tacticLink0]')
+  first.value=source.value
+  first.dispatchEvent(new first.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.equal(select('[name=title0]').value,'Payroll')
+  assert.equal(select('[name=title1]').readOnly,false)
   await click('fwMove','1:0')
   await new Promise(resolve=>setTimeout(resolve,1100))
   assert.equal(data().focus['day:'+start].items[0].title,'Review')
@@ -9892,8 +9897,17 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   assert.equal(select('.ws-score strong').textContent,'0%')
   await click('fwToggle','0')
   assert.doesNotMatch(select('.td-intentions').textContent,/intentions completed|Completing a linked intention|Adjust weekly checks/)
-  assert.equal(select('.ws-score strong').textContent,'50%')
+  const items=data().focus['day:'+start].items
+  assert.ok(items[0].tacticLink)
+  assert.equal(items[1].tacticLink,items[0].tacticLink)
+  assert.equal(items[1].title,'Payroll')
+  assert.deepEqual(Array.from(items,x=>x.status),['Completed','Completed'])
+  assert.equal(select('.ws-score strong').textContent,'0%')
   await click('scoreCheck','a')
+  assert.equal(select('.ws-score strong').textContent,'50%')
+  await click('fwToggle','0')
+  assert.equal(select('.ws-score strong').textContent,'50%')
+  await click('scoreCheck',select('.ws-task[aria-checked="false"]').dataset.value)
   assert.equal(select('.ws-score strong').textContent,'100%')
 })
 

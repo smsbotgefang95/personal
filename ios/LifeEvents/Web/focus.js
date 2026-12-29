@@ -479,8 +479,7 @@ window.LifeFocus = function lifeFocus({
       const title=form.elements.namedItem('title'+el.name.slice(-1))
       const sync=()=>{
         const option=options.find(o=>o.key===el.value)
-        title.readOnly=!!option
-        if(option)title.value=option.t.title
+        if(option&&!title.value.trim())title.value=option.t.title
       }
       el.oninput=el.onchange=sync
     }
@@ -637,7 +636,6 @@ window.LifeFocus = function lifeFocus({
       if(!isWeek){
         const ref=field('tacticLink'+i)
         if(ref&&ref!==x?.tacticLink&&x?.status==='Completed')return warn('Reopen the completed intention before linking a different tactic.')
-        if(ref&&list.some(v=>v.tacticLink===ref))return warn('Choose each tactic only once per day.')
         if(ref&&ref!==x?.tacticLink&&!options.some(o=>o.key===ref))return warn('Choose a current tactic.')
         if(ref||x?.tacticLink)info.tacticLink=ref
       }
@@ -771,19 +769,12 @@ window.LifeFocus = function lifeFocus({
           if(drafts['focus:fwDay:'+to]) return notify('Finish the draft for the new day first.')
           const moved={...x,from:date,original:x.original||date,status:'Unfinished'}
           if(moved.tacticLink&&(!cycle||cycleWeek(cycle,to)!==number))delete moved.tacticLink
-          if(moved.tacticLink&&target?.items.some(v=>v.tacticLink===moved.tacticLink))return notify('That tactic is already planned for this date.')
           changes[dayKey(to)]=version(target,[...(target?.items||[]),moved],target?.answers||['',''])
           update.to=to
         }
         if(drafts['focus:fwDay:'+date]) return notify('Save or discard your morning draft before changing results.')
         changes[key]=version(day,intentions.map((v,j)=>i===j?update:v),day.answers)
-        const op=operation(changes)
-        const linked=options.find(o=>o.key===x.tacticLink)
-        if(x.tacticLink&&!linked&&status==='Completed')return notify('This tactic is no longer scheduled. Choose another tactic or make the intention independent.')
-        if(linked&&status==='Completed'&&!linked.t.completedWeeks?.includes(number)){
-          op.checkTactic={type:'tacticCheck',id:cycle.id,start:cycle.start,week:number,tactic:linked.t.id,title:linked.t.title,done:true}
-        }
-        if(!await savePlanEdit(op)) return
+        if(!await savePlanEdit(operation(changes))) return
       } else if(action==='fwLog') {
         const p=periodData(x.plan,date)
         if(!p||x.status!=='Completed'||date>now||p.logs.some(([,v])=>v.date===date||v.intentionId===x.id)) return
