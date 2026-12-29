@@ -3409,7 +3409,7 @@
       const label = (audio ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
       const preview = `<button type="button" data-media="${match[1]}"${index >= (raw.appleResources?.length ?? 0) ? ' data-journal-file' : ''} aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
       const offset = raw.appleResources?.length ?? 0
-      if (timeline && window.lifeMacPicker && !video && !audio) {
+      if (timeline && !browser && !video && !audio) {
         const field = index < offset ? 'appleResources' : 'journalFiles'
         const slot = index < offset ? index : index - offset
         return `<div class="le-timeline-photo">${preview}<button type="button" class="le-remove-photo" data-entry="${esc(raw.id)}" data-field="${field}" data-slot="${slot}" data-file="${match[1]}" title="Remove from entry" aria-label="Remove ${label} from entry">×</button></div>`
@@ -5218,7 +5218,7 @@
 
   main.addEventListener('click', async event => {
     const button = event.target.closest('.le-remove-photo')
-    if (!button || state.view !== 'timeline' || !window.lifeMacPicker) return
+    if (!button || state.view !== 'timeline' || browser) return
     event.stopPropagation()
     const {entry,field,slot,file} = button.dataset
     if (!['appleResources','journalFiles'].includes(field)) return

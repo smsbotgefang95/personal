@@ -4148,3 +4148,7 @@ body {
   border-radius:50%; background:#151515bf; color:white; font:22px/30px system-ui;
 }
 #le-journal .le-story .le-media .le-remove-photo:is(:hover,:focus-visible) { background:#a53021 }
+@media (pointer:coarse) {
+  .le-story .le-remove-photo::after { content:""; position:absolute; inset:-7px }
+  #le-journal .le-story .le-media .le-remove-photo { overflow:visible }
+}

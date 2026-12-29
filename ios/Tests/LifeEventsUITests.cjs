@@ -2704,8 +2704,8 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   })
   const grid = select('.le-story .le-media')
   assert.equal(grid.children.length,2)
-  assert.deepEqual(Array.from(grid.children, b => b.getAttribute('aria-label')), ['▶ Video 1', 'Photo 2'])
-  for (const button of grid.children) {
+  assert.deepEqual(Array.from(grid.querySelectorAll("button[data-media]"), b => b.getAttribute('aria-label')), ['▶ Video 1', 'Photo 2'])
+  for (const button of grid.querySelectorAll("button[data-media]")) {
     assert.equal(button.querySelector('img').hidden,false)
     button.click()
   }
@@ -9887,10 +9887,10 @@ test('Linked intentions screen saves pending typing before Daily Review',async t
   assert.equal(data().focus['day:'+balanceDate(0)].items[0].title,'Read')
 })
 
-test('Mac Timeline removes only the confirmed photo from the entry',async t=>{
-  const {select,remote,data,bridge}=await screen(t,false)
+for (const phone of [false,true]) test((phone ? 'iPhone' : 'Mac') + ' Timeline removes only the confirmed photo from the entry',async t=>{
+  const {select,remote,data,bridge}=await screen(t,phone)
   const w=select('main').ownerDocument.defaultView
-  w.lifeMacPicker=true
+  w.lifeMacPicker=!phone
   const existing='A0000000-1111-4222-8333-444444444445.png'
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',journalPlace:'Park',journalFiles:[existing,photoFile],appleResources:['../Resources/'+existing]}))
   const before=copy(data().events[0])
@@ -9906,9 +9906,9 @@ test('Mac Timeline removes only the confirmed photo from the entry',async t=>{
   assert.ok(select('.le-remove-photo[data-field="appleResources"]'))
 })
 
-test('Mac Timeline protects changed photos and removes an imported photo separately',async t=>{
-  const {select,remote,data,bridge}=await screen(t,false)
-  select('main').ownerDocument.defaultView.lifeMacPicker=true
+for (const phone of [false,true]) test((phone ? 'iPhone' : 'Mac') + ' Timeline protects changed photos and removes an imported photo separately',async t=>{
+  const {select,remote,data,bridge}=await screen(t,phone)
+  select('main').ownerDocument.defaultView.lifeMacPicker=!phone
   const other='A0000000-1111-4222-8333-444444444445.png'
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',journalFiles:[photoFile],appleResources:['../Resources/'+other]}))
   select('.le-remove-photo[data-field="journalFiles"]').click()
