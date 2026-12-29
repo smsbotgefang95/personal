@@ -2512,8 +2512,11 @@ for(const phone of [true,false]) {
 
 for(const phone of [false,true]){
   test('Planning, explicit follow-through, a connected journal entry and selective carry '+phone,async t=>{
-    const {click,select,action,remote,data,field,bridge,cache}=await screen(t,phone)
     const today=balanceDate(0)
+    const draft={id:'',areas:[],originalAreas:[],base:null,carry:[],
+      fields:{answer15:'Take a break',answer4:'Make time',...(phone?{memory:'first'}:{})}}
+    const {click,select,action,remote,data,field,bridge,cache}=await screen(t,phone,
+      JSON.stringify({['focus:fwEvening:'+today]:draft}))
     const monday=balanceDate((new Date(today).getUTCDay()+6)%7)
     const next=new Date(Date.parse(monday)+7*86400000).toISOString().slice(0,10)
     const d='day:'+today,w='week:'+monday
@@ -2590,9 +2593,8 @@ for(const phone of [false,true]){
     assert.match(select('.fw-page').textContent,/Curious/)
     field('answer0','Dinner with family')
     field('answer1','A quiet walk')
-    field('answer15','Take a break')
-    field('memory','first')
-    field('answer4','Make time')
+    assert.equal(select('#fw-form select[name=memory]'),null)
+    assert.doesNotMatch(select('#fw-form').textContent,/Link a memory/)
     await click('fwSave')
     const entry=data().events.find(e=>e.focusDate===today)
     assert.doesNotMatch(entry.notes,/Walk a mile · Completed|Curious|Let go of rushing|Make time/)
@@ -2601,7 +2603,7 @@ for(const phone of [false,true]){
     assert.match(plan,/Curious/)
     assert.match(plan,/Let go of rushing/)
     assert.match(entry.notes,/A quiet walk/)
-    assert.deepEqual(entry.linkedIds,['first'])
+    assert.deepEqual(entry.linkedIds||[],phone?['first']:[])
     assert.equal(entry.lesson,'Make time')
     assert.match(entry.notes,/Take a break/)
     await click('back')
@@ -9778,4 +9780,32 @@ for(const phone of [false,true])test('Apple Reminders on '+(phone?'phone':'Mac')
   await settle()
   assert.equal(calls.find(c=>c.action==='save'&&!c.id).due,'2031-02-03')
   assert.equal(bridge.pushes.length,0)
+})
+
+for(const phone of [true,false])test('Linked intentions and independent daily scores '+phone,async t=>{
+  const {click,select,field,remote,data}=await screen(t,phone)
+  const id='cycle-'+'a'.repeat(32),start=balanceDate(0)
+  await remote(d=>{d.twelveWeekPlans={[id]:{id,start,goals:[{id:'g',title:'Work',tactics:[
+    {id:'a',title:'Setup\nReview',frequency:'once',weeks:[1]},
+    {id:'b',title:'Later',frequency:'once',weeks:[2]}
+  ]}]}}})
+  await click('today')
+  assert.equal(select('.td-page').querySelectorAll('.ws-task').length,2)
+  const source=select('[name=tacticLink1]')
+  assert.equal(source.options.length,3)
+  field('title0','Payroll')
+  source.selectedIndex=2
+  source.dispatchEvent(new source.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  assert.equal(select('[name=title1]').value,'Review')
+  await click('fwMove','1:0')
+  await click('fwSave')
+  assert.equal(data().focus['day:'+start].items[0].title,'Review')
+  await click('fwToggle','1')
+  assert.match(select('.td-intentions').textContent,/1 of 2 intentions completed · 50%/)
+  assert.equal(select('.ws-score strong').textContent,'0%')
+  await click('fwToggle','0')
+  assert.match(select('.td-intentions').textContent,/2 of 2 intentions completed · 100%/)
+  assert.equal(select('.ws-score strong').textContent,'50%')
+  await click('scoreCheck','a')
+  assert.equal(select('.ws-score strong').textContent,'100%')
 })
