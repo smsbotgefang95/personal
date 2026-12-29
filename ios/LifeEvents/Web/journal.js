@@ -3189,9 +3189,7 @@
     const due=followUps(true)
     const follow='<section class="td-follow"><h2>Follow-ups</h2>'+
       (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
-    const actions='<div class="le-row">'+btn('fwOpen','Plan My Day','le-go','fwDay:'+now)+
-      btn('fwOpen','Daily Review','le-ghost','fwEvening:'+now)+'</div>'
-    return '<div class="le-length ws-page td-page">'+dates+actions+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+follow+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+follow+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
@@ -5886,7 +5884,7 @@
     mountMap(main)
     void loadMedia(main)
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
-    if(v.startsWith('fw')) lifeFocus().restore()
+    if(v==='today'||v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()

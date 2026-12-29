@@ -3617,8 +3617,9 @@ window.LifeFocus = function lifeFocus({
   const store=data.focus||{}
   const dayKey=d=>'day:'+d
   const weekKey=d=>'week:'+weekly(d).start
-  const view=state.view
-  const date=labels[view] && Journal.validDate(state.ref)?state.ref:now
+  const inline=state.view==='today'
+  const view=inline?'fwDay':state.view
+  const date=inline?(state.asOf||now):labels[view] && Journal.validDate(state.ref)?state.ref:now
   const week=weekly(date)
   const key=view==='fwWeek'?weekKey(date):dayKey(date)
   const day=store[dayKey(date)]
@@ -3789,7 +3790,7 @@ window.LifeFocus = function lifeFocus({
   function form(body,label) {
     return `<form id="fw-form" class="le-form">${body}
       <p class="le-mini" id="fw-draft" role="status">${!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
-      <p class="le-error" role="alert"></p>${row(button('fwSave',label,'','le-go')+button('back','Back')+
+      <p class="le-error" role="alert"></p>${row(button('fwSave',label,'','le-go')+(inline?open('fwEvening','Daily Review',date):button('back','Back'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')
@@ -3811,6 +3812,10 @@ window.LifeFocus = function lifeFocus({
   const previous=adjacentReview({start:date},-1)
   const priorNotes=stories.find(x=>x.raw.focusDate===previous)?.raw.notes||''
   const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
+  function todayIntentions(){
+    state.focusBase=draft?draft.base:store[key]||null
+    return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+planner(state.focusBase)+'</section>'
+  }
   function planner(base) {
     const isWeek=view==='fwWeek'
     const list=base?.items||[]
@@ -3855,6 +3860,7 @@ window.LifeFocus = function lifeFocus({
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     const savedAnswers=isWeek&&!stale?planAnswers(latest,ahead):''
+    if(inline)return stale+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save intentions')
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
@@ -4160,6 +4166,7 @@ window.LifeFocus = function lifeFocus({
       if(!await savePlanEdit(operation({[key]:version(before,list,results)}))) return
     }
     await clear()
+    if(inline)return render()
     if(isWeek||fromToday) undo()
     else change('fwTrack',date)
     render()
@@ -4253,7 +4260,7 @@ window.LifeFocus = function lifeFocus({
     }
     render()
   }
-  return {compassHome,page,dashboard,today,review,act,remember,restore,savedPlan}
+  return {todayIntentions,compassHome,page,dashboard,today,review,act,remember,restore,savedPlan}
 }
 
 ;
@@ -14011,9 +14018,7 @@ window.CompassFlow = (() => {
     const due=followUps(true)
     const follow='<section class="td-follow"><h2>Follow-ups</h2>'+
       (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
-    const actions='<div class="le-row">'+btn('fwOpen','Plan My Day','le-go','fwDay:'+now)+
-      btn('fwOpen','Daily Review','le-ghost','fwEvening:'+now)+'</div>'
-    return '<div class="le-length ws-page td-page">'+dates+actions+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+follow+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+follow+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
@@ -16708,7 +16713,7 @@ window.CompassFlow = (() => {
     mountMap(main)
     void loadMedia(main)
     if(v.startsWith("bk")||v==="bookshelf"||v==="dashboard") bookshelf().mount(main)
-    if(v.startsWith('fw')) lifeFocus().restore()
+    if(v==='today'||v.startsWith('fw')) lifeFocus().restore()
     recovery.mount()
     editor?.mount(personIndex, replica.cache.data.peopleAliases, name => PeopleMerge.resolve(replica.cache.data, name))
     mountTagSuggestions()

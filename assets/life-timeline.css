@@ -4098,6 +4098,12 @@ body {
 #lc-rem-editor [hidden] { display:none }
 #lc-rem-editor [role=alert] { color:#9b321e }
 
+#le-journal .td-slots { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+#le-journal .td-slots .fw-slot { align-content:start; padding:12px }
+@media (min-width:960px) {
+  #le-journal .td-slots { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+
 #le-journal .lm-tools {
   display: flex;
   align-items: center;
