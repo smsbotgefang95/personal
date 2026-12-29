@@ -3076,7 +3076,9 @@
     const due=followUps(true)
     const follow='<section class="td-follow"><h2>Follow-ups</h2>'+
       (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
-    return '<div class="le-length ws-page td-page">'+dates+execution+journal+follow+'</div>'
+    const actions='<div class="le-row">'+btn('fwOpen','Plan My Day','le-go','fwDay:'+now)+
+      btn('fwOpen','Daily Review','le-ghost','fwEvening:'+now)+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+actions+execution+journal+follow+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'

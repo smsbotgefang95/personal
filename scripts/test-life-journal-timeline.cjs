@@ -1247,13 +1247,18 @@ for(const phone of [true,false]) test('Growth opens on the shared web journal an
 for(const phone of [true,false]) test('Daily planning and a single private reflection on web '+phone,async t=>{
   const {click,get,server}=await screen(t,{phone})
   const size=server.data.events.length
-  await click('dashboard')
-  const date='2026-01-05'
-  await click('legacyTool',['fwOpen','fwDay:'+date])
+  const now=new Date()
+  const date=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+  await click('today')
+  await click('fwOpen','fwEvening:'+date)
+  assert.ok(get('[name=answer0]'))
+  await click('today')
+  await click('fwOpen','fwDay:'+date)
   get('[name=title0]').value='Go outside'
   await click('fwSave')
   assert.equal(server.data.events.length,size)
   assert.equal(server.data.focus['day:'+date].items[0].title,'Go outside')
+  await click('dashboard')
   await click('fwOpen','fwEvening:'+date)
   // Retired prompts only appear when restoring a previous draft.
   assert.equal(get('[name=answer0]').form.elements.namedItem('answer5'), null)
