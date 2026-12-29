@@ -3834,9 +3834,7 @@ window.LifeFocus = function lifeFocus({
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
-    const extraIntentions=slot>0||list.length>1||!!list[0]?.to||[1,2].some(i=>
-      ['title','goal','priority','plan'].some(name=>draft?.fields?.[name+i]))
-    const slots=isWeek?fields.join(''):fields[0]+fold('More intentions',fields.slice(1).join(''),extraIntentions)
+    const slots=isWeek?fields.join(''):fields[0]+fold('More intentions',fields.slice(1).join(''),true)
     const prompts=isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):
       fold('More morning questions',answers(morning,base?.answers),
         morning.some((_,i)=>draft?.fields?.['answer'+i]||base?.answers?.[i]))
