@@ -4,7 +4,7 @@ window.LifeFocus = function lifeFocus({
   cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-  drafts,draftsReadable,persistDrafts,change,undo,render,savePlanEdit,notify,
+  drafts,draftsReadable,persistDrafts,scheduleIntentions,change,undo,render,savePlanEdit,notify,
 }) {
   const statuses=['Unfinished','Partially completed','Completed','Rescheduled','Released']
   const {morning,evening,steps,ahead}=Journal.dailyPrompts
@@ -195,7 +195,7 @@ window.LifeFocus = function lifeFocus({
   }
   function form(body,label) {
     return `<form id="fw-form" class="le-form">${body}
-      <p class="le-mini" id="fw-draft" role="status">${!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
+      <p class="le-mini" id="fw-draft" role="status">${!draftsReadable?'Local drafts are unavailable. Save before leaving.':inline?(draft?'Draft restored. Edit to autosave or save now.':'Changes save automatically.'):draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
       <p class="le-error" role="alert"></p>${row(button('fwSave',label,'','le-go')+(inline?open('fwEvening','Daily Review',date):button('back','Back'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}</form>`
   }
@@ -281,7 +281,7 @@ window.LifeFocus = function lifeFocus({
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     const savedAnswers=isWeek&&!stale?planAnswers(latest,ahead):''
-    if(inline)return stale+note('Completing a linked intention also checks its weekly tactic. Adjust weekly checks separately.')+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save intentions')
+    if(inline)return stale+note('Completing a linked intention also checks its weekly tactic. Adjust weekly checks separately.')+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save now')
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
@@ -531,6 +531,15 @@ window.LifeFocus = function lifeFocus({
     }
     drafts[draftKey]={id:'',areas:[],originalAreas:[],base:state.focusBase,fields:Object.fromEntries(values),carry:values.getAll('carry')}
     const status=document.getElementById('fw-draft')
+    if(inline){
+      status.textContent='Saving…'
+      const pending=drafts[draftKey]
+      scheduleIntentions(draftKey,pending)
+      persistDrafts().then(ok=>{
+        if(!ok&&drafts[draftKey]===pending)status.textContent='Local draft unavailable. Save now before leaving.'
+      })
+      return
+    }
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
   async function clear() {

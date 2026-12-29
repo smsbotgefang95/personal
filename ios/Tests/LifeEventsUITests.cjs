@@ -9832,7 +9832,7 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   source.dispatchEvent(new source.ownerDocument.defaultView.Event('input',{bubbles:true}))
   assert.equal(select('[name=title1]').value,'Review')
   await click('fwMove','1:0')
-  await click('fwSave')
+  await new Promise(resolve=>setTimeout(resolve,1100))
   assert.equal(data().focus['day:'+start].items[0].title,'Review')
   const completion=()=>select('.td-intentions [role="checkbox"][data-do="fwToggle"][data-value="1"]')
   assert.equal(completion().getAttribute('aria-checked'),'false')
@@ -9845,4 +9845,14 @@ for(const phone of [true,false])test('Linked intentions and independent daily sc
   assert.equal(select('.ws-score strong').textContent,'50%')
   await click('scoreCheck','a')
   assert.equal(select('.ws-score strong').textContent,'100%')
+})
+
+test('Linked intentions screen saves pending typing before Daily Review',async t=>{
+  const {click,select,data}=await screen(t,false)
+  await click('today')
+  const input=select('[name=title0]')
+  input.value='Read'
+  input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  await click('fwOpen','fwEvening:'+balanceDate(0))
+  assert.equal(data().focus['day:'+balanceDate(0)].items[0].title,'Read')
 })
