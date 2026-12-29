@@ -9659,7 +9659,7 @@ test('Today tactic goal numbering '+phone+' '+multiple,async t=>{
   await click('today')
   const quarter=Array.from(select('.td-page').querySelectorAll('h2')).find(h=>/^Q[1-4] Goals$/.test(h.textContent)).parentElement
   assert.deepEqual(Array.from(quarter.querySelectorAll('small'),label=>label.textContent),
-    multiple?['Personal Goal','Business Goal']:['Business Goal'])
+    multiple?['Personal','Business']:['Business'])
   assert.equal(quarter.querySelector('ol'),null)
   assert.deepEqual(Array.from(quarter.querySelectorAll('p'),p=>p.textContent),multiple?['Home','Work']:['Work'])
   assert.equal(select('.ws-goal small').textContent,'Business Goal')

@@ -14031,7 +14031,7 @@ window.CompassFlow = (() => {
     // The midpoint keeps the quarter stable when week one starts in December.
     const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
     const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2>'+
-      plan.goals.map(g=>'<div class="td-quarter-goal"><small>'+cycleGoalLabel(g,null)+'</small><p>'+esc(g.title)+'</p></div>').join('')+'</section>' :''
+      plan.goals.map(g=>'<div class="td-quarter-goal"><small>'+(cycleGoalTypes.includes(g.goalType)?g.goalType:'Unclassified')+'</small><p>'+esc(g.title)+'</p></div>').join('')+'</section>' :''
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
