@@ -3823,25 +3823,26 @@ window.LifeFocus = function lifeFocus({
     const slot=source&&!draft&&list.length<3?list.length:-1
     const seedTitle=source?.horizon===(isWeek?'Weekly':'Daily')&&!list.some(x=>x.title===source.title)?source.title:''
     const hint=source&&draft?'Finish your existing draft before adding another item from this goal.':
-      source&&slot<0?'All three spaces are filled. Choose another date or link an existing item.':''
+      source&&slot<0?'All three spaces are filled. Choose another date.':''
     const carry=isWeek?earlier().filter(x=>!list.some(y=>y.fromPriority===x.id)):[]
     const fields=[0,1,2].map(i=>{
       const x=list[i]||(i===slot?{goal:state.fromGoal,title:seedTitle}:{})
       const name=isWeek?'Priority '+(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
       if(x.status==='Rescheduled') return box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))
-      const connections=pick('goal'+i,'Supporting goal',goalsList,x.goal,isWeek?'Independent':'No direct goal')+
-        (isWeek?
+      // Keep daily links in form submissions and restored drafts, including retired IDs.
+      const connections=isWeek?
+        pick('goal'+i,'Supporting goal',goalsList,x.goal,'Independent')+
         pick('quarter'+i,quarter.label+' priority',quarterItems.map(s=>[s,s]),x.quarter)+
-        pick('lesson'+i,'Lesson',lessons,x.lesson):
-        pick('priority'+i,'Weekly priority',priorityChoices,x.priority))+
-        pick('plan'+i,'Commitment',planChoices,x.plan)
+        pick('lesson'+i,'Lesson',lessons,x.lesson)+
+        pick('plan'+i,'Commitment',planChoices,x.plan):
+        ['goal','priority','plan'].map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
       const links=[x.goal&&goals[x.goal]?.title,x.quarter,x.lesson&&stories.find(s=>s.id===x.lesson)?.lesson,
         priorityChoices.find(([k])=>k===x.priority)?.[1],data.commitments?.[x.plan]?.plan.title].filter(Boolean)
       return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
-        ${fold(links.length?links.join(' · '):'Add optional links',connections,
-          i===slot||!!(draft?.fields?.['goal'+i]||draft?.fields?.['priority'+i]||draft?.fields?.['plan'+i]))}
+        ${isWeek?fold(links.length?links.join(' · '):'Add optional links',connections,
+          i===slot||!!(draft?.fields?.['goal'+i]||draft?.fields?.['plan'+i])):connections}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
