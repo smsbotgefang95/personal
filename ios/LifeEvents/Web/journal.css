@@ -3976,18 +3976,38 @@ body {
   #le-journal[data-view=weeklyScore] .le-navtitle { text-wrap:balance }
 }
 #le-journal[data-view=twelveWeekPlan] .le-deck button { min-height:34px; font-size:14px }
-#le-journal .tw-plan { display:grid; gap:22px }
-#le-journal .tw-plan .le-look { margin:8px 0 0; padding:clamp(15px,2.4cqw,24px) }
-#le-journal .tw-plan h3 { white-space:pre-wrap; line-height:1.4 }
-#le-journal .tw-plan h4 { margin:22px 0 6px; font:650 12px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--body) }
+#le-journal .tw-plan {
+  display:grid; grid-template-columns:minmax(0,1fr); max-width:840px; gap:18px;
+  --plan-action:light-dark(#a6470c,#ffad75);
+}
+#le-journal .tw-plan :is(.le-link,summary) { color:var(--plan-action) }
+#le-journal .tw-plan .le-look {
+  --inset:clamp(14px,2.3cqw,22px);
+  margin:4px 0 0; padding:0 var(--inset) 4px;
+  background:var(--paper); border:1px solid var(--edge);
+}
+#le-journal .tw-plan .le-look > h3 {
+  margin:0 calc(-1 * var(--inset)); padding:14px var(--inset);
+  background:var(--shade); border-radius:var(--radius) var(--radius) 0 0;
+  white-space:pre-wrap; line-height:1.4;
+}
+#le-journal .tw-plan h4 { margin:16px 0 8px; font:650 12px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--body) }
 #le-journal .tw-plan .le-link { min-height:40px }
+#le-journal .tw-plan .le-look > .le-link { margin-top:2px }
+#le-journal .tw-plan .le-link:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px }
 #le-journal .tw-plan > .le-link { justify-self:start; font-size:16px }
 #le-journal .tw-picker { max-width:100%; margin-left:auto; text-align:right }
 #le-journal .tw-picker summary { font-weight:600 }
 #le-journal .tw-picker button { display:flex; margin-left:auto }
-#le-journal .tw-row { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:4px 16px; border-top:1px solid var(--edge); padding:5px 0 }
+#le-journal .tw-row { display:grid; grid-template-columns:minmax(0,1fr) fit-content(32%) auto; align-items:center; gap:4px 12px; border-top:1px solid var(--edge); margin:0; padding:3px 0 }
 #le-journal .tw-row ol { margin:0; padding-inline-start:2em; list-style:decimal; overflow-wrap:anywhere; white-space:pre-wrap; font-size:16px }
-#le-journal .tw-row small { color:var(--body); font-size:13px }
+#le-journal .tw-row ol { line-height:1.45 }
+#le-journal .tw-row li::marker { color:var(--body); font-variant-numeric:tabular-nums }
+#le-journal .tw-row small {
+  justify-self:end; padding:4px 10px; border-radius:10px;
+  background:var(--soft); color:var(--body); font:600 12px/1.4 var(--sans);
+}
+#le-journal .tw-row .le-link { min-width:44px; justify-content:center }
 #tw-form { gap:12px; padding:8px 0 }
 #tw-form [hidden] { display:none }
 #tw-form fieldset { padding:0; border:none; margin:0 }
@@ -4001,8 +4021,8 @@ body {
 #tw-form .le-row { justify-content:flex-end }
 #tw-form .le-delete { margin-right:auto; color:var(--gold) }
 @container (max-width:550px) {
-  #le-journal .tw-row { grid-template-columns:1fr auto; padding:11px 0 }
-  #le-journal .tw-row small { grid-column:1 }
+  #le-journal .tw-row { grid-template-columns:minmax(0,1fr) auto; padding:10px 0 }
+  #le-journal .tw-row small { grid-column:1; justify-self:start; margin-left:32px }
   #le-journal .tw-row button { grid-column:2; grid-row:1/3 }
 }
 
