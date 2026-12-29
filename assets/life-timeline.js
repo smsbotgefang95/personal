@@ -10988,6 +10988,8 @@ window.CompassFlow = (() => {
   }
   const icons = {
     sync: 'M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6',
+    finishFlag: 'M5 22V3m0 1c5-5 9 4 16 0v10c-7 4-11-5-16 0',
+    trend: 'M3 4v16h18M6 15l5-6 4 3 6-8m-6 0h6v6',
     grid: 'M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1ZM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z',
     journal:
       'M5.5 3H19q1 0 1 1v16q0 1-1 1H5.5Q3 21 3 18.5v-13Q3 3 5.5 3ZM8 3v18M3 7H1.8M3 12H1.8M3 17H1.8M12 7.5h4',
@@ -13436,13 +13438,13 @@ window.CompassFlow = (() => {
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
       '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
-      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed'+(daily?'':' · Target 85%'):'No tactics planned')+
+      '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed'+(state.view==='weeklyReview'?' · Target 85%':''):'No tactics planned')+
       '</span><b>'+(pct===null||week>actual?'':status[tone(pct)])+'</b></div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
       return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
-        reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
+        reviewBody(plan,selected,start,percent,pct)+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&plan.goals.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
@@ -13522,7 +13524,7 @@ window.CompassFlow = (() => {
       reflectionFields('Final Reflection',finalQuestions,fields)+reviewSaveRow(draft,saved)+
       '<section class="wr-next"><h2>Next Cycle</h2>'+upcoming+'</section></div>'
   }
-  function reviewBody(plan,selected,next,start,percent,pct){
+  function reviewBody(plan,selected,start,percent,pct){
     const week=selected.n, id=plan.id+':'+week, key='cycleReview:'+id
     const saved=replica.view.data.cycleReviews?.[id]||null
     const draft=drafts[key], fields=draft?.fields||saved||{}
@@ -13539,9 +13541,7 @@ window.CompassFlow = (() => {
       (incomplete.length?'<details><summary>View '+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
         incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul></details>':'')+'</section>':''
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
-    const upcoming=next?'<section class="wr-next"><h2>Next Week</h2><p>Week '+next.n+' · '+longdate(cycleDate(start,7))+' – '+longdate(cycleDate(start,13))+
-      '</p><p>'+next.total+' tactic'+(next.total===1?'':'s')+' planned</p>'+link('reviewNext',"View Next Week’s Plan",next.n)+'</section>':''
-    return goals+reflection+upcoming+reviewSaveRow(draft,saved)
+    return goals+reflection+reviewSaveRow(draft,saved)
   }
   function reviewSaveRow(draft,saved){
     return '<div class="le-split"><span class="wr-status" role="status">'+
@@ -14156,22 +14156,28 @@ window.CompassFlow = (() => {
     }
     const week=cycleWeek(plan,now)
     const {weeks,average,percent}=cycleScores(plan,week)
-    const marks=weeks.map(({n})=>'<span'+(n===week?' aria-current="step"':n<week?' class="past"':'')+'>'+n+'</span>').join('')
+    const marks=weeks.map(({n,percent:value})=>{
+      const score=n>week?'':percent(value)
+      const label=n>week?'Upcoming':value===null?'No tactics':score
+      return '<span role="img" aria-label="Week '+n+', '+label+'" data-number="'+score.replace('%','')+'" data-score="'+score+'"'+
+        (n===week?' aria-current="step"':n<week?' class="past"':'')+
+        '><i style="--score:'+(n<=week?value||0:0)+'%"></i>'+n+'</span>'
+    }).join('')
     const stats=[['This week',weeks[week-1].percent],['Last week',weeks[week-2]?.percent??null],['Average',average]]
-    return heading+'<p>'+cycleLabel(plan.start)+'</p>'+
-      '<div class="le-split"><strong>Week '+week+' of 12</strong><span>Target 85%</span></div>'+
-      '<div class="lc-weeks" aria-hidden="true">'+marks+'</div><dl>'+
+    return '<div class="lc-summary">'+heading+'<p>'+cycleLabel(plan.start)+'</p>'+
+      '<strong>Week '+week+' of 12</strong></div>'+
+      '<div class="lc-weeks" role="group" aria-label="Weekly execution">'+marks+'</div><dl>'+
       stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+percent(value)+'</dd></div>').join('')+'</dl>'
   }
   function dashboardTools(now) {
     const sections=[
       ['12-Week Plan',[
         ['twelveWeekPlan','12-Week Plan','visionTarget'],
-        ['weeklyScore','Weekly Plan & Scorecard','grid']]],
+        ['weeklyScore','Weekly Plan & Scorecard','trend']]],
       ['Review',[
         ['fwOpen','Daily Review','sun','fwEvening:'+now],
         ['weeklyReview','Weekly Review','calendar'],
-        ['finalReview','12-Week Review','check'],
+        ['finalReview','12-Week Review','finishFlag'],
         ['year','Yearly Review','clock']]],
       ['Life Foundation',[
         ['vision','Life Vision','compass','statement'],
@@ -17609,10 +17615,6 @@ window.CompassFlow = (() => {
           break
         }
         case 'saveCycleReview': return saveCycleReview()
-        case 'reviewNext':
-          change('weeklyScore',state.score.plan.id)
-          state.week=Number(value)
-          break
         case 'scoreWeek':
           state.week=Number(value)
           return render()

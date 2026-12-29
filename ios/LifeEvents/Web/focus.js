@@ -199,8 +199,8 @@ window.LifeFocus = function lifeFocus({
   }
   function form(body,label) {
     if(view==='fwEvening')return `<form id="fw-form" class="le-form">${body}
-      <p class="le-mini" id="fw-draft" role="status">${draft?'Draft restored. ':''}Answers save automatically to your journal.</p>
-      <p class="le-error" role="alert"></p>${row(button('back','Back')+
+      <p class="le-mini" id="fw-draft" role="status">${draft?'Draft restored. ':''}</p>
+      <p class="le-error" role="alert"></p>${row(
         '<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>'+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft'):''))}</form>`
 
@@ -416,8 +416,7 @@ window.LifeFocus = function lifeFocus({
     const answered=i=>!!draft?.fields?.['answer'+i]
     const nextSteps=steps.map((_,i)=>evening.length+i)
     return form(question(featuredPrompt)+question(1)+
-      retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
-      (day?note('Your reflection will link to the plan as it stands now. Later changes stay in your daily plan.'):''))
+      retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join(''))
   }
   function track() {
     const cards=dailyScore()+items(intentions,(x,i)=>{
