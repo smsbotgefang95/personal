@@ -42,6 +42,7 @@
     book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
     work: 'M4 7h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM8 7V5q0-2 2-2h4q2 0 2 2v2M2 12q9 4 20 0m-10 0v3',
     money: 'M19 8V4L5 5a2 2 0 0 0 0 4h16v11H5q-2 0-2-2V7m18 6h-4v3h4',
+    compass: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16.5 7.5l-3 6-6 3 3-6z',
     home: 'M2 11 12 3l10 8M5 10v10h5v-6h4v6h5V10',
     leaf: 'M3 21 14 10m-8 9C1 4 15 7 21 3c0 9-1 18-15 16Z',
     star: 'M12 2Q12 12 2 13q10 0 10 9 0-9 10-9Q12 12 12 2Zm7 0v6m-3-3h6',
@@ -97,7 +98,7 @@
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard'}
+  const primaryTabs = {today:'Today',dashboard:'Compass',timeline:'Timeline'}
   const navs = {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
@@ -3059,7 +3060,7 @@
     Social:['people','relationships'],Emotional:['lsJoy','wbWellbeing'],Spiritual:['values','wbMeaning'],
     'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
   }
-  const dashboardLink = () => link('dashboard','Dashboard')
+  const dashboardLink = () => link('dashboard','Compass')
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
     return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
@@ -3072,11 +3073,13 @@
     const entries=stories.filter(x=>x.date===now&&x.journal&&!meta.has(x.id))
       .map(x=>btn('read','<span><small>'+esc(journalTime(x))+'</small>'+esc(x.title)+'</span>'+I('right',16),'td-entry',x.id)).join('')
     const journal='<section class="td-journal"><div class="le-split"><h2>Today’s Journal</h2>'+
-      btn('write',drafts.new?'Continue Journal':I('plus',16)+'Write in Journal','le-go')+'</div>'+entries+'</section>'
+      (drafts.new?btn('write','Continue Journal','le-go'):'')+'</div>'+entries+'</section>'
     const due=followUps(true)
     const follow='<section class="td-follow"><h2>Follow-ups</h2>'+
       (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
-    return '<div class="le-length ws-page td-page">'+dates+execution+journal+follow+'</div>'
+    const actions='<div class="le-row">'+btn('fwOpen','Plan My Day','le-go','fwDay:'+now)+
+      btn('fwOpen','Daily Review','le-ghost','fwEvening:'+now)+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+actions+execution+journal+follow+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
@@ -3875,7 +3878,7 @@
   function lifeDashboard() {
     state.asOf = today()
     if(state.view==='dashboard'){
-      cover('Dashboard',longdate(state.asOf))
+      cover('Compass',longdate(state.asOf))
       return dashboardTools(state.asOf)
     }
     return window.LifeCompassDashboard({
@@ -4004,7 +4007,7 @@
     const thumb = $('canvas[data-art]')
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
-  const tabIcons = { today:'sun', dashboard:'home', timeline:'journal', people:'people', areas:'grid' }
+  const tabIcons = { today:'sun', dashboard:'compass', timeline:'journal', people:'people', areas:'grid' }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
     const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='dashboard')
@@ -4023,7 +4026,7 @@
       lsExample:'Fictional example',lsSection:'My Life Story',lsDetail:'My Life Story',lsEditor:'My Life Story',
       rcSection:'Relationships',rcEditor:'Relationships',pvRecord:'Values & Principles',pvSection:'Values & Principles',pvEditor:state.ref==='principle-mission'?'Mission':'Values & Principles',
       fwPage:'My Day in One Page',fwOrdinary:'Ordinary Days Worth Remembering',fwPatterns:'Daily Patterns & Discoveries',fwAlign:'Evening alignment',fwHome:'Day & week',fwWeek:'Weekly focus',fwDay:'Daily intentions',fwEvening:'Daily reflection',fwTrack:'Follow-through',
-      ...stepTitles, people:'People', dashboard:'Dashboard', sync: 'Journal sync', dashSection:'Dashboard', growthSection:'Personal Growth', growthLesson:'Personal Growth',
+      ...stepTitles, people:'People', dashboard:'Compass', sync: 'Journal sync', dashSection:'Compass', growthSection:'Personal Growth', growthLesson:'Personal Growth',
       new: state.seed?.reviewPeriod ? state.seed.reviewPeriod.kind + ' review' : state.ref === 'journal' ? 'Write in Journal' : 'New event',
       lesson: 'Reflection',
       reflect: 'Reflection',
@@ -5453,7 +5456,7 @@
           btn('theirs','Use synced version','le-ghost',i)+'</section>':
           replica.cache.pending[c.index]?.type==='financialPlan'?
           '<section class="le-saved"><h3>Private financial record</h3><p>Conflicting versions · Contents hidden</p>'+btn('mine','Use mine','le-go',i)+btn('theirs','Use synced version','le-ghost',i)+'</section>':
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'finalReview' ? '12-Week Review' : replica.cache.pending[c.index]?.type === 'cycleReview' ? 'Weekly Review' : replica.cache.pending[c.index]?.type === 'tacticCheck' ? 'Weekly Scorecard' : replica.cache.pending[c.index]?.type === 'twelveWeekPlan' ? '12-Week Plan' : replica.cache.pending[c.index]?.type === 'vision36' ? '36-Month Vision' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Compass' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'finalReview' ? '12-Week Review' : replica.cache.pending[c.index]?.type === 'cycleReview' ? 'Weekly Review' : replica.cache.pending[c.index]?.type === 'tacticCheck' ? 'Weekly Scorecard' : replica.cache.pending[c.index]?.type === 'twelveWeekPlan' ? '12-Week Plan' : replica.cache.pending[c.index]?.type === 'vision36' ? '36-Month Vision' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>

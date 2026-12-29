@@ -1163,7 +1163,7 @@ test('Monthly review '+decision+' keeps evidence and requires explicit journal s
 
 for (const phone of [true, false]) test('Yearly Review opens from Dashboard without a Review tab, phone=' + phone, async t => {
   const { get, click, server } = await screen(t, { phone })
-  assert.deepEqual(Array.from(get('#le-journal nav').querySelectorAll('button'),el=>el.dataset.do),['today','timeline','dashboard'])
+  assert.deepEqual(Array.from(get('#le-journal nav').querySelectorAll('button'),el=>el.dataset.do),['today','dashboard','timeline'])
   await click('dashboard')
   assert.equal(get('.lc-plan-group button[data-do=year]').textContent.trim(),'Yearly Review')
   await click('year')
@@ -1212,6 +1212,7 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   await click('dashboard')
   assert.equal(get('#le-content').querySelectorAll('.lc-tool').length,11)
   assert.ok(get('nav [data-do=today]'))
+  assert.equal(get('nav [data-do=dashboard]').textContent.trim(), 'Compass')
   await click('today')
   assert.equal(get('#le-journal[data-view="today"] #le-heading h1').textContent, 'Today')
   await click('dashboard')
@@ -1247,13 +1248,18 @@ for(const phone of [true,false]) test('Growth opens on the shared web journal an
 for(const phone of [true,false]) test('Daily planning and a single private reflection on web '+phone,async t=>{
   const {click,get,server}=await screen(t,{phone})
   const size=server.data.events.length
-  await click('dashboard')
-  const date='2026-01-05'
-  await click('legacyTool',['fwOpen','fwDay:'+date])
+  const now=new Date()
+  const date=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+  await click('today')
+  await click('fwOpen','fwEvening:'+date)
+  assert.ok(get('[name=answer0]'))
+  await click('today')
+  await click('fwOpen','fwDay:'+date)
   get('[name=title0]').value='Go outside'
   await click('fwSave')
   assert.equal(server.data.events.length,size)
   assert.equal(server.data.focus['day:'+date].items[0].title,'Go outside')
+  await click('dashboard')
   await click('fwOpen','fwEvening:'+date)
   // Retired prompts only appear when restoring a previous draft.
   assert.equal(get('[name=answer0]').form.elements.namedItem('answer5'), null)
