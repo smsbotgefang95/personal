@@ -4083,13 +4083,30 @@ body {
 #lc-rem-editor [hidden] { display:none }
 #lc-rem-editor [role=alert] { color:#9b321e }
 
-#le-journal .td-slots { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
-#le-journal .td-slots .fw-slot { align-content:start; padding:12px }
+#le-journal .td-slots { container-type:inline-size; display:grid; gap:6px; grid-template-columns:minmax(0,1fr) }
+#le-journal .td-slots .fw-slot { align-content:start; padding:4px 10px 8px; gap:4px; border-radius:12px }
 
 #le-journal .fw-slot:has(.fw-moves) { position:relative }
 #le-journal .fw-moves { position:absolute; inset:4px 8px auto auto; display:flex; gap:4px }
 #le-journal .fw-moves button { width:44px; height:44px; font-size:22px; color:var(--pine) }
 #le-journal .fw-slot:has(.fw-moves) > .le-field > span:first-child { min-height:28px }
+
+#le-journal .td-intentions .le-form { gap:8px }
+#le-journal .td-intentions #fw-draft { margin:0 }
+#le-journal .td-intentions .le-error:empty { display:none }
+#le-journal .td-slots .fw-moves { inset:0 4px auto auto; gap:0 }
+#le-journal .td-slots .le-field { align-items:center; gap:0; min-width:0 }
+#le-journal .td-slots .le-field > span[aria-hidden] { display:none }
+#le-journal .td-slots .le-review-prompt {
+  display:flex; align-items:center; min-height:40px; padding-right:88px;
+}
+#le-journal .td-slots .le-field input { min-width:0; width:100%; box-sizing:border-box }
+@container (min-width:540px) {
+  #le-journal .td-slots .fw-slot:has(> .le-field) { padding:5px 100px 5px 12px }
+  #le-journal .td-slots .fw-slot:has(> .le-field) .fw-moves { top:5px }
+  #le-journal .td-slots .le-field { grid-template-columns:168px minmax(0,1fr); gap:8px; min-height:44px }
+  #le-journal .td-slots .le-review-prompt { padding-right:0 }
+}
 
 #le-journal .lm-tools {
   display: flex;
