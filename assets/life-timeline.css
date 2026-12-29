@@ -3941,7 +3941,7 @@ body {
 #le-journal .ws-page h2, #le-journal .ws-page h3 { font:600 22px/1.3 var(--book); margin:0 }
 #le-journal .ws-page [data-tone] { --score:var(--pine) }
 #le-journal .ws-page [data-tone=attention] { --score:light-dark(#925515,#ffbf68) }
-#le-journal .ws-page [data-tone=low] { --score:light-dark(#a53c35,#ffa39b) }
+#le-journal .ws-page [data-tone=low] { --score:light-dark(#ad4708,#ffa66b) }
 #le-journal .ws-page [data-tone=empty] { --score:var(--sub) }
 #le-journal .ws-score { background:var(--soft); border-radius:var(--radius); padding:clamp(14px,2.5cqw,24px); font-size:14px; color:var(--body) }
 #le-journal .ws-score strong { font:600 34px/1.15 var(--book); color:var(--score) }
