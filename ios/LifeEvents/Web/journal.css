@@ -4081,8 +4081,8 @@ body {
 #lc-rem-editor [hidden] { display:none }
 #lc-rem-editor [role=alert] { color:#9b321e }
 
-#le-journal .td-slots { container-type:inline-size; display:grid; gap:6px; grid-template-columns:minmax(0,1fr) }
-#le-journal .td-slots .fw-slot { align-content:start; padding:4px 10px 8px; gap:4px; border-radius:12px }
+#le-journal .td-slots { container-type:inline-size; display:grid; gap:0; grid-template-columns:minmax(0,1fr) }
+#le-journal .td-slots .fw-slot { align-content:start; padding:4px 0 8px; gap:4px; background:transparent; border-radius:0; border-top:1px solid var(--edge) }
 
 #le-journal .fw-slot:has(.fw-moves) { position:relative }
 #le-journal .fw-moves { position:absolute; inset:4px 8px auto auto; display:grid; grid-template-columns:44px 44px; gap:4px }
@@ -4108,10 +4108,10 @@ body {
 #le-journal .td-slots .le-field input { min-width:0; width:100%; box-sizing:border-box }
 #le-journal .td-intentions .le-form { margin-top:10px }
 #le-journal .td-slots .fw-complete {
-  position:absolute; inset:2px auto auto 4px; display:grid; place-items:center;
+  position:absolute; inset:2px auto auto 0; display:grid; align-items:center; justify-items:start; justify-content:start;
   width:44px; height:44px; padding:0; background:transparent; border:0;
 }
-#le-journal .fw-complete .fw-today-mark { border-radius:5px }
+#le-journal .fw-complete .fw-today-mark { margin-left:2px; width:22px; height:22px; border-radius:6px }
 #le-journal .fw-complete[aria-checked=true] .fw-today-mark { background:var(--pine); color:var(--ct) }
 #le-journal .td-slots .fw-slot:has(> .fw-complete) .le-review-prompt { margin-left:40px }
 #le-journal .td-slots select[name^="tacticLink"] {
@@ -4119,7 +4119,7 @@ body {
 }
 @container (min-width:540px) {
   #le-journal .td-slots .fw-slot:has(> .le-field) {
-    padding:6px 8px; gap:6px;
+    padding:9px 0; gap:6px;
     grid-template-columns:44px minmax(0,1fr) var(--moves-width,88px);
     align-items:center;
   }
