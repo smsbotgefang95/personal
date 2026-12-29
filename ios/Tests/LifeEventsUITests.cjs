@@ -9627,12 +9627,9 @@ test('Today tactic goal numbering '+phone+' '+multiple,async t=>{
   await remote(d=>{d.twelveWeekPlans={[id]:{id,start:balanceDate(0),goals}}})
   await click('today')
   const quarter=Array.from(select('.td-page').querySelectorAll('h2')).find(h=>/^Q[1-4] Goals$/.test(h.textContent)).parentElement
-  if(multiple)assert.deepEqual(Array.from(quarter.querySelectorAll('ol > li'),li=>li.textContent),['Home','Work'])
-  else {
-    assert.equal(quarter.querySelector('ol'),null)
-    assert.equal(quarter.querySelector('p').textContent,'Work')
-  }
-  assert.equal(select('.ws-goal small').textContent,multiple?'Business Goal 2':'Business Goal')
+  assert.equal(quarter.querySelector('ol'),null)
+  assert.deepEqual(Array.from(quarter.querySelectorAll('p'),p=>p.textContent),multiple?['Home','Work']:['Work'])
+  assert.equal(select('.ws-goal small').textContent,'Business Goal')
 })
 
 for(const phone of [true,false])test('Today uses the active week and shares completion without copying tasks '+phone,async t=>{

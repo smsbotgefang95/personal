@@ -13397,7 +13397,7 @@ window.CompassFlow = (() => {
       return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
         reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
     }
-    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,plan.goals.length>1?g.number:null)+'</small>'+
+    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&plan.goals.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
@@ -14028,8 +14028,7 @@ window.CompassFlow = (() => {
     // The midpoint keeps the quarter stable when week one starts in December.
     const quarter=plan&&Math.ceil(Number(cycleDate(plan.start,42).slice(5,7))/3)
     const goals=plan?.goals.length?'<section><h2>Q'+quarter+' Goals</h2>'+
-      (plan.goals.length===1?'<p>'+esc(plan.goals[0].title)+'</p>':
-        '<ol>'+plan.goals.map(g=>'<li>'+esc(g.title)+'</li>').join('')+'</ol>')+'</section>' :''
+      plan.goals.map(g=>'<p>'+esc(g.title)+'</p>').join('')+'</section>' :''
     const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
     const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
     cover('Today',weekday+', '+longdate(now))
