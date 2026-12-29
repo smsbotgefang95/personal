@@ -9619,6 +9619,7 @@ for(const phone of [true,false])test('Today uses the active week and shares comp
   assert.ok(action('weeklyReview'))
   assert.equal(action('finalReview'),null)
   assert.match(select('.td-journal').textContent,/8:15 AM/)
+  assert.doesNotMatch(select(".td-journal").textContent,/Write in Journal/)
   assert.match(select('.td-follow').textContent,/Overdue/)
   assert.match(select('.td-follow').textContent,/Lunch/)
   assert.doesNotMatch(select('.td-follow').textContent,/Dinner together/)
