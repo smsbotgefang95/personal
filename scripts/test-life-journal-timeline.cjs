@@ -1163,7 +1163,7 @@ test('Monthly review '+decision+' keeps evidence and requires explicit journal s
 
 for (const phone of [true, false]) test('Yearly Review opens from Dashboard without a Review tab, phone=' + phone, async t => {
   const { get, click, server } = await screen(t, { phone })
-  assert.deepEqual(Array.from(get('#le-journal nav').querySelectorAll('button'),el=>el.dataset.do),['today','timeline','dashboard'])
+  assert.deepEqual(Array.from(get('#le-journal nav').querySelectorAll('button'),el=>el.dataset.do),['today','dashboard','timeline'])
   await click('dashboard')
   assert.equal(get('.lc-plan-group button[data-do=year]').textContent.trim(),'Yearly Review')
   await click('year')

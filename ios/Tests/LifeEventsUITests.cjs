@@ -6093,7 +6093,7 @@ for(const phone of [true,false]){
     const root=select('#le-journal'), initial=copy(data())
     const actions=selector=>Array.from(root.querySelectorAll(selector),b=>b.dataset.do)
     assert.equal(root.dataset.view,'timeline')
-    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','dashboard'])
+    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','dashboard','timeline'])
     assert.equal(select('details[data-group=tags], .le-tag-review'),null)
     await click('areas')
     assert.ok(action('dashboard'))
