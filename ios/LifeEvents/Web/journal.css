@@ -3,9 +3,9 @@
   --paper: light-dark(#fffefa, #131e24);
   --ink: light-dark(#202f2c, #ecf2f3);
   --status-green: light-dark(#196557, #7ddbc1);
-  --pine: light-dark(#b84900, #ffab66); /* Shared interface accent */
-  --solid-accent: #b84900;
-  --section-heading: light-dark(#cc5500, #ffab66);
+  --pine: light-dark(#b44800, #ffab66); /* Shared interface accent */
+  --solid-accent: #b44800;
+  --section-heading: light-dark(#e56712, #ffab66);
   --soft: light-dark(#f6f5ed, #1b2930);
   --shade: light-dark(#fff2e6, #402b21);
   --sub: light-dark(#68746f, #a2b4bc);
