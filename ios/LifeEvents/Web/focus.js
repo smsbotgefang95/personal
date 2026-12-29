@@ -398,10 +398,8 @@ window.LifeFocus = function lifeFocus({
     const memory=pick('memory','Link a memory without copying it',stories.filter(x=>!meta.has(x.id)&&x.date<=date)
       .map(x=>[x.id,x.date+' · '+x.title]),'','No link')
     return form(question(featuredPrompt)+
-      retiredPrompts.filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
+      retiredPrompts.concat(nextSteps).filter(answered).map(i=>text('answer'+i,'Previous draft answer','',true)).join('')+
       fold('More reflection questions',others.map(question).join(''),others.some(answered))+
-      fold('Small steps toward my ideal life',nextSteps.map(question).join('')+
-        note('After saving, open the next day’s Daily Direction to bring your adjustment into an empty intention.'),nextSteps.some(answered))+
       '<label class="le-field">Tags (required)<input name="entryTags" value="Daily Review" placeholder="Gratitude, family time"></label>'+
       pick('area','Journal life area',window.orderLifeAreas(areas).map(a=>[a,a]),'Life Vision','')+
       fold('Link a memory',memory,!!draft?.fields?.memory)+
