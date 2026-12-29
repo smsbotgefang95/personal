@@ -94,7 +94,15 @@ def evidence(order, row):
 
 
 def fingerprint(row):
-    return row["date"], history.cents(row), row["cleansed_description"]
+    return row["date"], history.cents(row), row.get("cleansed_description") or None
+
+
+def validate(batch, account, bank, orders, catalog, entries):
+    # Normalize only for validation. Preserve omitted vs null in the archived source.
+    normalized = [dict(item,source=dict(item["source"],
+                  cleansed_description=item["source"].get("cleansed_description") or None))
+                  for item in batch]
+    history.verify(normalized,account,bank,orders,catalog,entries)
 
 
 def select(rows, targets, orders, account, remote, bank, prior, catalog, entries):
@@ -103,14 +111,17 @@ def select(rows, targets, orders, account, remote, bank, prior, catalog, entries
     taken = {item["order"] for item in prior}
     options = defaultdict(list)
     counts = Counter()
+    same_day = Counter(p[:2] for p in posts)
+    incomplete = {p[:2] for p in posts if not p[2]}
     for row in rows:
         if (row["account_id"] != remote or row["id"] in used or row["pending"]
                 or row["merchant"] != "Amazon" or row["amount"] >= 0):
             continue
-        if not row.get("cleansed_description"):
-            continue
         fp = fingerprint(row)
         counts[fp] += 1
+        same_day[fp[:2]] += 1
+        if not fp[2]:
+            incomplete.add(fp[:2])
         if fp in posts:
             continue
         for key in targets - taken:
@@ -127,13 +138,16 @@ def select(rows, targets, orders, account, remote, bank, prior, catalog, entries
         row, proof = group[0]
         if len(group) != 1 or frequency[row["id"]] != 1 or counts[fingerprint(row)] != 1:
             continue
+        fp = fingerprint(row)
+        if (not fp[2] and proof != "order") or (fp[:2] in incomplete and same_day[fp[:2]] != 1):
+            continue
         item = dict(order=key, source=row, evidence=proof)
         try:
             for part in [row, *(row.get("splits") or [])]:
                 require(type(part.get("reviewed")) is bool and not part.get("hide_from_reports")
                         and (part.get("notes") is None or isinstance(part["notes"], str))
                         and ref.matcher._usd(part), "unsupported-fields")
-            history.verify([item], account, bank, orders, catalog, entries)
+            validate([item], account, bank, orders, catalog, entries)
         except (KeyError, ValueError, TypeError, ArithmeticError):
             continue
         result.append(item)
@@ -165,7 +179,7 @@ def run(commit=False):
     state = store.load()
     orders = (archive.load() or {"orders": {}})["orders"]
     account, remote, _, cutoff, available = scope(state, viewer._ledgers(), orders)
-    checked = state.get("checked", {})
+    checked = state.get("checked", {}) if state.get("matchVersion") == 2 else {}
     due = [k for k in available if checked.get(k,"") <= str(at.date()-timedelta(days=7))]
     if not due:
         return dict(status="idle", imported=0, held=len(available))
@@ -194,14 +208,14 @@ def run(commit=False):
                        review["catalog"], review["entries"])
         batch = [item for item in candidates if item["order"] in targets]
         if batch:
-            history.verify(batch,card,bank,current,review["catalog"],review["entries"])
+            validate(batch,card,bank,current,review["catalog"],review["entries"])
         summary = dict(status="saved" if commit else "preview", candidates=len(targets),
                        imported=len(batch), held=len(available)-len(batch),
                        cents=-sum(history.cents(x["source"]) for x in batch),
                        evidence=dict(Counter(x["evidence"] for x in batch)),
                        splits=sum(x["source"]["is_split"] for x in batch))
         if commit:
-            updated = dict(state, batch=state["batch"]+batch,
+            updated = dict(state, matchVersion=2, batch=state["batch"]+batch,
                            checked={**checked, **dict.fromkeys(targets,str(at.date()))},
                            lastRun=dict(summary,at=at.isoformat()))
             store.save(updated)

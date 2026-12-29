@@ -36,6 +36,13 @@ class AutoHistoryTests(unittest.TestCase):
         self.bank[0]["date"]=self.row["date"]
         self.assertFalse(self.match([self.row]))
 
+    def test_missing_description_requires_order_id_and_unique_posting(self):
+        row = dict(self.row, cleansed_description=None)
+        self.assertEqual(len(self.match([row])),1)
+        self.assertFalse(self.match([dict(row, notes=self.order["items"][0])]))
+        self.assertFalse(self.match([row, dict(self.row,id="different",notes="other")]))
+        self.assertFalse(self.match([row],[dict(order="other",source=dict(self.row,id="different"))]))
+
     def test_price_collisions(self):
         self.assertFalse(self.match([self.row,dict(self.row,id="other")]))
         second = "123-1234567-1111111"
