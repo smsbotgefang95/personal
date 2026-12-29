@@ -2512,8 +2512,11 @@ for(const phone of [true,false]) {
 
 for(const phone of [false,true]){
   test('Planning, explicit follow-through, a connected journal entry and selective carry '+phone,async t=>{
-    const {click,select,action,remote,data,field,bridge,cache}=await screen(t,phone)
     const today=balanceDate(0)
+    const draft={id:'',areas:[],originalAreas:[],base:null,carry:[],
+      fields:{answer15:'Take a break',answer4:'Make time',...(phone?{memory:'first'}:{})}}
+    const {click,select,action,remote,data,field,bridge,cache}=await screen(t,phone,
+      JSON.stringify({['focus:fwEvening:'+today]:draft}))
     const monday=balanceDate((new Date(today).getUTCDay()+6)%7)
     const next=new Date(Date.parse(monday)+7*86400000).toISOString().slice(0,10)
     const d='day:'+today,w='week:'+monday
@@ -2590,10 +2593,8 @@ for(const phone of [false,true]){
     assert.match(select('.fw-page').textContent,/Curious/)
     field('answer0','Dinner with family')
     field('answer1','A quiet walk')
-    field('answer15','Take a break')
-    assert.equal(select('#fw-form [name=memory]'),null)
+    assert.equal(select('#fw-form select[name=memory]'),null)
     assert.doesNotMatch(select('#fw-form').textContent,/Link a memory/)
-    field('answer4','Make time')
     await click('fwSave')
     const entry=data().events.find(e=>e.focusDate===today)
     assert.doesNotMatch(entry.notes,/Walk a mile · Completed|Curious|Let go of rushing|Make time/)
@@ -2602,7 +2603,7 @@ for(const phone of [false,true]){
     assert.match(plan,/Curious/)
     assert.match(plan,/Let go of rushing/)
     assert.match(entry.notes,/A quiet walk/)
-    assert.equal(entry.linkedIds?.length||0,0)
+    assert.deepEqual(entry.linkedIds||[],phone?['first']:[])
     assert.equal(entry.lesson,'Make time')
     assert.match(entry.notes,/Take a break/)
     await click('back')
