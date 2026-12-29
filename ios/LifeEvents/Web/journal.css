@@ -4025,6 +4025,7 @@ body {
 #le-journal .tw-plan .le-look > .le-link { margin-top:2px }
 #le-journal .tw-plan .le-link:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px }
 #le-journal .tw-plan > .le-link { justify-self:start; margin-inline-start:calc(var(--goal-inset) + var(--goal-border)) }
+#le-journal .tw-plan > section + .le-link { margin-block-start:-14px }
 #le-journal .tw-picker { max-width:100%; margin-left:auto; text-align:right }
 #le-journal .tw-picker summary { font-weight:600 }
 #le-journal .tw-picker button { display:flex; margin-left:auto }
