@@ -4012,9 +4012,6 @@ body {
 #le-journal .wr-goals thead { color:var(--sub); font-size:13px }
 #le-journal .wr-goals summary { padding:12px 0; cursor:pointer; color:var(--pine); font-weight:600 }
 #le-journal .wr-goals ul { margin:0; line-height:1.6; overflow-wrap:anywhere }
-#le-journal .cr-page .wr-fields { display:grid; gap:16px }
-#le-journal .cr-page .wr-fields label { font-weight:600; font-size:16px; min-width:0 }
-#le-journal .cr-page .wr-fields textarea { display:block; width:100%; box-sizing:border-box; margin-top:7px; padding:12px; border:1px solid var(--edge); border-radius:10px; font-size:16px; font-weight:400; line-height:1.5; resize:vertical }
 #le-journal .wr-next { background:var(--soft); border-radius:var(--radius); padding:16px }
 #le-journal .wr-next p { margin:6px 0; color:var(--body) }
 #le-journal .wr-status { font-size:14px; color:var(--sub) }
@@ -4192,5 +4189,5 @@ body {
   #le-journal .le-story .le-media .le-remove-photo { overflow:visible }
 }
 
-#le-journal #wr-week { min-width:0; width:100%; text-align:center; padding-inline:4px }
+#le-journal :is(#wr-week, #cr-cycle) { min-width:0; width:100%; text-align:center; padding-inline:4px }
 #le-journal .fw-page .wr-status:empty { display:none }
