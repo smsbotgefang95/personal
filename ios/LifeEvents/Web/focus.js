@@ -220,7 +220,7 @@ window.LifeFocus = function lifeFocus({
   const adjustment=priorNotes.includes(adjustmentPrompt+'\n')?priorNotes.split(adjustmentPrompt+'\n').at(-1).replace(/\s+/g,' ').trim():''
   function todayIntentions(){
     state.focusBase=draft?draft.base:store[key]||null
-    return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+dailyScore()+planner(state.focusBase)+'</section>'
+    return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+planner(state.focusBase)+'</section>'
   }
   // Index the original records so progress and links follow each draft move.
   const order=view==='fwDay'&&/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
@@ -281,7 +281,7 @@ window.LifeFocus = function lifeFocus({
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     const savedAnswers=isWeek&&!stale?planAnswers(latest,ahead):''
-    if(inline)return stale+note('Completing a linked intention also checks its weekly tactic. Adjust weekly checks separately.')+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save now')
+    if(inline)return stale+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save now')
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
