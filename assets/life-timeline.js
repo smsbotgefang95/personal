@@ -4235,13 +4235,10 @@ window.LifeFocus = function lifeFocus({
 'use strict'
 // One annotation per source. Reverse links and counts are projections, never copies.
 window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePlan,reviewPeriod,now,
-  esc,btn,link,I,cover,planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}) {
+  esc,btn,link,cover,planId,drafts,persistDrafts,change,undo,render,savePlanEdit,notify}) {
   const titles={values:'Personal Values & Life Principles',core:'My Core Values',rules:'My Life Principles',
     align:'Values & Goals Alignment',choices:'Values-Based Decision Journal',living:'Living My Values',
     integrity:'Values Review & Personal Integrity'}
-  const sections=[['core','leaf','Define and prioritize up to five core values'],['rules','book','Turn experience into guiding principles'],
-    ['align','check','Review goals, commitments and daily plans'],['choices','grid','Consider trade-offs and revisit outcomes'],
-    ['living','sun','Reflect on a moment in your journal'],['integrity','calendar','Review each value over time']]
   const db=data.valuesLibrary||{}
   const all=Object.values(db)
   const byDate=(a,b)=>(b.date||"").localeCompare(a.date||"")
@@ -4468,6 +4465,28 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const q=document.querySelector('#pv-find').value.toLowerCase()
     document.querySelector('#pv-results').innerHTML=results(entries.filter(s=>s.story&&(ref!=='choices'||s.story.raw.decision)),q)
   }
+  function library() {
+    const additional=values.filter(v=>!v.core)
+    const principles=rules.filter(v=>v.id!=='principle-mission')
+    const item=v=>{
+      const description=v.kind==='value'?v.definition:v.why
+      return '<li><div class="pv-item"><div><strong>'+esc(v.title)+'</strong>'+
+        (description?note(description):'')+'</div>'+
+        button('pvEdit',drafts['values:'+v.id]?'Continue draft':'Edit',v.id)+'</div></li>'
+    }
+    const listOf=items=>'<ol>'+items.map(item).join('')+'</ol>'
+    const section=(key,kind,items,empty,extra='')=>{
+      const pending=Object.keys(drafts).filter(k=>k.startsWith('values:'+kind+'-') &&
+        k!=='values:principle-mission' && !db[k.slice(7)])
+      return '<section class="pv-list"><header><h2>'+esc(titles[key])+'</h2>'+
+        button('pvNew',kind==='value'?'New value':'New principle',kind,'le-go')+'</header>'+
+        (items.length?listOf(items):note(empty))+extra+
+        pending.map(k=>row(link('pvEdit','Continue draft · '+(drafts[k].fields.title||drafts[k].fields.date),k.slice(7)))).join('')+'</section>'
+    }
+    return section('core','value',core,'Choose up to five values that matter most to you.',
+      additional.length?fold('Additional values ('+additional.length+')',listOf(additional)):'')+
+      section('rules','principle',principles,'What guides your choices?')
+  }
   function page() {
     const section=state.view==='values'?'values':ref
     const wrap=h=>'<div class="le-length pg pv-page le-form">'+h+'</div>'
@@ -4477,9 +4496,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const card=v=>box(v.title,note(v.status||((v.core?'Core':'Additional')+' · Priority '+v.rank))+
       row(link('pvDetail','Connections & history',v.id)+button('pvEdit','Edit',v.id)))
     const views={
-      values:()=>'<div class="pg-menu">'+sections.map(([k,icon,desc])=>btn('pvPage',
-        `<span class="lc-token">${I(icon,20)}</span><span class="lc-copy"><strong>${esc(titles[k])}</strong><span>${esc(desc)}</span></span>${I('right',17)}`,'lc-tile',k)).join('')+'</div>'+
-        Object.keys(drafts).filter(k=>k.startsWith('values:')).map(k=>link('pvEdit','Continue draft · '+(drafts[k].fields.title||drafts[k].fields.date),k.slice(7))).join(''),
+      values:library,
       core:()=>row(button('pvNew','New value','value','le-go')+note(core.length+' of 5 core · Keep additional values here too.'))+(values.map(card).join('')||box('What matters most?',note('Name a value in your own words. Describe why it matters, when you live it and what compromise looks like.'))),
       rules:()=>row(button('pvNew','New principle','principle','le-go')+link('lessons','Create from Lessons Library'))+note('Practicing · Established · Revised · Retired')+(rules.map(card).join('')||box('What guides my choices?',note('Write a principle or start with a saved lesson. Keep the original experience, examples and boundaries together.'))),
       align:alignment,choices:()=>journal(true),living:()=>journal(false),integrity
@@ -4517,6 +4534,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
       }
       next.base=old?old.base:db[id]||null
       next.initial={date:now,rank:String(values.length+1),value:v}
+      if(a==='pvNew' && v==='value' && core.length<5) next.initial.core=true
       if(a==='pvLesson') Object.assign(next.initial,{origin:'entry:'+v,title:sources.get('entry:'+v)?.story.lesson})
     }
     render()

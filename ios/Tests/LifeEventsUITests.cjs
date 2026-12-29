@@ -2719,6 +2719,30 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   assert.ok(photoButton.isConnected)
 })
 
+for(const phone of [true,false]) test('Values opens only two lists without changing stored records '+phone,async t=>{
+  const {click,select,remote,data,bridge}=await screen(t,phone)
+  await remote(d=>{
+    const record=(id,kind,title,extra={})=>({id,kind,title,date:'2025-03-20',updated:'2025-03-20',refs:[],history:[],...extra})
+    d.valuesLibrary={
+      'value-b':record('value-b','value','Second',{rank:2,core:true}),
+      'value-a':record('value-a','value','First',{rank:1,core:true,history:[{title:'Earlier'}]}),
+      'principle-mission':record('principle-mission','principle','Separate mission'),
+      'principle-a':record('principle-a','principle','Protect time',{refs:['value-a']}),
+      'review-a':record('review-a','review','Past review',{value:'value-a',refs:['value-a']}),
+      'entry:first':record('entry:first','annotation','Journal link',{refs:['value-b']})
+    }
+  })
+  const before=copy(data())
+  await click('dashboard')
+  await click('values')
+  assert.deepEqual(Array.from(select('.pv-page').querySelectorAll('.pv-item strong'),el=>el.textContent),['First','Second','Protect time'])
+  assert.doesNotMatch(select('.pv-page').textContent,/Past review|Journal link|Separate mission|Alignment|Decision Journal|Living My Values/)
+  await click('back')
+  assert.equal(select('#le-journal').dataset.view,'dashboard')
+  assert.deepEqual(data(),before)
+  assert.equal(bridge.pushes.length,0)
+})
+
 for (const phone of [false,true]) test('Values library, origins, alignment, decisions, moments and integrity '+phone,async t=>{
   const {click,field,select,remote,data,bridge}=await screen(t,phone)
   await remote(d=>{
@@ -2728,19 +2752,16 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
   const original=copy(data().events)
   await openDashboardTools(click)
   await click('values')
-  for(const name of ['core','rules','align','choices','living','integrity']){
-    await click('pvPage',name)
-    assert.ok(select('.pv-page'))
-    assert.doesNotMatch(select('.pv-page').textContent,/Excluded/)
-    await click('back')
-  }
+  const headings=()=>Array.from(select('.pv-page').querySelectorAll('h2'),el=>el.textContent)
+  assert.deepEqual(headings(),['My Core Values','My Life Principles'])
+  assert.equal(select('.pv-page [data-do=pvPage], .pv-page .pg-menu'),null)
   assert.equal(bridge.pushes.length,0)
-  await click('pvPage','core')
   const library=()=>Object.values(data().valuesLibrary)
   for(let i=0;i<6;i++){
     await click('pvNew','value')
     field('title','Care '+i)
-    select('[name=core]').click()
+    assert.equal(select('[name=core]').checked,i<5)
+    if(i===5) select('[name=core]').click()
     await click('pvSave')
     if(i===5){
       assert.match(select('.le-error').textContent,/Five/)
@@ -2749,6 +2770,8 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
     }
     assert.equal(library().length,i+1)
   }
+  assert.equal(select('.pv-list').querySelectorAll(':scope > ol > li').length,5)
+  assert.match(select('.pv-list details').textContent,/Care 5/)
   const id=library()[0].id
   await click('pvEdit',id)
   field('definition','Supporting family')
@@ -2763,13 +2786,25 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
   assert.equal(library().at(-1).origin,'entry:first')
   await openDashboardTools(click)
   await click('values')
-  await click('pvPage','align')
+  assert.deepEqual(headings(),['My Core Values','My Life Principles'])
+  assert.match(select('.pv-page').textContent,/Supporting family/)
+  assert.match(select('.pv-list + .pv-list').textContent,/Plan ahead/)
+  const saved=copy(data().valuesLibrary)
+  const principle=library().at(-1).id
+  await click('pvEdit',principle)
+  field('why','Protect my time')
+  await click('pvSave')
+  assert.deepEqual(data().valuesLibrary[principle].refs,saved[principle].refs)
+  assert.equal(data().valuesLibrary[principle].origin,'entry:first')
+  assert.match(select('.pv-page').textContent,/Protect my time/)
+  // Exercise retained record handlers independently of the simplified page.
+  await click('legacyTool',['pvPage','align'])
   await click('pvEdit','goal:goal-a')
   select('[name=refs]').click()
   await click('pvSave')
   assert.match(select('.pv-page').textContent,/active goals or commitments · 1/)
   await click('back')
-  await click('pvPage','choices')
+  await click('legacyTool',['pvPage','choices'])
   await click('pvEdit','entry:first')
   select('[name=refs]').click()
   field('impact-'+id,'Positive')
@@ -2777,10 +2812,10 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
   field('reflection','I showed up')
   await click('pvSave')
   await click('back')
-  await click('pvPage','living')
+  await click('legacyTool',['pvPage','living'])
   assert.match(select('.pv-page').textContent,/Lived my value/)
   await click('back')
-  await click('pvPage','integrity')
+  await click('legacyTool',['pvPage','integrity'])
   await click('pvReview',id)
   field('score','8')
   await click('pvSave')
