@@ -3188,7 +3188,7 @@
     const marks=weeks.map(({n})=>'<span'+(n===week?' aria-current="step"':n<week?' class="past"':'')+'>'+n+'</span>').join('')
     const stats=[['This week',weeks[week-1].percent],['Last week',weeks[week-2]?.percent??null],['Average',average]]
     return heading+'<p>'+cycleLabel(plan.start)+'</p>'+
-      '<div class="le-split"><strong>Week '+week+' of 12</strong><span>Target 85%</span></div>'+
+      '<div class="le-split"><strong>Week '+week+' of 12</strong></div>'+
       '<div class="lc-weeks" aria-hidden="true">'+marks+'</div><dl>'+
       stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+percent(value)+'</dd></div>').join('')+'</dl>'
   }
