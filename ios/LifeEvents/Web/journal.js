@@ -2400,7 +2400,7 @@
     state.asOf=now
     const current=list.find(p=>p.start<=now && cycleWeek(p,now)<=12)
     const plan=list.find(p=>p.id===state.ref)||current||list.find(p=>p.start>now)||list.at(-1)
-    const title=stepTitles.weeklyScore
+    const title=stepTitles[state.view]
     if(!plan){
       cover(title,'')
       return '<div class="le-length"><p>Add goals and tactics to your 12-Week Plan to see them here.</p>'+link('twelveWeekPlan','Open 12-Week Plan')+'</div>'
@@ -2436,6 +2436,12 @@
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
       '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed · Target 85%':'No tactics planned')+
       '</span><b>'+(pct===null||week>actual?'':status[tone(pct)])+'</b></div></section>'
+    const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
+      list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
+    if(state.view==='weeklyReview'){
+      return '<div class="le-length le-plans ws-page">'+nav+summary+
+        reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
+    }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>Goal '+g.number+'</small><h3>'+esc(g.title)+'</h3>'+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
@@ -2449,12 +2455,49 @@
       return btn('scoreWeek','Week '+w.n+'<strong>'+percent(score)+'</strong>','ws-cell',w.n,
         'data-tone="'+tone(score)+'"'+(w.n===week?' aria-current="true"':''))
     }).join('')
-    const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
-      list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
       '<section class="ws-history"><h2>12-Week Execution History</h2><p>Average execution · '+percent(average)+'</p>'+
       '<div>'+history+'</div></section></div>'
+  }
+  const reviewQuestions=[
+    ['wins','What went well?'],
+    ['obstacles','What got in the way?'],
+    ['adjustment','What will I do differently next week?']
+  ]
+  function reviewFields(){
+    return Object.fromEntries(reviewQuestions.map(([name])=>[name,main.querySelector('.wr-fields [name="'+name+'"]').value]))
+  }
+  function reviewBody(plan,selected,next,start,percent,pct){
+    const week=selected.n, id=plan.id+':'+week, key='cycleReview:'+id
+    const saved=replica.view.data.cycleReviews?.[id]||null
+    const draft=drafts[key], fields=draft?.fields||saved||{}
+    state.review={id,key,label:longdate(start),before:draft?draft.before:saved}
+    const incomplete=[]
+    const rows=selected.groups.map(g=>{
+      const missing=g.tactics.filter(t=>!t.completedWeeks?.includes(week))
+      incomplete.push(...missing)
+      const total=g.tactics.length, count=total-missing.length
+      return '<tr><th scope="row">'+esc(g.title)+'</th><td>'+count+'/'+total+'</td><td>'+
+        percent(pct===null?null:100*count/total)+'</td></tr>'
+    }).join('')
+    const goals=rows?'<section class="wr-goals"><table aria-label="Execution by goal"><thead><tr><th>Goal</th><th>Completed</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      (incomplete.length?'<details><summary>View '+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
+        incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul></details>':'')+'</section>':''
+    const reflection='<section class="wr-fields"><h2>Weekly Reflection</h2>'+
+      reviewQuestions.map(([name,label])=>'<label>'+label+'<textarea rows="2" name="'+name+'">'+esc(fields[name]||'')+'</textarea></label>').join('')+'</section>'
+    const upcoming=next?'<section class="wr-next"><h2>Next Week</h2><p>Week '+next.n+' · '+longdate(cycleDate(start,7))+' – '+longdate(cycleDate(start,13))+
+      '</p><p>'+next.total+' tactic'+(next.total===1?'':'s')+' planned</p>'+link('reviewNext',"View Next Week’s Plan",next.n)+'</section>':''
+    return goals+reflection+upcoming+'<div class="le-split"><span class="wr-status" role="status">'+
+      (draft?'Unsaved changes':saved?'Review saved':'')+'</span>'+btn('saveCycleReview','Save Review','le-go')+'</div>'
+  }
+  async function saveCycleReview(){
+    const screen=state, {id,key,before}=state.review
+    const value=reviewFields()
+    if(!Journal.equal(before,value) && !await savePlanEdit({type:'cycleReview',id,before,value}))return
+    delete drafts[key]
+    if(!await persistDrafts())notify('Could not clear the local draft.')
+    if(state===screen)render(scroller.scrollTop)
   }
   async function scoreCheck(id){
     const {plan,week,tasks}=state.score
@@ -2955,7 +2998,7 @@
       <summary><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${I('down',17)}</summary>
       ${body}</details>`
   }
-  const stepTitles={weeklyScore:'Weekly Plan & Scorecard',twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
+  const stepTitles={weeklyReview:'Weekly Review',weeklyScore:'Weekly Plan & Scorecard',twelveWeekPlan:'12-Week Plan',strategies:'Strategies',actionPlan:'Action Plan',reviewReflection:'Review and Reflection'}
   const visionSteps={statement:'Life Vision',history:'Vision history',goals:'Goals',periods:'All planning periods'}
   const strategicPeriods=Journal.goalHorizons.slice(0,Journal.goalHorizons.indexOf('Annual')+1)
   const actionPeriods=Journal.goalHorizons.slice(strategicPeriods.length)
@@ -3001,6 +3044,7 @@
         ['twelveWeekPlan','12-Week Plan','calendar'],['drHome','Bucket List','star']]],
       ['Execution &amp; Review',[
         ['weeklyScore','Weekly Plan & Scorecard','check'],
+        ['weeklyReview','Weekly Review','calendar'],
         ['reviewReflection','Review and Reflection','clock']]]
     ]
     const steps=sections.map(([title,items])=>
@@ -3744,7 +3788,7 @@
   let tagManager
   const manager = () => tagManager ??= createTagManager({areaIcon,badgePaint,reviewEntry,timelineTags,areaTitle:tagAreaTitle,areas,replica,btn,esc,cover,render,notify,main})
   const renderers = {
-    twelveWeekPlan,weeklyScore,
+    twelveWeekPlan,weeklyScore,weeklyReview:weeklyScore,
     lifeAssessment:compassPage,lifePlan:compassPage,
     tagManager: () => manager().show(),
     bkPrivacy:()=>bookshelf().printBook().page(),bkLayout:()=>bookshelf().printBook().page(),bkConfirm:()=>bookshelf().printBook().page(),
@@ -4235,6 +4279,7 @@
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
           `aria-label="Untagged (${missing}) · All years — Review journal entries and older memories"`) : ''
     const resume = Object.entries(drafts).map(([key, draft]) => {
+      if (key.startsWith('cycleReview:')) return link('resumeCycleReview','Continue weekly review · '+draft.label,draft.id)
       if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
       if (key==='lifePlan') return link(key,'Continue priority plan')
       if (key.startsWith('dream:')) return link('drEdit','Continue dream · '+(draft.fields.title||'Untitled'),key.slice(6))
@@ -5227,7 +5272,7 @@
           btn('theirs','Use synced version','le-ghost',i)+'</section>':
           replica.cache.pending[c.index]?.type==='financialPlan'?
           '<section class="le-saved"><h3>Private financial record</h3><p>Conflicting versions · Contents hidden</p>'+btn('mine','Use mine','le-go',i)+btn('theirs','Use synced version','le-ghost',i)+'</section>':
-          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'tacticCheck' ? 'Weekly Scorecard' : replica.cache.pending[c.index]?.type === 'twelveWeekPlan' ? '12-Week Plan' : replica.cache.pending[c.index]?.type === 'vision36' ? '36-Month Vision' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
+          `<section class="le-saved"><h3>${esc(c.mine?.title || get(c.id)?.title || c.id)} · ${['book','reading'].includes(replica.cache.pending[c.index]?.type) ? 'My Bookshelf' : replica.cache.pending[c.index]?.type === 'legacy' ? 'Life Story' : replica.cache.pending[c.index]?.type === 'relationship' ? 'Relationships' : replica.cache.pending[c.index]?.type === 'values' ? 'Values & Principles' : replica.cache.pending[c.index]?.type === 'focus' ? 'Daily or weekly plan' : replica.cache.pending[c.index]?.type === 'dashboardSetting' ? 'Dashboard' : replica.cache.pending[c.index]?.type === 'priorities' ? 'Targets' : replica.cache.pending[c.index]?.type === 'commitment' ? 'Commitment' : replica.cache.pending[c.index]?.type === 'cycleReview' ? 'Weekly Review' : replica.cache.pending[c.index]?.type === 'tacticCheck' ? 'Weekly Scorecard' : replica.cache.pending[c.index]?.type === 'twelveWeekPlan' ? '12-Week Plan' : replica.cache.pending[c.index]?.type === 'vision36' ? '36-Month Vision' : replica.cache.pending[c.index]?.type === 'goal' ? 'Life Vision &amp; Goals' : esc(c.field || 'Reflection')}</h3><p>This device</p><blockquote>${value(c.mine)}</blockquote><p>Synced version</p><blockquote>${value(c.other)}</blockquote><div class="le-row">${c.field === 'id' ? '' : btn('mine', 'Use mine', 'le-go', i)}${btn('theirs', 'Use synced version', 'le-ghost', i)}</div></section>`,
       )
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
@@ -6328,6 +6373,17 @@
           return confirmDeletion((tactic||goal).title,tactic?'Remove this tactic from the plan?':'Remove this goal and its tactics from the plan?',
             'Delete',()=>{if(state===current && !saving)return saveCycle(true)})
         }
+        case 'resumeCycleReview': {
+          const [id,week]=value.split(':')
+          change('weeklyReview',id)
+          state.week=Number(week)
+          break
+        }
+        case 'saveCycleReview': return saveCycleReview()
+        case 'reviewNext':
+          change('weeklyScore',state.score.plan.id)
+          state.week=Number(value)
+          break
         case 'scoreWeek':
           state.week=Number(value)
           return render()
@@ -6337,6 +6393,7 @@
           return render()
         case 'scoreCheck': return scoreCheck(value)
         case 'scoreEdit': change('twelveWeekPlan',value);break
+        case 'weeklyReview':
         case 'weeklyScore':
         case 'twelveWeekPlan':
         case 'strategies': case 'actionPlan': case 'reviewReflection':
@@ -6649,6 +6706,15 @@
     if (event.target.id !== 'le-plan-form') run('save')
   })
   app.addEventListener('input', (event) => {
+    if(state.view==='weeklyReview' && event.target.closest('.wr-fields')){
+      const {id,key,before,label}=state.review
+      state.ref=state.score.plan.id
+      state.week=state.score.week
+      drafts[key]={id,label,before,fields:reviewFields(),areas:[],originalAreas:[]}
+      main.querySelector('.wr-status').textContent='Unsaved changes'
+      persistDrafts().then(ok=>{if(!ok)notify('Could not store the draft '+draftLocation+'.')})
+      return
+    }
     if(event.target.id==='rc-career-search'){
       const section=event.target.closest('.rc-career'), q=event.target.value.trim().toLowerCase()
       for(const group of section.querySelectorAll('details')){
@@ -6786,7 +6852,7 @@
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['actionPlan','reviewReflection','balance','balanceArea','commitments','follow','today','year','dashboard','weeklyScore','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['actionPlan','reviewReflection','balance','balanceArea','commitments','follow','today','year','dashboard','weeklyScore','weeklyReview','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)
