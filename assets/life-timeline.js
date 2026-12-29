@@ -10934,7 +10934,7 @@ window.CompassFlow = (() => {
   }
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
-  const primaryTabs = {today:'Today',dashboard:'Compass',timeline:'Timeline'}
+  const primaryTabs = {today:'Today',dashboard:'Compass',timeline:'Journal'}
   const navs = {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
