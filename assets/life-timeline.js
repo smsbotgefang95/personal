@@ -3835,9 +3835,9 @@ window.LifeFocus = function lifeFocus({
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
     const slots=isWeek?fields.join(''):fields[0]+fold('More intentions',fields.slice(1).join(''),true)
+    // Keep legacy answers in the form so draft restoration and saves retain them.
     const prompts=isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):
-      fold('More morning questions',answers(morning,base?.answers),
-        morning.some((_,i)=>draft?.fields?.['answer'+i]||base?.answers?.[i]))
+      morning.map((_,i)=>`<input type="hidden" name="answer${i}" value="${esc(base?.answers?.[i]||'')}">`).join('')
     const linked=list.map(x=>{
       const lesson=stories.find(s=>s.id===x.lesson && s.lesson.trim())
       return note(x.title)+connections('item:'+x.id)+(goals[x.goal]?link('seeGoal',goals[x.goal].title,x.goal):'')+

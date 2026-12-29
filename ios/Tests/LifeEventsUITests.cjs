@@ -6288,13 +6288,14 @@ for(const phone of [true,false]){
     assert.equal(select('.lc-board'),null)
     assert.equal(bridge.reads,undefined)
     await click('legacyTool',['fwOpen','fwDay:'+date])
-    assert.deepEqual(visibleInputs('input[name^=title],textarea'),['title0'])
+    assert.deepEqual(visibleInputs('input[name^=title],textarea'),['title0','title1','title2'])
     enter('title0','Walk after lunch')
-    select('[name=answer2]').closest('details').open=true
+    assert.doesNotMatch(select('.fw-page').textContent,/More morning questions|How do I want to show up today/)
+    // Simulate a response carried over from a legacy draft.
     enter('answer2','Call Sam')
     await click('back')
     await click('legacyTool',['fwOpen','fwDay:'+date])
-    assert.equal(select('[name=answer2]').closest('details').open,true)
+    assert.equal(select('[name=answer2]').type,'hidden')
     assert.equal(select('[name=answer2]').value,'Call Sam')
     await click('fwSave')
     assert.equal(select('#le-journal').dataset.view,'today')
