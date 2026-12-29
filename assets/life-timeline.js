@@ -13394,7 +13394,8 @@ window.CompassFlow = (() => {
       return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
         reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
     }
-    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,g.number)+'</small><h3>'+esc(g.title)+'</h3>'+
+    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,g.number)+'</small>'+
+      (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
         return btn('scoreCheck','<span>'+(checked?I('check',17):'')+'</span>'+esc(t.title),'ws-task',t.id,
