@@ -2483,7 +2483,7 @@
       return '<div class="le-length lc-page pg fw-page ws-page">'+weekNav+
         reviewBody(plan,selected,start,percent,pct,summary)+reviewDrafts()+picker+'</div>'
     }
-    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&plan.goals.length>1?g.number:null)+'</small>'+
+    const goals=selected.groups.map(g=>'<section class="ws-goal"><small>'+cycleGoalLabel(g,!daily&&selected.groups.length>1?g.number:null)+'</small>'+
       (daily?'':'<h3>'+esc(g.title)+'</h3>')+
       g.tactics.map(t=>{
         const checked=t.completedWeeks?.includes(week)||false
