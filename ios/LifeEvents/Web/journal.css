@@ -4034,6 +4034,7 @@ body {
 #tw-form .cr-choices label:first-child { font-weight:600 }
 #tw-form .cr-choices label + label { padding-left:24px }
 
+#le-journal .td-page h2 { color:var(--pine) }
 #le-journal .td-page .td-dates { color:var(--pine); font-weight:600; margin:0 0 -10px }
 #le-journal .td-page .ws-task[aria-checked=true] { color:var(--sub); text-decoration:line-through }
 #le-journal .td-links { display:flex; flex-wrap:wrap; gap:8px 18px }
