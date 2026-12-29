@@ -213,6 +213,14 @@ window.LifeFocus = function lifeFocus({
     state.focusBase=draft?draft.base:store[key]||null
     return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+planner(state.focusBase)+'</section>'
   }
+  // Index the original records so progress and links follow each draft move.
+  const order=view==='fwDay'&&/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
+    ?draft.fields.slotOrder:'012'
+  function moveButtons(i){
+    const arrow=(step,label,glyph)=>btn('fwMove',glyph,'le-icon',i+':'+(i+step),
+      'aria-label="Move intention '+(i+1)+' '+label+'" title="Move '+label+'"')
+    return '<div class="fw-moves">'+(i?arrow(-1,'up','↑'):'')+(i<2?arrow(1,'down','↓'):'')+'</div>'
+  }
   function planner(base) {
     const isWeek=view==='fwWeek'
     const list=base?.items||[]
@@ -223,20 +231,23 @@ window.LifeFocus = function lifeFocus({
       source&&slot<0?'All three spaces are filled. Choose another date.':''
     const carry=isWeek?earlier().filter(x=>!list.some(y=>y.fromPriority===x.id)):[]
     const fields=[0,1,2].map(i=>{
-      const x=list[i]||(i===slot?{goal:state.fromGoal,title:seedTitle}:{})
+      const x=list[order[i]]||(i===slot?{goal:state.fromGoal,title:seedTitle}:{})
       const name=isWeek?'Priority '+(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
+      const moves=isWeek?'':moveButtons(i)
+      if(!isWeek&&x.status==='Rescheduled')return '<div class="fw-slot">'+moves+Journal.reviewPrompt(name,esc,titleIcon)+
+        box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))+'</div>'
       if(x.status==='Rescheduled') return box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))
       // Round-trip saved links, draft values and the originating goal without selectors.
       const linkKeys=isWeek?['goal','quarter','lesson','plan']:['goal','priority','plan']
       const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
-      return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
+      return `<div class="fw-slot">${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
-    const slots=fields.join('')
+    const slots=fields.join('')+(isWeek?'':'<input type="hidden" name="slotOrder" value="'+order+'">')
     // Keep legacy answers in the form so draft restoration and saves retain them.
     const prompts=isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):
       morning.map((_,i)=>`<input type="hidden" name="answer${i}" value="${esc(base?.answers?.[i]||'')}">`).join('')
@@ -477,12 +488,26 @@ window.LifeFocus = function lifeFocus({
     if(tags)values.set('entryTags',tags.value)
     return values
   }
-  function remember() {
+  function remember(move) {
     const form=formEl()
     delete state.discarding
     const discard=form.querySelector('[data-do=fwDiscard]')
     if(discard) discard.textContent='Discard draft'
     const values=formValues(form)
+    if(move){
+      const [a,b]=move
+      const next=[...order]
+      next[a]=order[b]
+      next[b]=order[a]
+      values.set('slotOrder',next.join(''))
+      for(const key of ['title','goal','priority','plan']){
+        const left=values.get(key+a),right=values.get(key+b)
+        if(right===null)values.delete(key+a)
+        else values.set(key+a,right)
+        if(left===null)values.delete(key+b)
+        else values.set(key+b,left)
+      }
+    }
     drafts[draftKey]={id:'',areas:[],originalAreas:[],base:state.focusBase,fields:Object.fromEntries(values),carry:values.getAll('carry')}
     const status=document.getElementById('fw-draft')
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
@@ -536,7 +561,7 @@ window.LifeFocus = function lifeFocus({
     const results=read(isWeek?ahead:morning)
     const list=[]
     for(let i=0;i<3;i++) {
-      const x=before?.items[i]
+      const x=before?.items[order[i]]
       if(x?.to) {list.push(x);continue}
       const title=field('title'+i)
       const links=isWeek?['goal','quarter','lesson','plan','area']:['goal','priority','plan']
@@ -570,6 +595,14 @@ window.LifeFocus = function lifeFocus({
     notify(isWeek?'Weekly focus saved':'Intentions saved')
   }
   async function act(action,value) {
+    if(action==='fwMove'&&view==='fwDay'){
+      if(!['0:1','1:0','1:2','2:1'].includes(value)||!formEl())return
+      const move=value.split(':').map(Number)
+      remember(move)
+      render()
+      formEl()?.querySelector('[name=title'+move[1]+']')?.closest('.fw-slot')?.scrollIntoView({block:'nearest'})
+      return
+    }
     if(action==='fwIdeal'){
       return showIdeal(date)
     } else if(action==='fwCarryStep'&&view==='fwDay'&&adjustment){

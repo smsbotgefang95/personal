@@ -1475,7 +1475,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const checks = (name,items,label)=>items.length?`<fieldset><legend>${label}</legend>${items.map((x,i)=>
       `<label><input type="checkbox" name="${name}" value="${i}" ${values[name]?.includes(String(i))?'checked':''}><span>${esc(x.text||x.title)}</span></label>`).join('')}</fieldset>`:''
     return `<section class="le-form le-quarter-form"><h3>Plan for ${esc(quarter.next)}</h3>
-      <p class="le-mini">Optional · Based on the review opened ${esc(quarter.recorded)}. Saving records a plan. It won’t change your goals, commitments or follow-up statuses.</p>
+      <p class="le-mini">Optional · Based on the review opened ${esc(quarter.recorded)}. Saving records a plan. It won’t change your goals or commitments.</p>
       ${[1,2,3].map(n=>text('priority'+n,'Priority '+n)).join('')}
       ${checks('focus',quarter.objectives,'Goals to focus on')}
       ${text('newGoals','Other goals')}
@@ -1620,8 +1620,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         <div id="le-people"></div>
         ${draftStatus()}
         ${planningFields()}
-        ${guided ? `<section class="le-form le-next-step">${lessonFields()}
-          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>` : ''}
+        ${guided ? `<section class="le-form le-next-step">${lessonFields()}</section>` : ''}
         <details ${raw?.sourceColumn || draft?.fields.sourceColumn ? 'open' : ''}><summary>Topic</summary>
         <div class="le-form le-cue">
         ${field('sourceColumn', 'Topic')}</div></details>
@@ -3089,8 +3088,6 @@ window.LifeCompassDashboard = function lifeDashboard({
     const r = x.raw
     if (r.decision && r.reviewDate && r.reviewDate<now && (r.reviewStatus||'Open')==='Open')
       remind('Overdue decisions','entry:'+x.id,x.title,'Review overdue · '+r.reviewDate,'read',x.id)
-    if (x.next.trim() && (r.actionStatus||'Open')==='Open')
-      remind('Follow-ups','entry:'+x.id,x.title,x.next,'read',x.id)
   }
   const hasPlan = plan && (plan.priorities.length || plan.goals.length || plan.commitments.length ||
     plan.milestones.trim() || plan.change.trim() || plan.carry.length)
@@ -3168,7 +3165,7 @@ window.LifeCompassDashboard = function lifeDashboard({
     return note('One reminder per record. Deferring hides it here for seven days and leaves the original unchanged.')+
       [...new Set(visible.map(r=>r.group))].map(name=>box(`<h3>${esc(name)}</h3>`+visible.filter(r=>r.group===name).map(row).join(''))).join('')+
       (!visible.length?empty('No open reminders.'):'')+disclosure('Deferred here',waiting.map(row).join(''),waiting.length)+
-      `<div class="le-row">${action('follow','Follow-up Center')}${action('decisions','Decision Journal')}</div>`
+      `<div class="le-row">${action('decisions','Decision Journal')}</div>`
   }
   function growth() {
     return link('growth','Personal Growth')+box(disclosure('Recent lessons',fresh(learned).map(x=>link('read',x.lesson,x.id)).join('')+link('lessons','All lessons'))+
@@ -3816,6 +3813,14 @@ window.LifeFocus = function lifeFocus({
     state.focusBase=draft?draft.base:store[key]||null
     return '<section class="fw-page pg td-intentions"><h2>Today’s Intentions</h2>'+planner(state.focusBase)+'</section>'
   }
+  // Index the original records so progress and links follow each draft move.
+  const order=view==='fwDay'&&/^(012|021|102|120|201|210)$/.test(draft?.fields?.slotOrder)
+    ?draft.fields.slotOrder:'012'
+  function moveButtons(i){
+    const arrow=(step,label,glyph)=>btn('fwMove',glyph,'le-icon',i+':'+(i+step),
+      'aria-label="Move intention '+(i+1)+' '+label+'" title="Move '+label+'"')
+    return '<div class="fw-moves">'+(i?arrow(-1,'up','↑'):'')+(i<2?arrow(1,'down','↓'):'')+'</div>'
+  }
   function planner(base) {
     const isWeek=view==='fwWeek'
     const list=base?.items||[]
@@ -3826,20 +3831,23 @@ window.LifeFocus = function lifeFocus({
       source&&slot<0?'All three spaces are filled. Choose another date.':''
     const carry=isWeek?earlier().filter(x=>!list.some(y=>y.fromPriority===x.id)):[]
     const fields=[0,1,2].map(i=>{
-      const x=list[i]||(i===slot?{goal:state.fromGoal,title:seedTitle}:{})
+      const x=list[order[i]]||(i===slot?{goal:state.fromGoal,title:seedTitle}:{})
       const name=isWeek?'Priority '+(i+1):i?'Intention '+(i+1):
         date===now?'What matters most today?':'What matters most on '+longdate(date)+'?'
+      const moves=isWeek?'':moveButtons(i)
+      if(!isWeek&&x.status==='Rescheduled')return '<div class="fw-slot">'+moves+Journal.reviewPrompt(name,esc,titleIcon)+
+        box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))+'</div>'
       if(x.status==='Rescheduled') return box(x.title,note('Rescheduled to '+x.to)+open('fwTrack','View new date',x.to))
       // Round-trip saved links, draft values and the originating goal without selectors.
       const linkKeys=isWeek?['goal','quarter','lesson','plan']:['goal','priority','plan']
       const hiddenLinks=linkKeys.map(k=>`<input type="hidden" name="${k+i}" value="${esc(x[k]||'')}">`).join('')
-      return `<div class="fw-slot">${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
+      return `<div class="fw-slot">${moves}${text('title'+i,name,x.title||(isWeek&&i===list.length?state.rhPriority:''))}
         ${isWeek?`<div class="le-pair">${pick('area'+i,'Life area',window.orderLifeAreas(areas).map(a=>[a,a]),x.area,'Optional')}${pick('status'+i,'Progress',statuses.filter(s=>s!=='Rescheduled').map(s=>[s,s]),x.status||'Unfinished','')}</div>`:''}
         ${hiddenLinks}
         ${x.id?trace(x):''}
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
-    const slots=fields.join('')
+    const slots=fields.join('')+(isWeek?'':'<input type="hidden" name="slotOrder" value="'+order+'">')
     // Keep legacy answers in the form so draft restoration and saves retain them.
     const prompts=isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):
       morning.map((_,i)=>`<input type="hidden" name="answer${i}" value="${esc(base?.answers?.[i]||'')}">`).join('')
@@ -4080,12 +4088,26 @@ window.LifeFocus = function lifeFocus({
     if(tags)values.set('entryTags',tags.value)
     return values
   }
-  function remember() {
+  function remember(move) {
     const form=formEl()
     delete state.discarding
     const discard=form.querySelector('[data-do=fwDiscard]')
     if(discard) discard.textContent='Discard draft'
     const values=formValues(form)
+    if(move){
+      const [a,b]=move
+      const next=[...order]
+      next[a]=order[b]
+      next[b]=order[a]
+      values.set('slotOrder',next.join(''))
+      for(const key of ['title','goal','priority','plan']){
+        const left=values.get(key+a),right=values.get(key+b)
+        if(right===null)values.delete(key+a)
+        else values.set(key+a,right)
+        if(left===null)values.delete(key+b)
+        else values.set(key+b,left)
+      }
+    }
     drafts[draftKey]={id:'',areas:[],originalAreas:[],base:state.focusBase,fields:Object.fromEntries(values),carry:values.getAll('carry')}
     const status=document.getElementById('fw-draft')
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
@@ -4139,7 +4161,7 @@ window.LifeFocus = function lifeFocus({
     const results=read(isWeek?ahead:morning)
     const list=[]
     for(let i=0;i<3;i++) {
-      const x=before?.items[i]
+      const x=before?.items[order[i]]
       if(x?.to) {list.push(x);continue}
       const title=field('title'+i)
       const links=isWeek?['goal','quarter','lesson','plan','area']:['goal','priority','plan']
@@ -4173,6 +4195,14 @@ window.LifeFocus = function lifeFocus({
     notify(isWeek?'Weekly focus saved':'Intentions saved')
   }
   async function act(action,value) {
+    if(action==='fwMove'&&view==='fwDay'){
+      if(!['0:1','1:0','1:2','2:1'].includes(value)||!formEl())return
+      const move=value.split(':').map(Number)
+      remember(move)
+      render()
+      formEl()?.querySelector('[name=title'+move[1]+']')?.closest('.fw-slot')?.scrollIntoView({block:'nearest'})
+      return
+    }
     if(action==='fwIdeal'){
       return showIdeal(date)
     } else if(action==='fwCarryStep'&&view==='fwDay'&&adjustment){
@@ -11820,16 +11850,8 @@ window.CompassFlow = (() => {
         milestones:milestoneLines(g).map(text=>({text,date:g.completedSteps?.find(x=>x.text===text)?.date||''})),
         health,consistency:quarterRate(results),support:linked.map(r=>r.key)})
     }
-    const pending = []
-    for (const x of stories) {
-      if (meta.has(x.id) || x.date>cutoff) continue
-      if (x.next.trim() && ['Open','Deferred'].includes(x.raw.actionStatus||'Open'))
-        pending.push({id:x.id,text:x.next})
-      if (x.raw.decision && ['Open','Deferred'].includes(x.raw.reviewStatus||'Open'))
-        pending.push({id:x.id,text:'Review decision · '+x.title})
-    }
     return {version:1,period,cutoff,recorded:now,previous:previous?.label||'',next:nextDay?quarterPeriod(nextDay).label:'',
-      balance:quarterBalance(list,before),objectives,records,pending,
+      balance:quarterBalance(list,before),objectives,records,pending:[],
       sources:list.map(x=>x.id),highlights:list.filter(x=>x.fav).map(x=>x.id),
       lessons:list.filter(x=>x.lesson.trim()).map(x=>x.id),decisions:list.filter(x=>x.raw.decision).map(x=>x.id)}
   }
@@ -11885,9 +11907,6 @@ window.CompassFlow = (() => {
       ${quarterPanel('Goal progress · '+q.objectives.length,
         `<p>${num(completed,'goal')} completed · ${num(done,'milestone')} reached this quarter</p>`+quarterGoals(q,live))}
       ${quarterPanel('Commitment consistency · '+q.records.length,quarterPlans(q,live))}
-      ${live?quarterPanel('Unfinished follow-ups · '+q.pending.length,
-        '<p class="le-mini">Still open or deferred today, including earlier items.</p>'+
-        q.pending.map(x=>link('read',x.text,x.id)).join('')+link('follow','Open Follow-up Center')):''}
     </div>`
   }
   function quarterPlanView(plan) {
@@ -12023,7 +12042,7 @@ window.CompassFlow = (() => {
           ${monthlyPatterns(period,list)}${reviewSources(list)}</section>`) : ''}
         ${saved.length || summary.legacy ? '<h3>Saved reflections</h3>' + reviewNotes(summary) : ''}
       `}
-      ${link('follow', 'Follow-ups')}`}
+`}
       ${topicReviews(period)}
     </div>`
   }
@@ -12684,7 +12703,7 @@ window.CompassFlow = (() => {
         <h3>${esc(g.label)}</h3>
         <details><summary>Dates &amp; evidence</summary>${[...g.hits.values()].map(({x,evidence})=>
           `<p>${esc(displayDate(x))} · ${link('read',x.title,x.id)}<br>${esc(evidence)}</p>`).join('')}</details>
-        <div class="le-row le-plan-actions">${state.showHidden?'':btn('patternStep','Create follow-up','le-go',i)+btn('patternPlan','Make commitment','le-ghost',i)}
+        <div class="le-row le-plan-actions">${state.showHidden?'':btn('patternPlan','Make commitment','le-ghost',i)}
         ${btn('patternHide',state.showHidden?'Restore':'Dismiss','le-ghost',i)}</div></article>`
     }).join('')
     return `<div class="le-length"><p>Patterns require at least two matching entries. Decisions require unanimous Yes by topic or area. Lessons and open steps match wording.</p>
@@ -13745,7 +13764,7 @@ window.CompassFlow = (() => {
     }
     render()
   }
-  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbWellbeing:'My Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal', follow:'Follow-up Center'}
+  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbWellbeing:'My Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -13753,83 +13772,6 @@ window.CompassFlow = (() => {
     return `<section class="le-reflect"><h3>Decision · ${esc(r.reviewStatus || 'Open')}</h3>
       ${[['Reason',r.reason],['Expected',r.expected],['Review date',r.reviewDate],['Actual',r.actual],['Met expectations',r.outcomeMatch],['Would I do it again?',r.again]].filter(([,v])=>v).map(([k,v])=>`<p><strong>${k}</strong> · ${esc(v)}</p>`).join('')}
       ${link('edit','Review decision',x.id)}${link('pvEdit','Values & trade-offs','entry:'+x.id)}</section>`
-  }
-  // Each original owns its state. Group tasks by source, never by a fuzzy title
-  // match. Changing one journal status cannot affect the other status or a plan.
-  function followUps(dueOnly=false) {
-    const now=state.asOf=today(), data=replica.view.data
-    const choices=['Journal','Relationships','Goals','Commitments','Dreams']
-    const matches=status=>dueOnly?status==='Open':!state.statusFilter||state.statusFilter===status
-    const dueNow=date=>Journal.validDate(date)&&date<=now
-    const include=source=>dueOnly||!state.sourceFilter||source===state.sourceFilter
-    const cards=[]
-    const add=(source,title,body,when='')=>{
-      if(!body||dueOnly&&!dueNow(when))return
-      cards.push({when:when||'9999-12-31',html:`<article class="le-block lc-follow">
-        <p class="le-mini">${source}</p><h3>${title}</h3>${body}</article>`})
-    }
-    const select=(label,values,current,attrs)=>`<select class="le-select" aria-label="${esc(label)}" ${attrs}>${values.map(v=>
-      `<option value="${esc(v)}" ${v===current?'selected':''}>${esc(v||label)}</option>`).join('')}</select>`
-    const filters=select('All sources',['',...choices],state.sourceFilter,'data-filter="sourceFilter"')+
-      select('All statuses',['',...statuses],state.statusFilter,'data-filter="statusFilter"')
-    const line=(body,control)=>'<div class="lc-follow-line"><span>'+body+'</span>'+control+'</div>'
-    const labelDate=(date,kind='Due')=>date?'<small>'+kind+' · '+esc(date)+'</small>':''
-    if(include('Journal'))for(const x of stories){
-      const r=x.raw
-      const field=(key,title)=>select(title+' · '+x.title,statuses,r[key]||'Open',
-        `data-status="${key}" data-id="${esc(x.id)}"`)
-      const review=r.decision&&matches(r.reviewStatus||'Open')
-      const step=!dueOnly&&x.next.trim()&&matches(r.actionStatus||'Open')
-      if(!review&&!step)continue
-      const due=review&&r.reviewDate
-      const late=due&&due<now&&(r.reviewStatus||'Open')==='Open'
-      const body=(review?line(link('edit','Review decision',x.id)+labelDate(due,late?'Overdue':'Review date'),
-        field('reviewStatus','Decision review')):'')+
-        (step?line(esc(x.next)+(browser?'':link('remStep','Add to Reminders',x.id)),field('actionStatus','Next step')):'')
-      add('Journal · '+esc(displayDate(x)),link('read',x.title,x.id),body,due)
-    }
-    if(include('Relationships'))for(const r of Object.values(data.relationships||{})){
-      if(r.kind!=='stay'||!(r.promise?.trim()||r.reconnect||r.reminder)||!matches(r.done?'Completed':'Open'))continue
-      const name=PeopleMerge.normalize(data,r.person)||'Relationship'
-      add('Relationships',link('rcNotice',name,r.id),line(esc(r.promise?.trim()||'Reconnect')+
-        labelDate(r.reminder,'Reminder'),link('rcEdit',r.done?'Completed · Edit':'Update promise',r.id)),r.reminder)
-    }
-    if(include('Goals'))for(const id of goalIds()){
-      const g=goals()[id]
-      if(!['Active','Completed'].includes(g.status)||dueOnly&&g.status!=='Active')continue
-      const steps=uniq(milestoneLines(g)).map(text=>({text,
-        date:g.milestoneDates?.find(m=>m.text===text)?.date,
-        done:g.completedSteps?.find(m=>m.text===text)?.date}))
-        .filter(t=>(t.done||g.status==='Active')&&matches(t.done?'Completed':'Open')&&(!dueOnly||dueNow(t.date)))
-      if(!steps.length&&(!g.deadline||!matches(g.status==='Active'?'Open':'Completed')))continue
-      const body=steps.map(t=>line(esc(t.text),labelDate(t.done||t.date,t.done?'Completed':'Due'))).join('')+
-        line(labelDate(g.deadline,'Goal date'),link('goalEdit','Update milestones',id))
-      add('Goals',link('seeGoal',g.title,id),body,[...steps.map(t=>t.date),g.deadline].filter(Boolean).sort()[0])
-    }
-    if(include('Commitments'))for(const [id,r] of plans()){
-      const p=r.plan
-      if(!livePlan(p,now))continue
-      const period=p.frequency==='Daily'?{start:now,end:now}:reviewPeriod(p.frequency,now)
-      const count=progress(r,now,false).logs.filter(([,v])=>v.date>=period.start&&v.date>=p.start&&v.date<=now).length
-      const met=count>=p.target
-      if(!matches(met?'Completed':'Open'))continue
-      const end=p.end&&p.end<period.end?p.end:period.end
-      add('Commitments',link('seePlan',p.title,id),line(esc(p.frequency)+' · '+count+' / '+p.target+
-        labelDate(end,'Through'),met?'Target met':link('planLog','Log completion',id)),end)
-    }
-    if(include('Dreams'))for(const d of Object.values(data.dreams||{})){
-      if(['No longer interested','Experienced','Reflected upon'].includes(d.stage))continue
-      const steps=(d.checklist||[]).filter(t=>t.text&&matches(t.done?'Completed':'Open'))
-      if(steps.length)add('Dreams',link('drPrepare',d.title,d.id),
-        steps.map(t=>line(esc(t.text),t.done?'Done':'')).join('')+
-        line(labelDate(d.scheduled,'Planned'),link('drPlan','Update checklist',d.id)),d.scheduled)
-    }
-    cards.sort((a,b)=>a.when.localeCompare(b.when))
-    if(dueOnly)return cards.map(c=>c.html).join('')
-    cover(centers.follow,num(cards.length,'record'))
-    return `<div class="le-length le-form le-center"><div class="le-pair">${filters}</div>
-      <p class="le-mini">Updates stay with the original record. Commitments show progress for the current period.</p>
-      <div id="le-center-results">${cards.map(c=>c.html).join('')||'<p>No matching follow-ups.</p>'}</div></div>`
   }
   function center(){
     const lessons=state.view==='lessons'
@@ -14015,10 +13957,7 @@ window.CompassFlow = (() => {
       .map(x=>btn('read','<span><small>'+esc(journalTime(x))+'</small>'+esc(x.title)+'</span>'+I('right',16),'td-entry',x.id)).join('')
     const journal='<section class="td-journal"><div class="le-split"><h2>Today’s Journal</h2>'+
       (drafts.new?btn('write','Continue Journal','le-go'):'')+'</div>'+entries+'</section>'
-    const due=followUps(true)
-    const follow='<section class="td-follow"><h2>Follow-ups</h2>'+
-      (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
-    return '<div class="le-length ws-page td-page">'+dates+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+follow+'</div>'
+    return '<div class="le-length ws-page td-page">'+dates+lifeFocus().todayIntentions()+execution+(browser?'':'<section class="td-follow"><h2>Apple Reminders</h2><div id="lc-reminders"></div></section>')+journal+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
@@ -14075,7 +14014,7 @@ window.CompassFlow = (() => {
       const periods=actionPeriods.map(h=>link('vision',goalLabels[h],h)).join('')
       return '<div class="le-length lc-directory"><div class="lc-links">'+periods+'</div>'+
         '<h2 class="lc-plan-heading">Follow through</h2><div class="lc-links">'+
-        link('fwOpen','Day & week','fwHome:'+state.asOf)+link('commitments','Commitments')+link('follow','Follow-ups')+'</div></div>'
+        link('fwOpen','Day & week','fwHome:'+state.asOf)+link('commitments','Commitments')+'</div></div>'
     }
     const cards=goalIds().filter(id=>goals()[id].status==='Active')
       .sort((a,b)=>horizons.indexOf(goalHorizon(a))-horizons.indexOf(goalHorizon(b)))
@@ -14419,7 +14358,6 @@ window.CompassFlow = (() => {
          .join('')}</div>`
      : ''
  }
- ${x.next ? link('follow','Follow-up Center · ' + (x.raw.actionStatus || 'Open'),x.raw.actionStatus || 'Open') : ''}
  ${connections(x)}
  ${editable ? '' : `<details id="le-history" class="le-cue" data-id="${esc(x.id)}"><summary>Entry history</summary>
  <p class="le-mini">Compare the original and up to 24 recent journal revisions. Restoring creates a new revision.</p><section></section></details>
@@ -14877,7 +14815,7 @@ window.CompassFlow = (() => {
     merge: mergePeople,
     strategies:planningStep, actionPlan:planningStep, reviewReflection:review, vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
     patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbWellbeing:wellbeingView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
-    insights:insightsView, lessons:center, decisions:center, follow:followUps,
+    insights:insightsView, lessons:center, decisions:center,
     year: review,
     guide,
     compare,
@@ -17360,13 +17298,6 @@ window.CompassFlow = (() => {
           } catch { notify('Could not save pattern preferences.') }
           break
         }
-        case 'patternStep': {
-          const g=patternRows[value]
-          change('new')
-          state.seed={title:'Follow-up · '+g.label,action:g.kind==='Unfinished intention'?g.label:'Review '+g.label,
-            linkedIds:[...g.hits.keys()]}
-          break
-        }
         case 'askDeleteGoal': return askDeleteGoal(value)
         case 'seeGoal':
         case 'seePlan':
@@ -17549,9 +17480,7 @@ window.CompassFlow = (() => {
         case "insights":
         case 'lessons':
         case 'decisions':
-        case 'follow':
           change(action,action==='vision' && (Object.hasOwn(goalLabels,value)||Object.hasOwn(visionSteps,value))?value:'')
-          if(action==='follow') state.statusFilter=statuses.includes(value)?value:'Open'
           break
         case 'actionStatus':
         case 'reviewStatus': {
@@ -17996,7 +17925,7 @@ window.CompassFlow = (() => {
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['actionPlan','reviewReflection','balance','balanceArea','commitments','follow','today','year','dashboard','weeklyScore','weeklyReview','finalReview','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['actionPlan','reviewReflection','balance','balanceArea','commitments','today','year','dashboard','weeklyScore','weeklyReview','finalReview','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

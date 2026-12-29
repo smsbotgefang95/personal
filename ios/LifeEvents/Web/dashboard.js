@@ -86,8 +86,6 @@ window.LifeCompassDashboard = function lifeDashboard({
     const r = x.raw
     if (r.decision && r.reviewDate && r.reviewDate<now && (r.reviewStatus||'Open')==='Open')
       remind('Overdue decisions','entry:'+x.id,x.title,'Review overdue · '+r.reviewDate,'read',x.id)
-    if (x.next.trim() && (r.actionStatus||'Open')==='Open')
-      remind('Follow-ups','entry:'+x.id,x.title,x.next,'read',x.id)
   }
   const hasPlan = plan && (plan.priorities.length || plan.goals.length || plan.commitments.length ||
     plan.milestones.trim() || plan.change.trim() || plan.carry.length)
@@ -165,7 +163,7 @@ window.LifeCompassDashboard = function lifeDashboard({
     return note('One reminder per record. Deferring hides it here for seven days and leaves the original unchanged.')+
       [...new Set(visible.map(r=>r.group))].map(name=>box(`<h3>${esc(name)}</h3>`+visible.filter(r=>r.group===name).map(row).join(''))).join('')+
       (!visible.length?empty('No open reminders.'):'')+disclosure('Deferred here',waiting.map(row).join(''),waiting.length)+
-      `<div class="le-row">${action('follow','Follow-up Center')}${action('decisions','Decision Journal')}</div>`
+      `<div class="le-row">${action('decisions','Decision Journal')}</div>`
   }
   function growth() {
     return link('growth','Personal Growth')+box(disclosure('Recent lessons',fresh(learned).map(x=>link('read',x.lesson,x.id)).join('')+link('lessons','All lessons'))+

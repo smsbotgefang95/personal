@@ -1027,8 +1027,8 @@ for (const phone of [false,true]) test('guided web reflection compares prior not
   assert.equal(server.data.events.at(-1).area,'Life Vision')
   assert.equal(server.data.events.at(-1).entryTags,'Monthly Review, Reflection')
   assert.deepEqual(server.data.events.slice(0,-1), fixture().events)
-  await click('follow')
-  assert.match(get('#le-center-results').textContent, /Plan a trail walk/)
+  assert.equal(server.data.events.at(-1).action,'Plan a trail walk')
+  assert.equal(get('#le-journal').querySelector('[data-do="follow"]'),null)
 })
 
 for (const phone of [false,true]) test('Life Balance web priorities preserve entries during a competing device save, phone='+phone, async t=>{
@@ -1207,7 +1207,7 @@ for (const phone of [false,true]) test('Quarterly web review freezes Q4 and open
 
 for(const phone of [true,false]) test('Dashboard web navigation and deferral leave journal events intact '+phone,async t=>{
   const data=fixture()
-  data.events[0].action='Book another walk'
+  Object.assign(data.events[0],{action:'Book another walk',decision:'Try walking',reviewDate:'2020-01-01'})
   const {click,get,server}=await screen(t,{phone,data})
   await click('dashboard')
   assert.equal(get('#le-content').querySelectorAll('.lc-tool').length,11)
@@ -1216,11 +1216,13 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   assert.equal(get('nav [data-do=timeline]').textContent.trim(), 'Journal')
   await click('today')
   assert.equal(get('#le-journal[data-view="today"] #le-heading h1').textContent, 'Today')
+  assert.doesNotMatch(get('#le-content').textContent,/Follow-ups|Book another walk/)
   await click('dashboard')
   assert.ok(get('#le-journal[data-view="dashboard"] .lc-directory'))
   assert.equal(server.revision,7)
   await click('legacyTool',['dashOpen','attention'])
-  assert.match(get('.lc-page').textContent,/Book another walk/)
+  assert.doesNotMatch(get('.lc-page').textContent,/Book another walk|Follow-up Center/)
+  assert.match(get('.lc-page').textContent,/Review overdue/)
   assert.equal(server.revision,7)
   await click('dashDefer','entry:first')
   assert.equal(server.revision,8)

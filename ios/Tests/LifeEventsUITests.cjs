@@ -1294,11 +1294,10 @@ for (const phone of [true,false]) test('Phase 3A review workflow phone='+phone, 
   assert.equal(decision().reason,'Enjoy nature')
   await click('back')
   await openDashboardTools(click)
-  await click('legacyTool',['actionPlan'])
-  await click('follow')
+  await click('legacyTool',['decisions'])
   await change('[data-status=reviewStatus]','Deferred')
   assert.equal(decision().reviewStatus,'Deferred')
-  assert.match(select('#le-center-results').textContent,/Get shoes/)
+  assert.equal(decision().action,'Get shoes')
   await change('[data-filter=statusFilter]','Deferred')
   await click('edit',decision().id)
   field('again','With changes')
@@ -1428,7 +1427,7 @@ for (const phone of [true,false]) {
     assert.match(text(),/Dec 30, 2024 – Jan 5, 2025/)
     assert.match(text(),/No memories recorded/)
   })
-  test('guided draft is isolated, resumes offline and creates one follow-up, phone='+phone, async t=>{
+  test('guided draft is isolated, resumes offline and preserves the next step, phone='+phone, async t=>{
     const original=await journalScreen(t,phone)
     await original.click('compose')
     original.field('notes','Existing journal draft')
@@ -1462,11 +1461,8 @@ for (const phone of [true,false]) {
     assert.equal(x.lesson,'Go slowly')
     assert.equal(x.reviewPeriod.end,'2024-04-14')
     assert.equal(x.promptIndex,undefined)
-    await click('follow')
-    assert.match(select('#le-center-results').textContent,/Schedule a walk/)
-    changeControl(select('[data-status="actionStatus"]'),'Completed')
-    await new Promise(resolve=>setImmediate(resolve))
-    assert.equal(data().events.at(-1).actionStatus,'Completed')
+    assert.equal(x.action,'Schedule a walk')
+    assert.equal(select('[data-do=follow]'),null)
   })
 }
 
@@ -1612,7 +1608,7 @@ test('Life Balance omits retired ratings while retaining the memories', async t=
   for(const id of ['Neutral','Draining','Energizing','High'])
     assert.ok(detail.querySelector('[data-do="read"][data-value="'+id+'"]'))
 })
-test('Patterns group evidence, dismiss locally and prepare a linked follow-up',async t=>{
+test('Patterns group evidence, dismiss locally and retain commitment creation',async t=>{
  const {click,select,remote,data}=await screen(t,true)
  await remote(d=>{
    for(let i=1;i<=4;i++) d.events.push({id:'p'+i,date:'2025-0'+i+'-01',area:'Health',title:'Walk',people:'Alex',mood:i<3?'Good':'Low',energy:i<3?'Energizing':'High',decision:true,again:'Yes',lesson:'Rest',action:'Go outside'})
@@ -1626,11 +1622,8 @@ test('Patterns group evidence, dismiss locally and prepare a linked follow-up',a
  await click('patternToggle')
  await click('patternHide')
  await click('patternToggle')
- await click('patternStep')
- assert.ok(select('[name=action]').value)
- await click('choose','Health')
- await click('save')
- assert.ok(data().events.some(e=>e.action && e.linkedIds?.length===4))
+ assert.equal(select('[data-do=patternStep]'),null)
+ assert.ok(select('[data-do=patternPlan]'))
 })
 
 for (const phone of [true,false]) {
@@ -6233,17 +6226,15 @@ for(const phone of [true,false]){
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
   })
-  test('Today opens Follow-ups and alignment names the selected dates '+phone,async t=>{
+  test('Today keeps Reminders without Follow-ups and alignment names the selected dates '+phone,async t=>{
     const {click,select,action,bridge,data}=await screen(t,phone)
     const before=copy(data()), today=balanceDate(0)
     await click('today')
     assert.equal(action('allTools'),null)
-    assert.ok(action('follow').closest('.td-follow'))
-    assert.equal(select('.fw-today, .td-page [data-do=fwOpen]'),null)
-    assert.ok(action('write'))
-    await click('follow')
-    assert.equal(select('#le-journal').dataset.view,'follow')
-    await click('back')
+    assert.equal(action('follow'),null)
+    assert.ok(select('#lc-reminders'))
+    assert.ok(select('.td-page [data-do=fwOpen]'))
+    assert.ok(select('.td-journal'))
     assert.equal(select('#le-journal').dataset.view,'today')
     await click('legacyTool',['fwOpen','fwAlign:'+today])
     const label=(view,day)=>action('fwOpen',view+':'+day).textContent
@@ -6451,6 +6442,27 @@ for(const phone of [true,false])test('Reuse a single visible memory across an ou
 })
 
 for(const phone of [true,false]){
+  test('Today reorders saved intentions and unsaved edits '+phone,async t=>{
+    const {click,select,field,data}=await screen(t,phone)
+    const items=()=>copy(data().focus['day:'+balanceDate(0)].items)
+    await click('today')
+    for(let i=0;i<3;i++)field('title'+i,'Task '+i)
+    await click('fwSave')
+    const original=items()
+    field('title2','Edited')
+    await click('fwMove','2:1')
+    await click('fwMove','1:0')
+    assert.equal(select('[name=title0]').value,'Edited')
+    assert.equal(select('[name=title0]').closest('label').querySelector('em').textContent,'What matters most today?')
+    assert.deepEqual(items(),original)
+    await click('fwMove','1:2')
+    await click('today')
+    assert.equal(select('[name=title2]').value,'Task 0')
+    await click('fwSave')
+    await click('today')
+    assert.deepEqual(items(),[{...original[2],title:'Edited'},original[1],original[0]])
+    assert.equal(select('[name=title0]').value,'Edited')
+  })
   test('Today shows three editable intentions and saves in place '+phone,async t=>{
     const {click,select,field,data}=await screen(t,phone)
     await click('today')
@@ -6584,7 +6596,7 @@ for (const phone of [true,false]) test('Journal card shows clickable area and fu
   assert.equal(data().events[0].entryTags,'Coaching, Workshop, Run')
 })
 
-for(const phone of [true,false])test('Follow-ups group work by original, respect visibility and keep statuses independent '+phone,async t=>{
+for(const phone of [true,false])test('Follow-ups stay hidden without changing original records '+phone,async t=>{
   const {remote,select,click,data,action,bridge}=await screen(t,phone)
   await remote(db=>{
     const date=balanceDate(0),id='dream-'+'a'.repeat(32)
@@ -6601,49 +6613,10 @@ for(const phone of [true,false])test('Follow-ups group work by original, respect
   })
   const original=copy(data())
   await click('today')
-  await click('follow')
-  const results=()=>select('#le-center-results')
-  const count=()=>results().querySelectorAll('article').length
-  assert.equal(count(),5,results().textContent)
-  assert.match(results().textContent,/Check dates/)
-  assert.doesNotMatch(results().textContent,/Finished step|Hidden next step/)
-  assert.equal(action('read','first').closest('article').querySelectorAll('select').length,2)
-  assert.ok(action('planLog','plan-a'))
-  assert.ok(action('goalEdit','goal-a'))
-  assert.ok(action('drPlan','dream-'+'a'.repeat(32)))
-  changeControl(select('[data-filter=sourceFilter]'),'Relationships')
-  assert.equal(count(),1)
-  assert.ok(action('rcEdit','stay'))
-  changeControl(select('[data-filter=sourceFilter]'),'')
+  assert.equal(action('follow'),null)
+  assert.equal(select('.lc-follow'),null)
   assert.deepEqual(data(),original)
   assert.equal(bridge.pushes.length,0)
-  changeControl(select('[data-status=actionStatus]'),'Completed')
-  await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(data().events[0].actionStatus,'Completed')
-  assert.equal(data().events[0].reviewStatus,undefined)
-  assert.ok(select('[data-status=reviewStatus]'))
-  assert.doesNotMatch(results().textContent,/Call Sam/)
-  changeControl(select('[data-filter=statusFilter]'),'Completed')
-  assert.match(results().textContent,/Call Sam/)
-  assert.match(results().textContent,/Finished step/)
-  assert.doesNotMatch(results().textContent,/Review decision|Check dates/)
-  await click('read','first')
-  const linked=()=>{
-    assert.equal(select('#le-journal main').querySelectorAll('[data-do=drDetail]').length,1)
-    assert.ok(action('rcNotice','shared'))
-  }
-  linked()
-  await click('follow','Completed')
-  assert.equal(select('[data-filter=statusFilter]').value,'Completed')
-  assert.match(results().textContent,/Call Sam/)
-  await click('back')
-  assert.ok(action('seePlan','plan-a'))
-  await click('seeGoal','goal-a')
-  linked()
-  await click('back')
-  await click('seePlan','plan-a')
-  linked()
-  for(const key of ['goals','commitments','dreams','relationships'])assert.deepEqual(data()[key],original[key])
 })
 
 for (const phone of [false,true]) test('Memory search keeps the included tag while excluding several people '+phone,async t=>{
@@ -9643,9 +9616,7 @@ for(const phone of [true,false])test('Today uses the active week and shares comp
   assert.equal(action('finalReview'),null)
   assert.match(select('.td-journal').textContent,/8:15 AM/)
   assert.doesNotMatch(select(".td-journal").textContent,/Write in Journal/)
-  assert.match(select('.td-follow').textContent,/Overdue/)
-  assert.match(select('.td-follow').textContent,/Lunch/)
-  assert.doesNotMatch(select('.td-follow').textContent,/Dinner together/)
+  assert.doesNotMatch(select('.td-page').textContent,/Follow-ups|Lunch|Dinner together/)
   assert.equal(select('.fw-today, .lc-plan-trace'),null)
   assert.deepEqual(data(),before)
   assert.equal(bridge.pushes.length,0)
@@ -9678,7 +9649,7 @@ test('Today handles empty weeks, closing days and inactive plans',async t=>{
     }
     if(age<0||age>83)assert.ok(action('twelveWeekPlan'))
     else assert.equal(select('.ws-score strong').textContent,'—')
-    assert.ok(action('write')&&action('follow'))
+    assert.ok(select('.td-journal')&&!action('follow'))
   }
   assert.equal(bridge.pushes.length,0)
 })

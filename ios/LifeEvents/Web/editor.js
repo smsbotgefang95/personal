@@ -19,7 +19,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
     const checks = (name,items,label)=>items.length?`<fieldset><legend>${label}</legend>${items.map((x,i)=>
       `<label><input type="checkbox" name="${name}" value="${i}" ${values[name]?.includes(String(i))?'checked':''}><span>${esc(x.text||x.title)}</span></label>`).join('')}</fieldset>`:''
     return `<section class="le-form le-quarter-form"><h3>Plan for ${esc(quarter.next)}</h3>
-      <p class="le-mini">Optional · Based on the review opened ${esc(quarter.recorded)}. Saving records a plan. It won’t change your goals, commitments or follow-up statuses.</p>
+      <p class="le-mini">Optional · Based on the review opened ${esc(quarter.recorded)}. Saving records a plan. It won’t change your goals or commitments.</p>
       ${[1,2,3].map(n=>text('priority'+n,'Priority '+n)).join('')}
       ${checks('focus',quarter.objectives,'Goals to focus on')}
       ${text('newGoals','Other goals')}
@@ -164,8 +164,7 @@ window.JournalEditor = function ({ esc, cover, areas, decorateArea, selected, ta
         <div id="le-people"></div>
         ${draftStatus()}
         ${planningFields()}
-        ${guided ? `<section class="le-form le-next-step">${lessonFields()}
-          <p class="le-mini">Your next step will appear in the Follow-up Center after saving.</p></section>` : ''}
+        ${guided ? `<section class="le-form le-next-step">${lessonFields()}</section>` : ''}
         <details ${raw?.sourceColumn || draft?.fields.sourceColumn ? 'open' : ''}><summary>Topic</summary>
         <div class="le-form le-cue">
         ${field('sourceColumn', 'Topic')}</div></details>
