@@ -3899,21 +3899,21 @@
   const workLinks=key=>[...((relatedWork??=workIndex()).get(key)?.values()||[])].join('')
   const valueLinks=key=>(relatedValues??=lifeValues()).related(key)+legacy().related(key)+workLinks(key)
   const valuesPage=()=>lifeValues().page()
+  const failedIntentions=new WeakSet()
   let intentionTimer
   function scheduleIntentions(key,pending){
     clearTimeout(intentionTimer)
     intentionTimer=setTimeout(async()=>{
       intentionTimer=null
-      if(saving||state.view!=='today'||key!=='focus:fwDay:'+(state.asOf||today())||
+      if(state.view!=='today'||key!=='focus:fwDay:'+(state.asOf||today())||
          drafts[key]!==pending||!$('#fw-form'))return
+      if(saving)return scheduleIntentions(key,pending)
       const input=document.activeElement
       const editing=input?.closest('#fw-form')&&input.name
       const caret=editing&&input.selectionStart
       const offset=main.scrollTop
       await run('fwSave')
       if(state.view!=='today')return
-      const status=$('#fw-draft')
-      if(status)status.textContent=drafts[key]?'Not saved. Check your changes and try again.':'Saved'
       const next=editing&&$('#fw-form')?.elements.namedItem(editing)
       if(next&&next!==input&&input.value.trim()===next.value){
         next.value=input.value
@@ -3926,7 +3926,7 @@
   function lifeFocus() {
     return window.LifeFocus({cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,fromToday:history.at(-1)?.view==='today',showIdeal:d=>{change('rhIdeal');state.rhDate=d;render()},defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections:valueLinks,state,now:today(),data:replica.view.data,stories,areas,plans:plans(),goals:goals(),goalIds:goalIds(),
       meta,reviewPeriod,adjacentReview,quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-      drafts,draftsReadable,persistDrafts,scheduleIntentions,change,undo,render,savePlanEdit,notify})
+      drafts,draftsReadable,persistDrafts,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify})
   }
   const focusPage=()=>lifeFocus().page()
   function lifeDashboard() {
@@ -6048,7 +6048,7 @@
   }
   async function act(action, value = '') {
     if (saving) return
-    if(intentionTimer&&state.view==='today'&&action!=='fwMove'){
+    if(state.view==='today'&&action!=='fwMove'&&(intentionTimer||action==='fwOpen'||action==='fwToggle')){
       clearTimeout(intentionTimer)
       intentionTimer=null
       const key='focus:fwDay:'+(state.asOf||today())

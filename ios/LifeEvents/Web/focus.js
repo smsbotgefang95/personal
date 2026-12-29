@@ -4,7 +4,7 @@ window.LifeFocus = function lifeFocus({
   cycles,activeCycle,cycleWeek,compassLinks,disclosureRow,
   fromToday,showIdeal,defaultAreas,timeSnapshot,timeStats,timeBusy,timeFailure,duration,connections,state,now,data,stories,areas,plans,goals,goalIds,meta,reviewPeriod,adjacentReview,
   quarterPlan,quarterRate,progress,planId,esc,btn,link,I,cover,longdate,compact,
-  drafts,draftsReadable,persistDrafts,scheduleIntentions,change,undo,render,savePlanEdit,notify,
+  drafts,draftsReadable,persistDrafts,scheduleIntentions,failedIntentions,change,undo,render,savePlanEdit,notify,
 }) {
   const statuses=['Unfinished','Partially completed','Completed','Rescheduled','Released']
   const {morning,evening,steps,ahead}=Journal.dailyPrompts
@@ -195,8 +195,8 @@ window.LifeFocus = function lifeFocus({
   }
   function form(body,label) {
     return `<form id="fw-form" class="le-form">${body}
-      <p class="le-mini" id="fw-draft" role="status">${!draftsReadable?'Local drafts are unavailable. Save before leaving.':inline?(draft?'Draft restored. Edit to autosave or save now.':'Changes save automatically.'):draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
-      <p class="le-error" role="alert"></p>${row(button('fwSave',label,'','le-go')+(inline?open('fwEvening','Daily Review',date):button('back','Back'))+
+      <p class="le-mini" id="fw-draft" role="status">${inline?(draft?'Saving…':'✓ All changes saved'):!draftsReadable?'Local drafts are unavailable. Save before leaving.':draft?'Draft restored.':'Changes stay in a local draft until you save.'}</p>
+      <p class="le-error" role="alert"></p>${row((inline?open('fwEvening','Daily Review',date,'le-go')+'<span id="fw-retry" hidden>'+button('fwSave','Retry')+'</span>':button('fwSave',label,'','le-go')+button('back','Back'))+
         (draft?button('fwDiscard',state.discarding===draftKey?'Confirm discard':'Discard draft') :''))}</form>`
   }
   const answers=(questions,values=[])=>questions.map((q,i)=>text('answer'+i,q,values[i],true)).join('')
@@ -281,7 +281,7 @@ window.LifeFocus = function lifeFocus({
     const yesterday=!isWeek&&adjustment?box(date===now?'Yesterday’s adjustment':'Adjustment from '+longdate(previous),
       note(adjustment)+button('fwCarryStep','Add to an empty intention')):''
     const savedAnswers=isWeek&&!stale?planAnswers(latest,ahead):''
-    if(inline)return stale+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday,'Save now')
+    if(inline)return stale+form('<div class="td-slots">'+slots+'</div>'+prompts+yesterday)
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
@@ -496,6 +496,14 @@ window.LifeFocus = function lifeFocus({
       }
     }
     for(const el of form.querySelectorAll('select[name^=tacticLink]'))el.onchange()
+    if(inline&&draft){
+      if(failedIntentions.has(draft))saveFailed()
+      else scheduleIntentions(draftKey,draft)
+    }
+  }
+  function saveFailed(){
+    document.getElementById('fw-draft').textContent='Save failed'
+    document.getElementById('fw-retry').hidden=false
   }
   function formValues(form) {
     const values=new FormData(form)
@@ -533,10 +541,12 @@ window.LifeFocus = function lifeFocus({
     const status=document.getElementById('fw-draft')
     if(inline){
       status.textContent='Saving…'
+      document.getElementById('fw-retry').hidden=true
+      form.querySelector('.le-error').textContent=''
       const pending=drafts[draftKey]
       scheduleIntentions(draftKey,pending)
       persistDrafts().then(ok=>{
-        if(!ok&&drafts[draftKey]===pending)status.textContent='Local draft unavailable. Save now before leaving.'
+        if(!ok&&drafts[draftKey]===pending)form.querySelector('.le-error').textContent='Local draft unavailable. Stay here until saved.'
       })
       return
     }
@@ -683,7 +693,19 @@ window.LifeFocus = function lifeFocus({
       delete state.discarding
       if(!Journal.validDate(value)||value<'0001-01-08'||value>'9999-12-24') return
       state.ref=value
-    } else if(action==='fwSave') return save()
+    } else if(action==='fwSave'){
+      if(!inline)return save()
+      const pending=drafts[draftKey]
+      document.getElementById('fw-draft').textContent='Saving…'
+      document.getElementById('fw-retry').hidden=true
+      try {await save()} finally {
+        if(pending&&drafts[draftKey]===pending){
+          failedIntentions.add(pending)
+          if(formEl())saveFailed()
+        }
+      }
+      return
+    }
     else if(action==='fwDiscard') {
       if(state.discarding!==draftKey) {state.discarding=draftKey;return render()}
       await clear()
