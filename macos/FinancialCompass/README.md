@@ -14,7 +14,7 @@ Open a posted transaction to assign a category, add tags and write a note. Use *
 
 Use **Split** to divide one transaction among categories. Enter positive amounts for the parts, including for a purchase. They must add up exactly to the transaction. The app keeps its direction and displays the original transaction once. Each part can have a separate note. Tags, the main note and flags apply to the whole transaction. If the saved amount changes, the transaction returns to Needs review and you can adjust the previous parts.
 
-The starting catalog is a one-time local copy of category and tag definitions. Category choices keep their groups, including separate labels for identical names. Disabled categories stay out of the menu. Historical Monarch assignments, notes, tags on individual transactions and review decisions are separate from this catalog. Local edits never change Monarch, QuickBooks, the original ledgers or the 30-day comparison.
+The starting catalog is a one-time local copy of category and tag definitions. Category choices keep their groups, including separate labels for identical names. Disabled categories stay out of the menu. Approved historical Amazon purchases appear on the original card with their Monarch categories, tags, notes and review status. Source details includes the original parent category and split allocations, notes, tags and review status. Later local edits take precedence and leave the encrypted MonarchHistory source intact. History contributes no new balance. Overlap with a later bank backfill is withheld for reconciliation. Local edits never change Monarch, QuickBooks, the original ledgers or the 30-day comparison.
 
 ## How to read the amounts
 

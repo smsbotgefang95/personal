@@ -115,7 +115,7 @@ def _display(snapshot, state):
         history = state["entries"].get(row["id"], []) if state else []
         row["revision"] = _revision(row, history)
         saved = history[-1] if history else None
-        row["review"] = saved["review"] if saved else None
+        row["review"] = saved["review"] if saved else row.get("initialReview")
         row["reviewChanged"] = bool(saved and saved["amount"] != row["amount"])
         if row["reviewChanged"]:
             # A corrected posting cannot inherit approval or an allocation that

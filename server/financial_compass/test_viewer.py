@@ -14,6 +14,7 @@ BANK = "ins_128026"
 
 class ViewerTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(viewer.monarch_history.History, "load", return_value=None))
         store = self.enterContext(patch.object(viewer.reviews, "ReviewStore"))
         store.return_value.load.return_value = {
             "format": "transaction-reviews-v1", "entries": {},

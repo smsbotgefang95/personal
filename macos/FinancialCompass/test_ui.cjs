@@ -511,3 +511,15 @@ test('retry only the skipped order and retain original cursor',async()=>{
   assert.equal(state.saved[key],true);
   assert.equal(Object.keys(state.skipped).length,0);
 });
+
+test('Monarch child tags are searchable and visible with original parent category',t=>{
+  const data=snapshot();
+  data.transactions.push({...entry('checking','2024-02-23','Amazon',-500),initialReview:{},
+    sourceCategory:'Original',sourceParts:[{category:'Home',tags:['ExampleChildTag'],note:'child note',reviewed:true,amount:-200}]});
+  const {$,set}=screen(t,data);
+  set('#query','ExampleChildTag');
+  $('#ledger .row').click();
+  assert.match($('#detailBody').textContent,/Original categoryOriginal/);
+  assert.match($('#detailBody').textContent,/ExampleChildTag/);
+  assert.match($('#detailBody').textContent,/child note/);
+});
