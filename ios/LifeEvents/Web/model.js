@@ -76,7 +76,7 @@ const Journal = (() => {
   const dailyPrompts={morning,evening,steps,ahead}
   const dailyQuestions=[...evening,...steps]
   const reviewEmoji = [
-    '🌟','🧗','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
+    '🌟','⛰️','🎯','🙏','💡','🌱','✨','🏆','😊','⏳','📌',
     '🎁','🚧','🧭','↩️','🔧'
   ]
   const morningEmoji = ['🌅','💛','🤝','😊','🌱','🍃']

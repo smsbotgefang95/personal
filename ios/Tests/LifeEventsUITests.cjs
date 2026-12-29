@@ -6981,7 +6981,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   assert.equal(selection.anchorOffset,2)
   const icons = () => Array.from(box.querySelectorAll('[data-review-icon]'),row => row.dataset.reviewIcon)
   const markers = () => Array.from(box.querySelectorAll('[data-review-answer]'),row => row.dataset.reviewAnswer)
-  assert.deepEqual(icons(),['🌟','🧗'])
+  assert.deepEqual(icons(),['🌟','⛰️'])
   assert.deepEqual(markers(),['bullet','bullet','marked','marked','bullet'])
   assert.equal(box.querySelector('img,em,i'),null)
   const input = () => box.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}))
@@ -6990,7 +6990,7 @@ for (const phone of [true,false]) test('Daily review formatting follows edits wi
   const prompt = box.firstChild.textContent
   box.firstChild.textContent = 'Introduction'
   input()
-  assert.deepEqual(icons(),['🧗'])
+  assert.deepEqual(icons(),['⛰️'])
   assert.equal(box.children[1].hasAttribute('data-review-answer'),false)
   box.firstChild.textContent = prompt
   box.lastChild.textContent = 'Read more'
@@ -8749,7 +8749,7 @@ for (const phone of [true,false]) test('Timeline displays review formatting befo
   const notes='What went well today?\n完成intention\n\nWhat challenged me?\n下午工作'
   await remote(d=>Object.assign(d.events[0],{entryType:'journal',focusDate:d.events[0].date,notes}))
   const box=select('[data-timeline-body="first"]')
-  assert.deepEqual(Array.from(box.querySelectorAll('[data-review-icon]'),el=>el.dataset.reviewIcon),['🌟','🧗'])
+  assert.deepEqual(Array.from(box.querySelectorAll('[data-review-icon]'),el=>el.dataset.reviewIcon),['🌟','⛰️'])
   assert.equal(box.querySelectorAll('[data-review-answer="bullet"]').length,2)
   assert.equal(data().events[0].notes,notes)
 })
