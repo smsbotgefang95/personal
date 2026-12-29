@@ -435,7 +435,13 @@ window.JournalPeople = (() => {
       for (const [id, name] of directory) {
         if (!selected.has(id) && !linked.has(id) && matches(id)) results.push({ name })
       }
-      results.sort(alphabetical)
+      // The journal supplies people by memory count, with alphabetical ties.
+      // Directory insertion order puts initial selections first even after removal.
+      if (kind === 'person') {
+        const rank = new Map(names.map((name, i) => [identity(canonical(name)), i]))
+        const position = row => rank.get(identity(row.name)) ?? names.length
+        results.sort((a, b) => position(a) - position(b) || alphabetical(a, b))
+      } else results.sort(alphabetical)
       const aliasKey = key(canonical(typed))
       const exact = directory.get(aliasKey) || previous.get(typed) || folded.get(term)
       if (!areaMode && term && !exact) results.splice(3, 0, { name: typed, create: true })

@@ -11,9 +11,9 @@ from zoneinfo import ZoneInfo
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from financial_compass import amazon, reviews, storage
+    from financial_compass import amazon, monarch_history, reviews, storage
 else:
-    from . import amazon, reviews, storage
+    from . import amazon, monarch_history, reviews, storage
 
 
 EASTERN = ZoneInfo("America/New_York")
@@ -188,8 +188,8 @@ def _ledgers(now=None):
     except (storage.StorageError, OSError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
         issues.append("Apple Wallet data is unavailable.")
     transactions.sort(key=lambda t: t["date"], reverse=True)
-    return amazon.annotate({"asOf": now.isoformat(timespec="seconds"), "today": now.date().isoformat(),
-            "accounts": accounts, "transactions": transactions, "issues": issues})
+    return monarch_history.include(amazon.annotate({"asOf": now.isoformat(timespec="seconds"), "today": now.date().isoformat(),
+            "accounts": accounts, "transactions": transactions, "issues": issues}))
 
 
 def snapshot(now=None):

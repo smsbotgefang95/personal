@@ -1005,7 +1005,7 @@ for (const choice of ['use-remote', 'cancel']) {
 for (const phone of [false,true]) test('guided web reflection compares prior notes and saves one next step, phone='+phone, async t => {
   const { click, get, server, field } = await screen(t, { phone })
   await click('year')
-  await click('guide', 'Monthly')
+  await click('legacyTool',['guide','Monthly'])
   const date = get('#le-anchor')
   date.value = '2024-04-15'
   date.dispatchEvent(new date.ownerDocument.defaultView.Event('change', {bubbles:true}))
@@ -1161,12 +1161,13 @@ test('Monthly review '+decision+' keeps evidence and requires explicit journal s
   assert.equal(reflection.notes,Object.values(saved.plan.reviews)[0].notes)
 })
 
-for (const phone of [true, false]) test('Review is directly accessible from web navigation, phone=' + phone, async t => {
-  const { get, server } = await screen(t, { phone })
-  const review = get('#le-journal nav [data-do="year"]')
-  assert.equal(review.textContent.trim(), 'Review')
-  review.click()
-  assert.equal(get('#le-journal[data-view="year"] nav [aria-current="page"]').dataset.do, 'year')
+for (const phone of [true, false]) test('Yearly Review opens from Dashboard without a Review tab, phone=' + phone, async t => {
+  const { get, click, server } = await screen(t, { phone })
+  assert.deepEqual(Array.from(get('#le-journal nav').querySelectorAll('button'),el=>el.dataset.do),['today','timeline','dashboard'])
+  await click('dashboard')
+  assert.equal(get('.lc-year-link button').textContent.trim(),'Yearly Review')
+  await click('year')
+  assert.equal(get('#le-journal[data-view="year"] nav [aria-current="page"]').dataset.do, 'dashboard')
   assert.ok(get('#le-heading select'))
   assert.equal(server.revision, 7)
 })
@@ -1174,7 +1175,7 @@ for (const phone of [true, false]) test('Review is directly accessible from web 
 for (const phone of [false,true]) test('Quarterly web review freezes Q4 and opens the plan in the next year, phone='+phone, async t=>{
   const {click,get,field,server} = await screen(t,{phone})
   await click('year')
-  await click('guide','Quarterly')
+  await click('legacyTool',['guide','Quarterly'])
   const jump = value=>{
     const date = get('#le-anchor')
     date.value=value
@@ -1198,7 +1199,7 @@ for (const phone of [false,true]) test('Quarterly web review freezes Q4 and open
   assert.equal(review.quarterSnapshot.plan.milestones,'Order seeds')
   assert.deepEqual(server.data.events.slice(0,-1),fixture().events)
   await click('year')
-  await click('guide','Quarterly')
+  await click('legacyTool',['guide','Quarterly'])
   jump('2025-01-01')
   assert.match(get('.le-quarter').textContent,/Start a garden/)
   assert.equal(server.revision,8)
@@ -1209,10 +1210,11 @@ for(const phone of [true,false]) test('Dashboard web navigation and deferral lea
   data.events[0].action='Book another walk'
   const {click,get,server}=await screen(t,{phone,data})
   await click('dashboard')
-  assert.equal(get('#le-content').querySelectorAll('button').length,12)
+  assert.equal(get('#le-content').querySelectorAll('.lc-tool').length,9)
+  assert.ok(get('nav [data-do=today]'))
   await click('today')
   assert.equal(get('#le-journal[data-view="today"] #le-heading h1').textContent, 'Today')
-  await click('back')
+  await click('dashboard')
   assert.ok(get('#le-journal[data-view="dashboard"] .lc-directory'))
   assert.equal(server.revision,7)
   await click('legacyTool',['dashOpen','attention'])

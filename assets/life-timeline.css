@@ -148,10 +148,9 @@
 #le-journal nav [data-do=timeline] .le-i { color:light-dark(#135fca,#80baff) }
 #le-journal nav [data-do=people] .le-i { color:light-dark(#b3245e,#ff95bf) }
 #le-journal :is(nav, .le-tools) [data-do=areas] .le-i { color:light-dark(#007565,#6cdec1) }
-#le-journal nav [data-do=year] .le-i { color:light-dark(#8035b2,#dba5ff) }
-#le-journal .le-top nav button:not(.le-add) .le-i { display:none }
+#le-journal .le-top nav button .le-i { display:none }
 @container (min-width:1060px) {
-  #le-journal .le-top nav button:not(.le-add) .le-i { display:block }
+  #le-journal .le-top nav button .le-i { display:block }
 }
 #le-journal nav button[aria-current] {
   color: var(--pine);
@@ -1614,7 +1613,7 @@
     order: 0;
     flex: none;
     display: grid;
-    grid-template-columns: 1fr 1fr 0.95fr 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
     gap: 0;
     padding: 7px 5px 0;
@@ -1645,20 +1644,6 @@
   #le-journal nav button[aria-current] { background:var(--shade) }
   #le-journal nav button[aria-current] .le-i {
     stroke-width: 2.05;
-  }
-  #le-journal nav .le-add {
-    width: 51px;
-    height: 51px;
-    min-height: 0;
-    justify-self: center;
-    border-radius: 50%;
-    background: var(--pine);
-    color: var(--ct);
-    box-shadow: 0 3px 8px #13473926;
-    align-self: center;
-  }
-  #le-journal nav .le-add:hover {
-    filter: brightness(1.1);
   }
   @container (max-width:355px) {
     #le-journal .le-story .le-date {
@@ -1705,10 +1690,6 @@
     }
     #le-journal nav button {
       font-size: 10.5px;
-    }
-    #le-journal nav .le-add {
-      width: 46px;
-      height: 46px;
     }
     #le-journal .le-cats .le-tag {
       padding: 5px 7px;
@@ -3169,11 +3150,13 @@ body {
 #le-journal .tm select { display:block; width:100%; font-size:16px; padding:10px; margin:6px 0 12px }
 #le-journal .tm input[data-tag-choice] { width:21px; height:21px; flex:none; margin:0; accent-color:var(--pine) }
 
-/* Keep the daily routine separate from the optional full dashboard. */
-@media (min-width:760px) {
-  #le-journal nav .le-add {
-    align-self:center; height:36px; width:36px; padding:0; background:var(--pine); color:var(--ct); border-radius:50%;
-  }
+#le-journal .le-tools .le-add {
+  display:grid; place-items:center; flex:none; width:36px; height:36px;
+  padding:0; background:var(--pine); color:var(--ct); border-radius:50%;
+}
+#le-journal .le-tools .le-add:hover { filter:brightness(1.1) }
+@media (min-width:1000px) {
+  #le-journal .le-top nav { display:grid; grid-template-columns:repeat(3,1fr); gap:12px }
 }
 #le-journal :is(.lc-tools-row,.lc-area-links) { flex-wrap:wrap; gap:4px 20px }
 #le-journal .lc-tools-row { justify-content:space-between }
@@ -3236,15 +3219,10 @@ body {
 #le-journal .lc-plan-heading { font:600 21px/1.3 var(--book); color:var(--pine); margin:24px 0 4px }
 #le-journal .lc-plan-group:first-child .lc-plan-heading { margin-top:0 }
 #le-journal .lc-plan-group .lc-tool { min-height:50px }
-#le-journal .lc-plan-group small { font-size:13px; color:var(--sub); font-weight:400 }
 #le-journal .lc-strategy { white-space:pre-wrap; overflow-wrap:anywhere }
 #le-journal .lc-cadence { display:grid; grid-template-columns:auto 1fr; gap:10px 20px; margin:14px 2px 20px; font-size:15px }
 #le-journal .lc-cadence dt { color:var(--pine); font-weight:600 }
 #le-journal .lc-cadence dd { margin:0 }
-#le-journal .lc-plan-group .lc-tool:has(small) { display:grid; grid-template-columns:auto minmax(0,1fr) auto; row-gap:2px }
-#le-journal .lc-plan-group small { grid-column:2 }
-#le-journal .lc-plan-group .lc-tool:has(small) svg { grid-row:1 / 3 }
-#le-journal .lc-plan-group .lc-tool:has(small) svg:last-child { grid-column:3 }
 #le-journal .lc-tool .le-i:first-child { color:var(--pine) }
 #le-journal .lc-tool .le-i:last-child { color:var(--sub) }
 #le-journal .lc-tool:hover, #le-journal .lc-disclosure > summary:hover { background:var(--shade); color:var(--pine) }
@@ -3876,15 +3854,18 @@ body {
 #le-journal .le-tools [data-do=areas][aria-current=page] { background: var(--shade) }
 
 @media (max-width:759px) {
-  #le-journal .le-top:has(.le-tools [data-do=tagManager]) {
-    padding-inline:clamp(6px, calc(50vw - 154px), 14px);
-  }
-  #le-journal .le-top:has(.le-tools [data-do=tagManager]) .le-icon { width:44px }
+  #le-journal .le-top:has(.le-tools .le-add) { padding-inline:clamp(6px, calc(50vw - 176px), 14px) }
+  #le-journal .le-top:has(.le-add) .le-tools { gap:0 }
+  #le-journal .le-top:has(.le-add) .le-tools :is(.le-icon,.le-add) { width:44px; height:44px }
 }
-@media (max-width:499px) {
-  #le-journal:not([data-start]) .le-top:has(.le-tools [data-do=tagManager]) .le-logo {
+@media (max-width:549px) {
+  #le-journal:not([data-start]) .le-top:has(.le-tools .le-add) .le-logo {
     font-size:0; letter-spacing:0; gap:0; width:44px; justify-content:center;
   }
+}
+@media (max-width:363px) {
+  #le-journal:not([data-start]) .le-top:has(.le-add):has([data-do=tagManager]) .le-logo { display:none }
+  #le-journal .le-top:has(.le-add) .le-tools { margin-left:auto }
 }
 
 #le-journal .le-guide:has(.annual-review) { max-width: 1040px }
@@ -4064,6 +4045,47 @@ body {
 #tw-form .cr-choices section { border-top:1px solid var(--edge); padding:6px 0 }
 #tw-form .cr-choices label:first-child { font-weight:600 }
 #tw-form .cr-choices label + label { padding-left:24px }
+
+#le-journal .td-page .td-dates { color:var(--pine); font-weight:600; margin:0 0 -10px }
+#le-journal .td-page .ws-task[aria-checked=true] { color:var(--sub); text-decoration:line-through }
+#le-journal .td-links { display:flex; flex-wrap:wrap; gap:8px 18px }
+#le-journal .td-page .le-link { min-height:40px; text-align:left }
+#le-journal .td-page :is(.td-journal,.td-follow) { border-top:1px solid var(--edge); padding-top:18px }
+#le-journal .td-journal .le-split { margin-bottom:10px; gap:12px }
+#le-journal .td-entry { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left; min-height:46px; padding:8px 0; overflow-wrap:anywhere }
+#le-journal .td-entry small:not(:empty) { display:inline-block; min-width:78px; color:var(--sub); font-variant-numeric:tabular-nums }
+#le-journal .td-page .td-follow p, #le-journal .td-empty p { color:var(--sub); margin:10px 0 4px }
+#le-journal .td-follow .lc-follow { margin:10px 0; padding:12px 14px; overflow-wrap:anywhere }
+#le-journal .td-follow .lc-follow h3 { font-size:16px; line-height:1.4 }
+
+#le-journal .lc-cycle { padding:clamp(12px,3vw,22px); background:var(--soft); border-radius:var(--radius); font-size:15px }
+#le-journal .lc-cycle h2 { margin:0; font-size:22px }
+#le-journal .lc-cycle p { margin:4px 0 16px; color:var(--sub) }
+#le-journal .lc-cycle p:last-child { margin-bottom:0 }
+#le-journal .lc-cycle strong { color:var(--pine) }
+#le-journal .lc-weeks { display:grid; grid-template-columns:repeat(12,1fr); margin:10px 0 16px; gap:2px }
+#le-journal .lc-weeks span { display:grid; place-items:center; border-radius:6px; background:var(--edge); font-size:13px; height:27px; font-variant-numeric:tabular-nums }
+#le-journal .lc-weeks .past { background:color-mix(in srgb,var(--pine) 16%,transparent) }
+#le-journal .lc-weeks [aria-current] { background:var(--pine); color:var(--ct); font-weight:700 }
+#le-journal .lc-cycle dl { display:grid; grid-template-columns:repeat(3,1fr); margin:0; text-align:center }
+#le-journal .lc-cycle dl div + div { border-left:1px solid var(--edge) }
+#le-journal .lc-cycle dt { font-size:14px; color:var(--sub) }
+#le-journal .lc-cycle dd { margin:3px 0 0; font-size:24px; color:var(--pine); font-weight:700 }
+
+#le-journal .le-stream .tl-day { margin:22px 0 16px; color:var(--pine); font-size:19px; line-height:1.35 }
+#le-journal .le-stream .tl-day:first-child { margin-top:0 }
+#le-journal .tl-review { background:var(--soft); border-radius:var(--radius); padding:16px; margin:0 0 18px; overflow-wrap:anywhere }
+#le-journal .tl-review h3 { margin:0; font-size:18px; line-height:1.35 }
+#le-journal .tl-review .le-split strong { font-size:21px; color:var(--pine) }
+#le-journal .tl-review small { display:block; margin:4px 0; color:var(--sub); font-size:14px }
+#le-journal .tl-review p { margin:12px 0 4px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; white-space:pre-line }
+#le-journal .tl-review p strong { display:block; font-size:14px }
+#le-journal .tl-review .le-link { min-height:44px; margin-bottom:-8px }
+#le-journal[data-view="timeline"] .le-stream .le-date:has(.le-story-time) { margin-top:0 }
+#le-journal[data-view="timeline"] .le-stream .le-story-time { font-size:12px; line-height:24px }
+#le-journal[data-view="timeline"] .le-stream .le-edit-stamp:has(.le-story-time) { min-height:44px; min-width:44px }
+#le-journal .lc-year-link { margin-top:18px }
+#le-journal .lc-year-link button { min-height:44px; font-size:15px }
 
 #le-journal .lm-tools {
   display: flex;

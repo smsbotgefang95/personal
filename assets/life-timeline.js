@@ -10934,7 +10934,7 @@ window.CompassFlow = (() => {
   const ac = (a) =>
     `--dot:${areaPaint(a)[0]};--tint:light-dark(${areaPaint(a)[1]},${areaPaint(a)[2]})`
   const primaryTabs = {today:'Today',timeline:'Timeline',dashboard:'Dashboard'}
-  const navs = window.LifeJournalWeb ? { dashboard:'Dashboard', timeline: 'Timeline', year: 'Review', people: 'People', areas: 'Life areas' } : {...primaryTabs,areas:'Life Areas',people:'People'}
+  const navs = {...primaryTabs,areas:'Life Areas',people:'People'}
   const uniq = (arr) => [...new Set(arr)]
   const num = (n, noun, pl = noun + 's') => n + ' ' + (n === 1 ? noun : pl)
   const memories = (n) => num(n, 'memory', 'memories')
@@ -11357,7 +11357,9 @@ window.CompassFlow = (() => {
       btn('bookmark',x.fav ? 'Remove bookmark' : 'Bookmark','le-entry-option',x.id)) : star(x)
     const text = review ? x.note : excerpt(x)
     const time = journalTime(x)
-    const label = timelineStamp(x.date, time)
+    const label = time && state.view==='timeline'
+      ? '<small hidden>'+esc(x.date)+'</small><span class="le-story-time">'+esc(time)+'</span>'
+      : timelineStamp(x.date, time)
     const stamp = meta.has(x.id)
       ? `<time class="le-date" datetime="${esc(x.period.slice(0,4))}"><small>${esc(x.period.slice(0,4))}</small></time>`
       : `<time class="le-date" datetime="${x.date}">${quick && x.journal
@@ -12006,8 +12008,8 @@ window.CompassFlow = (() => {
     if (quarterly) state.asOf = today()
     cover(quarterly?'Quarterly Life Review & Planning':period.kind==='Weekly'?'Weekly review & planning':'Guided reflection', period.label)
     return `<div class="le-length le-guide">
-      <div class="le-filters">${reviewKinds.map(k =>
-        btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')}</div>
+      ${period.kind==='Yearly'?'':'<div class="le-filters">'+reviewKinds.map(k =>
+        btn('guide', k, '', k, `aria-pressed="${k === state.ref}"`)).join('')+'</div>'}
       <div class="le-period-nav">${shift(-1,'left','Previous')}
         <input aria-label="Choose a date in the period" type="date" id="le-anchor" value="${state.anchor}">
         ${shift(1,'right','Next')}</div>
@@ -13244,22 +13246,8 @@ window.CompassFlow = (() => {
     if(f.start) f.start.oninput=()=>{form.querySelector('output').textContent=Journal.validDate(f.start.value)?'Ends '+longdate(cycleDate(f.start.value,83)):''}
   }
   const cycleWeek=(plan,date)=>1+Math.floor((Date.parse(date)-Date.parse(plan.start))/(7*86400000))
-  function weeklyScore(){
-    const list=cycles(), now=today()
-    state.asOf=now
-    const current=list.find(p=>p.start<=now && cycleWeek(p,now)<=12)
-    const plan=list.find(p=>p.id===state.ref)||current||list.find(p=>p.start>now)||list.at(-1)
-    const title=stepTitles[state.view]
-    if(!plan){
-      cover(title,'')
-      return '<div class="le-length"><p>Add goals and tactics to your 12-Week Plan to see them here.</p>'+link('twelveWeekPlan','Open 12-Week Plan')+'</div>'
-    }
-    const final=state.view==='finalReview'
-    const actual=cycleWeek(plan,now)
-    const week=state.week||Math.max(1,Math.min(12,actual))
-    const start=cycleDate(plan.start,(week-1)*7)
-    const phase=actual<1?'Upcoming plan · ':actual>12?'Past plan · ':''
-    cover(title,final?cycleLabel(plan.start):phase+'Week '+week+' of 12 · '+longdate(start)+' – '+longdate(cycleDate(start,6)))
+  const activeCycle=(list,date)=>list.find(p=>p.start<=date && cycleWeek(p,date)<=12)
+  function cycleScores(plan,actual){
     const weeks=weekNumbers.map(n=>{
       const groups=plan.goals.map((g,i)=>({title:g.title,number:i+1,tactics:g.tactics.filter(t=>t.weeks.includes(n))}))
         .filter(g=>g.tactics.length)
@@ -13267,8 +13255,6 @@ window.CompassFlow = (() => {
       const count=tasks.filter(t=>t.completedWeeks?.includes(n)).length
       return {n,groups,count,total:tasks.length,percent:tasks.length?100*count/tasks.length:null}
     })
-    const selected=weeks[week-1]
-    state.score={plan,week,tasks:selected.groups.flatMap(g=>g.tactics)}
     const percent=x=>{
       if(x===null)return '—'
       // Avoid rounding an unfinished score up to a target or to 100%.
@@ -13278,6 +13264,34 @@ window.CompassFlow = (() => {
     const tone=x=>x===null?'empty':x>=85?'good':x>=70?'attention':'low'
     const scored=weeks.filter(w=>w.n<=actual && w.total)
     const average=scored.length?scored.reduce((sum,w)=>sum+w.percent,0)/scored.length:null
+    return {weeks,average,percent,tone}
+  }
+  function weeklyScore(){
+    const list=cycles(), now=today()
+    state.asOf=now
+    const current=activeCycle(list,now)
+    const daily=state.view==='today'
+    const plan=daily?current:list.find(p=>p.id===state.ref)||current||list.find(p=>p.start>now)||list.at(-1)
+    if(daily&&!plan){
+      delete state.score
+      const next=list.find(p=>p.start>now)
+      return todayView(now,'<section class="td-empty"><p>'+(next?'Next cycle starts '+longdate(next.start)+'.':'No active 12-week plan.')+
+        '</p>'+link('twelveWeekPlan','Open 12-Week Plan')+'</section>')
+    }
+    const title=stepTitles[state.view]
+    if(!plan){
+      cover(title,'')
+      return '<div class="le-length">'+reviewDrafts()+'<p>Add goals and tactics to your 12-Week Plan to see them here.</p>'+link('twelveWeekPlan','Open 12-Week Plan')+'</div>'
+    }
+    const final=state.view==='finalReview'
+    const actual=cycleWeek(plan,now)
+    const week=daily?actual:state.week||Math.max(1,Math.min(12,actual))
+    const start=cycleDate(plan.start,(week-1)*7)
+    const phase=actual<1?'Upcoming plan · ':actual>12?'Past plan · ':''
+    if(!daily)cover(title,final?cycleLabel(plan.start):phase+'Week '+week+' of 12 · '+longdate(start)+' – '+longdate(cycleDate(start,6)))
+    const {weeks,average,percent,tone}=cycleScores(plan,actual)
+    const selected=weeks[week-1]
+    state.score={plan,week,tasks:selected.groups.flatMap(g=>g.tactics)}
     const history=weeks.map(w=>{
       const score=w.n>actual&&!w.count?null:w.percent
       return btn(final?'reviewWeek':'scoreWeek','Week '+w.n+'<strong>'+percent(score)+'</strong>','ws-cell',w.n,
@@ -13290,14 +13304,14 @@ window.CompassFlow = (() => {
       btn('scorePlan','This Week','le-ghost',current?.id||'',current?'':'disabled')+
       btn('scoreWeek','Next'+I('right',16),'le-link',week+1,week===12?'disabled':'')+'</div>'
     const summary='<section class="ws-score" data-tone="'+tone(pct)+'" aria-live="polite">'+
-      '<div class="le-split"><h2>Weekly Execution</h2><strong>'+percent(pct)+'</strong></div>'+
+      '<div class="le-split"><h2>'+(daily?'This Week’s Execution':'Weekly Execution')+'</h2><strong>'+percent(pct)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(pct||0)+'%"></span></div>'+
       '<div class="le-split"><span>'+(selected.total?selected.count+' of '+selected.total+' completed · Target 85%':'No tactics planned')+
       '</span><b>'+(pct===null||week>actual?'':status[tone(pct)])+'</b></div></section>'
     const picker=list.length<2?'':'<details class="tw-picker"><summary>Switch plan</summary>'+
       list.slice().reverse().map(p=>link('scorePlan',cycleLabel(p.start),p.id)).join('')+'</details>'
     if(state.view==='weeklyReview'){
-      return '<div class="le-length le-plans ws-page">'+nav+summary+
+      return '<div class="le-length le-plans ws-page">'+reviewDrafts()+nav+summary+
         reviewBody(plan,selected,weeks[week],start,percent,pct)+picker+'</div>'
     }
     const goals=selected.groups.map(g=>'<section class="ws-goal"><small>Goal '+g.number+'</small><h3>'+esc(g.title)+'</h3>'+
@@ -13306,6 +13320,13 @@ window.CompassFlow = (() => {
         return btn('scoreCheck','<span>'+(checked?I('check',17):'')+'</span>'+esc(t.title),'ws-task',t.id,
           'role="checkbox" aria-checked="'+checked+'"')
       }).join('')+'</section>').join('')
+    if(daily){
+      const last=now===cycleDate(start,6)
+      const links=link('weeklyScore','View Weekly Plan & Scorecard')+
+        (last?link('weeklyReview','Weekly Review'):'')+(last&&week===12?link('finalReview','12-Week Review'):'')
+      return todayView(now,summary+(goals?'<h2>This Week’s Tactics</h2>'+goals:link('scoreEdit','Edit 12-Week Plan',plan.id))+
+        '<div class="td-links">'+links+'</div>',week,start)
+    }
     return '<div class="le-length le-plans ws-page">'+nav+summary+goals+
       '<div class="le-split">'+link('scoreEdit','Edit 12-Week Plan',plan.id)+picker+'</div>'+
       '<section class="ws-history"><h2>12-Week Execution History</h2><p>Average execution · '+percent(average)+'</p>'+
@@ -13363,7 +13384,7 @@ window.CompassFlow = (() => {
       return '<section>'+link('reviewWeek','Week '+n,n)+(answers||'<p>No written reflection.</p>')+'</section>'
     }).join('')
     const upcoming=next?link('scoreEdit','View Next 12-Week Plan',next.id):link('nextFromReview','Create Next 12-Week Plan')
-    return '<div class="le-length le-plans ws-page cr-page">'+nav+summary+
+    return '<div class="le-length le-plans ws-page cr-page">'+reviewDrafts()+nav+summary+
       '<section class="ws-history"><h2>Weekly Execution History</h2><div>'+history+'</div></section>'+
       (goals?'<h2>Goal Review</h2>'+goals:'<p>No goals planned.</p>')+
       disclosureRow('weeklyNotes','Weekly Reflections','<div class="cr-notes">'+(notes||'<p>No saved weekly reviews yet.</p>')+'</div>')+
@@ -13741,14 +13762,15 @@ window.CompassFlow = (() => {
   }
   // Each original owns its state. Group tasks by source, never by a fuzzy title
   // match. Changing one journal status cannot affect the other status or a plan.
-  function followUps() {
+  function followUps(dueOnly=false) {
     const now=state.asOf=today(), data=replica.view.data
     const choices=['Journal','Relationships','Goals','Commitments','Dreams']
-    const matches=status=>!state.statusFilter||state.statusFilter===status
-    const include=source=>!state.sourceFilter||source===state.sourceFilter
+    const matches=status=>dueOnly?status==='Open':!state.statusFilter||state.statusFilter===status
+    const dueNow=date=>Journal.validDate(date)&&date<=now
+    const include=source=>dueOnly||!state.sourceFilter||source===state.sourceFilter
     const cards=[]
     const add=(source,title,body,when='')=>{
-      if(!body)return
+      if(!body||dueOnly&&!dueNow(when))return
       cards.push({when:when||'9999-12-31',html:`<article class="le-block lc-follow">
         <p class="le-mini">${source}</p><h3>${title}</h3>${body}</article>`})
     }
@@ -13763,7 +13785,7 @@ window.CompassFlow = (() => {
       const field=(key,title)=>select(title+' · '+x.title,statuses,r[key]||'Open',
         `data-status="${key}" data-id="${esc(x.id)}"`)
       const review=r.decision&&matches(r.reviewStatus||'Open')
-      const step=x.next.trim()&&matches(r.actionStatus||'Open')
+      const step=!dueOnly&&x.next.trim()&&matches(r.actionStatus||'Open')
       if(!review&&!step)continue
       const due=review&&r.reviewDate
       const late=due&&due<now&&(r.reviewStatus||'Open')==='Open'
@@ -13780,11 +13802,11 @@ window.CompassFlow = (() => {
     }
     if(include('Goals'))for(const id of goalIds()){
       const g=goals()[id]
-      if(!['Active','Completed'].includes(g.status))continue
+      if(!['Active','Completed'].includes(g.status)||dueOnly&&g.status!=='Active')continue
       const steps=uniq(milestoneLines(g)).map(text=>({text,
         date:g.milestoneDates?.find(m=>m.text===text)?.date,
         done:g.completedSteps?.find(m=>m.text===text)?.date}))
-        .filter(t=>(t.done||g.status==='Active')&&matches(t.done?'Completed':'Open'))
+        .filter(t=>(t.done||g.status==='Active')&&matches(t.done?'Completed':'Open')&&(!dueOnly||dueNow(t.date)))
       if(!steps.length&&(!g.deadline||!matches(g.status==='Active'?'Open':'Completed')))continue
       const body=steps.map(t=>line(esc(t.text),labelDate(t.done||t.date,t.done?'Completed':'Due'))).join('')+
         line(labelDate(g.deadline,'Goal date'),link('goalEdit','Update milestones',id))
@@ -13809,6 +13831,7 @@ window.CompassFlow = (() => {
         line(labelDate(d.scheduled,'Planned'),link('drPlan','Update checklist',d.id)),d.scheduled)
     }
     cards.sort((a,b)=>a.when.localeCompare(b.when))
+    if(dueOnly)return cards.map(c=>c.html).join('')
     cover(centers.follow,num(cards.length,'record'))
     return `<div class="le-length le-form le-center"><div class="le-pair">${filters}</div>
       <p class="le-mini">Updates stay with the original record. Commitments show progress for the current period.</p>
@@ -13873,15 +13896,23 @@ window.CompassFlow = (() => {
     'Quality of Life':['drHome','lsJoy'],'Life Vision':['vision','lsFuture','commitments']
   }
   const dashboardLink = () => link('dashboard','Dashboard')
-  const pageShortcut = content => '<div class="lc-shortcut">'+content+'</div>'
   function areaTools(area) {
     const keys=Object.hasOwn(areaLinks,area)?areaLinks[area]:[]
     return '<div class="le-row lc-area-links">'+keys.map(k=>link(k,centers[k]||navs[k])).join('')+dashboardLink()+'</div>'
   }
-  function todayView() {
-    state.asOf=today()
-    cover('Today',longdate(state.asOf))
-    return '<div class="le-length lc-page pg fw-page">'+pageShortcut(link('follow','Follow-ups'))+lifeFocus().today()+'</div>'
+  function todayView(now,execution,week,start) {
+    const weekday=new Date(now+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})
+    const shortDate=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
+    cover('Today',weekday+', '+longdate(now))
+    const dates=week?'<p class="td-dates">Week '+week+' of 12 · '+shortDate(start)+' – '+shortDate(cycleDate(start,6))+'</p>':''
+    const entries=stories.filter(x=>x.date===now&&x.journal&&!meta.has(x.id))
+      .map(x=>btn('read','<span><small>'+esc(journalTime(x))+'</small>'+esc(x.title)+'</span>'+I('right',16),'td-entry',x.id)).join('')
+    const journal='<section class="td-journal"><div class="le-split"><h2>Today’s Journal</h2>'+
+      btn('write',drafts.new?'Continue Journal':I('plus',16)+'Write in Journal','le-go')+'</div>'+entries+'</section>'
+    const due=followUps(true)
+    const follow='<section class="td-follow"><h2>Follow-ups</h2>'+
+      (due||'<p>Nothing due today.</p>')+link('follow','View all follow-ups')+'</section>'
+    return '<div class="le-length ws-page td-page">'+dates+execution+journal+follow+'</div>'
   }
   function priorityLabel() {
     if(drafts.lifePlan)return 'Continue plan'
@@ -13953,29 +13984,42 @@ window.CompassFlow = (() => {
       '<h2 class="lc-plan-heading">Try an approach</h2><div class="lc-links">'+
       link('rhIdeal','Design my ideal week')+link('xpHome','Try an experiment')+'</div></div>'
   }
-  function dashboardTools(direction) {
+  function dashboardSummary(now){
+    const list=cycles(), plan=activeCycle(list,now)
+    const heading='<h2>My 12-Week Year</h2>'
+    if(!plan){
+      const next=list.find(p=>p.start>now)
+      return heading+'<p>'+(next?'Next cycle starts '+longdate(next.start)+'.':'No active cycle. Open 12-Week Plan to get started.')+'</p>'
+    }
+    const week=cycleWeek(plan,now)
+    const {weeks,average,percent}=cycleScores(plan,week)
+    const marks=weeks.map(({n})=>'<span'+(n===week?' aria-current="step"':n<week?' class="past"':'')+'>'+n+'</span>').join('')
+    const stats=[['This week',weeks[week-1].percent],['Last week',weeks[week-2]?.percent??null],['Average',average]]
+    return heading+'<p>'+cycleLabel(plan.start)+'</p>'+
+      '<div class="le-split"><strong>Week '+week+' of 12</strong><span>Target 85%</span></div>'+
+      '<div class="lc-weeks" aria-hidden="true">'+marks+'</div><dl>'+
+      stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+percent(value)+'</dd></div>').join('')+'</dl>'
+  }
+  function dashboardTools(now) {
     const sections=[
-      ['Life Foundation',[
-        ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
-        ['vision','Life Vision','sun','statement',direction],
-        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','check',drafts.lifeAssessment?'draft':''],
-        ['drHome','Bucket List','star']]],
-      ['Strategic Planning',[
-        ['twelveWeekPlan','12-Week Plan','calendar']]],
-      ['Execution &amp; Review',[
-        ...(browser ? [['today','Today','sun']] : []),
-        ['weeklyScore','Weekly Plan & Scorecard','check'],
+      ['12-Week Plan',[
+        ['twelveWeekPlan','12-Week Plan','calendar'],
+        ['weeklyScore','Weekly Plan & Scorecard','check']]],
+      ['Review',[
         ['weeklyReview','Weekly Review','calendar'],
-        ['finalReview','12-Week Review','check'],
-        ['year','Yearly Review','calendar'],
-        ['rhReview','How I Spent My Time','clock']]]
+        ['finalReview','12-Week Review','check']]],
+      ['Life Foundation',[
+        ['vision','Life Vision','sun','statement'],
+        ['values','My Core Values','heart','core'],['values','My Life Principles','star','rules'],
+        ['lifeAssessment',drafts.lifeAssessment?'Continue assessment':'Life Assessment','check',drafts.lifeAssessment?'draft':''],
+        ['drHome','Bucket List','star']]]
     ]
     const steps=sections.map(([title,items])=>
       '<section class="lc-plan-group"><h2 class="lc-plan-heading">'+title+'</h2>'+
-      items.map(([key,label,icon,value,hint])=>
-        btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+(hint?'<small>'+esc(hint)+'</small>':'')+
-          I('right',17),'lc-tool',value)).join('')+'</section>').join('')
-    return '<div class="le-length lc-directory">'+steps+'</div>'
+      items.map(([key,label,icon,value])=>
+        btn(key,I(icon,20)+'<span>'+esc(label)+'</span>'+I('right',17),'lc-tool',value)).join('')+'</section>').join('')
+    return '<div class="le-length lc-directory"><section class="lc-cycle">'+dashboardSummary(now)+'</section>'+steps+
+      '<div class="lc-year-link">'+link('year','Yearly Review')+'</div></div>'
   }
   // Use the same commitment history as Goal Health. A shared commitment
   // needs one log lookup even when it supports several goals.
@@ -14013,14 +14057,7 @@ window.CompassFlow = (() => {
       stories.find(x=>!meta.has(x.id)&&x.period.startsWith(state.year))?.date || state.year+'-01-01')
   }
   function reviewMenu() {
-    const anchor=reviewAnchor()
-    const periods=reviewKinds.filter(kind=>kind!=='Yearly').map(kind=>{
-      const period=reviewPeriod(kind,anchor)
-      const draft=drafts[reviewKey(period)]
-      return btn('guide','<strong>'+kind+'</strong><span>'+esc(period.label)+'</span>'+
-        (draft?'<small>Continue draft</small>':''),'lc-period',kind)
-    }).join('')
-    return '<div class="lc-directory"><div class="lc-periods" data-group="periods" role="group" aria-label="Review period">'+periods+'</div>'+
+    return '<div class="lc-directory">'+
       alignmentReview(state.asOf)+'<div class="lc-links">'+link('balance','Life balance')+link('rhReview','How I spent my time')+'</div></div>'
   }
   function review() {
@@ -14049,7 +14086,7 @@ window.CompassFlow = (() => {
       (monthly.length?'<h3>Monthly reflections</h3>'+monthly.map(m=>btn('reflect',esc(mo(m))+' · '+esc(reflections[m]),'le-compact',m)).join(''):'')+
       '<div class="le-rhead le-split">Life areas '+link('areas','See all')+'</div>'+
       orderAreas(topAreas.slice(0,4),([i])=>areas[i]).map(([i])=>areaRow(i,true)).join('')+reflect(state.year)
-    return '<div class="le-length le-review">'+start+(state.view==='reviewReflection'?reviewGuide():'')+
+    return '<div class="le-length le-review">'+reviewDrafts()+start+(state.view==='reviewReflection'?reviewGuide():'')+
       disclosureRow('yearDetails','More from '+state.year,'<div class="lc-year-details">'+details+reviewMenu()+'</div>')+'</div>'
   }
   function compare() {
@@ -14674,9 +14711,7 @@ window.CompassFlow = (() => {
     state.asOf = today()
     if(state.view==='dashboard'){
       cover('Dashboard',longdate(state.asOf))
-      const title=!(window.homeLayout||[]).includes('-overview') && goals().vision?.title
-      const chars=Array.from(title||'')
-      return dashboardTools(chars.length>120?chars.slice(0,120).join('')+'…':title)
+      return dashboardTools(state.asOf)
     }
     return window.LifeCompassDashboard({
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
@@ -14726,7 +14761,7 @@ window.CompassFlow = (() => {
     xpHome:experimentPage,xpCompare:experimentPage,xpJournal:experimentPage,xpDetail:experimentPage,xpEditor:experimentPage,xpReview:experimentPage,
     drPrepare:dreamPage,drFulfilled:dreamPage,drBoard:dreamPage,drPreview:dreamPage,drMap:dreamPage,drShared:dreamPage,drFamily:dreamPage,drPlace:dreamPage,drHome:dreamPage,drAges:dreamPage,drTimeline:dreamPage,drDetail:dreamPage,drEditor:dreamPage,
     rhIdeal:rhythmIdeal,rhWeek:rhythmWeekPage,rhReview:rhythmReview,rhEditor:rhythmEditor,
-    today: todayView, dashboard: lifeDashboard, dashSection: lifeDashboard,
+    today: weeklyScore, dashboard: lifeDashboard, dashSection: lifeDashboard,
     sync: syncView,
     edit: create,
     timeline,
@@ -14804,19 +14839,16 @@ window.CompassFlow = (() => {
     const thumb = $('canvas[data-art]')
     if (thumb && thumb.clientWidth) paint(thumb, thumb.dataset.art, true)
   }
-  const tabIcons = { today:'sun', dashboard:'home', timeline:'journal', people:'people', areas:'grid', year:'calendar' }
+  const tabIcons = { today:'sun', dashboard:'home', timeline:'journal', people:'people', areas:'grid' }
   function phoneChrome(v) {
     const editor = ['new', 'lesson', 'reflect', 'edit'].includes(v)
     const child = !Object.hasOwn(navs, v) || (v==='people' && history.at(-1)?.view==='dashboard')
     app.dataset.view = v
     app.toggleAttribute('data-child', child)
     app.toggleAttribute('data-edit', editor)
-    const labels = browser ? { dashboard:'Dashboard', timeline: 'Timeline', year: 'Review', areas: 'Life areas' } : primaryTabs
-    const buttons = Object.keys(labels).map((k) =>
-      btn(k, I(tabIcons[k], 23) + esc(labels[k]), '', '', state.tab === k ? 'aria-current="page"' : ''),
-    )
-    buttons.splice(2, 0, iconBtn('compose', 'plus', 'New entry', '', 28, 'le-add'))
-    $('nav:not(.lp-body nav)').innerHTML = buttons.join('')
+    $('nav:not(.lp-body nav)').innerHTML = Object.entries(primaryTabs).map(([id,name]) =>
+      btn(id, I(tabIcons[id], narrow.matches ? 23 : 18) + esc(name), '', '', state.tab === id ? 'aria-current="page"' : '')
+    ).join('')
     const title = {
       lifeAssessment:'Life Assessment',lifePlan:'My priorities',
       edit: get(state.ref)?.journal ? 'Edit journal entry' : 'Edit event',
@@ -14851,13 +14883,13 @@ window.CompassFlow = (() => {
         ? ''
         : child
           ? iconBtn('search', 'search', 'Search journal', '', 21)
-          : (!browser ?
-            iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
+          : iconBtn('areas', tabIcons.areas, navs.areas, '', 20, 'le-icon',
               'title="Life Areas"' + (state.tab === 'areas' ? ' aria-current="page"' : '')) +
-            btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
-            (narrow.matches || !browser ? iconBtn('people','people','People','',20) : '') +
+            (!browser ? btn('tagManager', pageIcon('tags', 20), 'le-icon', '', 'aria-label="Tags" title="Tags"') : '') +
+            iconBtn('people','people','People','',20) +
             iconBtn('sync', 'sync', 'Journal sync', '', 20) +
             iconBtn('marks', 'bookmark', 'Bookmarks', '', 20) +
+            iconBtn('compose','plus','New entry','',22,'le-add','title="New entry"') +
             iconBtn('search', 'search', 'Search journal', '', 22)
   }
   function change(view, ref = '', tab = state.tab, {confirmDelete = false, reveal = false} = {}) {
@@ -14922,6 +14954,7 @@ window.CompassFlow = (() => {
     areas = defaultAreas.slice(),
     meta = new Set()
   let monthIndex = [],
+    timelineReviews = [],
     personIndex = [],
     personMap = new Map(),
     reflections = {},
@@ -15150,7 +15183,19 @@ window.CompassFlow = (() => {
     personIndex = [...personMap.keys()].sort(
       (a, b) => byPerson(b).length - byPerson(a).length || a.localeCompare(b),
     )
+    // Index saved reviews by the period they close, without creating journal records.
+    timelineReviews = []
+    for(const plan of cycles()){
+      const id=plan.id
+      for(const n of weekNumbers){
+        const saved=data.cycleReviews?.[id+':'+n]
+        if(saved)timelineReviews.push({date:cycleDate(plan.start,n*7-1),plan,n,saved})
+      }
+      const saved=data.finalReviews?.[id]
+      if(saved)timelineReviews.push({date:cycleDate(plan.start,83),plan,saved})
+    }
     monthIndex = uniq([
+      ...timelineReviews.map(r=>r.date.slice(0,7)),
       ...stories.map((x) => x.period),
       ...Object.keys(reflections).filter((k) => /^\d{4}-(0\d|1[012])$/.test(k)),
     ])
@@ -15200,9 +15245,65 @@ window.CompassFlow = (() => {
     const reviewTags = missing
       ? btn('untagged', `Untagged (${missing}) · All years` + I('right', 14), 'le-tag-review', '',
           `aria-label="Untagged (${missing}) · All years — Review journal entries and older memories"`) : ''
-    const resume = Object.entries(drafts).map(([key, draft]) => {
-      if (key.startsWith('finalReview:')) return link('finalReview','Continue 12-week review · '+draft.label,draft.id)
-      if (key.startsWith('cycleReview:')) return link('resumeCycleReview','Continue weekly review · '+draft.label,draft.id)
+    const resume = Object.entries(drafts).map(([key,draft])=>{
+      if(key==='new' && !draft.reviewPeriod)return link('write','Continue journal draft')
+      if(!key.startsWith('edit:'))return ''
+      const item=get(draft.id)
+      if(!browser && timelineNote(item))return link('revealTimeline','Continue edit · '+displayDate(item),draft.id)
+      return item?.journal?link('edit','Continue edit · '+draft.fields.date+' '+draft.fields.entryTime,draft.id):''
+    }).filter(Boolean)
+    const plan=p===timelineDay.slice(0,7) && activeCycle(cycles(),timelineDay)
+    let context=''
+    if(plan){
+      const n=cycleWeek(plan,timelineDay),start=cycleDate(plan.start,(n-1)*7)
+      const short=d=>mo(d).slice(0,3)+' '+Number(d.slice(8))
+      context='Week '+n+' of 12 · '+short(start)+' – '+short(cycleDate(start,6))
+    }
+    cover(periodChooser('period', months(), p, monthLabel, 'month'),context,true)
+    // Search and Open note target a single editable source, even after revealEntry clears.
+    const focused = list.find(x => x.id === (state.timelineEdit ? state.ref : state.returnEntry))
+    const annual = /^[1-9]\d{3}-00$/.test(p) && list.length
+    const show=[]
+    if(annual&&!focused)show.push(annualCard(p.slice(0,4),list))
+    else {
+      // Keep stories as direct stream children so a sync can preserve the active editor.
+      const reviews=timelineReviews.filter(r=>r.date.startsWith(p))
+      const rows=[...reviews,...(annual?[focused]:list)].sort((a,b)=>b.date.localeCompare(a.date))
+      const scores=new Map()
+      let previous
+      for(const x of rows){
+        if(!annual && previous!==x.date){
+          const label=new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
+          show.push('<h2 class="tl-day">'+esc(label)+'</h2>')
+          previous=x.date
+        }
+        if(x.plan){
+          if(!scores.has(x.plan))scores.set(x.plan,cycleScores(x.plan,cycleWeek(x.plan,timelineDay)))
+          show.push(timelineReviewCard(x,scores.get(x.plan)))
+        }else show.push(keepEditor && x.id===state.ref?'<template data-active-story></template>':
+          meta.has(x.id) && (browser || !timelineNote(x)) ? compact(x,true) : entry(x))
+      }
+    }
+    if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
+    const tools=resume.length?'<div class="lc-timeline-tools">'+disclosureRow('drafts','Continue Drafts ('+resume.length+')',resume.join(''))+'</div>':''
+    const tags=browser?btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+reviewTags:''
+    return '<section aria-label="Memories" class="le-stream">'+tags+tools+show.join('')+'</section>'
+  }
+  function timelineReviewCard({plan,n,saved},{weeks,percent,average}){
+    const w=n && weeks[n-1]
+    const title=w?'Weekly Review · Week '+n:'12-Week Review'
+    const result=w?w.percent:average
+    const metric=w?w.count+' of '+w.total+' tactics completed':'Average weekly execution'
+    const fields=w?reviewQuestions:[finalQuestions[1],finalQuestions[0],finalQuestions[2]]
+    const answer=fields.find(([name])=>saved[name]?.trim())
+    const excerpt=answer?'<p><strong>'+answer[1]+'</strong>'+esc(saved[answer[0]].trim())+'</p>':''
+    const open=w?link('resumeCycleReview','View Weekly Review',plan.id+':'+n):link('finalReview','View 12-Week Review',plan.id)
+    return '<article class="tl-review"><div class="le-split"><h3>'+title+'</h3><strong>'+percent(result)+'</strong></div>'+
+      '<small>'+(result===null?'No tactics planned':metric)+'</small>'+excerpt+open+'</article>'
+  }
+  // Older tools may no longer be in navigation. Keep their local drafts recoverable.
+  function recoverToolDrafts(){
+    const links=Object.entries(drafts).map(([key,draft])=>{
       if (key==='lifeAssessment') return link(key,'Continue life assessment','draft')
       if (key==='lifePlan') return link(key,'Continue priority plan')
       if (key.startsWith('dream:')) return link('drEdit','Continue dream · '+(draft.fields.title||'Untitled'),key.slice(6))
@@ -15216,33 +15317,21 @@ window.CompassFlow = (() => {
         const [,name,d]=key.split(':')
         return link('fwOpen','Continue '+({fwDay:'intentions',fwWeek:'weekly focus',fwEvening:'daily reflection'})[name]+' · '+d,name+':'+d)
       }
-      if (key.startsWith('review:') && draft.reviewPeriod)
-        return link('resumeReview', 'Continue ' + draft.reviewPeriod.kind.toLowerCase() + ' review · ' + draft.reviewPeriod.label, key)
-      if (key === 'new') return link('write', 'Continue journal draft')
-      if (!browser && timelineNote(get(draft.id))) return link('revealTimeline', 'Continue edit · ' + displayDate(get(draft.id)), draft.id)
-      if (get(draft.id)?.journal) return link('edit', 'Continue edit · ' + draft.fields.date + ' ' + draft.fields.entryTime, draft.id)
       return ''
     }).filter(Boolean)
-    cover(periodChooser('period', months(), p, monthLabel, 'month'), totals(list), true)
-    // Search and Open note target a single editable source, even after revealEntry clears.
-    const focused = list.find(x => x.id === (state.timelineEdit ? state.ref : state.returnEntry))
-    const annual = /^[1-9]\d{3}-00$/.test(p) && list.length
-    const show = annual && !focused
-      ? [annualCard(p.slice(0,4), list)]
-      : (annual ? [focused] : list).map(x => keepEditor && x.id === state.ref
-      ? '<template data-active-story></template>'
-      : meta.has(x.id) && (browser || !timelineNote(x)) ? compact(x, true) : entry(x))
-    if (!show.length) show.push(`<div class="le-empty">No matching entries this month. ${link('compose', 'New entry')}</div>`)
-    const tags=btn('tagManager','Tag Manager'+I('right',14),'le-tag-review')+reviewTags
-    const tray=(key,title,body)=>body?`<details data-group="${key}" ${state.groups?.[key]?'open':''}>
-      <summary>${esc(title)}${I('down',14)}</summary>${body}</details>`:''
-    const tools = tray('drafts','Continue Drafts ('+resume.length+')',resume.join(''))
-    const utilities = browser ? tags+resume.join('') : tools && `<div class="lc-timeline-tools">${tools}</div>`
-    const recorded=byPeriod(p.slice(0,4))
-    const bookmarks=recorded.filter(x=>x.fav)
-    const moments=(bookmarks.length?bookmarks:recorded).slice(0,3)
-    const revisit=moments.length?disclosureRow('moments','Moments to Revisit',moments.map(x=>compact(x,false,false,'revisitMoment')).join('')):''
-    return `<section aria-label="Memories" class="le-stream">${utilities}${revisit}${show.join('')}</section>`
+    return links.length?disclosureRow('toolDrafts','Local tool drafts ('+links.length+')',links.join('')):''
+  }
+  function reviewDrafts(view=state.view){
+    const links=Object.entries(drafts).map(([key,draft])=>{
+      if(view==='finalReview' && key.startsWith('finalReview:'))return link('finalReview','Continue 12-week review · '+draft.label,draft.id)
+      if(view==='weeklyReview' && key.startsWith('cycleReview:'))return link('resumeCycleReview','Continue weekly review · '+draft.label,draft.id)
+      if(view!=='year' && view!=='reviewReflection')return ''
+      if(key==='new'&&draft.reviewPeriod)return link('write','Continue journal review')
+      if(key.startsWith('review:')&&draft.reviewPeriod)
+        return link('resumeReview','Continue '+draft.reviewPeriod.kind.toLowerCase()+' review · '+draft.reviewPeriod.label,key)
+      return ''
+    }).filter(Boolean)
+    return links.length?disclosureRow('reviewDrafts','Continue Reviews ('+links.length+')',links.join('')):''
   }
   // Only the completed entry enters the replica. Each edit retains the original
   // values so resuming after sync uses the usual field-by-field conflict checks.
@@ -16204,7 +16293,7 @@ window.CompassFlow = (() => {
       .join('')
     return `<div class="le-length le-sync">${browser ? '' : dashboard(verified)}${summary}${status}<p>${esc(when)}</p>
  <div class="le-row">${!replica.paired && replica.ready ? btn('pair', 'Connect device', 'le-go') : ''}${btn('retry', I('sync') + 'Sync now', 'le-ghost')}</div>
- ${review}${recovery.controls()}${trash}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
+ ${review}${recovery.controls()}${recoverToolDrafts()}${trash}${restore}<p class="le-mini">Your iPhone, Mac and paired Personal website use the same private journal. ${browser ? 'This browser needs a connection to save changes.' : 'Changes save on this device first.'}</p>
  ${browser ? '<button type="button" class="le-ghost" id="web-signout">Disconnect browser</button>' : ''}</div>`
   }
   function banner() {
@@ -16502,15 +16591,7 @@ window.CompassFlow = (() => {
     app.toggleAttribute('data-start', !hasData)
     const nav = $('nav:not(.lp-body nav)')
     if (narrow.matches) app.insertBefore(nav, $('.le-safe'))
-    else {
-      $('.le-top').insertBefore(nav, $('.le-tools'))
-      const tabs = Object.entries(browser ? navs : primaryTabs)
-        .map(([id, name]) => btn(id, I(tabIcons[id], 18) + esc(name), '', '', state.tab === id ? 'aria-current="page"' : ''))
-      if (!browser) tabs.splice(2, 0, iconBtn('compose','plus','New entry','',20,'le-add'))
-      nav.innerHTML = tabs.join('')
-      if (browser && !app.hasAttribute('data-child'))
-        $('.le-tools').insertAdjacentHTML('beforeend', btn('compose', I('plus', 18) + 'New entry', 'le-go'))
-    }
+    else $('.le-top').insertBefore(nav, $('.le-tools'))
     relatedValues=null
     relatedWork=null
     main.innerHTML = renderers[v]()
@@ -17413,9 +17494,6 @@ window.CompassFlow = (() => {
         case 'merge':
           change('merge', value, 'people')
           state.rename = action === 'rename'
-          break
-        case 'revisitMoment':
-          change('read',value)
           break
         case 'sync':
         case 'entryHistory':

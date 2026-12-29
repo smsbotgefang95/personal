@@ -220,6 +220,7 @@
       if (words.length) {
         const text = [t.name, t.amazon?.items.join(" "), t.amazon?.id, t.detail, category, t.review?.note, t.review?.tax ? 'Tax-related' : '',
           ...(t.review?.splits || []).map(part => part.note),
+          t.sourceCategory, ...(t.sourceParts || []).flatMap(p=>[p.category,...p.tags]),
           ...(t.review?.tagIds || []).map(id => tagNames.get(id)), fullName(account), groups[account.kind],
           account.business ? 'Business' : 'Personal', t.date].join(' ').toLowerCase();
         if (!words.every(word => text.includes(word))) continue;
@@ -298,6 +299,14 @@
     }
     if (t.detail && !a.calculated) fields.append(pair(a.kind === 'investment' ? 'Activity' : 'Category',t.detail));
     fields.append(pair('Source updated',lastUpdate(a)));
+    if (t.initialReview) {
+      fields.append(pair('Imported from','Monarch'),pair('Original category',t.sourceCategory));
+      if (!hidden) t.sourceParts.forEach((part,i) => {
+        fields.append(pair('Original part '+(i+1),part.category+' · '+usd.format(Math.abs(part.amount)/100),
+          node('small','',[...part.tags,part.reviewed?'Reviewed':'Needs review'].join(' · ')),
+          node('small','',part.note)));
+      });
+    }
     const notes = [];
     if (a.warning) notes.push(node('p','warning',a.warning));
     if (a.calculated) notes.push(node('p','','Apple Wallet balances are calculated. This export has no merchant names.'));
