@@ -26,10 +26,8 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   const period=x=>x.period==='Custom milestone'?x.milestone:x.period
   const ages=x=>x.minAge&&x.maxAge?'Ages '+x.minAge+'–'+x.maxAge:x.minAge?'From age '+x.minAge:x.maxAge?'Before age '+x.maxAge:''
   const summary=x=>[x.category,x.stage,period(x),ages(x)].filter(Boolean).join(' · ')
-  const card=x=>box(x.title,note(summary(x))+row(link('drDetail','View dream',x.id)+link('drTimeline','Timeline',x.id)))
   const example=()=>box('Explore a fictional example',note('See the Northern Lights · No saved changes')+
     row(link('drDetail','Sample dream','sample')+link('drTimeline','Sample timeline','sample')))
-  const nav=()=>row(button('drNew','Add a dream','',true)+button('drAges','Experiences Before Certain Ages')+button('drTimeline','My Dream Timeline'))
   const labels=['Visited','Want to visit','Planning','Revisit']
   const collections=['Spouse','Children','Parents','Future grandchildren','Friends','Family traditions','Repeat together','Other']
   const family=x=>x.family==='Yes'
@@ -227,14 +225,44 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     return wrap(box(m.title,[m.date,m.area,m.people,m.notes,m.lesson].filter(Boolean).map(note).join(''))+
       note('This creates one life event. Future edits to your dream will not change this memory.')+row(button('drCreate','Create linked memory',id,true)+button('back','Cancel')))
   }
+  const finishedOn=x=>x.experienced||x.history.findLast(h=>h.stage==='Experienced')?.date||x.history.at(-1)?.date||x.updated
   function shelf(){
-    cover('My Lifetime Bucket List','Dreams & Adventures')
-    const filtered=all.filter(x=>(!state.stage||x.stage===state.stage)&&(!state.category||x.category===state.category))
-    return wrap(nav()+row(button('drBoard','Dreams & Adventures'))+dreamLinks()+row(button('drMap','My Travel & Adventure Map')+button('drShared','Shared Dreams')+button('drFamily','Family Adventures'))+Object.keys(drafts).filter(k=>k.startsWith('dream:')).map(k=>link('drEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(6))).join('')+
-      (all.length?'<div class="bk-pair">'+select('stage','Progress',state.stage||'All stages',['All stages',...stages])+
-        select('category','Category',state.category||'All categories',['All categories',...categories])+'</div>'+
-        (filtered.map(card).join('')||note('No dreams match these filters.')):
-        note('Start with a small pleasure or a lifelong wish. You can leave dates and plans open.')+example()))
+    cover('My Bucket List','')
+    const wishes=all.filter(active)
+    const done=all.filter(complete).sort((a,b)=>finishedOn(b).localeCompare(finishedOn(a)))
+    const item=x=>{
+      const checked=complete(x), draft=drafts['dream:'+x.id]
+      const subtitle=checked?'Fulfilled · '+finishedOn(x):x.wishTarget??(ages(x)||x.scheduled||'')
+      return '<li class="dr-wish">'+btn('drToggle',checked?'✓':'','dr-check',x.id,
+        'role="checkbox" aria-checked="'+checked+'" aria-label="'+esc(x.title)+'"')+
+        '<div><strong>'+esc(x.title)+'</strong>'+(subtitle?note(subtitle):'')+(x.steps?note(x.steps):'')+'</div>'+
+        button('drEdit',draft?'Resume':'Edit',x.id)+'</li>'
+    }
+    const pending=Object.keys(drafts).filter(k=>k.startsWith('dream:')&&(!db[k.slice(6)]||db[k.slice(6)].stage==='No longer interested'))
+    return wrap(row(button('drNew','Add a wish','',true))+
+      pending.map(k=>link('drEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(6))).join('')+
+      '<section><h2>Things I want to do</h2>'+(wishes.length?'<ul class="dr-wishes">'+wishes.map(item).join('')+'</ul>':note('Add a wish whenever something comes to mind.'))+
+      '</section><details class="dr-done" data-group="fulfilled" '+(state.groups?.fulfilled?'open':'')+
+      '><summary>Fulfilled ('+done.length+')</summary><ul class="dr-wishes">'+done.map(item).join('')+'</ul></details>')
+  }
+  async function toggleWish(key){
+    const x=db[key]
+    if(!x)return
+    if(drafts['dream:'+key])return notify('Resume and save or discard the draft before changing fulfillment.')
+    const reopening=complete(x)
+    const stage=reopening?(x.history.findLast(h=>!complete(h)&&h.stage!=='No longer interested')?.stage||'Dreaming'):'Experienced'
+    const value={...x,stage,updated:now,history:[...x.history,{date:now,stage,note:reopening?'Previously fulfilled · '+finishedOn(x):''}]}
+    if(reopening)delete value.experienced
+    else value.experienced=now
+    if(await savePlanEdit({type:'dream',id:key,before:x,value}))render()
+  }
+  function wishEditor(x){
+    cover(state.base?'Edit wish':'Add a wish','My Bucket List')
+    return wrap('<div class="le-form" id="dream-fields">'+field('title','What would I love to do?',x.title)+
+      field('steps','Notes (optional)',x.steps,'long')+
+      field('wishTarget','Target year or age (optional)',x.wishTarget??(ages(x)||x.scheduled||''))+
+      (complete(x)?field('experienced','Completion date',finishedOn(x),'date'):'')+
+      '<p id="dr-status" role="status"></p>'+row(button('drDiscard','Discard draft')+button('drSave','Save','',true))+'</div>')
   }
   function agePage(){
     cover('Experiences Before Certain Ages','Choose your own milestones')
@@ -314,6 +342,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
   }
   function editor(){
     const x=state.work
+    if(state.simpleWish)return wishEditor(x)
     cover(state.base?'Edit dream':'Add a dream','My Lifetime Bucket List')
     return wrap('<div class="le-form" id="dream-fields">'+row(button('drSave','Save dream','',true)+button('drDiscard','Discard draft'))+
       '<p id="dr-status" role="status"></p>'+field('title','What would I love to do?',x.title)+
@@ -362,11 +391,12 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     read()
     state.discard=false
     root().querySelector('[data-do=drDiscard]').textContent='Discard draft'
-    drafts[draftKey]={id,areas:[],originalAreas:[],base:state.base,fields:state.work}
+    drafts[draftKey]={id,areas:[],originalAreas:[],base:state.base,fields:state.work,simpleWish:state.simpleWish}
     const status=root().querySelector('#dr-status')
     persistDrafts().then(ok=>status.textContent=ok?'Draft saved locally.':'Draft unavailable. Save before leaving.')
   }
   async function act(a,v){
+    if(a==='drToggle'&&state.view==='drHome')return toggleWish(v)
     if(a==='drStep'){
       read()
       const steps=state.work.checklist
@@ -417,6 +447,11 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       change('drEditor',key)
       const next=getState()
       next.base=draft?draft.base:db[key]||null
+      next.simpleWish=draft?!!draft.simpleWish:state.view==='drHome'
+      if(next.simpleWish){
+        next.work={...(draft?.fields||next.base||{id:key,first:now,category:'Other',stage:'Dreaming',period:'Someday',refs:[],history:[]})}
+        return render()
+      }
       next.section=a==='drPlan'?'plan':a==='drWrite'?'review':''
       next.group=a==='drChoose'?'Memories and journal':'People'
       next.work=JSON.parse(JSON.stringify(draft?.fields||{date:now,entry:'',first:now,category:'Travel',stage:'Dreaming',period:'Someday',refs:[],...next.base}))
@@ -430,22 +465,28 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
         read()
         const {date,entry,...x}=state.work
         const fail=t=>{const status=root().querySelector('#dr-status');status.textContent=t;status.scrollIntoView({block:'nearest'})}
-        x.checklist=x.checklist.filter(t=>t.text)
-        if(x.scheduled&&!Journal.validDate(x.scheduled))return fail('Enter a valid planned date.')
-        if(x.experienced&&(!Journal.validDate(x.experienced)||x.experienced>now||x.experienced<x.first))return fail('Use an experience date from the first dream through today.')
-        x.places=x.places.filter(p=>placeName(p)||p.lat||p.lon)
-        if(x.places.some(p=>(p.lat||p.lon)&&!coords(p)))return fail('Use both coordinates within ±90 latitude and ±180 longitude.')
-        if(x.itinerary&&!/^https:\/\/[^\s]+$/i.test(x.itinerary))return fail('Use an https link for the itinerary.')
-        if(!x.title||!Journal.validDate(x.first)||x.first>now)return fail('Enter a title and a first dream date through today.')
-        if(x.period==='Custom milestone'&&!x.milestone)return fail('Name the custom milestone.')
-        if([x.minAge,x.maxAge].some(n=>n&&!/^\d{1,3}$/.test(n))||(x.minAge&&x.maxAge&&+x.maxAge<+x.minAge))return fail('Use whole ages in ascending order.')
-        const history=[...(state.base?.history||[])]
-        if(history.some(h=>h.date<x.first))return fail('The first dream date must be on or before all milestones.')
-        if(entry||x.stage!==(state.base?.stage||'Dreaming')){
-          if(!Journal.validDate(date)||date<x.first||date>now||date<(history.at(-1)?.date||x.first))return fail('Choose a milestone date from the latest milestone through today.')
-          history.push({date,stage:x.stage,note:entry})
+        if(state.simpleWish){
+          if(!x.title)return fail('Enter a wish.')
+          if(complete(x)&&(!Journal.validDate(x.experienced)||x.experienced>now))return fail('Choose a completion date through today.')
+          if(!await savePlanEdit({type:'dream',id,before:state.base,value:{...state.work,updated:now}}))return
+        }else{
+          x.checklist=x.checklist.filter(t=>t.text)
+          if(x.scheduled&&!Journal.validDate(x.scheduled))return fail('Enter a valid planned date.')
+          if(x.experienced&&(!Journal.validDate(x.experienced)||x.experienced>now||x.experienced<x.first))return fail('Use an experience date from the first dream through today.')
+          x.places=x.places.filter(p=>placeName(p)||p.lat||p.lon)
+          if(x.places.some(p=>(p.lat||p.lon)&&!coords(p)))return fail('Use both coordinates within ±90 latitude and ±180 longitude.')
+          if(x.itinerary&&!/^https:\/\/[^\s]+$/i.test(x.itinerary))return fail('Use an https link for the itinerary.')
+          if(!x.title||!Journal.validDate(x.first)||x.first>now)return fail('Enter a title and a first dream date through today.')
+          if(x.period==='Custom milestone'&&!x.milestone)return fail('Name the custom milestone.')
+          if([x.minAge,x.maxAge].some(n=>n&&!/^\d{1,3}$/.test(n))||(x.minAge&&x.maxAge&&+x.maxAge<+x.minAge))return fail('Use whole ages in ascending order.')
+          const history=[...(state.base?.history||[])]
+          if(history.some(h=>h.date<x.first))return fail('The first dream date must be on or before all milestones.')
+          if(entry||x.stage!==(state.base?.stage||'Dreaming')){
+            if(!Journal.validDate(date)||date<x.first||date>now||date<(history.at(-1)?.date||x.first))return fail('Choose a milestone date from the latest milestone through today.')
+            history.push({date,stage:x.stage,note:entry})
+          }
+          if(!await savePlanEdit({type:'dream',id,before:state.base,value:{...x,id,updated:now,history}}))return
         }
-        if(!await savePlanEdit({type:'dream',id,before:state.base,value:{...x,id,updated:now,history}}))return
       }else if(drafts[draftKey]&&!state.discard){
         state.discard=true
         root().querySelector('[data-do=drDiscard]').textContent='Confirm discard'
@@ -454,15 +495,11 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       delete drafts[draftKey]
       if(!await persistDrafts())notify('Could not clear local draft.')
       undo()
-      if(a==='drSave'&&(getState().view!=='drDetail'||getState().ref!==id))change('drDetail',id)
+      if(a==='drSave'&&!state.simpleWish&&(getState().view!=='drDetail'||getState().ref!==id))change('drDetail',id)
     }
     render()
     if(a==='drChoose')root()?.querySelector('[name=group]')?.scrollIntoView({block:'center'})
   }
-  function filter(el){
-    state[el.name]=el.selectedIndex?el.value:''
-    render()
-  }
   const page=()=>({drBoard:()=>dashboard(true),drPrepare:journey,drFulfilled:journey,drPreview:preview,drMap:mapPage,drPlace:destination,drShared:shared,drFamily:shared,drHome:shelf,drAges:agePage,drTimeline:timeline,drDetail:detail,drEditor:editor})[state.view]()
-  return {page,act,input,filter,dashboard}
+  return {page,act,input,dashboard}
 }
