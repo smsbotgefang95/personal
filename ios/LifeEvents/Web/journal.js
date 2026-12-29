@@ -531,7 +531,7 @@
           ? btn('quick-date', label, 'le-edit-stamp', x.id,
               `title="Edit date and time" aria-label="Edit date and time, ${esc(x.date)} ${esc(time || '')}"`)
           : label}</time>`
-    return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
+    return `<article ${review ? `data-ur-row="${review.i}" ` : ''}class="le-story${quick || x.journal || x.raw.noteFormat ? ' le-prose' : ''}" style="${ac(x.tags[0] ?? 0)}">${stamp}<div class="le-item"><div class="le-story-heading"><h3>${btn('read', storyTitle(quick && !x.journal && x.raw.title ? x.raw.title : x.title), 'le-open', x.id)}</h3>${quick ? timelineMenu(x) + timelineTools(x) : review ? '' : actions}</div>${webText || quick && (!state.timelineEdit || textSurface) ? timelineBody(x) : text && x.title !== text.trim() ? btn('read', prose(x, text.startsWith(x.title + '\n') ? text.slice(x.title.length + 1) : text), 'le-note le-texttap', x.id) : ''}${mediaGrid(x.raw, false, quick)}${review?.footer ?? entryFooter(x, quick)}</div></article>`
   }
   function compact(x, show = false, lesson = false, action = 'read') {
     return btn(
@@ -3393,7 +3393,7 @@
     }
   }
 
-  function mediaGrid(raw, editing = false) {
+  function mediaGrid(raw, editing = false, timeline = false) {
     const place = raw.journalPlace ? '<p class="le-mini">⌖ '+esc(raw.journalPlace)+'</p>' : ''
     if (!window.webkit?.messageHandlers?.journal) return place
     const resources = [...(Array.isArray(raw.appleResources) ? raw.appleResources : []), ...(Array.isArray(raw.journalFiles) ? raw.journalFiles : []).map(name=>'../Resources/'+name)]
@@ -3409,6 +3409,11 @@
       const label = (audio ? '♫ Audio ' : video ? '▶ Video ' : 'Photo ') + (++position)
       const preview = `<button type="button" data-media="${match[1]}"${index >= (raw.appleResources?.length ?? 0) ? ' data-journal-file' : ''} aria-label="${label}"><img hidden alt=""><span>${audio || video ? label : ''}</span></button>`
       const offset = raw.appleResources?.length ?? 0
+      if (timeline && window.lifeMacPicker && !video && !audio) {
+        const field = index < offset ? 'appleResources' : 'journalFiles'
+        const slot = index < offset ? index : index - offset
+        return `<div class="le-timeline-photo">${preview}<button type="button" class="le-remove-photo" data-entry="${esc(raw.id)}" data-field="${field}" data-slot="${slot}" data-file="${match[1]}" title="Remove from entry" aria-label="Remove ${label} from entry">×</button></div>`
+      }
       if (!editing || (index < offset && (video || audio))) return preview
       return `<div class="le-preview">${preview}<button type="button" class="le-unlink" data-index="${index}" aria-label="Remove ${label} from entry">×</button></div>`
     }).join('')
@@ -4194,7 +4199,7 @@
     if (!body || !Journal.equal(get(event.id)?.raw,previous)) return
     const grid = body.parentElement.querySelector(':scope > .le-media:not(.le-map)')
     const template = document.createElement('template')
-    template.innerHTML = mediaGrid(event)
+    template.innerHTML = mediaGrid(event, false, true)
     const next = template.content.querySelector('.le-media:not(.le-map)')
     if (next) {
       if (grid) grid.replaceWith(next)
@@ -5210,6 +5215,32 @@
       dialog.close()
     })
   }
+
+  main.addEventListener('click', async event => {
+    const button = event.target.closest('.le-remove-photo')
+    if (!button || state.view !== 'timeline' || !window.lifeMacPicker) return
+    event.stopPropagation()
+    const {entry,field,slot,file} = button.dataset
+    if (!['appleResources','journalFiles'].includes(field)) return
+    const expected = field === 'appleResources' ? '../Resources/' + file : file
+    const files = get(entry)?.raw[field]
+    const stale = () => notify('Photos changed. Select the photo again.')
+    if (files?.[slot] !== expected) return stale()
+    const label = button.previousElementSibling.getAttribute('aria-label')
+    if (editor && !await leaveDraft(false)) return
+    confirmDeletion(label, 'Remove this photo from the entry on all synced devices? The original file will stay intact.',
+      'Remove photo', async () => {
+        const raw = get(entry)?.raw
+        if (saving || editor || state.view !== 'timeline' || !raw || !Journal.equal(raw[field], files)) return stale()
+        const remaining = files.slice()
+        remaining.splice(Number(slot), 1)
+        try {
+          photoTime(1)
+          await replica.enqueue(Journal.patch(raw, {[field]:remaining}))
+          replica.sync(true)
+        } catch { notify('Couldn’t remove this photo. Please try again.') }
+      })
+  })
 
   function timelinePhoto(item) {
     const raw = item.raw

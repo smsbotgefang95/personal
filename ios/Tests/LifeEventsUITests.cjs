@@ -9858,3 +9858,39 @@ test('Linked intentions screen saves pending typing before Daily Review',async t
   await click('fwOpen','fwEvening:'+balanceDate(0))
   assert.equal(data().focus['day:'+balanceDate(0)].items[0].title,'Read')
 })
+
+test('Mac Timeline removes only the confirmed photo from the entry',async t=>{
+  const {select,remote,data,bridge}=await screen(t,false)
+  const w=select('main').ownerDocument.defaultView
+  w.lifeMacPicker=true
+  const existing='A0000000-1111-4222-8333-444444444445.png'
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTags:'Walk',journalPlace:'Park',journalFiles:[existing,photoFile],appleResources:['../Resources/'+existing]}))
+  const before=copy(data().events[0])
+  const target='.le-remove-photo[data-field="journalFiles"][data-slot="1"]'
+  select(target).click()
+  select('.le-delete-dialog[open] button').click()
+  assert.equal(bridge.pushes.length,0)
+  select(target).click()
+  select('.le-delete-dialog[open] .le-delete').click()
+  for(let i=0;i<30 && !bridge.pushes.length;i++) await new Promise(resolve=>setTimeout(resolve,10))
+  assert.deepEqual(data().events[0],{...before,journalFiles:[existing]})
+  assert.equal(select(target),null)
+  assert.ok(select('.le-remove-photo[data-field="appleResources"]'))
+})
+
+test('Mac Timeline protects changed photos and removes an imported photo separately',async t=>{
+  const {select,remote,data,bridge}=await screen(t,false)
+  select('main').ownerDocument.defaultView.lifeMacPicker=true
+  const other='A0000000-1111-4222-8333-444444444445.png'
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',journalFiles:[photoFile],appleResources:['../Resources/'+other]}))
+  select('.le-remove-photo[data-field="journalFiles"]').click()
+  await remote(d=>d.events[0].journalFiles=[other])
+  select('.le-delete-dialog[open] .le-delete').click()
+  await new Promise(resolve=>setTimeout(resolve,20))
+  assert.equal(bridge.pushes.length,0)
+  const before=copy(data().events[0])
+  select('.le-remove-photo[data-field="appleResources"]').click()
+  select('.le-delete-dialog[open] .le-delete').click()
+  for(let i=0;i<30 && !bridge.pushes.length;i++) await new Promise(resolve=>setTimeout(resolve,10))
+  assert.deepEqual(data().events[0],{...before,appleResources:[]})
+})
