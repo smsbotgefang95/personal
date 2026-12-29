@@ -242,6 +242,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     }
     const listOf=items=>'<ol>'+items.map(item).join('')+'</ol>'
     const section=(key,kind,items,empty,extra='')=>{
+      if(ref && ref!==key)return ''
       const pending=Object.keys(drafts).filter(k=>k.startsWith('values:'+kind+'-') &&
         k!=='values:principle-mission' && !db[k.slice(7)])
       return '<section class="pv-list"><header><h2>'+esc(titles[key])+'</h2>'+
@@ -258,7 +259,7 @@ window.LifeValues=function({state,getState,data,stories,areas,plans,goals,livePl
     const wrap=h=>'<div class="le-length pg pv-page le-form">'+h+'</div>'
     if(state.view==='pvEditor') return wrap(editor())
     if(state.view==='pvRecord') return wrap(detail())
-    cover(titles[section],section==='values'?'What matters to me':'Values & Principles')
+    cover(titles[section==='values' && ref?ref:section],section==='values'?'What matters to me':'Values & Principles')
     const card=v=>box(v.title,note(v.status||((v.core?'Core':'Additional')+' · Priority '+v.rank))+
       row(link('pvDetail','Connections & history',v.id)+button('pvEdit','Edit',v.id)))
     const views={

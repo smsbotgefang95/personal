@@ -147,6 +147,7 @@ async function screen(t, phone, drafts, tagCatalog, mac = false) {
   const action = (a, v) => select(`[data-do="${a}"]${v === undefined ? '' : '[data-value="' + v + '"]'}`)
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   const click = async (a, v) => {
+    if(a==='year' && !action('year'))await click('dashboard')
     // Exercise retired tools through their existing action handlers, independent of Dashboard navigation.
     if (a === 'legacyTool') {
       const [name,ref='']=v
@@ -2719,7 +2720,7 @@ for (const phone of [false,true]) test('Apple Journal media opens only the selec
   assert.ok(photoButton.isConnected)
 })
 
-for(const phone of [true,false]) test('Values opens only two lists without changing stored records '+phone,async t=>{
+for(const phone of [true,false]) test('Values opens separate lists without changing stored records '+phone,async t=>{
   const {click,select,remote,data,bridge}=await screen(t,phone)
   await remote(d=>{
     const record=(id,kind,title,extra={})=>({id,kind,title,date:'2025-03-20',updated:'2025-03-20',refs:[],history:[],...extra})
@@ -2734,8 +2735,12 @@ for(const phone of [true,false]) test('Values opens only two lists without chang
   })
   const before=copy(data())
   await click('dashboard')
-  await click('values')
-  assert.deepEqual(Array.from(select('.pv-page').querySelectorAll('.pv-item strong'),el=>el.textContent),['First','Second','Protect time'])
+  await click('values','core')
+  const items=()=>Array.from(select('.pv-page').querySelectorAll('.pv-item strong'),el=>el.textContent)
+  assert.deepEqual(items(),['First','Second'])
+  await click('back')
+  await click('values','rules')
+  assert.deepEqual(items(),['Protect time'])
   assert.doesNotMatch(select('.pv-page').textContent,/Past review|Journal link|Separate mission|Alignment|Decision Journal|Living My Values/)
   await click('back')
   assert.equal(select('#le-journal').dataset.view,'dashboard')
@@ -2751,7 +2756,7 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
   })
   const original=copy(data().events)
   await openDashboardTools(click)
-  await click('values')
+  await click('legacyTool',['values'])
   const headings=()=>Array.from(select('.pv-page').querySelectorAll('h2'),el=>el.textContent)
   assert.deepEqual(headings(),['My Core Values','My Life Principles'])
   assert.equal(select('.pv-page [data-do=pvPage], .pv-page .pg-menu'),null)
@@ -2785,7 +2790,7 @@ for (const phone of [false,true]) test('Values library, origins, alignment, deci
   await click('pvSave')
   assert.equal(library().at(-1).origin,'entry:first')
   await openDashboardTools(click)
-  await click('values')
+  await click('legacyTool',['values'])
   assert.deepEqual(headings(),['My Core Values','My Life Principles'])
   assert.match(select('.pv-page').textContent,/Supporting family/)
   assert.match(select('.pv-list + .pv-list').textContent,/Plan ahead/)
@@ -6076,16 +6081,18 @@ for(const phone of [true,false]){
     const root=select('#le-journal'), initial=copy(data())
     const actions=selector=>Array.from(root.querySelectorAll(selector),b=>b.dataset.do)
     assert.equal(root.dataset.view,'timeline')
-    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','dashboard','year'])
+    assert.deepEqual(Array.from(root.querySelectorAll('nav button'),n=>n.dataset.do),['today','timeline','compose','dashboard'])
     assert.equal(select('details[data-group=tags], .le-tag-review'),null)
     await click('areas')
     assert.ok(action('dashboard'))
     await click('area',select('.le-area-name').dataset.value)
     assert.ok(action('haHome')&&action('dashboard'))
     await click('year')
-    assert.deepEqual(Array.from(root.querySelectorAll('.lc-periods button'),b=>b.dataset.value),
-      ['Weekly','Monthly','Quarterly','Yearly'])
-    assert.deepEqual(actions('.le-review .lc-directory button'),['guide','guide','guide','guide','balance','rhReview'])
+    assert.equal(select('nav [data-do=year]'),null)
+    assert.ok(action('guide','Yearly'))
+    assert.deepEqual(Array.from(root.querySelectorAll('[data-group=yearDetails] .lc-periods button'),b=>b.dataset.value),
+      ['Weekly','Monthly','Quarterly'])
+    assert.deepEqual(actions('.le-review .lc-directory button'),['guide','guide','guide','balance','rhReview'])
     assert.equal(select('[data-group=yearDetails]').open,false)
     assert.equal(select('.le-centers'),null)
     assert.equal(action('allTools'),null)
@@ -6123,10 +6130,10 @@ for(const phone of [true,false]){
     assert.equal(select('nav [aria-current=page]').dataset.do,'dashboard')
     assert.equal(select('.lc-directory [data-do=dashboard]'),null)
     assert.deepEqual(Array.from(root.querySelectorAll('.lc-plan-heading'),el=>el.textContent),['Life Foundation','Strategic Planning','Execution & Review'])
-    assert.deepEqual(actions('.lc-plan-group > button'),['values','pvEdit','vision','lifeAssessment','twelveWeekPlan','drHome','weeklyScore','weeklyReview','reviewReflection'])
-    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['Values','Mission','Life Vision','Life Assessment','12-Week Plan','Bucket List','Weekly Plan & Scorecard','Weekly Review','Review and Reflection'])
+    assert.deepEqual(actions('.lc-plan-group > button'),['values','values','vision','lifeAssessment','drHome','twelveWeekPlan','weeklyScore','weeklyReview','year','rhReview'])
+    assert.deepEqual(Array.from(root.querySelectorAll('.lc-tool span'),el=>el.textContent),['My Core Values','My Life Principles','Life Vision','Life Assessment','Bucket List','12-Week Plan','Weekly Plan & Scorecard','Weekly Review','Yearly Review','How I Spent My Time'])
     const tools=Array.from(root.querySelectorAll('#le-content button'),b=>[b.dataset.do,b.dataset.value])
-    assert.equal(tools.length,9)
+    assert.equal(tools.length,10)
     const nested={drHome:[['drNew','']]}
     for(const [name,value] of tools){
       await click(name,value)
@@ -6163,7 +6170,7 @@ for(const phone of [true,false]){
     assert.equal(action('vision','statement').closest('details'),null)
     assert.equal(select('.lc-board, .fw-banner, [data-group=cards]'),null)
     assert.equal(action('fwHomeLayout','reset'),null)
-    assert.equal(select('#le-content').querySelectorAll('.lc-tool').length,9)
+    assert.equal(select('#le-content').querySelectorAll('.lc-tool').length,10)
     assert.ok(w.homeLayout.every(key=>key.startsWith('-')))
     await click('year')
     assert.equal(select('.lc-highlights, [data-group=alignment]'),null)
@@ -6177,7 +6184,7 @@ for(const phone of [true,false]){
     assert.equal(bridge.pushes.length,0)
     assert.deepEqual(data(),initial)
   })
-  test('Dashboard is a primary tab with its own sections and independent Review '+phone,async t=>{
+  test('Dashboard is the primary tab for Yearly Review '+phone,async t=>{
     const {click,select,action,bridge,data}=await screen(t,phone)
     const initial=copy(data()),root=select('#le-journal')
     const current=()=>Array.from(root.querySelectorAll('nav [aria-current=page]'),el=>el.dataset.do)
@@ -6196,7 +6203,7 @@ for(const phone of [true,false]){
     assert.equal(root.dataset.view,'dashboard')
     assert.deepEqual(current(),['dashboard'])
     await click('year')
-    assert.deepEqual(current(),['year'])
+    assert.deepEqual(current(),['dashboard'])
     assert.ok(select('[data-group=periods]'))
     await click('guide','Weekly')
     assert.equal(action('allTools'),null)
@@ -9108,9 +9115,10 @@ for(const phone of [true,false]) test('Social Circles in Relationships '+phone,a
   assert.ok(select('main').textContent.includes('Dinner together'))
 })
 
-test('Mission statement saves and reopens from Dashboard',async t=>{
+test('Mission statement saves and reopens from Life Vision',async t=>{
   const {click,select,field,data}=await screen(t,false)
   await click('dashboard')
+  await click('vision','statement')
   await click('pvEdit','principle-mission')
   field('title','Help families find a home.')
   await click('pvSave')
@@ -9442,4 +9450,19 @@ for(const phone of [true,false])test('Weekly Review saves optional notes by week
   assert.equal(action('reviewNext'),null)
   assert.deepEqual(data().twelveWeekPlans,before.twelveWeekPlans)
   assert.deepEqual(data().events,before.events)
+})
+
+for(const phone of [true,false])test('Moments to Revisit opens the existing record from Timeline '+phone,async t=>{
+  const {click,select,data,bridge}=await screen(t,phone)
+  const before=copy(data())
+  const group=select('[data-group=moments]')
+  assert.equal(group.open,false)
+  assert.equal(group.querySelector('summary').textContent,'Moments to Revisit')
+  assert.ok(group.querySelectorAll('button').length<=3)
+  await click('revisitMoment','first')
+  assert.equal(select('#le-journal').dataset.view,'read')
+  await click('back')
+  assert.equal(select('#le-journal').dataset.view,'timeline')
+  assert.deepEqual(data(),before)
+  assert.equal(bridge.pushes.length,0)
 })
