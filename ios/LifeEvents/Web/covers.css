@@ -51,3 +51,9 @@
     &::after { flex: none; height: 34cqw; }
   }
 }
+
+/* Keep the centered Mac entry column from taking up the illustration's space. */
+#le-journal[data-view="timeline"]:has(#le-content.le-mac-timeline) #le-cover #le-heading {
+  width: auto;
+  margin-inline: 0;
+}
