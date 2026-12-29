@@ -832,3 +832,26 @@ test('Weekly Review preserves offline notes and flags concurrent changes to the 
   await c.choose(0,false)
   assert.equal(saved()[id+':1'].wins,'Trail')
 })
+
+test('12-Week Review survives an offline restart and protects concurrent reviews',async()=>{
+  const id='cycle-'+'a'.repeat(32)
+  const plan={id,start:'2026-12-28',goals:[]}
+  const {server,mac,phone}=journal({...sample,twelveWeekPlans:{[id]:plan}})
+  const review=(learned,before=null)=>({type:'finalReview',id,before,value:{accomplished:'',learned,next:'',outcomes:{}}})
+  const a=await mac.launch(),b=await phone.launch()
+  phone.online=false
+  await b.enqueue(review('Walk'))
+  phone.online=true
+  const c=await phone.launch()
+  await a.sync()
+  const first=copy(server.data.finalReviews[id])
+  assert.equal(first.learned,'Walk')
+  await a.enqueue(review('Trail',first))
+  await a.sync()
+  await c.enqueue(review('Park',first))
+  await c.sync()
+  assert.equal(c.view.conflicts.length,1)
+  await c.choose(0,false)
+  assert.equal(server.data.finalReviews[id].learned,'Trail')
+  assert.deepEqual(server.data.twelveWeekPlans[id],plan)
+})

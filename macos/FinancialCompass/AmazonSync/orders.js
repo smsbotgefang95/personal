@@ -15,14 +15,16 @@ function parseOrder(doc, id) {
   for (const a of doc.querySelectorAll('a[href*="/dp/"],a[href*="/gp/product/"]')) {
     if (a.closest('#rhf, footer, nav, [class*="carousel"], [id*="recommend"]')) continue;
     if (!a.href.includes('yo_dt_b_asin_title') && !a.closest('.shipment, [data-component="shipment"], [data-component="itemTitleContainer"], .yohtmlc-product-title, .yohtmlc-product-title-container, .a-fixed-left-grid-col, .shipment-is-delivered, .yohtmlc-item, .a-fixed-left-grid, [data-component="itemTitle"], .item-view-left-col-inner')) continue;
-    const name = clean(a.textContent);
+    const name = clean(a.textContent.replace(/[\p{Cf}\p{Co}\p{Cn}]/gu,'').replace(/\p{Cc}/gu,' '));
     if (name && name.length <= 512) items.add(name);
   }
   if (!placed || !total || cards.size !== 1 || !items.size) return;
   const stamp = Date.parse(placed[1] + ' UTC');
   if (!Number.isFinite(stamp)) return;
+  const cents = Number(total[1].replace(/[,.]/g,''));
+  if (!cents || cents >= 1e10 || items.size>100) return;
   return {id, items:[...items], date:new Date(stamp).toISOString().slice(0,10),
-    mask:[...cards][0], cents:Number(total[1].replace(/[,.]/g,''))};
+    mask:[...cards][0], cents};
 }
 
 async function syncOrders() {

@@ -562,6 +562,16 @@ const Journal = (() => {
         data.deletedGoalIds = {...data.deletedGoalIds,[p.id]:true}
         continue
       }
+      if (p.type === 'finalReview') {
+        const v=p.value, other=data.finalReviews?.[p.id]??null
+        check(/^cycle-[a-f0-9]{32}$/.test(p.id) &&
+          ['accomplished','learned','next'].every(k=>typeof v[k]==='string') &&
+          v.outcomes && typeof v.outcomes==='object' && !Array.isArray(v.outcomes) &&
+          Object.values(v.outcomes).every(x=>['yes','partial','no'].includes(x)))
+        if (!equal(other,p.before) && !equal(other,v)) clash(index,p,null,other,v)
+        data.finalReviews={...data.finalReviews,[p.id]:v}
+        continue
+      }
       if (p.type === 'cycleReview') {
         const v=p.value, other=data.cycleReviews?.[p.id]??null
         check(/^cycle-[a-f0-9]{32}:([1-9]|1[0-2])$/.test(p.id) &&
