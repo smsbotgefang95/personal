@@ -1249,34 +1249,37 @@ for(const phone of [true,false]) test('Growth opens on the shared web journal an
 })
 
 for(const phone of [true,false]) test('Daily planning and a single private reflection on web '+phone,async t=>{
-  const {click,get,server}=await screen(t,{phone})
+  const {click,get,server,wait}=await screen(t,{phone})
   const size=server.data.events.length
   const now=new Date()
   const date=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
   await click('today')
+  const title=get('[name=title0]')
+  title.value='Go outside'
+  title.dispatchEvent(new title.ownerDocument.defaultView.Event('input',{bubbles:true}))
   await click('fwOpen','fwEvening:'+date)
-  assert.ok(get('[name=answer0]'))
-  await click('today')
-  await click('fwOpen','fwDay:'+date)
-  get('[name=title0]').value='Go outside'
-  await click('fwSave')
   assert.equal(server.data.events.length,size)
   assert.equal(server.data.focus['day:'+date].items[0].title,'Go outside')
-  await click('dashboard')
-  await click('fwOpen','fwEvening:'+date)
-  // Retired prompts only appear when restoring a previous draft.
-  assert.equal(get('[name=answer0]').form.elements.namedItem('answer5'), null)
-  get('[name=answer0]').value='Visit the park'
-  get('[name=entryTags]').value='Reflection'
-  await click('fwSave')
-  assert.equal(server.data.events.length,size+1)
-  const reflection = server.data.events.at(-1)
-  assert.equal(reflection.id, 'daily-' + date)
-  assert.match(reflection.notes, /Visit the park/)
-  assert.doesNotMatch(reflection.notes, /Go outside/)
-  assert.match(get('.le-detail details.pg-fold').textContent, /Go outside · Unfinished/)
+  const answer=get('#fw-form [name=answer0]')
+  assert.equal(answer.form.elements.namedItem('answer5'),null)
+  assert.doesNotMatch(answer.form.textContent,/Save to journal/)
+  const enter=(el,value)=>{
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('input',{bubbles:true}))
+  }
+  enter(answer,'Visit the park')
+  await wait(()=>server.data.events.length===size+1,'reflection autosave')
+  assert.equal(get('#fw-form [name=answer0]'),answer)
+  enter(get('[name=answer1]'),'Rain')
   await click('back')
-  assert.ok(get('[data-do=read][data-value="daily-'+date+'"]'))
+  assert.equal(server.data.events.length,size+1)
+  const reflection=server.data.events.find(e=>e.id==='daily-'+date)
+  assert.match(reflection.notes,/Visit the park/)
+  assert.match(reflection.notes,/Rain/)
+  assert.doesNotMatch(reflection.notes,/Go outside/)
+  await click('fwOpen','fwEvening:'+date)
+  await click('read',reflection.id)
+  assert.match(get('.le-detail details.pg-fold').textContent,/Go outside · Unfinished/)
 })
 
 function finishPicker(find) {
