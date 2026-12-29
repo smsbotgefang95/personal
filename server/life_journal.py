@@ -449,9 +449,19 @@ def push_devices(root):
             and life_push.valid(item.get("environment"), item.get("token"))}
 
 
-def push_destination(label):
+def push_destination(label, revision=None):
     with locked() as root:
-        return push_devices(root).get(label)
+        target = push_devices(root).get(label)
+        if target and revision is not None:
+            # Reads and APNs acceptance do not confirm local persistence.
+            try:
+                row = read(root / "sync-dashboard.json").get(label, {})
+                if (row.get("binding") == target["binding"] and row.get("clean") is True
+                        and row.get("revision", 0) >= revision):
+                    return None
+            except (OSError, ValueError, AttributeError, TypeError):
+                pass  # Missing acknowledgement must not suppress a wakeup.
+        return target
 
 
 def push_result(label, target, revision, result):
