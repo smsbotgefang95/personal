@@ -3835,9 +3835,9 @@ window.LifeFocus = function lifeFocus({
         ${x.from?note('Moved from '+x.from):''}${x.fromPriority?note('Carried forward from last week'):''}</div>`
     })
     const slots=isWeek?fields.join(''):fields[0]+fold('More intentions',fields.slice(1).join(''),true)
+    // Keep legacy answers in the form so draft restoration and saves retain them.
     const prompts=isWeek?fold('Looking ahead',answers(ahead,base?.answers),true):
-      fold('More morning questions',answers(morning,base?.answers),
-        morning.some((_,i)=>draft?.fields?.['answer'+i]||base?.answers?.[i]))
+      morning.map((_,i)=>`<input type="hidden" name="answer${i}" value="${esc(base?.answers?.[i]||'')}">`).join('')
     const linked=list.map(x=>{
       const lesson=stories.find(s=>s.id===x.lesson && s.lesson.trim())
       return note(x.title)+connections('item:'+x.id)+(goals[x.goal]?link('seeGoal',goals[x.goal].title,x.goal):'')+
@@ -3858,7 +3858,6 @@ window.LifeFocus = function lifeFocus({
     return stale+(hint?note(hint):'')+(isWeek?note(intro):'')+
       (savedAnswers?fold('Saved answers',savedAnswers):'')+
       form(yesterday+carryUI+slots+prompts,isWeek?'Save weekly focus':'Save intentions')+
-      (isWeek?'':fold('Look at my plans and people',todayBoard(true)))+
       (isWeek?button('dashReview','Review this week','Weekly:'+date):row(open('fwTrack','Follow-through')+open('fwEvening','Daily reflection')))+(linked?fold('Open linked records',linked):'')+history(base)
   }
   function actualTime(){
