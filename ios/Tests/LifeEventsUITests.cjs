@@ -4358,6 +4358,59 @@ for(const phone of [true,false]){
   })
 }
 
+for (const phone of [true,false]) test('People directory cards and sorting '+phone, async t=>{
+  const {click,select,action,remote,data}=await screen(t,phone)
+  await remote(d=>{
+    d.events.push({id:'new',date:'2025-01-02',area:'Health',title:'Today',people:'Avery'})
+    for(let i=0;i<3;i++)d.events.push({id:'old'+i,date:'2019-01-01',area:'Health',title:'Earlier',people:'Test person'})
+    d.events[3].people='Test person'
+    d.relationships={a:{kind:'circle',id:'a',person:'Avery',date:'2025-01-01',group:'Neighbor',history:[]}}
+  })
+  const before=copy(data())
+  await click('people')
+  const sort=value=>{
+    const el=select('#le-people-sort')
+    el.value=value
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event('change',{bubbles:true}))
+  }
+  assert.equal(select('.le-person-row .le-name').textContent,'Avery')
+  sort('count')
+  assert.equal(select('.le-person-row .le-name').textContent,'Test person')
+  sort('recent')
+  assert.equal(select('.le-person-row .le-name').textContent,'Avery')
+  await click('peopleGroup','__unassigned__')
+  assert.ok(!action('rename','Avery'))
+  await click('peoplePreview','Test person')
+  const preview=select('.people-preview')
+  assert.equal(preview.querySelectorAll('.people-memory').length,3)
+  assert.ok(preview.textContent.includes('Walk <b>outside</b>'))
+  assert.ok(!preview.textContent.includes('Excluded'))
+  assert.deepEqual(data(),before)
+  await click('peopleFavorite','Test person')
+  assert.deepEqual(data().peopleCards,{'person:Test person':{favorite:true}})
+  assert.deepEqual(data().events,before.events)
+  assert.deepEqual(data().relationships,before.relationships)
+  await click('peopleGroup','')
+  assert.equal(select('.people-pinned button').textContent,'Test person')
+  await click('peopleFavorites')
+  assert.ok(!action('rename','Avery'))
+  assert.ok(action('rename','Test person'))
+  await click('peoplePreview','Test person')
+  await click('peopleFavorite','Test person')
+  assert.equal(data().peopleCards['person:Test person'].favorite,false)
+  assert.ok(!action('rename','Test person'))
+  await click('peopleFavorites')
+  await remote(d=>{
+    d.peopleAliases=[['Old name','Test person']]
+    d.peopleCards['person:Old name']={photo:'data:image/jpeg;base64,/9j/2Q=='}
+  })
+  assert.ok(select('.le-person-row img'))
+  if(!action('peopleRemovePhoto'))await click('peoplePreview','Test person')
+  await click('peopleRemovePhoto','Test person')
+  assert.equal(select('.le-person-row img'),null)
+  assert.deepEqual(data().events,before.events)
+})
+
 for (const phone of [true, false]) test('People row Edit with and without memories ' + phone, async t => {
   const { click, field, action, select, press, data } = await mergeScreen(t, phone)
   await click('people')
@@ -10247,4 +10300,24 @@ for (const phone of [true, false]) test('Sync navigation keeps main tabs and too
     assert.ok(select('nav [data-do="' + tab + '"]'))
   await click('timeline')
   assert.equal(select('#le-journal').dataset.view, 'timeline')
+})
+
+test('People directory sync keeps independent changes and flags competing photos', () => {
+  const journal = require('../LifeEvents/Web/model.js')
+  const id = 'person:Alex'
+  const cache = journal.initial()
+  cache.data.events = copy(fixtures)
+  const photo = 'data:image/jpeg;base64,/9j/2Q=='
+  const operation = {type:'personCard',id,field:'favorite',before:null,value:true}
+  cache.pending.push(operation)
+  const remote = {revision:2,data:{...cache.data,peopleCards:{[id]:{photo}}}}
+  const view = journal.project(journal.rebase(cache,remote))
+  assert.deepEqual(view.conflicts,[])
+  assert.deepEqual(view.data.peopleCards[id],{photo,favorite:true})
+  assert.deepEqual(view.data.events,fixtures)
+  cache.pending = [{...operation,field:'photo',value:'data:image/jpeg;base64,/9j/AAAA/9k='}]
+  const conflict = journal.rebase(cache,remote)
+  assert.equal(journal.project(conflict).conflicts.length,1)
+  assert.deepEqual(journal.project(journal.resolve(conflict,0,false)).data,remote.data)
+  assert.throws(()=>journal.project({...cache,pending:[{...operation,field:'photo',value:'https://example.com/photo.jpg'}]}))
 })
