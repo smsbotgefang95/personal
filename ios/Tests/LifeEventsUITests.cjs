@@ -9499,7 +9499,7 @@ for(const phone of [true,false])test('Weekly scorecard uses assigned weeks, hist
   const before=copy(data())
   await click('weeklyScore')
   const score=()=>select('.ws-score strong').textContent
-  const average=()=>select('.ws-history p').textContent
+  const average=()=>select('.ws-history dl div:last-child dd').textContent
   assert.match(select('#le-heading').textContent,/Week 3 of 12/)
   assert.equal(select('.ws-page').querySelectorAll('.ws-task').length,4)
   assert.equal(select('.ws-page').querySelectorAll('.ws-goal').length,2)
@@ -9844,7 +9844,7 @@ test('Today handles empty weeks, closing days and inactive plans',async t=>{
   assert.equal(bridge.pushes.length,0)
 })
 
-for(const phone of [true,false])test('Dashboard shows only active cycle scores and never writes on open '+phone,async t=>{
+for(const phone of [true,false])test('Compass shows compact cycle dates and scorecard shows execution and never writes on open '+phone,async t=>{
   const {click,select,remote,data,bridge}=await screen(t,phone)
   const id='cycle-'+'a'.repeat(32)
   for(const age of [-1,0,14,84,83]){
@@ -9856,26 +9856,33 @@ for(const phone of [true,false])test('Dashboard shows only active cycle scores a
     })
     const before=copy(data())
     await click('dashboard')
+    assert.equal(select('.lc-weeks'),null)
     const stats=()=>Array.from(select('.lc-cycle').querySelectorAll('dd'),x=>x.textContent)
     if(age<0||age>83){
       assert.match(select('.lc-cycle').textContent,age<0?/Next cycle starts/:/No active cycle/)
       assert.deepEqual(stats(),[])
     }else{
-      const bars=select('.lc-weeks').children
+      assert.deepEqual(stats(),[])
+      assert.ok(select('.lc-summary p').textContent)
+      assert.equal(select('.lc-summary strong').textContent,'Week '+(1+Math.floor(age/7))+' of 12')
+      await click('weeklyScore')
+      const bars=select('.ws-history .lc-weeks').children
       assert.equal(bars.length,12)
       assert.equal(bars[0].dataset.score,'100%')
       assert.equal(bars[2].dataset.score,age===0?'':'50%')
       assert.equal(bars[11].dataset.score,age===83?'0%':'')
       assert.equal(select('.lc-weeks [aria-current]').textContent,String(1+Math.floor(age/7)))
       assert.deepEqual(stats(),age===0?['100%','—','100%']:age===14?['50%','—','75%']:['0%','—','50%'])
+      await click('back')
     }
     assert.deepEqual(data(),before)
     assert.equal(bridge.pushes.length,0)
   }
   await click('weeklyScore')
   await click('scoreCheck','b')
-  await click('back')
   assert.equal(select('.lc-cycle dd').textContent,'50%')
+  await click('back')
+  assert.equal(select('.lc-weeks'),null)
 })
 
 for(const phone of [true,false])test('Review drafts open from their own pages across cycles '+phone,async t=>{
