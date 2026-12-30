@@ -18,13 +18,13 @@
 /* Compass is the default for every subpage. */
 #le-journal #le-cover {
   --cover-art: url("life-banners/dashboard.webp");
-  --cover-edge: #ffddbf;
+  --cover-edge: #daebdf;
   --cover-title: #273952;
 }
 #le-journal[data-view="reviews"] #le-cover,
 #le-journal[data-view="year"] #le-cover {
   --cover-art: url("life-banners/review.webp");
-  --cover-edge: #e3e5ff;
+  --cover-edge: #ffddbf;
   --cover-title: #213852;
 }
 #le-journal[data-view] #le-cover {
@@ -72,7 +72,7 @@
   display: none;
 }
 
-/* Give the wide cinema scene the same desktop footprint as Compass (2.3:1). */
+/* Give the chart illustration the same desktop footprint as Compass (2.3:1). */
 #le-journal:is([data-view="reviews"], [data-view="year"]) #le-cover::after {
   @container (width > 700px) {
     max-width: clamp(345px, 50.6cqw, 598px);
