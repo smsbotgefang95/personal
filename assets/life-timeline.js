@@ -9480,6 +9480,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
       note('This creates one life event. Future edits to your dream will not change this memory.')+row(button('drCreate','Create linked memory',id,true)+button('back','Cancel')))
   }
   const finishedOn=x=>x.experienced||x.history.findLast(h=>h.stage==='Experienced')?.date||x.history.at(-1)?.date||x.updated
+  const wishTypes=['Want to do','Want to have']
   function shelf(){
     cover('My Bucket List','')
     const wishes=all.filter(active)
@@ -9492,11 +9493,16 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
         '<div><strong>'+esc(x.title)+'</strong>'+(subtitle?note(subtitle):'')+(x.steps?note(x.steps):'')+'</div>'+
         button('drEdit',draft?'Resume':'Edit',x.id)+'</li>'
     }
+    const section=type=>{
+      const entries=wishes.filter(x=>(x.wishType===wishTypes[1]?wishTypes[1]:wishTypes[0])===type)
+      return '<section><h2>Things I '+type.toLowerCase()+'</h2>'+
+        (entries.length?'<ul class="dr-wishes">'+entries.map(item).join('')+'</ul>':note('No items yet.'))+'</section>'
+    }
     const pending=Object.keys(drafts).filter(k=>k.startsWith('dream:')&&(!db[k.slice(6)]||db[k.slice(6)].stage==='No longer interested'))
-    return wrap(row(button('drNew','Add a wish','',true))+
+    return wrap(row(button('drNew','Add an item','',true))+
       pending.map(k=>link('drEdit','Continue draft · '+(drafts[k].fields.title||'Untitled'),k.slice(6))).join('')+
-      '<section><h2>Things I want to do</h2>'+(wishes.length?'<ul class="dr-wishes">'+wishes.map(item).join('')+'</ul>':note('Add a wish whenever something comes to mind.'))+
-      '</section><details class="dr-done" data-group="fulfilled" '+(state.groups?.fulfilled?'open':'')+
+      wishTypes.map(section).join('')+
+      '<details class="dr-done" data-group="fulfilled" '+(state.groups?.fulfilled?'open':'')+
       '><summary>Fulfilled ('+done.length+')</summary><ul class="dr-wishes">'+done.map(item).join('')+'</ul></details>')
   }
   async function toggleWish(key){
@@ -9511,8 +9517,9 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
     if(await savePlanEdit({type:'dream',id:key,before:x,value}))render()
   }
   function wishEditor(x){
-    cover(state.base?'Edit wish':'Add a wish','My Bucket List')
-    return wrap('<div class="le-form" id="dream-fields">'+field('title','What would I love to do?',x.title)+
+    cover(state.base?'Edit item':'Add an item','My Bucket List')
+    return wrap('<div class="le-form" id="dream-fields">'+field('title','Item',x.title)+
+      select('wishType','Type',x.wishType,wishTypes)+
       field('steps','Notes (optional)',x.steps,'long')+
       field('wishTarget','Target year or age (optional)',x.wishTarget??(ages(x)||x.scheduled||''))+
       (complete(x)?field('experienced','Completion date',finishedOn(x),'date'):'')+
@@ -9720,7 +9727,7 @@ window.LifeDreams=function({planningSources,browser,state,getState,data,stories,
         const {date,entry,...x}=state.work
         const fail=t=>{const status=root().querySelector('#dr-status');status.textContent=t;status.scrollIntoView({block:'nearest'})}
         if(state.simpleWish){
-          if(!x.title)return fail('Enter a wish.')
+          if(!x.title)return fail('Enter an item.')
           if(complete(x)&&(!Journal.validDate(x.experienced)||x.experienced>now))return fail('Choose a completion date through today.')
           const operation={type:'dream',id,before:state.base,value:{...state.work,updated:now}}
           if(prepare)return prepare(operation)
