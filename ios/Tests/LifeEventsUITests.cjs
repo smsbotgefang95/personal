@@ -8794,6 +8794,37 @@ for (const phone of [true,false]) test('open Timeline updates neighboring photos
   }
 })
 
+for (const phone of [true,false]) test('Daily review Return and saved soft breaks create separate bullets '+phone, async t=>{
+  const {select,remote,data,click}=await screen(t,phone)
+  const notes='What challenged me?\n下午工作\n晚上聊天\n• 阅读'
+  const noteFormat='rich1:'+JSON.stringify([null,null,['',[[4,1]],true],['',[[4,0]],true]])
+  await remote(d=>Object.assign(d.events[0],{entryType:'journal',entryTime:'20:09',entryTags:'A',focusDate:d.events[0].date,notes,noteFormat}))
+  const check=box=>{
+    assert.deepEqual(Array.from(box.querySelectorAll('[data-review-answer]'),el=>el.dataset.reviewAnswer),
+      ['bullet','bullet','marked'])
+    assert.equal(box.querySelector('strong').textContent,'晚上聊天')
+  }
+  check(select('[data-timeline-body="first"]'))
+  await click('read','first')
+  const box=select('.le-detail .le-rich'), doc=box.ownerDocument, w=doc.defaultView
+  check(box)
+  w.getSelection().collapse(box.children[1].firstChild,4)
+  doc.execCommand=cmd=>assert.fail(cmd)
+  for (const event of [
+    new w.KeyboardEvent('keydown',{key:'Enter',cancelable:true}),
+    new w.InputEvent('beforeinput',{inputType:'insertParagraph',cancelable:true})
+  ]) assert.equal(box.dispatchEvent(event),true)
+  const row=doc.createElement('div')
+  row.textContent='新内容'
+  box.append(row)
+  box.dispatchEvent(new w.Event('input',{bubbles:true}))
+  assert.equal(row.dataset.reviewAnswer,'bullet')
+  await click('save')
+  assert.equal(data().events[0].notes,notes+'\n新内容')
+  await click('read','first')
+  assert.equal(select('.le-detail .le-rich').lastChild.dataset.reviewAnswer,'bullet')
+})
+
 for (const phone of [true,false]) test('Timeline displays review formatting before focus '+phone, async t=>{
   const {select,remote,data}=await screen(t,phone)
   const notes='What went well today?\n完成intention\n\nWhat challenged me?\n下午工作'

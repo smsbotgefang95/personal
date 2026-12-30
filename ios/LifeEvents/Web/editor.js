@@ -569,7 +569,7 @@ function renderJournalText(text, format, esc, editing, context) {
   let list = '', number = 0, html = ''
   // A third style field marks a continuation within the same paragraph.
   // Keep ordinary newlines in the searchable text and group only for display.
-  let paragraph = '', paragraphStart = 0
+  let paragraph = '', paragraphStart = 0, dailyAnswers = false
   for (const [i,line] of lines.entries()) {
     let body = esc(line), kind = ''
     if (format === 'markdown') {
@@ -593,7 +593,11 @@ function renderJournalText(text, format, esc, editing, context) {
       }
     }
     paragraph += body
-    if (styles?.[i+1]?.[2] === true) {
+    // Older daily edits stored Return as a soft break. Treat each answer
+    // line as a row while preserving line styles and explicit lists.
+    const dailyRow = context?.focusDate && reviewRow(line)
+    if (dailyRow?.icon) dailyAnswers = true
+    if (styles?.[i+1]?.[2] === true && (!dailyAnswers || kind)) {
       paragraph += '<br>'
       continue
     }
@@ -607,7 +611,7 @@ function renderJournalText(text, format, esc, editing, context) {
       number = 0
       if (editing && list) html += '<'+list+'>'
     }
-    const row = reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
+    const row = context?.focusDate ? dailyRow : reviewRow?.(lines.slice(paragraphStart,i+1).join('\n'))
     if (editing) {
       const tag = list ? 'li' : kind === 'h' ? 'h2' : 'div'
       // Match spaceParagraphs before the first focus to avoid a layout shift.
@@ -702,7 +706,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context,surface
     box.setAttribute('role','textbox')
     box.setAttribute('aria-multiline','true')
     box.setAttribute('aria-labelledby','le-body-label')
-    box.innerHTML = renderJournalText(notes.value, format, esc, true)
+    box.innerHTML = renderJournalText(notes.value, format, esc, true, context)
     notes.hidden = true
     notes.after(bar,box)
   }
@@ -810,6 +814,7 @@ function mountJournalTools(notes, esc, format, update, {eventBox,context,surface
     if (event.isComposing || !event.cancelable) return
     const node = window.getSelection()?.anchorNode
     const element = node?.nodeType === 1 ? node : node?.parentElement
+    if (context?.focusDate && !element?.closest('li,h2')) return
     if (!event.shiftKey && element?.closest('li')) return
     enableFormatting()
     if (document.execCommand?.('insertLineBreak')) event.preventDefault()
