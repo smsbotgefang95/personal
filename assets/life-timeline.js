@@ -13823,7 +13823,7 @@ window.CompassFlow = (() => {
     }).join('')
     const goals=rows||incomplete.length?'<section class="wr-goals">'+
       (rows?'<table aria-label="Execution by goal"><thead><tr><th>Goal</th><th>Completed</th><th>Score</th></tr></thead><tbody>'+rows+'</tbody></table>':'')+
-      (incomplete.length?'<details><summary>View '+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
+      (incomplete.length?'<details open><summary>'+incomplete.length+' incomplete tactic'+(incomplete.length===1?'':'s')+'</summary><ul>'+
         incomplete.map(t=>'<li>'+esc(t.title)+'</li>').join('')+'</ul></details>':'')+'</section>':''
     const reflection=reflectionFields('Weekly Reflection',reviewQuestions,fields)
     return reflection+'<div class="wr-status" role="status">'+
