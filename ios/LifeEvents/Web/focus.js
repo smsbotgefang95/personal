@@ -313,7 +313,7 @@ window.LifeFocus = function lifeFocus({
     const names=[...new Set([...defaultAreas,...byArea.keys()])].filter(Boolean)
     const missing=names.filter(k=>!byArea.has(k))
     return source+stamp+'<h4>Tracked · '+duration(total)+'</h4>'+categories+
-      '<h4>My Daily Life Balance</h4>'+names.filter(k=>byArea.has(k)).map(k=>line(k,byArea.get(k))).join('')+
+      '<h4>Time by life area</h4>'+names.filter(k=>byArea.has(k)).map(k=>line(k,byArea.get(k))).join('')+
       (byArea.has('')?line('Unmapped',byArea.get('')):'')+
       (missing.length?fold('No mapped time · '+missing.length,note(missing.join(' · '))+note('These activities may simply be untracked.')):'')
   }

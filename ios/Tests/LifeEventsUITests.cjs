@@ -1526,7 +1526,7 @@ function balanceDate(age) {
 }
 // Simulate an area link from Dreams independently of the removed chart.
 function openLinkedArea(select,name) {
-  const host=select('.le-balance')
+  const host=select('main')
   const link=host.ownerDocument.createElement('button')
   link.dataset.do='balanceArea'
   link.dataset.value=name
@@ -1534,7 +1534,7 @@ function openLinkedArea(select,name) {
   link.click()
 }
 for (const phone of [true,false]) {
-  test('Life Balance keeps tools without journal shares, phone='+phone, async t=>{
+  test('Life Balance is absent and standalone tools remain, phone='+phone, async t=>{
     const {click,select,remote,action,bridge} = await screen(t,phone)
     await remote(d=>{
       const x = d.events[0]
@@ -1545,59 +1545,16 @@ for (const phone of [true,false]) {
         d.events.push({id,area,title:id,date:balanceDate(age),archived:id==='archive'})
     })
     await click('year')
-    await click('balance')
-    assert.equal(select('.le-ring,.le-balance-card,.le-baseline'),null)
-    for(const name of ['balanceDays','balanceUnit','balanceGaps','balanceArea']) assert.ok(!action(name))
-    for(const name of ['wbWellbeing','wbMeaning','priorities']) assert.ok(action(name))
-    assert.match(select('.le-balance').textContent,/Priority history/)
+    assert.equal(action('balance'),null)
+    assert.equal(action('priorities'),null)
+    assert.ok(action('rhReview'))
+    await openDashboardTools(click)
+    await click('legacyTool',['rhWeek'])
+    assert.equal(action('balance'),null)
+    for(const name of ['wbWellbeing','wbMeaning','ttHome']) assert.ok(action(name))
     assert.equal(bridge.pushes.length,0)
-  })
-  test('Life Balance targets require an explicit valid save, work offline and clear, phone='+phone, async t=>{
-    const {click,select,bridge,data,cache,remote} = await screen(t,phone)
-    await remote(d=>{d.events[0].date=balanceDate(1)})
-    const original=copy(data())
-    const set=(name,value)=>{
-      const input=select('[data-goal="'+name+'"]')
-      input.value=value
-      input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}))
-    }
-    await click('year')
-    await click('balance')
-    assert.equal(select('.le-ring'),null)
-    await click('priorities')
-    set('Health','60')
-    assert.match(select('.le-target-total').textContent,/40% left/)
-    await click('saveTargets')
-    assert.equal(bridge.pushes.length,0)
-    set('Social','40')
-    await click('back')
-    assert.deepEqual(data(),original)
-    await click('priorities')
-    set('Health','60')
-    set('Social','40')
-    bridge.offline=true
-    await click('saveTargets')
-    assert.equal(cache().pending.length,1)
-    assert.match(select('.le-balance .le-revisit').textContent,/Health 60%/)
-    bridge.offline=false
-    await bridge.resume()
-    const first={date:balanceDate(0),targets:{Health:60,Social:40}}
-    assert.deepEqual(data(),{...original,balanceTargets:first.targets,balanceHistory:[first]})
-    await click('priorities')
-    await click('clearTargets')
-    await click('saveTargets')
-    assert.deepEqual(data(),{...original,balanceTargets:{},balanceHistory:[first,{date:balanceDate(0),targets:{}}]})
   })
 }
-
-test('Life Balance shows no fabricated shares in an empty period',async t=>{
-  const {click,select,remote}=await screen(t,true)
-  await remote(d=>{for (const x of d.events) x.date=balanceDate(500)})
-  await click('year')
-  await click('balance')
-  assert.equal(select('.le-ring'),null)
-  assert.doesNotMatch(select('.le-balance').textContent,/NaN|Infinity|undefined/)
-})
 
 test('Life Balance omits retired ratings while retaining the memories', async t=>{
   const {click,select,remote}=await screen(t,true)
@@ -1606,7 +1563,7 @@ test('Life Balance omits retired ratings while retaining the memories', async t=
       d.events.push({id:energy, date:balanceDate(1),area:'Health',title:'Walk',energy})
   })
   await click('year')
-  await click('balance')
+
   openLinkedArea(select,'Health')
   const detail=select('.le-balance')
   assert.doesNotMatch(detail.textContent,/Energy effect|Energy level|Mood/)
@@ -2304,7 +2261,7 @@ for (const phone of [true,false]) {
     assert.equal(select('.lc-horizons').children.length,8)
     await click('back')
     assert.equal(select('#le-journal').dataset.view,'dashboard')
-    for (const key of ['vision','goals','commitments','balance','attention','growth','calendar']) {
+    for (const key of ['vision','goals','commitments','attention','growth','calendar']) {
       await click('legacyTool',['dashOpen',key])
       const content=()=>select('.lc-page').textContent
       assert.doesNotMatch(content(),/Hidden decision|Excluded/)
@@ -2319,13 +2276,7 @@ for (const phone of [true,false]) {
         assert.match(content(),/0 of 4 met/)
         assert.ok(action('planLog','plan-1'))
       }
-      if (key==='balance') {
-        for(const range of ['90','Quarterly','Yearly','30']) {
-          await click('dashRange',range)
-          assert.ok(action('read','first'))
-          assert.doesNotMatch(content(),/NaN|undefined/)
-        }
-      }
+
       if (key==='attention') {
         assert.equal(select('.lc-page').querySelectorAll('[data-value="defer:entry:first"]').length,0)
         assert.equal(select('.lc-page').querySelectorAll('[data-do=dashDefer][data-value="entry:first"]').length,1)
@@ -2392,7 +2343,7 @@ for (const phone of [true,false]) {
 }
 
 for(const phone of [true,false]) {
-  test('Personal Growth reads six sections, dated changes and only full periods '+phone,async t=>{
+  test('Personal Growth reads five sections, dated changes and only full periods '+phone,async t=>{
     const {click,select,action,remote,data,field}=await screen(t,phone)
     const today=balanceDate(0)
     await remote(d=>{
@@ -2410,20 +2361,13 @@ for(const phone of [true,false]) {
     const before=copy(data())
     await openDashboardTools(click)
     await click('legacyTool',['growth'])
-    assert.equal(select('.pg-menu').querySelectorAll('button').length,6)
+    assert.equal(select('.pg-menu').querySelectorAll('button').length,5)
     const content=()=>select('.pg').textContent
-    for(const k of ['balance','goals','plans','timeline','lessons','compare']){
+    for(const k of ['goals','plans','timeline','lessons','compare']){
       await click('growthOpen',k)
       assert.ok(select('.pg'),k)
       assert.doesNotMatch(content(),/Secret|Excluded|NaN|undefined/)
-      if(k==='balance'){
-        await click('growthPick','unit:Monthly')
-        field('rangeStart',balanceDate(4))
-        field('rangeEnd',balanceDate(1))
-        await click('growthApply')
-        assert.match(content(),/Desired 55%/)
-        assert.ok(action('read','first'))
-      }
+
       if(k==='goals'){
         assert.match(content(),/7 elapsed days/)
         assert.match(content(),/Start/)
@@ -3744,8 +3688,8 @@ for(const phone of [false,true]) test('Life rhythm calendar, optional observatio
   const {select,action,click,field,data,remote,bridge}=await screen(t,phone)
   await remote(d=>{d.events[0].date=balanceDate(0);d.events[0].area='Health'})
   const before=copy(data().events)
-  await click('year')
-  await click('balance')
+  await openDashboardTools(click)
+  await click('legacyTool',['rhWeek'])
   openLinkedArea(select,'Health')
   await click('wbArea','Health')
   field('answer0','Satisfied')
@@ -3915,8 +3859,8 @@ for(const phone of [true,false])test('Time Tracker is opt-in, read-only and outs
   const original=copy(data())
   bridge.totals={status:200,value:{kind:'timeTotals',from:'2024-01-01',through:'2026-12-17',asOf:'2026-12-17T12:00:00-05:00',
     rows:[['2026-12-16','Study',5400000],['2026-12-16',null,1800000],['2026-12-01','Study',3600000],['2025-12-01','Study',7200000]]}}
-  await click('year')
-  await click('balance')
+  await openDashboardTools(click)
+  await click('legacyTool',['rhWeek'])
   await click('ttHome')
   assert.equal(bridge.reads,undefined)
   await click('ttLoad')
@@ -6198,22 +6142,24 @@ for(const phone of [true,false]){
     assert.equal(select('.le-navtitle').textContent,'Yearly Review')
     assert.equal(action('guide','Yearly'),null)
     assert.equal(select('[data-group=yearDetails] .lc-periods'),null)
-    assert.deepEqual(actions('.le-review .lc-directory button'),['balance','rhReview'])
+    assert.deepEqual(actions('.le-review .lc-directory button'),['rhReview'])
     assert.equal(select('[data-group=yearDetails]').open,false)
     assert.equal(select('.le-centers'),null)
     assert.equal(action('allTools'),null)
     await click('compare')
     await click('back')
     assert.equal(select('[data-group=yearDetails]').open,true)
-    await click('balance')
+    assert.equal(action('balance'),null)
+    await openDashboardTools(click)
+    await click('legacyTool',['rhWeek'])
     assert.equal(action('wbEnergy'),null)
     for(const name of ['ttHome','wbWellbeing','wbMeaning']){
       await click(name)
       assert.equal(root.dataset.view,name)
       await click('back')
-      assert.equal(root.dataset.view,'balance')
+      assert.equal(root.dataset.view,'rhWeek')
     }
-    await click('back')
+    await click('year')
     await click('guide','Weekly')
     assert.equal(select('[data-group=topics]'),null)
     assert.equal(action('rhReview').closest('details'),null)
