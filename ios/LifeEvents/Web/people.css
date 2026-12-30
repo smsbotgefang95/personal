@@ -526,9 +526,54 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   padding-block: 10px;
   border-bottom: 1px solid var(--edge);
 }
+.people-layout { display: grid; grid-template-columns: minmax(0,1fr) }
+.people-groups { display: none }
+@media (min-width: 840px) {
+  .people-layout { grid-template-columns: 204px minmax(0,1fr); gap: 20px }
+  #le-journal .people-filters #le-people-group { display: none }
+  #le-journal .people-filters #le-people-filter { grid-column: 1 / -1 }
+  .people-groups {
+    display: grid;
+    position: sticky;
+    top: 72px;
+    align-self: start;
+    max-height: calc(100dvh - 170px);
+    overflow: auto;
+    padding: 10px 10px 10px 0;
+    border-right: 1px solid var(--edge);
+  }
+  #le-journal .people-groups button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    padding: 10px;
+    border-radius: 10px;
+    color: var(--body);
+    font: 500 15px/1.35 var(--sans);
+  }
+  .people-groups button span:last-child { font-size: 13px; font-variant-numeric: tabular-nums }
+  #le-journal .people-groups button:is(:hover,:focus-visible) { background: var(--shade) }
+  #le-journal .people-groups button[aria-pressed=true] {
+    color: light-dark(#994414,#ffbf92);
+    background: var(--leaf);
+    font-weight: 650;
+  }
+}
+#le-directory .people-history {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  color: var(--sub);
+  font: 400 13px/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 #le-directory { --accent: var(--pine); --tint: var(--shade) }
 #le-directory [role=status] { padding: 10px 0; border-bottom: 1px solid var(--edge); color: var(--sub) }
-#le-journal #le-directory .le-entries { column-gap: 28px }
+#le-journal #le-directory .le-entries { column-gap: 20px }
 #le-journal #le-directory .le-entry {
   padding: 10px 6px;
   gap: 10px;
@@ -556,7 +601,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 #le-journal #le-directory button:is(:hover,:focus-visible) { background: var(--shade); color: var(--pine) }
 #le-journal #le-directory button:active { background: var(--leaf) }
 #le-directory mark { color: inherit; background: light-dark(#ffe4a8,#78520f); border-radius: 3px }
-@media (max-width: 840px) {
+@media (max-width: 1040px) {
   #le-journal #le-directory .le-entries { grid-template-columns: minmax(0,1fr) }
 }
 #le-journal .le-field.people-filters {
