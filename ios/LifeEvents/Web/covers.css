@@ -190,7 +190,13 @@
 /* The sunrise occupies the left third. Keep the actual date live. */
 #le-journal[data-view="today"] #le-cover {
   --cover-title: #1d4265;
-  background: #def2ff url("life-banners/today.webp") center / 100% 100% no-repeat;
+  --today-art: url("life-banners/today.webp");
+  background: #def2ff var(--today-art) center / 100% 100% no-repeat;
+  @container (min-width: 900px) {
+    /* Extend the outermost 1% of sky and ground into the new margin. */
+    background: var(--today-art) -4cqw 0 / 100% 100% no-repeat,
+                #def2ff var(--today-art) right top / 400% 100% no-repeat;
+  }
   min-height: 24.815cqw;
   padding-inline: 3.7cqw 63cqw;
   &::after { display: none; }
