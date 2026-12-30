@@ -374,7 +374,7 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   .tm-popular > div { flex-wrap: nowrap; overflow-x: auto }
   .tm-popular button { flex: none; min-height: 44px }
 }
-/* Scroll with the journal. Stack parents above their left-aligned tags. */
+/* Scroll with the journal. Keep child rows aligned even when a search hides the parent. */
 .tm-browse .lp-groups { overflow: visible; min-width: 0 }
 .tm-browse .lp-groups section {
   display: flex;
@@ -387,12 +387,14 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
 .tm-browse .lp-branch {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0,1fr);
+  grid-template-columns: min(32%, 11rem) minmax(0,1fr);
   align-items: start;
-  gap: 6px;
+  gap: 12px;
   padding: 4px 0;
 }
-.tm-browse .tm-children { display: flex; flex-wrap: wrap; gap: 6px }
+.tm-browse .tm-children { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px }
+.tm-browse .tm-children > .lp-branch { grid-template-columns: minmax(0,1fr); gap: 6px }
+.tm-browse .tm-children .tm-children { grid-column: 1 }
 .tm-browse .lp-browser [hidden], .tm-browse .lp-branch:not(:has([data-path]:not([hidden]))) { display: none }
 .tm-browse #tm-jump { display: none }
 @media (max-width: 760px), (pointer: coarse) {
