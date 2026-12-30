@@ -286,7 +286,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 /* Keep dates and period pickers live. The illustrations contain no page titles. */
 #le-journal[data-view="timeline"] #le-cover {
   --cover-art: url("life-banners/timeline.webp?v=cfa62d3adfc6");
-  --cover-edge: #bdebd9;
+  --cover-edge: #f6a6b5;
   --cover-title: #183731;
 }
 @container (width > 700px) {
