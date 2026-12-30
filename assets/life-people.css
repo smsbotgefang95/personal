@@ -518,6 +518,48 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   #le-journal .tm-browse .tm-areas { display: none }
 }
 
+/* People directory */
+#le-journal .le-field.people-filters {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+  padding-block: 10px;
+  border-bottom: 1px solid var(--edge);
+}
+#le-directory { --accent: var(--pine); --tint: var(--shade) }
+#le-directory [role=status] { padding: 10px 0; border-bottom: 1px solid var(--edge); color: var(--sub) }
+#le-journal #le-directory .le-entries { column-gap: 28px }
+#le-journal #le-directory .le-entry {
+  padding: 10px 6px;
+  gap: 10px;
+  border-radius: 10px;
+  scroll-margin-top: 140px;
+}
+#le-journal #le-directory .le-bubble {
+  width: 34px;
+  height: 34px;
+  background: light-dark(#e9f2ec,#253f36);
+  color: light-dark(#28634d,#a7dec5);
+  font: 600 15px/1 var(--sans);
+}
+#le-journal #le-directory .le-copy { gap: 2px }
+#le-journal #le-directory .le-copy .le-mini { color: var(--sub); font: 400 14px/1.4 var(--sans) }
+#le-directory .people-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--body);
+  font: 500 14px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#le-journal #le-directory .le-person-edit { color: var(--body); font-size: 14px; border-radius: 9px }
+#le-journal #le-directory button:is(:hover,:focus-visible) { background: var(--shade); color: var(--pine) }
+#le-journal #le-directory button:active { background: var(--leaf) }
+#le-directory mark { color: inherit; background: light-dark(#ffe4a8,#78520f); border-radius: 3px }
+@media (max-width: 840px) {
+  #le-journal #le-directory .le-entries { grid-template-columns: minmax(0,1fr) }
+}
 #le-journal .le-field.people-filters {
   display:grid;
   grid-template-columns:minmax(0, 1fr) minmax(180px, 30%);
