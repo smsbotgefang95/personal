@@ -341,10 +341,17 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
   }
 }
 
-/* Give the replay illustration the same desktop footprint as Compass (2.3:1). */
+/* Use the replay artwork’s transparent edges to fill the available space. */
 #le-journal:is([data-view="reviews"], [data-view="year"]) #le-cover::after {
+  background-size: 108% auto;
+  @container (max-width: 700px) {
+    width: 97cqw;
+    align-self: center;
+    height: 38cqw;
+  }
   @container (width > 700px) {
-    max-width: clamp(345px, 50.6cqw, 598px);
+    max-width: min(64cqw, 760px);
+    height: min(24cqw, 285px);
     margin-inline: auto;
   }
 }
