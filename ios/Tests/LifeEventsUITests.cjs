@@ -10237,3 +10237,14 @@ test('Writing autosave keeps a sparse intention in the same box during repeated 
   assert.deepEqual(items.map(x=>x.title),['First','Third revised'])
   assert.equal(items[1].id,id)
 })
+
+for (const phone of [true, false]) test('Sync navigation keeps main tabs and toolbar ' + phone, async t => {
+  const { select, click } = await screen(t, phone)
+  await click('sync')
+  assert.equal(select('#le-journal').hasAttribute('data-child'), false)
+  assert.ok(select('.le-tools [data-do="sync"][aria-current="page"]'))
+  for (const tab of ['today', 'dashboard', 'reviews', 'timeline'])
+    assert.ok(select('nav [data-do="' + tab + '"]'))
+  await click('timeline')
+  assert.equal(select('#le-journal').dataset.view, 'timeline')
+})
