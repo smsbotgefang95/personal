@@ -302,7 +302,7 @@ body:has(#le-journal[hidden]) #web-save-text { display:none }
 }
 /* Compass is the default for every subpage. */
 #le-journal #le-cover {
-  --cover-art: url("life-banners/dashboard.webp?v=6dbb09eb69af");
+  --cover-art: url("life-banners/dashboard.webp?v=db0df808ecf7");
   --cover-edge: #daebdf;
   --cover-title: #273952;
 }

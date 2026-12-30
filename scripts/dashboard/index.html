@@ -184,15 +184,14 @@ if(i===2 && location.search!=="?chart"){
     for(let j=0;j<3;j++)mesh(scene,new T.ConeGeometry(h*(.31-j*.05),h*.57,10),[pine,0x197557,0x399264][j],x,y+h*(.41+j*.23),-14)
   }
   // Interleave the rows so the bananas form the entire peak.
-  for(let row=0;row<8;row++){
-    const count=[5,5,4,4,3,3,2,1][row]
+  for(let row=0;row<5;row++){
+    const count=[5,4,3,2,1][row]
     for(let j=0;j<count;j++){
       const side=j-(count-1)/2
-      const fruit=group(scene,1056+side*46+10*Math.sin(row*4+j),81+row*21-3*side*side+5*Math.cos(j*5+row),-47-row*22-j%2*10)
-      fruit.scale.setScalar(.95+.09*Math.sin(j*8+row*3))
+      const fruit=group(scene,1051+side*50+5*Math.sin(row*4+j),84+row*34-4*side*side+3*Math.cos(j*5+row),-47-row*22-j%2*10)
+      fruit.scale.setScalar(1.15+.07*Math.sin(j*8+row*3))
       fruit.rotation.y=side*.25
-      if(j<count-1)banana(fruit,24,-8,-54,-.15+side*.17)
-      banana(fruit,0,0,0,side*.26+.46*Math.cos(row*5+j*3))
+      banana(fruit,0,0,0,side*.19+.13*Math.cos(row*5+j*3))
     }
   }
   box(scene,0x62351e,1050,252,-230,5,72,5)
