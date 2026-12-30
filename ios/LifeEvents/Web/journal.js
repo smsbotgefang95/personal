@@ -2759,14 +2759,14 @@
       '<div class="le-split"><h2>Overall Execution</h2><strong>'+percent(average)+'</strong></div>'+
       '<div class="ws-track"><span style="width:'+(average||0)+'%"></span></div>'+
       '<div class="le-split"><span>'+(actual<1?'Upcoming cycle':actual<12?'Through Week '+actual:'Weekly average')+'</span><b>Target 85%</b></div></section>'
-    const goals=plan.goals.map((g,i)=>{
+    const goals=plan.goals.map(g=>{
       let count=0,total=0
       for(const t of g.tactics)for(const w of t.weeks)if(w<=actual){
         total++
         if(t.completedWeeks?.includes(w))count++
       }
       const options=[['yes','Achieved'],['partial','Partially achieved'],['no','Not achieved']]
-      return '<section class="ws-goal cr-outcome"><small>'+cycleGoalLabel(g,plan.goals.length>1?i+1:null)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
+      return '<section class="ws-goal cr-outcome"><small>'+cycleGoalLabel(g)+' · Execution '+percent(total?100*count/total:null)+'</small>'+
         '<h3>'+esc(g.title)+'</h3><fieldset><legend>Did I achieve this goal?</legend><div>'+
         options.map(([v,label])=>'<label><input type="checkbox" name="'+esc(g.id)+'" value="'+v+'"'+(fields.outcomes?.[g.id]===v?' checked':'')+'><span>'+label+'</span></label>').join('')+'</div></fieldset></section>'
     }).join('')
