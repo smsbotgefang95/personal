@@ -122,11 +122,11 @@ When adding or replacing food pictures in Smart Shopping, use a square (1:1) ima
 
 ## Life Events updates
 
-Preserve the approved Soft Gold icon with an amber sun, deep green upper leaves, sage lower leaves and warm ivory background on both Mac and iPhone. The original Personal workspace contains the approved assets and checksum manifest.
+Preserve the approved Pink Bow icon on both Mac and iPhone. Use the pink satin bow artwork in `ios/LifeEvents/Assets.xcassets/PinkBow.appiconset` from approved commit `9d64070923d1bf8c7fd43d682ea9e86c362831dd`.
 
-- Before building from any checkout, run the original Personal workspace's `ios/tools/check-life-events-icon.sh "$release_root"`. For an older icon in a clean release copy, run the same script with `--apply "$release_root"` to copy just the approved icon set. Never regenerate checksums from a candidate build. Stop if verification fails.
+- Before building from any checkout, confirm that `ASSETCATALOG_COMPILER_APPICON_NAME` is `PinkBow` for both platforms in every build configuration. Verify `ios/LifeEvents/PinkBow.sha256` against the approved commit, then run `(cd "$release_root/ios/LifeEvents" && /usr/bin/shasum -a 256 -c PinkBow.sha256)`. Keep existing Xcode checks enabled. The legacy `check-life-events-icon.sh` checks a separate asset set. Never use its `--apply` option to restore Pink Bow or regenerate checksums from a candidate build. Stop if verification fails.
 - Keep the newest app changes. Check both installed versions before assigning a higher build number and again before installing to avoid overwriting a concurrent update. Verify the candidate icon set again before installation.
-- After installation, inspect the actual Mac Dock tile and the iPhone icon returned by `xcrun devicectl device info appIcon` for com.homehomehooray.personal.LifeEvents. Version numbers alone cannot verify artwork.
+- After installation, inspect the actual Mac Dock tile and the iPhone icon returned by `xcrun devicectl device info appIcon` for com.homehomehooray.personal.LifeEvents. Confirm both show the approved Pink Bow artwork. Version numbers alone cannot verify artwork.
 
 ## Mac and iPhone update suggestions
 
