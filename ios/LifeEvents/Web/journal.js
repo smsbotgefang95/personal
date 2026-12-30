@@ -1148,15 +1148,6 @@
   function quarterPanel(label,body,open=false) {
     return `<details class="le-quarter-block"${open?' open':''}><summary>${esc(label)}</summary>${body}</details>`
   }
-  function quarterBalanceView(q,live) {
-    const pct = v=>v==null?'—':esc(v)+'%'
-    return `<div class="le-history"><p class="le-mini">Each tagged memory counts once, split evenly between its areas. Shares measure recorded activity, not time or satisfaction. A dash means no data or no target.</p>
-      <table><thead><tr><th>Life area</th><th>${esc(q.previous)}</th><th>${esc(q.period.label)}</th><th>Desired</th></tr></thead>
-      <tbody>${orderAreas(q.balance,r=>r.name).map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${pct(row.prior)}</td><td>${pct(row.share)}</td><td>${pct(row.target)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="le-mini">Desired shares as of ${esc(q.recorded)}.</p>
-      ${live?link('balance','Review balance targets'):''}
-      <p>Am I giving what matters enough time? Which area have I neglected? Where have I made progress? Do my priorities still fit?</p>`
-  }
   function quarterGoals(q,live) {
     return `<p class="le-mini">Quarterly consistency uses complete tracking periods within the quarter while the goal and link were active. We skip partial periods, pauses and mid-period target changes. At least 80% met is On track, 50–79% Needs attention and under 50% At risk. Fewer than two periods means Building history. You decide when a goal is achieved.</p>`+
       q.objectives.map(g=>`<article><h4>${esc(g.title)}</h4>
@@ -1193,7 +1184,6 @@
       ${quarterPanel('Memories & decisions · '+q.sources.length,
         sourceGroup('Bookmarked highlights',q.highlights)+sourceGroup('Lessons',q.lessons,true)+
         sourceGroup('Decisions',q.decisions)+sourceGroup('All memories and journal entries',q.sources))}
-      ${quarterPanel('Life balance · '+q.previous+' vs '+q.period.label,quarterBalanceView(q,live))}
       ${quarterPanel('Goal progress · '+q.objectives.length,
         `<p>${num(completed,'goal')} completed · ${num(done,'milestone')} reached this quarter</p>`+quarterGoals(q,live))}
       ${quarterPanel('Commitment consistency · '+q.records.length,quarterPlans(q,live))}
@@ -1740,7 +1730,7 @@
       (x.assigned?rhythmCard(x.assigned,rhythmFields):rhythmNote('No rhythm selected for this week.'))+
       '<h3>Weekly focus</h3>'+x.intentions.map(i=>rhythmNote(i.title)).join('')+link('fwOpen','Review weekly priorities','fwWeek:'+p.start)+
       collection('Marked meaningful',x.meaningful)+
-      wellRow(link('balance','Life Balance')+link('wbWellbeing','My Well-being')+link('wbMeaning','Meaningful Time')+(browser?'':link('ttHome','Where My Time Goes'))))
+      wellRow(link('wbWellbeing','My Well-being')+link('wbMeaning','Meaningful Time')+(browser?'':link('ttHome','Where My Time Goes'))))
   }
   function rhythmCard(record,labels){
     const sources=Object.values(rhythmSources()).flat()
@@ -1860,16 +1850,6 @@
     }
     render()
   }
-  function balanceView() {
-    const stored = replica.view.data.balanceTargets
-    const targets = Journal.validTargets(stored) ? stored : {}
-    cover('My Life Balance','')
-    return `<div class="le-length le-balance">
-      ${wellRow((browser?'':wellBtn('ttHome','Where My Time Goes'))+wellBtn('wbWellbeing','My Well-being')+wellBtn('wbMeaning','Meaningful Time'))}
-      <div class="le-balance-actions">${btn('priorities',Object.keys(targets).length?'Edit priorities':'Set priorities','le-ghost')}</div>
-      <details class="le-revisit"><summary>Priority history</summary>${(replica.view.data.balanceHistory||[]).slice().reverse().map(h=>'<p>'+esc(h.date)+' · '+(orderAreas(Object.entries(h.targets), ([name])=>name).map(([name,n])=>esc(name)+' '+n+'%').join(' · ')||'Cleared')+'</p>').join('')||'<p>No changes recorded.</p>'}</details>
-    </div>`
-  }
   function balanceAreaView() {
     const report = balanceData(state.days,state.anchor)
     state.asOf = today()
@@ -1885,25 +1865,6 @@
       ${satisfaction(row.name)}
       ${period('Current',report.range,row.now,row.share)}
       ${period('Previous',report.previous,row.prior,row.before)}</div>`
-  }
-  function priorityStatus() {
-    const values = Object.values(state.inputs).filter(v=>v!=='')
-    const sum = values.reduce((s,v)=>s+Number(v),0)
-    const valid = values.every(v=>/^\d{1,3}$/.test(v) && Number(v)<=100)
-    if (!valid) return {message:'Use whole percentages from 0 to 100.'}
-    if (!values.length) return {message:'No targets set', targets:{}}
-    const message = sum + '% of 100%' + (sum<100?' · '+(100-sum)+'% left':sum>100?' · '+(sum-100)+'% over':'')
-    if (sum!==100) return {message}
-    return {message,targets:Object.fromEntries(Object.entries(state.inputs).filter(([,v])=>v!=='').map(([k,v])=>[k,Number(v)]))}
-  }
-  function priorityEditor() {
-    cover('Personal priorities','Life Balance')
-    return `<div class="le-length le-balance"><p>Choose the share you want for each area. Use whole percentages totaling 100. Leave areas blank to skip them. Saved targets sync with your journal.</p>
-      <div class="le-target-total" role="status">${priorityStatus().message}</div>
-      <div class="le-balance-cards">${orderAreas(Object.entries(state.inputs), ([name])=>name).map(([name,v])=>
-        `<label class="le-target-row"><span>${esc(name)}</span><input inputmode="numeric" type="text" maxlength="3" placeholder="—" data-goal="${esc(name)}" value="${esc(v)}">%</label>`).join('')}</div>
-      <div class="le-balance-actions">${btn('saveTargets','Save priorities','le-go')}${btn('clearTargets','Clear all','le-ghost')}</div>
-      <p>Clear all and save to remove your targets. Back cancels unsaved changes.</p></div>`
   }
   let dismissedPatterns = new Set(), patternRows = []
   const patternStore = 'life-patterns-v1'
@@ -3268,7 +3229,7 @@
     }
     render()
   }
-  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision', commitments:'Personal Commitments', patterns:'Patterns', balance:"Life Balance",...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbWellbeing:'My Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal'}
+  const centers = {lsLearning:'My Learning Journey',lsJoy:'Joy & Happiness',lsFuture:'My Future Life',...(!window.LifeJournalWeb?{haHome:'Health, Longevity & Healthy Aging',fiHome:'Financial Freedom & Life Planning'}:{}),xpHome:'My Life Experiments',drHome:'My Bucket List',drAges:'Experiences Before Certain Ages',drTimeline:'My Dream Timeline',rhIdeal:'My Ideal Week',rhReview:'Life Alignment Review',rhWeek:'My Life This Week',bookshelf:'My Bookshelf',legacy:'My Life Story & Legacy',relationships:'Relationships & Connections',values:'Personal Values & Life Principles',growth:'Personal Growth', vision:'Life Vision', commitments:'Personal Commitments', patterns:'Patterns',...(!window.LifeJournalWeb?{ttHome:'Where My Time Goes'}:{}), wbWellbeing:'My Well-being',wbMeaning:'Meaningful Time', insights:"Insights", lessons:'Lessons Library', decisions:'Decision Journal'}
   const statuses = ['Open','Deferred','Completed','Abandoned']
   function decisionInfo(x) {
     const r=x.raw
@@ -3666,7 +3627,7 @@
   }
   function reviewMenu() {
     return '<div class="lc-directory">'+
-      alignmentReview(state.asOf)+'<div class="lc-links">'+link('balance','Life balance')+link('rhReview','How I spent my time')+'</div></div>'
+      alignmentReview(state.asOf)+'<div class="lc-links">'+link('rhReview','How I spent my time')+'</div></div>'
   }
   // Keep a single readable yearly reflection compatible with earlier clients.
   const yearLabels=['Continue','Stop','Start']
@@ -4400,7 +4361,7 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
     return window.LifeCompassDashboard({
       state,now:state.asOf,stories,reflections,goals:goals(),records:plans(),settings:replica.view.data.dashboardSettings||{},
       esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,adjacentReview,reviewKinds,reviewKey,drafts,
-      balanceData,percentage,progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
+      progress,livePlan,consistency,supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
     })
   }
   function growthView() {
@@ -4453,7 +4414,7 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
     people: directory,
     merge: mergePeople,
     strategies:planningStep, actionPlan:planningStep, reviewReflection:review, vision, goalEditor, commitments: commitmentsView, adjustment, planEditor, planLog: planEditor,
-    patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbWellbeing:wellbeingView,wbMeaning:meaningfulView,wbEditor:wellEditor,balance: balanceView, balanceArea: balanceAreaView, priorities: priorityEditor,
+    patterns: patternsView, ttHome:timeReport,ttMap:timeEditor,ttPlan:timeEditor,wbWellbeing:wellbeingView,wbMeaning:meaningfulView,wbEditor:wellEditor,balanceArea: balanceAreaView,
     insights:insightsView, lessons:center, decisions:center,
     year: review,
     guide,
@@ -4606,7 +4567,7 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
       area: 'Life areas',
       year:'Yearly Review',compare: 'Year in review',
       goalEditor:'Goals', adjustment:'Commitment review', planEditor: state.original ? 'Edit commitment' : 'New commitment', planLog:'Log completion',
-      ...centers, haHome:'Healthy aging',haEditor:'Private entry',haSection:'Healthy aging',haExample:'Example',haSecurity:'Health lock', fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:state.simpleWish?'My Bucket List':'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life Balance', priorities: 'Priorities', guide: 'Guided reflection',
+      ...centers, haHome:'Healthy aging',haEditor:'Private entry',haSection:'Healthy aging',haExample:'Example',haSecurity:'Health lock', fiHome:'Financial Freedom', fiSection:'Financial Freedom',fiSample:'Example',fiConsent:'Privacy',fiEditor:'Private entry',fiSecurity:'Device lock', xpTransform:'Transformation review',xpBoard:'Learning About Myself',xpStats:'Learning About Myself', xpWorks:'Discoveries',xpHabits:'Practices',xpPath:'Transformation',xpRecord:'My experience',xpObservation:'Observation',xpCompare:'Comparison',xpJournal:'Observations',xpDetail:'Experiment',xpReview:'Reflection',xpEditor:'Experiment', drPrepare:'Prepare',drFulfilled:'Reflect',drBoard:'Dreams & Adventures',drPreview:'Memory preview', drMap:'Adventure map',drPlace:'Destination',drShared:'Shared Dreams',drFamily:'Family Adventures', drDetail:'Dream', drEditor:state.simpleWish?'My Bucket List':'My dream', rhEditor:'Life rhythm', ttMap:'Map categories',ttPlan:'Plan hours', wbEditor:'Reflection', balanceArea: 'Life area', guide: 'Guided reflection',
       search: flagged ? 'Bookmarks' : 'Search',
     }
     $('.le-navtitle').textContent = v==='vision' && (visionSteps[state.ref]||goalLabels[state.ref]) ? visionSteps[state.ref]||goalLabels[state.ref] : title[v] || ''
@@ -6785,7 +6746,7 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
         case 'growthOpen':
           if (!Object.hasOwn(PersonalGrowth.sections,value)) return
           change('growthSection',value)
-          state.unit=value==='balance'?'Yearly':'Quarterly'
+          state.unit='Quarterly'
           break
         case 'growthPick':
           state.unit=value.split(':')[1]
@@ -6853,9 +6814,6 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
         }
         case 'dashOpen':
           change('dashSection',value)
-          break
-        case 'dashRange':
-          state.window = ['30','90'].includes(value)?Number(value):value
           break
         case 'dashReview': {
           const [kind,anchor] = value.split(':')
@@ -7022,38 +6980,6 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
           change('balanceArea',value)
           state.anchor=anchor
           state.days = days
-          break
-        }
-        case 'priorities': {
-          const report = balanceData(state.days || 30,state.anchor)
-          change('priorities')
-          state.original = report.targets
-          state.inputs = Object.fromEntries(report.rows.map(r=>[r.name,String(r.target ?? '')]))
-          break
-        }
-        case 'clearTargets':
-          for (const name of Object.keys(state.inputs)) state.inputs[name] = ''
-          offset = scroller.scrollTop
-          break
-        case 'saveTargets': {
-          const {targets,message} = priorityStatus()
-          if (!targets) return notify(message)
-          if (!Journal.equal(state.original,targets)) {
-            saving = true
-            main.inert = true
-            try {
-              await replica.enqueue(Journal.priorities(state.original,targets,today()))
-            } catch {
-              if (browser) browser.showFailure()
-              else notify('Could not save priorities. Try again.')
-              return
-            } finally {
-              main.inert = false
-              saving = false
-            }
-            if (!browser) replica.sync()
-          }
-          undo()
           break
         }
         case 'patternToggle':
@@ -7244,7 +7170,6 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
         case 'vision':
         case 'commitments':
         case 'patterns':
-        case 'balance':
         case "insights":
         case 'lessons':
         case 'decisions':
@@ -7610,11 +7535,6 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
       return
     }
     if (event.target.closest('#le-plan-form')) return rememberPlanInput(event.target)
-    if (state.view === 'priorities' && event.target.hasAttribute('data-goal')) {
-      state.inputs[event.target.dataset.goal] = event.target.value
-      $('.le-target-total').textContent = priorityStatus().message
-      return
-    }
     if(event.target.id==='le-lesson-query'){
       state.query=event.target.value
       const temp=document.createElement('div')
@@ -7700,7 +7620,7 @@ ${esc(ahead[i])}</textarea></label>`).join('')}</div>
     render(type === 'first' || type === 'second' ? scroller.scrollTop : 0)
   })
   function refreshDay() {
-    if ((['actionPlan','reviewReflection','balance','balanceArea','commitments','today','year','dashboard','weeklyScore','weeklyReview','finalReview','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
+    if ((['actionPlan','reviewReflection','balanceArea','commitments','today','year','dashboard','weeklyScore','weeklyReview','finalReview','rhWeek','dashSection','growthSection','fwHome','fwAlign'].includes(state.view) || (state.view==='guide' && state.ref==='Quarterly')) && !document.hidden && state.asOf !== today())
       render(scroller.scrollTop)
     if (timelineDay && state.view === 'timeline' && !document.hidden && timelineDay !== today())
       render(scroller.scrollTop)

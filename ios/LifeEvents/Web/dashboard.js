@@ -1,7 +1,7 @@
 'use strict'
 window.LifeCompassDashboard = function lifeDashboard({
   state,now,stories,goals,records,settings,reflections,esc,btn,link,I,cover,num,longdate,meta,reviewPeriod,
-  adjacentReview,reviewKinds,reviewKey,drafts,balanceData,percentage,progress,livePlan,consistency,
+  adjacentReview,reviewKinds,reviewKey,drafts,progress,livePlan,consistency,
   supportInfo,milestoneLines,goalIds,quarterRate,quarterPlanView,
 }) {
   const q = reviewPeriod('Quarterly',now)
@@ -28,7 +28,6 @@ window.LifeCompassDashboard = function lifeDashboard({
     vision:['Quarterly priorities','sun'],
     goals:['Goal health','leaf'],
     commitments:['Commitment progress','check'],
-    balance:['Life balance','compare'],
     attention:['Reminders','clock'],
     growth:['Reflections & growth','book'],
     calendar:['Reviews & quick actions','calendar'],
@@ -101,8 +100,6 @@ window.LifeCompassDashboard = function lifeDashboard({
   const completed = milestones.filter(m=>m.done && m.done<=now).sort((a,b)=>b.done.localeCompare(a.done))
   const bookmarked = entries.filter(x=>x.fav)
   const quarters = reviews.filter(x=>x.raw.reviewPeriod.kind==='Quarterly')
-  const balance = balanceData(state.window||30)
-  const ranked = [...balance.rows].sort((a,b)=>b.share-a.share || b.before-a.before)
   const bar = (value,target=null)=>`<span class="lc-track"><span style="width:${Math.min(100,value||0)}%"></span>${
     target==null?'':`<i style="left:${target}%"></i>`}</span>`
   const links = arr=>arr.map(x=>link('read',x.title,x.id)).join('')
@@ -145,17 +142,6 @@ window.LifeCompassDashboard = function lifeDashboard({
         <div class="le-row">${btn('planLog','Log completion','le-go',id)}${action('seePlan','History & adjustments',id)}</div>`)).join('')||
         empty('No active commitments today.'))+`<div class="le-row">${action('planNew','New commitment')}${action('commitments','All commitments')}</div>`
   }
-  function balanceView() {
-    const ranges = [[30,'30 days'],[90,'90 days'],['Quarterly','Quarter'],['Yearly','Year']]
-    return `<div class="le-filters">${ranges.map(([key,name])=>btn('dashRange',name,'',key,`aria-pressed="${key===balance.days}"`)).join('')}</div>
-      ${note(balance.range+' · Compared with '+balance.previous)}
-      ${note('Each tagged memory is split evenly across its areas. These shares measure recorded activity, not time or satisfaction. The orange marker shows your desired share.')}
-      ${box(window.orderLifeAreas(ranked,r=>r.name).map(r=>disclosure(r.name+' · '+(r.share==null?'—':+r.share.toFixed(1)+'%'),
-        `<h4>Current period</h4>${r.now.map(x=>link('read',x.title,x.id)).join('')||empty('No memories.')}
-         <h4>Previous period</h4>${r.prior.map(x=>link('read',x.title,x.id)).join('')||empty('No memories.')}`,null,
-        `${bar(r.share,r.target)}<small>Desired ${percentage(r.target)} · Previous ${percentage(r.before)}</small>`)).join(''))}
-      ${link('priorities','Edit desired balance')}`
-  }
   function attention() {
     const row = r=>`<article><h4>${esc(r.name)}</h4>${r.reasons.map(note).join('')}
       <div class="le-row">${action(r.open,'Open',r.ref)}${r.until>now?note('Until '+r.until)+action('dashRestore','Show now',r.key):
@@ -183,6 +169,6 @@ window.LifeCompassDashboard = function lifeDashboard({
       ${action('decide','Record decision')}${action('dashReview','Start reflection','Weekly:'+now)}</div>`)
   }
   cover(title(state.ref),q.label+' · '+longdate(now))
-  const views = {vision,goals:health,commitments,balance:balanceView,attention,growth,calendar:reviewCalendar}
+  const views = {vision,goals:health,commitments,attention,growth,calendar:reviewCalendar}
   return `<div class="le-length lc-page">${views[state.ref]()}</div>`
 }

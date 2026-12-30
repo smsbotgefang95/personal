@@ -14,7 +14,6 @@ window.PersonalGrowth = (()=>{
     ['different','What would I do differently?'],['nextGoal','What comes next?'],
   ]
   const sections = {
-    balance:['Life balance trends','Compare activity with targets','compare'],
     goals:['Goal achievement history','Revisit milestones and changes','leaf'],
     plans:['Commitment consistency','See how adjustments worked','check'],
     timeline:['Personal growth timeline','Revisit meaningful moments','clock'],
@@ -109,7 +108,6 @@ window.PersonalGrowth = (()=>{
     const focus=Object.entries(data.dashboardSettings||{}).filter(([k])=>k.startsWith('focus:'))
       .flatMap(([k,v])=>[v,...v.history].map(h=>({...h,quarter:k.slice(6)})))
     const snapshots=visible.filter(x=>x.raw.quarterSnapshot?.version===1 && x.raw.quarterSnapshot.plan)
-    const targets=[...(data.balanceHistory||[])].reverse().sort((a,b)=>b.date.localeCompare(a.date))
     function focusAt(end) {
       const q=reviewPeriod('Quarterly',end)
       const edit=focus.find(x=>x.quarter===q.start && x.date<=end)
@@ -117,14 +115,6 @@ window.PersonalGrowth = (()=>{
       const saved=snapshots.filter(x=>x.raw.quarterSnapshot.next===q.label && x.date<=end && x.raw.quarterSnapshot.recorded<=end)
         .sort((a,b)=>(b.raw.quarterSnapshot.savedAt||b.date).localeCompare(a.raw.quarterSnapshot.savedAt||a.date))[0]
       return saved?.raw.quarterSnapshot.plan.priorities.join(' · ')||'Not recorded'
-    }
-    function historicalTarget(name,end) {
-      if(end===now) return data.balanceTargets?.[name]??null
-      const last=targets.find(x=>x.date<=end)
-      if(last) return last.targets[name]??null
-      const snapshot=snapshots.map(x=>x.raw.quarterSnapshot).filter(q=>q.recorded<=end)
-        .sort((a,b)=>b.recorded.localeCompare(a.recorded))[0]
-      return snapshot?.balance?.find(x=>x.name===name)?.target??null
     }
     function chartRow(label,rate,description,body,target=null) {
       return `<details class="pg-bar"><summary><span class="le-split"><strong>${esc(label)}</strong><b>${pct(rate)}</b></span>
@@ -137,34 +127,8 @@ window.PersonalGrowth = (()=>{
         const q=x.raw.quarterSnapshot
         changes.push({date:x.date,title:q.next+' · '+(q.plan.priorities.join(' · ')||'No priorities selected'),act:'read',id:x.id})
       }
-      for(const t of targets) changes.push({date:t.date,title:'Desired balance · '+(Object.entries(t.targets).map(([k,v])=>k+' '+v+'%').join(', ')||'Cleared'),act:'balance',id:''})
       return changes.sort((a,b)=>b.date.localeCompare(a.date))
     }
-    function balance() {
-      const names=unique([...defaultAreas,...areas,...Object.keys(data.balanceTargets||{}),...targets.flatMap(t=>Object.keys(t.targets))])
-      const list=exact.filter(x=>x.tags.length && dated(x.date,range))
-      const share=(xs,name)=>xs.length?100*xs.reduce((n,x)=>n+(x.tags.some(i=>areas[i]===name)?1/x.tags.length:0),0)/xs.length:null
-      const sorted=window.orderLifeAreas(names)
-      const area=state.area||names.sort((a,b)=>share(list,b)-share(list,a))[0]
-      state.area=area
-      const rows=periods(range,state.unit,reviewPeriod).map(p=>{
-        const all=list.filter(x=>dated(x.date,p))
-        const matches=all.filter(x=>x.tags.some(i=>areas[i]===area))
-        const desired=historicalTarget(area,p.end)
-        return chartRow(p.label+(p.partial?' · partial':''),share(all,area),
-          `${matches.length} of ${all.length} tagged entries · Desired ${pct(desired)}`,sourceList(matches),desired)
-      })
-      const history=priorityHistory().filter(x=>dated(x.date,range))
-      return windowControls(range,['Monthly','Quarterly','Yearly'])+
-        select('area','Life area',sorted.map(n=>[n,n]),area)+
-        note('Each tagged memory counts once, shared across its areas. Shares measure recorded activity, not time or satisfaction. Year-only entries are excluded. Tap a bar for sources.')+
-        card(area+' · desired today '+pct(data.balanceTargets?.[area]),note('Orange marks the last known target by period end. A dash means data is missing.')+rows.join(''))+
-        fold('All life areas · selected dates',sorted.map(name=>chartRow(name,share(list,name),'Current target '+pct(data.balanceTargets?.[name]),
-          sourceList(list.filter(x=>x.tags.some(i=>areas[i]===name))),data.balanceTargets?.[name])).join(''))+
-        fold('Priority changes · '+history.length,history.map(x=>link(x.act,x.date+' · '+x.title,x.id)).join('')||empty('No dated changes in this range.'))+
-        link('balance','Review desired balance')
-    }
-
     function transitions(g) {
       return versions(g).filter((v,i,all)=>!i||all[i-1].status!==v.status)
     }
@@ -400,7 +364,7 @@ window.PersonalGrowth = (()=>{
       return wrap(application())
     }
     cover(sections[state.ref][0],'Personal Growth')
-    return wrap(({balance,goals:goalHistory,plans:commitments,timeline,lessons:patterns,compare})[state.ref]())
+    return wrap(({goals:goalHistory,plans:commitments,timeline,lessons:patterns,compare})[state.ref]())
   }
   return {render,stages,prompts,completion,sections}
 })()
