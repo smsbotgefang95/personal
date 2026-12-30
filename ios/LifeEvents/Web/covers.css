@@ -24,7 +24,7 @@
 #le-journal[data-view="reviews"] #le-cover,
 #le-journal[data-view="year"] #le-cover {
   --cover-art: url("life-banners/review.webp");
-  --cover-edge: #ffebad;
+  --cover-edge: #e3e5ff;
   --cover-title: #213852;
 }
 #le-journal[data-view] #le-cover {
@@ -74,7 +74,6 @@
 
 /* Give the wide cinema scene the same desktop footprint as Compass (2.3:1). */
 #le-journal:is([data-view="reviews"], [data-view="year"]) #le-cover::after {
-  filter: brightness(1.09) saturate(1.08);
   @container (width > 700px) {
     max-width: clamp(345px, 50.6cqw, 598px);
     margin-inline: auto;
