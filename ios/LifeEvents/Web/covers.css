@@ -93,7 +93,7 @@
   }
 }
 #le-journal[data-view="tagManager"] #le-cover {
-  --cover-art: url("life-banners/tags-auto.png");
+  --cover-art: url("life-banners/tags-auto.png?v=journal-gaze1");
   background: radial-gradient(ellipse at 48% 60%, #fff8da, #fff1ea 55%, #fbe2dd);
   &::after { height: clamp(190px, 26cqw, 300px); }
   @container (max-width: 700px) {
