@@ -4081,6 +4081,8 @@ body {
 #le-journal .wr-next p { margin:6px 0; color:var(--body) }
 #le-journal .wr-status { font-size:var(--reading-size); color:var(--sub) }
 
+#le-journal .lc-weeks .cr-bar { min-width:0; padding:0; border:0; background:transparent; color:var(--body); cursor:pointer }
+#le-journal .cr-bar[aria-current] i { outline:1px solid var(--pine); outline-offset:1px }
 #le-journal .cr-page .ws-history h2 { margin-bottom:12px }
 #le-journal .cr-page .wr-next h2 { margin-bottom:8px }
 #le-journal .cr-outcome { padding:16px; border:1px solid var(--edge); border-radius:var(--radius); overflow-wrap:anywhere }
