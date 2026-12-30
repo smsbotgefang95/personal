@@ -4087,7 +4087,11 @@ body {
 #tw-form .cr-choices label + label { padding-left:24px }
 
 #le-journal .ws-page h2 { color:var(--section-heading) }
-#le-journal .td-page .td-dates { color:var(--pine); font-weight:600; margin:0 0 -10px }
+#le-journal .td-page { padding-top:clamp(16px, 2vw, 24px); gap:12px }
+#le-journal .td-page .td-dates { color:var(--pine); font-weight:600; margin:0 }
+#le-journal .td-page h2 + .td-quarter-goal { margin-top:12px }
+#le-journal .td-page > :is(h2, .td-intentions, .td-follow):not(:first-child) { margin-top:12px }
+#le-journal .td-page > .ws-goal + .ws-goal { margin-top:4px }
 #le-journal .td-page .ws-task[aria-checked=true] { color:var(--sub); text-decoration:line-through }
 #le-journal .td-links { display:flex; flex-wrap:wrap; gap:8px 18px }
 #le-journal .td-page .le-link { min-height:40px; text-align:left }
@@ -4192,7 +4196,7 @@ body {
   opacity:0; display:flex; align-items:center; min-height:44px; margin-right:var(--moves-width,88px);
 }
 #le-journal .td-slots .le-field input { min-width:0; width:100%; box-sizing:border-box }
-#le-journal .td-intentions .le-form { margin-top:10px }
+#le-journal .td-intentions .le-form { margin-top:12px }
 #le-journal .td-slots .fw-complete {
   position:absolute; inset:2px auto auto 0; display:grid; align-items:center; justify-items:start; justify-content:start;
   width:44px; height:44px; padding:0; background:transparent; border:0;
@@ -4221,6 +4225,7 @@ body {
 }
 @container (min-width:680px) {
   #le-journal .td-slots .fw-slot:has(> .le-field select[name^="tacticLink"]) {
+    padding-block:2px;
     grid-template-columns:30px minmax(0,1.15fr) minmax(0,1fr) var(--moves-width,88px);
     column-gap:0;
   }
