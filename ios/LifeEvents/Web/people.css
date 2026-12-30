@@ -477,7 +477,41 @@ dialog.lp-browser::backdrop { background: light-dark(#f4f6f5,#101815); color-sch
   font-weight: 600;
   background: transparent;
 }
-#le-journal .tm-browse .lp-groups button:hover { background: var(--tint) }
+#le-journal .tm-browse .lp-groups mark {
+  background: light-dark(#ffe4a8,#78520f);
+  color: inherit;
+  border-radius: 3px;
+}
+#le-journal .tm-browse .lp-groups button:is(:hover,:focus-visible) {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent);
+}
+#le-journal .tm-browse :is(.lp-groups,.tm-popular) button:active {
+  background: var(--leaf);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.tm-browse [data-usage] { position: relative; overflow: visible; scroll-margin-top: calc(var(--search-height) + 44px) }
+@media (hover: hover) {
+  .tm-browse [data-usage]:hover { --show-usage: block }
+}
+.tm-browse [data-usage]:focus-visible { --show-usage: block }
+.tm-browse [data-usage]::after {
+  content: attr(data-usage);
+  display: var(--show-usage, none);
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 5px);
+  right: 0;
+  width: max-content;
+  max-width: 38vw;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 12px/1.4 system-ui;
+  pointer-events: none;
+}
+.tm-browse .lp-parent[data-usage]::after { left: 0; right: auto }
 #le-journal .tm-browse .lp-groups button[hidden] { display: none }
 @media (max-width: 760px), (pointer: coarse) {
   #le-journal .tm-browse .tm-areas { display: none }

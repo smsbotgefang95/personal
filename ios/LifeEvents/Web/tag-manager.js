@@ -300,8 +300,9 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       const groups = [...nodes.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(({name,tag,children})=>{
         const route = [...path,name]
         const label = route.join(' › ')
+        const usage = tag && `${tag.count} journal ${tag.count === 1 ? 'entry' : 'entries'}`
         const chip = tag ? btn('tmSelect',esc(tag.name),children.size ? 'lp-parent' : '',tag.name,
-          'data-path="'+esc(key(label))+'" title="'+esc(label)+' · '+tag.count+' direct uses"') : '<small>'+esc(name)+'</small>'
+          `data-path="${esc(key(label))}" data-usage="${usage}" aria-description="Tagged directly in ${usage}"`) : '<small>'+esc(name)+'</small>'
         if (!children.size && !path.length) {
           standalone.push(chip)
           return ''
@@ -332,13 +333,37 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
         <p id="tm-none" hidden>No matching tags</p></div></div>
       </div></div>`
   }
+  function highlightTag(button, pattern) {
+    const name = button.textContent
+    if (!pattern || !name.toLowerCase().includes(pattern.term)) {
+      if (button.firstElementChild) button.textContent = name
+      return
+    }
+    const parts = name.split(pattern.regex)
+    button.replaceChildren(...parts.map((part,i) => {
+      if (i % 2 === 0) return part
+      const mark = document.createElement('mark')
+      mark.textContent = part
+      return mark
+    }))
+  }
   function filterBrowser() {
     const pane = main.querySelector('.tm-browse .lp-groups')
     if (!pane) return
     const term = key(query.trim().replace(/^[#＃]+/,''))
     const popular = main.querySelector('.tm-popular')
     if (popular) popular.hidden = !!term
-    for (const button of pane.querySelectorAll('[data-path]')) button.hidden = !button.dataset.path.includes(term)
+    const pattern = term && {
+      term, regex: new RegExp('(' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'iu')
+    }
+    for (const button of pane.querySelectorAll('[data-path]')) {
+      button.hidden = !button.dataset.path.includes(term)
+      highlightTag(button, pattern)
+    }
+    // A matching child can appear under more than one parent.
+    if (term) for (const parent of pane.querySelectorAll('.lp-parent[hidden]')) {
+      if (parent.nextElementSibling.querySelector('[data-path]:not([hidden])')) parent.hidden = false
+    }
     for (const section of pane.querySelectorAll('section'))
       section.hidden = (browseArea!=='*' && section.dataset.section!==browseArea) || !section.querySelector('[data-path]:not([hidden])')
     pane.querySelector('#tm-none').hidden = !!pane.querySelector('section:not([hidden])')
