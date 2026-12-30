@@ -1416,6 +1416,8 @@ for (const phone of [false, true]) test('Web Tag Manager separates parents, area
   assert.equal(get('#le-journal').hasAttribute('data-child'), false)
   assert.ok(get('.le-tools [data-do=people]'))
   assert.ok(get('.tm-browse [data-do=back]'))
+  assert.equal(get('.tm-popular button').dataset.value,'Reading')
+  assert.equal(get('.tm-popular button b').textContent,'1')
   assert.equal(get('.tm-browse [data-section="Intellectual"] [data-value="Reading"]').textContent,'Reading')
   await click('tmStart')
   {

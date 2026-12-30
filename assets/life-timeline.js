@@ -7083,10 +7083,11 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
   function browse(list,toolbar) {
     const tags = [...list.values()].sort((a,b)=>a.name.localeCompare(b.name))
     const graph = tagGraph(tags)
-    const sections = new Map()
+    const sections = new Map(), tagAreas = new Map()
     for (const tag of tags) {
       for (const path of graph.paths(tag.name)) {
         const area = key(path[0])==='relationships' ? list.get('relationships').area : tag.area || ''
+        tagAreas.set(tag,area)
         if (!sections.has(area)) sections.set(area,new Map())
         let level = sections.get(area)
         for (const name of path) {
@@ -7114,11 +7115,20 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
       }).join('')
     }
     const choices = ['*',...order]
+    const popular = tags.filter(t => t.count && (browseArea === '*' || tagAreas.get(t) === browseArea))
+      .sort((a,b) => b.count - a.count).slice(0,10)
+    const mostUsed = popular.length ? `<div class="tm-popular" role="region" aria-labelledby="tm-popular-title">
+      <h2 id="tm-popular-title">Most Used</h2>
+      <div>${popular.map(({name,count}) => btn('tmSelect',
+        `<span>${esc(name)}</span><b>${count}</b>`, '', name,
+        `aria-label="${esc(name)}, ${count} direct ${count === 1 ? 'use' : 'uses'}"`)).join('')}</div>
+    </div>` : ''
     return `<div class="tm-browse">
       <div class="le-row">${toolbar}${btn('tmStart','Filter tags','le-ghost')}</div>
       <div class="lp-browser">
         <div class="lp-tools"><select id="tm-jump" aria-label="Life Area">${choices.map(a=>'<option value="'+esc(a)+'" '+(browseArea===a?'selected':'')+'>'+title(a)+'</option>').join('')}</select>
         <input id="tm-query" type="search" aria-label="Search tags" placeholder="Search tags" value="${esc(query)}"></div>
+        ${mostUsed}
         <div class="lp-body"><div class="tm-areas" role="navigation" aria-label="Life Areas">${choices.map(a=>btn('tmArea',title(a),'',a,art(a)+' aria-pressed="'+(a===browseArea)+'"')).join('')}</div>
         <div class="lp-groups">${order.map(a=>`<section data-section="${esc(a)}"><h2 ${art(a)}>${title(a)}</h2>${branch(sections.get(a))}</section>`).join('')}
         <p id="tm-none" hidden>No matching tags</p></div></div>
@@ -7128,6 +7138,8 @@ function createTagManager({ areaIcon = () => "", badgePaint = () => "", reviewEn
     const pane = main.querySelector('.tm-browse .lp-groups')
     if (!pane) return
     const term = key(query.trim().replace(/^[#＃]+/,''))
+    const popular = main.querySelector('.tm-popular')
+    if (popular) popular.hidden = !!term
     for (const button of pane.querySelectorAll('[data-path]')) button.hidden = !button.dataset.path.includes(term)
     for (const section of pane.querySelectorAll('section'))
       section.hidden = (browseArea!=='*' && section.dataset.section!==browseArea) || !section.querySelector('[data-path]:not([hidden])')
